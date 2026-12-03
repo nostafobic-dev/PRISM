@@ -85,7 +85,7 @@ fun SettingsScreen(store: GrabStore, prefs: Preferences) {
             PrismText("Theme", style = Prism.type.body)
             GlassSegmented(listOf("system" to "System", "light" to "Light", "dark" to "Dark"), prefs.theme,
                 { value -> store.setPreferences { it.copy(theme = value) } }, Modifier.fillMaxWidth())
-            Note("System follows your phone's dark mode. The player is always dark.")
+            Note("System follows your phone's dark mode. Everything follows the theme, the player included; video itself always plays on black.")
             GlassDivider()
             ToggleRow("Spectrum light", "Colour in effects, the dark theme's background and the intro film.", prefs.rgb, { value ->
                 store.setPreferences { it.copy(rgb = value) }

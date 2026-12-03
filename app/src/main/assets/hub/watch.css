@@ -352,3 +352,59 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:24px;padding:0 
 }
 @media (max-width:480px){.controls .media-only#back,.controls .media-only#ahead{display:none}}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01ms!important}}
+
+/* beta08 (N-37): the light look to match the app when the viewer's device is in light mode. The picture and the
+   controls over a video stay dark in both themes; the song view, library, up next and menus follow the theme. */
+@media (prefers-color-scheme: light){
+:root{color-scheme:light;--ink:#0e0e10;--silver:#55544f;--muted:#7a7974;--faint:#a6a5a0;--fault:#c43d3d;--cyan:#4f7cf7;--violet:#6d5bf6;--rose:#e0507c;--mint:#2e9e57;
+  --glass:#fff;--glass-solid:#fff;--rim:linear-gradient(#e6e5e0,#e6e5e0);--blur:none}
+.field{background:#f2f1ee;background-image:none}
+html,body{background:#f2f1ee;color:#0e0e10}
+.ambient.on{opacity:.45}
+.glass:before{background:none}
+.glass:after{background:none}
+.glass{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.button.primary{color:#fff;background:#0e0e10;box-shadow:none}
+.button.primary:hover{box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.button.secondary{background:#fff;box-shadow:inset 0 0 0 1px #e6e5e0}
+.button.ghost{color:#55544f}
+.icon-button{color:#0e0e10}
+.icon-button:hover{background:#ecebe7}
+.icon-button[aria-pressed="true"]{color:#fff;background:#0e0e10}
+.emblem{background:#0e0e10;box-shadow:none}
+.viewer-chip{background:#fff;box-shadow:inset 0 0 0 1px #e6e5e0;color:#0e0e10}
+.input,.search{background:#fff;box-shadow:inset 0 0 0 1px #e6e5e0;color:#0e0e10}
+.input:focus,.search:focus-within{box-shadow:inset 0 0 0 2px #0e0e10}
+.otp-boxes span{background:#fff;box-shadow:inset 0 0 0 1px #e6e5e0;color:#0e0e10}
+.otp-boxes span.filled{box-shadow:inset 0 0 0 1px #0e0e10}
+.party{background:#fff}
+.segmented{background:#ecebe7}
+.segmented button[aria-pressed="true"]{background:#fff;color:#0e0e10;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.crumbs button[aria-current="page"]{color:#0e0e10}
+.tile{background:#fff;box-shadow:inset 0 0 0 1px transparent,0 1px 2px rgba(0,0,0,.04)}
+.tile:hover{background:#fff;box-shadow:0 8px 24px rgba(0,0,0,.08)}
+.thumb{background:#ecebe7}
+.upnext-list li:hover{background:#f2f1ee}
+.upnext-list li.current{background:#ecebe7}
+.menu{background:#fff;box-shadow:0 18px 48px rgba(0,0,0,.16)}
+.menu button:hover,.menu button:focus-visible{background:#f2f1ee}
+.toast{background:#0e0e10;color:#fff}
+.keys{background:#fff;color:#0e0e10}
+kbd{background:#ecebe7;box-shadow:inset 0 -1px 0 rgba(0,0,0,.12)}
+/* The song view sits on the page, so its controls take the theme's ink; video keeps white controls. */
+.stage.audio{background:transparent;box-shadow:none}
+.stage.audio .chrome-bottom{background:none}
+.stage.audio .controls .icon-button{color:#0e0e10}
+.stage.audio .controls .icon-button.play{background:#0e0e10;color:#fff;box-shadow:none}
+.stage.audio .time{color:#55544f}
+.stage.audio .rail{background:rgba(14,14,16,.12)}
+.stage.audio .buffered{background:rgba(14,14,16,.18)}
+.stage.audio .played{background:#0e0e10;box-shadow:none}
+.stage.audio .knob{background:#0e0e10;box-shadow:0 2px 6px rgba(0,0,0,.25),0 0 0 5px rgba(14,14,16,.08)}
+.stage.audio .poster-bg{opacity:.35}
+.stage.audio .poster-bg:after{background:radial-gradient(circle at 50% 40%,transparent,rgba(242,241,238,.7))}
+.stage.audio .poster-art{box-shadow:0 24px 60px rgba(0,0,0,.22)}
+.stage.audio .bars i{background:#0e0e10}
+.wordmark{background:none;-webkit-text-fill-color:#0e0e10;color:#0e0e10}
+.stage.audio .poster-meta{color:#0e0e10}
+}

@@ -6,12 +6,12 @@
 
 | # | Item | Status |
 |---|---|---|
-| 1 | Palette by role, light/dark themes, player always dark | ✅ code + screenshots (light, dark, Android 11) · *Test this* (N-37) |
+| 1 | Palette by role, light/dark themes for every screen including the player (video stays on black) | ✅ code + screenshots (light, dark, Android 11) · *Test this* (N-37) |
 | 2 | Kit restyle: solid cards, pills, wells, toasts, dialogs, toggles, fields | ✅ |
 | 3 | Floating tab bar with growing black pill; transparent top bar | ✅ |
 | 4 | Motion: page entrance stagger, count-up, floating empty states | ✅ |
 | 5 | Cloud home: black hero card + violet Safe card | ✅ |
-| 6 | Web hub page in the new look (light when the browser's device is light, dark otherwise); the broadcast player stays dark by design | ✅ checked in headless Chromium, both schemes |
+| 6 | Web hub page and broadcast player in the new look (light when the viewer's device is light, dark otherwise; video stays on black) | ✅ checked in headless Chromium, both schemes |
 
 ## 2.0.0-beta07: PRISM Cloud, Safe, camera backup, remote access (owner's request)
 

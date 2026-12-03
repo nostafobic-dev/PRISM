@@ -183,7 +183,7 @@ internal fun PlayerUi(
     surface: @Composable (Modifier) -> Unit,
 ) {
     var options by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(if (view.video && fullscreen) Color.Black else PrismColors.Background)) {
         if (view.video && fullscreen) {
             VideoStage(view, clock, actions, surface, fullscreen = true, openOptions = { options = true }, modifier = Modifier.fillMaxSize())
         } else {
@@ -202,20 +202,24 @@ internal fun PlayerUi(
 /** Light from the cover: the cover itself, blurred (Android 12+), over two soft glows of its colour. */
 @Composable
 private fun Ambient(art: ImageBitmap?, tint: Color?, video: Boolean) {
-    val color by animateColorAsState(tint ?: Color(0xFF3A2F5C), tween(900), label = "Ambient")
+    val color by animateColorAsState(tint ?: Color(0xFF6D5BF6), tween(900), label = "Ambient")
+    // Same light on both themes: on paper it's a soft wash of the cover's colour, on dark a deeper glow.
+    val dark = Prism.palette.dark
+    val background = PrismColors.Background
+    val strength = if (dark) 1f else 0.55f
     Box(Modifier.fillMaxSize().drawBehind {
-        drawRect(Color.Black)
-        drawRect(Brush.radialGradient(listOf(color.copy(alpha = if (video) 0.30f else 0.62f), Color.Transparent),
+        drawRect(background)
+        drawRect(Brush.radialGradient(listOf(color.copy(alpha = (if (video) 0.30f else 0.62f) * strength), Color.Transparent),
             center = Offset(size.width * 0.28f, size.height * 0.16f), radius = size.maxDimension * 0.72f))
-        drawRect(Brush.radialGradient(listOf(color.copy(alpha = if (video) 0.14f else 0.30f), Color.Transparent),
+        drawRect(Brush.radialGradient(listOf(color.copy(alpha = (if (video) 0.14f else 0.30f) * strength), Color.Transparent),
             center = Offset(size.width * 0.9f, size.height * 0.78f), radius = size.maxDimension * 0.6f))
     })
     if (art != null && !video && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Image(
         art, null,
-        Modifier.fillMaxSize().graphicsLayer { alpha = 0.5f; scaleX = 1.35f; scaleY = 1.35f; renderEffect = BlurEffect(110f, 110f, TileMode.Clamp) },
+        Modifier.fillMaxSize().graphicsLayer { alpha = if (dark) 0.5f else 0.32f; scaleX = 1.35f; scaleY = 1.35f; renderEffect = BlurEffect(110f, 110f, TileMode.Clamp) },
         contentScale = ContentScale.Crop,
     )
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x1A000000), Color(0x8C000000), Color(0xE6000000)))))
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(background.copy(alpha = 0.1f), background.copy(alpha = 0.55f), background.copy(alpha = 0.9f)))))
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -272,12 +276,12 @@ private fun AudioLayout(view: PlayerView, clock: PlayerClock, actions: PlayerAct
 @Composable
 private fun TopBar(title: String, close: () -> Unit, more: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
-        MediaButton(R.drawable.ic_chevron_back, "Close player", close, scrim = true, iconSize = 22.dp)
+        dev.nostafobic.prism.design.GlassIconButton(R.drawable.ic_chevron_back, "Close player", close)
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             PrismText("NOW PLAYING", style = Prism.type.caption.copy(letterSpacing = 1.6.sp), color = PrismColors.Muted)
             PrismText(title, style = Prism.type.label, color = PrismColors.White, maxLines = 1)
         }
-        MediaButton(R.drawable.ic_more, "Playback options", more, scrim = true, iconSize = 22.dp)
+        dev.nostafobic.prism.design.GlassIconButton(R.drawable.ic_more, "Playback options", more)
     }
 }
 
@@ -370,7 +374,7 @@ private fun QueueRow(entry: QueueEntry, index: Int, current: Boolean, playing: B
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
     ) {
-        Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(Color(0x1FFFFFFF)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(PrismColors.Well), contentAlignment = Alignment.Center) {
             picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 ?: PrismIcon(if (entry.type in VideoTypes) R.drawable.ic_video else R.drawable.ic_music, null, size = 20.dp, tint = PrismColors.Muted)
         }
@@ -539,18 +543,18 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     MediaButton(R.drawable.ic_chevron_back, if (fullscreen) "Exit full screen" else "Close player",
-                        { if (fullscreen) actions.fullscreen(false) else actions.close() }, iconSize = 22.dp)
-                    PrismText(if (fullscreen) view.title else "", Modifier.weight(1f), style = Prism.type.headline, maxLines = 1)
-                    MediaButton(R.drawable.ic_pip, "Picture in picture", actions::pip, iconSize = 22.dp)
-                    MediaButton(R.drawable.ic_more, "Playback options", openOptions, iconSize = 22.dp)
+                        { if (fullscreen) actions.fullscreen(false) else actions.close() }, iconSize = 22.dp, tint = Color.White)
+                    PrismText(if (fullscreen) view.title else "", Modifier.weight(1f), style = Prism.type.headline, color = Color.White, maxLines = 1)
+                    MediaButton(R.drawable.ic_pip, "Picture in picture", actions::pip, iconSize = 22.dp, tint = Color.White)
+                    MediaButton(R.drawable.ic_more, "Playback options", openOptions, iconSize = 22.dp, tint = Color.White)
                 }
                 // Middle: skip back, play/pause, skip ahead.
                 Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 44.dp else PrismSpace.xxl),
                     verticalAlignment = Alignment.CenterVertically) {
-                    MediaButton(R.drawable.ic_back10, "Back 10 seconds", { skip(-1); poke++ }, size = 56.dp, iconSize = 32.dp, scrim = true)
+                    MediaButton(R.drawable.ic_back10, "Back 10 seconds", { skip(-1); poke++ }, size = 56.dp, iconSize = 32.dp, scrim = true, tint = Color.White)
                     if (!view.buffering) TransportButton(view.playing, { actions.playPause(); poke++ }, size = if (fullscreen) 76.dp else 66.dp, glass = true)
                     else Spacer(Modifier.size(if (fullscreen) 76.dp else 66.dp))
-                    MediaButton(R.drawable.ic_fwd10, "Forward 10 seconds", { skip(1); poke++ }, size = 56.dp, iconSize = 32.dp, scrim = true)
+                    MediaButton(R.drawable.ic_fwd10, "Forward 10 seconds", { skip(1); poke++ }, size = 56.dp, iconSize = 32.dp, scrim = true, tint = Color.White)
                 }
                 // Bottom: time, seek, speed and full screen.
                 Column(
@@ -561,20 +565,20 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         MediaTime({ clock.position }, ::mediaClock, color = Color.White)
-                        PrismText("  /  ", style = Prism.type.caption, color = PrismColors.Faint)
-                        MediaTime({ clock.duration }, ::mediaClock)
+                        PrismText("  /  ", style = Prism.type.caption, color = Color.White.copy(alpha = 0.5f))
+                        MediaTime({ clock.duration }, ::mediaClock, color = Color.White.copy(alpha = 0.7f))
                         Spacer(Modifier.weight(1f))
-                        if (view.queue.size > 1) MediaButton(R.drawable.ic_skip_next, "Next", { actions.next(); poke++ }, iconSize = 22.dp)
+                        if (view.queue.size > 1) MediaButton(R.drawable.ic_skip_next, "Next", { actions.next(); poke++ }, iconSize = 22.dp, tint = Color.White)
                         Box(Modifier.size(44.dp).prismClickable(label = "Playback speed", depth = 0.86f, onClick = openOptions)
                             .semantics { contentDescription = "Playback speed ${speedText(view.speed)}" }, contentAlignment = Alignment.Center) {
                             PrismText(speedText(view.speed), style = Prism.type.label, color = if (view.speed != 1f) PrismColors.Cyan else Color.White)
                         }
                         MediaButton(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
-                            if (fullscreen) "Exit full screen" else "Full screen", { actions.fullscreen(!fullscreen) }, iconSize = 22.dp)
+                            if (fullscreen) "Exit full screen" else "Full screen", { actions.fullscreen(!fullscreen) }, iconSize = 22.dp, tint = Color.White)
                     }
                     Box(Modifier.padding(end = PrismSpace.s)) {
                         GlassSeekBar({ clock.position }, { clock.duration }, { actions.seekTo(it); poke++ }, buffered = { clock.buffered },
-                            onScrubbing = { scrubbing = it }, label = ::mediaClock)
+                            onScrubbing = { scrubbing = it }, label = ::mediaClock, color = Color.White)
                     }
                 }
             }

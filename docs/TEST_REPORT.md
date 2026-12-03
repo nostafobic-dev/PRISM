@@ -4,7 +4,7 @@ Built and tested on 2026-12-03 in a Linux container: 4 CPUs, JDK 21, Android SDK
 
 ## Automated
 
-**153 tests: 152 passed, 0 failed, 1 skipped on purpose** (the transfer benchmark, which runs only when `PRISM_BENCHMARK=1`). **Lint: no issues** (`NewApi`/`InlinedApi` at minSdk 30 included). The debug and optimized APKs build.
+**155 tests: 154 passed, 0 failed, 1 skipped on purpose** (the transfer benchmark, which runs only when `PRISM_BENCHMARK=1`). **Lint: no issues** (`NewApi`/`InlinedApi` at minSdk 30 included). The debug and optimized APKs build.
 
 | Suite | What it proves | Brief / audit |
 |---|---|---|
@@ -33,7 +33,7 @@ Built and tested on 2026-12-03 in a Linux container: 4 CPUs, JDK 21, Android SDK
 | `RemoteAccessTest` (5) | **Remote access (N-35).** Public addresses parse strictly; VPN listening is opt-in and only private or 100.64/10 addresses on VPN interfaces (mobile data and public addresses never); the certificate carries tunnel host names as dNSName next to IP addresses. **End to end:** a stand-in bore server (challenge, Hello, Connection ids, Accept, raw bytes), PRISM's bore client with the right secret, and a real HTTPS hub: a TLS request through the tunnel is refused for an unlisted Host and answered once the tunnel's host is accepted; a wrong secret is refused. 30 wrong codes from 30 addresses pause pairing for a new address too | Owner request |
 | `PrivacyTest` (2) | The policy in the app is byte-for-byte PRIVACY.md, its version matches the one the app asks about, and its short version renders without Markdown (N-36) | Owner request |
 | `SafeScreensTest` (5) | The Safe's setup, lock (with an error) and recovery-key screens render (N-33); the Cloud home's hero and Safe cards in light and dark (N-37) | Owner request |
-| `PlayerScreenshotTest` (4) | The new player screen with fake media: a song with a cover (colour-lit), a song without one, a video in portrait with Up next, and landscape full screen (N-30) | Owner request |
+| `PlayerScreenshotTest` (6) | The player screen with fake media: a song with a cover (colour-lit) in light and dark, a song without one, a video in portrait with Up next in light and dark, and landscape full screen (N-30, N-37) | Owner request |
 | `PrismIntroTest` (3) | The app opens once whether the intro film completes or fails | F-15 |
 | `BetaTest` (3) | MP4Vault V2 interop with the Python reference vault | Vault |
 | `GlassMathTest` (3) | Glass math | — |

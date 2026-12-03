@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalView
@@ -75,6 +76,8 @@ fun GlassSeekBar(
     buffered: () -> Long = { 0L },
     onScrubbing: (Boolean) -> Unit = {},
     label: (Long) -> String = { "" },
+    /** Ink on the page (follows the theme); white over video. */
+    color: Color = PrismColors.White,
 ) {
     var scrub by remember { mutableStateOf<Float?>(null) }
     val grow by animateFloatAsState(if (scrub != null) 1f else 0f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow), label = "Seek grow")
@@ -128,17 +131,17 @@ fun GlassSeekBar(
             val r = CornerRadius(h / 2)
             val f = fraction()
             val d = duration()
-            drawRoundRect(Color(0x29FFFFFF), Offset(0f, y), Size(size.width, h), r)
+            drawRoundRect(color.copy(alpha = 0.16f), Offset(0f, y), Size(size.width, h), r)
             if (d > 0) {
                 val b = (buffered().toFloat() / d).coerceIn(f, 1f)
-                drawRoundRect(Color(0x33FFFFFF), Offset(0f, y), Size(size.width * b, h), r)
+                drawRoundRect(color.copy(alpha = 0.22f), Offset(0f, y), Size(size.width * b, h), r)
             }
-            drawRoundRect(Brush.horizontalGradient(listOf(Color(0x8CC9C9CF), Color.White), endX = size.width * f.coerceAtLeast(0.01f)),
+            drawRoundRect(Brush.horizontalGradient(listOf(color.copy(alpha = 0.55f), color), endX = size.width * f.coerceAtLeast(0.01f)),
                 Offset(0f, y), Size(size.width * f, h), r)
             val cx = size.width * f
             val radius = (6.dp + 5.dp * g).toPx()
-            drawCircle(Color.White.copy(alpha = 0.18f * g), radius * 2f, Offset(cx.coerceIn(radius, size.width - radius), size.height / 2))
-            drawCircle(Color.White, radius, Offset(cx.coerceIn(radius, size.width - radius), size.height / 2))
+            drawCircle(color.copy(alpha = 0.18f * g), radius * 2f, Offset(cx.coerceIn(radius, size.width - radius), size.height / 2))
+            drawCircle(color, radius, Offset(cx.coerceIn(radius, size.width - radius), size.height / 2))
         }
         // The time bubble follows the thumb while scrubbing.
         if (scrub != null) {
@@ -151,9 +154,9 @@ fun GlassSeekBar(
                         layout(constraints.maxWidth, 0) { p.placeRelative(x, -(p.height + 14.dp.roundToPx())) }
                     }
                     .graphicsLayer { alpha = grow; val s = 0.85f + 0.15f * grow; scaleX = s; scaleY = s }
-                    .glass(RoundedCornerShape(PrismRadius.chip), GlassStyle.Tinted)
+                    .background(color, RoundedCornerShape(PrismRadius.chip))
                     .padding(horizontal = PrismSpace.m, vertical = PrismSpace.xs + 2.dp),
-            ) { PrismText(text, style = Prism.type.label, color = PrismColors.White, maxLines = 1) }
+            ) { PrismText(text, style = Prism.type.label, color = if (color.luminance() > 0.5f) Color(0xFF0E0E10) else Color.White, maxLines = 1) }
         }
     }
 }
@@ -179,12 +182,13 @@ fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = 
         swap.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 900f))
     }
     val label = if (playing) "Pause" else "Play"
-    val surface = if (glass) Modifier.glass(CircleShape, GlassStyle.Tinted)
-    else Modifier.background(Brush.verticalGradient(listOf(Color.White, Color(0xFFE4E6ED), Color(0xFFB9BDC8), Color(0xFFD0D3DB))), CircleShape)
-        .border(1.dp, PrismColors.Silver, CircleShape)
+    // On the page: the theme's solid pill colour (black on light, white on dark). Over video: dark glass, any theme.
+    val accent = PrismColors.Accent
+    val surface = if (glass) Modifier.background(Color(0x59000000), CircleShape).border(1.dp, Color(0x33FFFFFF), CircleShape)
+    else Modifier.background(accent, CircleShape)
     Box(
         modifier.size(size)
-            .drawBehind { if (!glass) drawCircle(Color.White.copy(alpha = 0.10f), this.size.minDimension * 0.62f) }
+            .drawBehind { if (!glass) drawCircle(accent.copy(alpha = 0.08f), this.size.minDimension * 0.62f) }
             .prismClickable(label = label, depth = 0.9f, haptic = true, onClick = onClick)
             .then(surface)
             .semantics { contentDescription = label },
@@ -194,7 +198,7 @@ fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = 
             if (shown) dev.nostafobic.prism.R.drawable.ic_pause else dev.nostafobic.prism.R.drawable.ic_play, null,
             Modifier.graphicsLayer { val s = 0.6f + 0.4f * swap.value; scaleX = s; scaleY = s; alpha = swap.value }
                 .then(if (!shown) Modifier.offset(x = size * 0.025f) else Modifier),
-            size = size * 0.4f, tint = if (glass) Color.White else Color(0xFF131317),
+            size = size * 0.4f, tint = if (glass) Color.White else PrismColors.OnAccent,
         )
     }
 }
@@ -277,11 +281,11 @@ fun NowPlayingBars(playing: Boolean, modifier: Modifier = Modifier, color: Color
 @Composable
 fun LevelPill(@DrawableRes icon: Int, level: () -> Float, modifier: Modifier = Modifier) {
     androidx.compose.foundation.layout.Row(
-        modifier.glass(RoundedCornerShape(50), GlassStyle.Tinted).padding(horizontal = PrismSpace.m, vertical = PrismSpace.s),
+        modifier.background(Color(0xB3000000), RoundedCornerShape(50)).padding(horizontal = PrismSpace.m, vertical = PrismSpace.s),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(PrismSpace.s),
     ) {
-        PrismIcon(icon, null, size = 18.dp, tint = PrismColors.White)
+        PrismIcon(icon, null, size = 18.dp, tint = Color.White)
         Canvas(Modifier.size(width = 120.dp, height = 6.dp)) {
             val r = CornerRadius(size.height / 2)
             drawRoundRect(Color(0x33FFFFFF), cornerRadius = r)

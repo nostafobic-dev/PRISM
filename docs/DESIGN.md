@@ -12,7 +12,7 @@ The Liquid Glass sections below describe the look before beta08 and are kept for
 - **Hero cards**: a black card (both themes) for the main figure and quick actions; one violet gradient card for the Safe.
 - **Chrome**: no top bar surface (logo + wordmark, round settings button; the page colour fades in behind); floating white tab bar whose active tab grows into a black pill with its label.
 - **Motion**: `entrance()` stagger on page open, `CountUp`, `floating()` empty-state icon, tab pill spring, liquid press, gliding progress. Reduced motion turns them off.
-- **Player**: always dark (cinema), with the media controls in `design/Media.kt`.
+- **Player**: follows the theme like every screen (cover-colour wash on paper or a deeper glow on dark; the play disc is the theme's accent pill). The video surface and its overlay controls are always white on black. Media controls in `design/Media.kt` take a colour (ink on the page, white over video).
 
 ## Core theme (kept from V1.2.0)
 

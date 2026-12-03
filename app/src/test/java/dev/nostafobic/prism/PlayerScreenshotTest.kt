@@ -65,6 +65,15 @@ class PlayerScreenshotTest {
             art.asImageBitmap(), PlayerArt.tint(art), fullscreen = false)
     }
 
+    @Test fun audioDark() {
+        val art = cover()
+        shoot("player-audio-dark", PlayerView("Golden hour", playing = true, index = 1, queue = queue, repeat = Player.REPEAT_MODE_ALL, speed = 1.25f),
+            art.asImageBitmap(), PlayerArt.tint(art), fullscreen = false, dark = true)
+    }
+
+    @Test fun videoDark() = shoot("player-video-dark", PlayerView("Lecture 04", playing = false, video = true, index = 3, queue = queue),
+        null, Color(0xFF3C7AFF), fullscreen = false, dark = true)
+
     @Test fun audioWithoutCover() =
         shoot("player-audio-nocover", PlayerView("Neon rain", playing = false, index = 2, queue = queue), null, null, fullscreen = false)
 
@@ -75,9 +84,9 @@ class PlayerScreenshotTest {
     @Test fun videoFullscreen() = shoot("player-video-full", PlayerView("Lecture 04", playing = false, video = true, index = 3, queue = queue),
         null, null, fullscreen = true)
 
-    private fun shoot(name: String, view: PlayerView, art: androidx.compose.ui.graphics.ImageBitmap?, tint: Color?, fullscreen: Boolean) {
+    private fun shoot(name: String, view: PlayerView, art: androidx.compose.ui.graphics.ImageBitmap?, tint: Color?, fullscreen: Boolean, dark: Boolean = false) {
         compose.setContent {
-            PrismTheme(dark = true) {
+            PrismTheme(dark = dark) {
                 PlayerUi(view, clock, actions, art, tint, fullscreen, { null }) { modifier ->
                     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF1B3B6F), Color(0xFF6A2C70), Color(0xFFE07A5F)))))
                 }

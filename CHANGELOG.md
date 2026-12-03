@@ -11,7 +11,7 @@ A new look for the whole app, built from the owner's reference designs, with mot
   - Warm paper background, solid white rounded cards and grouped lists.
   - Black pill buttons and chips, with white pills as the second choice; icons sit in soft round wells.
   - Large bold titles and quiet grey labels. Colour only for small accents and two hero cards.
-- **Light and dark themes**: **Settings → Appearance → Theme**: System (default), Light or Dark. The status bar icons follow, and the player is always dark.
+- **Light and dark themes**: **Settings → Appearance → Theme**: System (default), Light or Dark. The status bar icons follow. **Everything follows the theme, the player included**: the song view, video details and Up next turn light or dark, while the video itself and the controls over it stay on black so they're always readable.
 - **Tab bar**: a floating white pill; the tab you're on grows into a black pill with its name.
 - **Cloud home**:
   - a black **Telegram Cloud** card with your file count (it counts up), folders and size, and quick **Upload**, **Folder** and **Sync**
@@ -19,16 +19,16 @@ A new look for the whole app, built from the owner's reference designs, with mot
 - **Hub** tiles show their icons in round wells; empty screens show a large, gently floating icon with a short explanation.
 - **Toasts** are a dark pill at the bottom.
 - **Motion**: when a page opens, its cards rise in one after another; numbers count up; the tab pill springs between tabs; buttons, tiles and rows sink and spring back under a finger; progress bars glide. With Reduced motion, things simply appear.
-- **The hub's browser page** (what a paired computer sees) follows the same look when that device is in light mode, and keeps the dark look in dark mode. The broadcast player stays dark, like the app's player.
+- **The hub's browser page and the broadcast player** (what a paired computer or a viewer sees) follow the viewer's device: light in light mode, dark in dark mode. The video picture and its overlay controls stay dark in both.
 - Settings: **Glass intensity** and **Live blur** are gone (there's no glass any more); the top bar's **RGB** pill moved to **Settings → Spectrum light**.
 
 **Test this**
-- [ ] Install `…-optimized.apk` over beta07; **Settings** reads `2.0.0-beta08-optimized (215)`.
+- [ ] Install `…-optimized.apk` over beta07; **Settings** reads `2.0.0-beta08-optimized (216)`.
 - [ ] Look at every tab in light and dark (**Settings → Appearance → Theme**), and with **System** while switching the phone's dark mode. Text should always be readable and the status bar icons visible.
 - [ ] Switch tabs: the black pill springs to the new tab with its name, and the page's cards rise in quickly. Scroll a long Library: rows don't animate while scrolling.
 - [ ] **Cloud** (signed in): the black card counts up to your file count; **Upload**, **Folder** and **Sync** work; the violet **Safe** card opens the Safe; back returns.
-- [ ] Open the player from Library: it's dark even on the light theme, with no white flash.
-- [ ] On a laptop in light mode, open the hub's address: paper background, white cards, black buttons. In dark mode it stays dark.
+- [ ] Play a song and a video from Library in **Light** and in **Dark**: the song view (cover-colour wash, black or white play button), video details and Up next follow the theme; controls over the video stay white; no flash when it opens.
+- [ ] On a laptop in light mode, open the hub's address and a broadcast link: paper background, white cards, black buttons; a song plays on a light page with a black play button. Switch the laptop to dark mode: both pages turn dark.
 - [ ] Turn on Reduced motion (Android → Accessibility → Remove animations): pages appear without motion.
 
 ## 2.0.0-beta07 · 2026-12-03

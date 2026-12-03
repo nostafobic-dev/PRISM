@@ -5,7 +5,7 @@ Written 2026-12-03 at the end of a long session (beta05 → beta07, then the sta
 ## Where things are
 
 - **Repo:** `nostafobic-dev/PRISM` (public). Work happens on branch **`ccr-2e701641-hxseha`**. `main` was never touched; the owner merges when they want.
-- **Last finished release:** `2.0.0-beta08`, versionCode 215 (new look), all pushed, APK sent. 153 JVM/Robolectric tests (1 skipped on purpose), lint clean.
+- **Last finished release:** `2.0.0-beta08`, versionCode 216 (new look, player follows the theme), all pushed, APK sent. 153 JVM/Robolectric tests (1 skipped on purpose), lint clean.
 - **Owner's workflow:** after every change, push the source and send the optimized arm64 APK (`app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`, renamed `PRISM-<version>-<code>-arm64-v8a-optimized.apk`). Bump `versionCode` each time so it installs over the last one.
 - `reference/` (old V1.2.0 source) is **not** in the public repo (`.gitignore`); it is only in the owner's zips.
 
@@ -40,7 +40,7 @@ Everything in the beta06 and beta07 **Test this** lists in `CHANGELOG.md`. In pa
 
 ## Done in this session after beta07: beta08 UI/UX redesign (N-37)
 
-Shipped as `2.0.0-beta08` (214): palette by role with light/dark themes, the kit restyled, floating tab bar, Cloud hero + Safe cards, motion helpers (`entrance`, `CountUp`, `floating`). The web hub page follows the light look via a `prefers-color-scheme: light` layer at the end of `hub.css`; the broadcast player (`watch.*`) stays dark like the app's player. **Still to do:** the owner's review on a phone, motion tuning, and any screens the owner still finds weak (ask for screenshots). The original spec is kept below.
+Shipped as `2.0.0-beta08` (214): palette by role with light/dark themes, the kit restyled, floating tab bar, Cloud hero + Safe cards, motion helpers (`entrance`, `CountUp`, `floating`). The web hub page follows the light look via a `prefers-color-scheme: light` layer at the end of `hub.css`; the broadcast player (`watch.*`) has the same light layer (video stays on black). **Still to do:** the owner's review on a phone, motion tuning, and any screens the owner still finds weak (ask for screenshots). The original spec is kept below.
 
 ### Spec
 
@@ -54,7 +54,7 @@ The owner said the app "still looks cheap" and sent reference screenshots of a f
 - **Hero cards:** black card with white text (counts, storage bar, quick actions in dark tiles); one colour-gradient card (violet) for the Safe.
 - **Tab bar:** floating white pill; the active tab expands into a black pill with icon + label (spring), others icon-only grey.
 - **Motion:** tab pill morph; page fade-through; list items rise in with a short stagger only when a page first appears; numbers count up; progress bars animate; press = scale + shade (existing `prismClickable`); empty-state icon floats gently. Everything respects Reduced motion.
-- **Player** stays dark; Settings gets **Theme: System / Light / Dark**.
+- **Player** follows the theme like every screen (video and its overlay controls stay on black); Settings has **Theme: System / Light / Dark**.
 
 Implementation approach (so it reaches every screen at once): make colours semantic through a `CompositionLocal` palette (light/dark) behind `PrismColors`, restyle the kit in `design/` (surfaces instead of glass, buttons, toggles, chips, fields, dialogs, toasts, empty states, tab bar, top bar, page background), add the motion helpers, then reshape key screens (Cloud home with the black hero card and the violet Safe card; Hub tiles; Settings). Afterwards: the web hub and broadcast player CSS to match.
 
