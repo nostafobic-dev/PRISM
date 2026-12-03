@@ -1,0 +1,203 @@
+# Changelog
+
+Newest first.
+
+## 2.0.0-beta05 · 2026-12-03
+
+A reliability pass from the owner's brief. None of it has been checked on a phone yet: see [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
+
+**Added**
+- **Fast phone-to-phone transfer (beta, off by default).** Turn it on in **Settings → Nearby** on both phones.
+  - Files go **both ways** between two phones over Wi-Fi Direct, without a browser and without installing a certificate. The phone that joined receives what the other shares or sends into **Received**, and sends files back with **Choose a file to send**.
+  - Pairing uses the hub's usual 8-character code. The two phones prove they both know it without sending it (J-PAKE). A wrong code counts against the same one-minute limit as typing it in a browser.
+  - Files travel over TLS 1.3. Only the sending phone's own certificate authority is trusted, and its IP address must match the certificate. Nothing goes over plain TCP except the pairing exchange, and that exchange is built for an open network.
+  - The same rules as the browser apply: a file sent to you waits until you enter the transfer code; private files need their code; you can disconnect the phone from **Devices**. A file the joined phone sends shows a code; the hosting phone accepts it in **Hub → Files → Transfers** (now with a progress bar), and sending starts by itself.
+  - Both directions show MB/s and time left, with **Cancel** and **Resume**. Every byte is checked against SHA-256, computed while the file streams, before it counts as received.
+- **Nearby → Send** asks for a 5 GHz Wi-Fi Direct group first and falls back to the phone's own choice. The group panel shows the band.
+- **Guide: Away from home, your own tunnel.** How to reach a phone at home from elsewhere with your own Tailscale, ZeroTier or WireGuard, by routing to the phone's home address. It also explains why a VPN app on the phone itself isn't used, and never to open a router port. PRISM adds no relay, signalling or cloud service.
+
+**Changed**
+- **Tabs:** Download · Queue · Library · **Vault** · Hub.
+  - The Tools tab and its pages are gone: Trim, Extract, Compress, Audio tools, Tags & cover, Subtitles and the phone's Convert page.
+  - Vault is its own tab now. In the Queue, the lock icon on a finished video opens Vault's **New vault** with that video already chosen.
+  - Paired browsers can still ask the phone to convert a file through the hub.
+- **Switching tabs** is lighter.
+  - The new tab fades in over 140 ms and the old one is dropped at once. Before, the whole screen faded and scaled while both screens were alive. With Reduced motion there is no fade.
+  - Each tab keeps its scroll position and what you were doing when you switch away and back: the analyzed link and choices on Download, the filter on Queue, a running vault job.
+- **Queue and Library** build only the rows on screen.
+  - Library scans the folder in the background and keeps showing the old list while it refreshes.
+  - Thumbnails are cached in memory (capped by size), so switching tabs doesn't decode them again.
+- **Queue filters:** exactly **Active · Done · Failed**, with Active first. Cancelled downloads are listed under Failed so you can still retry or dismiss them.
+- **Queue cards** are shorter: a smaller cover, one status line, and Cancel/Dismiss on the title row. Buttons stay 48 dp.
+- **Settings → Smoothness** shows frame times per tab (from JankStats), so you can compare before and after on a phone.
+- **Download notification** works like a download manager now. It is still one notification that the next job reuses, with no duplicates.
+  - It shows the title, a clear state (Connecting, Downloading, Merging video and audio, Converting, Adding cover art, Saving file) and how many items are waiting.
+  - While downloading it shows the percent, the speed (for example 3.1 MB/s) and the time left. The bar covers video and audio parts as one. Speed and time left disappear once processing starts.
+  - **Cancel** stops the job shown. Tapping the notification opens the Queue, scrolls to that job and highlights it.
+  - Updates arrive about once a second. A new job or state shows at once.
+  - When the queue is finished the live notification goes away and leaves one quiet summary (“Saved”, “Download failed”, or “2 saved · 1 failed”).
+  - Scheduled downloads use the same notification.
+  - If notifications are off, downloads still run, and the Queue shows a note with **Turn on**.
+- **Hub → Connect** starts with **1 · Trust this phone**.
+  - It explains in plain words why browsers warn: the hub uses PRISM's own certificate authority, not a public website certificate.
+  - It keeps **Share certificate** and **Export .cer**.
+  - The SHA-256 fingerprint is shown in four short lines, with **Copy**.
+  - It has step-by-step install guides for Android, Windows, Mac, iPhone/iPad and Linux. Each guide includes a fingerprint check and is honest that Android and iOS need a manual step in Settings.
+  - HTTPS stays strict: no plain-HTTP mode, no skipped certificate checks, no cloud service.
+
+**Fixed**
+- **Scrolling and switching tabs felt like a low frame rate** (reported on beta05). Causes found and fixed:
+  - **The APK was a debug build.** Android doesn't optimise debuggable apps ahead of time, and Compose runs with extra debug work, so debug builds are much slower than release ones. There is now an **optimized** APK: release code, not debuggable, with Compose's startup and scroll profiles. It uses the same package and public test key, so it installs over the debug APK and keeps your data. Use it from now on. The debug APK stays for debugging.
+  - Every download progress update (about every 0.65 s) redrew the app frame and the open screen, whichever tab it was. Now only the Queue tab's badge and the Queue screen update.
+  - Library thumbnails: a fast scroll could start dozens of video-frame decodes at once, competing with scrolling for the CPU. Now at most two run at a time, rows scrolled past are skipped, and files without a picture aren't retried on every pass.
+  - The light field behind every screen was four full-screen gradients drawn on every frame, and again inside the live blur. It is now painted once, small, and stretched. It looks the same (screenshots differ by at most 2 colour levels).
+  - The tab-switch fade no longer renders the whole screen into an extra buffer, and the bars' lens shader reads three samples instead of four.
+- **Settings → Appearance → Live blur** (Android 12+, on by default): turns off the real blur behind the top and tab bars if scrolling still isn't smooth. The bars then use plain glass.
+- **Settings → Smoothness** now counts the whole frame, including drawing on the GPU (Android 12+). Before, it counted only the main thread, which hid drawing costs such as the blur.
+- Settings shows the build number next to the version.
+- **Uploads from a browser to the hub were slow.** Every 1 MiB piece waited about 40 ms for the browser's delayed acknowledgement, because the hub sent each reply in small parts with Nagle's algorithm on. The hub now sends replies at once (`TCP_NODELAY`). On this build machine's loopback, chunked uploads went from about 20 MB/s to about 290 MB/s. The browser protocol is unchanged.
+- **Song covers were missing now and then.** What was going on:
+  - When yt-dlp failed to add the cover, the whole song download could fail.
+  - Nothing checked that the saved file really had a cover.
+  - The Library relied on Android's thumbnail. That doesn't work for folders picked through Android's file picker, and it can be out of date.
+
+  What PRISM does now:
+  - A cover or tag step that fails after the song has downloaded no longer fails the download. If converting the thumbnail fails before the download starts, PRISM retries once without it.
+  - After every song download PRISM checks the file for a cover. If there isn't one, it embeds the thumbnail yt-dlp fetched (or the one found when the link was analyzed), then checks again. This works for MP3, M4A and FLAC (attached picture) and Opus (`METADATA_BLOCK_PICTURE`).
+  - Every song also gets a small companion cover inside PRISM, tied to the saved file and kept across restarts. The Queue and Library use it. WAV can't hold a cover, so its cover appears only in PRISM.
+  - Library covers try the companion, then the picture inside the file, then Android's thumbnail. Videos fall back to a frame.
+  - If there is no cover anywhere, the song still saves and the status says "No cover art".
+
+**Test this**
+- [ ] Install `…-optimized.apk` over the current PRISM, then open Settings and check the version reads `2.0.0-beta05-optimized (207)`. Open each tab once, then scroll a long Library and switch tabs quickly. Open **Settings → Smoothness → Refresh** and note the numbers. Turn **Live blur** off, restart PRISM, repeat, and compare. Please send both sets of numbers and your phone model.
+- [ ] The tabs read Download, Queue, Library, Vault, Hub. Queue → a finished video → lock icon → Vault opens **New vault** with that video selected.
+- [ ] With a long Library, switch Download ↔ Library ↔ Queue quickly 20 times. There should be no pause or blank frame, and scroll positions should stay. Then open Settings → Smoothness → Refresh and note the numbers.
+- [ ] Cancel a download and find it under **Failed**. **Retry** should move it back to **Active**.
+- [ ] Queue 3 videos, then pull down the notification shade:
+  - the title, percent, speed and time left update about once a second
+  - "Merging video and audio" appears with a moving bar
+  - the next item replaces the first in the same notification
+  - **Cancel** stops the item shown
+  - tapping the notification opens the Queue on that item
+  - at the end only the summary is left
+- [ ] Android 13+: deny notifications, queue a download, and check that it still finishes and the Queue shows "Notifications are off". Android 11: the notification appears without any prompt.
+- [ ] Download one YouTube song in each format (MP3, M4A, Opus, FLAC, WAV):
+  - the cover shows in the Queue and Library, and also in another music app (except WAV)
+  - repeat with **Settings → Save to** set to a folder picked through Android's file picker
+  - restart PRISM and check the covers are still there
+- [ ] Follow **Hub → Connect → Trust this phone** on each device you have (Android Chrome, Windows, Mac, iPhone, Linux). Check that the fingerprint matches, then confirm the hub address opens with no warning and pairing still works.
+- [ ] Upload a 1 GB file from a laptop browser to the hub (Files → upload, or a transfer to the phone) and note the MB/s. Compare with beta04 if you still have it installed.
+- [ ] Fast transfer, with two phones and **Settings → Nearby → Fast phone-to-phone transfer** on both:
+  - Phone A: Hub → Nearby → **Send**. Note the band shown (5 GHz or 2.4 GHz).
+  - Phone B: **Receive** → Join. Phone A: **New pairing code**. Phone B: enter it under **Fast transfer** → Pair. A wrong code should be refused.
+  - Phone A: Files → send a 1–2 GB video to phone B. Phone B: **Accept** with the transfer code → **Save**. Note the MB/s, and check the file plays from Received.
+  - The other way: phone B: **Choose a file to send** (1–2 GB). Phone A: Hub → Files → **Enter code** with the code B shows. B sends by itself; A then taps **Save to Received**. Note the MB/s.
+  - Do the same files through **Open sender's hub** in the browser (download, and upload from B) and compare the times.
+  - Mid-transfer: turn Wi-Fi off on B for 10 s, turn it back on, rejoin and pair again, then tap **Resume**. It should continue, not restart. **Cancel** should remove the partial file.
+  - Phone A: Devices → disconnect phone B during a transfer. It should stop at once.
+- [ ] Optional: follow **GUIDE → Away from home** with your own tunnel and a home subnet router, and report whether the hub opens and pairs.
+
+## 2.0.0-beta04 · 2026-12-02
+
+**New**
+- **Tabs:** Download · Queue · Library · Tools · Hub; Settings moved to the top bar.
+- **Tools tab:**
+  - **Trim & cut**, with a frame strip, a two-handle selector, keep or remove, and an optional exact cut.
+  - **Extract** the audio (without re-encoding or to a new format), one frame (JPG/PNG), or a GIF.
+  - **Compress** to a size (8–100 MB or custom).
+  - **Audio tools**: loudness, cut silence, speed, pitch, volume.
+  - **Tags & cover**.
+  - **Subtitles**: add as a track, burn in (with Geist), or shift the timing.
+  - Convert and Vault moved here.
+  - Every tool runs in the background with progress, Cancel and Play/Open/Share.
+- **Library & player:**
+  - Everything PRISM saved, with filters, search and Play all.
+  - Media3 player with background audio and lock-screen controls, picture-in-picture, speed, repeat/shuffle, a queue and a sleep timer.
+  - Queue's **Play** opens it.
+- **Playlist & channel downloads:** choose items, one quality for all, queue up to 300.
+- **Subtitles only:** save the chosen tracks as files.
+- **Scheduled downloads:** In 1 hour / Tonight 1 AM / Tomorrow 6 AM, and Wi-Fi only. Downloads that are queued or scheduled now survive the app closing.
+- **Copied-link offer** when PRISM opens (can be turned off).
+- **Hub Clipboard:** share text and links between the phone and paired browsers.
+- **Watch party** for broadcasts: the phone is the remote and viewers stay in sync.
+
+**Fixed**
+- Queued downloads were marked "interrupted" when the app restarted; only downloads that were actually running are now.
+
+**Test this**
+- [ ] Trim a video with and without Exact cut; cut out a middle part; make a GIF; compress a video to 25 MB; burn in an SRT.
+- [ ] Library: play a song, leave the app (it keeps playing), set a 15-minute sleep timer; play a video and press Home (picture-in-picture).
+- [ ] Queue a 5-item playlist; schedule one download for In 1 hour with Wi-Fi only, close PRISM, and check it runs.
+- [ ] Copy a YouTube link in another app, open PRISM: the Download offer appears once.
+- [ ] Hub Clipboard between the phone and a browser; watch party with two viewers.
+
+## 2.0.0-beta03 · 2026-12-02
+
+**Runs on Android 11 to 16** (was Android 16 only, which caused "problem parsing the package" on older phones).
+- Minimum Android 11 (API 30); still targets and is tuned for Android 16 (API 36).
+- APKs for every CPU type: ARM64, 32-bit ARM, x86_64 and x86, plus one universal APK. The ARM64 build keeps the 16 KB-aligned libraries Android 15/16 phones need.
+- Fallbacks on older versions:
+  - live glass blur needs Android 12 (refraction needs 13), so Android 11 gets frosted glass
+  - dialogs and the share sheet use a deeper dim where the system can't blur
+  - the silver intro filter uses a layer paint before Android 12
+  - Wi-Fi Direct asks for Location on Android 11–12 and for Nearby devices on 13+
+  - notifications are only asked for on 13+
+  - the Wi-Fi Direct receiver and file reads use compatible calls
+- Build safety: lint now fails the build if code calls an API newer than Android 11 without a version check, and 7 new tests render the main screens on an Android 11 runtime (74 tests in total).
+
+## 2.0.0-beta02 · 2026-12-02
+
+**Fixed**
+- Opening the hub address without `https://` showed "didn't send any data" on other devices. The hub now recognises plain HTTP on its port and redirects to the `https://` address (same page and path). Encrypted connections are unchanged.
+- The Hub home shows the full `https://` address instead of hiding the prefix.
+- GUIDE: troubleshooting table for connecting other devices.
+
+## 2.0.0-beta01 · 2026-12-02
+
+The full app on the rebuild: every V1.2.0 feature, every audit finding fixed, and Liquid Glass throughout.
+
+**Fixed (audit IDs)**
+- **F-01 Wi-Fi Direct**: hosting and finding are two exclusive modes, Send and Receive, each with a Stop button. Switching modes first shuts down the old one and waits for Android to confirm (3 s at most). The hotspot button and the silent fallback to a hotspot are gone. The sending phone shows the group's Wi-Fi name and password. Turning Wi-Fi Direct off is handled, errors use plain words, and the broadcast receiver is no longer exported.
+- **F-02 Private codes**:
+  - Lifetimes: 15 s for file and viewer codes, 120 s for pairing and offers. An offer's lifetime no longer depends on its code.
+  - Re-opening the code sheet shows the same code; **New code** is a separate action.
+  - **Done** never cancels a code; **Cancel code** does.
+  - The status shown (Active, Used, Expired, Cancelled, Replaced) comes from the hub, and the last failure reason is shown on the phone.
+  - Browser countdowns no longer depend on the phone's clock, and codes avoid look-alike characters.
+  - A file you picked as private stays private even if the screen rotates while the file picker is open.
+  - New tests run the whole private-file unlock over real HTTPS.
+- **F-03 Outbound requests**: one policy allows only public addresses (IPv4 and IPv6, including addresses hidden inside IPv6). It is checked on every redirect, for hub links and for subtitle downloads.
+- **F-04 Converter**:
+  - Inspects each file before converting, so audio-only → video and silent video → audio give a clear message up front.
+  - Reads more formats: TS, FLV, WMV/ASF, MPEG, AIFF and AMR.
+  - MKV keeps every audio and subtitle track; audio outputs keep cover art.
+  - Uses your bitrate and resolution settings.
+  - Shows real progress, and Cancel (in the app or the notification) stops FFmpeg within about 1 s. It also stops cleanly when Android's time limit hits, so it never gets stuck as "busy".
+  - Gives each file its own result, checks free space before starting, needs less temporary storage, and keeps read access to every file in a long batch.
+- **F-05**: Stop Hub cancels downloads and conversions the hub started. Your own queue is not touched.
+- **F-06 Library**: **Add temporary copy** says what it does. **Stop sharing** asks first. New **Save a copy**.
+- **F-07 Server**: a clean "Hub is busy" (503) when overloaded. Media and page files reuse connections and are cached, so seeking is smoother.
+- **F-08**: the Hub no longer redraws its whole screen every 0.7 s. Pages show "Start the hub" instead of going blank.
+- **F-09**: web null-safety fix; docs match the app.
+- **F-10**: the Hub is a home grid that opens Connect, Nearby, Share files, Broadcast, Convert and Devices.
+- **F-11 Broadcast**:
+  - Streams your media files (not camera or microphone).
+  - Viewers get their own role: they can watch the broadcast and nothing else. Each needs a 15 s single-use code; you can cap the number of viewers; access lasts 4 hours.
+  - Files stream straight from storage, with thumbnails, durations and SRT subtitles.
+  - Viewers get a web player with full controls and a file manager.
+  - The phone stays awake (and Wi-Fi at full speed) only while someone is watching.
+- **F-12**: a native broadcast studio that keeps running in the background. The old in-app web studio, WebRTC, and the camera and microphone permissions are gone.
+- **F-13 / F-14 Look**:
+  - Liquid Glass with live blur and refraction on the floating bars, toasts and dialogs, and a **Glass intensity** setting.
+  - PrismFx motion with haptics, which becomes simple fades when Android animations are off.
+  - Material components are removed entirely; buttons size to their labels, layouts use grids, tab bar and top bar float.
+- **F-15 Intro**: tapping no longer skips the intro.
+
+**Other**
+- PRISM is now licensed under GPL-3.0 (`LICENSE`).
+- The web hub and the broadcast player use the same glass design as the app.
+- 66 automated tests, up from 11: units, real HTTPS end-to-end flows, Robolectric, and screenshots of every main screen.
+
+## 2.0.0-alpha01 · M0 Foundation · 2026-12-02
+
+The new project, design tokens, floating glass tab bar, docs and CI.

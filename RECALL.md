@@ -1,0 +1,108 @@
+# RECALL: memory of the first PRISM session
+
+Read this first in a new session, then `docs/FUTURE.md` (the plan) and `CLAUDE.md` (working rules). It summarises a long conversation so nothing important is lost.
+
+---
+
+## 1. Who and what
+
+- **Owner:** nostafobic-dev (AKA ISeeBlueZz). Built PRISM V1.2.0-android and wrote a master audit of it (`docs/reference/v1.2.0-master-audit.md`), merging their own notes with Claude's and ChatGPT's reviews.
+- **PRISM** = *Processing, Retrieval, Integration, Storage & Management*. An Android media app: download (yt-dlp), convert and edit (FFmpeg), Vault (MP4Vault V2 encrypted backups), local HTTPS **Hub** (pair browsers, share files, clipboard), **Broadcast** (stream media files to viewers with codes, watch party), Library + player.
+- **License:** GPL-3.0 (the owner chose it; youtubedl-android is GPL-3.0).
+- **Repo:** `nostafobic-dev/PRISM` on GitHub (**public**). The first session couldn't push and the owner uploaded zips. From the beta05 baseline on (Dec 2026), Claude pushes to its session branch and the owner wants the source pushed and the APK sent after every change.
+
+## 2. How the owner likes to work
+
+- Wants the **APK to test** and the **full source zip** (with assets) after each round, via file send.
+- Tests on real phones (has Android 13 and Android 16 devices) and reports bugs in short messages.
+- Wants plain explanations. They asked "what does debug version mean?" and "don't you have access?", so explain environment limits simply.
+- Wants to be told **before** anything gets rebuilt from scratch. Prefers fixing over rewriting.
+- Likes ambitious feature lists and said "add all" to every idea offered. Has limited tokens per session, so keep replies focused.
+- Design taste: **iOS-27-style Liquid Glass**, black/silver with spectrum light, professional and compact controls (small label → small button), no Material/Pixel look, prism motion graphics. Considers the current glass **not yet 100 %**.
+
+## 3. Timeline of this session
+
+| Version | What happened |
+|---|---|
+| alpha01 (M0) | New project scaffold, own design system (no Material), docs, CI workflow, Robolectric screenshot tests |
+| — | Owner said "fix all the bugs and build like instructed, send APK + source". Decision: port the V1.2.0 engine into the new project and fix every audit finding instead of rewriting (owner agreed implicitly) |
+| beta01 | All audit findings F-01…F-15 fixed. Liquid Glass kit with AGSL backdrop. Native broadcast with web player and file manager. 66 tests |
+| — | GPL-3.0 license added on request |
+| beta02 | Bug: other devices got "didn't send any data" because the address had no `https://` (the UI had hidden the prefix). Fix: the hub detects plain HTTP and redirects to HTTPS; the UI shows the full URL |
+| beta03 | Bug: "problem parsing the package" on Android 13 (minSdk was 36). Fix: minSdk 30 (Android 11), target 36, APKs per ABI + universal, version-gated fallbacks, lint NewApi guard, Android 11 render tests |
+| beta04 | Added 11 features: Tools tab (trim/cut, extract audio/frame/GIF, compress, audio FX, tags & cover, subtitles add/burn/shift), Library + Media3 player, playlist/channel downloads, subtitles-only, scheduled + Wi-Fi-only downloads (WorkManager), copied-link offer, hub clipboard, broadcast watch party. 104 tests |
+
+## 4. Current state (end of session)
+
+- **Version:** `2.0.0-beta04`, versionCode 204, package `dev.nostafobic.prism` (debug: `.debug`), minSdk 30, targetSdk 36.
+- **Tabs:** Download · Queue · Library · Tools · Hub; Settings via the top-bar gear.
+- **Tests:** 104 JVM/Robolectric tests, lint clean. Screenshots render to `app/build/screenshots/`.
+- **Owner testing beta04.** Reported so far:
+  1. Chrome: **"Your connection is not private"** on `https://<ip>:7743` (private CA not trusted by default).
+  2. **File transfer slower than SHAREit.**
+  3. Wants to **discuss WAN** next session.
+  These are recorded with ideas in `docs/FUTURE.md` → "Known issues".
+- **Next phases** (`docs/FUTURE.md`): fixes → full Liquid Glass → motion polish → optimization/low-end → open-source release → desktop (Windows/Linux/macOS) → WAN.
+
+## 5. Key decisions (details in `docs/DECISIONS.md`)
+
+- D-1…D-9 from the audit. Notable ones:
+  - no hotspot button
+  - 15 s single-use viewer codes, 120 s pairing/offers
+  - **Done never cancels a code**; "Cancel code" does
+  - "Stop sharing" with confirm
+  - tap-to-skip removed from the intro (accessibility bypasses kept)
+  - Stop Hub cancels jobs the hub started
+- N-1 package `dev.nostafobic.prism` installs **next to** V1.2.0. Open question: switch to `dev.nostafobic.grab` + original key to update in place?
+- N-2 no Material at all; N-6 GPL-3.0; N-8 public debug keystore committed (`app/debug.keystore`, password `android`). Release keys never go in git.
+- N-12 real blur only on floating chrome; cards use the Static tier. The owner wants this improved (phase 2).
+- N-14 tab layout; N-15 Media3; N-16 WorkManager; N-17 host-led watch party.
+- D-3 says HTTPS only. Changing it (e.g. a plain-HTTP option to avoid the certificate warning) needs the owner's OK.
+
+## 6. Architecture cheat sheet
+
+- `design/` Liquid Glass kit:
+  - Backdrop.kt: shared GraphicsLayer + blur + AGSL lens; real blur on 31+, lens on 33+
+  - Controls.kt: buttons, toggle, field, segmented, select, sliders, range slider, dialog
+  - PrismFx.kt, Toast.kt, GlassTabBar.kt
+- Screens: DownloadScreen, QueueScreen, LibraryScreen, ToolsScreen, HubScreen (+ HubViewModel), VaultScreen, SettingsScreen, BroadcastActivity, PlayerActivity, ShareActivity.
+- Engine:
+  - MediaEngine: yt-dlp, FFmpeg, ffprobe, runTool, convert, cancel
+  - ConvertCommand, MediaTools (pure command builders)
+  - ConvertService and ToolService (foreground)
+  - DownloadService, DownloadScheduler + ScheduledDownloadWorker, Playlists
+  - OutboundPolicy (public-address and redirect checks)
+- Hub:
+  - HubService (wake/Wi-Fi locks), HubRuntime (actions, job registry)
+  - HubHttp: TLS sniffing (peeks the first byte on Android, a JDK path in tests) and plain-HTTP redirect
+  - HubAccess (codes, sessions), HubLibrary, HubBoard (clipboard), HubTls (private CA in Android Keystore)
+  - BroadcastSession (BroadcastHub, viewer role, Party), BroadcastMedia
+  - NearbyLinks (Send/Receive state machine)
+- Web (`assets/hub/`): index.html, hub.js, transfer.js and ui.js for paired browsers; watch.html, watch.js and watch.css for the broadcast player.
+
+## 7. Environment notes for Claude (cloud container)
+
+- Android SDK isn't preinstalled. Install it with the command-line tools to `/root/android-sdk` (platform 36, build-tools 36.0.0), then `export ANDROID_HOME=/root/android-sdk`.
+- **Maven Central often answers 429.** Use a Gradle init script, *passed on the command line* (writing to `~/.gradle/init.d` was refused), that swaps Central for Google's mirror:
+  ```groovy
+  def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+  settingsEvaluated { s ->
+      [s.pluginManagement.repositories, s.dependencyResolutionManagement.repositories].each { repos ->
+          repos.removeIf { it.name == 'MavenRepo' }
+          repos.maven { url mirror }
+      }
+  }
+  ```
+  Run: `./gradlew --init-script <file> :app:lintDebug :app:testDebugUnitTest :app:assembleDebug`
+- Robolectric installs Conscrypt JVM-wide, which broke the real-HTTPS tests intermittently. Fixed with `forkEvery = 1` (one JVM per test class).
+- Android's SDK lacks `SSLSocketFactory.createSocket(Socket, InputStream, boolean)`. HubHttp peeks with `Os.recvfrom(MSG_PEEK)` on Android and uses that JDK overload via reflection only in tests (with the `SunJSSE` provider).
+- The bundled FFmpeg includes libass, fontconfig, x264, lame, opus, vorbis, vpx, aom, dav1d and webp.
+- Web pages can be tested in Chromium with Playwright against a small Node mock server (it worked for the player, file manager and watch party).
+- `npx --yes` was refused (downloads packages); use preinstalled tools.
+
+## 8. Things not to forget
+
+- Every APK so far is a **debug build** signed with the public debug key. A public release needs the owner's own key (decision pending).
+- `reference/v1.2.0/` (old source snapshot) is **not in the public repo** (owner's decision, Dec 2026; it's in `.gitignore`). It exists only in the owner's zips.
+- Never assume "same Wi-Fi" in new features (WAN is coming). Keep security checks in HubAccess, BroadcastHub and OutboundPolicy.
+- Update CHANGELOG (with "Test this"), README, GUIDE, TEST_REPORT and DECISIONS in the same commit as the code.

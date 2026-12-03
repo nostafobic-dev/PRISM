@@ -1,0 +1,205 @@
+package dev.nostafobic.prism
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.Closeable
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+import java.util.UUID
+
+internal class HubError(val status: Int, message: String) : RuntimeException(message)
+internal fun insist(ok: Boolean, status: Int, message: String) { if (!ok) throw HubError(status, message) }
+internal fun obj(vararg entries: Pair<String, Any?>) = JSONObject().also { out -> entries.forEach { out.put(it.first, it.second) } }
+internal fun array(items: Collection<*>) = JSONArray(items)
+internal fun id() = UUID.randomUUID().toString()
+internal fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
+
+internal data class HubPeer(val id: String, val name: String, val until: Long) {
+    fun json() = obj("id" to id, "name" to name, "host" to (id == "host"))
+}
+/** A one-time code. [ttlMs] is relative so browsers never depend on the host's clock (F-02 §2.9). */
+internal data class Ticket(val code: String, val until: Long, val ttlMs: Long) {
+    fun remaining(now: Long) = (until - now).coerceAtLeast(0)
+}
+
+/** What happened to a specific code, read from the server so the phone UI never guesses (F-02 §2.5). */
+internal enum class CodeStatus { Active, Used, Expired, Cancelled, Replaced }
+
+/** Why a code was rejected. Recorded per scope for host-side diagnostics; never includes the code itself. */
+internal enum class CodeFailure { Wrong, Expired, Used }
+
+internal object CodeLifetime {
+    /** Private files and broadcast viewers: short, single-use (decision D-2). */
+    const val VIEWER = 15_000L
+    /** Pairing and transfer offers keep two minutes. */
+    const val STANDARD = 120_000L
+    /** After an automatic rotation the previous code still works this long, so a viewer mid-typing is not cut off. */
+    const val ROTATION_GRACE = 3_000L
+}
+
+internal class HubAccess(private val now: () -> Long = System::currentTimeMillis) {
+    private val rng = SecureRandom()
+    private val alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    private val tickets = mutableMapOf<String, Ticket>()
+    private val graced = mutableMapOf<String, Ticket>()
+    private val ended = mutableMapOf<String, Pair<String, CodeStatus>>()
+    private val failures = mutableMapOf<String, CodeFailure>()
+    private val attempts = mutableMapOf<String, ArrayDeque<Long>>()
+    private val sessions = mutableMapOf<String, HubPeer>()
+    private val wires = mutableMapOf<String, MutableSet<Closeable>>()
+    val host = HubPeer("host", "PRISM phone", Long.MAX_VALUE)
+    var removed: (String) -> Unit = {}
+
+    private fun token(): String = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(rng::nextBytes))
+
+    /**
+     * Issues a new code for [scope], replacing any previous one. With [graceMs] > 0 the replaced code
+     * keeps working for that long (automatic rotation); otherwise it stops at once (explicit "New code").
+     */
+    @Synchronized fun issue(scope: String, ttlMs: Long = CodeLifetime.STANDARD, graceMs: Long = 0): Ticket {
+        val time = now()
+        prune(time)
+        var code: String
+        do { code = CharArray(8) { alphabet[rng.nextInt(alphabet.length)] }.concatToString() }
+        while (code.none(Char::isDigit) || code.none(Char::isLetter) || tickets.values.any { it.code == code })
+        tickets[scope]?.takeIf { it.until > time }?.let { previous ->
+            ended[scope] = previous.code to CodeStatus.Replaced
+            if (graceMs > 0) graced[scope] = previous.copy(until = minOf(previous.until, time + graceMs))
+            else graced.remove(scope)
+        }
+        return Ticket(code, time + ttlMs, ttlMs).also { tickets[scope] = it }
+    }
+
+    /** The live code for [scope], if any. */
+    @Synchronized fun peek(scope: String) = tickets[scope]?.takeIf { it.until > now() }
+
+    @Synchronized fun status(scope: String, code: String): CodeStatus {
+        val current = tickets[scope]
+        if (current?.code == code) return if (current.until > now()) CodeStatus.Active else CodeStatus.Expired
+        return ended[scope]?.takeIf { it.first == code }?.second ?: CodeStatus.Expired
+    }
+
+    @Synchronized fun cancel(scope: String) {
+        tickets.remove(scope)?.let { ended[scope] = it.code to CodeStatus.Cancelled }
+        graced.remove(scope)
+    }
+
+    @Synchronized fun lastFailure(scope: String): CodeFailure? = failures[scope]
+
+    /** This client's failed attempts in the last minute; throws 429 once it has used up its six. */
+    private fun tries(client: String, time: Long): ArrayDeque<Long> {
+        attempts.entries.removeAll { (_, hits) -> (hits.lastOrNull() ?: 0) <= time - 60_000 }
+        val tries = attempts.getOrPut(client) { ArrayDeque() }
+        while (tries.firstOrNull()?.let { it <= time - 60_000 } == true) tries.removeFirst()
+        insist(tries.size < 6 && attempts.size <= 2048, 429, "Too many attempts. Try again in a minute.")
+        return tries
+    }
+
+    /**
+     * The live pairing code, for the native link's password-authenticated key exchange (J-PAKE), which proves
+     * both phones know the code without sending it. Nothing is consumed here: a successful exchange then calls
+     * [pair] with the same code, and a failed one calls [failedPairing]. Rate limits are the same as typing a code.
+     */
+    @Synchronized fun pairingSecret(client: String): String {
+        val time = now()
+        tries(client, time)
+        val live = listOfNotNull(tickets["pair"], graced["pair"]).filter { it.until > time }
+        insist(live.isNotEmpty(), 403, "The code is incorrect or has expired.")
+        return live.first().code
+    }
+
+    /** A native pairing attempt whose key exchange failed: counts like a wrong code. */
+    @Synchronized fun failedPairing(client: String) {
+        val time = now()
+        runCatching { tries(client, time) }.getOrNull()?.add(time)
+        failures["pair"] = CodeFailure.Wrong
+    }
+
+    @Synchronized fun consume(scope: String, code: String, client: String) {
+        val time = now()
+        val tries = tries(client, time)
+        val current = tickets[scope]
+        val previous = graced[scope]?.takeIf { it.until > time }
+        val match = listOfNotNull(current, previous).firstOrNull { same(it.code, code) }
+        if (match == null || match.until <= time) {
+            tries.add(time)
+            failures[scope] = when {
+                match != null -> CodeFailure.Expired
+                ended[scope]?.let { same(it.first, code) && it.second == CodeStatus.Used } == true -> CodeFailure.Used
+                graced[scope]?.let { same(it.code, code) } == true -> CodeFailure.Expired
+                else -> CodeFailure.Wrong
+            }
+            throw HubError(403, "The code is incorrect or has expired.")
+        }
+        if (match === current) tickets.remove(scope) else graced.remove(scope)
+        ended[scope] = match.code to CodeStatus.Used
+        failures.remove(scope)
+        attempts.remove(client)
+    }
+
+    private fun same(a: String, b: String) =
+        a.length == b.length && MessageDigest.isEqual(a.toByteArray(Charsets.US_ASCII), b.toByteArray(Charsets.US_ASCII))
+
+    /** Drops codes that ended long ago; keeps recent ones so status and diagnostics stay accurate. */
+    private fun prune(time: Long) {
+        tickets.entries.removeAll { it.value.until <= time - 600_000 }
+        graced.entries.removeAll { it.value.until <= time }
+    }
+
+    @Synchronized fun pair(name: String, code: String, address: String): String {
+        val label = name.filter { !it.isISOControl() }.trim().take(48)
+        insist(label.isNotBlank(), 400, "Enter a device name.")
+        insist(peers().size <= 32, 409, "Disconnect a device before pairing another.")
+        consume("pair", code, address)
+        return token().also { sessions[it] = HubPeer(id(), label, now() + 4 * 3_600_000L) }
+    }
+    @Synchronized fun session(key: String): HubPeer {
+        val peer = sessions[key] ?: throw HubError(401, "Pair this device to continue.")
+        insist(peer.until > now(), 401, "Session expired. Pair this device again.")
+        return peer
+    }
+    @Synchronized fun live(peerId: String) = peerId == "host" || sessions.values.any { it.id == peerId && it.until > now() }
+    @Synchronized fun peers() = (listOf(host) + sessions.values.filter { it.id != "host" && it.until > now() })
+    @Synchronized fun tie(peerId: String, connection: Closeable) {
+        insist(live(peerId), 401, "Session ended.")
+        wires.getOrPut(peerId) { mutableSetOf() }.add(connection)
+    }
+    @Synchronized fun untie(peerId: String, connection: Closeable) { wires[peerId]?.remove(connection) }
+    fun expire() {
+        val expired = synchronized(this) { sessions.values.filter { it.until <= now() }.map { it.id } }
+        expired.forEach(::revoke)
+    }
+    fun revoke(peerId: String) {
+        if (peerId == "host") return
+        val connections = synchronized(this) {
+            sessions.entries.removeAll { it.value.id == peerId }
+            wires.remove(peerId)?.toList().orEmpty()
+        }
+        connections.forEach { runCatching { it.close() } }
+        removed(peerId)
+    }
+    @Synchronized fun close() {
+        sessions.clear(); tickets.clear(); graced.clear(); ended.clear(); failures.clear(); attempts.clear()
+        wires.values.flatten().forEach { runCatching { it.close() } }; wires.clear()
+    }
+}
+
+internal data class Span(val start: Long, val length: Long)
+internal fun rangeOf(header: String?, bytes: Long): Span {
+    if (header == null) return Span(0, bytes)
+    val parts = Regex("""bytes=(\d*)-(\d*)""").matchEntire(header.trim())?.groupValues
+        ?: throw HubError(416, "Unsupported byte range.")
+    val first = parts[1]; val last = parts[2]
+    val start: Long
+    val end: Long
+    if (first.isEmpty()) {
+        val suffix = last.toLongOrNull() ?: throw HubError(416, "Invalid byte range.")
+        start = (bytes - suffix).coerceAtLeast(0); end = bytes - 1
+    } else {
+        start = first.toLongOrNull() ?: throw HubError(416, "Invalid byte range.")
+        end = if (last.isEmpty()) bytes - 1 else (last.toLongOrNull() ?: throw HubError(416, "Invalid byte range.")).coerceAtMost(bytes - 1)
+    }
+    insist(start in 0 until bytes && end >= start, 416, "Byte range is outside the file.")
+    return Span(start, end - start + 1)
+}

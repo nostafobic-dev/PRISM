@@ -1,0 +1,342 @@
+package dev.nostafobic.prism
+
+import fi.iki.elonen.NanoHTTPD
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.DataInputStream
+import java.io.FileInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.net.Socket
+import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
+import java.io.PushbackInputStream
+import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLSocket
+
+internal interface HubRoutes {
+    val access: HubAccess
+    val library: HubLibrary
+    val broadcast: BroadcastHub
+    fun state(peer: HubPeer): JSONObject
+    fun action(peer: HubPeer, data: JSONObject): JSONObject
+    fun asset(name: String): InputStream?
+    /** Changes whenever bundled web assets change, for ETag revalidation. */
+    val assetVersion: String get() = "1"
+}
+
+/**
+ * The hub's HTTPS server. Paired browsers use the `/api/` routes with the `__Host-prism` cookie; broadcast
+ * viewers use only the `/api/b/<id>/` routes with the separate `__Host-prism-b` cookie (audit F-11).
+ * Media and static files keep connections alive and are cacheable so seeking stays smooth (F-07).
+ */
+internal class HubHttp(private val address: String, port: Int, private val tls: SSLContext, private val routes: HubRoutes) :
+    NanoHTTPD(address, port) {
+    private val socket = ThreadLocal<Socket>()
+    /** Untie callbacks for every session this connection served; run when the connection ends. */
+    private val ties = ThreadLocal<MutableList<() -> Unit>>()
+    private val connections = ConcurrentHashMap.newKeySet<Socket>()
+
+    /**
+     * The listening socket is plain TCP. Each connection is sniffed: a TLS handshake (first byte 0x16)
+     * is upgraded to HTTPS; anything else is plain HTTP and gets a redirect to the https:// address,
+     * so typing the address without "https://" still works.
+     */
+    override fun createClientHandler(connection: Socket, stream: InputStream): ClientHandler {
+        if (connections.size >= MAX_CONNECTIONS) return busy(connection, stream)
+        connections.add(connection)
+        return object : ClientHandler(stream, connection) {
+            override fun run() {
+                try {
+                    connection.soTimeout = HANDSHAKE_TIMEOUT_MS
+                    // Responses are written in pieces (headers, then body). With Nagle's algorithm on, each later
+                    // piece waits for the browser's delayed ACK (~40 ms), once per 1 MiB upload chunk.
+                    connection.tcpNoDelay = true
+                    val secure = secure(connection, stream) ?: return
+                    socket.set(secure)
+                    ties.set(mutableListOf())
+                    // Serve the TLS connection on this thread; this outer handler owns cleanup.
+                    object : ClientHandler(secure.inputStream, secure) {}.run()
+                } catch (_: Exception) {
+                } finally {
+                    ties.get()?.forEach { runCatching(it) }; ties.remove()
+                    socket.remove()
+                    connections.remove(connection)
+                    runCatching { connection.close() }
+                    asyncRunner.closed(this)
+                }
+            }
+        }
+    }
+
+    /** Returns the TLS socket for this connection, or null after answering a plain-HTTP request. */
+    private fun secure(connection: Socket, stream: InputStream): SSLSocket? {
+        if (ON_ANDROID) {
+            // Peek at the first byte without consuming it, then layer TLS over the untouched socket
+            // (the same server-side pattern OkHttp's MockWebServer uses on Android).
+            val first = peekFirstByte(connection) ?: return null
+            if (first != TLS_HANDSHAKE) { redirect(connection, stream); return null }
+            return configure(tls.socketFactory.createSocket(connection, connection.inetAddress.hostAddress, connection.port, true) as SSLSocket)
+        }
+        // Desktop JVM (tests): read the byte and give it back through the JDK's "consumed input" overload.
+        val buffered = PushbackInputStream(stream, 1)
+        val first = buffered.read()
+        if (first < 0) return null
+        buffered.unread(first)
+        if (first != TLS_HANDSHAKE) { redirect(connection, buffered); return null }
+        val layered = javax.net.ssl.SSLSocketFactory::class.java.getMethod("createSocket", Socket::class.java, InputStream::class.java,
+            Boolean::class.javaPrimitiveType).invoke(tls.socketFactory, connection, buffered, true)
+        return configure(layered as SSLSocket)
+    }
+
+    private fun configure(ssl: SSLSocket) = ssl.apply {
+        useClientMode = false
+        enabledProtocols = supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }.toTypedArray()
+        soTimeout = HANDSHAKE_TIMEOUT_MS
+    }
+
+    /** Looks at the first byte without consuming it (Android). Null on timeout, close or error. */
+    private fun peekFirstByte(connection: Socket): Int? = try {
+        android.os.ParcelFileDescriptor.fromSocket(connection).use { pfd ->
+            runCatching {
+                android.system.Os.setsockoptTimeval(pfd.fileDescriptor, android.system.OsConstants.SOL_SOCKET,
+                    android.system.OsConstants.SO_RCVTIMEO, android.system.StructTimeval.fromMillis(HANDSHAKE_TIMEOUT_MS.toLong()))
+            }
+            val one = ByteArray(1)
+            val read = android.system.Os.recvfrom(pfd.fileDescriptor, one, 0, 1, android.system.OsConstants.MSG_PEEK, null)
+            if (read <= 0) null else one[0].toInt() and 0xFF
+        }
+    } catch (_: Throwable) { null }
+
+    /** Answers a plain-HTTP request with a redirect to the same path over HTTPS on this hub's own address. */
+    private fun redirect(connection: Socket, stream: InputStream) {
+        val line = StringBuilder()
+        while (line.length < 2048) {
+            val c = stream.read()
+            if (c < 0 || c == '\n'.code) break
+            line.append(c.toChar())
+        }
+        val path = line.split(' ').getOrNull(1)?.takeIf { it.startsWith("/") && SAFE_PATH.matches(it) } ?: "/"
+        val target = "https://$address:$listeningPort$path"
+        val body = "<!doctype html><meta charset=utf-8><title>PRISM</title><p>PRISM uses a secure connection. " +
+            "<a href=\"$target\">Continue to $target</a></p>"
+        val bytes = body.toByteArray()
+        val head = "HTTP/1.1 301 Moved Permanently\r\nLocation: $target\r\nContent-Type: text/html; charset=utf-8\r\n" +
+            "Content-Length: ${bytes.size}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
+        connection.getOutputStream().apply { write(head.toByteArray()); write(bytes); flush() }
+    }
+
+    /** Answers a clean 503 instead of resetting the socket when the hub is saturated. */
+    private fun busy(connection: Socket, stream: InputStream) = object : ClientHandler(stream, connection) {
+        override fun run() {
+            try {
+                connection.getOutputStream().write(BUSY_RESPONSE)
+                connection.getOutputStream().flush()
+            } catch (_: IOException) {
+            } finally {
+                runCatching { connection.close() }
+                asyncRunner.closed(this)
+            }
+        }
+    }
+
+    override fun serve(req: IHTTPSession): Response {
+        val response = try { handle(req) }
+        catch (e: HubError) { json(e.status, obj("error" to e.message)) }
+        catch (_: org.json.JSONException) { json(400, obj("error" to "Invalid request.")) }
+        catch (e: Exception) { json(400, obj("error" to userError(e))) }
+        if (response.getHeader("Cache-Control") == null) response.addHeader("Cache-Control", "no-store")
+        response.addHeader("X-Content-Type-Options", "nosniff")
+        response.addHeader("Referrer-Policy", "no-referrer")
+        response.addHeader("X-Frame-Options", "DENY")
+        response.addHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        response.addHeader("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
+            "img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self' blob:; worker-src 'self' blob:; " +
+            "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'")
+        return response
+    }
+
+    private fun handle(req: IHTTPSession): Response {
+        val path = req.uri
+        val host = "$address:$listeningPort"
+        insist(req.headers["host"] == host, 403, "Use the local address shown on the phone.")
+        val reading = req.method == Method.GET || req.method == Method.HEAD
+        if (!reading) {
+            insist(req.headers["x-prism"] == "1" && req.headers["origin"] == "https://$host", 403, "Open PRISM on its local address.")
+            insist(req.headers["transfer-encoding"] == null, 400, "A fixed request length is required.")
+        }
+        if (!path.startsWith("/api/")) {
+            insist(reading, 405, "Method unavailable.")
+            return static(req, path)
+        }
+        if (path.startsWith("/api/b/")) return broadcast(req, path)
+        if (path == "/api/pair") {
+            insist(req.method == Method.POST, 405, "Use POST.")
+            val data = bodyJson(req)
+            val key = routes.access.pair(data.optString("name"), data.optString("code"), req.remoteIpAddress)
+            return json(200, obj("ok" to true)).also {
+                it.addHeader("Set-Cookie", "__Host-prism=$key; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=14400")
+            }
+        }
+        val peer = routes.access.session(cookie(req, "__Host-prism"))
+        socket.get()?.let { s -> routes.access.tie(peer.id, s); ties.get()?.add { routes.access.untie(peer.id, s) } }
+        return when {
+            path == "/api/state" && req.method == Method.GET -> json(200, routes.state(peer))
+            path == "/api/action" && req.method == Method.POST -> json(200, routes.action(peer, bodyJson(req)))
+            path.startsWith("/api/chunk/") && req.method == Method.PATCH -> {
+                insist(req.headers["content-type"]?.substringBefore(';') == "application/octet-stream", 415, "Expected a file chunk.")
+                val offset = req.parameters["offset"]?.singleOrNull()?.toLongOrNull() ?: throw HubError(400, "Missing byte offset.")
+                json(200, obj("offset" to routes.library.chunk(path.substringAfterLast('/'), peer.id, offset, body(req, 1024 * 1024))))
+            }
+            reading && path.startsWith("/api/file/") -> {
+                val f = routes.library.get(path.substringAfterLast('/'), peer.id)
+                stream(req, { FileInputStream(f.file) }, f.file.length(), f.name, f.mime, "\"" + f.digest + "\"", cache = false)
+            }
+            reading && path.startsWith("/api/received/") -> {
+                val f = routes.library.received(path.substringAfterLast('/'), peer.id)
+                stream(req, { FileInputStream(f.file) }, f.file.length(), f.name, f.mime, "\"" + f.digest + "\"", cache = false)
+            }
+            else -> throw HubError(404, "Action unavailable.")
+        }
+    }
+
+    private fun static(req: IHTTPSession, path: String): Response {
+        val name = when {
+            path == "/" -> "index.html"
+            Regex("/b/[A-Za-z0-9_-]{8,40}/?").matches(path) -> "watch.html"
+            else -> path.removePrefix("/")
+        }
+        val mime = STATIC[name] ?: throw HubError(404, "Page unavailable.")
+        val tag = "\"${routes.assetVersion}-$name\""
+        if (req.headers["if-none-match"] == tag) return notModified(tag, "no-cache")
+        val input = routes.asset(name) ?: throw HubError(404, "Asset unavailable.")
+        return newChunkedResponse(Response.Status.OK, mime, input).also {
+            it.addHeader("ETag", tag); it.addHeader("Cache-Control", "no-cache")
+        }
+    }
+
+    /** Broadcast viewer API: `/api/b/<id>/(info|join|state|leave|file/<item>|thumb/<item>|sub/<item>)`. */
+    private fun broadcast(req: IHTTPSession, path: String): Response {
+        val parts = path.removePrefix("/api/b/").split('/')
+        val id = parts.getOrNull(0).orEmpty()
+        val op = parts.getOrNull(1).orEmpty()
+        val itemId = parts.getOrNull(2).orEmpty()
+        val hub = routes.broadcast
+        when {
+            op == "info" && req.method == Method.GET -> return json(200, hub.info(id))
+            op == "join" && req.method == Method.POST -> {
+                val data = bodyJson(req)
+                val key = hub.join(id, data.optString("code"), data.optString("name"), req.remoteIpAddress)
+                val (b, v) = hub.viewer(id, key)
+                return json(200, hub.state(b, v)).also {
+                    it.addHeader("Set-Cookie", "${BroadcastHub.COOKIE}=$key; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=14400")
+                }
+            }
+        }
+        val key = cookie(req, BroadcastHub.COOKIE)
+        val (b, viewer) = hub.viewer(id, key)
+        socket.get()?.let { s -> hub.tie(viewer.id, s); ties.get()?.add { hub.untie(viewer.id, s) } }
+        return when {
+            op == "state" && req.method == Method.GET -> {
+                req.parameters["watching"]?.singleOrNull()?.take(64)?.let { viewer.watching = it }
+                json(200, hub.state(b, viewer))
+            }
+            op == "leave" && req.method == Method.POST -> {
+                hub.leave(key)
+                json(200, obj("ok" to true)).also { it.addHeader("Set-Cookie", "${BroadcastHub.COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0") }
+            }
+            op == "file" && (req.method == Method.GET || req.method == Method.HEAD) -> {
+                val item = b.item(itemId)
+                viewer.watching = item.id
+                stream(req, item::open, item.size, item.name, item.mime, item.etag, cache = true)
+            }
+            op == "thumb" && req.method == Method.GET -> {
+                val image = b.item(itemId).thumbnail() ?: throw HubError(404, "No thumbnail.")
+                newFixedLengthResponse(Response.Status.OK, "image/jpeg", ByteArrayInputStream(image), image.size.toLong()).also {
+                    it.addHeader("Cache-Control", "private, max-age=3600")
+                }
+            }
+            op == "sub" && req.method == Method.GET -> {
+                val text = b.item(itemId).subtitlesVtt() ?: throw HubError(404, "No subtitles.")
+                newFixedLengthResponse(Response.Status.OK, "text/vtt; charset=utf-8", text).also {
+                    it.addHeader("Cache-Control", "private, max-age=3600")
+                }
+            }
+            else -> throw HubError(404, "Action unavailable.")
+        }
+    }
+
+    private fun cookie(req: IHTTPSession, name: String) = req.headers["cookie"].orEmpty().split(';').map(String::trim)
+        .firstOrNull { it.startsWith("$name=") }?.substringAfter('=').orEmpty()
+
+    private fun bodyJson(req: IHTTPSession): JSONObject {
+        insist(req.headers["content-type"]?.substringBefore(';') == "application/json", 415, "Expected JSON.")
+        return JSONObject(body(req, 128 * 1024).toString(Charsets.UTF_8))
+    }
+
+    private fun body(req: IHTTPSession, limit: Int): ByteArray {
+        val length = req.headers["content-length"]?.toLongOrNull() ?: throw HubError(411, "Missing content length.")
+        insist(length in 0..limit.toLong(), 413, "Request is too large.")
+        return ByteArray(length.toInt()).also { DataInputStream(req.inputStream).readFully(it) }
+    }
+
+    private fun json(code: Int, data: JSONObject) =
+        newFixedLengthResponse(Response.Status.lookup(code), "application/json; charset=utf-8", data.toString())
+
+    private fun notModified(tag: String, cache: String) =
+        newFixedLengthResponse(Response.Status.NOT_MODIFIED, "text/plain", "").also {
+            it.addHeader("ETag", tag); it.addHeader("Cache-Control", cache)
+        }
+
+    /** Serves bytes with Range support. [cache] allows private caching with ETag revalidation. */
+    private fun stream(req: IHTTPSession, open: () -> FileInputStream, length: Long, name: String, type: String,
+        etag: String, cache: Boolean): Response {
+        val range = req.headers["range"]
+        val cacheControl = if (cache) "private, max-age=3600" else "no-store"
+        if (range == null && cache && req.headers["if-none-match"] == etag) return notModified(etag, cacheControl)
+        val span = try { rangeOf(range, length) } catch (e: HubError) {
+            return json(416, obj("error" to e.message)).also { it.addHeader("Content-Range", "bytes */$length") }
+        }
+        val mime = type.substringBefore(';').lowercase()
+        val inline = mime in INLINE
+        val input = open()
+        try { input.channel.position(span.start) } catch (e: Exception) { input.close(); throw e }
+        val response = newFixedLengthResponse(if (range == null) Response.Status.OK else Response.Status.PARTIAL_CONTENT,
+            if (inline) mime else "application/octet-stream", input, span.length)
+        response.addHeader("Accept-Ranges", "bytes")
+        response.addHeader("ETag", etag)
+        response.addHeader("Cache-Control", cacheControl)
+        if (range != null) response.addHeader("Content-Range", "bytes ${span.start}-${span.start + span.length - 1}/$length")
+        val encoded = URLEncoder.encode(name, "UTF-8").replace("+", "%20")
+        val disposition = if (inline && !req.parameters.containsKey("download")) "inline" else "attachment"
+        response.addHeader("Content-Disposition", "$disposition; filename*=UTF-8''$encoded")
+        return response
+    }
+
+    private companion object {
+        const val MAX_CONNECTIONS = 64
+        const val HANDSHAKE_TIMEOUT_MS = 20_000
+        const val TLS_HANDSHAKE = 0x16
+        val ON_ANDROID = runCatching { Class.forName("dalvik.system.VMRuntime") }.isSuccess
+        val SAFE_PATH = Regex("[A-Za-z0-9/_.~%?=&-]{1,512}")
+        val BUSY_RESPONSE = ("HTTP/1.1 503 Service Unavailable\r\nContent-Type: text/plain; charset=utf-8\r\n" +
+            "Content-Length: 12\r\nRetry-After: 2\r\nConnection: close\r\n\r\nHub is busy.").toByteArray()
+        val STATIC = mapOf(
+            "index.html" to "text/html; charset=utf-8",
+            "watch.html" to "text/html; charset=utf-8",
+            "hub.css" to "text/css; charset=utf-8",
+            "watch.css" to "text/css; charset=utf-8",
+            "hub.js" to "text/javascript; charset=utf-8",
+            "transfer.js" to "text/javascript; charset=utf-8",
+            "digest.js" to "text/javascript; charset=utf-8",
+            "ui.js" to "text/javascript; charset=utf-8",
+            "watch.js" to "text/javascript; charset=utf-8",
+            "geist.woff2" to "font/woff2",
+            "wordmark.woff" to "font/woff",
+            "brand.png" to "image/png",
+        )
+        val INLINE = setOf("video/mp4", "video/webm", "video/quicktime", "video/x-matroska", "video/ogg", "video/3gpp",
+            "audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/opus", "audio/flac", "audio/wav", "audio/x-wav",
+            "audio/webm", "audio/x-m4a")
+    }
+}

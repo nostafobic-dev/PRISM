@@ -1,0 +1,614 @@
+package dev.nostafobic.prism.design
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import android.view.WindowManager
+
+// ---------------------------------------------------------------------------------------------
+// Panels and text
+// ---------------------------------------------------------------------------------------------
+
+/** A glass card holding a column of content. */
+@Composable
+fun GlassPanel(
+    modifier: Modifier = Modifier,
+    spacing: Dp = PrismSpace.m,
+    contentPadding: PaddingValues = PaddingValues(PrismSpace.l),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier.fillMaxWidth().glass(RoundedCornerShape(PrismRadius.card), Prism.glass).padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        content = content,
+    )
+}
+
+@Composable
+fun SectionTitle(text: String, detail: String? = null, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+        PrismText(text, style = Prism.type.headline, modifier = Modifier.semantics { heading() })
+        if (!detail.isNullOrBlank()) PrismText(detail, style = Prism.type.callout, color = PrismColors.Muted)
+    }
+}
+
+/** A secondary line of text; hidden when blank. */
+@Composable
+fun Note(text: String, color: Color = PrismColors.Muted, modifier: Modifier = Modifier) {
+    if (text.isNotBlank()) PrismText(text, modifier, style = Prism.type.callout, color = color)
+}
+
+@Composable
+fun GlassDivider(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(1.dp).background(
+        Brush.horizontalGradient(listOf(Color.Transparent, Color(0x33FFFFFF), Color.Transparent)),
+    ))
+}
+
+/** Icon + title + description, for empty lists and gated pages. */
+@Composable
+fun EmptyState(@DrawableRes icon: Int, title: String, detail: String, modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null) {
+    GlassPanel(modifier) {
+        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(46.dp).glass(RoundedCornerShape(14.dp), GlassStyle.Tinted), contentAlignment = Alignment.Center) {
+                PrismIcon(icon, null, size = 23.dp, tint = PrismColors.Silver)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+                PrismText(title, style = Prism.type.headline)
+                Note(detail)
+            }
+        }
+        action?.invoke()
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Buttons
+// ---------------------------------------------------------------------------------------------
+
+enum class ButtonKind { Primary, Secondary, Danger, Quiet }
+
+/**
+ * Content-sized glass button. [ButtonKind.Primary] is the polished silver call to action; use
+ * `Modifier.fillMaxWidth()` only for the single main action of a screen.
+ */
+@Composable
+fun GlassButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    @DrawableRes icon: Int? = null,
+    kind: ButtonKind = ButtonKind.Secondary,
+    enabled: Boolean = true,
+    fx: PrismFx? = null,
+) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(stiffness = Spring.StiffnessMedium), label = "Press")
+    val shape = RoundedCornerShape(PrismRadius.control)
+    val content = when {
+        !enabled -> PrismColors.Faint
+        kind == ButtonKind.Primary -> Color(0xFF131317)
+        kind == ButtonKind.Danger -> PrismColors.Fault
+        else -> PrismColors.White
+    }
+    val surface = when (kind) {
+        ButtonKind.Primary -> Modifier.clip(shape).background(
+            if (enabled) Brush.verticalGradient(listOf(Color.White, Color(0xFFE4E6ED), Color(0xFFB9BDC8), Color(0xFFD0D3DB)))
+            else SolidColor(Color(0xFF2B2B31)),
+        ).border(1.dp, if (enabled) PrismColors.Silver else PrismColors.MetalLine, shape)
+        ButtonKind.Quiet -> Modifier.clip(shape)
+        else -> Modifier.glass(shape, Prism.glass)
+    }
+    Row(
+        modifier
+            .heightIn(min = MinTouch)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .then(surface)
+            .then(if (fx != null) Modifier.prismFx(fx) else Modifier)
+            .clickable(interactionSource = source, indication = PressIndication, enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = PrismSpace.l, vertical = PrismSpace.s + 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.s, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) PrismIcon(icon, null, size = 18.dp, tint = content)
+        PrismText(text, style = Prism.type.label, color = content, maxLines = 1)
+    }
+}
+
+/** Round glass icon button with an accessible label. */
+@Composable
+fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean = true, tint: Color = PrismColors.Silver) {
+    Box(
+        modifier.size(MinTouch).clip(CircleShape).glass(CircleShape, Prism.glass)
+            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { PrismIcon(icon, null, size = 20.dp, tint = if (enabled) tint else PrismColors.Faint) }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Toggle
+// ---------------------------------------------------------------------------------------------
+
+/** Glass switch. Turning it on plays a refraction bloom and the spectrum lights the track. */
+@Composable
+fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val fx = rememberPrismFx()
+    val knob by animateDpAsState(if (checked) 22.dp else 2.dp, spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium), label = "Knob")
+    val glow by animateFloatAsState(if (checked) 1f else 0f, label = "Track")
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier
+            .size(52.dp, 32.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .clip(shape)
+            .glass(shape, GlassStyle.Tinted)
+            .drawWithCache {
+                val lit = Brush.horizontalGradient(PrismColors.Spectrum)
+                onDrawBehind { drawRect(lit, alpha = 0.85f * glow) }
+            }
+            .prismFx(fx)
+            .toggleable(checked, enabled = enabled, role = Role.Switch) {
+                if (it) fx.bloom()
+                onChange(it)
+            },
+    ) {
+        Box(
+            Modifier.offset { IntOffset(knob.roundToPx(), 2.dp.roundToPx()) }.size(28.dp)
+                .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFD6D9E0))), CircleShape)
+                .border(0.5.dp, Color(0x55000000), CircleShape),
+        )
+    }
+}
+
+/** A labelled row with a [GlassToggle]; the whole row is the touch target. */
+@Composable
+fun ToggleRow(title: String, detail: String?, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = MinTouch),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+            PrismText(title, style = Prism.type.body)
+            if (!detail.isNullOrBlank()) Note(detail)
+        }
+        GlassToggle(checked, onChange)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Text field
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+fun GlassField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String = "",
+    @DrawableRes leading: Int? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    singleLine: Boolean = true,
+    isError: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    textStyle: androidx.compose.ui.text.TextStyle = Prism.type.body,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp)) {
+        if (label != null) PrismText(label, style = Prism.type.caption, color = PrismColors.Muted)
+        val shape = RoundedCornerShape(PrismRadius.control)
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            singleLine = singleLine,
+            textStyle = textStyle.copy(color = if (enabled) PrismColors.White else PrismColors.Muted),
+            cursorBrush = SolidColor(PrismColors.Cyan),
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            visualTransformation = visualTransformation,
+            modifier = Modifier.fillMaxWidth().semantics { if (label != null) contentDescription = label },
+            decorationBox = { field ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape)
+                        .background(Color(0x66000000))
+                        .border(1.dp, if (isError) PrismColors.Fault else Color(0x2EFFFFFF), shape)
+                        .padding(horizontal = PrismSpace.m),
+                    horizontalArrangement = Arrangement.spacedBy(PrismSpace.s + 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (leading != null) PrismIcon(leading, null, size = 19.dp, tint = PrismColors.Muted)
+                    Box(Modifier.weight(1f).padding(vertical = PrismSpace.m)) {
+                        if (value.isEmpty()) PrismText(placeholder, style = textStyle, color = PrismColors.Faint, maxLines = 1)
+                        field()
+                    }
+                    trailing?.invoke()
+                }
+            },
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Choices
+// ---------------------------------------------------------------------------------------------
+
+/** Segmented glass control for either/or choices (Video/Audio, Send/Receive). */
+@Composable
+fun <T> GlassSegmented(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val shape = RoundedCornerShape(PrismRadius.control)
+    BoxWithConstraints(modifier.height(44.dp).glass(shape, GlassStyle.Tinted).padding(4.dp)) {
+        val slot = maxWidth / options.size.coerceAtLeast(1)
+        val index = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+        val x by animateDpAsState(slot * index, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow), label = "Segment")
+        Box(Modifier.offset { IntOffset(x.roundToPx(), 0) }.width(slot).fillMaxHeight()
+            .background(Brush.verticalGradient(listOf(Color(0x47FFFFFF), Color(0x1AFFFFFF))), RoundedCornerShape(14.dp))
+            .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(14.dp)))
+        Row(Modifier.fillMaxSize().selectableGroup()) {
+            options.forEach { (key, label) ->
+                val active = key == selected
+                Box(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .selectable(active, enabled = enabled, role = Role.Tab, interactionSource = null, indication = null) { onSelect(key) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    PrismText(label, style = Prism.type.label, color = if (active) PrismColors.White else PrismColors.Muted, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/** Content-sized selectable chip for multi-select sets (subtitle tracks, filters). */
+@Composable
+fun GlassChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val shape = RoundedCornerShape(PrismRadius.chip)
+    val tint by animateColorAsState(if (selected) PrismColors.White else PrismColors.Muted, label = "Chip")
+    Row(
+        modifier
+            .heightIn(min = 36.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .glass(shape, if (selected) GlassStyle.Clear else Prism.glass)
+            .then(if (selected) Modifier.background(Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x14FFFFFF))), shape)
+                .border(1.dp, Color(0x73FFFFFF), shape) else Modifier)
+            .selectable(selected, enabled = enabled, role = Role.Checkbox, onClick = onClick)
+            .padding(horizontal = PrismSpace.m, vertical = PrismSpace.xs + 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (selected) Box(Modifier.size(6.dp).background(Brush.linearGradient(PrismColors.Spectrum), CircleShape))
+        PrismText(text, style = Prism.type.label, color = tint, maxLines = 1)
+    }
+}
+
+/** A labelled glass dropdown (replaces Material menus). */
+@Composable
+fun GlassSelect(
+    label: String,
+    value: String,
+    items: List<Pair<String, String>>,
+    onChoice: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    var open by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(PrismRadius.control)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp)) {
+        PrismText(label, style = Prism.type.caption, color = PrismColors.Muted)
+        Box {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).glass(shape, Prism.glass)
+                    .clickable(enabled = enabled, role = Role.DropdownList, onClickLabel = "Choose $label") { open = true }
+                    .padding(horizontal = PrismSpace.m),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PrismText(items.firstOrNull { it.first == value }?.second ?: value, Modifier.weight(1f),
+                    style = Prism.type.body, maxLines = 1, color = if (enabled) PrismColors.White else PrismColors.Faint)
+                PrismIcon(dev.nostafobic.prism.R.drawable.ic_chevron, null, size = 18.dp, tint = PrismColors.Muted,
+                    modifier = Modifier.graphicsLayer { rotationZ = 90f })
+            }
+            if (open) Popup(
+                alignment = Alignment.TopStart,
+                offset = IntOffset(0, 0),
+                onDismissRequest = { open = false },
+                properties = PopupProperties(focusable = true),
+            ) {
+                Column(
+                    Modifier.widthIn(min = 200.dp, max = 340.dp).heightIn(max = 380.dp)
+                        .glass(RoundedCornerShape(22.dp), GlassStyle.Tinted)
+                        .verticalScroll(rememberScrollState()).padding(PrismSpace.xs),
+                ) {
+                    items.forEach { (key, title) ->
+                        val active = key == value
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = MinTouch).clip(RoundedCornerShape(16.dp))
+                                .then(if (active) Modifier.background(Color(0x26FFFFFF)) else Modifier)
+                                .selectable(active, role = Role.RadioButton) { open = false; onChoice(key) }
+                                .padding(horizontal = PrismSpace.m),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),
+                        ) {
+                            PrismText(title, Modifier.weight(1f), style = Prism.type.body, maxLines = 1)
+                            if (active) PrismIcon(dev.nostafobic.prism.R.drawable.ic_check, null, size = 18.dp, tint = PrismColors.Cyan)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Progress and slider
+// ---------------------------------------------------------------------------------------------
+
+/** Glass progress track. `null` shows a slow shimmer (indeterminate). */
+@Composable
+fun GlassProgress(progress: Float?, modifier: Modifier = Modifier) {
+    val reduced = rememberReducedMotion()
+    val shimmer = remember { androidx.compose.animation.core.Animatable(0f) }
+    if (progress == null && !reduced) LaunchedEffect(Unit) {
+        while (true) {
+            shimmer.snapTo(0f)
+            shimmer.animateTo(1f, androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.LinearEasing))
+        }
+    }
+    val shown by animateFloatAsState((progress ?: 0f).coerceIn(0f, 1f), label = "Progress")
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier.fillMaxWidth().height(6.dp).clip(shape).background(Color(0x24FFFFFF))
+            .semantics { if (progress != null) progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) }
+            .drawWithCache {
+                val fill = Brush.horizontalGradient(listOf(PrismColors.Cyan, PrismColors.Violet, PrismColors.Rose))
+                onDrawBehind {
+                    if (progress != null) drawRect(fill, size = size.copy(width = size.width * shown))
+                    else {
+                        val w = size.width * 0.35f
+                        val x = -w + (size.width + w) * shimmer.value
+                        drawRect(fill, topLeft = Offset(x, 0f), size = size.copy(width = w))
+                    }
+                }
+            },
+    )
+}
+
+/** Glass slider for 0..1 values (glass intensity). */
+@Composable
+fun GlassSlider(value: Float, onChange: (Float) -> Unit, label: String, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(50)
+    BoxWithConstraints(
+        modifier.fillMaxWidth().height(MinTouch)
+            .semantics {
+                contentDescription = label
+                progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f, steps = 9)
+                setProgress { onChange(it.coerceIn(0f, 1f)); true }
+            }
+            .pointerInput(Unit) {
+                detectTapGestures { onChange((it.x / size.width).coerceIn(0f, 1f)) }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures { change, _ -> onChange((change.position.x / size.width).coerceIn(0f, 1f)) }
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val track = maxWidth
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(shape).background(Color(0x24FFFFFF)))
+        Box(Modifier.width(track * value).height(8.dp).clip(shape)
+            .background(Brush.horizontalGradient(listOf(PrismColors.Silver.copy(alpha = 0.4f), PrismColors.Silver))))
+        Box(Modifier.offset(x = (track - 26.dp) * value).size(26.dp)
+            .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFD6D9E0))), CircleShape)
+            .border(0.5.dp, Color(0x55000000), CircleShape))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dialog
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Glass sheet in its own window. The window behind is blurred by the system compositor where the
+ * device supports cross-window blur, so it costs no extra app rendering.
+ */
+@Composable
+fun GlassDialog(
+    onDismiss: () -> Unit,
+    title: String,
+    modifier: Modifier = Modifier,
+    actions: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        LaunchedEffect(window) {
+            window?.let {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    it.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                    it.attributes = it.attributes.apply { blurBehindRadius = 48 }
+                    it.setDimAmount(0.35f)
+                } else it.setDimAmount(0.6f) // no cross-window blur before Android 12: a deeper dim instead
+            }
+        }
+        Column(
+            modifier.padding(PrismSpace.l).widthIn(max = 520.dp).fillMaxWidth()
+                .glass(RoundedCornerShape(PrismRadius.sheet), GlassStyle.Tinted)
+                .padding(PrismSpace.xl),
+            verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
+        ) {
+            PrismText(title, style = Prism.type.title, modifier = Modifier.semantics { heading() })
+            Column(
+                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
+                content = content,
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PrismSpace.s, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically) { actions() }
+        }
+    }
+}
+
+/** Small spacer helper for readability in screens. */
+@Composable
+fun Gap(height: Dp) = Spacer(Modifier.height(height))
+
+// ---------------------------------------------------------------------------------------------
+// Range slider (trim / cut)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Two-handle glass slider for a 0..1 range. Drag either handle (the nearer one moves); the selected
+ * span is lit. [track] draws behind the span, e.g. a strip of video frames. [invert] lights the outside
+ * instead (Cut mode: the lit part is what gets removed).
+ */
+@Composable
+fun GlassRangeSlider(
+    start: Float,
+    end: Float,
+    onChange: (Float, Float) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    invert: Boolean = false,
+    track: @Composable () -> Unit = {},
+) {
+    val shape = RoundedCornerShape(16.dp)
+    var dragging by remember { mutableStateOf(0) }
+    BoxWithConstraints(
+        modifier.fillMaxWidth().height(64.dp)
+            .semantics { contentDescription = "$label from ${(start * 100).toInt()}% to ${(end * 100).toInt()}%" }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { at ->
+                        val x = (at.x / size.width).coerceIn(0f, 1f)
+                        dragging = if (kotlin.math.abs(x - start) <= kotlin.math.abs(x - end)) 1 else 2
+                    },
+                    onDragEnd = { dragging = 0 },
+                    onDragCancel = { dragging = 0 },
+                ) { change, _ ->
+                    val x = (change.position.x / size.width).coerceIn(0f, 1f)
+                    if (dragging == 1) onChange(x.coerceAtMost(end - 0.002f).coerceAtLeast(0f), end)
+                    else if (dragging == 2) onChange(start, x.coerceAtLeast(start + 0.002f).coerceAtMost(1f))
+                }
+            },
+    ) {
+        val width = maxWidth
+        Box(Modifier.fillMaxSize().clip(shape).background(Color(0x24FFFFFF))) { track() }
+        val lit = Brush.horizontalGradient(listOf(PrismColors.Cyan.copy(alpha = 0.28f), PrismColors.Violet.copy(alpha = 0.28f)))
+        val dim = Color(0x99000000)
+        if (invert) {
+            Box(Modifier.offset(x = width * start).width(width * (end - start)).fillMaxHeight().background(lit)
+                .border(2.dp, PrismColors.Fault.copy(alpha = 0.8f)))
+        } else {
+            Box(Modifier.width(width * start).fillMaxHeight().background(dim, RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)))
+            Box(Modifier.offset(x = width * end).width(width * (1 - end)).fillMaxHeight().background(dim, RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)))
+            Box(Modifier.offset(x = width * start).width(width * (end - start)).fillMaxHeight().border(2.dp, Brush.horizontalGradient(PrismColors.Spectrum), androidx.compose.ui.graphics.RectangleShape))
+        }
+        listOf(start, end).forEach { at ->
+            Box(Modifier.offset(x = (width * at) - 7.dp).width(14.dp).fillMaxHeight().padding(vertical = 4.dp)
+                .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFD6D9E0))), RoundedCornerShape(7.dp))
+                .border(0.5.dp, Color(0x55000000), RoundedCornerShape(7.dp)))
+        }
+    }
+}
+
+/** A glass slider for any numeric range, with its value shown beside the label. */
+@Composable
+fun ValueSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, text: (Float) -> String,
+    onChange: (Float) -> Unit, modifier: Modifier = Modifier, step: Float = 0f) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PrismText(label, Modifier.weight(1f), style = Prism.type.body)
+            PrismText(text(value), style = Prism.type.caption, color = PrismColors.Muted)
+        }
+        val span = range.endInclusive - range.start
+        GlassSlider((value - range.start) / span, { f ->
+            var v = range.start + f * span
+            if (step > 0f) v = (kotlin.math.round((v - range.start) / step) * step + range.start)
+            onChange(v.coerceIn(range.start, range.endInclusive))
+        }, label)
+    }
+}

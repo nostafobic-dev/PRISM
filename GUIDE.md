@@ -1,0 +1,181 @@
+# PRISM guide
+
+- [Install](#install)
+- [Using PRISM](#using-prism)
+- [What to test](#what-to-test)
+- [Report a bug](#report-a-bug)
+- [Request a feature](#request-a-feature)
+- [Build it yourself](#build-it-yourself)
+- [Glossary](#glossary)
+
+---
+
+## Install
+
+1. Copy the APK to the phone and open it. Use `PRISM-2.0.0-beta05-arm64-v8a-optimized.apk` for most phones, `…-armeabi-v7a-…` for older 32-bit phones, or `…-universal-…` if unsure (it works everywhere but is about 205 MB). It installs over beta04 and the debug APK and keeps your settings and queue. Use the **optimized** APK: the `…-debug.apk` ones are much slower because debugging is on. Allow *Install unknown apps* for your file manager or browser if Android asks.
+2. The app is called **PRISM**, with package `dev.nostafobic.prism.debug`. It installs **next to** V1.2.0 (`dev.nostafobic.grab`), so you can compare the two. Data is not shared between them: set your download folder and cookies again in Settings.
+3. Requirements: Android 11 or newer, any CPU type. Android 16 gets everything; see *Android versions* below.
+4. Future debug builds are signed with the same key (`app/debug.keystore`), so they install over this one and keep your data. That key is public and only for testing; never sign a release with it.
+
+## Android versions
+
+Everything works on Android 11 and newer. A few effects need newer system features:
+
+| Feature | Android 13–16 | Android 12 | Android 11 |
+|---|---|---|---|
+| Live glass blur behind the top and tab bars | ✅ with refraction | ✅ blur only | Frosted glass (no live blur) |
+| Blurred app behind dialogs and the share sheet | ✅ | ✅ | Darker dim instead |
+| Nearby Send/Receive permission | *Nearby devices* | *Location* (keep Location on) | *Location* (keep Location on) |
+| Notification permission prompt | Asked once | Not needed | Not needed |
+
+## Using PRISM
+
+The tabs are **Download · Queue · Library · Vault · Hub**. Settings is the gear in the top bar.
+
+### Download
+- **Video / Audio / Shorts / Reels**: paste a link, **Analyze**, pick the quality and tap **Queue download**.
+- **Playlist**: paste a playlist or channel link (a channel lists its Videos tab). Tick the items you want (up to 300), pick one quality, then **Queue N items**.
+- **Subtitles only**: after analyzing, select subtitle tracks and tap **Save subtitles only**. They go to *Subtitles*.
+- **When**: choose *Now*, *In 1 hour*, *Tonight, 1 AM* or *Tomorrow, 6 AM*, and/or **Wi-Fi only**. PRISM wakes itself up at that time, even if it's closed.
+- **Song covers**: PRISM puts the video's thumbnail in MP3, M4A, Opus and FLAC files as their cover, and checks that it's there. WAV files can't hold one, so their cover appears only in PRISM. If a source has no picture, the song still saves and the Queue says "No cover art".
+- **Copied links**: copy a link in another app, then open PRISM. A message offers **Download**. Turn this off in Settings → Downloads.
+
+### Library
+Everything PRISM saved in its download folder: filter by type, search, **Play all**. Tap a video or song to play it in PRISM's player:
+- Audio keeps playing after you leave the app, with lock-screen controls.
+- A video floats in picture-in-picture when you go home.
+- There's speed, repeat, shuffle, an "Up next" list, and a **sleep timer** (15–60 min with a 10-second fade, or "end of item").
+
+### Queue
+Three filters: **Active** (queued, scheduled, downloading and processing), **Done** and **Failed**. Cancelled downloads are under **Failed**, where **Retry** puts them back in Active and **×** dismisses them (with Undo).
+- **Play** opens a finished file in PRISM's player; the link icon shares it.
+- The lock icon on a finished video opens **Vault → New vault** with that video chosen.
+- While something downloads, the notification shows the item, its state, percent, speed and time left, with **Cancel**. Tap it to jump to that item in the Queue. If notifications are off, downloads still run; the Queue shows **Turn on** to fix it.
+
+### Vault
+Hide files inside an ordinary video as an encrypted MP4Vault V2 backup. The video still plays normally.
+- **New vault**: choose the carrier video, then a file (or **Choose a folder instead**), the passphrase twice and an optional encrypted note. The vault video is saved to your download folder unless you pick another one.
+- **Restore**: choose a vault video and enter the passphrase. **Restore** saves the files; **Verify only** checks the vault without saving anything.
+- **Scan**: choose a folder (and **Include subfolders** if needed) to find vault videos, then **Add to history**.
+- **History** lists the vaults you made or found (turn it off in Settings). **Export history** saves the list.
+
+### Settings
+**Glass intensity** moves the glass from Clear to Tinted. **Live blur** (Android 12+) blurs what scrolls under the top and tab bars; turn it off if scrolling feels slow. **Spectrum light** turns the color accents on and off (so does the RGB chip in the top bar). **Nearby → Fast phone-to-phone transfer** turns on the beta native transfer (off by default).
+
+### Hub
+Open **Hub → Start**. The home screen is a grid; each tile opens its own page:
+
+- **Connect**: three steps.
+  1. **Trust this phone**, once on each device. **Share certificate** or **Export .cer** sends PRISM's public certificate (`PRISM-Local-Hub.cer`). Pick the other device (Android, Windows, Mac, iPhone, Linux) to see its install steps, and compare the SHA-256 fingerprint shown in PRISM (**Copy** helps on a computer). Android and iPhone need a manual step in Settings; no app can install a certificate for you.
+  2. **Open the address** in a browser on that device.
+  3. **Enter a pairing code**.
+- **Nearby**: two phones, no router. Tap **Send** on one phone and **Receive** on the other. Only one mode runs at a time, and each has **Stop**. The sending phone also shows a Wi-Fi name and password that iPhones and PCs can join, and the band (PRISM asks for 5 GHz first, which is faster). For anything else, turn on your phone's own hotspot in Android settings.
+  - **Fast transfer (beta)**: turn on **Settings → Nearby → Fast phone-to-phone transfer** on both phones.
+    1. Phone A: **Send**, then **New pairing code**.
+    2. Phone B: **Receive**, **Join**, then type the code under **Fast transfer** and tap **Pair**. No certificate needs to be installed, and the code itself never travels over the air.
+    3. **A to B:** on A, **Share files → Send to a device** and pick phone B. It shows a transfer code. On B, **Accept** with that code, then **Save**. The file lands in *Received* only after every byte matches the sender's checksum.
+    4. **B to A:** on B, **Choose a file to send**. B shows a code. On A, open **Share files**, find the file under **Transfers**, tap **Enter code** and type it. B sends by itself (A shows a progress bar); then tap **Save to Received** on A.
+    - Both directions show MB/s and time left. **Cancel** stops and deletes the partial copy. If the connection drops, pair again and tap **Resume** to continue where it stopped.
+    - Files A shares in **Library** also appear on B; private ones need **Unlock** with their code.
+- **Share files**:
+  - **Send to a device**: pick a recipient and a file. They type the transfer code (2 minutes).
+  - **Library**: **Add temporary copy** shares a copy with paired browsers until the hub stops. With **Require a private code** on, each viewer needs a code.
+  - **Show code** opens the current code; **New code** replaces it. A code lasts **15 seconds** and works **once**. While the sheet is open, a new code appears when the old one runs out (the old one keeps working for 3 more seconds).
+  - **Done** just closes the sheet; the code keeps working until it expires. **Cancel code** is the only thing that kills it.
+  - **Stop sharing** (with confirmation) removes the copy. **Save a copy** keeps it in *Received*.
+- **Broadcast**: opens the broadcast studio.
+- **Clipboard**: type or paste text or a link and **Send to devices**. It appears on the phone and in every paired browser (the browser hub has a Clipboard pane too), where anyone can **Copy** or **Open** it. Cleared when the hub stops.
+- **Devices**: paired browsers. **End session** disconnects one.
+
+### Broadcast
+1. **Hub → Broadcast** → enter a title → **Choose files** or **Choose a folder** (sub-folders keep their structure). To add subtitles, pick an `.srt` file with the same name as the video, or put it next to the video in the folder.
+2. Leave **Require a viewer code** on unless everyone on the network may watch.
+3. Share the link or show its QR. Viewers open it in a browser (they must trust the hub's certificate, same as pairing), enter their name and the code from **Show viewer code**.
+4. Viewers get a file manager (folders, search, sort, grid/list, Play all, select several) and a player. The player has:
+   - seeking, ±10 s, speed 0.5–2×, volume
+   - full screen, picture-in-picture, background audio with lock-screen controls
+   - a sleep timer, subtitles, repeat/shuffle, and resume where they left off
+5. **Watch party**: choose a file and tap **Start watch party**. Your phone becomes the remote (**Play all / Pause all**, ±10 s, scrub, switch file) and every viewer's player follows within about a second. A viewer can tap **Watch on my own** to step out, and **Follow the host** to rejoin.
+6. You can leave the screen or lock the phone; the broadcast keeps going. **Remove** disconnects one viewer; **Stop broadcast** ends it for everyone.
+
+### Intro
+The opening film always plays from the launcher and can't be skipped by tapping. It is still bypassed when Android animations are off, with TalkBack, and when PRISM opens from a share, a notification or the hub.
+
+## Away from home: your own tunnel
+
+PRISM has no cloud service, relay or account, so on its own it only works on your local network. If you already run a private network of your own (**Tailscale**, **ZeroTier** or **WireGuard**), you can use it to reach the hub on a phone that stays at home. PRISM adds nothing for this. It is entirely your setup, it is invite-only, and nothing is exposed to the internet.
+
+**Never open or forward a router port to the hub** (and don't let UPnP do it). That would put your phone on the public internet.
+
+**What works and what doesn't.** This was checked in PRISM's code and tests, not yet on a real tailnet; please report how it goes.
+- The hub listens only on the phone's Wi-Fi, Ethernet, hotspot, USB-tethering and Wi-Fi Direct addresses, and its certificate names only those addresses.
+- **A VPN app on the phone itself doesn't help.** Android VPN apps (Tailscale, ZeroTier and WireGuard all included) create a `tun` network that the hub never listens on, and Tailscale's 100.x address is never in the certificate. This is deliberate: turning on a VPN never quietly exposes the hub. Changing it would be a security decision for the owner.
+- **What works:** keep the phone on your home Wi-Fi and reach its **ordinary home address** (for example `https://192.168.1.23:7743`) through a device at home that routes your tunnel into the home network. The address, the certificate and the hub's address check all match, exactly as on the home Wi-Fi.
+
+**Set it up**
+1. Give the phone a fixed address on your home network: a DHCP reservation in the router settings. Then the hub's address and certificate stay the same.
+2. Route your tunnel into the home network through an always-on device at home (a computer, a Raspberry Pi or the router). Check the current steps in your tunnel's own documentation; they change.
+   - **Tailscale:** run that device as a *subnet router* advertising your home subnet (for example `192.168.1.0/24`) and approve the route in the admin console. Use access controls so only your own devices may use it.
+   - **ZeroTier:** add a *managed route* for the home subnet via that device, and let it route or bridge between ZeroTier and the home network.
+   - **WireGuard:** run a WireGuard server on the router or that device, and put the home subnet in each client's `AllowedIPs`.
+3. On each remote device, trust PRISM's certificate once (**Hub → Connect → Trust this phone**), exactly as at home.
+4. Start the hub on the phone, connect the remote device to your tunnel, and open the phone's home address with `https://` and port 7743.
+
+**Good to know**
+- Pairing and private-file codes are shown only on the phone's screen, so someone has to be with the phone to read you a code. A paired browser stays paired for 4 hours, or until the hub stops.
+- Subnet routers usually make all remote devices look like the router itself. Wrong codes from any of them then share one limit (6 a minute).
+- Speed is limited by your home upload speed and the tunnel. Big files will be much slower than on the same Wi-Fi.
+- Fast transfer is for two phones side by side over Wi-Fi Direct and isn't used over a tunnel.
+
+## Troubleshooting the hub
+
+| What you see on the other device | Cause | Fix |
+|---|---|---|
+| "Didn't send any data" / empty page | Older builds: the address was opened with `http://` | Use the full `https://` address. Builds after beta01 redirect automatically |
+| "Your connection is not private" | The device doesn't trust the hub's certificate yet | **Hub → Connect → 1 · Trust this phone**: follow the steps for that device, check the fingerprint, then reload. PRISM never switches to plain HTTP to avoid this |
+| "Took too long to respond" | The two devices can't reach each other: guest Wi-Fi or "AP/client isolation" on the router, or different networks | Use the same normal Wi-Fi, or **Nearby → Send/Receive**, or your phone's hotspot |
+| Works on the host phone only | One of the above. The host phone always reaches itself | Check the three rows above in order |
+
+## What to test
+
+See [docs/TEST_REPORT.md](docs/TEST_REPORT.md): it lists everything proven by tests here and the checks that need your phone.
+
+## Report a bug
+
+```
+Build:      2.0.0-beta05-optimized (207)   (Settings → bottom card)
+Phone:      model, Android version
+Where:      tab / page / button
+Steps:      1. … 2. … 3. …
+Expected:   …
+Actual:     …  (exact message text; for codes, the "Last failed attempt" line)
+Every time? yes / sometimes / once
+Other side: browser + device, if a second device was involved
+```
+
+Never send codes, passwords or vault passphrases in a report.
+
+## Request a feature
+
+Say what you want to achieve and who uses it (you on the phone, a paired browser, a broadcast viewer). I'll add it to [docs/ROADMAP.md](docs/ROADMAP.md) and note any decision in [docs/DECISIONS.md](docs/DECISIONS.md).
+
+## Build it yourself
+
+- Install JDK 21, the Android SDK with platform 36, and Python 3.
+- `./gradlew :app:assembleDebug` builds `app/build/outputs/apk/debug/app-debug.apk`.
+- `./gradlew :app:testDebugUnitTest` runs every test; screen previews land in `app/build/screenshots/`.
+- Pushing to GitHub runs the same steps in Actions and attaches the APK and screenshots to the run.
+
+## Glossary
+
+| Term | Meaning |
+|---|---|
+| **Hub** | The phone's private HTTPS server for nearby browsers |
+| **Pairing code** | Lets a browser become a trusted device for 4 hours (code lasts 2 min) |
+| **Viewer code** | 15-second, single-use code for one private file or one broadcast viewer |
+| **Send / Receive** | The two Wi-Fi Direct modes; only one runs at a time |
+| **Fast transfer** | Beta: two phones send each other files over an encrypted direct connection, without a browser |
+| **Broadcast** | Streaming your media files to viewers through a web player |
+| **Watch party** | A broadcast mode where every viewer plays the same file at the same moment, controlled from the phone |
+| **Liquid Glass** | PRISM's translucent, blurred, refracting material |
+| **PrismFx** | Short light effects for toggles, starts, success and failure |

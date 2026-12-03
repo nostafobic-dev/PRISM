@@ -1,0 +1,22 @@
+# Gradle / Android
+.gradle/
+.kotlin/
+**/build/
+local.properties
+captures/
+*.apk
+*.aab
+
+# Release signing keys never go in git (app/debug.keystore is a public debug key, see GUIDE.md)
+*.jks
+release.keystore
+keystore.properties
+
+# IDE / OS
+.idea/
+*.iml
+.DS_Store
+dist/
+
+# Old V1.2.0 source snapshot: kept out of the public repo (owner decision, Dec 2026)
+/reference/

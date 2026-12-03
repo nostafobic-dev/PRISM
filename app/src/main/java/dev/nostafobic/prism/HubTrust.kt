@@ -1,0 +1,74 @@
+package dev.nostafobic.prism
+
+/**
+ * First-time trust for the hub's HTTPS address (brief §9). The hub's certificate is signed by PRISM's own
+ * certificate authority, which lives only on this phone, so each other device has to trust it once. Nothing
+ * here weakens verification: the user installs the public `.cer` and compares its fingerprint.
+ */
+internal object HubTrust {
+    enum class Platform(val label: String) { Android("Android"), Windows("Windows"), Mac("Mac"), Apple("iPhone"), Linux("Linux") }
+
+    const val FILE = "PRISM-Local-Hub.cer"
+
+    const val WHY = "Browsers say “Your connection is not private” until they trust this phone. The hub's certificate " +
+        "comes from PRISM's own certificate authority, made on this phone, not from a public website authority. " +
+        "Install its public certificate once on each device you connect; it holds no private key."
+
+    /** "AB:CD:…" (32 bytes) as four lines of eight bytes, easier to compare by eye. */
+    fun fingerprintLines(fingerprint: String): List<String> =
+        fingerprint.split(':').filter { it.isNotBlank() }.chunked(8).map { it.joinToString(":") }
+
+    /** The same fingerprint as the plain hex that `certutil`, `shasum` and `sha256sum` print for the `.cer` file. */
+    fun plainHex(fingerprint: String) = fingerprint.replace(":", "").lowercase()
+
+    fun steps(platform: Platform): List<String> = when (platform) {
+        Platform.Android -> listOf(
+            "Send $FILE to the other phone with Share certificate, or copy it over USB.",
+            "On that phone open Settings and search for “CA certificate” (usually Security › More security settings › " +
+                "Encryption & credentials › Install a certificate › CA certificate).",
+            "Tap Install anyway, unlock, and pick $FILE. Android only allows this in Settings; no app can do it for you.",
+            "Check it: Encryption & credentials › Trusted credentials › User › PRISM Local Hub Root shows the SHA-256 " +
+                "fingerprint. It must match the one here.",
+            "Chrome, Edge and Samsung Internet then open the hub address. Firefox also needs Settings › About Firefox " +
+                "(tap the logo 5 times) › Secret settings › Use third party CA certificates.",
+        )
+        Platform.Windows -> listOf(
+            "Copy $FILE to the computer (Export .cer, then USB or your usual way).",
+            "Check it first: in PowerShell run  certutil -hashfile $FILE SHA256  and compare with the fingerprint here " +
+                "(Windows prints it in lower case without colons).",
+            "Double-click the file › Install Certificate › Current User › Place all certificates in the following store › " +
+                "Browse › Trusted Root Certification Authorities › Next › Finish, then Yes to the warning.",
+            "Restart Chrome or Edge and open the hub address.",
+            "Firefox: Settings › Privacy & Security › Certificates › View Certificates › Authorities › Import, and tick " +
+                "“Trust this CA to identify websites”.",
+        )
+        Platform.Mac -> listOf(
+            "Copy $FILE to the Mac (Export .cer, then AirDrop from another Apple device, USB or your usual way).",
+            "Check it first: in Terminal run  shasum -a 256 $FILE  and compare with the fingerprint here.",
+            "Double-click the file and add it to the login keychain.",
+            "In Keychain Access open PRISM Local Hub Root › Trust › When using this certificate: Always Trust, then close " +
+                "the window and enter your password.",
+            "Safari, Chrome and Edge then open the hub address. Firefox: Settings › Privacy & Security › Certificates › " +
+                "View Certificates › Authorities › Import, and tick “Trust this CA to identify websites”.",
+        )
+        Platform.Apple -> listOf(
+            "Get $FILE onto the iPhone or iPad (for example AirDrop from a Mac, or open it from Files or Mail) and allow " +
+                "the profile download.",
+            "Settings › General › VPN & Device Management › PRISM Local Hub Root. Tap More Details and compare the SHA-256 " +
+                "fingerprint with the one here, then go back, tap Install and enter your passcode.",
+            "Turn it on: Settings › General › About › Certificate Trust Settings › PRISM Local Hub Root. iOS doesn't " +
+                "trust an installed certificate for websites until you do this.",
+            "Safari and Chrome then open the hub address.",
+        )
+        Platform.Linux -> listOf(
+            "Copy $FILE to the computer (Export .cer, then USB or your usual way).",
+            "Check it first: run  sha256sum $FILE  and compare with the fingerprint here.",
+            "Chrome or Chromium: open chrome://certificate-manager › Local certificates › Installed by you › " +
+                "Trusted certificates › Import, and choose the file (older versions: Settings › Privacy and security › " +
+                "Security › Manage certificates › Authorities › Import, and allow it to identify websites).",
+            "Firefox: Settings › Privacy & Security › Certificates › View Certificates › Authorities › Import, and tick " +
+                "“Trust this CA to identify websites”.",
+            "Reload the hub address.",
+        )
+    }
+}

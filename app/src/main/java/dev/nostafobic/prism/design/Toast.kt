@@ -1,0 +1,70 @@
+package dev.nostafobic.prism.design
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+
+data class ToastMessage(val text: String, val action: String? = null, val onAction: (() -> Unit)? = null,
+    val error: Boolean = false, val id: Long = System.nanoTime())
+
+/** Replaces Material snackbars: one floating glass message at a time, with an optional action. */
+@Stable
+class ToastState {
+    var current by mutableStateOf<ToastMessage?>(null)
+        private set
+
+    fun show(text: String, action: String? = null, error: Boolean = false, onAction: (() -> Unit)? = null) {
+        current = ToastMessage(text, action, onAction, error)
+    }
+
+    fun dismiss() { current = null }
+}
+
+val LocalToast = staticCompositionLocalOf { ToastState() }
+
+@Composable
+fun GlassToastHost(state: ToastState, modifier: Modifier = Modifier) {
+    val message = state.current
+    LaunchedEffect(message?.id) {
+        if (message != null) { delay(if (message.action != null) 6_000 else 3_500); if (state.current?.id == message.id) state.dismiss() }
+    }
+    AnimatedVisibility(message != null, modifier, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
+        val shown = message ?: return@AnimatedVisibility
+        val shape = RoundedCornerShape(22.dp)
+        Row(
+            Modifier.widthIn(max = 520.dp).heightIn(min = 52.dp)
+                .backdropBlur(shape, 22f)
+                .glass(shape, GlassStyle.Tinted)
+                .semantics { liveRegion = LiveRegionMode.Polite }
+                .padding(start = PrismSpace.l, end = PrismSpace.xs),
+            horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PrismText(shown.text, Modifier.weight(1f, fill = false).padding(vertical = PrismSpace.m), style = Prism.type.callout,
+                color = if (shown.error) PrismColors.Fault else PrismColors.White)
+            if (shown.action != null) GlassButton(shown.action, { shown.onAction?.invoke(); state.dismiss() }, kind = ButtonKind.Quiet)
+        }
+    }
+}
