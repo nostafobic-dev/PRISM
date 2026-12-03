@@ -30,7 +30,9 @@ internal interface HubRoutes {
  * viewers use only the `/api/b/<id>/` routes with the separate `__Host-prism-b` cookie (audit F-11).
  * Media and static files keep connections alive and are cacheable so seeking stays smooth (F-07).
  */
-internal class HubHttp(private val address: String, port: Int, private val tls: SSLContext, private val routes: HubRoutes) :
+internal class HubHttp(private val address: String, port: Int, private val tls: SSLContext, private val routes: HubRoutes,
+    /** Extra Host values the user set up for remote access (N-35); everything else is refused, as before. */
+    private val aliases: () -> Set<String> = { emptySet() }) :
     NanoHTTPD(address, port) {
     private val socket = ThreadLocal<Socket>()
     /** Untie callbacks for every session this connection served; run when the connection ends. */
@@ -158,8 +160,10 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
 
     private fun handle(req: IHTTPSession): Response {
         val path = req.uri
-        val host = "$address:$listeningPort"
-        insist(req.headers["host"] == host, 403, "Use the local address shown on the phone.")
+        val own = "$address:$listeningPort"
+        val claimed = req.headers["host"]
+        insist(claimed == own || (claimed != null && claimed in aliases()), 403, "Use the local address shown on the phone.")
+        val host = claimed!!
         val reading = req.method == Method.GET || req.method == Method.HEAD
         if (!reading) {
             insist(req.headers["x-prism"] == "1" && req.headers["origin"] == "https://$host", 403, "Open PRISM on its local address.")

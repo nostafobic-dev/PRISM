@@ -43,6 +43,8 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
     @Volatile var startingError = ""
     @Volatile var onRevoke: ((String) -> Unit)? = null
     @Volatile private var closed = false
+    private var certNames: Set<String> = emptySet()
+    private fun localUrls(hosts: Set<String>) = hosts.filter { it != "127.0.0.1" }.map { "https://$it:$port" }
 
     init {
         access.removed = { who ->
@@ -54,18 +56,24 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
     }
     @Synchronized fun refresh() {
         if (closed) return
-        val hosts = lanAddresses()
-        if (servers.keys == hosts && tls != null) return syncLinks()
-        val certs = HubTls.open(context, hosts)
+        val remote = RemoteAccess.load(context)
+        val hosts = lanAddresses(remote.vpn)
+        val names = RemoteAccess.certificateNames()
+        if (servers.keys == hosts && names == certNames && tls != null) {
+            urls = localUrls(hosts) + RemoteAccess.urls()
+            return syncLinks()
+        }
+        val certs = HubTls.open(context, hosts + names)
         servers.values.forEach { it.stop() }; servers.clear(); urls = emptyList()
         try {
             for (ip in hosts) {
-                val listener = HubHttp(ip, port, certs.ssl, this)
+                val listener = HubHttp(ip, port, certs.ssl, this) { RemoteAccess.hostAliases() }
                 listener.start(20_000, true)
                 servers[ip] = listener
             }
             tls = certs
-            urls = hosts.filter { it != "127.0.0.1" }.map { "https://$it:$port" }
+            certNames = names
+            urls = localUrls(hosts) + RemoteAccess.urls()
             startingError = ""
             syncLinks()
         } catch (e: Exception) {
@@ -103,6 +111,7 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
         val handles = synchronized(this) {
             if (closed) return
             closed = true; broadcast.stop(); board.clear(); access.close()
+            RemoteAccess.stopTunnel()
             servers.values.forEach { it.stop() }; servers.clear()
             links.values.forEach { it.close() }; links.clear(); linkTls = null
             urls = emptyList(); tls = null; onRevoke = null

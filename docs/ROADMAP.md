@@ -9,7 +9,7 @@
 | 1 | Vault removed; **Cloud** tab: Telegram sign-in (TDLib), private PRISM Cloud channel, passphrase + recovery key, per-folder encryption, file manager, background transfers | ✅ code + tests (encryption, log, engine against an in-memory channel) · *Test this* with a real Telegram account (N-31, N-32) |
 | 2 | **Safe**: fingerprint and passphrase, backed up to the cloud encrypted | ✅ code + tests (separate key and log in a shared channel) + screenshots · *Test this* on a phone with a fingerprint (N-33) |
 | 3 | **Camera-roll backup**: automatic, Wi-Fi/charging options, skip duplicates, free up space | ✅ code + tests (scope, month folders, duplicates across phones) · *Test this* on a phone (N-34) |
-| 4 | **Remote access**: Tailscale for everyone, your own tunnel for advanced users, harder pairing limits | ⏳ |
+| 4 | **Remote access**: Tailscale for everyone, your own tunnel for advanced users, harder pairing limits | ✅ code + tests (VPN addresses, certificate names, bore tunnel carrying HTTPS end to end with only accepted hosts, global pairing cap) · *Test this* with Tailscale and bore.pub (N-35) |
 | 5 | **Privacy policy** and consent screen | ⏳ (a consent sheet before connecting Telegram is already in) |
 
 ## 2.0.0-beta06: screen sharing, players, touch (owner's request)

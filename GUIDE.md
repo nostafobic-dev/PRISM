@@ -135,31 +135,29 @@ Open **Hub → Start**. The home screen is a grid; each tile opens its own page:
 ### Intro
 The opening film always plays from the launcher and can't be skipped by tapping. It is still bypassed when Android animations are off, with TalkBack, and when PRISM opens from a share, a notification or the hub.
 
-## Away from home: your own tunnel
+## Away from home: remote access
 
-PRISM has no cloud service, relay or account, so on its own it only works on your local network. If you already run a private network of your own (**Tailscale**, **ZeroTier** or **WireGuard**), you can use it to reach the hub on a phone that stays at home. PRISM adds nothing for this. It is entirely your setup, it is invite-only, and nothing is exposed to the internet.
+PRISM has no cloud service or relay of its own. To reach the hub when you're not on the same Wi-Fi, open **Hub → Remote access**. Everything there is off until you turn it on, and every device still needs the pairing code that only the phone shows.
 
-**Never open or forward a router port to the hub** (and don't let UPnP do it). That would put your phone on the public internet.
+**Tailscale (recommended for everyone)**
+1. Install Tailscale on the phone and on the device you'll use (laptop, tablet, another phone), and sign in to both with the same account.
+2. In PRISM, **Hub → Remote access → Listen on VPN networks**. The page shows the hub's Tailscale address, for example `https://100.101.102.103:7743`.
+3. On the other device, trust PRISM's certificate once (**Hub → Connect → Trust this phone**), then open that address and pair with the code from the phone.
 
-**What works and what doesn't.** This was checked in PRISM's code and tests, not yet on a real tailnet; please report how it goes.
-- The hub listens only on the phone's Wi-Fi, Ethernet, hotspot, USB-tethering and Wi-Fi Direct addresses, and its certificate names only those addresses.
-- **A VPN app on the phone itself doesn't help.** Android VPN apps (Tailscale, ZeroTier and WireGuard all included) create a `tun` network that the hub never listens on, and Tailscale's 100.x address is never in the certificate. This is deliberate: turning on a VPN never quietly exposes the hub. Changing it would be a security decision for the owner.
-- **What works:** keep the phone on your home Wi-Fi and reach its **ordinary home address** (for example `https://192.168.1.23:7743`) through a device at home that routes your tunnel into the home network. The address, the certificate and the hub's address check all match, exactly as on the home Wi-Fi.
+Only devices in your own Tailscale network can reach the hub; nothing is opened to the internet. ZeroTier and WireGuard work the same way. (Before beta07 PRISM deliberately ignored VPN networks; now it's your choice, and still off by default.)
 
-**Set it up**
-1. Give the phone a fixed address on your home network: a DHCP reservation in the router settings. Then the hub's address and certificate stay the same.
-2. Route your tunnel into the home network through an always-on device at home (a computer, a Raspberry Pi or the router). Check the current steps in your tunnel's own documentation; they change.
-   - **Tailscale:** run that device as a *subnet router* advertising your home subnet (for example `192.168.1.0/24`) and approve the route in the admin console. Use access controls so only your own devices may use it.
-   - **ZeroTier:** add a *managed route* for the home subnet via that device, and let it route or bridge between ZeroTier and the home network.
-   - **WireGuard:** run a WireGuard server on the router or that device, and put the home subnet in each client's `AllowedIPs`.
-3. On each remote device, trust PRISM's certificate once (**Hub → Connect → Trust this phone**), exactly as at home.
-4. Start the hub on the phone, connect the remote device to your tunnel, and open the phone's home address with `https://` and port 7743.
+**Your own tunnel (advanced)**
+If you run a tunnel yourself (playit.gg, Cloudflare in TCP mode, frp or bore on your own server, or `ssh -R`), forward **raw TCP** (not HTTP) to the phone's port 7743 and enter the public address it gives you under **Your own tunnel**, for example `x.playit.gg:12345`. PRISM adds that name to its certificate and accepts it as an address, so HTTPS stays encrypted from the browser to the phone; the tunnel only ever sees encrypted bytes. HTTP-mode tunnels (that decrypt traffic) aren't supported on purpose.
+
+**Quick tunnel with bore (advanced)**
+PRISM can open a tunnel itself through a [bore](https://github.com/ekzhang/bore) server: **Open tunnel** shows an address like `https://bore.pub:41234`. `bore.pub` is a free public server run by a volunteer, good for trying it out; for everyday use, run `bore server --secret …` on a machine you control and enter its address and secret.
 
 **Good to know**
-- Pairing and private-file codes are shown only on the phone's screen, so someone has to be with the phone to read you a code. A paired browser stays paired for 4 hours, or until the hub stops.
-- Subnet routers usually make all remote devices look like the router itself. Wrong codes from any of them then share one limit (6 a minute).
-- Speed is limited by your home upload speed and the tunnel. Big files will be much slower than on the same Wi-Fi.
-- Fast transfer is for two phones side by side over Wi-Fi Direct and isn't used over a tunnel.
+- While a public address or tunnel is on, anyone on the internet who finds it can reach the hub's pairing page. They still need the 8-character code from the phone, and PRISM pauses pairing for everyone after 30 wrong codes in 10 minutes. Through a tunnel all visitors share one limit of 6 wrong codes a minute.
+- **Never open or forward a router port to the hub** (and don't let UPnP do it).
+- The other device must trust the hub's certificate, exactly as at home.
+- Speed depends on the phone's upload speed and the tunnel. Fast transfer is for two phones side by side and isn't used remotely.
+- **Without anything on the phone:** a device at home can route your tunnel into the home network (a Tailscale *subnet router*, a ZeroTier managed route, or a WireGuard server on the router). Then open the phone's ordinary home address; give the phone a fixed address (DHCP reservation) so it doesn't change.
 
 ## Troubleshooting the hub
 

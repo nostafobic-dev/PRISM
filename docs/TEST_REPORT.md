@@ -4,7 +4,7 @@ Built and tested on 2026-12-03 in a Linux container: 4 CPUs, JDK 21, Android SDK
 
 ## Automated
 
-**144 tests: 143 passed, 0 failed, 1 skipped on purpose** (the transfer benchmark, which runs only when `PRISM_BENCHMARK=1`). **Lint: no issues** (`NewApi`/`InlinedApi` at minSdk 30 included). The debug and optimized APKs build.
+**149 tests: 148 passed, 0 failed, 1 skipped on purpose** (the transfer benchmark, which runs only when `PRISM_BENCHMARK=1`). **Lint: no issues** (`NewApi`/`InlinedApi` at minSdk 30 included). The debug and optimized APKs build.
 
 | Suite | What it proves | Brief / audit |
 |---|---|---|
@@ -30,6 +30,7 @@ Built and tested on 2026-12-03 in a Linux container: 4 CPUs, JDK 21, Android SDK
 | `PlaylistScheduleTest` (4) | Channel → Videos tab, playlist parsing, start times, readiness by time and Wi-Fi | Downloads |
 | `Android11ScreensTest` (7) | Download, Queue, Library, Vault, Hub, Nearby gate and Settings draw on an **Android 11** runtime | minSdk 30 |
 | `ScreenshotTest` (7) | The same screens on Android 16, with no Material | F-13, F-14 |
+| `RemoteAccessTest` (5) | **Remote access (N-35).** Public addresses parse strictly; VPN listening is opt-in and only private or 100.64/10 addresses on VPN interfaces (mobile data and public addresses never); the certificate carries tunnel host names as dNSName next to IP addresses. **End to end:** a stand-in bore server (challenge, Hello, Connection ids, Accept, raw bytes), PRISM's bore client with the right secret, and a real HTTPS hub: a TLS request through the tunnel is refused for an unlisted Host and answered once the tunnel's host is accepted; a wrong secret is refused. 30 wrong codes from 30 addresses pause pairing for a new address too | Owner request |
 | `SafeScreensTest` (3) | The Safe's setup, lock (with an error) and recovery-key screens render (N-33) | Owner request |
 | `PlayerScreenshotTest` (4) | The new player screen with fake media: a song with a cover (colour-lit), a song without one, a video in portrait with Up next, and landscape full screen (N-30) | Owner request |
 | `PrismIntroTest` (3) | The app opens once whether the intro film completes or fails | F-15 |
@@ -112,6 +113,7 @@ Brief §3 asks for a beta04 baseline on real phones before changes. That baselin
 
 ## Known issues and limits
 
+- **Remote access (beta07):** the bore client follows the published protocol and passes against a stand-in server written from it; the real bore.pub (or the `bore` program, which couldn't be built here) and Tailscale on a phone still need checking.
 - **Camera-roll backup (beta07):** WorkManager triggers, MediaStore scans, permission prompts and "Free up space" need a phone.
 - **Safe (beta07):** fingerprint prompts, `FLAG_SECURE`, removing originals and auto-lock need a phone. Playing a Safe video or song shows its file name in the media notification and on the lock screen, like any media; a later step can hide it.
 - **PRISM Cloud (beta07):** the real Telegram sign-in, channel creation, uploads and downloads can't run here (TDLib is an Android library and this container can't reach Telegram); they're covered by the engine tests against an in-memory channel and need a phone. Downloads first fetch all parts into Telegram's cache and then decrypt, so a large file needs about twice its size in free space for a moment. The TDLib library is a community prebuild pinned by checksum; building it from Telegram's source is due before a public release.

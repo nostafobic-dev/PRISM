@@ -32,6 +32,12 @@ PRISM Cloud, and the Vault makes way for it. Not checked on a phone yet: see [do
   - **Back up now**, and **Free up space**: removes from the phone the photos and videos already in your cloud, after Android asks you to confirm.
   - On Android 14+, if you allow only some photos, PRISM backs up those and says how to allow all.
 
+- **Remote access** (Hub → **Remote access**), all off until you turn it on:
+  - **Tailscale (recommended)**: the hub also listens on the phone's VPN address (Tailscale, ZeroTier or WireGuard), so your own devices can reach it from anywhere, and nobody else.
+  - **Your own tunnel (advanced)**: enter the public address of a tunnel you run (playit.gg, Cloudflare TCP, frp, bore, `ssh -R`). PRISM puts that name in its certificate and accepts it, so HTTPS stays end to end.
+  - **Quick tunnel with bore (advanced)**: PRISM opens a tunnel itself through bore.pub or your own bore server (with its secret) and shows the public address.
+  - Pairing still needs the code from the phone, and PRISM now pauses pairing for everyone after 30 wrong codes in 10 minutes.
+
 **Permissions**
 - `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` (Android 13+), `READ_MEDIA_VISUAL_USER_SELECTED` (Android 14+) and `READ_EXTERNAL_STORAGE` (Android 11–12 only): asked for only when you turn on camera-roll backup.
 
@@ -43,7 +49,7 @@ PRISM Cloud, and the Vault makes way for it. Not checked on a phone yet: see [do
 - TDLib comes as a prebuilt library, pinned to an exact checksum in the build.
 
 **Test this**
-- [ ] Install `…-optimized.apk` over beta06 and check **Settings** reads `2.0.0-beta07-optimized (211)`. The tabs read Download, Queue, Library, **Cloud**, Hub, and nothing mentions Vault.
+- [ ] Install `…-optimized.apk` over beta06 and check **Settings** reads `2.0.0-beta07-optimized (212)`. The tabs read Download, Queue, Library, **Cloud**, Hub, and nothing mentions Vault.
 - [ ] **Cloud → Connect Telegram**, read the sheet, **I understand**. If asked for an app ID, follow the three steps (my.telegram.org → API development tools) and paste api_id and api_hash.
 - [ ] Sign in with your number and code (and your Telegram password if you have one). Also try **Sign in with a QR code** once. In Telegram's own app, **Settings → Devices** shows the PRISM session; the archived **PRISM Cloud** channel exists and is muted.
 - [ ] Create the cloud: a passphrase, then save the recovery key. **Upload** a few photos, a video and a large file (over 600 MB) into the top level: the transfers list and the notification show progress; the photos get previews and a lock badge. In Telegram, the channel shows only scrambled `.prsm` files and `prism:op1:` messages; no real names.
@@ -57,6 +63,10 @@ PRISM Cloud, and the Vault makes way for it. Not checked on a phone yet: see [do
 - [ ] Safe settings → **Unlock with fingerprint**, confirm. Leave the Cloud tab and come back: the Safe asks for your fingerprint. Turn on **Ask for both**: now it wants the passphrase, then the fingerprint. Put PRISM in the background for over two minutes: the Safe is locked when you return.
 - [ ] **Camera-roll backup → Turn on**, allow photos and videos, keep encryption and Wi-Fi only on, **Start**. A notification shows progress; **Camera roll / 2026-12** fills up in the cloud. Take a new photo: within a few minutes (on Wi-Fi) it appears in the cloud. **Back up now** again uploads nothing new. Turn on **Only while charging** and unplug: nothing uploads until you plug in.
 - [ ] **Free up space**: Android asks to delete the backed-up photos; after confirming, they're gone from the gallery but still open from the cloud in PRISM.
+- [ ] **Hub → Remote access → Listen on VPN networks** with Tailscale connected on the phone: the Tailscale address appears. On a laptop with Tailscale (same account), on mobile data or another Wi-Fi, open it, trust the certificate, pair with the code and play a broadcast.
+- [ ] **Quick tunnel with bore → Open tunnel**: an address like `https://bore.pub:41234` appears. Open it from a device on mobile data: the hub's page loads over HTTPS (after trusting the certificate) and pairing works. **Close tunnel**: the address stops working.
+- [ ] If you run playit.gg (or another TCP tunnel) to the phone's port 7743, enter its address under **Your own tunnel** and open it from outside.
+- [ ] Type wrong pairing codes over and over: after 6 in a minute you're told to wait, and after 30 in 10 minutes pairing pauses for everyone.
 - [ ] In Telegram's PRISM Cloud channel, nothing shows the Safe's names. On a second phone, the Safe opens with its passphrase (not with the cloud's).
 
 ## 2.0.0-beta06 · 2026-12-03

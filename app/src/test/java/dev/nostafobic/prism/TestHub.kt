@@ -11,8 +11,8 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 
 /** A real HubHttp over TLS with a private CA, for end-to-end tests. */
-internal class TestHub(routes: HubRoutes) : AutoCloseable {
-    private val client: SSLContext
+internal class TestHub(routes: HubRoutes, aliases: () -> Set<String> = { emptySet() }) : AutoCloseable {
+    val client: SSLContext
     val http: HubHttp
 
     init {
@@ -29,7 +29,7 @@ internal class TestHub(routes: HubRoutes) : AutoCloseable {
         val trusted = KeyStore.getInstance("PKCS12").apply { load(null); setCertificateEntry("prism", ca) }
         val tm = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trusted) }
         client = SSLContext.getInstance("TLS").apply { init(null, tm.trustManagers, null) }
-        http = HubHttp("127.0.0.1", 0, ssl, routes)
+        http = HubHttp("127.0.0.1", 0, ssl, routes, aliases)
         http.start(3000, true)
     }
 

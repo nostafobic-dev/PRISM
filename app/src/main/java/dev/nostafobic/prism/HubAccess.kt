@@ -46,6 +46,8 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
     private val ended = mutableMapOf<String, Pair<String, CodeStatus>>()
     private val failures = mutableMapOf<String, CodeFailure>()
     private val attempts = mutableMapOf<String, ArrayDeque<Long>>()
+    /** Wrong codes from everyone in the last 10 minutes: a cap that holds even when visitors come through a tunnel or many addresses. */
+    private val everyone = ArrayDeque<Long>()
     private val sessions = mutableMapOf<String, HubPeer>()
     private val wires = mutableMapOf<String, MutableSet<Closeable>>()
     val host = HubPeer("host", "PRISM phone", Long.MAX_VALUE)
@@ -93,6 +95,8 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         val tries = attempts.getOrPut(client) { ArrayDeque() }
         while (tries.firstOrNull()?.let { it <= time - 60_000 } == true) tries.removeFirst()
         insist(tries.size < 6 && attempts.size <= 2048, 429, "Too many attempts. Try again in a minute.")
+        while (everyone.firstOrNull()?.let { it <= time - 600_000 } == true) everyone.removeFirst()
+        insist(everyone.size < GLOBAL_FAILURES, 429, "Too many wrong codes. Pairing is paused for a few minutes.")
         return tries
     }
 
@@ -113,6 +117,7 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
     @Synchronized fun failedPairing(client: String) {
         val time = now()
         runCatching { tries(client, time) }.getOrNull()?.add(time)
+        everyone.addLast(time)
         failures["pair"] = CodeFailure.Wrong
     }
 
@@ -124,6 +129,7 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         val match = listOfNotNull(current, previous).firstOrNull { same(it.code, code) }
         if (match == null || match.until <= time) {
             tries.add(time)
+            everyone.addLast(time)
             failures[scope] = when {
                 match != null -> CodeFailure.Expired
                 ended[scope]?.let { same(it.first, code) && it.second == CodeStatus.Used } == true -> CodeFailure.Used
@@ -180,7 +186,7 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         removed(peerId)
     }
     @Synchronized fun close() {
-        sessions.clear(); tickets.clear(); graced.clear(); ended.clear(); failures.clear(); attempts.clear()
+        sessions.clear(); tickets.clear(); graced.clear(); ended.clear(); failures.clear(); attempts.clear(); everyone.clear()
         wires.values.flatten().forEach { runCatching { it.close() } }; wires.clear()
     }
 }
@@ -203,3 +209,6 @@ internal fun rangeOf(header: String?, bytes: Long): Span {
     insist(start in 0 until bytes && end >= start, 416, "Byte range is outside the file.")
     return Span(start, end - start + 1)
 }
+
+/** Wrong codes allowed from all clients together per 10 minutes (N-35). */
+internal const val GLOBAL_FAILURES = 30

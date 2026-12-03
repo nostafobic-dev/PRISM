@@ -59,8 +59,9 @@ internal data class HubTls(val ca: X509Certificate, val leaf: X509Certificate, v
             builder.addExtension(Extension.basicConstraints, true, if (ca == null) BasicConstraints(0) else BasicConstraints(false))
             builder.addExtension(Extension.keyUsage, true, KeyUsage(if (ca == null) KeyUsage.keyCertSign or KeyUsage.cRLSign else KeyUsage.digitalSignature))
             if (ca != null) {
+                // IP addresses for the local and VPN listeners; host names for tunnels the user set up (N-35).
                 builder.addExtension(Extension.subjectAlternativeName, false, GeneralNames(hosts.map {
-                    GeneralName(GeneralName.iPAddress, it)
+                    GeneralName(if (ipLiteral(it)) GeneralName.iPAddress else GeneralName.dNSName, it)
                 }.toTypedArray()))
                 builder.addExtension(Extension.extendedKeyUsage, false, ExtendedKeyUsage(KeyPurposeId.id_kp_serverAuth))
             }
@@ -83,12 +84,34 @@ internal fun hubInterface(name: String, up: Boolean, loopback: Boolean, pointToP
 /** Only private IPv4 (10/8, 172.16/12, 192.168/16) and link-local; never public or carrier-grade NAT (100.64/10, Tailscale). */
 internal fun hubAddress(address: InetAddress) = address is Inet4Address && (address.isSiteLocalAddress || address.isLinkLocalAddress)
 
-internal fun lanAddresses(): Set<String> {
+internal fun ipLiteral(host: String) = Regex("""\d{1,3}(\.\d{1,3}){3}""").matches(host) || ':' in host
+
+private val vpnInterfaces = Regex("(?i)^(tun|wg|tailscale|zt|utun|ts).*")
+
+/**
+ * Remote access through a VPN (N-35, opt-in): Tailscale, ZeroTier and WireGuard interfaces, and only their private
+ * or carrier-grade NAT addresses (Tailscale uses 100.64/10). Mobile data and public addresses are never used.
+ */
+internal fun vpnInterface(name: String, up: Boolean, loopback: Boolean) = up && !loopback && vpnInterfaces.matches(name)
+internal fun vpnAddress(address: InetAddress): Boolean {
+    if (address !is Inet4Address) return false
+    val b = address.address.map { it.toInt() and 0xFF }
+    return address.isSiteLocalAddress || (b[0] == 100 && (b[1] and 0xC0) == 64)
+}
+
+/** The phone's current VPN addresses (shown on the Remote access page). */
+internal fun vpnAddresses(): Set<String> = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+    .filter { vpnInterface(it.name, it.isUp, it.isLoopback) }
+    .flatMapTo(linkedSetOf()) { d -> d.inetAddresses.toList().filter(::vpnAddress).mapNotNull { it.hostAddress } }
+
+internal fun lanAddresses(vpn: Boolean = false): Set<String> {
     val found = linkedSetOf("127.0.0.1")
-    NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().filter {
-        hubInterface(it.name, it.isUp, it.isLoopback, it.isPointToPoint)
-    }.forEach { device ->
+    val devices = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+    devices.filter { hubInterface(it.name, it.isUp, it.isLoopback, it.isPointToPoint) }.forEach { device ->
         device.inetAddresses.toList().filter(::hubAddress).mapNotNullTo(found) { it.hostAddress }
+    }
+    if (vpn) devices.filter { vpnInterface(it.name, it.isUp, it.isLoopback) }.forEach { device ->
+        device.inetAddresses.toList().filter(::vpnAddress).mapNotNullTo(found) { it.hostAddress }
     }
     return found
 }

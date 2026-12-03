@@ -37,6 +37,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -98,7 +100,7 @@ import kotlinx.coroutines.delay
 import java.security.cert.X509Certificate
 
 /** Hub sections, each its own page (audit F-10). */
-enum class HubPage { Home, Connect, Nearby, Files, Clipboard, Devices }
+enum class HubPage { Home, Connect, Nearby, Files, Clipboard, Devices, Remote }
 
 /** Wi-Fi Direct needs "Nearby devices" on Android 13+, and precise Location before that. */
 private val directPermission = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU)
@@ -134,6 +136,7 @@ internal fun HubScreen(prefs: Preferences, page: HubPage, onPage: (HubPage) -> U
                 HubPage.Files -> FilesPage(prefs, snapshot, model, back)
                 HubPage.Clipboard -> ClipboardPage(snapshot, model, back)
                 HubPage.Devices -> DevicesPage(snapshot, model, back)
+                HubPage.Remote -> RemotePage(snapshot, back)
                 else -> Unit
             }
         }
@@ -149,6 +152,7 @@ private fun title(page: HubPage) = when (page) {
     HubPage.Files -> "Share files"
     HubPage.Clipboard -> "Clipboard"
     HubPage.Devices -> "Devices"
+    HubPage.Remote -> "Remote access"
 }
 
 /** Shown instead of a blank page when a section needs the hub (audit F-08). */
@@ -228,6 +232,16 @@ private fun HubHome(snapshot: HubSnapshot, model: HubViewModel, onPage: (HubPage
             Tile("Devices", if (snapshot.peers.isEmpty()) "No sessions" else "${snapshot.peers.size} connected", R.drawable.ic_shield,
                 Modifier.weight(1f).fillMaxHeight()) { onPage(HubPage.Devices) }
         }
+        val remote by RemoteAccess.settings.collectAsStateWithLifecycle()
+        val tunnel by RemoteAccess.tunnel.collectAsStateWithLifecycle()
+        Tile("Remote access", when {
+            tunnel is RemoteAccess.Tunnel.Open -> "Tunnel open · ${(tunnel as RemoteAccess.Tunnel.Open).url}"
+            remote.vpn && remote.publicAddress.isNotBlank() -> "VPN and your own address"
+            remote.vpn -> "On for VPN networks (Tailscale)"
+            remote.publicAddress.isNotBlank() -> "Your own address · ${remote.publicAddress}"
+            else -> "Off · reach the hub away from home"
+        }, R.drawable.ic_link, Modifier.fillMaxWidth(), wide = true,
+            live = remote.vpn || remote.publicAddress.isNotBlank() || tunnel is RemoteAccess.Tunnel.Open) { onPage(HubPage.Remote) }
         if (snapshot.notice.isNotBlank()) Note(snapshot.notice)
     }
     if (qr.isNotEmpty()) QrDialog(qr) { qr = "" }
@@ -700,4 +714,74 @@ private fun TicketSheet(ticket: TicketUi, model: HubViewModel) {
             }, PrismColors.Muted)
         }
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Remote access (N-35)
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun RemotePage(snapshot: HubSnapshot, back: () -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val settings by RemoteAccess.settings.collectAsStateWithLifecycle()
+    val tunnel by RemoteAccess.tunnel.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { RemoteAccess.load(context) }
+    var address by rememberSaveable(settings.publicAddress) { mutableStateOf(settings.publicAddress) }
+    var server by rememberSaveable(settings.boreServer) { mutableStateOf(settings.boreServer) }
+    var secret by remember(settings.boreSecret) { mutableStateOf(settings.boreSecret) }
+    var qr by remember { mutableStateOf("") }
+    val port = HubService.current.value?.port ?: 7743
+    val vpnUrls = remember(snapshot.urls, settings.vpn) { runCatching { vpnAddresses() }.getOrDefault(emptySet()).map { "https://$it:$port" }.filter { it in snapshot.urls } }
+    PrismPage {
+        LargeTitle("Remote access", "Reach this hub away from home. Every device still needs the pairing code from this phone.", onBack = back)
+        GlassPanel {
+            SectionTitle("Tailscale", "Recommended")
+            Note("Install Tailscale on this phone and on the device you'll use, sign in to both with the same account, then turn this on. Only devices in your own Tailscale network can reach the hub. ZeroTier and WireGuard work the same way.")
+            ToggleRow("Listen on VPN networks", "Tailscale, ZeroTier or WireGuard on this phone", settings.vpn, { RemoteAccess.save(context, settings.copy(vpn = it)) })
+            if (settings.vpn) {
+                if (vpnUrls.isEmpty()) Note("No VPN address yet. Check that Tailscale is connected on this phone.", PrismColors.Caution)
+                else FlowRowSpaced { vpnUrls.forEach { url -> GlassButton(url, { qr = url }, icon = R.drawable.ic_scan) } }
+            }
+            GlassButton("Get Tailscale", {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://tailscale.com/download")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }, icon = R.drawable.ic_link, kind = ButtonKind.Quiet)
+        }
+        GlassPanel {
+            SectionTitle("Your own tunnel", "Advanced")
+            Note("Forward raw TCP (not HTTP) to this phone's port $port with a tunnel you run: playit.gg, Cloudflare TCP, frp or bore on your own server, or ssh -R. Enter the public address it gives you. PRISM adds it to its certificate, so the connection stays encrypted end to end.")
+            GlassField(address, { address = it.take(200) }, Modifier.fillMaxWidth(), label = "Public address", placeholder = "example.playit.gg:12345",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
+            val valid = address.isBlank() || RemoteAccess.parse(address) != null
+            if (!valid) Note("Enter a host name and an optional port, like example.com or x.playit.gg:12345.", PrismColors.Fault)
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                GlassButton("Save", { RemoteAccess.save(context, settings.copy(publicAddress = address)); toast.show(if (address.isBlank()) "Public address removed" else "Saved. The hub accepts it in a moment.") },
+                    kind = ButtonKind.Primary, enabled = valid && address.trim() != settings.publicAddress)
+                RemoteAccess.urls().firstOrNull { settings.publicAddress.isNotBlank() && it.contains(RemoteAccess.parse(settings.publicAddress)?.first ?: "-") }
+                    ?.let { url -> GlassButton("Show link", { qr = url }, icon = R.drawable.ic_scan) }
+            }
+        }
+        GlassPanel {
+            SectionTitle("Quick tunnel with bore", "Advanced")
+            Note("PRISM opens a tunnel itself through a bore server, with nothing else to install. bore.pub is a free public server run by a volunteer: fine for trying, not guaranteed. For everyday use, run your own bore server and enter it here.")
+            GlassField(server, { server = it.take(200) }, Modifier.fillMaxWidth(), label = "bore server", placeholder = RemoteAccess.DEFAULT_BORE,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false), enabled = tunnel is RemoteAccess.Tunnel.Off || tunnel is RemoteAccess.Tunnel.Failed)
+            GlassField(secret, { secret = it.take(200) }, Modifier.fillMaxWidth(), label = "Secret (only for your own server)", visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), enabled = tunnel is RemoteAccess.Tunnel.Off || tunnel is RemoteAccess.Tunnel.Failed)
+            when (val t = tunnel) {
+                RemoteAccess.Tunnel.Off -> Unit
+                is RemoteAccess.Tunnel.Connecting -> Note("Connecting to ${t.server}…", PrismColors.Muted)
+                is RemoteAccess.Tunnel.Open -> GlassButton(t.url, { qr = t.url }, icon = R.drawable.ic_scan)
+                is RemoteAccess.Tunnel.Failed -> Note(t.message, PrismColors.Fault)
+            }
+            if (tunnel is RemoteAccess.Tunnel.Off) GlassButton("Open tunnel", {
+                RemoteAccess.save(context, settings.copy(boreServer = server, boreSecret = secret))
+                RemoteAccess.startTunnel(port)
+            }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = RemoteAccess.parse(server) != null)
+            else GlassButton("Close tunnel", RemoteAccess::stopTunnel, Modifier.fillMaxWidth(), kind = ButtonKind.Danger)
+            Note("While a tunnel or public address is on, anyone on the internet who finds it can reach the hub's pairing page. They still need the 8-character code from this phone, and PRISM pauses pairing for everyone after 30 wrong codes in 10 minutes.", PrismColors.Caution)
+        }
+        Note("Browsers away from home must trust the hub's certificate too: Connect → Trust this phone.")
+    }
+    if (qr.isNotEmpty()) QrDialog(qr) { qr = "" }
 }
