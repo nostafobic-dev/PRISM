@@ -2,6 +2,44 @@
 
 Newest first.
 
+## 2.0.0-beta09 · 2026-12-03
+
+PRISM now has four sides, each its own small app: **Media**, **Hub**, **Cloud** and the new **Files**. Telegram sign-in is fixed and faster, the passphrase is asked once per phone, and pages feel like an app instead of a website. Not checked on a phone yet.
+
+**Added**
+- **Four sides** (N-39). Tap the PRISM button at the top left to see them; pick one and the pages turn round to it like the faces of a prism. Each side has its own tabs and its own **Settings**:
+  - **Media:** Download, Queue, Library, Settings (download folder, formats, site cookies).
+  - **Hub:** Hub (status, pairing, broadcast), **Share** (Files | Clipboard), **Nearby**, **Devices** (Paired | Remote access), **Settings** with a **custom port**.
+  - **Cloud:** **Files** with a one-tap **Phone | Cloud** switch (pick files on the phone and upload them into the cloud folder you're in), **Search**, **Backup** (camera roll plus **any folders you pick**), **Settings** (account, keys, Safe, sign out).
+  - **Files** (new): **Browse** your phone by kind (images, videos, audio, documents, archives, APKs, downloads) with storage used and free, **Starred** files, folders with sorting by name, size, date or type, select to share, star, delete or upload; **Search** by name; **Clean**: large files and **duplicates** (compared by content, the oldest copy kept); **Apps**: back up installed apps' install files (.apk, or .apks for apps in parts) to Downloads / PRISM / Apps or to PRISM Cloud; **Settings** (hidden files, default order, large-file size).
+- **Profile** at the top right: your Telegram photo and @username (or **Sign in**). It opens **You**: your account, the app's look (System / Light / Dark, Spectrum light), the tour, the privacy policy and smoothness.
+- **Welcome tour**: five moving slides about PRISM's sides, shown once after the opening (again from You → Tour).
+- Every page has a heading, and when it scrolls away the page's name appears in the top bar.
+
+**Changed**
+- **Pages move like an app.** Tabs slide in from the side of the tab you tapped; sides turn in 3D; sign-in steps slide forwards and back, and their cards resize smoothly.
+- **Edges:** instead of the whole page stretching, pulling down at the top opens a little gap where the PRISM mark assembles (with a light tick); at the bottom the page simply stops with a soft tick. Flings never bounce.
+- **The passphrase is asked once per phone.** The cloud already remembered its key; now the **Safe** does too. After the first unlock, it opens with your fingerprint, face or screen lock. A new phone, a reinstall or cleared data asks once. "Ask for both" still asks for the passphrase every time. **Cloud → Settings → Forget the key on this phone** brings the passphrase back.
+- **Library** has its own icon (a stack of media); it looked the same as Queue.
+
+**Fixed**
+- **"That code isn't right" right after a correct code** (until PRISM was restarted): a late error from Telegram could pull the screen back to the code step after the code had already been accepted, and signing out then quickly in again could share files with the old session. Late errors are now ignored, a code can't be sent twice, and a new sign-in waits for the old session to close.
+- **Long "Finding your PRISM Cloud"** after signing in: PRISM checked the description of every channel you follow, one request each. It now checks the channel this phone used before, then channels named PRISM Cloud, then only channels you created.
+- The sign-in buttons show **Sending… / Checking…** while Telegram answers.
+
+**Test this**
+- [ ] Install `…-optimized.apk` over beta08; **You → PRISM** reads `2.0.0-beta09 (219)`. A fresh install shows the opening, then the tour, then the privacy policy (updated: you're asked to agree again).
+- [ ] Tap the PRISM button (top left), pick each side: the pages turn round; each side shows its own tabs; Back returns to the side's first tab, then to Media.
+- [ ] Scroll a long page: the title hands over to the top bar. Pull down at the top of a page: the PRISM mark assembles, with a tick. Pull up at the bottom: no stretch.
+- [ ] **Cloud** sign-in from scratch: steps slide; a wrong code says so; the right code goes straight on (no "code isn't right"); "Finding your PRISM Cloud" takes seconds. Then the profile button shows your photo and @username.
+- [ ] Close PRISM completely and open the Cloud side: no passphrase. Open the Safe: fingerprint/face/screen lock only (after the first passphrase on this phone).
+- [ ] **Cloud → Files → Phone**: allow All files access if asked, open a folder, Select, tap files, **Upload to …**: they land in the cloud folder you were in. **Search** finds them by name. **Backup → Folders → Add folder**, **Back up now**: files appear under Folder backups.
+- [ ] **Cloud → Settings**: account card, Forget the key (PRISM asks for the passphrase at the next start), Sign out.
+- [ ] **Files → Browse**: storage bar fills; kinds show counts; Starred, Internal storage, Download, Camera open; sort chips; rename, star, delete, share.
+- [ ] **Files → Clean**: Large files lists files over 100 MB (change in Files → Settings); **Duplicates** finds copies (try copying a photo first) and deletes the picked ones.
+- [ ] **Files → Apps**: pick two apps, **Save to phone** (Downloads / PRISM / Apps) and **To cloud** (App backups). An .apks from a Play Store app installs with a split-APK installer (e.g. SAI).
+- [ ] **Hub → Settings → Port**: change to 8443, Save: the hub restarts and the Hub tab shows the new address.
+
 ## 2.0.0-beta08 · 2026-12-03
 
 A new look for the whole app, built from the owner's reference designs, with motion that answers every touch. Not checked on a phone yet.

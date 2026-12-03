@@ -1,5 +1,9 @@
 package dev.nostafobic.prism
 
+import dev.nostafobic.prism.ui.shell.Destination
+import dev.nostafobic.prism.ui.shell.SubTabs
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
@@ -14,6 +18,15 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import dev.nostafobic.prism.design.entrance
@@ -101,14 +114,35 @@ import kotlinx.coroutines.launch
 
 /** The Cloud tab (decision N-31): connect Telegram, set up the cloud's keys, then a file manager. */
 @Composable
-internal fun CloudScreen(prefs: Preferences) {
+internal fun CloudScreen(prefs: Preferences, tab: Destination, go: (Destination) -> Unit) {
     val context = LocalContext.current
     val cloud = remember { Cloud.get(context) }
     LaunchedEffect(Unit) { cloud.resume() }
     val phase by cloud.phase.collectAsState()
-    when (val current = phase) {
-        is CloudPhase.Ready -> CloudHome(cloud, prefs, current.account)
-        else -> CloudSetup(cloud, current)
+    val current = phase
+    when {
+        tab == Destination.Cloud && current is CloudPhase.Ready -> CloudHome(cloud, prefs, current.account)
+        tab == Destination.Cloud -> CloudSetup(cloud, current)
+        current !is CloudPhase.Ready -> CloudGate(tab.label) { go(Destination.Cloud) }
+        tab == Destination.CloudSearch -> CloudSearchPage(cloud) { folder -> CloudNav.open(folder); go(Destination.Cloud) }
+        tab == Destination.CloudBackup -> BackupPage(cloud)
+        else -> CloudSettingsPage(cloud)
+    }
+}
+
+/** Asks another Cloud tab to show a folder (Search → Files). */
+private object CloudNav {
+    val folder = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    fun open(id: String) { folder.value = id }
+}
+
+@Composable
+private fun CloudGate(title: String, connect: () -> Unit) {
+    PrismPage {
+        LargeTitle(title)
+        EmptyState(R.drawable.ic_cloud, "Connect PRISM Cloud first", "Sign in with your Telegram and unlock your cloud on the Files tab.") {
+            GlassButton("Connect", connect, icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
+        }
     }
 }
 
@@ -116,13 +150,48 @@ internal fun CloudScreen(prefs: Preferences) {
 // Setup
 // -------------------------------------------------------------------------------------------------
 
+/** Where each setup step sits in the flow, so moving between them slides forwards or back. */
+private fun stepOrder(phase: CloudPhase): Int = when (phase) {
+    CloudPhase.Off -> 0
+    is CloudPhase.AppId -> 1
+    CloudPhase.Starting -> 2
+    is CloudPhase.Phone, is CloudPhase.Qr -> 3
+    is CloudPhase.Code -> 4
+    is CloudPhase.Password, is CloudPhase.Email, is CloudPhase.EmailCode -> 5
+    CloudPhase.NoAccount -> 5
+    is CloudPhase.Preparing -> 6
+    is CloudPhase.NewPassphrase, is CloudPhase.Unlock -> 7
+    is CloudPhase.Recovery -> 8
+    is CloudPhase.Failed -> 9
+    is CloudPhase.Ready -> 10
+}
+
 @Composable
 private fun CloudSetup(cloud: Cloud, phase: CloudPhase) {
     var consent by remember { mutableStateOf(false) }
     PrismPage {
         LargeTitle("Cloud", "Back up and organise files in your own Telegram, encrypted on this phone.")
+        // Steps slide in from the side they come from; errors on the same step update in place.
+        AnimatedContent(
+            targetState = phase,
+            contentKey = { it::class },
+            transitionSpec = {
+                val forward = stepOrder(targetState) >= stepOrder(initialState)
+                (slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = 380f)) { if (forward) it / 3 else -it / 3 } +
+                    fadeIn(tween(220, delayMillis = 40))) togetherWith
+                    (slideOutHorizontally(tween(200)) { if (forward) -it / 4 else it / 4 } + fadeOut(tween(140))) using
+                    SizeTransform(clip = false) { _, _ -> spring(dampingRatio = 0.9f, stiffness = 420f) }
+            },
+            label = "Cloud setup step",
+        ) { phase -> Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.l)) { SetupStep(cloud, phase) { consent = true } } }
+    }
+    if (consent) ConsentDialog({ consent = false }) { consent = false; cloud.connect() }
+}
+
+@Composable
+private fun SetupStep(cloud: Cloud, phase: CloudPhase, askConsent: () -> Unit) {
         when (phase) {
-            CloudPhase.Off -> Welcome { consent = true }
+            CloudPhase.Off -> Welcome(askConsent)
             is CloudPhase.AppId -> AppIdStep(cloud, phase.error)
             CloudPhase.Starting -> Working("Starting Telegram…")
             is CloudPhase.Preparing -> Working(phase.step + "…")
@@ -152,8 +221,6 @@ private fun CloudSetup(cloud: Cloud, phase: CloudPhase) {
             }
             is CloudPhase.Ready -> Unit
         }
-    }
-    if (consent) ConsentDialog({ consent = false }) { consent = false; cloud.connect() }
 }
 
 @Composable
@@ -253,7 +320,9 @@ private fun PhoneStep(cloud: Cloud, error: String) {
         GlassField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' || c == ' ' }.take(20) }, Modifier.fillMaxWidth(), placeholder = "+880 1…",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
         if (error.isNotBlank()) Note(error, PrismColors.Fault)
-        GlassButton("Next", { cloud.phone(phone) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = phone.count(Char::isDigit) >= 6)
+        val busy by cloud.busy.collectAsState()
+        GlassButton(if (busy) "Sending…" else "Next", { cloud.phone(phone) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
+            enabled = !busy && phone.count(Char::isDigit) >= 6)
         GlassButton("Sign in with a QR code instead", cloud::qr, Modifier.fillMaxWidth(), icon = R.drawable.ic_scan, kind = ButtonKind.Quiet)
     }
 }
@@ -268,7 +337,9 @@ private fun CodeStep(cloud: Cloud, phase: CloudPhase.Code) {
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             textStyle = Prism.type.title.copy(letterSpacing = 6.sp))
         if (phase.error.isNotBlank()) Note(phase.error, PrismColors.Fault)
-        GlassButton("Sign in", { cloud.code(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = code.length >= 4)
+        val busy by cloud.busy.collectAsState()
+        GlassButton(if (busy) "Checking…" else "Sign in", { cloud.code(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
+            enabled = !busy && code.length >= 4)
         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
             GlassButton("Send it another way", cloud::resendCode, kind = ButtonKind.Quiet)
             GlassButton("Change number", cloud::logout, kind = ButtonKind.Quiet)
@@ -285,7 +356,9 @@ private fun PasswordStep(cloud: Cloud, phase: CloudPhase.Password) {
         GlassField(password, { password = it }, Modifier.fillMaxWidth(), placeholder = "Telegram password",
             visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
         if (phase.error.isNotBlank()) Note(phase.error, PrismColors.Fault)
-        GlassButton("Continue", { cloud.password(password); password = "" }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = password.isNotEmpty())
+        val busy by cloud.busy.collectAsState()
+        GlassButton(if (busy) "Checking…" else "Continue", { cloud.password(password); password = "" }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
+            enabled = !busy && password.isNotEmpty())
     }
 }
 
@@ -407,6 +480,11 @@ private fun UnlockStep(cloud: Cloud, error: String) {
 @Composable
 private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String) {
     var space by rememberSaveable { mutableStateOf(CloudSpace.Cloud) }
+    var side by rememberSaveable { mutableStateOf("cloud") }
+    val folderState = rememberSaveable { mutableStateOf(CloudIndex.ROOT) }
+    val toast = LocalToast.current
+    val wanted by CloudNav.folder.collectAsState()
+    LaunchedEffect(wanted) { wanted?.let { folderState.value = it; side = "cloud"; space = CloudSpace.Cloud; CloudNav.folder.value = null } }
     val safe by cloud.safe.collectAsState()
     BackHandler(space == CloudSpace.Safe) { space = CloudSpace.Cloud }
     val top: @Composable () -> Unit = {
@@ -440,7 +518,19 @@ private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String) {
         if (secure) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         onDispose { if (secure) window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
     }
-    if (space == CloudSpace.Cloud || safe == SafePhase.Open) CloudFiles(cloud, prefs, space, top) { space = CloudSpace.Safe }
+    if (space == CloudSpace.Cloud) {
+        // Two-sided file manager (N-39): one tap flips between the phone's files and the cloud's.
+        SubTabs(listOf("phone" to "Phone", "cloud" to "Cloud"), side, { side = it }) { view ->
+            if (view == "phone" && !rememberFilesAccess()) AccessGate("Phone")
+            else if (view == "phone") {
+                val target = cloud.engine?.index?.get(folderState.value)?.name ?: "Cloud"
+                PhoneBrowser(prefs, "Phone", "Pick files to upload into \"$target\".", upload = { files ->
+                    cloud.uploadFiles(files, folderState.value)
+                    toast.show(if (files.size == 1) "Uploading ${files[0].name} to $target" else "Uploading ${files.size} files to $target")
+                }, uploadLabel = "Upload to $target")
+            } else CloudFiles(cloud, prefs, space, top, folderState) { space = CloudSpace.Safe }
+        }
+    } else if (safe == SafePhase.Open) CloudFiles(cloud, prefs, space, top, folderState)
     else PrismPage {
         top()
         SafeGate(cloud, safe)
@@ -502,6 +592,27 @@ private fun SafeLocked(cloud: Cloud, error: String) {
     var recovery by rememberSaveable { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
     val finger = cloud.fingerprintOn
+    val remembered = cloud.safeRemembered
+    var typing by rememberSaveable { mutableStateOf(false) }
+    // This phone already knows the Safe's key (N-40): ask "is it you?" once, straight away, instead of the passphrase.
+    LaunchedEffect(remembered) { if (remembered && error.isEmpty()) cloud.openRememberedSafe(context) }
+    if (remembered && !typing) {
+        GlassPanel {
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(52.dp).glass(RoundedCornerShape(16.dp), GlassStyle.Tinted), contentAlignment = Alignment.Center) {
+                    PrismIcon(R.drawable.ic_lock, null, size = 26.dp, tint = PrismColors.Silver)
+                }
+                Column(Modifier.weight(1f)) {
+                    PrismText("The Safe is locked", style = Prism.type.headline)
+                    Note("This phone remembers the Safe's key. Confirm it's you with your fingerprint, face or screen lock.")
+                }
+            }
+            if (error.isNotBlank()) Note(error, PrismColors.Fault)
+            GlassButton("Open the Safe", { cloud.openRememberedSafe(context) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_fingerprint, kind = ButtonKind.Primary)
+            GlassButton("Use the passphrase instead", { typing = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
+        }
+        return
+    }
     GlassPanel {
         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(52.dp).glass(RoundedCornerShape(16.dp), GlassStyle.Tinted), contentAlignment = Alignment.Center) {
@@ -546,18 +657,25 @@ private fun SafeSettings(cloud: Cloud) {
                 if (error != null) toast.show(error, error = true) else if (on) toast.show("Fingerprint unlock is on")
             }
         }) else Note("Fingerprint unlock needs a fingerprint (or a strong face unlock) set up in Android's settings.")
-        if (finger) ToggleRow("Ask for both", "Passphrase and fingerprint every time, for extra caution.", strict, { strict = it; cloud.setStrict(it) })
+        if (finger) ToggleRow("Ask for both", "Passphrase and fingerprint every time, for extra caution. This phone then stops remembering the Safe's key.",
+            strict, { strict = it; cloud.setStrict(it) })
+        if (cloud.safeRemembered) {
+            Note("This phone remembers the Safe's key (sealed by Android's Keystore), so it opens with your fingerprint, face or screen lock instead of the passphrase. A new phone, or PRISM after reinstalling, asks for the passphrase once.")
+            GlassButton("Forget the key on this phone", { cloud.forgetSafeKey(); toast.show("The Safe asks for the passphrase next time") },
+                Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
+        }
         GlassButton("Lock now", cloud::lockSafe, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock)
     }
 }
 
 @Composable
-private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top: @Composable () -> Unit, openSafe: () -> Unit = {}) {
+private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top: @Composable () -> Unit,
+    folderState: androidx.compose.runtime.MutableState<String>, openSafe: () -> Unit = {}) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
     val safe = space == CloudSpace.Safe
-    var cloudFolder by rememberSaveable { mutableStateOf(CloudIndex.ROOT) }
+    var cloudFolder by folderState
     var safeFolder by rememberSaveable { mutableStateOf(CloudIndex.ROOT) }
     val folder = if (safe) safeFolder else cloudFolder
     val go: (String) -> Unit = { if (safe) safeFolder = it else cloudFolder = it }
@@ -572,7 +690,6 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
     val encrypted = safe || (index?.encrypts(folder) ?: true)
     var newFolder by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf<CloudNode?>(null) }
-    var logout by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var viewing by remember { mutableStateOf<CloudNode?>(null) }
     var external by remember { mutableStateOf<CloudNode?>(null) }
@@ -641,15 +758,7 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
             EmptyState(if (safe) R.drawable.ic_lock else R.drawable.ic_cloud, if (folder != CloudIndex.ROOT) "This folder is empty" else if (safe) "The Safe is empty" else "Your cloud is empty",
                 if (safe) "Tap Add files to move private documents, audio and videos in." else "Tap Upload to add files, or New folder to organise them.")
         } else items(items, key = { it.id }) { node -> CloudRow(cloud, node, space, { open(node) }, { menu = node }) }
-        if (!safe) item(key = "camera") { CameraPanel(cloud) }
-        item(key = "account") {
-            if (safe) SafeSettings(cloud)
-            else GlassPanel {
-                SectionTitle("Account")
-                Note("Stored in the private \"PRISM Cloud\" channel of your Telegram account. Other phones signed in to the same account see the same cloud after unlocking it.")
-                GlassButton("Sign out of Telegram", { logout = true }, kind = ButtonKind.Quiet)
-            }
-        }
+        if (safe) item(key = "safe-settings") { SafeSettings(cloud) }
     }
 
     if (newFolder) NewFolderDialog(encrypted, safe, { newFolder = false }) { name, enc ->
@@ -675,12 +784,6 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
         }, kind = ButtonKind.Primary)
     }) {
         Note("Move removes each original from the phone once it's safely stored in the Safe. Copy leaves the originals where they are.")
-    }
-    if (logout) GlassDialog({ logout = false }, "Sign out?", actions = {
-        GlassButton("Cancel", { logout = false }, kind = ButtonKind.Quiet)
-        GlassButton("Sign out", { logout = false; cloud.logout() }, kind = ButtonKind.Danger)
-    }) {
-        Note("This phone forgets your Telegram session and the cloud's keys. Your files stay in Telegram; sign in and unlock again to see them.")
     }
 }
 
@@ -1033,5 +1136,176 @@ internal fun SafeCard(open: () -> Unit) {
             PrismText("Its own passphrase and fingerprint. Only you can open it.", style = Prism.type.callout, color = Color.White.copy(alpha = 0.8f))
         }
         PrismIcon(R.drawable.ic_chevron, null, size = 20.dp, tint = Color.White)
+    }
+}
+
+// -------------------------------------------------------------------------------------------------
+// Search, Backup and Settings tabs (N-39)
+// -------------------------------------------------------------------------------------------------
+
+/** Finds files and folders in the cloud by name. The Safe isn't searched. */
+@Composable
+private fun CloudSearchPage(cloud: Cloud, openFolder: (String) -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val scope = rememberCoroutineScope()
+    var text by rememberSaveable { mutableStateOf("") }
+    val version by cloud.version.collectAsState()
+    val results = remember(text, version) { cloud.search(text).filter { it.first == CloudSpace.Cloud }.map { it.second } }
+    PrismLazyPage {
+        item(key = "title") { LargeTitle("Search", "Find anything in your cloud by its name. The Safe isn't searched.") }
+        item(key = "field") {
+            GlassField(text, { text = it.take(80) }, Modifier.fillMaxWidth(), placeholder = "File or folder name", leading = R.drawable.ic_search,
+                trailing = if (text.isNotEmpty()) ({ GlassIconButton(R.drawable.ic_close, "Clear", { text = "" }, tint = PrismColors.Muted) }) else null)
+        }
+        when {
+            text.isBlank() -> item(key = "hint") { EmptyState(R.drawable.ic_search, "Search your cloud", "Names are searched on this phone; nothing is sent to Telegram.") }
+            results.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_search, "No matches", "Nothing in your cloud is called anything like \"$text\".") }
+            else -> items(results, key = { it.id }) { node ->
+                Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+                    CloudRow(cloud, node, CloudSpace.Cloud, onOpen = {
+                        if (node.folder) openFolder(node.id)
+                        else scope.launch {
+                            runCatching {
+                                val file = cloud.fetchToCache(node)
+                                if (node.kind == CloudNode.Kind.Video || node.kind == CloudNode.Kind.Audio)
+                                    PlayerActivity.open(context, listOf(GrabFiles.uriFor(context, file)), listOf(node.name))
+                                else GrabFiles.open(context, GrabFiles.uriFor(context, file), node.name)
+                            }.onFailure { toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
+                        }
+                    }, onMore = { openFolder(node.parent) })
+                    Note(cloud.location(CloudSpace.Cloud, node), modifier = Modifier.padding(start = PrismSpace.s))
+                }
+            }
+        }
+    }
+}
+
+/** Automatic backups: the camera roll and any folders the user picked. */
+@Composable
+private fun BackupPage(cloud: Cloud) {
+    val transfers by cloud.transfers.collectAsState()
+    PrismPage {
+        LargeTitle("Backup", "Your camera roll and chosen folders, uploaded automatically.")
+        CameraPanel(cloud)
+        FolderBackupPanel()
+        if (transfers.isNotEmpty()) Transfers(transfers, cloud::clearFinished)
+    }
+}
+
+@Composable
+private fun FolderBackupPanel() {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    var settings by remember { mutableStateOf(CameraBackup.settings(context)) }
+    var picking by remember { mutableStateOf(false) }
+    val granted = dev.nostafobic.prism.files.PhoneFiles.granted
+    GlassPanel {
+        SectionTitle("Folders", if (settings.folders.isEmpty()) "Back up any folder on the phone, with its subfolders" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}")
+        settings.folders.forEach { path ->
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
+                    PrismIcon(R.drawable.ic_folder, null, size = 20.dp, tint = PrismColors.Silver)
+                }
+                Column(Modifier.weight(1f)) {
+                    PrismText(java.io.File(path).name, style = Prism.type.headline, maxLines = 1)
+                    Note(path.removePrefix(dev.nostafobic.prism.files.PhoneFiles.root.path).trimStart('/').ifBlank { "Internal storage" })
+                }
+                GlassIconButton(R.drawable.ic_close, "Stop backing up ${java.io.File(path).name}", {
+                    settings = settings.copy(folders = settings.folders - path); CameraBackup.save(context, settings)
+                }, tint = PrismColors.Muted)
+            }
+        }
+        if (!granted) Note("Folder backup needs \"All files access\" (Files → Settings).", PrismColors.Caution)
+        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            GlassButton("Add folder", { picking = true }, icon = R.drawable.ic_folder_add, kind = ButtonKind.Primary, enabled = granted)
+            if (settings.folders.isNotEmpty()) GlassButton("Back up now", { CameraBackup.runNow(context); toast.show("Backing up your folders") })
+        }
+        Note("Files go to Folder backups / <folder> in your cloud, encrypted like the camera roll, and each file is uploaded once. Wi-Fi and charging choices above apply.")
+    }
+    if (picking) FolderPicker({ picking = false }) { folder ->
+        picking = false
+        if (folder.path !in settings.folders) { settings = settings.copy(folders = settings.folders + folder.path); CameraBackup.save(context, settings) }
+        toast.show("${folder.name} will be backed up")
+    }
+}
+
+/** Walks the phone's folders to pick one. */
+@Composable
+private fun FolderPicker(dismiss: () -> Unit, pick: (java.io.File) -> Unit) {
+    val root = dev.nostafobic.prism.files.PhoneFiles.root
+    var current by remember { mutableStateOf(root) }
+    val folders by androidx.compose.runtime.produceState<List<java.io.File>>(emptyList(), current) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            current.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith('.') && it.name != "Android" }.sortedBy { it.name.lowercase() }
+        }
+    }
+    GlassDialog(dismiss, "Pick a folder", actions = {
+        GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet)
+        GlassButton("Back up ${if (current == root) "everything" else current.name}", { pick(current) }, kind = ButtonKind.Primary)
+    }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+            if (current != root) GlassIconButton(R.drawable.ic_chevron_back, "Up", { current = current.parentFile ?: root })
+            PrismText(if (current == root) "Internal storage" else current.name, style = Prism.type.headline, maxLines = 1)
+        }
+        Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+            if (folders.isEmpty()) Note("No folders inside.")
+            folders.forEach { folder -> ActionRow(R.drawable.ic_folder, folder.name) { current = folder } }
+        }
+    }
+}
+
+/** The Cloud side's settings: the account, how this phone unlocks the cloud and the Safe, and signing out. */
+@Composable
+private fun CloudSettingsPage(cloud: Cloud) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val profile by cloud.profile.collectAsState()
+    val safe by cloud.safe.collectAsState()
+    var logout by remember { mutableStateOf(false) }
+    var forget by remember { mutableStateOf(false) }
+    PrismPage {
+        LargeTitle("Settings", "Your account, keys and the Safe.")
+        GlassPanel {
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(profile, 60.dp)
+                Column(Modifier.weight(1f)) {
+                    PrismText(profile?.name?.ifBlank { null } ?: "Telegram account", style = Prism.type.title)
+                    Note(profile?.username?.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "No username")
+                }
+            }
+            Note("PRISM is signed in as one of your Telegram devices (Telegram → Settings → Devices). Your files live in the private \"PRISM Cloud\" channel.")
+        }
+        GlassPanel {
+            SectionTitle("Unlocking", "This phone remembers the cloud's key")
+            Note("You type the passphrase once per phone. The key is kept encrypted by Android's Keystore on this phone only, and is gone if PRISM is uninstalled, its data is cleared, or you sign out. Another phone asks for the passphrase or recovery key once.")
+            GlassButton("Forget the key on this phone", { forget = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Quiet)
+        }
+        when (safe) {
+            SafePhase.NotSetUp, SafePhase.Checking -> GlassPanel {
+                SectionTitle("Safe")
+                Note("Set up the Safe from the Files tab: a second lock for private documents, audio and videos.")
+            }
+            else -> SafeSettings(cloud)
+        }
+        GlassPanel {
+            SectionTitle("This phone")
+            GlassButton("Clear downloaded copies", {
+                java.io.File(context.cacheDir, "cloud-open").deleteRecursively()
+                toast.show("Copies of opened cloud files were removed from this phone")
+            }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Quiet)
+            GlassButton("Sign out of Telegram", { logout = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger)
+            Note("Signing out forgets the Telegram session and the keys here. Your files stay in Telegram.")
+        }
+    }
+    if (forget) GlassDialog({ forget = false }, "Forget the key?", actions = {
+        GlassButton("Cancel", { forget = false }, kind = ButtonKind.Quiet)
+        GlassButton("Forget", { forget = false; cloud.forgetCloudKey(); cloud.forgetSafeKey(); toast.show("PRISM asks for the passphrase next time it starts") }, kind = ButtonKind.Danger)
+    }) { Note("The cloud stays open until PRISM closes. Next time, you'll need the passphrase or recovery key. Make sure you have one of them.") }
+    if (logout) GlassDialog({ logout = false }, "Sign out?", actions = {
+        GlassButton("Cancel", { logout = false }, kind = ButtonKind.Quiet)
+        GlassButton("Sign out", { logout = false; cloud.logout() }, kind = ButtonKind.Danger)
+    }) {
+        Note("This phone forgets your Telegram session and the cloud's keys. Your files stay in Telegram; sign in and unlock again to see them.")
     }
 }

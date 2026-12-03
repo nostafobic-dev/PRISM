@@ -119,7 +119,19 @@ data class Preferences(
     val liveBlur: Boolean = true,
     /** "system", "light" or "dark" (beta08). */
     val theme: String = "system",
+    /** The local hub's HTTPS port (N-39). */
+    val hubPort: Int = HUB_PORT,
+    /** Files side: show files and folders whose names start with a dot. */
+    val showHidden: Boolean = false,
+    /** Files side: default order, "name", "size", "date" or "type", with "-" in front for descending. */
+    val fileSort: String = "name",
+    /** Files side: what counts as a large file, in MB. */
+    val largeMb: Int = 100,
+    /** The welcome tour was shown (or skipped). */
+    val toured: Boolean = false,
 ) {
+    companion object { const val HUB_PORT = 7743 }
+
     /** The theme to force, or null to follow the phone. */
     val dark: Boolean? get() = when (theme) { "light" -> false; "dark" -> true; else -> null }
 }
@@ -139,6 +151,8 @@ class GrabStore private constructor(context: Context) {
         prefs.getFloat("glassIntensity", 0.5f), prefs.getBoolean("nativeTransfer", false),
         prefs.getBoolean("liveBlur", true),
         prefs.getString("theme", "system") ?: "system",
+        prefs.getInt("hubPort", Preferences.HUB_PORT), prefs.getBoolean("showHidden", false),
+        prefs.getString("fileSort", "name") ?: "name", prefs.getInt("largeMb", 100), prefs.getBoolean("toured", false),
     ))
     val settings = config.asStateFlow()
 
@@ -154,7 +168,9 @@ class GrabStore private constructor(context: Context) {
             .putInt("videoHeight", next.videoHeight).putString("audioBitrate", next.audioBitrate)
             .putFloat("glassIntensity", next.glassIntensity).putBoolean("offerClipboard", next.offerClipboard)
             .putBoolean("nativeTransfer", next.nativeTransfer)
-            .putBoolean("liveBlur", next.liveBlur).putString("theme", next.theme).apply()
+            .putBoolean("liveBlur", next.liveBlur).putString("theme", next.theme)
+            .putInt("hubPort", next.hubPort).putBoolean("showHidden", next.showHidden).putString("fileSort", next.fileSort)
+            .putInt("largeMb", next.largeMb).putBoolean("toured", next.toured).apply()
         config.value = next
     }
 

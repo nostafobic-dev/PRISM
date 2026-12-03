@@ -70,7 +70,7 @@ object GrabFiles {
     fun publish(context: Context, source: File, choice: Destination, requested: String = source.name): SavedFile =
         synchronized(publishLock) {
             validate(context, choice)
-            require(choice.section in setOf("", "Audio", "Video", "Received", "Images", "Subtitles", "Cloud")) { "Unknown media folder." }
+            require(choice.section in setOf("", "Audio", "Video", "Received", "Images", "Subtitles", "Cloud", "Apps")) { "Unknown media folder." }
             val name = sanitizeName(requested)
             val mime = mimeType(name)
             when (choice.kind) {

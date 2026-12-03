@@ -1,8 +1,15 @@
 package dev.nostafobic.prism.ui.shell
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearOutSlowInEasing
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -19,16 +26,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -36,92 +46,141 @@ import dev.nostafobic.prism.design.BackdropHost
 import dev.nostafobic.prism.design.GlassTab
 import dev.nostafobic.prism.design.GlassTabBar
 import dev.nostafobic.prism.design.GlassToastHost
+import dev.nostafobic.prism.design.LocalEntrance
+import dev.nostafobic.prism.design.LocalPullInset
 import dev.nostafobic.prism.design.LocalToast
+import dev.nostafobic.prism.design.Entrance
 import dev.nostafobic.prism.design.Prism
+import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.ToastState
-import dev.nostafobic.prism.design.backdropBlur
-import dev.nostafobic.prism.design.glass
 import dev.nostafobic.prism.design.prismField
 import dev.nostafobic.prism.design.rememberReducedMotion
+import kotlin.math.abs
+import kotlin.math.sign
 
 private val TopBarHeight = 56.dp
-/** Section switch: the incoming section fades from this opacity, so there is never a blank frame. */
-private const val SECTION_FADE_FROM = 0.55f
-private const val SECTION_FADE_MS = 140
 private val TabBarClearance = 66.dp + PrismSpace.l + PrismSpace.s
 
+/** How far the page's large title has scrolled away (0 in view, 1 gone): the top bar then names the page. */
+class TitleCollapse { var progress by mutableFloatStateOf(0f) }
+
+val LocalTitleCollapse = staticCompositionLocalOf { TitleCollapse() }
+
 /**
- * The app frame: content on the prism light field, with floating Liquid Glass chrome (top bar,
- * tab bar, toasts) that blurs and refracts whatever scrolls beneath it.
+ * The app frame (N-39): the current side's tabs on the page field, a floating top bar (side button on the left,
+ * profile on the right) and the side's tab bar. Turning to another side swings the pages round like the faces of a
+ * prism; switching tabs slides the new page in from the side of its tab.
  */
 @Composable
 fun PrismScaffold(
+    side: Side,
+    selected: Destination,
     tabs: List<GlassTab>,
-    selected: String,
     onSelect: (String) -> Unit,
     toast: ToastState,
-    brand: @Composable () -> Unit,
-    actions: @Composable () -> Unit,
-    content: @Composable (String) -> Unit,
+    collapse: TitleCollapse,
+    topStart: @Composable () -> Unit,
+    topEnd: @Composable () -> Unit,
+    content: @Composable (Destination) -> Unit,
 ) {
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val padding = PaddingValues(start = PrismSpace.l, end = PrismSpace.l, top = top + TopBarHeight + PrismSpace.l + PrismSpace.s,
-        bottom = bottom + TabBarClearance + PrismSpace.l)
-    // Each section keeps its saved state (scroll position, filters, search) while another one is shown.
-    val sections = rememberSaveableStateHolder()
+    val contentTop = top + TopBarHeight + PrismSpace.l + PrismSpace.s
+    val padding = PaddingValues(start = PrismSpace.l, end = PrismSpace.l, top = contentTop, bottom = bottom + TabBarClearance + PrismSpace.l)
+    // Each tab keeps its saved state (scroll position, filters, search) while another one is shown.
+    val pages = rememberSaveableStateHolder()
     val reduced = rememberReducedMotion()
-    val opening = remember { booleanArrayOf(true) }
-    CompositionLocalProvider(LocalToast provides toast, LocalPagePadding provides padding) {
+    val turn = remember { object { var last = side; var direction = 1f; var lastTab = selected; var tabDirection = 0f; val pages = HashMap<Side, Destination>() } }
+    turn.pages[side] = selected
+    if (turn.last != side) { turn.direction = sign((side.ordinal - turn.last.ordinal).toFloat()).takeIf { it != 0f } ?: 1f; turn.last = side }
+    if (turn.lastTab != selected) {
+        turn.tabDirection = if (turn.lastTab.side != selected.side) 0f else sign((selected.ordinal - turn.lastTab.ordinal).toFloat())
+        turn.lastTab = selected
+    }
+    CompositionLocalProvider(LocalToast provides toast, LocalPagePadding provides padding, LocalPullInset provides contentTop,
+        LocalTitleCollapse provides collapse) {
         BackdropHost(
             Modifier.fillMaxSize(),
             content = {
                 Box(Modifier.fillMaxSize().prismField(Prism.spectrum)) {
-                    // Switching is immediate: the old section leaves at once (no duplicate work while both are
-                    // composed) and the new one settles in with a short fade read in the draw phase only.
-                    key(selected) {
-                        val fade = remember { Animatable(if (opening[0] || reduced) 1f else SECTION_FADE_FROM) }
-                        LaunchedEffect(Unit) {
-                            opening[0] = false
-                            fade.animateTo(1f, tween(SECTION_FADE_MS, easing = LinearOutSlowInEasing))
+                    AnimatedContent(
+                        targetState = side,
+                        transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
+                        label = "Side",
+                    ) { face ->
+                        // -1 … 0 … 1: where this face is in the turn. Both faces are drawn while it runs.
+                        val position by transition.animateFloat(
+                            transitionSpec = { if (reduced) snap() else spring(dampingRatio = 0.9f, stiffness = 230f) },
+                            label = "Side turn",
+                        ) { state ->
+                            when (state) {
+                                EnterExitState.PreEnter -> turn.direction
+                                EnterExitState.Visible -> 0f
+                                EnterExitState.PostExit -> -turn.direction
+                            }
                         }
-                        // ModulateAlpha fades each draw directly; the default would render the whole screen into an
-                        // extra offscreen buffer on every frame of the fade.
-                        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value; compositingStrategy = CompositingStrategy.ModulateAlpha }) {
-                            CompositionLocalProvider(dev.nostafobic.prism.design.LocalEntrance provides remember { dev.nostafobic.prism.design.Entrance() }) {
-                                sections.SaveableStateProvider(selected) { content(selected) }
+                        Box(Modifier.fillMaxSize().graphicsLayer {
+                            val t = position
+                            cameraDistance = 22f * density
+                            rotationY = -42f * t
+                            translationX = size.width * 0.46f * t
+                            val depth = 1f - 0.1f * abs(t)
+                            scaleX = depth; scaleY = depth
+                            alpha = (1f - abs(t) * 0.9f).coerceIn(0f, 1f)
+                        }) {
+                            // The side turning away keeps showing the tab it was on.
+                            val page = if (face == side) selected else turn.pages[face] ?: face.home
+                            TabPage(page, if (face == side) turn.tabDirection else 0f, reduced) {
+                                pages.SaveableStateProvider(page.route) { content(page) }
                             }
                         }
                     }
                 }
             },
-            chrome = { Chrome(tabs, selected, onSelect, toast, brand, actions) },
+            chrome = { Chrome(tabs, selected.route, onSelect, toast, topStart, topEnd) },
         )
+    }
+}
+
+/** A tab's page: it arrives from the side of its tab (or rises a little on a side's first page), read in the draw phase only. */
+@Composable
+private fun TabPage(page: Destination, direction: Float, reduced: Boolean, content: @Composable () -> Unit) {
+    key(page) {
+        val arrive = remember { Animatable(if (reduced) 1f else 0f) }
+        LaunchedEffect(Unit) { arrive.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 420f)) }
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            val t = 1f - arrive.value
+            translationX = direction * 56.dp.toPx() * t
+            translationY = if (direction == 0f) 18.dp.toPx() * t else 0f
+            alpha = 0.35f + 0.65f * arrive.value
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        }) {
+            CompositionLocalProvider(LocalEntrance provides remember { Entrance() }) { content() }
+        }
     }
 }
 
 @Composable
 private fun BoxScope.Chrome(
     tabs: List<GlassTab>, selected: String, onSelect: (String) -> Unit, toast: ToastState,
-    brand: @Composable () -> Unit, actions: @Composable () -> Unit,
+    topStart: @Composable () -> Unit, topEnd: @Composable () -> Unit,
 ) {
-    val background = dev.nostafobic.prism.design.PrismColors.Background
+    val background = PrismColors.Background
     // Content scrolls under the top bar and tab bar; the page colour fades in behind them so text never clashes.
     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().height(TopBarHeight + PrismSpace.l)
-        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(background, background, background.copy(alpha = 0f)))))
+        .background(Brush.verticalGradient(listOf(background, background, background.copy(alpha = 0f)))))
     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()).background(background))
     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)
-        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(background.copy(alpha = 0f), background.copy(alpha = 0.92f), background))))
+        .background(Brush.verticalGradient(listOf(background.copy(alpha = 0f), background.copy(alpha = 0.92f), background))))
     Row(
         Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = PrismSpace.l, vertical = PrismSpace.s)
             .widthIn(max = 640.dp).fillMaxWidth().height(TopBarHeight),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.s + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        brand()
-        Box(Modifier.weight(1f))
-        actions()
+        Box(Modifier.weight(1f)) { topStart() }
+        topEnd()
     }
     GlassToastHost(
         toast,

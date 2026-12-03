@@ -2,6 +2,19 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta09: four sides, Files, sign-in fixes (owner's request)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Sides frame: side button + picker with 3D turn, per-side tabs and Settings, profile button with Telegram photo/@username, You sheet, collapsing titles, directional tab transitions | ✅ code + screenshots (`sides-*`, all tabs) · *Test this* (N-39) |
+| 2 | PRISM pull at the top of pages instead of the stretch overscroll; soft stop at the bottom | ✅ code + screenshot (`sides-pull`) · *Test this* on a phone |
+| 3 | Telegram sign-in: no stale "wrong code", no double submit, clean restart after sign-out; fast channel lookup; animated steps | ✅ code · *Test this* with a real account (N-40) |
+| 4 | Keys asked once per phone: cloud (already) and Safe (biometric/screen lock after the first unlock) | ✅ code · *Test this* on a phone (N-40) |
+| 5 | Hub regrouped (Share, Nearby, Devices, Settings) with a custom port | ✅ code + screenshots |
+| 6 | Cloud: Phone/Cloud switch, Search, Backup with custom folders, Settings with sign-out | ✅ code + screenshots · *Test this* |
+| 7 | Files side: browse by kind and folder, starred, sort, search, large files, duplicates by content, app backup (.apk/.apks) | ✅ code + tests (sorting, kinds, duplicates by content, folder keys) · *Test this* (N-41) |
+| 8 | One-time welcome tour with moving slides | ✅ code + screenshots (`tour-*`) |
+
 ## 2.0.0-beta08: new visual language (owner's request)
 
 | # | Item | Status |

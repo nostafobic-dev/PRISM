@@ -64,7 +64,7 @@ class HubTrustTest {
         val snapshot = HubSnapshot(running = true, ready = true, urls = listOf("https://192.168.1.23:7743"), fingerprint = tls.fingerprint)
         compose.setContent {
             PrismTheme(spectrum = true, glass = GlassStyle()) {
-                PrismScaffold(listOf(GlassTab("hub", "Hub", R.drawable.ic_hub)), "hub", {}, ToastState(), {}, {}) {
+                PrismScaffold(dev.nostafobic.prism.ui.shell.Side.Hub, dev.nostafobic.prism.ui.shell.Destination.Hub, listOf(GlassTab("hub", "Hub", R.drawable.ic_hub)), {}, ToastState(), dev.nostafobic.prism.ui.shell.TitleCollapse(), {}, {}) { _ ->
                     ConnectPage(snapshot, viewModel()) {}
                 }
             }

@@ -1,6 +1,7 @@
 package dev.nostafobic.prism
 
 import dev.nostafobic.prism.ui.shell.Destination
+import dev.nostafobic.prism.ui.shell.Side
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -16,9 +17,20 @@ class DestinationTest {
         assertEquals(Destination.Hub, Destination.fromRoute("hub"))
     }
 
-    @Test fun tabsAreDownloadQueueLibraryCloudHub() {
-        assertEquals(listOf("download", "queue", "library", "cloud", "hub"), Destination.tabs.map { it.route })
-        assertEquals(null, Destination.entries.firstOrNull { it.route == "tools" })
+    @Test fun everySideHasItsOwnTabsEndingInSettings() {
+        assertEquals(listOf("download", "queue", "library", "media-settings"), Side.Media.tabs.map { it.route })
+        assertEquals(listOf("hub", "hub-share", "hub-nearby", "hub-devices", "hub-settings"), Side.Hub.tabs.map { it.route })
+        assertEquals(listOf("cloud", "cloud-search", "cloud-backup", "cloud-settings"), Side.Cloud.tabs.map { it.route })
+        assertEquals(listOf("files", "files-search", "files-clean", "files-apps", "files-settings"), Side.Files.tabs.map { it.route })
+        Side.entries.forEach { side ->
+            assertEquals(side.tabs.first(), side.home)
+            assertEquals("Settings", side.tabs.last().label)
+        }
+        assertEquals(Side.Media, Side.of("nope"))
+    }
+
+    @Test fun queueAndLibraryLookDifferent() {
+        assert(Destination.Queue.icon != Destination.Library.icon)
     }
 
     @Test fun pickerRequestSurvivesEncoding() {

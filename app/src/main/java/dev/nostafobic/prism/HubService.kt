@@ -19,7 +19,8 @@ class HubService : Service() {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("prism_lan", "Local Hub", NotificationManager.IMPORTANCE_LOW))
         startForeground(773, notification("Local sharing is on"))
-        val runtime = HubRuntime(applicationContext)
+        // The port is the user's choice in Hub → Settings (N-39).
+        val runtime = HubRuntime(applicationContext, port = GrabStore.get(applicationContext).settings.value.hubPort)
         current.value = runtime
         nearby = NearbyLinks.create(applicationContext)
         scope.launch {

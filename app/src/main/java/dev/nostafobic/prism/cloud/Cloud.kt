@@ -53,6 +53,12 @@ sealed interface CloudPhase {
     data class Failed(val message: String) : CloudPhase
 }
 
+/** The signed-in Telegram account, for the profile button. */
+data class CloudProfile(val name: String, val username: String, val photo: Bitmap? = null) {
+    /** "@username", or the name when the account has no username. */
+    val handle get() = if (username.isNotBlank()) "@$username" else name
+}
+
 /** The two spaces of PRISM Cloud: the main cloud, and the Safe behind its own lock. */
 enum class CloudSpace { Cloud, Safe }
 
@@ -91,8 +97,17 @@ class Cloud private constructor(private val context: Context) {
     val version: StateFlow<Long> = versionState.asStateFlow()
     private val transferState = MutableStateFlow<List<CloudTransfer>>(emptyList())
     val transfers: StateFlow<List<CloudTransfer>> = transferState.asStateFlow()
+    private val busyState = MutableStateFlow(false)
+    /** A sign-in request is on its way to Telegram: the screen shows it and ignores a second tap. */
+    val busy: StateFlow<Boolean> = busyState.asStateFlow()
+    private val profileState = MutableStateFlow(savedProfile())
+    /** The signed-in Telegram account (name, @username, photo), for the profile button. */
+    val profile: StateFlow<CloudProfile?> = profileState.asStateFlow()
 
     private var telegram: Telegram? = null
+    private var authJob: Job? = null
+    /** Sign-out cleanup still running: a new sign-in waits for it, so the two never share TDLib's files. */
+    private var cleanup: Job? = null
     private var backend: TelegramCloud? = null
     @Volatile var engine: CloudEngine? = null
         private set
@@ -166,11 +181,19 @@ class Cloud private constructor(private val context: Context) {
     private fun start() {
         if (telegram != null && telegram?.closed == false) return
         phaseState.value = CloudPhase.Starting
-        val client = runCatching { Telegram(::parameters).also { it.start() } }.getOrElse {
-            phaseState.value = CloudPhase.Failed("Telegram's library couldn't start on this phone (${it.javaClass.simpleName})."); return
-        }
+        val client = Telegram(::parameters)
         telegram = client
-        scope.launch { client.auth.collect { state -> if (state != null) onAuth(client, state) } }
+        authJob?.cancel()
+        authJob = scope.launch {
+            cleanup?.join()
+            runCatching { client.start() }.onFailure {
+                phaseState.value = CloudPhase.Failed("Telegram's library couldn't start on this phone (${it.javaClass.simpleName}).")
+                if (telegram === client) telegram = null
+                return@launch
+            }
+            // Only this client's states drive the screen; a signed-out client can't pull it back to an old step.
+            client.auth.collect { state -> if (state != null && telegram === client) onAuth(client, state) }
+        }
     }
 
     private fun describe(type: TdApi.AuthenticationCodeType?) = when (type) {
@@ -193,7 +216,7 @@ class Cloud private constructor(private val context: Context) {
             is TdApi.AuthorizationStateWaitOtherDeviceConfirmation -> phaseState.value = CloudPhase.Qr(state.link)
             is TdApi.AuthorizationStateWaitRegistration -> phaseState.value = CloudPhase.NoAccount
             is TdApi.AuthorizationStateWaitPremiumPurchase -> phaseState.value = CloudPhase.Failed("Telegram asks for Premium to sign in with this number from a new app. Sign in once in Telegram's own app, then try again.")
-            is TdApi.AuthorizationStateReady -> { secrets.putPlain(CONNECTED, "1"); prepare(client) }
+            is TdApi.AuthorizationStateReady -> { busyState.value = false; secrets.putPlain(CONNECTED, "1"); prepare(client) }
             is TdApi.AuthorizationStateLoggingOut, is TdApi.AuthorizationStateClosing -> phaseState.value = CloudPhase.Preparing("Signing out")
             is TdApi.AuthorizationStateClosed -> if (telegram === client) { telegram = null; if (secrets.plain(CONNECTED) != "1") phaseState.value = CloudPhase.Off }
         }
@@ -221,7 +244,19 @@ class Cloud private constructor(private val context: Context) {
 
     private fun act(block: suspend (Telegram) -> Unit, onError: (String) -> CloudPhase) {
         val client = telegram ?: return
-        scope.launch { runCatching { block(client) }.onFailure { phaseState.value = onError(authError(it)) } }
+        // One request at a time: a double tap (or Enter plus the button) can't send the same code twice.
+        if (!busyState.compareAndSet(false, true)) return
+        val started = phaseState.value
+        scope.launch {
+            try { block(client) }
+            catch (e: Exception) {
+                val now = phaseState.value
+                // An error belongs to the step it was sent from. If Telegram has already moved on (the code was
+                // accepted by an earlier request), a late "unexpected" error must not pull the screen back.
+                val stale = now::class != started::class || "unexpected" in e.message.orEmpty().lowercase()
+                if (!stale) phaseState.value = onError(authError(e))
+            } finally { busyState.value = false }
+        }
     }
 
     fun phone(number: String) = act({ it.send(TdApi.SetAuthenticationPhoneNumber(number.filter { c -> c.isDigit() || c == '+' }, null)) }) { CloudPhase.Phone(it) }
@@ -254,6 +289,7 @@ class Cloud private constructor(private val context: Context) {
             phaseState.value = CloudPhase.Preparing("Finding your PRISM Cloud")
             val me = client.send(TdApi.GetMe())
             account = listOf(me.firstName, me.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "your account" }
+            loadProfile(client, me)
             val chat = findChannel(client) ?: run {
                 phaseState.value = CloudPhase.Preparing("Creating your private PRISM Cloud channel")
                 createChannel(client)
@@ -266,7 +302,7 @@ class Cloud private constructor(private val context: Context) {
             val stored = secrets.get(MASTER)
             when {
                 found == null -> phaseState.value = CloudPhase.NewPassphrase()
-                stored != null && secrets.text(KEYCHAIN_SEEN) == found.json() -> open(stored)
+                stored != null && seenKeychain() == found -> open(stored)
                 else -> phaseState.value = CloudPhase.Unlock()
             }
         } catch (e: Exception) {
@@ -274,27 +310,44 @@ class Cloud private constructor(private val context: Context) {
         }
     }
 
+    /** The keychain this phone last unlocked; while it's unchanged, the saved key opens the cloud without asking. */
+    private fun seenKeychain(): Keychain? = secrets.text(KEYCHAIN_SEEN)?.let { runCatching { Keychain.read(it) }.getOrNull() }
+
     private suspend fun findKeychain(backend: TelegramCloud): Keychain? =
         backend.texts(0).firstNotNullOfOrNull { (_, text) -> CloudMessages.readKeychain(text) }
 
-    /** The channel PRISM made for this account, by the marker in its description. */
+    /**
+     * The channel PRISM made for this account, by the marker in its description. Quick paths first: the channel this
+     * phone used before, then chats titled "PRISM Cloud", then channels the user created (from the archive, where
+     * PRISM puts it, and the main list). Channels the user only follows are never looked into.
+     */
     private suspend fun findChannel(client: Telegram): Long? {
-        val known = secrets.plain(CHANNEL)?.toLongOrNull()
-        val candidates = LinkedHashSet<Long>()
-        if (known != null) candidates += known
-        runCatching { candidates += client.send(TdApi.SearchChatsOnServer(CHANNEL_TITLE, 20)).chatIds.toList() }
-        for (list in listOf(TdApi.ChatListMain(), TdApi.ChatListArchive())) {
-            runCatching { client.send(TdApi.LoadChats(list, 200)) }
-            runCatching { candidates += client.send(TdApi.GetChats(list, 500)).chatIds.toList() }
-        }
-        for (id in candidates) {
-            val chat = runCatching { client.send(TdApi.GetChat(id)) }.getOrNull() ?: continue
-            val type = chat.type as? TdApi.ChatTypeSupergroup ?: continue
-            if (!type.isChannel) continue
-            val info = runCatching { client.send(TdApi.GetSupergroupFullInfo(type.supergroupId)) }.getOrNull() ?: continue
-            if (MARKER in info.description.orEmpty()) return id
+        val checked = HashSet<Long>()
+        suspend fun check(id: Long): Boolean = checked.add(id) && isPrismChannel(client, id)
+        secrets.plain(CHANNEL)?.toLongOrNull()?.let { if (check(it)) return it }
+        val titled = LinkedHashSet<Long>()
+        runCatching { titled += client.send(TdApi.SearchChats(CHANNEL_TITLE, 20)).chatIds.toList() }
+        runCatching { titled += client.send(TdApi.SearchChatsOnServer(CHANNEL_TITLE, 20)).chatIds.toList() }
+        titled.firstOrNull { check(it) }?.let { return it }
+        phaseState.value = CloudPhase.Preparing("Looking through your channels")
+        for (list in listOf(TdApi.ChatListArchive(), TdApi.ChatListMain())) {
+            runCatching { client.send(TdApi.LoadChats(list, 100)) }
+            val ids = runCatching { client.send(TdApi.GetChats(list, 300)).chatIds.toList() }.getOrDefault(emptyList())
+            val own = ids.filter { id ->
+                val type = runCatching { client.send(TdApi.GetChat(id)) }.getOrNull()?.type as? TdApi.ChatTypeSupergroup ?: return@filter false
+                type.isChannel && runCatching { client.send(TdApi.GetSupergroup(type.supergroupId)).status is TdApi.ChatMemberStatusCreator }.getOrDefault(false)
+            }
+            own.firstOrNull { check(it) }?.let { return it }
         }
         return null
+    }
+
+    private suspend fun isPrismChannel(client: Telegram, id: Long): Boolean {
+        val chat = runCatching { client.send(TdApi.GetChat(id)) }.getOrNull() ?: return false
+        val type = chat.type as? TdApi.ChatTypeSupergroup ?: return false
+        if (!type.isChannel) return false
+        val info = runCatching { client.send(TdApi.GetSupergroupFullInfo(type.supergroupId)) }.getOrNull() ?: return false
+        return MARKER in info.description.orEmpty()
     }
 
     private suspend fun createChannel(client: Telegram): Long {
@@ -416,6 +469,32 @@ class Cloud private constructor(private val context: Context) {
         }
     }
 
+    private val photoFile get() = File(context.filesDir, "profile-photo.jpg")
+
+    /** The account shown on the profile button, kept on this phone so it appears without starting Telegram. */
+    private fun savedProfile(): CloudProfile? {
+        if (secrets.plain(CONNECTED) != "1") return null
+        val name = secrets.text(PROFILE_NAME) ?: return null
+        val photo = photoFile.takeIf { it.isFile }?.let { runCatching { BitmapFactory.decodeFile(it.path) }.getOrNull() }
+        return CloudProfile(name, secrets.text(PROFILE_USER).orEmpty(), photo)
+    }
+
+    private fun loadProfile(client: Telegram, me: TdApi.User) {
+        val username = me.usernames?.activeUsernames?.firstOrNull().orEmpty()
+        val name = listOf(me.firstName, me.lastName).filter { it.isNotBlank() }.joinToString(" ")
+        secrets.putText(PROFILE_NAME, name)
+        secrets.putText(PROFILE_USER, username)
+        profileState.update { CloudProfile(name, username, it?.photo) }
+        val small = me.profilePhoto?.small ?: run { photoFile.delete(); profileState.update { it?.copy(photo = null) }; return }
+        scope.launch {
+            val file = runCatching { client.send(TdApi.DownloadFile(small.id, 1, 0, 0, true)) }.getOrNull() ?: return@launch
+            val path = file.local.path.takeIf { file.local.isDownloadingCompleted } ?: return@launch
+            runCatching { File(path).copyTo(photoFile, overwrite = true) }
+            val photo = runCatching { BitmapFactory.decodeFile(path) }.getOrNull() ?: return@launch
+            profileState.update { it?.copy(photo = photo) }
+        }
+    }
+
     /** Signs this phone out of Telegram and forgets the cloud's keys here. The cloud itself stays in Telegram. */
     fun logout() {
         val client = telegram
@@ -423,21 +502,29 @@ class Cloud private constructor(private val context: Context) {
         engine = null; keychain = null; backend = null; pendingMaster?.fill(0); pendingMaster = null
         safeKeychain = null
         watcher?.invoke(); watcher = null
-        secrets.clear(CONNECTED, MASTER, INDEX, KEYCHAIN_SEEN, CHANNEL, DB_KEY, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT)
+        secrets.clear(CONNECTED, MASTER, INDEX, KEYCHAIN_SEEN, CHANNEL, DB_KEY, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT,
+            SAFE_KEY, PROFILE_NAME, PROFILE_USER)
+        photoFile.delete()
         runCatching { SafeLock.forget() }
         thumbs.evictAll()
         transferState.value = emptyList()
+        profileState.value = null
+        busyState.value = false
         phaseState.value = CloudPhase.Off
         safeState.value = SafePhase.Checking
-        scope.launch {
+        authJob?.cancel(); authJob = null
+        telegram = null
+        val previous = cleanup
+        cleanup = scope.launch {
+            previous?.join()
             runCatching { client?.send(TdApi.LogOut()) }
-            delay(1500)
+            // TDLib's files are removed only once that client has closed, and a new sign-in waits for this.
+            kotlinx.coroutines.withTimeoutOrNull(15_000) { client?.auth?.first { it is TdApi.AuthorizationStateClosed } }
             File(context.filesDir, "tdlib").deleteRecursively()
             File(context.cacheDir, "tdlib").deleteRecursively()
             File(context.cacheDir, "cloud-open").deleteRecursively()
             tempDir.deleteRecursively()
         }
-        telegram = null
     }
 
     /** Forgets the saved app ID too (when the user typed a wrong one). */
@@ -459,6 +546,22 @@ class Cloud private constructor(private val context: Context) {
     val fingerprintOn get() = secrets.plain(SAFE_BIO) != null
     /** Whether the Safe asks for both the fingerprint and the passphrase. */
     val strict get() = secrets.plain(SAFE_STRICT) == "1"
+    /** Whether this phone keeps the Safe's key (sealed by the Keystore), so the passphrase is asked only once per phone. */
+    val safeRemembered get() = secrets.plain(SAFE_KEY) != null && !strict
+
+    /** Opens the Safe with the key this phone keeps, after the fingerprint, face or screen lock. */
+    fun openRememberedSafe(context: Context) {
+        val key = secrets.get(SAFE_KEY) ?: run { safeState.value = SafePhase.Locked(); return }
+        SafeLock.confirm(context) { ok, error ->
+            if (ok) scope.launch { openSafe(key) } else safeState.value = SafePhase.Locked(error.orEmpty())
+        }
+    }
+
+    /** Stops keeping the Safe's key on this phone: the passphrase is asked next time. */
+    fun forgetSafeKey() = secrets.clear(SAFE_KEY)
+
+    /** Stops keeping the cloud's key on this phone: the passphrase or recovery key is asked at the next start. */
+    fun forgetCloudKey() = secrets.clear(MASTER, KEYCHAIN_SEEN)
 
     fun setupSafe(passphrase: CharArray) {
         val backend = backend ?: return
@@ -481,6 +584,7 @@ class Cloud private constructor(private val context: Context) {
     fun safeRecoverySaved() {
         val key = pendingSafe ?: return
         pendingSafe = null
+        secrets.put(SAFE_KEY, key)
         scope.launch { openSafe(key) }
     }
 
@@ -500,7 +604,7 @@ class Cloud private constructor(private val context: Context) {
                         else safeState.value = SafePhase.Locked(error ?: "The Safe asks for your fingerprint too.")
                     }
                 }
-                else -> openSafe(key)
+                else -> { secrets.put(SAFE_KEY, key); openSafe(key) }
             }
         }
     }
@@ -510,7 +614,7 @@ class Cloud private constructor(private val context: Context) {
         val secret = RecoveryKey.parse(code) ?: run { safeState.value = SafePhase.Locked("That recovery key has a typo. It's 32 letters and digits."); return }
         scope.launch {
             val key = runCatching { keys.unlockWithRecovery(secret) }.getOrNull()
-            if (key == null) safeState.value = SafePhase.Locked("That recovery key doesn't open the Safe.") else openSafe(key)
+            if (key == null) safeState.value = SafePhase.Locked("That recovery key doesn't open the Safe.") else { secrets.put(SAFE_KEY, key); openSafe(key) }
         }
     }
 
@@ -535,7 +639,10 @@ class Cloud private constructor(private val context: Context) {
         }
     }
 
-    fun setStrict(on: Boolean) = secrets.putPlain(SAFE_STRICT, if (on) "1" else null)
+    fun setStrict(on: Boolean) {
+        secrets.putPlain(SAFE_STRICT, if (on) "1" else null)
+        if (on) secrets.clear(SAFE_KEY)
+    }
 
     private suspend fun openSafe(key: ByteArray) {
         val backend = backend ?: return
@@ -609,6 +716,63 @@ class Cloud private constructor(private val context: Context) {
     private fun removeOriginal(uri: Uri): Boolean = runCatching {
         android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri)
     }.getOrElse { runCatching { context.contentResolver.delete(uri, null, null) > 0 }.getOrDefault(false) }
+
+    /**
+     * Uploads files from the phone's storage (the Files side, app backups) into [parent]. [after] runs for each file
+     * once it's done, uploaded or not, so temporary copies can be removed.
+     */
+    fun uploadFiles(files: List<File>, parent: String, space: CloudSpace = CloudSpace.Cloud, after: (File, Boolean) -> Unit = { _, _ -> }) {
+        val engine = engineFor(space) ?: return
+        val items = files.filter { it.isFile }.map { CloudTransfer(CloudOp.newId(), it.name, upload = true, total = it.length()) to it }
+        if (items.isEmpty()) return
+        transferState.update { it + items.map { (t, _) -> t } }
+        CloudService.start(context)
+        scope.launch {
+            for ((transfer, file) in items) queue.withLock {
+                set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
+                val result = runCatching { engine.upload(fileSource(file), parent) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } } }
+                if (result.isSuccess) { set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed(space) }
+                else set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(result.exceptionOrNull()!!)) }
+                after(file, result.isSuccess)
+            }
+            settle()
+        }
+    }
+
+    /** A file on the phone's storage as an upload, with its exact size. */
+    internal fun fileSource(file: File, sourceId: String? = null): CloudSource {
+        val uri = Uri.fromFile(file)
+        val base = source(uri, file.name, sourceId, file.lastModified())
+        return CloudSource(base.name, file.length(), base.mime, base.modified, { file.inputStream() }, base.thumbnail,
+            base.width, base.height, base.durationMs, base.source)
+    }
+
+    /** The folder at [names] under the top of the cloud, made where missing (encrypted unless [encrypted] is false). */
+    suspend fun ensureFolder(names: List<String>, encrypted: Boolean = true): String {
+        val engine = engine ?: throw CloudTransferException("The cloud is locked.")
+        var parent = CloudIndex.ROOT
+        for (name in names.filter { it.isNotBlank() }) {
+            parent = engine.index.children(parent).firstOrNull { it.folder && it.name == name }?.id ?: engine.makeFolder(parent, name, encrypted).id
+        }
+        changed()
+        return parent
+    }
+
+    /** Files and folders in the main cloud (and the Safe while it's open) whose names contain [text]. */
+    fun search(text: String): List<Pair<CloudSpace, CloudNode>> {
+        val clean = text.trim().lowercase(Locale.ROOT)
+        if (clean.isEmpty()) return emptyList()
+        val main = engine?.index?.all().orEmpty().filter { clean in it.name.lowercase(Locale.ROOT) }.map { CloudSpace.Cloud to it }
+        val safe = safeEngine?.index?.all().orEmpty().filter { clean in it.name.lowercase(Locale.ROOT) }.map { CloudSpace.Safe to it }
+        return (main + safe).sortedWith(compareBy<Pair<CloudSpace, CloudNode>> { !it.second.folder }.thenByDescending { it.second.modified }).take(300)
+    }
+
+    /** Where [node] is: "Cloud / Photos / 2024". */
+    fun location(space: CloudSpace, node: CloudNode): String {
+        val index = engineFor(space)?.index ?: return ""
+        val parents = index.path(node.parent).map { it.name }
+        return (listOf(if (space == CloudSpace.Safe) "Safe" else "Cloud") + parents).joinToString(" / ")
+    }
 
     /** Uploads already-built sources (camera roll); returns how many succeeded. */
     suspend fun uploadSources(sources: List<CloudSource>, parent: String, onEach: (CloudSource, Boolean) -> Unit = { _, _ -> }): Int {
@@ -754,6 +918,9 @@ class Cloud private constructor(private val context: Context) {
         private const val SAFE_INDEX = "safeIndex"
         private const val SAFE_BIO = "safeBiometric"
         private const val SAFE_STRICT = "safeStrict"
+        private const val SAFE_KEY = "safeKey"
+        private const val PROFILE_NAME = "profileName"
+        private const val PROFILE_USER = "profileUser"
         private const val SAFE_INDEX_PURPOSE = "prism-safe-index-v1"
         const val CHANNEL_TITLE = "PRISM Cloud"
         const val MARKER = "[prism-cloud:v1]"

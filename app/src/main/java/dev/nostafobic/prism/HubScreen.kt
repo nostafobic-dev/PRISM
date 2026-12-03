@@ -12,6 +12,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -98,6 +99,8 @@ import dev.nostafobic.prism.design.prismFx
 import dev.nostafobic.prism.design.rememberPrismFx
 import dev.nostafobic.prism.ui.shell.LargeTitle
 import dev.nostafobic.prism.ui.shell.PrismPage
+import dev.nostafobic.prism.ui.shell.SubTabs
+import dev.nostafobic.prism.ui.shell.Destination
 import kotlinx.coroutines.delay
 import java.security.cert.X509Certificate
 
@@ -112,39 +115,101 @@ private val directPermission = if (android.os.Build.VERSION.SDK_INT >= android.o
 private const val STOP_SHARING_LABEL = "Stop sharing"
 
 @Composable
-internal fun HubScreen(prefs: Preferences, page: HubPage, onPage: (HubPage) -> Unit, notifications: () -> Unit) {
+internal fun HubScreen(store: GrabStore, prefs: Preferences, tab: Destination, go: (Destination) -> Unit, notifications: () -> Unit) {
     val model: HubViewModel = viewModel()
     val snapshot by model.snapshot.collectAsStateWithLifecycle()
     val message by model.message.collectAsStateWithLifecycle()
     val toast = LocalToast.current
     LaunchedEffect(message) { if (message.isNotBlank()) { toast.show(message); model.say("") } }
-    BackHandler(page != HubPage.Home) { onPage(HubPage.Home) }
+    // Grouped views inside a tab (N-39): Share has Files and Clipboard, Devices has paired browsers and remote access.
+    var share by rememberSaveable { mutableStateOf(HubPage.Files) }
+    var devices by rememberSaveable { mutableStateOf(HubPage.Devices) }
+    var connect by rememberSaveable { mutableStateOf(false) }
+    val open: (HubPage) -> Unit = { page ->
+        when (page) {
+            HubPage.Home -> go(Destination.Hub)
+            HubPage.Connect -> connect = true
+            HubPage.Nearby -> go(Destination.HubNearby)
+            HubPage.Files, HubPage.Clipboard -> { share = page; go(Destination.HubShare) }
+            HubPage.Devices, HubPage.Remote -> { devices = page; go(Destination.HubDevices) }
+        }
+    }
+    @Composable
+    fun needsHub(page: HubPage, content: @Composable () -> Unit) = if (snapshot.running) content() else HubGate(page, null, notifications)
 
-    AnimatedContent(
-        targetState = page,
-        transitionSpec = {
-            val forward = targetState != HubPage.Home
-            (slideInHorizontally(tween(260)) { if (forward) it / 4 else -it / 4 } + fadeIn(tween(220))) togetherWith
-                (slideOutHorizontally(tween(200)) { if (forward) -it / 6 else it / 6 } + fadeOut(tween(160)))
-        },
-        label = "Hub page",
-    ) { current ->
-        val back = { onPage(HubPage.Home) }
-        when (current) {
-            HubPage.Home -> HubHome(snapshot, model, onPage, notifications)
-            else -> if (!snapshot.running) HubGate(current, back, notifications) else when (current) {
-                HubPage.Connect -> ConnectPage(snapshot, model, back)
-                HubPage.Nearby -> NearbyPage(snapshot, model, prefs.nativeTransfer, back)
-                HubPage.Files -> FilesPage(prefs, snapshot, model, back)
-                HubPage.Clipboard -> ClipboardPage(snapshot, model, back)
-                HubPage.Devices -> DevicesPage(snapshot, model, back)
-                HubPage.Remote -> RemotePage(snapshot, back)
-                else -> Unit
+    when (tab) {
+        Destination.HubShare -> SubTabs(listOf(HubPage.Files to "Files", HubPage.Clipboard to "Clipboard"), share, { share = it }) { page ->
+            needsHub(page) {
+                if (page == HubPage.Files) FilesPage(prefs, snapshot, model, null) else ClipboardPage(snapshot, model, null)
+            }
+        }
+        Destination.HubNearby -> needsHub(HubPage.Nearby) { NearbyPage(snapshot, model, prefs.nativeTransfer, null) }
+        Destination.HubDevices -> SubTabs(listOf(HubPage.Devices to "Paired", HubPage.Remote to "Remote access"), devices, { devices = it }) { page ->
+            needsHub(page) { if (page == HubPage.Devices) DevicesPage(snapshot, model, null) else RemotePage(snapshot, null) }
+        }
+        Destination.HubSettings -> HubSettingsPage(store, prefs, snapshot)
+        else -> {
+            BackHandler(connect) { connect = false }
+            AnimatedContent(
+                targetState = connect,
+                transitionSpec = {
+                    (slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 380f)) { if (targetState) it / 4 else -it / 4 } + fadeIn(tween(220))) togetherWith
+                        (slideOutHorizontally(tween(200)) { if (targetState) -it / 6 else it / 6 } + fadeOut(tween(160)))
+                },
+                label = "Hub connect",
+            ) { showing ->
+                if (!showing) HubHome(snapshot, model, open, notifications)
+                else if (!snapshot.running) HubGate(HubPage.Connect, { connect = false }, notifications)
+                else ConnectPage(snapshot, model) { connect = false }
             }
         }
     }
     val ticket by model.ticket.collectAsStateWithLifecycle()
     ticket?.let { TicketSheet(it, model) }
+}
+
+/** Hub settings (N-39): the port, phone-to-phone transfer, and what the hub keeps. */
+@Composable
+private fun HubSettingsPage(store: GrabStore, prefs: Preferences, snapshot: HubSnapshot) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    var port by rememberSaveable(prefs.hubPort) { mutableStateOf(prefs.hubPort.toString()) }
+    val number = port.toIntOrNull()
+    val valid = number != null && number in 1024..65535
+    PrismPage {
+        LargeTitle("Settings", "How the hub listens and shares.")
+        GlassPanel {
+            SectionTitle("Port", "Browsers open https://this-phone:${prefs.hubPort}")
+            Note("Change it if another app already uses ${Preferences.HUB_PORT}, or your network blocks it. Any number from 1024 to 65535.")
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+                GlassField(port, { port = it.filter(Char::isDigit).take(5) }, Modifier.weight(1f), placeholder = Preferences.HUB_PORT.toString(),
+                    isError = port.isNotEmpty() && !valid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                GlassButton("Save", {
+                    store.setPreferences { it.copy(hubPort = number!!) }
+                    if (snapshot.running) { HubService.stop(context); HubService.start(context); toast.show("Hub restarted on port $number") }
+                    else toast.show("The hub will use port $number")
+                }, kind = ButtonKind.Primary, enabled = valid && number != prefs.hubPort)
+            }
+            if (prefs.hubPort != Preferences.HUB_PORT) GlassButton("Back to ${Preferences.HUB_PORT}", {
+                port = Preferences.HUB_PORT.toString()
+                store.setPreferences { it.copy(hubPort = Preferences.HUB_PORT) }
+                if (snapshot.running) { HubService.stop(context); HubService.start(context) }
+            }, kind = ButtonKind.Quiet)
+            Note("Paired browsers need the new address after a change; scan the QR code on the Hub tab again.")
+        }
+        GlassPanel {
+            SectionTitle("Nearby")
+            ToggleRow("Fast phone-to-phone transfer (beta)", "Receive files from another PRISM phone over Wi-Fi Direct through an " +
+                "encrypted direct connection, straight into Received, instead of the browser. Turn it on on both phones. " +
+                "Not yet tested on real phones.",
+                prefs.nativeTransfer, { value -> store.setPreferences { it.copy(nativeTransfer = value) } })
+        }
+        GlassPanel {
+            SectionTitle("Privacy")
+            Note("The hub only answers devices that entered this phone's pairing code. Shared files, clipboard items and sessions are kept in memory and cleared when the hub stops.")
+            if (snapshot.running) GlassButton("Stop the hub", { HubService.stop(context) }, kind = ButtonKind.Danger)
+        }
+    }
 }
 
 private fun title(page: HubPage) = when (page) {
@@ -159,7 +224,7 @@ private fun title(page: HubPage) = when (page) {
 
 /** Shown instead of a blank page when a section needs the hub (audit F-08). */
 @Composable
-private fun HubGate(page: HubPage, back: () -> Unit, notifications: () -> Unit) {
+private fun HubGate(page: HubPage, back: (() -> Unit)?, notifications: () -> Unit) {
     val context = LocalContext.current
     PrismPage {
         LargeTitle(title(page), onBack = back)
@@ -391,7 +456,7 @@ internal fun ConnectPage(snapshot: HubSnapshot, model: HubViewModel, back: () ->
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun ClipboardPage(snapshot: HubSnapshot, model: HubViewModel, back: () -> Unit) {
+private fun ClipboardPage(snapshot: HubSnapshot, model: HubViewModel, back: (() -> Unit)?) {
     val context = LocalContext.current
     val toast = LocalToast.current
     var text by rememberSaveable { mutableStateOf("") }
@@ -434,7 +499,7 @@ private fun ClipboardPage(snapshot: HubSnapshot, model: HubViewModel, back: () -
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun DevicesPage(snapshot: HubSnapshot, model: HubViewModel, back: () -> Unit) {
+private fun DevicesPage(snapshot: HubSnapshot, model: HubViewModel, back: (() -> Unit)?) {
     var confirm by remember { mutableStateOf<HubPeer?>(null) }
     PrismPage {
         LargeTitle("Devices", "Paired browsers. Sessions end after four hours.", onBack = back)
@@ -465,7 +530,7 @@ private fun DevicesPage(snapshot: HubSnapshot, model: HubViewModel, back: () -> 
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun NearbyPage(snapshot: HubSnapshot, model: HubViewModel, native: Boolean, back: () -> Unit) {
+private fun NearbyPage(snapshot: HubSnapshot, model: HubViewModel, native: Boolean, back: (() -> Unit)?) {
     val context = LocalContext.current
     val state by model.nearby.collectAsStateWithLifecycle()
     val link by model.link.collectAsStateWithLifecycle()
@@ -570,7 +635,7 @@ private fun ModeTile(title: String, detail: String, icon: Int, active: Boolean, 
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun FilesPage(prefs: Preferences, snapshot: HubSnapshot, model: HubViewModel, back: () -> Unit) {
+private fun FilesPage(prefs: Preferences, snapshot: HubSnapshot, model: HubViewModel, back: (() -> Unit)?) {
     val context = LocalContext.current
     val busy by model.busy.collectAsStateWithLifecycle()
     var addPrivate by rememberSaveable { mutableStateOf(false) }
@@ -723,7 +788,7 @@ private fun TicketSheet(ticket: TicketUi, model: HubViewModel) {
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun RemotePage(snapshot: HubSnapshot, back: () -> Unit) {
+private fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val settings by RemoteAccess.settings.collectAsStateWithLifecycle()

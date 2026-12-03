@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-03 · applies to PRISM 2.0.0-beta07 and later
+Version 2026-12-03.2 · applies to PRISM 2.0.0-beta09 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -27,7 +27,9 @@ PRISM sends nothing anywhere else.
 - Your settings, download queue and history, and the files you download, in the folder you choose.
 - Imported cookies (only if you import them), in PRISM's private storage. You can remove them in Settings.
 - The hub's certificate authority and keys (in Android's Keystore), pairing sessions (in memory, up to 4 hours) and shared files.
-- For Cloud: your Telegram session, the cloud's and the Safe's keys while unlocked, the encrypted folder list, and temporary copies of files you open or upload. These are encrypted with a key held by Android's Keystore and live in PRISM's private storage. PRISM keeps no copy of your Telegram chats.
+- For Cloud: your Telegram session, the cloud's and the Safe's keys, the encrypted folder list, and temporary copies of files you open or upload. These are encrypted with a key held by Android's Keystore and live in PRISM's private storage. PRISM keeps no copy of your Telegram chats.
+- **Remembered keys.** After you unlock the cloud, and the Safe, once on a phone, PRISM keeps their keys on that phone (sealed by Android's Keystore) so you don't type the passphrase again. The Safe still asks for your fingerprint, face or screen lock each time it opens. Uninstalling PRISM, clearing its data, signing out or "Forget the key on this phone" removes them; another phone asks for the passphrase or recovery key once.
+- **Your Telegram name, @username and profile photo**, to show on the profile button. Kept in PRISM's private storage (name and username encrypted) and removed when you sign out.
 - Android app backups are turned off for PRISM, so none of this goes into a phone or Google backup.
 
 ## Cloud and the Safe
@@ -36,12 +38,18 @@ PRISM sends nothing anywhere else.
 - **What PRISM touches.** PRISM creates one private channel called "PRISM Cloud" in your account and reads and writes messages only there. To find that channel again on another phone, it looks through your chat list for a channel with that name and checks its description; it doesn't open messages in your other chats and doesn't read your contacts. It reads your name (to show who is signed in) and whether you have Telegram Premium (which allows bigger files).
 - **Encrypted folders and the Safe.** Files, file names and folder names are encrypted on your phone (AES-256-GCM, with keys made from your passphrase using Argon2id). Telegram, anyone who gets into your Telegram account, and the PRISM authors can't read them. Without your passphrase or recovery key, nobody can open them, including you; there is no reset. Telegram can still see how many files there are, their sizes and when they were uploaded, and anyone with access to your account can delete them.
 - **Unencrypted folders** (only if you choose this for a folder) are stored as they are, so Telegram and anyone with access to your account can see their contents. Folder names stay encrypted.
-- **Fingerprint unlock** for the Safe uses Android's biometric system. PRISM never sees your fingerprint; Android only tells PRISM that it matched.
+- **Fingerprint unlock** for the Safe uses Android's biometric system (or your screen lock). PRISM never sees your fingerprint, face or PIN; Android only tells PRISM that it matched.
 - **Telegram's own terms and privacy policy** apply to everything stored in your Telegram account. PRISM isn't made by or affiliated with Telegram.
 
 ## Camera-roll backup
 
 Off unless you turn it on. When on, PRISM reads your photos and videos (in the folders you choose) and uploads new ones to your Cloud, encrypted unless you chose otherwise. "Free up space" deletes local copies only after you confirm in Android's dialog.
+
+## Files and app backup
+
+- **Files** shows, sorts, searches and cleans the files on your phone. It reads file names, sizes and dates from Android's file index and your folders, and compares files' contents on the phone to find duplicates. Starred files are a list of paths in PRISM's private storage. Nothing is sent anywhere unless you upload a file to your Cloud or share it.
+- **Folder backup** (only for folders you pick) uploads their files to your Cloud like the camera roll.
+- **App backup** sees the list of apps that appear in your launcher, to copy the install files of the apps you pick into Downloads / PRISM / Apps or your Cloud. The list stays on the phone.
 
 ## Screen sharing and broadcasts
 
@@ -55,7 +63,8 @@ Off unless you turn it on. When on, PRISM reads your photos and videos (in the f
 - **Foreground services** (data sync, connected device, media playback, media projection, microphone): keep downloads, transfers, the hub, playback and screen sharing running when PRISM is in the background.
 - **Nearby Wi-Fi devices** (Android 13+), or **location** on Android 11–12 only: needed by Android for Wi-Fi Direct. PRISM doesn't use your location.
 - **Photos and videos** (READ_MEDIA_IMAGES/VIDEO, or storage on Android 11–12): only for camera-roll backup, asked for when you turn it on.
-- **All files access** (only if you choose a custom download folder that needs it): to save downloads there.
+- **All files access** (for the Files side, folder backup, or a custom download folder that needs it): to see and manage files on the phone. Asked for only when you use these.
+- **Seeing your apps** (apps that appear in the launcher): only to list them in Files → Apps for backup.
 - **Record audio:** only for sharing other apps' sound during screen sharing.
 - **Wake lock:** keeps the phone awake during long transfers and broadcasts.
 

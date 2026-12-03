@@ -67,6 +67,29 @@ internal object SafeLock {
         }
     }
 
+    /**
+     * "Is it you?" with the fingerprint, face or the phone's screen lock (N-40), for a Safe whose key this phone
+     * remembers. A phone without a screen lock has nothing to ask, so it simply opens.
+     */
+    fun confirm(context: Context, done: (Boolean, String?) -> Unit) {
+        val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
+        if (keyguard?.isDeviceSecure != true) { done(true, null); return }
+        val executor = context.mainExecutor
+        BiometricPrompt.Builder(context)
+            .setTitle("Open the Safe")
+            .setSubtitle("Confirm it's you")
+            .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+            .build()
+            .authenticate(CancellationSignal(), executor, object : BiometricPrompt.AuthenticationCallback() {
+                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = done(true, null)
+                override fun onAuthenticationError(code: Int, message: CharSequence) {
+                    val cancelled = code == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED || code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED
+                    done(false, if (cancelled) null else message.toString())
+                }
+            })
+    }
+
     private fun prompt(context: Context, title: String, subtitle: String, cipher: Cipher, done: (Boolean, String?) -> Unit) {
         val executor = ContextCompat.getMainExecutor(context)
         val prompt = BiometricPrompt.Builder(context)

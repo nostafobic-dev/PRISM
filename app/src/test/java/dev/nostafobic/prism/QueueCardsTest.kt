@@ -68,7 +68,7 @@ class QueueCardsTest {
         compose.setContent {
             val jobs by store.downloads.collectAsState()
             PrismTheme(spectrum = true, glass = GlassStyle()) {
-                PrismScaffold(listOf(GlassTab("queue", "Queue", R.drawable.ic_queue)), "queue", {}, ToastState(), {}, {}) {
+                PrismScaffold(dev.nostafobic.prism.ui.shell.Side.Media, dev.nostafobic.prism.ui.shell.Destination.Queue, listOf(GlassTab("queue", "Queue", R.drawable.ic_queue)), {}, ToastState(), dev.nostafobic.prism.ui.shell.TitleCollapse(), {}, {}) { _ ->
                     QueueScreen(jobs, store, {}, { _, _ -> }, start = filter)
                 }
             }

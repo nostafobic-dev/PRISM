@@ -114,7 +114,7 @@ class LinkReceiverTest {
     private fun shoot(name: String, link: LinkUi) {
         compose.setContent {
             PrismTheme(spectrum = true, glass = GlassStyle()) {
-                PrismScaffold(listOf(GlassTab("hub", "Hub", R.drawable.ic_hub)), "hub", {}, ToastState(), {}, {}) {
+                PrismScaffold(dev.nostafobic.prism.ui.shell.Side.Hub, dev.nostafobic.prism.ui.shell.Destination.Hub, listOf(GlassTab("hub", "Hub", R.drawable.ic_hub)), {}, ToastState(), dev.nostafobic.prism.ui.shell.TitleCollapse(), {}, {}) { _ ->
                     PrismPage {
                         LargeTitle("Nearby", "Connect two Android phones directly, without a router. One sends, the other receives.", onBack = {})
                         FastTransferPanel("192.168.49.1", link, null)

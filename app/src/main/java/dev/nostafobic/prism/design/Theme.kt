@@ -39,6 +39,8 @@ fun PrismTheme(
         LocalGlassStyle provides glass,
         LocalSpectrum provides spectrum,
         LocalIndication provides PressIndication,
+        // PRISM's own pull at the top of pages instead of Android's stretch.
+        androidx.compose.foundation.LocalOverscrollFactory provides PrismOverscrollFactory,
         content = content,
     )
 }

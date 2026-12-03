@@ -1,11 +1,13 @@
 package dev.nostafobic.prism.ui.shell
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,14 +17,19 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.prism.R
 import dev.nostafobic.prism.design.GlassIconButton
+import dev.nostafobic.prism.design.GlassSegmented
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismSpace
@@ -31,11 +38,16 @@ import dev.nostafobic.prism.design.PrismText
 /** Padding that keeps page content clear of the floating top bar and tab bar. */
 val LocalPagePadding = compositionLocalOf { PaddingValues(16.dp) }
 
-/** A scrolling page of grouped glass sections. */
+/** Something a tab shows right under its page title, such as the switch between a tab's two views. */
+val LocalPageHeader = compositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/** A scrolling page of grouped sections. Its title hands over to the top bar as it scrolls away. */
 @Composable
 fun PrismPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    ReportCollapse(scroll)
     Column(
-        modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(LocalPagePadding.current),
+        modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(LocalPagePadding.current),
         verticalArrangement = Arrangement.spacedBy(PrismSpace.l),
         content = content,
     )
@@ -47,6 +59,7 @@ fun PrismPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
  */
 @Composable
 fun PrismLazyPage(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
+    ReportCollapse(state)
     LazyColumn(
         modifier.fillMaxSize().imePadding(),
         state = state,
@@ -56,7 +69,26 @@ fun PrismLazyPage(modifier: Modifier = Modifier, state: LazyListState = remember
     )
 }
 
-/** Large title at the top of a page, with an optional back button for nested pages. */
+@Composable
+private fun ReportCollapse(scroll: ScrollState) {
+    val collapse = LocalTitleCollapse.current
+    val span = with(LocalDensity.current) { 64.dp.toPx() }
+    LaunchedEffect(scroll, collapse) {
+        snapshotFlow { (scroll.value / span).coerceIn(0f, 1f) }.collect { collapse.progress = it }
+    }
+}
+
+@Composable
+private fun ReportCollapse(state: LazyListState) {
+    val collapse = LocalTitleCollapse.current
+    val span = with(LocalDensity.current) { 64.dp.toPx() }
+    LaunchedEffect(state, collapse) {
+        snapshotFlow { if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / span).coerceIn(0f, 1f) }
+            .collect { collapse.progress = it }
+    }
+}
+
+/** Large title at the top of a page, with an optional back button for nested pages and the tab's header below it. */
 @Composable
 fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp)) {
@@ -65,5 +97,19 @@ fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = n
             PrismText(title, style = Prism.type.largeTitle, modifier = Modifier.semantics { heading() })
         }
         if (!summary.isNullOrBlank()) PrismText(summary, style = Prism.type.callout, color = PrismColors.Muted)
+        LocalPageHeader.current?.let { header ->
+            Column(Modifier.padding(top = PrismSpace.s)) { header() }
+        }
     }
+}
+
+/**
+ * A tab with two or more views (Share: Files and Clipboard). The switch sits under the page title of whichever
+ * view is showing, so the page keeps one heading and one place to change view.
+ */
+@Composable
+fun <T> SubTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, content: @Composable (T) -> Unit) {
+    CompositionLocalProvider(LocalPageHeader provides {
+        GlassSegmented(options, selected, onSelect, Modifier.fillMaxWidth())
+    }) { content(selected) }
 }

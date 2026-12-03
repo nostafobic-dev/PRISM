@@ -5,7 +5,7 @@ Written 2026-12-03 at the end of a long session (beta05 → beta07, then the sta
 ## Where things are
 
 - **Repo:** `nostafobic-dev/PRISM` (public). Work happens on branch **`ccr-2e701641-hxseha`**. `main` was never touched; the owner merges when they want.
-- **Last finished release:** `2.0.0-beta08`, versionCode 218 (new look, player follows the theme, the owner's new logo, press wash fix), all pushed, APK sent. 162 JVM/Robolectric tests (1 skipped on purpose), lint clean.
+- **Last finished release:** `2.0.0-beta09`, versionCode 219 (four sides, Files side, sign-in fixes, keys once per phone, tour), all pushed, APK sent. 180 JVM/Robolectric tests (1 skipped on purpose), lint clean.
 - **Owner's workflow:** after every change, push the source and send the optimized arm64 APK (`app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`, renamed `PRISM-<version>-<code>-arm64-v8a-optimized.apk`). Bump `versionCode` each time so it installs over the last one.
 - `reference/` (old V1.2.0 source) is **not** in the public repo (`.gitignore`); it is only in the owner's zips.
 
@@ -59,6 +59,10 @@ The owner said the app "still looks cheap" and sent reference screenshots of a f
 Implementation approach (so it reaches every screen at once): make colours semantic through a `CompositionLocal` palette (light/dark) behind `PrismColors`, restyle the kit in `design/` (surfaces instead of glass, buttons, toggles, chips, fields, dialogs, toasts, empty states, tab bar, top bar, page background), add the motion helpers, then reshape key screens (Cloud home with the black hero card and the violet Safe card; Hub tiles; Settings). Afterwards: the web hub and broadcast player CSS to match.
 
 Check `git log` on the branch to see how far this got before the session ended; the commit messages start with `M8:` / `beta08:`.
+
+## Done after beta08: beta09, four sides (N-39 to N-41)
+
+Code map: `ui/shell/Destination.kt` (`Side`, every tab), `ui/shell/PrismShell.kt` (3D side turn, directional tabs, `TitleCollapse`), `ui/shell/Page.kt` (`SubTabs`, `LocalPageHeader`), `AppChrome.kt` (`PrismApp`, side button/picker, profile button, You sheet), `design/PrismOverscroll.kt`, `WelcomeTour.kt`, `FilesScreen.kt` + `files/PhoneFiles.kt`, Hub tabs in `HubScreen.kt` (`HubSettingsPage`), Cloud tabs at the end of `CloudScreen.kt`, folder backup in `cloud/CameraBackup.kt`. Tests: `SidesScreenshotTest`, `FilesTest`, `DestinationTest`, `ScreenshotTest` (one per tab). **Next:** the owner's phone test of beta09 (see its Test this list).
 
 ## Open items after the redesign
 

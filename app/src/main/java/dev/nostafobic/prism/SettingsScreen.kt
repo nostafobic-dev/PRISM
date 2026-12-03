@@ -53,13 +53,12 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(store: GrabStore, prefs: Preferences) {
+fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val toast = LocalToast.current
     var chooseFolder by remember { mutableStateOf(false) }
     var diagnostics by remember { mutableStateOf(false) }
-    var privacy by remember { mutableStateOf(false) }
     val cookies = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             runCatching {
@@ -79,18 +78,7 @@ fun SettingsScreen(store: GrabStore, prefs: Preferences) {
     }
 
     PrismPage {
-        LargeTitle("Settings", "Look, formats, storage and privacy.")
-        GlassPanel {
-            SectionTitle("Appearance")
-            PrismText("Theme", style = Prism.type.body)
-            GlassSegmented(listOf("system" to "System", "light" to "Light", "dark" to "Dark"), prefs.theme,
-                { value -> store.setPreferences { it.copy(theme = value) } }, Modifier.fillMaxWidth())
-            Note("System follows your phone's dark mode. Everything follows the theme, the player included; video itself always plays on black.")
-            GlassDivider()
-            ToggleRow("Spectrum light", "Colour in effects and the dark theme's background.", prefs.rgb, { value ->
-                store.setPreferences { it.copy(rgb = value) }
-            })
-        }
+        LargeTitle("Settings", "Where downloads go, formats and sign-ins for sites.")
         GlassPanel {
             SectionTitle("Storage", prefs.destination.label)
             Note("Video downloads go in Video, audio in Audio, received files in Received.")
@@ -100,13 +88,6 @@ fun SettingsScreen(store: GrabStore, prefs: Preferences) {
             SectionTitle("Downloads")
             ToggleRow("Offer copied links", "When you open PRISM after copying a link, offer to download it. Android shows a short notice when PRISM reads the clipboard.",
                 prefs.offerClipboard, { value -> store.setPreferences { it.copy(offerClipboard = value) } })
-        }
-        GlassPanel {
-            SectionTitle("Nearby")
-            ToggleRow("Fast phone-to-phone transfer (beta)", "Receive files from another PRISM phone over Wi-Fi Direct through an " +
-                "encrypted direct connection, straight into Received, instead of the browser. Turn it on on both phones. " +
-                "Not yet tested on real phones.",
-                prefs.nativeTransfer, { value -> store.setPreferences { it.copy(nativeTransfer = value) } })
         }
         GlassPanel {
             SectionTitle("Download presets")
@@ -136,28 +117,10 @@ fun SettingsScreen(store: GrabStore, prefs: Preferences) {
             }
         }
         GlassPanel {
-            SectionTitle("Storage")
+            SectionTitle("Diagnostics")
             GlassButton("Diagnostics and cleanup", { diagnostics = true }, icon = R.drawable.ic_shield)
         }
-        GlassPanel {
-            SectionTitle("Privacy", "Policy ${PrivacyPolicy.VERSION}")
-            Note("No servers, accounts, analytics or ads. PRISM only connects when you ask it to.")
-            GlassButton("Privacy policy", { privacy = true }, icon = R.drawable.ic_shield)
-        }
-        SmoothnessPanel()
-        GlassPanel {
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                PrismLogo(Modifier.size(44.dp))
-                Column(Modifier.weight(1f)) {
-                    PrismWordmark()
-                    Note("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                }
-            }
-            Note("By nostafobic-dev (AKA ISeeBlueZz)")
-            Note("Free software under the GNU GPL v3.0. Source and license notices ship with the project.")
-        }
     }
-    if (privacy) PrivacyDialog { privacy = false }
     if (chooseFolder) DestinationDialog(prefs.destination, { chooseFolder = false }, { choice ->
         store.setPreferences { it.copy(destination = choice) }
         chooseFolder = false
@@ -270,7 +233,7 @@ fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Dest
 
 /** Frame-time numbers per section since the app opened (see [FrameStats]); for testing smoothness. */
 @Composable
-private fun SmoothnessPanel() {
+internal fun SmoothnessPanel() {
     var shown by remember { mutableStateOf(FrameStats.summaries()) }
     GlassPanel {
         SectionTitle("Smoothness", "Frame times per section since PRISM opened, including drawing on the GPU (Android 12+). " +

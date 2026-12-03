@@ -1,0 +1,97 @@
+package dev.nostafobic.prism
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import dev.nostafobic.prism.design.PrismTheme
+import dev.nostafobic.prism.ui.shell.Destination
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** The sides frame (N-39): the side picker, the profile sheet, the tour and the pull at the top of a page. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
+class SidesScreenshotTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private fun app(start: Destination = Destination.Download) {
+        compose.setContent { PrismApp(GrabStore.get(compose.activity), Incoming(), {}, start) }
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+    }
+
+    @Test fun sidePicker() {
+        app()
+        compose.onNodeWithText("Media").performClick()
+        compose.mainClock.advanceTimeBy(900)
+        capture("sides-picker")
+    }
+
+    @Test fun turningToTheCloudSide() {
+        app()
+        compose.onNodeWithText("Media").performClick()
+        compose.mainClock.advanceTimeBy(900)
+        compose.onNodeWithText("Cloud").performClick()
+        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeBy(160)
+        capture("sides-turn")
+        compose.mainClock.advanceTimeBy(1_500)
+        capture("sides-cloud")
+    }
+
+    @Test fun profileSheet() {
+        app()
+        compose.onNodeWithText("Sign in").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        capture("sides-you")
+    }
+
+    @Test fun pullAtTheTop() {
+        app(Destination.MediaSettings)
+        compose.onNodeWithText("Where downloads go, formats and sign-ins for sites.").performTouchInput {
+            down(center)
+            repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(0f, 40f)) }
+        }
+        compose.mainClock.advanceTimeBy(100)
+        capture("sides-pull")
+    }
+
+    @Test fun tour() {
+        compose.setContent { PrismTheme(dark = false) { WelcomeTour {} } }
+        compose.mainClock.advanceTimeBy(1_600)
+        capture("tour-1")
+        compose.onNodeWithText("Next").performClick()
+        compose.mainClock.advanceTimeBy(1_600)
+        capture("tour-2")
+    }
+
+    @Test fun tourDark() {
+        compose.setContent { PrismTheme(dark = true) { WelcomeTour {} } }
+        repeat(4) { compose.mainClock.advanceTimeBy(400) }
+        compose.onNodeWithText("Next").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText("Next").performClick()
+        compose.mainClock.advanceTimeBy(1_600)
+        capture("tour-3-dark")
+    }
+
+    private fun capture(name: String) {
+        compose.waitForIdle()
+        val root = compose.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        compose.runOnIdle { root.draw(Canvas(bitmap)) }
+        val folder = File(System.getProperty("prism.screenshots") ?: "build/screenshots").apply { mkdirs() }
+        File(folder, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}

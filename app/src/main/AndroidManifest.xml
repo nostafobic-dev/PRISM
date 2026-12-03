@@ -30,6 +30,14 @@
     <uses-feature android:name="android.hardware.location" android:required="false" />
 
     <!-- TDLib's library manifest asks for backups; PRISM keeps them off so a Telegram session never lands in a phone backup. -->
+    <!-- Files → Apps (N-41): see the apps that show in the launcher, to back up their APKs. The list stays on the phone. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <application
         tools:replace="android:allowBackup"
         android:allowBackup="false"

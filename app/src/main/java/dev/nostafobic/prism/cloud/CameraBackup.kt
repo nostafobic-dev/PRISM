@@ -27,6 +27,7 @@ import dev.nostafobic.prism.R
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,7 +44,11 @@ object CameraBackup {
     data class Settings(
         val on: Boolean = false, val photos: Boolean = true, val videos: Boolean = true,
         val wifiOnly: Boolean = true, val charging: Boolean = false, val scope: Scope = Scope.Camera, val encrypt: Boolean = true,
-    )
+        /** Folders on the phone backed up as they are, with their subfolders (N-41). Needs All files access. */
+        val folders: List<String> = emptyList(),
+    ) {
+        val active get() = on || folders.isNotEmpty()
+    }
 
     data class Status(val lastRun: Long = 0, val uploaded: Int = 0, val waiting: Int = -1, val message: String = "", val running: Boolean = false)
 
@@ -54,6 +59,7 @@ object CameraBackup {
     val status: StateFlow<Status> = statusState.asStateFlow()
 
     const val FOLDER = "Camera roll"
+    const val FOLDERS = "Folder backups"
     private const val PERIODIC = "prism-camera-periodic"
     private const val TRIGGER = "prism-camera-trigger"
     private const val NOW = "prism-camera-now"
@@ -62,13 +68,14 @@ object CameraBackup {
 
     fun settings(context: Context): Settings = prefs(context).run {
         Settings(getBoolean("on", false), getBoolean("photos", true), getBoolean("videos", true), getBoolean("wifi", true),
-            getBoolean("charging", false), runCatching { Scope.valueOf(getString("scope", null) ?: "") }.getOrDefault(Scope.Camera), getBoolean("encrypt", true))
+            getBoolean("charging", false), runCatching { Scope.valueOf(getString("scope", null) ?: "") }.getOrDefault(Scope.Camera), getBoolean("encrypt", true),
+            getStringSet("folders", emptySet()).orEmpty().sorted())
     }
 
     fun save(context: Context, settings: Settings) {
         prefs(context).edit().putBoolean("on", settings.on).putBoolean("photos", settings.photos).putBoolean("videos", settings.videos)
             .putBoolean("wifi", settings.wifiOnly).putBoolean("charging", settings.charging).putString("scope", settings.scope.name)
-            .putBoolean("encrypt", settings.encrypt).apply()
+            .putBoolean("encrypt", settings.encrypt).putStringSet("folders", settings.folders.toSet()).apply()
         schedule(context)
     }
 
@@ -111,7 +118,7 @@ object CameraBackup {
     fun schedule(context: Context) {
         val work = WorkManager.getInstance(context)
         val settings = settings(context)
-        if (!settings.on) { work.cancelUniqueWork(PERIODIC); work.cancelUniqueWork(TRIGGER); return }
+        if (!settings.active) { work.cancelUniqueWork(PERIODIC); work.cancelUniqueWork(TRIGGER); return }
         work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE,
             PeriodicWorkRequestBuilder<CameraBackupWorker>(6, TimeUnit.HOURS).setConstraints(constraints(settings).build()).build())
         armTrigger(context, settings)
@@ -192,15 +199,20 @@ object CameraBackup {
     /** One backup pass. Returns how many items were uploaded. [stopped] is checked between items. */
     suspend fun run(context: Context, stopped: () -> Boolean, progress: (Int, Int) -> Unit = { _, _ -> }): Int {
         val settings = settings(context)
-        if (!settings.on) return 0
-        if (!hasAccess(context)) { report(context, Status(System.currentTimeMillis(), 0, -1, "PRISM needs access to your photos and videos.")); return 0 }
+        if (!settings.active) return 0
+        if (settings.on && !hasAccess(context)) { report(context, Status(System.currentTimeMillis(), 0, -1, "PRISM needs access to your photos and videos.")); return 0 }
         val cloud = Cloud.get(context)
         cloud.resume()
         if (!cloud.awaitReady(90_000)) { report(context, statusState.value.copy(message = "Waiting for PRISM Cloud to be signed in and unlocked.", running = false)); return 0 }
         val engine = cloud.engine ?: return 0
         runCatching { engine.sync() }
         val done = engine.index.sources()
-        val pending = scan(context, settings).filter { it.key !in done }
+        val pending = if (settings.on) scan(context, settings).filter { it.key !in done } else emptyList()
+        val folderFiles = if (settings.folders.isNotEmpty() && dev.nostafobic.prism.files.PhoneFiles.granted)
+            settings.folders.map(::File).filter { it.isDirectory }.flatMap { folder -> walk(folder).map { folder to it } }
+                .filter { (folder, file) -> folderKey(folder, file) !in done }
+        else emptyList()
+        if (pending.isEmpty() && folderFiles.isNotEmpty()) return runFolders(context, cloud, engine, settings, folderFiles, stopped, progress)
         report(context, Status(System.currentTimeMillis(), 0, pending.size, if (pending.isEmpty()) "Everything is backed up." else "Backing up…", running = pending.isNotEmpty()))
         if (pending.isEmpty()) return 0
         val root = folder(engine, CloudIndex.ROOT, FOLDER, settings.encrypt)
@@ -214,12 +226,31 @@ object CameraBackup {
             if (cloud.uploadSources(listOf(source), month) == 1) uploaded++ else failed++
             report(context, Status(System.currentTimeMillis(), uploaded, pending.size - i - 1, "Backing up…", running = true))
         }
-        val left = (pending.size - uploaded).coerceAtLeast(0)
+        if (folderFiles.isNotEmpty() && !stopped()) uploaded += runFolders(context, cloud, engine, settings, folderFiles, stopped, progress)
+        val left = (pending.size + folderFiles.size - uploaded).coerceAtLeast(0)
         report(context, Status(System.currentTimeMillis(), uploaded, left, when {
             left == 0 -> "Everything is backed up."
             failed > 0 -> "$failed couldn't be uploaded. PRISM tries again later."
             else -> "Paused. PRISM continues when the conditions allow."
         }))
+        return uploaded
+    }
+
+    /** Uploads files from the backed-up folders into "Folder backups / <folder> / …", keeping their subfolders. */
+    private suspend fun runFolders(context: Context, cloud: Cloud, engine: CloudEngine, settings: Settings,
+        files: List<Pair<File, File>>, stopped: () -> Boolean, progress: (Int, Int) -> Unit): Int {
+        var uploaded = 0
+        for ((i, pair) in files.withIndex()) {
+            if (stopped()) break
+            val (folder, file) = pair
+            progress(i, files.size)
+            val parents = listOf(FOLDERS, folder.name) + (file.parentFile?.relativeTo(folder)?.invariantSeparatorsPath?.split('/').orEmpty())
+            val parent = runCatching { cloud.ensureFolder(parents, settings.encrypt) }.getOrNull() ?: continue
+            if (cloud.uploadSources(listOf(cloud.fileSource(file, folderKey(folder, file))), parent) == 1) uploaded++
+            report(context, Status(System.currentTimeMillis(), uploaded, files.size - i - 1, "Backing up folders…", running = true))
+        }
+        if (files.isNotEmpty()) report(context, Status(System.currentTimeMillis(), uploaded, (files.size - uploaded).coerceAtLeast(0),
+            if (uploaded == files.size) "Everything is backed up." else "Paused. PRISM continues when the conditions allow."))
         return uploaded
     }
 
@@ -230,7 +261,15 @@ object CameraBackup {
             .setContentTitle("Camera-roll backup").setContentText(text).setOngoing(true).setOnlyAlertOnce(true).build()
     }
 
-    internal fun rearm(context: Context) { if (settings(context).on) armTrigger(context, settings(context)) }
+    internal fun rearm(context: Context) { if (settings(context).active) armTrigger(context, settings(context)) }
+
+    /** The key a file in a backed-up folder is remembered by: its path inside that folder, size and change time. */
+    fun folderKey(folder: java.io.File, file: java.io.File) = "dir:${folder.name}/${file.relativeTo(folder).invariantSeparatorsPath}:${file.length()}:${file.lastModified()}"
+
+    /** Files in [folder] and its subfolders (hidden ones skipped), at most [limit]. */
+    fun walk(folder: java.io.File, limit: Int = 20_000): List<java.io.File> =
+        folder.walkTopDown().onEnter { it == folder || !it.name.startsWith('.') }.maxDepth(12)
+            .filter { it.isFile && !it.name.startsWith('.') && it.length() > 0 }.take(limit).toList()
 }
 
 /** Runs one camera-roll backup pass in the foreground, then waits for the next new photo. */

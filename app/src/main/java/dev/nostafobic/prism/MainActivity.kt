@@ -70,8 +70,11 @@ class MainActivity : ComponentActivity() {
                 if (!introActive || prepared) PrismApp(store, request, ::requestNotifications)
                 if (introActive) PrismIntro(preferences.dark, onPrepare = { prepared = true }, onFinish = { introActive = false })
             }
-            // The privacy policy, once (and again when it changes), before PRISM is used.
-            if (!agreed && !introActive) PrismTheme(spectrum = preferences.rgb, dark = preferences.dark) {
+            // First launch: a short tour of PRISM's sides (N-39), then the privacy policy (once, and again when it changes).
+            if (!preferences.toured && !introActive && !incoming.utility) PrismTheme(spectrum = preferences.rgb, dark = preferences.dark) {
+                WelcomeTour { store.setPreferences { it.copy(toured = true) } }
+            }
+            else if (!agreed && !introActive) PrismTheme(spectrum = preferences.rgb, dark = preferences.dark) {
                 PrivacyAgreement(onAgree = { PrivacyPolicy.accept(this); agreed = true }, onDecline = { finish() })
             }
         }
@@ -140,65 +143,4 @@ class MainActivity : ComponentActivity() {
 data class Incoming(val link: String? = null, val queue: Boolean = false, val event: Long = 0, val hub: Boolean = false,
     val job: String? = null, val clipboard: String? = null, val cloud: Boolean = false) {
     val utility get() = queue || hub || cloud
-}
-
-@Composable
-internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications: () -> Unit,
-    start: Destination = Destination.Start, startHub: HubPage = HubPage.Home) {
-    val context = LocalContext.current
-    val prefs by store.settings.collectAsState()
-    // Only the active count is read here (for the Queue badge). Collecting the whole list at the root would
-    // recompose the app frame and whatever screen is open on every progress update.
-    val active by remember(store) { store.downloads.map { jobs -> jobs.count { it.state.active } }.distinctUntilChanged() }
-        .collectAsState(store.downloads.value.count { it.state.active })
-    var route by rememberSaveable { mutableStateOf(start.route) }
-    var link by rememberSaveable { mutableStateOf("") }
-    var hubPage by rememberSaveable { mutableStateOf(startHub.name) }
-    var focus by remember { mutableStateOf<Pair<String, Long>?>(null) }
-    val toast = remember { ToastState() }
-    LaunchedEffect(incoming.event) {
-        if (incoming.hub) route = Destination.Hub.route
-        if (incoming.cloud) route = Destination.Cloud.route
-        if (incoming.queue) route = Destination.Queue.route
-        if (incoming.queue && incoming.job != null) focus = incoming.job to incoming.event
-        incoming.link?.let { link = it; route = Destination.Download.route }
-        incoming.clipboard?.let { copied ->
-            val host = runCatching { java.net.URI(copied).host?.removePrefix("www.") }.getOrNull() ?: "a site"
-            toast.show("Copied link from $host", "Download") { link = copied; route = Destination.Download.route }
-        }
-    }
-    BackHandler(route != Destination.Start.route) { route = Destination.Start.route }
-    LaunchedEffect(route) { FrameStats.section(route) }
-    val play: (Uri, String) -> Unit = { uri, name -> PlayerActivity.open(context, listOf(uri), listOf(name)) }
-
-    PrismTheme(spectrum = prefs.rgb, glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), dark = prefs.dark) {
-        dev.nostafobic.prism.design.PrismSystemBars()
-        val tabs = remember(active) { Destination.tabs.map { GlassTab(it.route, it.label, it.icon, if (it == Destination.Queue) active else 0) } }
-        PrismScaffold(
-            tabs = tabs,
-            selected = route,
-            onSelect = { route = it },
-            toast = toast,
-            brand = {
-                PrismLogo(Modifier.size(30.dp))
-                PrismWordmark(fontSize = 21.sp)
-            },
-            actions = {
-                GlassIconButton(R.drawable.ic_settings, "Settings", { route = Destination.Settings.route },
-                    tint = if (route == Destination.Settings.route) PrismColors.White else PrismColors.Muted)
-            },
-        ) { current ->
-            when (Destination.fromRoute(current)) {
-                Destination.Download -> DownloadScreen(link, { link = it }, prefs, requestNotifications) { route = Destination.Queue.route }
-                Destination.Queue -> {
-                    val queue by store.downloads.collectAsState()
-                    QueueScreen(queue, store, requestNotifications, play, focus)
-                }
-                Destination.Library -> LibraryScreen(prefs) { items, index -> PlayerActivity.open(context, items.map { it.uri }, items.map { it.name }, index) }
-                Destination.Cloud -> CloudScreen(prefs)
-                Destination.Hub -> HubScreen(prefs, HubPage.valueOf(hubPage), { hubPage = it.name }, requestNotifications)
-                Destination.Settings -> SettingsScreen(store, prefs)
-            }
-        }
-    }
 }
