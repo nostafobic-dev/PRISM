@@ -1,6 +1,6 @@
 # PRISM: rules for AI-assisted work
 
-Read `RECALL.md` for the history of this project. PRISM is a from-scratch rebuild of an Android media app (download, convert, vault, local hub, broadcast). Read `docs/FUTURE.md` first (the owner's plan and current phase), then `docs/ROADMAP.md` and the doc for the area you touch.
+Read `docs/NEXT_SESSION.md` first (handoff and current state), then `RECALL.md` for the history of this project. PRISM is a from-scratch rebuild of an Android media app (download, convert, vault, local hub, broadcast). Read `docs/FUTURE.md` first (the owner's plan and current phase), then `docs/ROADMAP.md` and the doc for the area you touch.
 
 ## Ground rules
 - Do only the step that was asked. No drive-by refactors, renames or reformatting.

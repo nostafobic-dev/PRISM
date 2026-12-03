@@ -1,0 +1,9 @@
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+settingsEvaluated { s ->
+    [s.pluginManagement.repositories, s.dependencyResolutionManagement.repositories].each { repos ->
+        repos.removeIf { it.name == 'MavenRepo' }
+        def m = repos.maven { url mirror; name 'CentralMirror' }
+        repos.remove(m)
+        repos.add(Math.min(1, repos.size()), m)
+    }
+}
