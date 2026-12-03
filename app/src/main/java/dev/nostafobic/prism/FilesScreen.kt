@@ -221,8 +221,10 @@ private fun BrowseHome(title: String, summary: String?, open: (String) -> Unit) 
     val context = LocalContext.current
     val starred by Starred.paths.collectAsState()
     LaunchedEffect(Unit) { Starred.load(context) }
-    val counts by produceState<Map<Category, Pair<Int, Long>>>(emptyMap()) { value = PhoneFiles.summary(context) }
-    val space = remember { PhoneFiles.space() }
+    var reload by remember { mutableIntStateOf(0) }
+    val counts by produceState<Map<Category, Pair<Int, Long>>>(emptyMap(), reload) { value = PhoneFiles.summary(context) }
+    val space = remember(reload) { PhoneFiles.space() }
+    dev.nostafobic.prism.design.PullToRefresh({ reload++ }) {
     PrismPage {
         LargeTitle(title, summary)
         StorageCard(space.first, space.second)
@@ -244,6 +246,7 @@ private fun BrowseHome(title: String, summary: String?, open: (String) -> Unit) 
             PlaceRow(R.drawable.ic_download, "Download", "Downloads from any app") { open("dir:${File(PhoneFiles.root, "Download").path}") }
             PlaceRow(R.drawable.ic_photo, "Camera", "DCIM") { open("dir:${File(PhoneFiles.root, "DCIM").path}") }
         }
+    }
     }
 }
 
@@ -368,6 +371,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
         runCatching { GrabFiles.open(context, GrabFiles.uriFor(context, file.file), file.name) }
             .onFailure { toast.show("No app here opens ${file.name}.", error = true) }
     }
+    dev.nostafobic.prism.design.PullToRefresh({ reload++ }) {
     PrismLazyPage {
         item(key = "title") {
             val list = files
@@ -408,6 +412,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
                     }, onMore = { menu = file })
             }
         }
+    }
     }
     menu?.let { file ->
         FileMenu(file, file.path in starred, upload != null || cloudReady(context), uploadLabel, dismiss = { menu = null },

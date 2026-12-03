@@ -6,13 +6,23 @@ import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.OverscrollFactory
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
@@ -23,17 +33,53 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.exp
+import kotlin.math.sin
 
 /** Where page content starts below the floating top bar, so the pull mark appears just above it. */
 val LocalPullInset = compositionLocalOf<Dp> { 0.dp }
 
+/** Where page content ends above the floating tab bar, so the bottom pull shows just below it. */
+val LocalPullBottomInset = compositionLocalOf<Dp> { 0.dp }
+
+/** A page's refresh, started by a full pull at the top (beta11). [busy] keeps the spinning mark showing. */
+class PullRefresh internal constructor() {
+    var busy by mutableStateOf(false)
+        internal set
+    internal var start: () -> Unit = {}
+}
+
+val LocalPullRefresh = compositionLocalOf<PullRefresh?> { null }
+
+/** Lets the page inside refresh with a pull from the top: [onRefresh] runs while the PRISM mark spins. */
+@Composable
+fun PullToRefresh(onRefresh: suspend () -> Unit, content: @Composable () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val refresh = remember { PullRefresh() }
+    refresh.start = {
+        if (!refresh.busy) scope.launch {
+            refresh.busy = true
+            val started = System.currentTimeMillis()
+            try { onRefresh() } finally {
+                // Long enough to see that something happened, even when the refresh was instant.
+                delay((700 - (System.currentTimeMillis() - started)).coerceAtLeast(0))
+                refresh.busy = false
+            }
+        }
+    }
+    CompositionLocalProvider(LocalPullRefresh provides refresh, content = content)
+}
+
 /**
- * PRISM's edge behaviour for every scrolling page, instead of Android's stretch (owner: the page moving at its ends
- * "feels like a website"). Pulling down at the top lets the page give a little, with growing resistance, and the
- * PRISM mark assembles in the gap; a light tick says it's complete. At the bottom the page simply stops with a soft
- * tick. Flings never bounce. Horizontal lists just stop.
+ * PRISM's edge behaviour for every scrolling page, instead of Android's stretch. At the top, the page gives a
+ * little with growing resistance and the PRISM mark assembles in the gap (a tick when complete); where the page can
+ * refresh, letting go then refreshes while the mark's pieces spin. At the bottom, three dots rise one after another
+ * (a soft tick). Flings never bounce. Horizontal lists just stop.
  */
 object PrismOverscrollFactory : OverscrollFactory {
     override fun createOverscrollEffect(): OverscrollEffect = PrismOverscroll()
@@ -42,86 +88,129 @@ object PrismOverscrollFactory : OverscrollFactory {
 }
 
 private class PrismOverscroll : OverscrollEffect {
-    /** Finger travel past the top, in px; what's shown is this with resistance ([shown]). */
+    /** Finger travel past the top (positive) or the bottom (negative), in px; what's shown has resistance. */
     private var pull by mutableFloatStateOf(0f)
+    /** The refresh spinner's turn, 0…1, while a refresh runs. */
+    private var spin by mutableFloatStateOf(0f)
+    private var refreshing by mutableStateOf(false)
     private var limit = 220f
     private var ticked = false
-    private var endTicked = false
     private val drawNode = PullNode()
 
-    private fun shown(): Float = limit * (1f - exp((-pull / (limit * 1.6f)).toDouble()).toFloat())
+    private fun shown(value: Float = pull): Float {
+        val cap = if (value >= 0) limit else limit * 0.45f
+        return kotlin.math.sign(value) * cap * (1f - exp((-abs(value) / (cap * 1.6f)).toDouble()).toFloat())
+    }
 
-    override val isInProgress: Boolean get() = pull != 0f
+    override val isInProgress: Boolean get() = pull != 0f || refreshing
 
     override val node: DelegatableNode get() = drawNode
 
     override fun applyToScroll(delta: Offset, source: NestedScrollSource, performScroll: (Offset) -> Offset): Offset {
-        // Only vertical pages get the pull; horizontal rows and side-swipes simply stop at their ends.
-        if (abs(delta.x) > abs(delta.y)) return performScroll(delta)
+        if (abs(delta.x) > abs(delta.y) || refreshing) return performScroll(delta)
         var used = Offset.Zero
         var rest = delta
-        // Scrolling back up while pulled first closes the gap.
-        if (pull > 0f && delta.y < 0f) {
-            val close = maxOf(delta.y, -pull)
+        // Scrolling back while pulled first closes the gap.
+        if ((pull > 0f && delta.y < 0f) || (pull < 0f && delta.y > 0f)) {
+            val close = if (pull > 0f) maxOf(delta.y, -pull) else minOf(delta.y, -pull)
             pull += close
             used += Offset(0f, close)
             rest -= Offset(0f, close)
         }
         val scrolled = performScroll(rest)
         val left = rest - scrolled
-        val user = source == NestedScrollSource.UserInput
-        if (user && left.y > 0.5f) {
+        if (source == NestedScrollSource.UserInput && abs(left.y) > 0.5f) {
             pull += left.y
-            if (!ticked && shown() >= limit * 0.78f) { ticked = true; drawNode.tick() }
+            if (!ticked && abs(shown()) >= (if (pull > 0) limit else limit * 0.45f) * 0.78f) { ticked = true; drawNode.tick() }
             return used + scrolled + left
         }
-        if (user && left.y < -0.5f) {
-            if (!endTicked) { endTicked = true; drawNode.tick() }
-        } else if (abs(scrolled.y) > 0.5f) endTicked = false
         return used + scrolled
     }
 
     override suspend fun applyToFling(velocity: Velocity, performFling: suspend (Velocity) -> Velocity) {
         val start = pull
-        if (start > 0f) {
-            // Release: the gap closes on a spring and the pieces fly apart again.
-            AnimationState(start).animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 420f)) { pull = value.coerceAtLeast(0f) }
+        val armed = start > 0f && shown(start) >= limit * 0.78f
+        val refresh = drawNode.refresh()
+        if (armed && refresh != null) {
+            // Hold the gap open while the page refreshes, the mark's pieces spinning, then let it close.
+            refreshing = true
+            val hold = limit * 0.62f
+            AnimationState(start).animateTo(holdRaw(hold), spring(dampingRatio = 0.9f, stiffness = 500f)) { pull = value }
+            refresh.start()
+            withTimeoutOrNull(20_000) {
+                kotlinx.coroutines.coroutineScope {
+                    val spinner = launch { var last = 0L; while (true) withFrameNanos { t -> if (last != 0L) spin = (spin + (t - last) / 900_000_000f) % 1f; last = t } }
+                    delay(50)
+                    snapshotFlow { refresh.busy }.first { !it }
+                    spinner.cancel()
+                }
+            }
+            refreshing = false
+        }
+        if (pull != 0f) {
+            AnimationState(pull).animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 420f)) { pull = value }
             pull = 0f
         }
         ticked = false
-        endTicked = false
-        performFling(if (start > 0f && velocity.y > 0f) Velocity.Zero else velocity)
+        spin = 0f
+        performFling(if (start != 0f) Velocity.Zero else velocity)
     }
 
-    /** Moves the content down by the pull and draws the assembling mark in the space it opens. */
+    /** The finger travel that shows [target] px (the inverse of [shown]). */
+    private fun holdRaw(target: Float): Float = -limit * 1.6f * kotlin.math.ln(1f - target / limit)
+
+    /** Moves the content by the pull and draws the mark (top) or the dots (bottom) in the space it opens. */
     private inner class PullNode : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
         fun tick() {
             if (!isAttached) return
             runCatching { currentValueOf(LocalView).performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
         }
 
+        fun refresh(): PullRefresh? = if (isAttached) currentValueOf(LocalPullRefresh) else null
+
         override fun ContentDrawScope.draw() {
             limit = 84.dp.toPx()
-            val gap = if (pull > 0f) shown() else 0f
-            if (gap < 0.5f) { drawContent(); return }
+            val gap = if (pull != 0f) shown() else 0f
+            if (abs(gap) < 0.5f) { drawContent(); return }
             withTransform({ translate(top = gap) }) { this@draw.drawContent() }
-            // Only full pages show the mark; small scrolling boxes just open a little.
+            // Only full pages show the animation; small scrolling boxes just give a little.
             if (size.height < 320.dp.toPx()) return
+            val ink = currentValueOf(LocalPalette).ink
+            if (gap > 0) top(gap, ink) else bottom(-gap, ink)
+        }
+
+        private fun DrawScope.top(gap: Float, ink: androidx.compose.ui.graphics.Color) {
             val progress = (gap / (limit * 0.78f)).coerceIn(0f, 1f)
             val side = 30.dp.toPx()
-            val top = currentValueOf(LocalPullInset).toPx()
-            val origin = Offset((size.width - side) / 2f, top + (gap - side) / 2f)
-            val ink = currentValueOf(LocalPalette).ink
+            val origin = Offset((size.width - side) / 2f, currentValueOf(LocalPullInset).toPx() + (gap - side) / 2f)
             val unit = side / 100f
+            val center = Offset(side / 2f, side / 2f)
             PrismMark.paths.forEachIndexed { i, path ->
-                // Each piece flies in from its own direction and turns into place as the pull grows.
-                val p = ((progress - i * 0.08f) / 0.76f).coerceIn(0f, 1f)
-                val away = (PrismMark.centroids[i] - Offset(50f, 50f)) * ((1f - p) * 1.4f)
+                // Each piece flies in from its own direction as the pull grows; while refreshing, they circle the centre
+                // and breathe apart and back, the logo turning as one.
+                val p = if (refreshing) 1f else ((progress - i * 0.08f) / 0.76f).coerceIn(0f, 1f)
+                val breathe = if (refreshing) 0.18f * sin((spin * 2f + i * 0.25f) * Math.PI.toFloat() * 2f).coerceAtLeast(0f) else 0f
+                val away = (PrismMark.centroids[i] - Offset(50f, 50f)) * ((1f - p) * 1.4f + breathe)
                 withTransform({
                     translate(origin.x + away.x * unit, origin.y + away.y * unit)
-                    rotate(-70f * (1f - p), pivot = Offset(side / 2f, side / 2f))
+                    rotate(if (refreshing) spin * 360f else -70f * (1f - p), pivot = center)
                     scale(unit, unit, pivot = Offset.Zero)
                 }) { drawPath(path, ink, alpha = p) }
+            }
+        }
+
+        private fun DrawScope.bottom(gap: Float, ink: androidx.compose.ui.graphics.Color) {
+            val progress = (gap / (limit * 0.45f * 0.78f)).coerceIn(0f, 1f)
+            val base = size.height - currentValueOf(LocalPullBottomInset).toPx()
+            val dot = 7.dp.toPx()
+            val space = 14.dp.toPx()
+            for (i in 0 until 3) {
+                // Three dots rise in turn and grow into short bars: the end of the page.
+                val p = ((progress - i * 0.18f) / 0.64f).coerceIn(0f, 1f)
+                val height = dot + p * 6.dp.toPx()
+                val x = size.width / 2f + (i - 1) * space - dot / 2f
+                val y = base - gap / 2f - height / 2f + (1f - p) * 10.dp.toPx()
+                drawRoundRect(ink, Offset(x, y), Size(dot, height), CornerRadius(dot / 2f), alpha = 0.25f + 0.6f * p)
             }
         }
     }

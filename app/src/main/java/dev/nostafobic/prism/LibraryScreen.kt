@@ -171,6 +171,14 @@ internal class LibraryModel(app: android.app.Application) : androidx.lifecycle.A
     private var scanned: Destination? = null
     private var scan: Job? = null
 
+    /** Scans again now, even if the folder hasn't changed, and returns when it's done. */
+    suspend fun rescan(destination: Destination) {
+        scan?.cancel()
+        scanned = destination
+        val found = withContext(Dispatchers.IO) { runCatching { MediaLibrary.scan(getApplication(), destination) }.getOrDefault(emptyList()) }
+        if (found != items) items = found
+    }
+
     fun refresh(destination: Destination) {
         if (scan?.isActive == true && scanned == destination) return
         scan?.cancel()
@@ -231,34 +239,37 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
         items.orEmpty().filter { (kind == LibraryKind.All || it.kind == kind) && (query.isBlank() || it.name.contains(query, true)) }
     }
     val playable = remember(shown) { shown.filter { it.playable } }
+    // Pull down to look for new files (beta11).
+    dev.nostafobic.prism.design.PullToRefresh({ model.rescan(prefs.destination) }) {
     PrismLazyPage {
-        item(key = "title", contentType = "title") {
-            LargeTitle("Library", "Everything PRISM saved in ${prefs.destination.label}. Tap to play.")
-        }
-        item(key = "kind", contentType = "kind") {
-            GlassSegmented(LibraryKind.entries.map { it to it.label }, kind, { kindName = it.name }, Modifier.fillMaxWidth())
-        }
-        item(key = "search", contentType = "search") {
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
-                GlassField(query, { query = it }, Modifier.weight(1f), placeholder = "Search", leading = R.drawable.ic_scan)
-                if (playable.size > 1) GlassButton("Play all", { onPlay(playable, 0) }, icon = R.drawable.ic_play, kind = ButtonKind.Primary)
+            item(key = "title", contentType = "title") {
+                LargeTitle("Library", "Everything PRISM saved in ${prefs.destination.label}. Tap to play.")
             }
-        }
-        when {
-            items == null -> item(key = "loading", contentType = "loading") { GlassProgress(null) }
-            shown.isEmpty() -> item(key = "empty", contentType = "empty") {
-                EmptyState(R.drawable.ic_library, if (items.isEmpty()) "Nothing saved yet" else "No matches",
-                    if (items.isEmpty()) "Downloads and received files appear here." else "Try another filter or search.")
+            item(key = "kind", contentType = "kind") {
+                GlassSegmented(LibraryKind.entries.map { it to it.label }, kind, { kindName = it.name }, Modifier.fillMaxWidth())
             }
-            else -> items(shown, key = { it.uri.toString() }, contentType = { "file" }) { item ->
-                LibraryRow(item, onOpen = {
-                    if (item.playable) onPlay(playable, playable.indexOf(item))
-                    else runCatching { GrabFiles.open(context, item.uri, item.name) }
-                }, onShare = { runCatching { GrabFiles.open(context, item.uri, item.name, true) } })
+            item(key = "search", contentType = "search") {
+                Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+                    GlassField(query, { query = it }, Modifier.weight(1f), placeholder = "Search", leading = R.drawable.ic_scan)
+                    if (playable.size > 1) GlassButton("Play all", { onPlay(playable, 0) }, icon = R.drawable.ic_play, kind = ButtonKind.Primary)
+                }
             }
-        }
-        if (items != null) item(key = "count", contentType = "count") {
-            Note("${items.size} files. Files saved outside PRISM's folder are not listed.")
+            when {
+                items == null -> item(key = "loading", contentType = "loading") { GlassProgress(null) }
+                shown.isEmpty() -> item(key = "empty", contentType = "empty") {
+                    EmptyState(R.drawable.ic_library, if (items.isEmpty()) "Nothing saved yet" else "No matches",
+                        if (items.isEmpty()) "Downloads and received files appear here." else "Try another filter or search.")
+                }
+                else -> items(shown, key = { it.uri.toString() }, contentType = { "file" }) { item ->
+                    LibraryRow(item, onOpen = {
+                        if (item.playable) onPlay(playable, playable.indexOf(item))
+                        else runCatching { GrabFiles.open(context, item.uri, item.name) }
+                    }, onShare = { runCatching { GrabFiles.open(context, item.uri, item.name, true) } })
+                }
+            }
+            if (items != null) item(key = "count", contentType = "count") {
+                Note("${items.size} files. Files saved outside PRISM's folder are not listed.")
+            }
         }
     }
 }

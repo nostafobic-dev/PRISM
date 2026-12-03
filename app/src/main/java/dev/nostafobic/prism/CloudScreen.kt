@@ -727,6 +727,7 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
         }
     }
 
+    dev.nostafobic.prism.design.PullToRefresh({ cloud.refresh(); kotlinx.coroutines.delay(900) }) {
     PrismLazyPage {
         item(key = "top") { top() }
         val home = !safe && folder == CloudIndex.ROOT
@@ -765,6 +766,7 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
                 if (safe) "Tap Add files to move private documents, audio and videos in." else "Tap Upload to add files, or New folder to organise them.")
         } else items(items, key = { it.id }) { node -> CloudRow(cloud, node, space, { open(node) }, { menu = node }) }
         if (safe) item(key = "safe-settings") { SafeSettings(cloud) }
+    }
     }
 
     if (newFolder) NewFolderDialog(encrypted, safe, { newFolder = false }) { name, enc ->

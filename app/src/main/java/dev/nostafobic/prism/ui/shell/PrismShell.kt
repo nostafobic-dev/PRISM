@@ -99,6 +99,7 @@ fun PrismScaffold(
         turn.lastTab = selected
     }
     CompositionLocalProvider(LocalToast provides toast, LocalPagePadding provides padding, LocalPullInset provides contentTop,
+        dev.nostafobic.prism.design.LocalPullBottomInset provides bottom + TabBarClearance + PrismSpace.l,
         LocalTitleCollapse provides collapse) {
         BackdropHost(
             Modifier.fillMaxSize(),

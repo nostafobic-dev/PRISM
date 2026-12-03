@@ -243,6 +243,8 @@ private fun HubHome(snapshot: HubSnapshot, model: HubViewModel, onPage: (HubPage
     val nearby by model.nearby.collectAsStateWithLifecycle()
     val fx = rememberPrismFx()
     var qr by remember { mutableStateOf("") }
+    // Pull down to look for the phone's addresses again (Wi-Fi changed, hotspot on, VPN up).
+    dev.nostafobic.prism.design.PullToRefresh({ kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { HubService.current.value?.refresh() } } }) {
     PrismPage {
         LargeTitle("Hub", "Your phone as a private local server for nearby devices.")
         GlassPanel(Modifier.prismFx(fx)) {
@@ -287,6 +289,7 @@ private fun HubHome(snapshot: HubSnapshot, model: HubViewModel, onPage: (HubPage
             dev.nostafobic.prism.watch.WatchActivity.open(context)
         }
         if (snapshot.notice.isNotBlank()) Note(snapshot.notice)
+    }
     }
     if (qr.isNotEmpty()) QrDialog(qr) { qr = "" }
 }
