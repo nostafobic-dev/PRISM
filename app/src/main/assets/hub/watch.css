@@ -432,3 +432,17 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.35)}
 .track,.track:focus{outline:none;-webkit-tap-highlight-color:transparent}
 .track:focus-visible .rail{box-shadow:0 0 0 3px rgba(130,224,255,.35)}
 .track:active .knob{transform:scale(1.25)}
+
+/* beta11: transport in the middle of the bar, a compact play button. */
+.controls{justify-content:space-between}
+.controls .group.info{flex:1 1 0;min-width:0}
+.controls .group.transport{flex:0 0 auto;justify-content:center}
+.controls .group:last-child{flex:1 1 0;justify-content:flex-end}
+.controls .icon-button.play{width:40px;height:40px}
+.controls .icon-button.play svg{width:20px;height:20px}
+@media (max-width:520px){.controls .group.info .volume{display:none}.controls .group.transport .icon-button:not(.play){width:36px;height:36px}}
+/* beta11: the double-tap badge is a small pill on that side (YouTube-like), not a half-circle wash. */
+.seek-ripple{width:auto;top:calc(50% - 34px);bottom:auto;padding:8px 16px;border-radius:999px;background:rgba(0,0,0,.4);gap:2px;font-size:.78rem}
+.seek-ripple.left{left:12%;right:auto;border-radius:999px;background:rgba(0,0,0,.4)}
+.seek-ripple.right{right:12%;left:auto;border-radius:999px;background:rgba(0,0,0,.4)}
+.seek-ripple svg{width:22px;height:22px}

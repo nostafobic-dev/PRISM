@@ -6,6 +6,7 @@ import android.os.SystemClock
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -495,6 +496,26 @@ private fun VideoOptions(view: PlayerView, actions: PlayerActions, openOptions: 
     }
 }
 
+/** The double-tap badge: three arrows lighting up one after another, and "10 seconds" (or more for repeated taps). */
+@Composable
+private fun SkipBadge(side: Int, count: Int, alpha: () -> Float, modifier: Modifier) {
+    val run by androidx.compose.animation.core.rememberInfiniteTransition(label = "Skip").animateFloat(0f, 3f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(720, easing = androidx.compose.animation.core.LinearEasing)), label = "Arrows")
+    Column(modifier.graphicsLayer { this.alpha = alpha() }.background(Color.Black.copy(alpha = 0.38f), RoundedCornerShape(50))
+        .padding(horizontal = 16.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(horizontalArrangement = Arrangement.spacedBy((-4).dp)) {
+            repeat(3) { i ->
+                val step = if (side > 0) i else 2 - i
+                PrismIcon(R.drawable.ic_play, null, size = 14.dp, tint = Color.White, modifier = Modifier.graphicsLayer {
+                    this.alpha = 0.35f + 0.65f * (1f - kotlin.math.abs(run - step - 0.5f).coerceAtMost(1f))
+                    rotationZ = if (side < 0) 180f else 0f
+                })
+            }
+        }
+        PrismText("${count * 10} seconds", style = Prism.type.caption, color = Color.White)
+    }
+}
+
 /** A double tap's "±10 s" wash on one side; repeated taps add up. */
 @Stable
 private class SeekWash {
@@ -575,21 +596,9 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
             Cues(view.cue, fullscreen, Modifier.align(Alignment.BottomCenter))
         }
 
-        // Double-tap washes.
-        for (side in listOf(-1, 1)) Box(
-            Modifier.align(if (side < 0) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(0.36f)
-                .graphicsLayer { alpha = if (wash.side == side) wash.alpha.value else 0f }
-                .drawBehind {
-                    drawCircle(Color.White.copy(alpha = 0.13f), radius = size.height * 0.9f,
-                        center = Offset(if (side < 0) -size.height * 0.35f else size.width + size.height * 0.35f, size.height / 2))
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                PrismIcon(if (side < 0) R.drawable.ic_back10 else R.drawable.ic_fwd10, null, size = 34.dp, tint = Color.White)
-                PrismText("${wash.count * 10} s", style = Prism.type.label, color = Color.White)
-            }
-        }
+        // Double tap: a small badge on that side, three arrows running and the seconds (YouTube-like, beta11; no wash).
+        for (side in listOf(-1, 1)) if (wash.side == side) SkipBadge(side, wash.count, { wash.alpha.value },
+            Modifier.align(if (side < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = if (fullscreen) 72.dp else 36.dp))
 
         if (view.buffering) PrismSpinner(Modifier.align(Alignment.Center), size = 52.dp)
 
@@ -618,7 +627,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 44.dp else PrismSpace.xxl),
                     verticalAlignment = Alignment.CenterVertically) {
                     MediaButton(R.drawable.ic_back10, "Back 10 seconds", { skip(-1); poke++ }, size = 56.dp, iconSize = 32.dp, scrim = true, tint = Color.White)
-                    if (!view.buffering) TransportButton(view.playing, { actions.playPause(); poke++ }, size = if (fullscreen) 76.dp else 66.dp, glass = true)
+                    if (!view.buffering) TransportButton(view.playing, { actions.playPause(); poke++ }, size = if (fullscreen) 60.dp else 54.dp, glass = true)
                     else Spacer(Modifier.size(if (fullscreen) 76.dp else 66.dp))
                     MediaButton(R.drawable.ic_fwd10, "Forward 10 seconds", { skip(1); poke++ }, size = 56.dp, iconSize = 32.dp, scrim = true, tint = Color.White)
                 }

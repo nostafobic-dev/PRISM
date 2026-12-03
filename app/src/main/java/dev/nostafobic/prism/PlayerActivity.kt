@@ -282,21 +282,33 @@ class PlayerActivity : ComponentActivity() {
      * Full screen turns the phone to landscape. Once the phone is physically held the matching way, the lock is
      * released, so turning it back by hand leaves full screen the way people expect.
      */
+    /**
+     * Full screen stays landscape until it's left with the button or Back, whatever the auto-rotate setting (beta11:
+     * it used to hand rotation back to Android as soon as the phone was sideways, and with auto-rotate off Android
+     * snapped back to portrait). With auto-rotate on, turning the phone upright again also leaves full screen.
+     * Leaving keeps portrait until the phone is held upright, then lets Android rotate as usual.
+     */
     private fun lockOrientation(fullscreen: Boolean) {
-        requestedOrientation = if (fullscreen) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         orientationWatch?.disable()
+        requestedOrientation = if (fullscreen) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        var sideways = false
         orientationWatch = object : OrientationEventListener(this) {
             override fun onOrientationChanged(angle: Int) {
                 if (angle == ORIENTATION_UNKNOWN) return
                 val portrait = angle < 25 || angle > 335
                 val landscape = angle in 65..115 || angle in 245..295
-                if ((fullscreen && landscape) || (!fullscreen && portrait)) {
+                if (fullscreen) {
+                    if (landscape) sideways = true
+                    if (sideways && portrait && autoRotate()) lockOrientation(false)
+                } else if (portrait) {
                     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                     disable()
                 }
             }
         }.also { if (it.canDetectOrientation()) it.enable() }
     }
+
+    private fun autoRotate() = runCatching { Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION) == 1 }.getOrDefault(false)
 
     private fun immersive(on: Boolean) {
         val bars = WindowCompat.getInsetsController(window, window.decorView)

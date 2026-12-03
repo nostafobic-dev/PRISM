@@ -323,7 +323,11 @@ private fun PartyPanel(hub: BroadcastHub, broadcast: Broadcast, tick: Int) {
                 StatusDot(if (party.playing) PrismColors.Mint else PrismColors.Caution)
                 PrismText(item?.name.orEmpty(), Modifier.weight(1f), style = Prism.type.headline, maxLines = 2)
             }
-            if (duration > 0) GlassSlider((position.toFloat() / duration).coerceIn(0f, 1f), { hub.controlParty(seekMs = (it * duration).toLong()) }, "Party position")
+            // The thumb follows the finger; everyone jumps once, when it's let go (beta11: it used to seek on every move
+            // and snap back to the old position between the hub's updates).
+            var dragging by remember { mutableStateOf<Float?>(null) }
+            if (duration > 0) GlassSlider(dragging ?: (position.toFloat() / duration).coerceIn(0f, 1f), { dragging = it }, "Party position",
+                onRelease = { dragging?.let { hub.controlParty(seekMs = (it * duration).toLong()) }; dragging = null })
             Note(clock(position) + if (duration > 0) " / ${clock(duration)}" else "")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                 GlassButton("−10", { hub.controlParty(seekMs = (position - 10_000).coerceAtLeast(0)) }, kind = ButtonKind.Quiet)
