@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#000000">
+  <meta name="theme-color" content="#050507">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
   <title>PRISM · Broadcast</title>
@@ -13,113 +13,221 @@
   <script type="module" src="/watch.js"></script>
 </head>
 <body>
-  <div class="field" aria-hidden="true"></div>
-  <header class="bar glass">
-    <div class="brand"><img src="/brand.png" alt=""><strong>PRISM</strong></div>
-    <h1 id="title" class="title">Broadcast</h1>
+  <!-- One icon set for the whole player: 24px grid, 1.8px rounded strokes, filled transport glyphs. -->
+  <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8.6 4.3C7.5 3.6 6 4.4 6 5.7v12.6c0 1.3 1.5 2.1 2.6 1.4l10.1-6.3c1.1-.7 1.1-2.1 0-2.8z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect fill="currentColor" x="6" y="4.5" width="4.6" height="15" rx="1.5"/><rect fill="currentColor" x="13.4" y="4.5" width="4.6" height="15" rx="1.5"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="M5.9 6.2C5 5.6 4 6.2 4 7.2v9.6c0 1 1 1.6 1.9 1l7.3-4.8c.8-.5.8-1.5 0-2z"/><rect fill="currentColor" x="15.5" y="5.5" width="3.5" height="13" rx="1"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path fill="currentColor" d="M18.1 6.2c.9-.6 1.9 0 1.9 1v9.6c0 1-1 1.6-1.9 1L10.8 13c-.8-.5-.8-1.5 0-2z"/><rect fill="currentColor" x="5" y="5.5" width="3.5" height="13" rx="1"/></symbol>
+    <symbol id="i-back10" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 9.2A8 8 0 1 1 4 12.8"/><path d="M4.2 4.8v4.6h4.6"/><path d="M9.6 10.2l1-.6v5.6" stroke-width="1.6"/><ellipse cx="14.3" cy="12.4" rx="1.7" ry="2.8" stroke-width="1.6"/></g></symbol>
+    <symbol id="i-fwd10" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 9.2A8 8 0 1 0 20 12.8"/><path d="M19.8 4.8v4.6h-4.6"/><path d="M8.4 10.2l1-.6v5.6" stroke-width="1.6"/><ellipse cx="13.1" cy="12.4" rx="1.7" ry="2.8" stroke-width="1.6"/></g></symbol>
+    <symbol id="i-volume" viewBox="0 0 24 24"><path fill="currentColor" d="M4.5 9h3.1l3.7-3.1c.6-.5 1.5-.1 1.5.7v10.8c0 .8-.9 1.2-1.5.7L7.6 15H4.5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"/><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M15.6 9.2a4 4 0 0 1 0 5.6"/><path d="M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></g></symbol>
+    <symbol id="i-volume-low" viewBox="0 0 24 24"><path fill="currentColor" d="M4.5 9h3.1l3.7-3.1c.6-.5 1.5-.1 1.5.7v10.8c0 .8-.9 1.2-1.5.7L7.6 15H4.5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M15.6 9.2a4 4 0 0 1 0 5.6"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path fill="currentColor" d="M4.5 9h3.1l3.7-3.1c.6-.5 1.5-.1 1.5.7v10.8c0 .8-.9 1.2-1.5.7L7.6 15H4.5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M16 9.5l5 5m0-5l-5 5"/></symbol>
+    <symbol id="i-cc" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" d="M10.6 10.2a2.3 2.3 0 1 0 0 3.6M17 10.2a2.3 2.3 0 1 0 0 3.6"/></symbol>
+    <symbol id="i-speed" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4.3 17.5a8.5 8.5 0 1 1 15.4 0"/><path d="M12 13.5l3.8-4.3"/></g></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19 13.4a7.4 7.4 0 0 0 0-2.8l2-1.5-2-3.4-2.4 1a7.6 7.6 0 0 0-2.4-1.4L13.9 3h-3.8l-.3 2.3a7.6 7.6 0 0 0-2.4 1.4l-2.4-1-2 3.4 2 1.5a7.4 7.4 0 0 0 0 2.8l-2 1.5 2 3.4 2.4-1a7.6 7.6 0 0 0 2.4 1.4l.3 2.3h3.8l.3-2.3a7.6 7.6 0 0 0 2.4-1.4l2.4 1 2-3.4z"/></g></symbol>
+    <symbol id="i-pip" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M20.5 11V7A2.5 2.5 0 0 0 18 4.5H6A2.5 2.5 0 0 0 3.5 7v10A2.5 2.5 0 0 0 6 19.5h4"/><rect fill="currentColor" x="12.5" y="13.5" width="9" height="6.5" rx="1.5"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 9V5.5A1.5 1.5 0 0 1 5.5 4H9m6 0h3.5A1.5 1.5 0 0 1 20 5.5V9m0 6v3.5a1.5 1.5 0 0 1-1.5 1.5H15m-6 0H5.5A1.5 1.5 0 0 1 4 18.5V15"/></symbol>
+    <symbol id="i-full-exit" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M9 4v3.5A1.5 1.5 0 0 1 7.5 9H4m16 0h-3.5A1.5 1.5 0 0 1 15 7.5V4m0 16v-3.5a1.5 1.5 0 0 1 1.5-1.5H20M4 15h3.5A1.5 1.5 0 0 1 9 16.5V20"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3.5l3 3-3 3"/><path d="M4 11.5V10a3.5 3.5 0 0 1 3.5-3.5H20"/><path d="M7 20.5l-3-3 3-3"/><path d="M20 12.5V14a3.5 3.5 0 0 1-3.5 3.5H4"/></g></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 7h3.1c1.5 0 2.8.8 3.6 2l3.6 6c.8 1.2 2.1 2 3.6 2h3.1"/><path d="M18 14.5l2.5 2.5-2.5 2.5"/><path d="M3.5 17h3.1c1.5 0 2.8-.8 3.6-2m3.6-6c.8-1.2 2.1-2 3.6-2h3.1"/><path d="M18 4.5L20.5 7 18 9.5"/></g></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1z"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></g></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M9 6.5h11M9 12h11M9 17.5h11"/></g><g fill="currentColor"><circle cx="4.8" cy="6.5" r="1.3"/><circle cx="4.8" cy="12" r="1.3"/><circle cx="4.8" cy="17.5" r="1.3"/></g></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></g></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16m0 0l-3-3m3 3l3-3"/><path d="M17 20V4m0 0l-3 3m3-3l3 3"/></g></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12.5l4.2 4.2L19 7"/></symbol>
+    <symbol id="i-select" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M8.3 12.3l2.6 2.6 4.8-5"/></g></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-leave" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4.5h3A2.5 2.5 0 0 1 19.5 7v10a2.5 2.5 0 0 1-2.5 2.5h-3"/><path d="M10 8l-4 4 4 4M6 12h9.5"/></g></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M3.5 7.5A2 2 0 0 1 5.5 5.5h3.6l2 2.2h7.4a2 2 0 0 1 2 2v7.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17.5V5.8l10-2v11.7"/><circle cx="6.8" cy="17.5" r="2.3"/><circle cx="16.8" cy="15.5" r="2.3"/></g></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M8 5v14M16 5v14M3.5 9.5H8m8 0h4.5M3.5 14.5H8m8 0h4.5" stroke-linecap="round"/></g></symbol>
+    <symbol id="i-queue" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h12M4 12h12M4 17.5h7"/><path d="M15 15.5l5 3-5 3z" fill="currentColor"/></g></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M2.8 12C4.6 8 8 5.5 12 5.5S19.4 8 21.2 12c-1.8 4-5.2 6.5-9.2 6.5S4.6 16 2.8 12z"/><circle cx="12" cy="12" r="2.8"/></g></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10h.01M10.3 10h.01M13.6 10h.01M17 10h.01M8 14h8"/></g></symbol>
+    <symbol id="i-cast" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3.5 8.5V7A2.5 2.5 0 0 1 6 4.5h12A2.5 2.5 0 0 1 20.5 7v10a2.5 2.5 0 0 1-2.5 2.5h-4.5"/><path d="M3.5 12.5a7 7 0 0 1 7 7M3.5 16a3.5 3.5 0 0 1 3.5 3.5"/></g><circle fill="currentColor" cx="3.8" cy="19.4" r="1.2"/></symbol>
+    <symbol id="i-party" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="3"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M3 19c.6-3 2.6-4.6 5-4.6s4.4 1.6 5 4.6M13.5 15.2c.9-.6 1.9-.9 3-.9 2.1 0 3.7 1.4 4.3 4.2"/></g></symbol>
+  </svg>
+
+  <div class="field" aria-hidden="true"><div id="ambient" class="ambient"></div></div>
+
+  <header class="topbar glass" id="topbar">
+    <a class="brand" href="#" id="brand" aria-label="PRISM">
+      <span class="emblem"><img src="/brand.png" alt="" width="30" height="30"></span>
+      <span class="wordmark">PRISM</span>
+    </a>
+    <div class="heading">
+      <h1 id="title" class="title">Broadcast</h1>
+      <p id="subtitle" class="subtitle" hidden></p>
+    </div>
     <div class="bar-end">
-      <span id="viewer" class="chip" hidden></span>
-      <button id="leave" type="button" class="chip-button" hidden>Leave</button>
+      <span id="viewer" class="viewer-chip" hidden><span class="avatar" id="avatar"></span><span id="viewer-name"></span></span>
+      <button id="keys-open" type="button" class="icon-button ghost hide-touch" aria-label="Keyboard shortcuts (?)"><svg><use href="#i-keyboard"/></svg></button>
+      <button id="leave" type="button" class="icon-button ghost" aria-label="Leave the broadcast" hidden><svg><use href="#i-leave"/></svg></button>
     </div>
   </header>
 
   <main id="main">
+    <!-- Connecting -->
+    <section id="loading" class="center-screen">
+      <div class="emblem-hero pulse" aria-hidden="true"><img src="/brand.png" alt=""></div>
+      <p class="hint">Connecting to the host…</p>
+    </section>
+
     <!-- Join: OTP gate -->
-    <section id="gate" class="gate" hidden>
-      <form id="join-form" class="glass card join">
-        <span class="lens" aria-hidden="true"></span>
+    <section id="gate" class="center-screen" hidden>
+      <form id="join-form" class="glass card join" autocomplete="off">
+        <div class="emblem-hero" aria-hidden="true"><img src="/brand.png" alt=""></div>
+        <p class="eyebrow" id="gate-kind">Broadcast</p>
         <h2 id="gate-title">Join the broadcast</h2>
         <p id="gate-hint" class="hint">Ask the host for the viewer code. It lasts 15 seconds and works once.</p>
-        <label for="name">Your name</label>
-        <input id="name" maxlength="40" autocomplete="nickname" placeholder="Name shown to the host">
-        <div id="code-row">
-          <label for="code">Viewer code</label>
-          <input id="code" class="code" maxlength="8" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" spellcheck="false" placeholder="8 characters">
+        <label class="field-label" for="name">Your name</label>
+        <input id="name" class="input" maxlength="40" autocomplete="nickname" placeholder="Shown to the host">
+        <div id="code-row" class="code-row">
+          <label class="field-label" for="code">Viewer code</label>
+          <div class="otp" id="otp">
+            <input id="code" class="otp-input" maxlength="8" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" spellcheck="false" aria-describedby="gate-hint">
+            <div class="otp-boxes" aria-hidden="true"><span></span><span></span><span></span><span></span><i></i><span></span><span></span><span></span><span></span></div>
+          </div>
         </div>
-        <button type="submit" class="primary">Watch</button>
-        <p id="gate-message" class="message" role="status" hidden></p>
+        <button type="submit" class="button primary block" id="join-button"><span>Watch</span><svg><use href="#i-play"/></svg></button>
+        <p id="gate-message" class="message" role="alert" hidden></p>
       </form>
     </section>
 
     <!-- Ended / unavailable -->
-    <section id="ended" class="gate" hidden>
+    <section id="ended" class="center-screen" hidden>
       <div class="glass card join">
-        <span class="lens off" aria-hidden="true"></span>
-        <h2>Broadcast ended</h2>
+        <div class="emblem-hero dim" aria-hidden="true"><img src="/brand.png" alt=""></div>
+        <h2 id="ended-title">Broadcast ended</h2>
         <p id="ended-text" class="hint">The host stopped this broadcast or removed you.</p>
-        <button id="retry" type="button" class="primary">Try again</button>
+        <button id="retry" type="button" class="button secondary block">Try again</button>
       </div>
     </section>
 
-    <!-- Library + player -->
+    <!-- Room: player + library -->
     <section id="room" class="room" hidden>
       <div id="party" class="party glass" role="status" hidden>
-        <span class="lens small" aria-hidden="true"></span>
-        <span id="party-text">Watch party · in sync with the host</span>
-        <button id="party-toggle" type="button" class="chip-button">Watch on my own</button>
-        <button id="party-join" type="button" class="primary small" hidden>Tap to join playback</button>
-      </div>
-      <div id="stage" class="stage glass" hidden>
-        <div id="screen" class="screen">
-          <video id="video" playsinline preload="metadata"></video>
-          <audio id="audio" preload="metadata"></audio>
-          <div id="art" class="art" hidden><img id="art-img" alt=""><span id="art-glyph" class="glyph-audio" aria-hidden="true"></span></div>
-          <p id="media-error" class="media-error" role="alert" hidden></p>
-        </div>
-        <div class="controls" role="group" aria-label="Player controls">
-          <div class="now"><strong id="now-title">—</strong><span id="now-sub" class="hint"></span></div>
-          <div class="seek">
-            <span id="time" class="time">0:00</span>
-            <div class="track" id="track">
-              <div id="buffered" class="buffered"></div>
-              <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
-            </div>
-            <span id="duration" class="time">0:00</span>
-          </div>
-          <div class="buttons">
-            <button id="prev" type="button" class="icon" aria-label="Previous (Shift+N)">⏮&#xFE0E;</button>
-            <button id="back" type="button" class="icon" aria-label="Back 10 seconds (J)">−10</button>
-            <button id="play" type="button" class="icon play" aria-label="Play (Space)">▶&#xFE0E;</button>
-            <button id="ahead" type="button" class="icon" aria-label="Forward 10 seconds (L)">+10</button>
-            <button id="next" type="button" class="icon" aria-label="Next (N)">⏭&#xFE0E;</button>
-            <span class="spacer"></span>
-            <button id="mute" type="button" class="icon" aria-label="Mute (M)">♪</button>
-            <input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume" class="volume">
-            <select id="speed" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select>
-            <select id="sleep" aria-label="Sleep timer"><option value="">Sleep off</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="end">End of item</option></select>
-            <button id="captions" type="button" class="icon" aria-label="Subtitles (C)" aria-pressed="false" hidden>CC</button>
-            <button id="loop" type="button" class="icon" aria-label="Repeat" aria-pressed="false">↻</button>
-            <button id="shuffle" type="button" class="icon" aria-label="Shuffle" aria-pressed="false">⤮</button>
-            <button id="pip" type="button" class="icon" aria-label="Picture in picture (P)" hidden>⧉</button>
-            <button id="full" type="button" class="icon" aria-label="Full screen (F)">⛶&#xFE0E;</button>
-          </div>
-          <p id="sleep-status" class="hint" hidden></p>
-        </div>
+        <span class="party-icon"><svg><use href="#i-party"/></svg></span>
+        <div class="party-text"><strong>Watch party</strong><span id="party-text">In sync with the host</span></div>
+        <button id="party-join" type="button" class="button primary small" hidden>Tap to join playback</button>
+        <button id="party-toggle" type="button" class="button secondary small">Watch on my own</button>
       </div>
 
-      <div class="library">
+      <div id="theater" class="theater" hidden>
+        <div id="stage" class="stage" tabindex="-1">
+          <video id="video" playsinline preload="metadata"></video>
+          <audio id="audio" preload="metadata"></audio>
+          <canvas id="live" class="live-canvas" hidden></canvas>
+          <video id="live-pip" muted playsinline hidden></video>
+
+          <div id="poster" class="poster" hidden>
+            <div class="poster-bg" id="poster-bg"></div>
+            <div class="poster-art"><img id="art-img" alt=""><span id="art-glyph" class="art-glyph"><svg><use href="#i-music"/></svg></span></div>
+            <div class="poster-meta"><strong id="poster-title"></strong><span id="poster-sub" class="hint"></span></div>
+            <div class="bars" id="bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+
+          <div class="flash" id="flash" aria-hidden="true"><svg><use href="#i-play"/></svg></div>
+          <div class="seek-ripple left" id="ripple-left" aria-hidden="true"><svg><use href="#i-back10"/></svg><span>10 s</span></div>
+          <div class="seek-ripple right" id="ripple-right" aria-hidden="true"><svg><use href="#i-fwd10"/></svg><span>10 s</span></div>
+          <div class="spinner" id="spinner" hidden aria-hidden="true"></div>
+          <div class="live-top" id="live-top" hidden><span class="live-badge"><i></i>LIVE</span><span id="live-stats" class="live-stats"></span></div>
+          <button id="live-sound" type="button" class="button primary small live-sound" hidden><svg><use href="#i-volume"/></svg><span>Tap for sound</span></button>
+          <p id="media-error" class="media-error" role="alert" hidden></p>
+
+          <div class="chrome" id="chrome">
+            <div class="chrome-top"><div class="now"><strong id="now-title">—</strong><span id="now-sub"></span></div></div>
+            <div class="chrome-bottom">
+              <div class="seek" id="seekbar">
+                <div class="track" id="track" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <div class="rail"><div id="buffered" class="buffered"></div><div id="played" class="played"></div></div>
+                  <div id="knob" class="knob"></div>
+                  <div id="hover-time" class="hover-time" hidden>0:00</div>
+                </div>
+              </div>
+              <div class="controls" role="group" aria-label="Player controls">
+                <div class="group">
+                  <button id="play" type="button" class="icon-button play" aria-label="Play (Space)"><svg><use href="#i-play"/></svg></button>
+                  <button id="prev" type="button" class="icon-button media-only" aria-label="Previous (Shift+N)"><svg><use href="#i-prev"/></svg></button>
+                  <button id="back" type="button" class="icon-button media-only" aria-label="Back 10 seconds (J)"><svg><use href="#i-back10"/></svg></button>
+                  <button id="ahead" type="button" class="icon-button media-only" aria-label="Forward 10 seconds (L)"><svg><use href="#i-fwd10"/></svg></button>
+                  <button id="next" type="button" class="icon-button media-only" aria-label="Next (N)"><svg><use href="#i-next"/></svg></button>
+                  <div class="volume" id="volume-wrap">
+                    <button id="mute" type="button" class="icon-button" aria-label="Mute (M)"><svg><use href="#i-volume"/></svg></button>
+                    <div class="volume-slider"><input id="volume" type="range" min="0" max="1" step="0.02" value="1" aria-label="Volume"></div>
+                  </div>
+                  <span class="time media-only" id="time-label"><span id="time">0:00</span><span class="time-sep">/</span><span id="duration">0:00</span></span>
+                </div>
+                <div class="group">
+                  <button id="captions" type="button" class="icon-button media-only" aria-label="Subtitles (C)" aria-pressed="false" hidden><svg><use href="#i-cc"/></svg></button>
+                  <button id="speed" type="button" class="icon-button media-only label" aria-label="Playback speed" aria-haspopup="menu"><span id="speed-label">1×</span></button>
+                  <button id="settings" type="button" class="icon-button media-only" aria-label="Player settings" aria-haspopup="menu"><svg><use href="#i-gear"/></svg></button>
+                  <button id="pip" type="button" class="icon-button" aria-label="Picture in picture (P)" hidden><svg><use href="#i-pip"/></svg></button>
+                  <button id="full" type="button" class="icon-button" aria-label="Full screen (F)"><svg><use href="#i-full"/></svg></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside id="upnext" class="upnext glass" aria-label="Up next" hidden>
+          <div class="upnext-head"><strong>Up next</strong><span id="upnext-count" class="hint"></span>
+            <span class="spacer"></span>
+            <button id="loop" type="button" class="icon-button small" aria-label="Repeat" aria-pressed="false"><svg><use href="#i-repeat"/></svg></button>
+            <button id="shuffle" type="button" class="icon-button small" aria-label="Shuffle" aria-pressed="false"><svg><use href="#i-shuffle"/></svg></button>
+          </div>
+          <ol id="upnext-list" class="upnext-list"></ol>
+        </aside>
+      </div>
+
+      <div id="library" class="library">
         <div class="toolbar glass">
           <nav id="crumbs" class="crumbs" aria-label="Folders"></nav>
           <div class="tools">
-            <input id="search" type="search" placeholder="Search files" aria-label="Search files">
-            <select id="sort" aria-label="Sort"><option value="name">Name</option><option value="date">Date</option><option value="size">Size</option><option value="type">Type</option></select>
+            <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Search" aria-label="Search files"></label>
+            <button id="sort" type="button" class="icon-button" aria-label="Sort" aria-haspopup="menu"><svg><use href="#i-sort"/></svg></button>
             <div class="segmented" role="group" aria-label="View">
-              <button id="as-grid" type="button" aria-pressed="true">Grid</button>
-              <button id="as-list" type="button" aria-pressed="false">List</button>
+              <button id="as-grid" type="button" aria-pressed="true" aria-label="Grid"><svg><use href="#i-grid"/></svg></button>
+              <button id="as-list" type="button" aria-pressed="false" aria-label="List"><svg><use href="#i-list"/></svg></button>
             </div>
-            <button id="select" type="button" class="chip-button" aria-pressed="false">Select</button>
-            <button id="play-all" type="button" class="primary small">Play all</button>
+            <button id="select" type="button" class="icon-button" aria-label="Select files" aria-pressed="false"><svg><use href="#i-select"/></svg></button>
+            <button id="play-all" type="button" class="button primary small"><svg><use href="#i-play"/></svg><span>Play all</span></button>
           </div>
         </div>
-        <p id="selection-bar" class="selection glass" hidden><span id="selection-count">0 selected</span><button id="play-selected" type="button" class="primary small">Play selected</button></p>
+        <div id="selection-bar" class="selection glass" hidden>
+          <span id="selection-count">0 selected</span>
+          <span class="spacer"></span>
+          <button id="select-clear" type="button" class="button ghost small">Cancel</button>
+          <button id="play-selected" type="button" class="button primary small"><svg><use href="#i-play"/></svg><span>Play selected</span></button>
+        </div>
         <div id="files" class="files grid" aria-live="polite"></div>
-        <p id="empty" class="empty" hidden>No files here.</p>
+        <div id="empty" class="empty" hidden><svg><use href="#i-folder"/></svg><p>No files here.</p></div>
       </div>
     </section>
-
-    <section id="loading" class="gate"><p class="hint">Connecting to the host…</p></section>
   </main>
-  <div id="toast" role="status" aria-live="polite" hidden></div>
-  <noscript><p class="empty">Enable JavaScript to watch this broadcast.</p></noscript>
+
+  <div id="menu" class="menu glass" role="menu" hidden></div>
+  <div id="toast" class="toast glass" role="status" aria-live="polite" hidden></div>
+
+  <dialog id="keys" class="keys glass">
+    <div class="keys-head"><strong>Keyboard shortcuts</strong><button type="button" class="icon-button small ghost" id="keys-close" aria-label="Close"><svg><use href="#i-close"/></svg></button></div>
+    <dl>
+      <dt><kbd>Space</kbd> <kbd>K</kbd></dt><dd>Play or pause</dd>
+      <dt><kbd>J</kbd> <kbd>L</kbd></dt><dd>Back or forward 10 s</dd>
+      <dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Back or forward 5 s</dd>
+      <dt><kbd>↑</kbd> <kbd>↓</kbd></dt><dd>Volume</dd>
+      <dt><kbd>N</kbd> <kbd>Shift</kbd>+<kbd>N</kbd></dt><dd>Next or previous</dd>
+      <dt><kbd>&lt;</kbd> <kbd>&gt;</kbd></dt><dd>Slower or faster</dd>
+      <dt><kbd>F</kbd></dt><dd>Full screen</dd>
+      <dt><kbd>M</kbd></dt><dd>Mute</dd>
+      <dt><kbd>C</kbd></dt><dd>Subtitles</dd>
+      <dt><kbd>P</kbd></dt><dd>Picture in picture</dd>
+      <dt><kbd>0</kbd>–<kbd>9</kbd></dt><dd>Jump to 0–90 %</dd>
+    </dl>
+  </dialog>
+  <noscript><p class="empty">Turn on JavaScript to watch this broadcast.</p></noscript>
 </body>
 </html>

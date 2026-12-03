@@ -341,6 +341,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             "digest.js" to "text/javascript; charset=utf-8",
             "ui.js" to "text/javascript; charset=utf-8",
             "watch.js" to "text/javascript; charset=utf-8",
+            "live.js" to "text/javascript; charset=utf-8",
             "geist.woff2" to "font/woff2",
             "wordmark.woff" to "font/woff",
             "brand.png" to "image/png",

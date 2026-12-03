@@ -1,14 +1,21 @@
-// PRISM broadcast player: OTP gate, file manager and a full media player (audit F-11).
+// PRISM broadcast player: code gate, file library, a full media player (audit F-11) and the live screen (N-28).
+import {LiveScreen, liveSupported} from "/live.js";
+
 const by = id => document.getElementById(id);
 const id = decodeURIComponent(location.pathname.split("/")[2] || "");
 const base = "/api/b/" + encodeURIComponent(id);
 const store = (() => { try { return window.sessionStorage; } catch { return null; } })();
+const local = (() => { try { return window.localStorage; } catch { return null; } })();
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const touch = matchMedia("(hover: none)").matches;
 
-let state = null, items = [], folder = "", view = "grid", sortBy = "name", query = "";
+let state = null, items = [], folder = "", view = local?.getItem("prism-view") || "grid", sortBy = "name", query = "";
 let selecting = false; const selected = new Set();
 let queue = [], index = -1, shuffle = false, loop = false;
-let media = by("video"), wakeLock = null, sleepTimer = null, fadeTimer = null, sleepAtEnd = false, pollTimer = null;
+let media = by("video"), wakeLock = null, sleepTimer = null, fadeTimer = null, sleepAtEnd = false, sleepUntil = 0, pollTimer = null;
 let party = null, partyAt = 0, following = true;
+let live = null, liveMode = false;
+let volume = Number(local?.getItem("prism-volume") ?? 1), muted = false, speed = 1;
 
 // ---------- network ----------
 async function api(path, options = {}) {
@@ -22,18 +29,31 @@ async function api(path, options = {}) {
   return data;
 }
 
+// ---------- small helpers ----------
+const fmtSize = n => { if (!(n >= 0)) return ""; const u = ["B", "KB", "MB", "GB"]; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return (n >= 10 || i === 0 ? Math.round(n) : n.toFixed(1)) + " " + u[i]; };
+const fmtTime = s => { if (!isFinite(s) || s < 0) s = 0; s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, "0"); return h ? h + ":" + String(m).padStart(2, "0") + ":" + x : m + ":" + x; };
+const ext = name => (name.split(".").pop() || "").toLowerCase();
+const icon = (name, cls = "") => { const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); if (cls) s.setAttribute("class", cls); const u = document.createElementNS("http://www.w3.org/2000/svg", "use"); u.setAttribute("href", "#i-" + name); s.append(u); return s; };
+const setIcon = (button, name) => button.querySelector("use")?.setAttribute("href", "#i-" + name);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const thumbUrl = item => base + "/thumb/" + encodeURIComponent(item.id);
+const overlayRoot = () => document.fullscreenElement || document.webkitFullscreenElement || document.body;
+
 // ---------- screens ----------
-function show(name) {
-  for (const screen of ["loading", "gate", "ended", "room"]) by(screen).hidden = screen !== name;
+function show(name) { for (const screen of ["loading", "gate", "ended", "room"]) by(screen).hidden = screen !== name; }
+function toast(text, iconName) {
+  const t = by("toast");
+  overlayRoot().append(t);
+  t.replaceChildren(); if (iconName) t.append(icon(iconName)); t.append(document.createTextNode(text));
+  t.classList.remove("out"); t.hidden = false;
+  clearTimeout(toast.timer); clearTimeout(toast.hide);
+  toast.timer = setTimeout(() => { t.classList.add("out"); toast.hide = setTimeout(() => { t.hidden = true; }, 300); }, 3200);
 }
-function toast(text) {
-  const t = by("toast"); t.textContent = text; t.hidden = false;
-  clearTimeout(toast.timer); toast.timer = setTimeout(() => { t.hidden = true; }, 3500);
-}
-function ended(text) {
-  stopPolling(); pause(); show("ended");
+function ended(text, title) {
+  stopPolling(); pause(); stopLive(); show("ended");
+  by("ended-title").textContent = title || (liveMode ? "Screen sharing ended" : "Broadcast ended");
   by("ended-text").textContent = text || "The host stopped this broadcast or removed you.";
-  by("leave").hidden = true; by("viewer").hidden = true;
+  by("leave").hidden = true; by("viewer").hidden = true; by("subtitle").hidden = true;
 }
 
 async function boot() {
@@ -45,55 +65,81 @@ async function boot() {
   try { enter(await api("/state")); } catch (e) {
     if (e.status === 410) return ended();
     by("gate-title").textContent = info.title;
+    by("gate-kind").textContent = info.screen ? "Live screen" : (info.files === 1 ? "1 file" : info.files + " files");
     by("code-row").hidden = !info.otp;
     by("gate-hint").textContent = info.otp
       ? "Ask the host for the viewer code. It lasts 15 seconds and works once."
-      : "This broadcast is open to everyone on this network.";
-    by("name").value = store?.getItem("prism-name") || "";
+      : info.screen ? "The host is sharing their screen with everyone on this network." : "This broadcast is open to everyone on this network.";
+    by("join-button").querySelector("span").textContent = info.screen ? "Watch live" : "Watch";
+    by("name").value = local?.getItem("prism-name") || store?.getItem("prism-name") || "";
     show("gate");
-    (info.otp ? by("code") : by("name")).focus();
+    (info.otp ? by("code") : by("name")).focus({preventScroll: true});
   }
 }
 
-by("code").addEventListener("input", e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); });
+// One-time code: one hidden input drawn as eight boxes.
+const code = by("code"), otp = by("otp"), boxes = [...otp.querySelectorAll(".otp-boxes span")];
+function paintCode() {
+  const value = code.value;
+  boxes.forEach((box, i) => {
+    box.textContent = value[i] || "";
+    box.classList.toggle("filled", !!value[i]);
+    box.classList.toggle("current", i === Math.min(value.length, 7) && document.activeElement === code);
+  });
+}
+code.addEventListener("input", () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); paintCode(); if (code.value.length === 8 && by("name").value.trim()) by("join-form").requestSubmit(); });
+code.addEventListener("focus", () => { otp.classList.add("focused"); paintCode(); });
+code.addEventListener("blur", () => { otp.classList.remove("focused"); paintCode(); });
+code.addEventListener("keyup", paintCode); code.addEventListener("select", paintCode);
+
 by("join-form").addEventListener("submit", async event => {
   event.preventDefault();
   const message = by("gate-message"); message.hidden = true;
   const name = by("name").value.trim();
-  const code = by("code").value.trim();
-  if (!by("code-row").hidden && code.length !== 8) { message.textContent = "Enter all 8 characters of the code."; message.hidden = false; return; }
-  const button = event.submitter; if (button) button.disabled = true;
+  const value = code.value.trim();
+  if (!by("code-row").hidden && value.length !== 8) { message.textContent = "Enter all 8 characters of the code."; message.hidden = false; shakeCode(); return; }
+  const button = by("join-button"); button.disabled = true;
   try {
-    store?.setItem("prism-name", name);
-    enter(await api("/join", {method: "POST", body: JSON.stringify({code, name})}));
+    local?.setItem("prism-name", name);
+    enter(await api("/join", {method: "POST", body: JSON.stringify({code: value, name})}));
   } catch (e) {
     message.textContent = e.status === 403 ? "That code is wrong, used or expired. Ask the host for a fresh one." : e.message;
-    message.hidden = false; by("code").value = ""; by("code").focus();
-  } finally { if (button) button.disabled = false; }
+    message.hidden = false; code.value = ""; paintCode(); shakeCode(); code.focus();
+  } finally { button.disabled = false; }
 });
+function shakeCode() { otp.classList.remove("shake"); void otp.offsetWidth; otp.classList.add("shake"); navigator.vibrate?.(40); }
 by("retry").addEventListener("click", boot);
 by("leave").addEventListener("click", async () => {
   try { await api("/leave", {method: "POST", body: "{}"}); } catch {}
-  ended("You left the broadcast.");
+  ended("You left the broadcast.", "You left");
 });
+by("brand").addEventListener("click", e => { e.preventDefault(); if (!by("room").hidden && !liveMode) { folder = ""; query = ""; by("search").value = ""; render(); by("library").scrollIntoView({behavior: reduced ? "auto" : "smooth"}); } });
 
 function enter(data) {
   state = data; items = data.items || [];
   by("title").textContent = data.title;
-  by("viewer").textContent = data.viewer; by("viewer").hidden = false; by("leave").hidden = false;
-  show("room"); render(); applyParty(data.party || null); startPolling();
+  by("viewer-name").textContent = data.viewer; by("avatar").textContent = (data.viewer || "V").trim().charAt(0).toUpperCase();
+  by("viewer").hidden = false; by("leave").hidden = false;
+  show("room");
+  if (data.screen) startLive(data);
+  else {
+    by("subtitle").textContent = items.length + (items.length === 1 ? " file" : " files"); by("subtitle").hidden = false;
+    render(); applyParty(data.party || null);
+  }
+  startPolling();
 }
 
 function startPolling() {
   stopPolling();
   const tick = async () => {
     try {
-      const playing = queue[index]?.id || "";
+      const playing = liveMode ? "" : queue[index]?.id || "";
       const data = await api("/state" + (playing ? "?watching=" + encodeURIComponent(playing) : ""));
+      if (liveMode && !data.screen?.live) return ended("The host stopped sharing their screen.");
       const changed = JSON.stringify(data.items) !== JSON.stringify(items);
       state = data; items = data.items || [];
-      if (changed) render();
-      applyParty(data.party || null);
+      if (changed && !liveMode) render();
+      if (!liveMode) applyParty(data.party || null);
     } catch (e) {
       if (e.status === 401 || e.status === 410) return ended(e.status === 401 ? "The host removed you or your session expired." : undefined);
     }
@@ -107,15 +153,15 @@ function stopPolling() { clearTimeout(pollTimer); }
 function applyParty(next) {
   const banner = by("party");
   if (!next) {
-    if (party) { media.playbackRate = Number(by("speed").value); toast("The watch party ended."); }
+    if (party) { media.playbackRate = speed; toast("The watch party ended.", "party"); }
     party = null; following = true; banner.hidden = true; return;
   }
   const started = !party;
   party = next; partyAt = Date.now();
   banner.hidden = false;
-  by("party-text").textContent = following ? "Watch party · in sync with the host" : "Watch party · you're watching on your own";
+  by("party-text").textContent = following ? "In sync with the host" : "You're watching on your own";
   by("party-toggle").textContent = following ? "Watch on my own" : "Follow the host";
-  if (started) toast("The host started a watch party.");
+  if (started) toast("The host started a watch party.", "party");
   if (following) syncParty();
 }
 function partyPosition() { return (party.positionMs + (party.playing ? Date.now() - partyAt : 0)) / 1000; }
@@ -134,16 +180,12 @@ function syncParty() {
 }
 by("party-toggle").addEventListener("click", () => {
   following = !following;
-  if (!following) media.playbackRate = Number(by("speed").value);
+  if (!following) media.playbackRate = speed;
   applyParty(party);
 });
 by("party-join").addEventListener("click", () => { by("party-join").hidden = true; syncParty(); });
 
-// ---------- file manager ----------
-const fmtSize = n => { if (!(n >= 0)) return ""; const u = ["B", "KB", "MB", "GB"]; let i = 0; while (n >= 1024 && i < 3) { n /= 1024; i++; } return (n >= 10 || i === 0 ? Math.round(n) : n.toFixed(1)) + " " + u[i]; };
-const fmtTime = s => { if (!isFinite(s) || s < 0) s = 0; s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, "0"); return h ? h + ":" + String(m).padStart(2, "0") + ":" + x : m + ":" + x; };
-const ext = name => (name.split(".").pop() || "").toLowerCase();
-
+// ---------- library ----------
 function visible() {
   let list;
   if (query) list = items.filter(i => (i.folder + "/" + i.name).toLowerCase().includes(query));
@@ -153,6 +195,7 @@ function visible() {
     date: (a, b) => (b.modified || 0) - (a.modified || 0),
     size: (a, b) => (b.size || 0) - (a.size || 0),
     type: (a, b) => ext(a.name).localeCompare(ext(b.name)) || a.name.localeCompare(b.name, undefined, {numeric: true}),
+    length: (a, b) => (b.durationMs || 0) - (a.durationMs || 0),
   }[sortBy];
   return list.slice().sort(cmp);
 }
@@ -169,57 +212,69 @@ function render() {
   const crumbs = by("crumbs"); crumbs.replaceChildren();
   const parts = folder ? folder.split("/") : [];
   const add = (label, path, current) => {
-    const b = document.createElement("button"); b.type = "button"; b.textContent = label;
+    const b = el("button", "", label); b.type = "button";
     if (current) b.setAttribute("aria-current", "page");
     b.addEventListener("click", () => { folder = path; query = ""; by("search").value = ""; render(); });
     crumbs.append(b);
   };
-  add("All files", "", parts.length === 0);
-  parts.forEach((p, i) => { const sep = document.createElement("span"); sep.textContent = "›"; crumbs.append(sep); add(p, parts.slice(0, i + 1).join("/"), i === parts.length - 1); });
+  add(query ? "Search results" : "All files", "", parts.length === 0);
+  if (!query) parts.forEach((p, i) => { crumbs.append(el("span", "sep", "›")); add(p, parts.slice(0, i + 1).join("/"), i === parts.length - 1); });
 
   const target = by("files"); target.className = "files " + view; target.replaceChildren();
+  let n = 0;
   for (const name of subfolders()) {
     const path = folder ? folder + "/" + name : name;
-    const tile = document.createElement("button"); tile.type = "button"; tile.className = "tile folder";
-    tile.innerHTML = '<div class="thumb"><span class="kind" aria-hidden="true">▤</span></div><div><div class="name"></div><div class="meta"></div></div>';
-    tile.querySelector(".name").textContent = name;
-    const n = countIn(path); tile.querySelector(".meta").textContent = n + (n === 1 ? " file" : " files");
+    const tile = el("button", "tile folder"); tile.type = "button"; tile.style.setProperty("--i", String(Math.min(n++, 24)));
+    const thumb = el("div", "thumb"); const k = el("span", "kind"); k.append(icon("folder")); thumb.append(k);
+    const text = el("div"); text.append(el("div", "name", name));
+    const count = countIn(path); text.append(el("div", "meta", count + (count === 1 ? " file" : " files")));
+    tile.append(thumb, text);
     tile.addEventListener("click", () => { folder = path; render(); });
     target.append(tile);
   }
   const list = visible();
-  for (const item of list) target.append(fileTile(item, list));
+  for (const item of list) target.append(fileTile(item, list, n++));
   by("empty").hidden = target.childElementCount > 0;
   by("play-all").disabled = list.length === 0;
   by("selection-bar").hidden = !selecting;
   by("selection-count").textContent = selected.size + " selected";
+  by("as-grid").setAttribute("aria-pressed", view === "grid"); by("as-list").setAttribute("aria-pressed", view === "list");
 }
 
-function fileTile(item, list) {
-  const tile = document.createElement("div"); tile.className = "tile"; tile.tabIndex = 0; tile.setAttribute("role", "button");
+function resumeFraction(item) {
+  const at = Number(store?.getItem(key(item)) || 0);
+  return item.durationMs > 0 && at > 10 ? Math.min(1, at / (item.durationMs / 1000)) : 0;
+}
+
+function fileTile(item, list, n) {
+  const tile = el("div", "tile"); tile.tabIndex = 0; tile.setAttribute("role", "button");
+  tile.setAttribute("aria-label", (item.audio ? "Play song " : "Play video ") + item.name);
+  tile.style.setProperty("--i", String(Math.min(n, 24)));
   if (queue[index]?.id === item.id) tile.classList.add("playing");
-  const thumb = document.createElement("div"); thumb.className = "thumb";
-  const glyph = document.createElement("span"); glyph.className = "kind"; glyph.textContent = item.audio ? "♪" : "▶︎"; glyph.setAttribute("aria-hidden", "true");
+  if (selected.has(item.id)) tile.classList.add("selected");
+  const thumb = el("div", "thumb");
+  const glyph = el("span", "kind"); glyph.append(icon(item.audio ? "music" : "film"));
   const img = new Image(); img.alt = ""; img.loading = "lazy"; img.decoding = "async";
-  img.addEventListener("load", () => glyph.remove()); img.addEventListener("error", () => img.remove());
-  img.src = base + "/thumb/" + encodeURIComponent(item.id);
-  thumb.append(glyph, img);
-  if (item.durationMs > 0) { const b = document.createElement("span"); b.className = "badge"; b.textContent = fmtTime(item.durationMs / 1000); thumb.append(b); }
-  const text = document.createElement("div");
-  const name = document.createElement("div"); name.className = "name"; name.textContent = item.name;
-  const meta = document.createElement("div"); meta.className = "meta";
-  meta.textContent = [query && item.folder ? item.folder : "", fmtSize(item.size), ext(item.name).toUpperCase(), item.subtitles ? "CC" : ""].filter(Boolean).join(" · ");
-  text.append(name, meta);
-  tile.append(thumb, text);
-  if (selecting) {
-    const check = document.createElement("input"); check.type = "checkbox"; check.className = "check";
-    check.checked = selected.has(item.id); check.setAttribute("aria-label", "Select " + item.name);
-    check.addEventListener("click", e => e.stopPropagation());
-    check.addEventListener("change", () => { check.checked ? selected.add(item.id) : selected.delete(item.id); by("selection-count").textContent = selected.size + " selected"; });
-    tile.append(check);
-  }
+  img.addEventListener("load", () => { img.classList.add("ready"); glyph.remove(); }); img.addEventListener("error", () => img.remove());
+  img.src = thumbUrl(item);
+  const hover = el("div", "play-hover"); const ring = el("span"); ring.append(icon("play")); hover.append(ring);
+  thumb.append(glyph, img, hover);
+  if (item.durationMs > 0) thumb.append(el("span", "badge", fmtTime(item.durationMs / 1000)));
+  if (item.subtitles) thumb.append(el("span", "badge cc", "CC"));
+  const done = resumeFraction(item);
+  if (done > 0) { const bar = el("div", "resume"); const fill = el("i"); fill.style.width = (done * 100) + "%"; bar.append(fill); thumb.append(bar); }
+  const text = el("div");
+  text.append(el("div", "name", item.name));
+  text.append(el("div", "meta", [query && item.folder ? item.folder : "", fmtSize(item.size), ext(item.name).toUpperCase()].filter(Boolean).join(" · ")));
+  tile.append(thumb, text, el("span", "dur", item.durationMs > 0 ? fmtTime(item.durationMs / 1000) : ""));
+  if (selecting) { const check = el("span", "check"); check.append(icon("check")); tile.append(check); tile.setAttribute("aria-pressed", selected.has(item.id)); }
   const open = () => {
-    if (selecting) { const c = tile.querySelector(".check"); c.checked = !c.checked; c.dispatchEvent(new Event("change")); return; }
+    if (selecting) {
+      selected.has(item.id) ? selected.delete(item.id) : selected.add(item.id);
+      tile.classList.toggle("selected", selected.has(item.id)); tile.setAttribute("aria-pressed", selected.has(item.id));
+      by("selection-count").textContent = selected.size + " selected";
+      return;
+    }
     playList(list, list.indexOf(item));
   };
   tile.addEventListener("click", open);
@@ -228,20 +283,59 @@ function fileTile(item, list) {
 }
 
 by("search").addEventListener("input", e => { query = e.target.value.trim().toLowerCase(); render(); });
-by("sort").addEventListener("change", e => { sortBy = e.target.value; render(); });
-for (const [button, mode] of [["as-grid", "grid"], ["as-list", "list"]]) by(button).addEventListener("click", () => {
-  view = mode; by("as-grid").setAttribute("aria-pressed", mode === "grid"); by("as-list").setAttribute("aria-pressed", mode === "list"); render();
-});
-by("select").addEventListener("click", () => { selecting = !selecting; selected.clear(); by("select").setAttribute("aria-pressed", selecting); render(); });
+by("sort").addEventListener("click", e => openMenu(e.currentTarget, [
+  {title: "Sort by"},
+  ...[["name", "Name"], ["date", "Date added"], ["size", "Size"], ["length", "Length"], ["type", "Type"]].map(([k, label]) =>
+    ({label, checked: sortBy === k, action: () => { sortBy = k; render(); }})),
+], {below: true}));
+for (const [button, mode] of [["as-grid", "grid"], ["as-list", "list"]]) by(button).addEventListener("click", () => { view = mode; local?.setItem("prism-view", mode); render(); });
+function setSelecting(on) { selecting = on; selected.clear(); by("select").setAttribute("aria-pressed", on); render(); }
+by("select").addEventListener("click", () => setSelecting(!selecting));
+by("select-clear").addEventListener("click", () => setSelecting(false));
 by("play-all").addEventListener("click", () => playList(visible(), 0));
 by("play-selected").addEventListener("click", () => {
   const list = items.filter(i => selected.has(i.id));
   if (!list.length) return toast("Choose files first.");
-  selecting = false; selected.clear(); by("select").setAttribute("aria-pressed", "false"); playList(list, 0);
+  setSelecting(false); playList(list, 0);
 });
 
+// ---------- menus ----------
+let menuFor = null;
+function openMenu(anchor, entries, options = {}) {
+  const menu = by("menu");
+  if (menuFor === anchor && !menu.hidden) return closeMenu();
+  overlayRoot().append(menu);
+  menu.replaceChildren();
+  for (const entry of entries) {
+    if (entry.title) { menu.append(el("div", "menu-title", entry.title)); continue; }
+    if (entry.divider) { menu.append(el("hr")); continue; }
+    const b = el("button"); b.type = "button";
+    b.setAttribute("role", entry.checked != null ? "menuitemradio" : "menuitem");
+    if (entry.checked != null) b.setAttribute("aria-checked", String(entry.checked));
+    if (entry.icon) b.append(icon(entry.icon));
+    b.append(el("span", "lbl", entry.label));
+    if (entry.value) b.append(el("span", "val", entry.value));
+    if (entry.checked != null) b.append(icon("check", "tick"));
+    b.addEventListener("click", ev => { ev.stopPropagation(); closeMenu(); entry.action?.(); });
+    menu.append(b);
+  }
+  menu.hidden = false; menuFor = anchor;
+  const r = anchor.getBoundingClientRect(), m = menu.getBoundingClientRect();
+  const left = Math.max(8, Math.min(innerWidth - m.width - 8, r.right - m.width));
+  const above = !options.below && r.top - m.height - 8 > 8;
+  const top = above ? r.top - m.height - 8 : Math.min(innerHeight - m.height - 8, r.bottom + 8);
+  menu.style.left = left + "px"; menu.style.top = top + "px";
+  menu.style.setProperty("--origin", (above ? "bottom " : "top ") + (left + m.width - r.right < 20 ? "right" : "center"));
+  menu.querySelector("button")?.focus({preventScroll: true});
+  keepChrome(true);
+}
+function closeMenu() { by("menu").hidden = true; menuFor = null; keepChrome(false); }
+document.addEventListener("pointerdown", e => { if (!by("menu").hidden && !e.target.closest("#menu") && !e.target.closest("[aria-haspopup]")) closeMenu(); }, true);
+
 // ---------- player ----------
+const stage = by("stage");
 function playList(list, start) {
+  if (!list.length) return;
   queue = list.slice();
   if (shuffle) { const first = queue.splice(start, 1)[0]; queue.sort(() => Math.random() - .5); queue.unshift(first); start = 0; }
   load(start);
@@ -257,17 +351,18 @@ function load(i) {
   if (media !== next) { media.pause(); media.removeAttribute("src"); media.load(); }
   media = next;
   for (const t of [...media.querySelectorAll("track")]) t.remove();
-  by("stage").hidden = false;
-  by("screen").classList.toggle("audio", audio);
-  by("art").hidden = !audio;
-  by("art-img").hidden = true;
-  by("art-img").onload = () => { by("art-img").hidden = false; by("art-glyph").hidden = true; };
-  by("art-img").onerror = () => { by("art-img").hidden = true; by("art-glyph").hidden = false; };
-  if (audio) by("art-img").src = base + "/thumb/" + encodeURIComponent(item.id);
+  by("theater").hidden = false;
+  stage.classList.toggle("audio", audio);
+  stage.classList.add("paused");
+  by("poster").hidden = !audio;
   by("media-error").hidden = true;
   by("now-title").textContent = item.name;
   by("now-sub").textContent = (i + 1) + " of " + queue.length + (item.folder ? " · " + item.folder : "");
-  by("captions").hidden = !item.subtitles;
+  by("poster-title").textContent = item.name;
+  by("poster-sub").textContent = [item.folder, ext(item.name).toUpperCase()].filter(Boolean).join(" · ");
+  by("subtitle").textContent = "Now playing · " + item.name;
+  artwork(item, audio);
+  by("captions").hidden = !item.subtitles || audio;
   by("pip").hidden = audio || !(document.pictureInPictureEnabled || by("video").webkitSupportsPresentationMode?.("picture-in-picture"));
   if (item.subtitles && !audio) {
     const track = document.createElement("track");
@@ -276,36 +371,105 @@ function load(i) {
     by("captions").setAttribute("aria-pressed", "true");
   }
   media.src = base + "/file/" + encodeURIComponent(item.id);
-  media.playbackRate = Number(by("speed").value);
-  media.volume = Number(by("volume").value);
+  media.playbackRate = speed; applyVolume();
   media.loop = loop && queue.length === 1;
   const resume = Number(store?.getItem(key(item)) || 0);
-  media.addEventListener("loadedmetadata", () => { if (resume > 10 && resume < media.duration - 10) media.currentTime = resume; }, {once: true});
+  media.addEventListener("loadedmetadata", () => {
+    if (resume > 10 && resume < media.duration - 10) { media.currentTime = resume; toast("Resumed at " + fmtTime(resume), "play"); }
+  }, {once: true});
   media.play().catch(() => {});
   sessionMetadata(item);
-  render();
-  by("stage").scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start"});
+  renderQueue(); render();
+  wake();
+  if (by("theater").getBoundingClientRect().top < 0 || by("theater").getBoundingClientRect().top > innerHeight * .5)
+    by("theater").scrollIntoView({behavior: reduced ? "auto" : "smooth", block: "start"});
+}
+
+/** Cover art: the poster for songs, and the page's ambient light tinted by it. */
+function artwork(item, audio) {
+  const img = by("art-img");
+  img.hidden = true; by("art-glyph").hidden = false; by("poster-bg").style.backgroundImage = "";
+  img.onload = () => {
+    img.hidden = false; by("art-glyph").hidden = true;
+    if (audio) by("poster-bg").style.backgroundImage = "url(\"" + img.src + "\")";
+    tint(img);
+  };
+  img.onerror = () => { img.hidden = true; by("art-glyph").hidden = false; by("ambient").classList.remove("on"); };
+  img.src = thumbUrl(item);
+}
+function tint(img) {
+  try {
+    const c = document.createElement("canvas"); c.width = c.height = 8;
+    const g = c.getContext("2d", {willReadFrequently: true}); g.drawImage(img, 0, 0, 8, 8);
+    const d = g.getImageData(0, 0, 8, 8).data; let r = 0, gg = 0, b = 0;
+    for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+    const n = d.length / 4; r = Math.round(r / n); gg = Math.round(gg / n); b = Math.round(b / n);
+    const amb = by("ambient");
+    amb.style.background = `radial-gradient(50% 45% at 30% 20%, rgba(${r},${gg},${b},.55), transparent 70%), radial-gradient(45% 40% at 80% 70%, rgba(${b},${r},${gg},.25), transparent 70%)`;
+    amb.classList.add("on");
+  } catch {}
+}
+
+function renderQueue() {
+  const panel = by("upnext"), list = by("upnext-list");
+  const show = queue.length > 1 && !liveMode;
+  panel.hidden = !show; by("theater").classList.toggle("with-queue", show);
+  if (!show) return;
+  by("upnext-count").textContent = (index + 1) + " / " + queue.length;
+  list.replaceChildren();
+  queue.forEach((item, i) => {
+    const li = el("li"); if (i === index) li.classList.add("current");
+    li.append(el("span", "n", i === index ? "▶" : String(i + 1)));
+    const mini = el("span", "mini"); mini.append(icon(item.audio ? "music" : "film"));
+    const img = new Image(); img.alt = ""; img.loading = "lazy"; img.onload = () => { mini.replaceChildren(img); }; img.src = thumbUrl(item);
+    li.append(mini, el("span", "t", item.name), el("span", "d", item.durationMs > 0 ? fmtTime(item.durationMs / 1000) : ""));
+    li.addEventListener("click", () => load(i));
+    list.append(li);
+  });
+  list.children[index]?.scrollIntoView({block: "nearest"});
 }
 
 const key = item => "prism-pos:" + id + ":" + item.id;
 function savePosition() {
   const item = queue[index];
-  if (!item || !isFinite(media.currentTime)) return;
+  if (!item || !isFinite(media.currentTime) || liveMode) return;
   const near = media.duration && media.currentTime > media.duration - 10;
   store?.setItem(key(item), near ? "0" : String(Math.floor(media.currentTime)));
 }
 
-function playPause() { if (!queue.length) return playList(visible(), 0); media.paused ? media.play().catch(() => {}) : media.pause(); }
+function playPause() {
+  if (liveMode) return;
+  if (!queue.length) return playList(visible(), 0);
+  media.paused ? media.play().catch(() => {}) : media.pause();
+  flash(media.paused ? "pause" : "play");
+}
 function pause() { media?.pause(); }
-function skip(seconds) { if (isFinite(media.duration)) media.currentTime = Math.max(0, Math.min(media.duration, media.currentTime + seconds)); }
+function skip(seconds) {
+  if (liveMode || !isFinite(media.duration)) return;
+  media.currentTime = Math.max(0, Math.min(media.duration, media.currentTime + seconds));
+  wake();
+}
 function next() { if (index + 1 < queue.length) load(index + 1); else if (loop && queue.length) load(0); }
 function prev() { if (media.currentTime > 4) media.currentTime = 0; else load(Math.max(0, index - 1)); }
 
+function flash(name) {
+  if (reduced) return;
+  const f = by("flash"); setIcon(f, name);
+  f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
+}
+function ripple(side) {
+  const r = by(side < 0 ? "ripple-left" : "ripple-right");
+  r.classList.remove("go"); void r.offsetWidth; r.classList.add("go");
+}
+
 for (const element of [by("video"), by("audio")]) {
-  element.addEventListener("play", () => { if (element === media) { by("play").textContent = "❚❚"; keepAwake(true); } });
-  element.addEventListener("pause", () => { if (element === media) { by("play").textContent = "▶︎"; keepAwake(false); savePosition(); } });
+  element.addEventListener("play", () => { if (element === media) { stage.classList.remove("paused"); setIcon(by("play"), "pause"); by("play").setAttribute("aria-label", "Pause (Space)"); keepAwake(true); wake(); } });
+  element.addEventListener("pause", () => { if (element === media) { stage.classList.add("paused"); setIcon(by("play"), "play"); by("play").setAttribute("aria-label", "Play (Space)"); keepAwake(false); savePosition(); wake(); } });
   element.addEventListener("timeupdate", () => { if (element === media) progress(); });
   element.addEventListener("progress", () => { if (element === media) buffered(); });
+  element.addEventListener("waiting", () => { if (element === media) by("spinner").hidden = false; });
+  element.addEventListener("playing", () => { if (element === media) by("spinner").hidden = true; });
+  element.addEventListener("canplay", () => { if (element === media) by("spinner").hidden = true; });
   element.addEventListener("durationchange", () => { if (element === media) by("duration").textContent = fmtTime(media.duration); });
   element.addEventListener("ended", () => {
     if (element !== media) return;
@@ -315,19 +479,28 @@ for (const element of [by("video"), by("audio")]) {
   });
   element.addEventListener("error", () => {
     if (element !== media || !media.src) return;
+    by("spinner").hidden = true;
     const item = queue[index];
     by("media-error").textContent = "This browser can't play " + (ext(item?.name || "") || "this").toUpperCase() +
       " files. Try Chrome or Safari, or ask the host to convert it to MP4 (video) or M4A (audio).";
     by("media-error").hidden = false;
   });
 }
-let lastSave = 0;
+
+let lastSave = 0, dragging = false;
 function progress() {
   const d = media.duration, t = media.currentTime;
   by("time").textContent = fmtTime(t);
-  if (isFinite(d) && d > 0 && !seeking) { by("seek").value = Math.round(t / d * 1000); by("seek").style.setProperty("--played", (t / d * 100) + "%"); }
+  if (isFinite(d) && d > 0 && !dragging) paintSeek(t / d);
   if (Date.now() - lastSave > 5000) { lastSave = Date.now(); savePosition(); }
   if ("mediaSession" in navigator && isFinite(d)) try { navigator.mediaSession.setPositionState({duration: d, playbackRate: media.playbackRate, position: Math.min(t, d)}); } catch {}
+}
+function paintSeek(f) {
+  f = Math.max(0, Math.min(1, f));
+  by("played").style.width = (f * 100) + "%";
+  by("knob").style.left = (f * 100) + "%";
+  by("track").setAttribute("aria-valuenow", String(Math.round(f * 100)));
+  by("track").setAttribute("aria-valuetext", fmtTime(f * (media.duration || 0)));
 }
 function buffered() {
   const d = media.duration; if (!isFinite(d) || !media.buffered.length) return;
@@ -335,79 +508,182 @@ function buffered() {
   for (let i = 0; i < media.buffered.length; i++) if (media.buffered.start(i) <= media.currentTime + 1) end = Math.max(end, media.buffered.end(i));
   by("buffered").style.width = (end / d * 100) + "%";
 }
-let seeking = false;
-by("seek").addEventListener("input", () => { seeking = true; if (isFinite(media.duration)) by("time").textContent = fmtTime(by("seek").value / 1000 * media.duration); });
-by("seek").addEventListener("change", () => { if (isFinite(media.duration)) media.currentTime = by("seek").value / 1000 * media.duration; seeking = false; });
+
+// Seek track: drag anywhere, hover shows the time under the pointer.
+const track = by("track"), hoverTime = by("hover-time");
+const fraction = e => { const r = track.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
+track.addEventListener("pointerdown", e => {
+  if (!isFinite(media.duration)) return;
+  dragging = true; track.classList.add("dragging"); track.setPointerCapture(e.pointerId);
+  paintSeek(fraction(e)); by("time").textContent = fmtTime(fraction(e) * media.duration); keepChrome(true);
+});
+track.addEventListener("pointermove", e => {
+  if (!isFinite(media.duration)) return;
+  const f = fraction(e);
+  hoverTime.hidden = false; hoverTime.textContent = fmtTime(f * media.duration); hoverTime.style.left = (f * 100) + "%";
+  if (dragging) { paintSeek(f); by("time").textContent = fmtTime(f * media.duration); }
+});
+track.addEventListener("pointerleave", () => { if (!dragging) hoverTime.hidden = true; });
+const endDrag = e => {
+  if (!dragging) return;
+  dragging = false; track.classList.remove("dragging"); hoverTime.hidden = true;
+  if (isFinite(media.duration)) media.currentTime = fraction(e) * media.duration;
+  keepChrome(false); wake();
+};
+track.addEventListener("pointerup", endDrag); track.addEventListener("pointercancel", endDrag);
+track.addEventListener("keydown", e => {
+  const step = {ArrowLeft: -5, ArrowRight: 5, PageDown: -30, PageUp: 30}[e.key];
+  if (step) { e.preventDefault(); e.stopPropagation(); skip(step); }
+  if (e.key === "Home") { e.preventDefault(); media.currentTime = 0; }
+  if (e.key === "End" && isFinite(media.duration)) { e.preventDefault(); media.currentTime = media.duration - 1; }
+});
+
+// Overlay controls: hide after a moment of stillness while playing; any movement brings them back.
+let idleTimer = null, pinned = 0;
+function wake() {
+  stage.classList.remove("idle");
+  clearTimeout(idleTimer);
+  const playing = liveMode ? true : !media.paused;
+  if (playing && !pinned && !stage.classList.contains("audio")) idleTimer = setTimeout(() => stage.classList.add("idle"), touch ? 3200 : 2600);
+}
+function keepChrome(on) { pinned = Math.max(0, pinned + (on ? 1 : -1)); wake(); }
+stage.addEventListener("pointermove", e => { if (e.pointerType === "mouse") wake(); });
+stage.addEventListener("pointerleave", e => { if (e.pointerType === "mouse" && (liveMode || !media.paused) && !pinned) stage.classList.add("idle"); });
+
+// Taps on the picture: mouse click plays/pauses, double click goes full screen; touch tap shows/hides the controls,
+// double tap on the left or right third skips 10 s.
+let lastTap = 0, tapTimer = null;
+stage.addEventListener("click", e => {
+  if (e.target.closest(".controls, .seek, button, #media-error")) return;
+  if (e.pointerType === "touch" || touch) {
+    const r = stage.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+    const now = Date.now();
+    if (now - lastTap < 300 && !liveMode && !stage.classList.contains("audio")) {
+      clearTimeout(tapTimer); lastTap = 0;
+      if (x < 1 / 3) { skip(-10); ripple(-1); } else if (x > 2 / 3) { skip(10); ripple(1); } else playPause();
+      return;
+    }
+    lastTap = now;
+    tapTimer = setTimeout(() => { stage.classList.contains("idle") ? wake() : (liveMode || !media.paused) && stage.classList.add("idle"); }, 300);
+    return;
+  }
+  if (!stage.classList.contains("audio")) playPause();
+});
+stage.addEventListener("dblclick", e => { if (!touch && !e.target.closest(".controls, .seek, button")) toggleFullscreen(); });
 
 by("play").addEventListener("click", playPause);
-by("back").addEventListener("click", () => skip(-10));
-by("ahead").addEventListener("click", () => skip(10));
+by("back").addEventListener("click", () => { skip(-10); ripple(-1); });
+by("ahead").addEventListener("click", () => { skip(10); ripple(1); });
 by("next").addEventListener("click", next);
 by("prev").addEventListener("click", prev);
-by("speed").addEventListener("change", () => { media.playbackRate = Number(by("speed").value); });
-by("volume").addEventListener("input", () => { media.volume = Number(by("volume").value); media.muted = false; by("mute").textContent = "♪"; });
-by("mute").addEventListener("click", () => { media.muted = !media.muted; by("mute").textContent = media.muted ? "✕" : "♪"; by("mute").setAttribute("aria-pressed", media.muted); });
-by("loop").addEventListener("click", () => { loop = !loop; media.loop = loop && queue.length === 1; by("loop").setAttribute("aria-pressed", loop); });
-by("shuffle").addEventListener("click", () => {
+
+// Volume (remembered on this device).
+function applyVolume() {
+  media.volume = volume; media.muted = muted;
+  live?.setVolume(volume, muted);
+  const v = by("volume"); v.value = String(volume); v.style.setProperty("--fill", (muted ? 0 : volume * 100) + "%");
+  setIcon(by("mute"), muted || volume === 0 ? "mute" : volume < .5 ? "volume-low" : "volume");
+  by("mute").setAttribute("aria-label", muted ? "Unmute (M)" : "Mute (M)");
+}
+by("volume").addEventListener("input", () => { volume = Number(by("volume").value); muted = volume === 0; local?.setItem("prism-volume", String(volume)); applyVolume(); });
+by("mute").addEventListener("click", () => { if (muted && volume === 0) volume = .5; muted = !muted; applyVolume(); });
+function nudgeVolume(d) { volume = Math.max(0, Math.min(1, Math.round((volume + d) * 20) / 20)); muted = volume === 0; local?.setItem("prism-volume", String(volume)); applyVolume(); toast("Volume " + Math.round(volume * 100) + "%", muted ? "mute" : "volume"); }
+
+// Speed and settings menus.
+const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
+function setSpeed(value) { speed = value; media.playbackRate = value; by("speed-label").textContent = value + "×"; }
+by("speed").addEventListener("click", e => openMenu(e.currentTarget, [{title: "Speed"}, ...SPEEDS.map(s => ({label: s === 1 ? "Normal" : s + "×", checked: speed === s, action: () => setSpeed(s)}))]));
+by("settings").addEventListener("click", e => {
+  const sleepLabel = sleepAtEnd ? "End of item" : sleepUntil ? "Until " + new Date(sleepUntil).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) : "Off";
+  openMenu(e.currentTarget, [
+    {label: "Repeat", icon: "repeat", checked: loop, action: toggleLoop},
+    {label: "Shuffle", icon: "shuffle", checked: shuffle, action: toggleShuffle},
+    {divider: true},
+    {title: "Sleep timer · " + sleepLabel},
+    ...[["", "Off"], ["15", "15 minutes"], ["30", "30 minutes"], ["45", "45 minutes"], ["60", "1 hour"], ["end", "End of item"]].map(([v, label]) => ({
+      label, checked: v === "" ? !sleepAtEnd && !sleepUntil : v === "end" ? sleepAtEnd : false, action: () => setSleep(v),
+    })),
+    ...(touch ? [] : [{divider: true}, {label: "Keyboard shortcuts", icon: "keyboard", value: "?", action: () => by("keys").showModal()}]),
+  ]);
+});
+function toggleLoop() { loop = !loop; media.loop = loop && queue.length === 1; by("loop").setAttribute("aria-pressed", loop); toast(loop ? "Repeat on" : "Repeat off", "repeat"); }
+function toggleShuffle() {
   shuffle = !shuffle; by("shuffle").setAttribute("aria-pressed", shuffle);
-  if (shuffle && queue.length > 1) { const current = queue.splice(index, 1)[0]; queue.sort(() => Math.random() - .5); queue.unshift(current); index = 0; }
-});
+  if (shuffle && queue.length > 1) { const current = queue.splice(index, 1)[0]; queue.sort(() => Math.random() - .5); queue.unshift(current); index = 0; renderQueue(); }
+  toast(shuffle ? "Shuffle on" : "Shuffle off", "shuffle");
+}
+by("loop").addEventListener("click", toggleLoop);
+by("shuffle").addEventListener("click", toggleShuffle);
 by("captions").addEventListener("click", () => {
-  const track = media.textTracks?.[0]; if (!track) return;
-  track.mode = track.mode === "showing" ? "hidden" : "showing";
-  by("captions").setAttribute("aria-pressed", track.mode === "showing");
+  const t = media.textTracks?.[0]; if (!t) return;
+  t.mode = t.mode === "showing" ? "hidden" : "showing";
+  by("captions").setAttribute("aria-pressed", t.mode === "showing");
 });
+
+// Picture in picture: the video, or for a live screen a stream of the canvas.
 by("pip").addEventListener("click", async () => {
-  const video = by("video");
   try {
-    if (document.pictureInPictureElement) await document.exitPictureInPicture();
-    else if (document.pictureInPictureEnabled) await video.requestPictureInPicture();
+    if (document.pictureInPictureElement) return await document.exitPictureInPicture();
+    if (liveMode) {
+      const pipVideo = by("live-pip");
+      if (!pipVideo.srcObject) pipVideo.srcObject = by("live").captureStream(30);
+      await pipVideo.play(); await pipVideo.requestPictureInPicture(); return;
+    }
+    const video = by("video");
+    if (document.pictureInPictureEnabled) await video.requestPictureInPicture();
     else if (video.webkitSetPresentationMode) video.webkitSetPresentationMode(video.webkitPresentationMode === "picture-in-picture" ? "inline" : "picture-in-picture");
-  } catch { toast("Picture in picture is not available here."); }
+  } catch { toast("Picture in picture isn't available here."); }
 });
-by("full").addEventListener("click", () => {
-  const screen = by("screen"), video = by("video");
-  if (document.fullscreenElement) document.exitFullscreen();
-  else if (screen.requestFullscreen) screen.requestFullscreen().catch(() => video.webkitEnterFullscreen?.());
+function toggleFullscreen() {
+  const video = by("video");
+  if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+  else if (stage.requestFullscreen) stage.requestFullscreen({navigationUI: "hide"}).catch(() => video.webkitEnterFullscreen?.());
+  else if (stage.webkitRequestFullscreen) stage.webkitRequestFullscreen();
   else video.webkitEnterFullscreen?.();
+}
+by("full").addEventListener("click", toggleFullscreen);
+for (const ev of ["fullscreenchange", "webkitfullscreenchange"]) document.addEventListener(ev, () => {
+  const on = !!(document.fullscreenElement || document.webkitFullscreenElement);
+  setIcon(by("full"), on ? "full-exit" : "full"); by("full").setAttribute("aria-label", on ? "Exit full screen (F)" : "Full screen (F)");
+  if (on) screen.orientation?.lock?.("landscape").catch(() => {});
+  closeMenu(); wake();
 });
 
 // Sleep timer: stop after N minutes or at the end of the item, fading out over 10 s.
-by("sleep").addEventListener("change", () => {
-  clearTimeout(sleepTimer); clearInterval(fadeTimer); sleepAtEnd = false;
-  const value = by("sleep").value, status = by("sleep-status");
-  if (!value) { status.hidden = true; return; }
-  if (value === "end") { sleepAtEnd = true; status.textContent = "Stops at the end of this item."; status.hidden = false; return; }
-  const until = Date.now() + Number(value) * 60000;
-  status.textContent = "Stops at " + new Date(until).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}) + "."; status.hidden = false;
+function setSleep(value) {
+  clearTimeout(sleepTimer); clearInterval(fadeTimer); sleepAtEnd = false; sleepUntil = 0;
+  if (!value) return toast("Sleep timer off", "moon");
+  if (value === "end") { sleepAtEnd = true; return toast("Stops at the end of this item", "moon"); }
+  sleepUntil = Date.now() + Number(value) * 60000;
+  toast("Stops at " + new Date(sleepUntil).toLocaleTimeString([], {hour: "numeric", minute: "2-digit"}), "moon");
   sleepTimer = setTimeout(fadeOut, Number(value) * 60000 - 10000);
-});
+}
 function fadeOut() {
-  const start = media.volume; let step = 0;
+  const start = volume; let step = 0;
   fadeTimer = setInterval(() => {
     step++; media.volume = Math.max(0, start * (1 - step / 20));
     if (step >= 20) { clearInterval(fadeTimer); finishSleep(); media.volume = start; }
   }, 500);
 }
-function finishSleep() { pause(); sleepAtEnd = false; by("sleep").value = ""; by("sleep-status").hidden = true; toast("Sleep timer ended playback."); }
+function finishSleep() { pause(); sleepAtEnd = false; sleepUntil = 0; toast("Sleep timer ended playback.", "moon"); }
 
 // Keep the screen on while video plays; audio keeps playing in the background on its own.
 async function keepAwake(on) {
   try {
-    if (on && media === by("video") && "wakeLock" in navigator && !wakeLock) {
+    if (on && (media === by("video") || liveMode) && "wakeLock" in navigator && !wakeLock) {
       wakeLock = await navigator.wakeLock.request("screen");
       wakeLock.addEventListener("release", () => { wakeLock = null; });
     } else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
   } catch {}
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && !media.paused) keepAwake(true); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && (liveMode || !media.paused)) keepAwake(true); });
 
 // Media Session: lock screen / notification controls and background audio.
 function sessionMetadata(item) {
   if (!("mediaSession" in navigator)) return;
   navigator.mediaSession.metadata = new MediaMetadata({
     title: item.name, artist: state?.title || "PRISM broadcast", album: item.folder || "PRISM",
-    artwork: [{src: base + "/thumb/" + encodeURIComponent(item.id), sizes: "480x480", type: "image/jpeg"}],
+    artwork: [{src: thumbUrl(item), sizes: "480x480", type: "image/jpeg"}],
   });
   const handlers = {
     play: () => media.play(), pause: () => media.pause(),
@@ -420,20 +696,61 @@ function sessionMetadata(item) {
 
 // Keyboard shortcuts.
 document.addEventListener("keydown", e => {
-  if (e.target.closest("input,select,textarea") || e.metaKey || e.ctrlKey || e.altKey || by("room").hidden) return;
+  if (e.key === "Escape" && !by("menu").hidden) { closeMenu(); return; }
+  if (e.target.closest("input,select,textarea,#menu") || e.metaKey || e.ctrlKey || e.altKey || by("room").hidden) return;
   const k = e.key.toLowerCase();
   const actions = {
-    " ": playPause, k: playPause, j: () => skip(-10), arrowleft: () => skip(-5), l: () => skip(10), arrowright: () => skip(5),
-    f: () => by("full").click(), m: () => by("mute").click(), p: () => by("pip").click(), c: () => by("captions").click(),
-    n: () => (e.shiftKey ? prev() : next()),
+    " ": playPause, k: playPause, j: () => { skip(-10); ripple(-1); }, arrowleft: () => skip(-5), l: () => { skip(10); ripple(1); }, arrowright: () => skip(5),
+    arrowup: () => nudgeVolume(.05), arrowdown: () => nudgeVolume(-.05),
+    f: toggleFullscreen, m: () => by("mute").click(), p: () => by("pip").click(), c: () => by("captions").click(),
+    n: () => (e.shiftKey ? prev() : next()), "?": () => by("keys").showModal(),
     ">": () => step(1), ".": () => step(1), "<": () => step(-1), ",": () => step(-1),
   };
-  if (actions[k]) { e.preventDefault(); actions[k](); }
+  if (/^[0-9]$/.test(k) && isFinite(media.duration) && !liveMode) { e.preventDefault(); media.currentTime = media.duration * Number(k) / 10; wake(); return; }
+  if (actions[k] && (queue.length || liveMode || k === "?")) { e.preventDefault(); actions[k](); wake(); }
 });
 function step(direction) {
-  const s = by("speed"); s.selectedIndex = Math.max(0, Math.min(s.options.length - 1, s.selectedIndex + direction));
-  s.dispatchEvent(new Event("change")); toast("Speed " + s.value + "×");
+  if (liveMode) return;
+  const i = Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(speed) + direction));
+  setSpeed(SPEEDS[i]); toast("Speed " + SPEEDS[i] + "×", "speed");
 }
+by("keys-open").addEventListener("click", () => by("keys").showModal());
+by("keys-close").addEventListener("click", () => by("keys").close());
+by("keys").addEventListener("click", e => { if (e.target === by("keys")) by("keys").close(); });
 window.addEventListener("pagehide", savePosition);
 
+// ---------- live screen (N-28) ----------
+function startLive(data) {
+  liveMode = true;
+  by("library").hidden = true; by("party").hidden = true;
+  by("theater").hidden = false; by("upnext").hidden = true; by("theater").classList.remove("with-queue");
+  stage.classList.add("live"); stage.classList.remove("audio", "paused");
+  by("video").hidden = true; by("poster").hidden = true;
+  by("live").hidden = false; by("live-top").hidden = false;
+  by("now-title").textContent = data.title; by("now-sub").textContent = "Live screen";
+  by("subtitle").textContent = "Live screen"; by("subtitle").hidden = false;
+  by("pip").hidden = !(document.pictureInPictureEnabled && by("live").captureStream);
+  if (!liveSupported()) {
+    by("media-error").textContent = "This browser can't show a live screen. Use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).";
+    by("media-error").hidden = false; return;
+  }
+  by("spinner").hidden = false;
+  live = new LiveScreen(by("live"), {
+    onStatus: s => { by("spinner").hidden = s === "live"; if (s === "reconnecting") by("live-stats").textContent = "Reconnecting…"; },
+    onStats: s => {
+      if (s.fps > 0) by("spinner").hidden = true;
+      by("live-stats").textContent = (s.width && s.height ? s.width + "×" + s.height + " · " : "") + s.fps + " fps · " + s.mbps.toFixed(1) + " Mbps";
+    },
+    onSoundNeeded: need => { by("live-sound").hidden = !need; },
+    onEnd: reason => ended(reason, "Screen sharing ended"),
+  });
+  applyVolume();
+  live.start(base + "/live");
+  keepAwake(true); wake();
+  stage.focus({preventScroll: true});
+}
+by("live-sound").addEventListener("click", async e => { e.stopPropagation(); if (await live?.enableSound()) toast("Sound on", "volume"); });
+function stopLive() { live?.stop(); live = null; keepAwake(false); }
+
+paintCode(); applyVolume();
 boot();
