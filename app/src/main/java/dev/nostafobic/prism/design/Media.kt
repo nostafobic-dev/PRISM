@@ -1,0 +1,291 @@
+package dev.nostafobic.prism.design
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
+
+/*
+ * Media controls (docs/DESIGN.md → Player). Everything that moves with playback (position, buffer, the
+ * scrubbing thumb) is read inside draw or layout lambdas, so a playing file never recomposes the screen.
+ */
+
+/**
+ * Seek bar for media. Tap or drag anywhere; while a finger is down the track thickens, the thumb grows and a
+ * glass bubble shows the time under it. The seek happens on release, so dragging doesn't hammer the decoder.
+ *
+ * [position], [duration] and [buffered] are read only while drawing.
+ */
+@Composable
+fun GlassSeekBar(
+    position: () -> Long,
+    duration: () -> Long,
+    onSeek: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+    buffered: () -> Long = { 0L },
+    onScrubbing: (Boolean) -> Unit = {},
+    label: (Long) -> String = { "" },
+) {
+    var scrub by remember { mutableStateOf<Float?>(null) }
+    val grow by animateFloatAsState(if (scrub != null) 1f else 0f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow), label = "Seek grow")
+    val view = LocalView.current
+    val fraction = { scrub ?: duration().let { d -> if (d > 0) (position().toFloat() / d).coerceIn(0f, 1f) else 0f } }
+    fun finish() {
+        val f = scrub ?: return
+        val d = duration()
+        if (d > 0) onSeek((f * d).toLong())
+        scrub = null; onScrubbing(false)
+    }
+    BoxWithConstraints(
+        modifier.fillMaxWidth().height(36.dp)
+            .semantics {
+                contentDescription = "Position"
+                val d = duration()
+                if (d > 0) {
+                    stateDescription = label(position())
+                    progressBarRangeInfo = ProgressBarRangeInfo(fraction(), 0f..1f)
+                    setProgress { onSeek((it.coerceIn(0f, 1f) * d).toLong()); true }
+                }
+            }
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = {
+                    if (duration() <= 0) return@detectTapGestures
+                    scrub = (it.x / size.width).coerceIn(0f, 1f); onScrubbing(true)
+                    tryAwaitRelease()
+                    finish()
+                })
+            }
+            .pointerInput(Unit) {
+                var last = -1f
+                detectHorizontalDragGestures(
+                    onDragStart = { if (duration() > 0) { scrub = (it.x / size.width).coerceIn(0f, 1f); onScrubbing(true) } },
+                    onDragEnd = { finish() },
+                    onDragCancel = { finish() },
+                ) { change, _ ->
+                    if (scrub == null) return@detectHorizontalDragGestures
+                    val v = (change.position.x / size.width).coerceIn(0f, 1f)
+                    if ((v == 0f || v == 1f) && v != last) PrismHaptics.tick(view)
+                    last = v; scrub = v
+                }
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val width = maxWidth
+        Canvas(Modifier.fillMaxWidth().height(36.dp)) {
+            val g = grow
+            val h = (4.dp + 4.dp * g).toPx()
+            val y = (size.height - h) / 2
+            val r = CornerRadius(h / 2)
+            val f = fraction()
+            val d = duration()
+            drawRoundRect(Color(0x29FFFFFF), Offset(0f, y), Size(size.width, h), r)
+            if (d > 0) {
+                val b = (buffered().toFloat() / d).coerceIn(f, 1f)
+                drawRoundRect(Color(0x33FFFFFF), Offset(0f, y), Size(size.width * b, h), r)
+            }
+            drawRoundRect(Brush.horizontalGradient(listOf(PrismColors.Silver.copy(alpha = 0.55f), Color.White), endX = size.width * f.coerceAtLeast(0.01f)),
+                Offset(0f, y), Size(size.width * f, h), r)
+            val cx = size.width * f
+            val radius = (6.dp + 5.dp * g).toPx()
+            drawCircle(Color.White.copy(alpha = 0.18f * g), radius * 2f, Offset(cx.coerceIn(radius, size.width - radius), size.height / 2))
+            drawCircle(Color.White, radius, Offset(cx.coerceIn(radius, size.width - radius), size.height / 2))
+        }
+        // The time bubble follows the thumb while scrubbing.
+        if (scrub != null) {
+            val text = label(((scrub ?: 0f) * duration()).toLong())
+            Box(
+                Modifier
+                    .layout { measurable, constraints ->
+                        val p = measurable.measure(constraints.copy(minWidth = 0))
+                        val x = ((scrub ?: 0f) * width.toPx() - p.width / 2f).roundToInt().coerceIn(0, (width.toPx() - p.width).roundToInt().coerceAtLeast(0))
+                        layout(constraints.maxWidth, 0) { p.placeRelative(x, -(p.height + 14.dp.roundToPx())) }
+                    }
+                    .graphicsLayer { alpha = grow; val s = 0.85f + 0.15f * grow; scaleX = s; scaleY = s }
+                    .glass(RoundedCornerShape(PrismRadius.chip), GlassStyle.Tinted)
+                    .padding(horizontal = PrismSpace.m, vertical = PrismSpace.xs + 2.dp),
+            ) { PrismText(text, style = Prism.type.label, color = PrismColors.White, maxLines = 1) }
+        }
+    }
+}
+
+/** A time label that recomposes on its own, not with the screen around it. */
+@Composable
+fun MediaTime(ms: () -> Long, format: (Long) -> String, modifier: Modifier = Modifier, color: Color = PrismColors.Muted) {
+    PrismText(format(ms()), modifier, style = Prism.type.caption.copy(fontFeatureSettings = "tnum"), color = color, maxLines = 1)
+}
+
+/**
+ * The big play/pause disc: polished silver like a primary button, the glyph swapping with a quick spring. A
+ * press sinks it further than ordinary buttons.
+ */
+@Composable
+fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 74.dp, glass: Boolean = false) {
+    val swap = remember { Animatable(1f) }
+    var shown by remember { mutableStateOf(playing) }
+    LaunchedEffect(playing) {
+        if (shown == playing) return@LaunchedEffect
+        swap.animateTo(0f, tween(90))
+        shown = playing
+        swap.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 900f))
+    }
+    val label = if (playing) "Pause" else "Play"
+    val surface = if (glass) Modifier.glass(CircleShape, GlassStyle.Tinted)
+    else Modifier.background(Brush.verticalGradient(listOf(Color.White, Color(0xFFE4E6ED), Color(0xFFB9BDC8), Color(0xFFD0D3DB))), CircleShape)
+        .border(1.dp, PrismColors.Silver, CircleShape)
+    Box(
+        modifier.size(size)
+            .drawBehind { if (!glass) drawCircle(Color.White.copy(alpha = 0.10f), this.size.minDimension * 0.62f) }
+            .prismClickable(label = label, depth = 0.9f, haptic = true, onClick = onClick)
+            .then(surface)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        PrismIcon(
+            if (shown) dev.nostafobic.prism.R.drawable.ic_pause else dev.nostafobic.prism.R.drawable.ic_play, null,
+            Modifier.graphicsLayer { val s = 0.6f + 0.4f * swap.value; scaleX = s; scaleY = s; alpha = swap.value }
+                .then(if (!shown) Modifier.offset(x = size * 0.025f) else Modifier),
+            size = size * 0.4f, tint = if (glass) Color.White else Color(0xFF131317),
+        )
+    }
+}
+
+/**
+ * A borderless media icon button (transport rows, overlays). [active] adds the spectrum-lit dot below the icon
+ * used for repeat and shuffle.
+ */
+@Composable
+fun MediaButton(
+    @DrawableRes icon: Int,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = MinTouch,
+    iconSize: Dp = 26.dp,
+    active: Boolean? = null,
+    enabled: Boolean = true,
+    tint: Color = PrismColors.White,
+    scrim: Boolean = false,
+) {
+    val on = active == true
+    val color by androidx.compose.animation.animateColorAsState(
+        when { !enabled -> PrismColors.Faint; active == false -> PrismColors.Muted; on -> PrismColors.Cyan; else -> tint }, label = "Media tint",
+    )
+    Box(
+        modifier.size(size)
+            .prismClickable(enabled, label = label, depth = 0.86f, haptic = active != null, onClick = onClick)
+            .then(if (scrim) Modifier.background(Color(0x47000000), CircleShape) else Modifier)
+            .semantics { contentDescription = label; if (active != null) stateDescription = if (on) "On" else "Off" },
+        contentAlignment = Alignment.Center,
+    ) {
+        PrismIcon(icon, null, size = iconSize, tint = color)
+        if (active != null) {
+            val dot by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 700f), label = "Media dot")
+            Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).size(4.dp)
+                .graphicsLayer { scaleX = dot; scaleY = dot; alpha = dot }.background(PrismColors.Cyan, CircleShape))
+        }
+    }
+}
+
+/** A thin spinning arc for buffering. Still (a full faint ring) with reduced motion. */
+@Composable
+fun PrismSpinner(modifier: Modifier = Modifier, size: Dp = 44.dp, color: Color = Color.White) {
+    val reduced = rememberReducedMotion()
+    val turn = if (reduced) null else rememberInfiniteTransition(label = "Spinner").animateFloat(
+        0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "Spin",
+    )
+    Canvas(modifier.size(size)) {
+        val stroke = 3.dp.toPx()
+        val inset = stroke / 2
+        drawArc(color.copy(alpha = 0.18f), 0f, 360f, false, Offset(inset, inset), Size(this.size.width - stroke, this.size.height - stroke), style = Stroke(stroke))
+        drawArc(color, (turn?.value ?: 0f) - 90f, 90f, false, Offset(inset, inset), Size(this.size.width - stroke, this.size.height - stroke),
+            style = Stroke(stroke, cap = StrokeCap.Round))
+    }
+}
+
+/** Four bouncing bars that mark the item that's playing; they rest when paused or with reduced motion. */
+@Composable
+fun NowPlayingBars(playing: Boolean, modifier: Modifier = Modifier, color: Color = PrismColors.Cyan) {
+    val reduced = rememberReducedMotion()
+    val phase = if (reduced || !playing) null else rememberInfiniteTransition(label = "Bars").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(1_100, easing = LinearEasing), RepeatMode.Restart), label = "Bars phase",
+    )
+    Canvas(modifier.size(16.dp)) {
+        val w = size.width / 7
+        val t = phase?.value ?: -1f
+        for (i in 0 until 4) {
+            val level = if (t < 0) 0.35f + 0.12f * (i % 2) else
+                0.25f + 0.75f * ((kotlin.math.sin((t + i * 0.27f) * 2 * Math.PI).toFloat() + 1f) / 2f)
+            val h = size.height * level
+            drawRoundRect(color, Offset(i * w * 2, size.height - h), Size(w, h), CornerRadius(w / 2))
+        }
+    }
+}
+
+/**
+ * A level pill (brightness, volume) shown while a vertical swipe changes it. [level] is read while drawing.
+ */
+@Composable
+fun LevelPill(@DrawableRes icon: Int, level: () -> Float, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.layout.Row(
+        modifier.glass(RoundedCornerShape(50), GlassStyle.Tinted).padding(horizontal = PrismSpace.m, vertical = PrismSpace.s),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(PrismSpace.s),
+    ) {
+        PrismIcon(icon, null, size = 18.dp, tint = PrismColors.White)
+        Canvas(Modifier.size(width = 120.dp, height = 6.dp)) {
+            val r = CornerRadius(size.height / 2)
+            drawRoundRect(Color(0x33FFFFFF), cornerRadius = r)
+            drawRoundRect(Color.White, size = Size(size.width * level().coerceIn(0f, 1f), size.height), cornerRadius = r)
+        }
+    }
+}

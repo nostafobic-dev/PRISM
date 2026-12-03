@@ -42,9 +42,11 @@ The tabs are **Download · Queue · Library · Vault · Hub**. Settings is the g
 
 ### Library
 Everything PRISM saved in its download folder: filter by type, search, **Play all**. Tap a video or song to play it in PRISM's player:
+- Songs show their cover large, and its colours light the screen. Drag the seek bar: a bubble shows the time under your finger.
 - Audio keeps playing after you leave the app, with lock-screen controls.
+- Videos: **tap** to show or hide the controls, **double-tap** the left or right side to skip 10 s (keep tapping to add more), the middle to play or pause. **Swipe up or down** on the left for brightness, on the right for volume. **Full screen** turns the phone sideways; turn it back by hand to leave.
 - A video floats in picture-in-picture when you go home.
-- There's speed, repeat, shuffle, an "Up next" list, and a **sleep timer** (15–60 min with a 10-second fade, or "end of item").
+- **⋯ → Playback**: speed, repeat, shuffle and a **sleep timer** (15–60 min with a 10-second fade, or "end of item"). The "Up next" list is below the player.
 
 ### Queue
 Three filters: **Active** (queued, scheduled, downloading and processing), **Done** and **Failed**. Cancelled downloads are under **Failed**, where **Retry** puts them back in Active and **×** dismisses them (with Undo).
@@ -97,6 +99,16 @@ Open **Hub → Start**. The home screen is a grid; each tile opens its own page:
    - a sleep timer, subtitles, repeat/shuffle, and resume where they left off
 5. **Watch party**: choose a file and tap **Start watch party**. Your phone becomes the remote (**Play all / Pause all**, ±10 s, scrub, switch file) and every viewer's player follows within about a second. A viewer can tap **Watch on my own** to step out, and **Follow the host** to rejoin.
 6. You can leave the screen or lock the phone; the broadcast keeps going. **Remove** disconnects one viewer; **Stop broadcast** ends it for everyone.
+
+**Share your screen**
+1. **Hub → Broadcast → Screen**. Give it a title if you like.
+2. **Who can watch**: **With a code** (each viewer enters the 15-second viewer code from your phone) or **Everyone on Wi-Fi** (anyone on this network with the link can watch, no code; use it only on a network you trust).
+3. Pick a **Quality**: 720p · smooth for most Wi-Fi, 1080p · sharp for text and slides, 720p · 60 fps for games and fast motion.
+4. **Share sound** sends what apps play (not your microphone). Android asks for permission the first time. Apps that block capture stay silent, and some (banking, most streaming apps) show black.
+5. **Share my screen** → confirm Android's prompt. Share the link; viewers open it in a recent Chrome, Edge, Safari or Firefox. If you shared sound, they tap **Tap for sound** once.
+6. Use your phone as usual: viewers see it live and the picture turns with the phone. **Remove** cuts one viewer off; **Stop sharing** (here or in the notification) ends it for everyone.
+
+**In the viewer's browser:** controls float over the picture and hide while it plays. Click to play or pause, double-click for full screen; on a phone, tap to show the controls and double-tap the sides to skip 10 s. **⚙** holds repeat, shuffle and the sleep timer. Press **?** for keyboard shortcuts (Space, J/L, ←/→, ↑/↓, 0–9, F, M, C, P, N, < >).
 
 ### Intro
 The opening film always plays from the launcher and can't be skipped by tapping. It is still bypassed when Android animations are off, with TalkBack, and when PRISM opens from a share, a notification or the hub.

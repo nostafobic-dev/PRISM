@@ -56,6 +56,20 @@ Rules:
 - Animated values are read in the layout or draw phase, not in composition.
 - Infinite animations pause when the screen is not resumed or is offscreen.
 
+## Touch (beta06)
+
+- Every tappable surface uses `prismClickable` or `liquidPress`: it sinks to 0.955 (large tiles and rows 0.982, icon buttons 0.9) with a critically damped spring and returns with a small overshoot (`PrismMotion`). The scale is applied in a placement layer, so pressing never recomposes.
+- Haptics come from `PrismHaptics`: a segment tick for selection (switches, segmented controls, menus, tabs), confirm for a switch turning on, a tick at a slider's ends.
+- The tab lens stretches with its travel; a GlassSelect menu grows from its field; GlassDialog rises with a spring. Reduced motion snaps menus and sheets into place.
+
+## Player (beta06)
+
+- `design/Media.kt`: `GlassSeekBar` (tap or drag, thickens and shows a time bubble while scrubbing, seeks on release), `TransportButton` (silver play disc, or glass over video), `MediaButton` (borderless, with a lit dot for repeat and shuffle), `PrismSpinner`, `NowPlayingBars`, `LevelPill`.
+- Songs: the cover is the hero (up to 400 dp, 30 dp corners, deep shadow, settles to 0.9 when paused) and its average colour lights the background; on Android 12+ the cover itself is blurred behind.
+- Video: overlay chrome on gradients, hidden after 3.2 s of play; double-tap washes on the sides; brightness and volume pills.
+- Playback position is read only in the seek bar's draw and in two small time labels.
+- The browser player (`assets/hub/watch.*`) follows the same language: glass top bar, overlay chrome, glass menus, the cover's colour as ambient light.
+
 ## Accessibility
 
 - Every custom control sets its semantics role, state and label.

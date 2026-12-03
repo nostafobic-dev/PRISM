@@ -6,10 +6,10 @@ The owner's implementation brief (December 2026) set the current priorities: **r
 
 | # | Phase | Status |
 |---|---|---|
-| 0 | Owner tests on real phones and reports bugs | 🔨 beta05 is ready for the owner's phones; the checklist is in [TEST_REPORT.md](TEST_REPORT.md). Nothing has been device-tested yet |
+| 0 | Owner tests on real phones and reports bugs | 🔨 beta06 (screen sharing, new players, touch feedback, on top of beta05's reliability pass) is ready for the owner's phones; the checklist is in [TEST_REPORT.md](TEST_REPORT.md). Nothing has been device-tested yet |
 | 1 | Fix everything found in testing | 🔨 beta05 fixed the brief's items (see [ROADMAP.md](ROADMAP.md)); whatever the phone tests find comes next |
 | 2 | UI/UX: **restrained** Liquid Glass (changed by the brief) | ⏳ only after device checks, in small measured steps |
-| 3 | Motion graphics, refined to a polished, professional level | ⏳ |
+| 3 | Motion graphics, refined to a polished, professional level | 🔨 started at the owner's request in beta06: liquid press, haptics, spring menus and sheets, rebuilt players. The rest waits for device checks |
 | 4 | Optimization and low-end devices | ⏳ (frame-time measurement already added: Settings → Smoothness) |
 | 5 | Open-source release on GitHub | ⏳ |
 | 6 | Desktop: Windows, Linux, macOS | 💤 **deferred**, when the owner has time |

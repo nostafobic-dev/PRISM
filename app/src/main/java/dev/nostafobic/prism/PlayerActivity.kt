@@ -4,49 +4,45 @@ import android.app.PictureInPictureParams
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.AudioManager
+import android.media.MediaMetadataRetriever
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.util.Rational
+import android.util.Size
+import android.view.OrientationEventListener
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.content.IntentCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
@@ -55,33 +51,26 @@ import androidx.media3.session.SessionToken
 import androidx.media3.ui.compose.PlayerSurface
 import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
 import com.google.common.util.concurrent.MoreExecutors
-import dev.nostafobic.prism.design.ButtonKind
-import dev.nostafobic.prism.design.GlassButton
-import dev.nostafobic.prism.design.GlassChoiceChip
-import dev.nostafobic.prism.design.GlassIconButton
-import dev.nostafobic.prism.design.GlassPanel
-import dev.nostafobic.prism.design.GlassSelect
-import dev.nostafobic.prism.design.GlassSlider
 import dev.nostafobic.prism.design.GlassStyle
-import dev.nostafobic.prism.design.Note
-import dev.nostafobic.prism.design.Prism
-import dev.nostafobic.prism.design.PrismColors
-import dev.nostafobic.prism.design.PrismIcon
-import dev.nostafobic.prism.design.PrismSpace
-import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.PrismTheme
-import dev.nostafobic.prism.design.SectionTitle
-import dev.nostafobic.prism.design.StatusDot
-import dev.nostafobic.prism.design.glass
-import dev.nostafobic.prism.design.prismField
 import dev.nostafobic.prism.design.rememberGlassQuality
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** PRISM's own player for saved files. Audio keeps playing in the background; video can float in PiP. */
+/**
+ * PRISM's own player for saved files. Audio keeps playing in the background; video can float in PiP and go
+ * full screen in landscape. The screen itself is [PlayerUi]; this activity connects it to the media session.
+ */
 class PlayerActivity : ComponentActivity() {
     private var controller by mutableStateOf<MediaController?>(null)
     private var pip by mutableStateOf(false)
-    private var hasVideo by mutableStateOf(false)
+    private var view by mutableStateOf(PlayerView())
+    private var art by mutableStateOf<ImageBitmap?>(null)
+    private var tint by mutableStateOf<Color?>(null)
+    private val clock = PlayerClock()
+    private var orientationWatch: OrientationEventListener? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -101,31 +90,167 @@ class PlayerActivity : ComponentActivity() {
                 }, start.coerceIn(0, uris.size - 1), 0)
                 c.prepare(); c.play()
             }
+            c.addListener(object : Player.Listener {
+                override fun onEvents(player: Player, events: Player.Events) = refresh(player, events)
+            })
+            refresh(c, null)
+            tick(c)
         }, MoreExecutors.directExecutor())
         val store = GrabStore.get(this)
+        lifecycleScope.launch { PlaybackService.sleep.collect { view = view.copy(sleep = it) } }
         setContent {
             val prefs by store.settings.collectAsState()
+            val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val fullscreen = landscape && view.video
+            LaunchedEffect(fullscreen) { immersive(fullscreen) }
+            LaunchedEffect(view.queue.getOrNull(view.index)?.uri, view.video) { loadArt() }
             PrismTheme(spectrum = prefs.rgb, glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur))) {
-                Box(Modifier.fillMaxSize().prismField(prefs.rgb)) {
-                    controller?.let { PlayerScreen(it, pip, ::enterPip, { hasVideo = it }, ::finish) }
+                val c = controller
+                when {
+                    c == null -> Box(Modifier.fillMaxSize().background(Color.Black))
+                    pip -> PlayerSurface(c, Modifier.fillMaxSize().background(Color.Black), surfaceType = SURFACE_TYPE_SURFACE_VIEW)
+                    else -> PlayerUi(view, clock, actions, art, tint, fullscreen, ::thumbnail) { modifier ->
+                        PlayerSurface(c, modifier, surfaceType = SURFACE_TYPE_SURFACE_VIEW)
+                    }
                 }
             }
         }
     }
 
-    private fun enterPip() {
-        if (!hasVideo) return
-        val size = controller?.videoSize
-        val ratio = if (size != null && size.width > 0 && size.height > 0) Rational(size.width, size.height).let {
-            if (it.toFloat() > 2.39f) Rational(239, 100) else if (it.toFloat() < 0.42f) Rational(42, 100) else it
-        } else Rational(16, 9)
-        runCatching { enterPictureInPictureMode(PictureInPictureParams.Builder().setAspectRatio(ratio).build()) }
+    /** Copies what the screen shows out of the player; the queue is rebuilt only when the playlist changes. */
+    private fun refresh(p: Player, events: Player.Events?) {
+        val queue = if (events == null || events.contains(Player.EVENT_TIMELINE_CHANGED) || view.queue.size != p.mediaItemCount)
+            (0 until p.mediaItemCount).map { i ->
+                val item = p.getMediaItemAt(i)
+                QueueEntry(Uri.parse(item.mediaId), item.mediaMetadata.title?.toString().orEmpty())
+            } else view.queue
+        val size = p.videoSize
+        val video = size.width > 0 || p.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+        val aspect = if (size.width > 0 && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 16f / 9
+        view = view.copy(
+            title = p.mediaMetadata.title?.toString().orEmpty().substringBeforeLast('.'),
+            playing = p.isPlaying,
+            buffering = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady,
+            video = video, aspect = aspect.coerceIn(0.4f, 2.4f),
+            index = p.currentMediaItemIndex, queue = queue,
+            repeat = p.repeatMode, shuffle = p.shuffleModeEnabled, speed = p.playbackParameters.speed,
+            error = p.playerError?.let { "This file can't be played here. It may be damaged or use an unsupported codec." }.orEmpty(),
+        )
+        if (video && p.isPlaying) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        updatePip()
     }
 
-    /** Leaving the app while a video plays drops it into picture-in-picture. */
+    /** The moving clock, only while the screen is visible. */
+    private fun tick(c: MediaController) = lifecycleScope.launch {
+        repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                clock.position = c.currentPosition
+                clock.duration = c.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0) ?: 0
+                clock.buffered = c.bufferedPosition
+                delay(if (pip) 1_000 else if (c.isPlaying) 200 else 500)
+            }
+        }
+    }
+
+    private suspend fun loadArt() {
+        val entry = view.queue.getOrNull(view.index) ?: return
+        val audio = !view.video
+        val bitmap = withContext(Dispatchers.IO) { PlayerArt.load(this@PlayerActivity, entry.uri, audio) }
+        art = if (audio) bitmap?.asImageBitmap() else null
+        tint = bitmap?.let(PlayerArt::tint)
+    }
+
+    private suspend fun thumbnail(entry: QueueEntry): ImageBitmap? =
+        Thumbnails.load(this, LibraryItem(entry.uri, entry.title, GrabFiles.mimeType(entry.title), 0, 0, ""))
+
+    private val actions = object : PlayerActions {
+        private val c get() = controller
+        override fun playPause() { c?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_ENDED) seekTo(0); play() } } }
+        override fun seekTo(ms: Long) { c?.seekTo(ms); clock.position = ms }
+        override fun skip(ms: Long) {
+            val p = c ?: return
+            val target = (p.currentPosition + ms).coerceIn(0, p.duration.takeIf { it != C.TIME_UNSET } ?: Long.MAX_VALUE)
+            p.seekTo(target); clock.position = target
+        }
+        override fun next() { c?.seekToNext() }
+        override fun previous() { c?.seekToPrevious() }
+        override fun jump(index: Int) { c?.run { seekTo(index, 0); play() } }
+        override fun cycleRepeat() { c?.run { repeatMode = (repeatMode + 1) % 3 } }
+        override fun toggleShuffle() { c?.run { shuffleModeEnabled = !shuffleModeEnabled } }
+        override fun setSpeed(speed: Float) { c?.setPlaybackSpeed(speed) }
+        override fun setSleep(minutes: Int) = PlaybackService.setSleep(minutes)
+        override fun pip() = enterPip()
+        override fun close() = finish()
+        override fun fullscreen(on: Boolean) = lockOrientation(on)
+
+        override fun brightness(): Float {
+            val own = window.attributes.screenBrightness
+            if (own >= 0) return own
+            return runCatching { Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS) / 255f }.getOrDefault(0.5f)
+        }
+        override fun setBrightness(level: Float) {
+            window.attributes = window.attributes.apply { screenBrightness = level.coerceIn(0.01f, 1f) }
+        }
+        private val audio get() = getSystemService(AudioManager::class.java)
+        override fun volume(): Float = audio.run { getStreamVolume(AudioManager.STREAM_MUSIC).toFloat() / getStreamMaxVolume(AudioManager.STREAM_MUSIC) }
+        override fun setVolume(level: Float) {
+            audio.run { setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(level * getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0) }
+        }
+    }
+
+    /**
+     * Full screen turns the phone to landscape. Once the phone is physically held the matching way, the lock is
+     * released, so turning it back by hand leaves full screen the way people expect.
+     */
+    private fun lockOrientation(fullscreen: Boolean) {
+        requestedOrientation = if (fullscreen) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        orientationWatch?.disable()
+        orientationWatch = object : OrientationEventListener(this) {
+            override fun onOrientationChanged(angle: Int) {
+                if (angle == ORIENTATION_UNKNOWN) return
+                val portrait = angle < 25 || angle > 335
+                val landscape = angle in 65..115 || angle in 245..295
+                if ((fullscreen && landscape) || (!fullscreen && portrait)) {
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    disable()
+                }
+            }
+        }.also { if (it.canDetectOrientation()) it.enable() }
+    }
+
+    private fun immersive(on: Boolean) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        if (on) {
+            bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            bars.hide(WindowInsetsCompat.Type.systemBars())
+        } else bars.show(WindowInsetsCompat.Type.systemBars())
+    }
+
+    private fun pipParams(): PictureInPictureParams {
+        val ratio = Rational((view.aspect * 1000).toInt(), 1000).let {
+            if (it.toFloat() > 2.39f) Rational(239, 100) else if (it.toFloat() < 0.42f) Rational(42, 100) else it
+        }
+        return PictureInPictureParams.Builder().setAspectRatio(ratio).apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                // Swiping home while a video plays floats it, without waiting for onUserLeaveHint.
+                setAutoEnterEnabled(view.video && view.playing)
+                setSeamlessResizeEnabled(true)
+            }
+        }.build()
+    }
+
+    private fun updatePip() { if (view.video) runCatching { setPictureInPictureParams(pipParams()) } }
+
+    private fun enterPip() {
+        if (!view.video) return
+        runCatching { enterPictureInPictureMode(pipParams()) }
+    }
+
+    /** Leaving the app while a video plays drops it into picture-in-picture (Android 11; 12+ enters on its own). */
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (controller?.isPlaying == true && hasVideo) enterPip()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S && controller?.isPlaying == true && view.video) enterPip()
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
@@ -134,6 +259,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        orientationWatch?.disable()
         controller?.release()
         super.onDestroy()
     }
@@ -150,101 +276,38 @@ class PlayerActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PlayerScreen(player: MediaController, pip: Boolean, enterPip: () -> Unit, reportVideo: (Boolean) -> Unit, close: () -> Unit) {
-    var position by remember { mutableLongStateOf(0L) }
-    var duration by remember { mutableLongStateOf(0L) }
-    var playing by remember { mutableStateOf(player.isPlaying) }
-    var index by remember { mutableIntStateOf(player.currentMediaItemIndex) }
-    var video by remember { mutableStateOf(false) }
-    var dragging by remember { mutableStateOf<Float?>(null) }
-    var repeat by remember { mutableIntStateOf(player.repeatMode) }
-    var shuffle by remember { mutableStateOf(player.shuffleModeEnabled) }
-    var speed by remember { mutableFloatStateOf(player.playbackParameters.speed) }
-    var error by remember { mutableStateOf("") }
-    val sleep by PlaybackService.sleep.collectAsState()
-    LaunchedEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onEvents(p: Player, events: Player.Events) {
-                playing = p.isPlaying; index = p.currentMediaItemIndex
-                video = p.videoSize.width > 0 || (p.currentTracks.groups.any { it.type == androidx.media3.common.C.TRACK_TYPE_VIDEO && it.isSelected })
-                reportVideo(video)
-                repeat = p.repeatMode; shuffle = p.shuffleModeEnabled; speed = p.playbackParameters.speed
-                error = p.playerError?.let { "This file can't be played here. It may be damaged or use an unsupported codec." }.orEmpty()
-            }
-        }
-        player.addListener(listener)
-        while (true) {
-            position = player.currentPosition; duration = player.duration.coerceAtLeast(0)
-            delay(if (pip) 1000 else 250)
-        }
+/** Large cover art for the player, and the colour its light is tinted with. */
+internal object PlayerArt {
+    private const val COVER_PX = 1024
+
+    /** Songs: the embedded cover, then PRISM's companion, then Android's thumbnail. Videos: a small frame, for the tint. */
+    fun load(context: Context, uri: Uri, audio: Boolean): Bitmap? = runCatching {
+        if (audio) {
+            retrieve(context, uri) { it.embeddedPicture }?.let { decode(it) }
+                ?: Artwork.companion(context, uri.toString()).takeIf { it.isFile }?.let { decode(it.readBytes()) }
+                ?: runCatching { context.contentResolver.loadThumbnail(uri, Size(COVER_PX, COVER_PX), null) }.getOrNull()
+        } else retrieve(context, uri) { it.getScaledFrameAtTime(5_000_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 96, 96) }
+    }.getOrNull()
+
+    /** The picture's average colour, lifted so it reads as light on black. */
+    fun tint(bitmap: Bitmap): Color {
+        val px = Bitmap.createScaledBitmap(bitmap, 1, 1, true).getPixel(0, 0)
+        val hsv = FloatArray(3)
+        android.graphics.Color.colorToHSV(px, hsv)
+        hsv[1] = (hsv[1] * 1.35f).coerceIn(0.2f, 0.85f)
+        hsv[2] = hsv[2].coerceIn(0.45f, 0.85f)
+        return Color(android.graphics.Color.HSVToColor(hsv))
     }
-    if (pip) {
-        PlayerSurface(player, Modifier.fillMaxSize().background(Color.Black), surfaceType = SURFACE_TYPE_SURFACE_VIEW)
-        return
-    }
-    val title = player.mediaMetadata.title?.toString().orEmpty()
-    Column(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).verticalScroll(rememberScrollState()).padding(PrismSpace.l),
-        verticalArrangement = Arrangement.spacedBy(PrismSpace.l),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
-            GlassIconButton(R.drawable.ic_chevron_back, "Close player", close)
-            PrismText(title.ifBlank { "Player" }, Modifier.weight(1f), style = Prism.type.headline, maxLines = 2)
-            if (video) GlassIconButton(R.drawable.ic_image, "Picture in picture", enterPip)
-        }
-        Box(Modifier.fillMaxWidth().aspectRatio(if (video) 16f / 9 else 1.6f).glass(RoundedCornerShape(26.dp), GlassStyle.Tinted),
-            contentAlignment = Alignment.Center) {
-            if (video) PlayerSurface(player, Modifier.fillMaxSize(), surfaceType = SURFACE_TYPE_SURFACE_VIEW)
-            else Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                PrismIcon(R.drawable.ic_music, null, size = 56.dp, tint = PrismColors.Silver)
-                Note("Keeps playing when you leave PRISM")
-            }
-        }
-        if (error.isNotBlank()) Note(error, PrismColors.Fault)
-        GlassPanel {
-            val shown = dragging?.let { (it * duration).toLong() } ?: position
-            GlassSlider(if (duration > 0) (dragging ?: (position.toFloat() / duration)).coerceIn(0f, 1f) else 0f, { dragging = it }, "Position")
-            LaunchedEffect(dragging) {
-                val target = dragging ?: return@LaunchedEffect
-                delay(250)
-                if (dragging == target) { player.seekTo((target * duration).toLong()); dragging = null }
-            }
-            Row { PrismText(clock(shown), style = Prism.type.caption, color = PrismColors.Muted); Box(Modifier.weight(1f)); PrismText(clock(duration), style = Prism.type.caption, color = PrismColors.Muted) }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                GlassButton("⏮︎", { player.seekToPrevious() }, kind = ButtonKind.Quiet)
-                GlassButton("−10", { player.seekBack() }, kind = ButtonKind.Quiet)
-                GlassButton(if (playing) "Pause" else "Play", { if (playing) player.pause() else player.play() }, kind = ButtonKind.Primary,
-                    icon = if (playing) null else R.drawable.ic_play)
-                GlassButton("+10", { player.seekForward() }, kind = ButtonKind.Quiet)
-                GlassButton("⏭︎", { player.seekToNext() }, kind = ButtonKind.Quiet)
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                GlassChoiceChip(when (repeat) { Player.REPEAT_MODE_ONE -> "Repeat one"; Player.REPEAT_MODE_ALL -> "Repeat all"; else -> "Repeat off" },
-                    repeat != Player.REPEAT_MODE_OFF, { player.repeatMode = (repeat + 1) % 3 })
-                GlassChoiceChip("Shuffle", shuffle, { player.shuffleModeEnabled = !shuffle })
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
-                GlassSelect("Speed", speed.toString(), listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).map { it.toString() to "${it}×" },
-                    { player.setPlaybackSpeed(it.toFloat()) }, Modifier.weight(1f))
-                GlassSelect("Sleep timer", when { sleep.endOfItem -> "-1"; sleep.until > 0 -> "on"; else -> "0" },
-                    listOf("0" to "Off", "15" to "15 min", "30" to "30 min", "45" to "45 min", "60" to "60 min", "-1" to "End of item") +
-                        (if (sleep.until > 0) listOf("on" to "Until ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(sleep.until)}") else emptyList()),
-                    { if (it != "on") PlaybackService.setSleep(it.toInt()) }, Modifier.weight(1f))
-            }
-        }
-        if (player.mediaItemCount > 1) GlassPanel {
-            SectionTitle("Up next", "${player.mediaItemCount} items")
-            (0 until player.mediaItemCount).forEach { i ->
-                val item = player.getMediaItemAt(i)
-                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { player.seekTo(i, 0); player.play() }.padding(vertical = PrismSpace.xs),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                    if (i == index) StatusDot(PrismColors.Cyan) else Box(Modifier.size(7.dp))
-                    PrismText(item.mediaMetadata.title?.toString().orEmpty(), Modifier.weight(1f), style = Prism.type.body,
-                        color = if (i == index) PrismColors.White else PrismColors.Muted, maxLines = 1)
-                }
-            }
-        }
+
+    private fun <T> retrieve(context: Context, uri: Uri, read: (MediaMetadataRetriever) -> T?): T? = runCatching {
+        MediaMetadataRetriever().use { r -> r.setDataSource(context, uri); read(r) }
+    }.getOrNull()
+
+    private fun decode(bytes: ByteArray): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= COVER_PX && bounds.outHeight / (sample * 2) >= COVER_PX) sample *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
     }
 }

@@ -1,10 +1,10 @@
-# Test report · 2.0.0-beta05 (in progress)
+# Test report · 2.0.0-beta06 (in progress)
 
 Built and tested on 2026-12-03 in a Linux container: 4 CPUs, JDK 21, Android SDK 36, and Robolectric runtimes for Android 11 (API 30) and Android 16 (API 36). **There was no phone or emulator.** Nothing in this report was run on a real device. Everything a phone must confirm is under **Not tested**.
 
 ## Automated
 
-**121 tests: 120 passed, 0 failed, 1 skipped on purpose** (the transfer benchmark, which runs only when `PRISM_BENCHMARK=1`). **Lint: no issues** (`NewApi`/`InlinedApi` at minSdk 30 included). The debug and optimized APKs build.
+**132 tests: 131 passed, 0 failed, 1 skipped on purpose** (the transfer benchmark, which runs only when `PRISM_BENCHMARK=1`). **Lint: no issues** (`NewApi`/`InlinedApi` at minSdk 30 included). The debug and optimized APKs build.
 
 | Suite | What it proves | Brief / audit |
 |---|---|---|
@@ -21,6 +21,7 @@ Built and tested on 2026-12-03 in a Linux container: 4 CPUs, JDK 21, Android SDK
 | `LocalHubTest` (5) | Pairing, rate limit, sessions, transfers with resume and SHA-256 check, codes scoped to one file and one viewer, HTTPS pairing + Range seek + cross-origin block | F-02, F-07 |
 | `PlainHttpTest` (1) | Plain `http://` on the hub port gets a 301 to `https://`; HTTPS still served on the same port | F-07 |
 | `BroadcastTest` (5) | **Real HTTPS**: player page, OTP, single use, viewer role can't use other routes, Range 206, ETag 304, SRT→VTT, Remove/Stop end access, viewer limit, 4 h expiry, moved source → 410 | F-11 |
+| `ScreenFeedTest` (7) | **Screen sharing (N-29).** The codec string comes from the SPS; a viewer starts with the format and waits for a key frame, and SPS/PPS ride in front of every key frame; **a viewer that stops reading drops ~4 MB of backlog and resumes at the next key frame without blocking the encoder or other viewers**; closing ends every stream with a reason; idle streams get pings. **Real HTTPS**: Everyone-on-Wi-Fi join without a code → live stream (`application/octet-stream`, `no-store`) → key frame arrives → **Remove cuts the stream at once** → Stop closes the feed; With-a-code mode refuses a wrong code and accepts the viewer OTP; watch party is refused for a screen broadcast | Owner request |
 | `BoardPartyTest` (3) | Clipboard cleaning, limits and permissions; watch-party position, pause and state | Hub |
 | `HubLifecycleTest` (2) | Stop cancels the hub's own jobs without blocking; late jobs are cancelled at once | F-05 |
 | `OutboundPolicyTest` (8) | Only public addresses, including after redirects and inside IPv6; mixed DNS answers rejected | F-03 |
@@ -28,12 +29,13 @@ Built and tested on 2026-12-03 in a Linux container: 4 CPUs, JDK 21, Android SDK
 | `PlaylistScheduleTest` (4) | Channel → Videos tab, playlist parsing, start times, readiness by time and Wi-Fi | Downloads |
 | `Android11ScreensTest` (7) | Download, Queue, Library, Vault, Hub, Nearby gate and Settings draw on an **Android 11** runtime | minSdk 30 |
 | `ScreenshotTest` (7) | The same screens on Android 16, with no Material | F-13, F-14 |
+| `PlayerScreenshotTest` (4) | The new player screen with fake media: a song with a cover (colour-lit), a song without one, a video in portrait with Up next, and landscape full screen (N-30) | Owner request |
 | `PrismIntroTest` (3) | The app opens once whether the intro film completes or fails | F-15 |
 | `BetaTest` (3) | MP4Vault V2 interop with the Python reference vault | Vault |
 | `GlassMathTest` (3) | Glass math | — |
 | `NativeLinkBenchmark` (1, opt-in) | See below | §10 |
 
-Screenshots (`app/build/screenshots/`) were looked at after each UI change: Queue filters, Vault tab, Hub Connect, and Nearby Fast transfer before and after pairing.
+Screenshots (`app/build/screenshots/`) were looked at after each UI change: Queue filters, Vault tab, Hub Connect, Nearby Fast transfer before and after pairing, and (beta06) the four player screens.
 
 ## Checked on this machine (not on a phone)
 
@@ -64,6 +66,13 @@ Screenshots (`app/build/screenshots/`) were looked at after each UI change: Queu
   - The light field painted at 1/8 size and stretched matches the full-size version: the largest pixel difference on Library, Download, Queue and Android 11 Library screenshots is 2 levels out of 255.
   - The Settings screenshot shows the new Live blur row.
   - All suites still pass.
+- **beta06 web player and live screen in a browser.** A mock hub (Node) served the real `watch.html`, `watch.css`, `watch.js` and `live.js` with the hub's CSP, and headless Chromium drove them at 1366×860 and as a 390×844 touch phone:
+  - gate with the 8 code boxes, auto-join on the 8th character, library grid and list, folders, search, sort and select, a video and a song, speed and settings menus, the shortcut sheet, resume, idle hiding of the controls
+  - touch: one tap shows/hides the controls, a double tap on the right third skipped 2.4 s → 12.7 s
+  - watch party: the viewer switched to the host's file and was at 6.7 s for a host position of about 6.5 s; the banner went away when the party ended
+  - **live screen**: a real H.264 High-profile stream (libx264, 1280×720, 30 fps, no B-frames) in PRISM's frame format was decoded by WebCodecs and drawn at 29–31 fps, about 4.7 Mbps, with no page errors, on desktop and phone sizes
+  - fixed from those screenshots: the song poster was clipped, the LIVE badge overlapped the title, phone controls overflowed, and taps on the title strip were ignored
+  - Not covered here: sound (headless has no audio device), Safari and Firefox, and a real phone encoder.
 - **Web hub (from beta04, unchanged here).** Watch-party sync was checked in Chromium, with the viewer within 0.2 s of the host. The broadcast player ran in Chromium against a mock of the hub. `node --check` passes on all JS files.
 
 ## Device-tested
@@ -93,11 +102,15 @@ Brief §3 asks for a beta04 baseline on real phones before changes. That baselin
 
   Record MB/s, the band, and any failure.
 - [ ] Android 11: the app opens, the intro plays, glass is Static, and Nearby asks for Location.
-- [ ] Player: background audio, lock-screen controls, picture-in-picture, sleep timer.
+- [ ] **beta06 items:** every **Test this** entry under 2.0.0-beta06 in [CHANGELOG.md](../CHANGELOG.md): screen sharing in both modes, each quality, with and without sound, rotation, Remove and Stop; the new app player and its gestures; the new browser player on a laptop and a phone; press and haptics.
+- [ ] **Screen sharing on Android 14+ and Android 11**: the consent prompt, the notification with **Stop sharing**, and that sharing keeps going with the screen on while PRISM is in the background. Note the delay a viewer sees (wave a hand over a stopwatch app) and the phone's temperature after 10 minutes.
+- [ ] Player: background audio, lock-screen controls, picture-in-picture (auto on Android 12+), sleep timer.
 - [ ] Share sheet from YouTube: the sheet appears and the link is queued.
 - [ ] Bring-your-own tunnel ([GUIDE.md](../GUIDE.md#away-from-home-your-own-tunnel)) on a real tailnet through a home subnet router. It is checked only in code and unit tests.
 
 ## Known issues and limits
+
+- **Screen sharing (beta06):** apps that set `FLAG_SECURE` (banking, many streaming apps) show black to viewers, and apps that opt out of playback capture are silent; Android decides both. Sound needs WebCodecs audio in the viewer's browser; older Safari shows the picture without sound. Each viewer gets its own stream, so 1080p to many viewers on weak Wi-Fi will skip frames (each slow viewer skips to the next key frame on its own).
 
 - **Fast transfer forgets its pairing when the hub stops.** This is deliberate: pairing lives in memory only. To resume after a hub restart, pair again and then tap Resume. Kept parts are deleted after 3 days.
 - **Saving a received file copies it once more** (from PRISM's private part file into Received). That's extra time on very large files after the transfer bar reaches 100% ("Saving…").

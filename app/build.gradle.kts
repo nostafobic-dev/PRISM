@@ -41,8 +41,8 @@ android {
         // Android 11 and newer; built and tuned for Android 16.
         minSdk = 30
         targetSdk = 36
-        versionCode = 207
-        versionName = "2.0.0-beta05"
+        versionCode = 208
+        versionName = "2.0.0-beta06"
     }
 
     signingConfigs {

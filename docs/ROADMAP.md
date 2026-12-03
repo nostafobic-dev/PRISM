@@ -2,6 +2,15 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta06: screen sharing, players, touch (owner's request)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Broadcast → **Screen**: live screen to browsers, With a code or Everyone on Wi-Fi, optional sound (playback capture only) | ✅ code + tests (fan-out, wire format, slow viewer, HTTPS end to end); browser decoding checked in headless Chromium against a mock stream · *Test this* on a phone with laptops and phones as viewers (N-29) |
+| 2 | Web player rebuilt (overlay chrome, seek track, glass menus, up next, ambient colour, shortcuts) | ✅ code; checked in headless Chromium at desktop and phone sizes (gate, library, video, song, menus, watch party, live) · *Test this* in Safari and Firefox |
+| 3 | App player rebuilt (cover-lit song view, video gestures, full screen, PiP auto-enter, Playback sheet) | ✅ code + screenshots (`player-*.png`) · *Test this* on a phone (N-30) |
+| 4 | Touch: liquid press, haptics, lens stretch, spring menus and sheets; new media icons | ✅ code + screenshots · *Test this* |
+
 ## 2.0.0-beta05: reliability pass (owner's brief)
 
 Dependable first, decorative polish later. Every item still needs the owner's phone checks in [TEST_REPORT.md](TEST_REPORT.md) before it counts as finished.
@@ -32,7 +41,7 @@ Legend: ✅ done · 🔨 in progress · ⏳ planned · *Test this* = needs a rea
 | M5 | Hub core | F-05, F-07, F-08, F-09, F-10 | ✅ 2.0.0-beta01 |
 | M6 | Nearby & files | F-01, F-02, F-06 | ✅ 2.0.0-beta01 |
 | M7 | Broadcast | F-11, F-12 | ✅ 2.0.0-beta01 |
-| M8 | Polish & release | Part 5 checklist | 🔨 device checks in docs/TEST_REPORT.md, then release signing |
+| M8 | Polish & release | Part 5 checklist | 🔨 beta06 adds screen sharing and the new players; device checks in docs/TEST_REPORT.md, then release signing |
 
 > **2.0.0-beta01:** M1–M7 are implemented and covered by automated tests. What still needs a real phone is listed in [TEST_REPORT.md](TEST_REPORT.md). The milestone notes below describe each milestone as it was planned.
 

@@ -2,6 +2,50 @@
 
 Newest first.
 
+## 2.0.0-beta06 · 2026-12-03
+
+Screen sharing, two new players, and touch that answers. None of it has been checked on a phone yet: see [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
+
+**Added**
+- **Share your screen live (Hub → Broadcast → Screen).** Viewers watch your phone's screen in a browser, live, while you use any app.
+  - **Who can watch**: **With a code** (each viewer types the 15-second, single-use viewer code from your phone, the same as file broadcasts) or **Everyone on Wi-Fi** (anyone on this network with the link; the screen says so plainly and shows how many are watching). **Remove** cuts one viewer off at once; **Stop sharing** ends it for everyone.
+  - **Quality**: 720p · smooth (5 Mbps), 1080p · sharp (9 Mbps) or 720p · 60 fps (7 Mbps). The picture turns with the phone.
+  - **Share sound** (off by default): viewers also hear what apps play, captured from playback, **never the microphone**. Android asks for permission the first time. Apps that block capture (most streaming apps) stay silent, and some show black.
+  - Android asks you to confirm before sharing starts. A notification with **Stop sharing** stays while it runs.
+  - Viewers' browsers decode the stream themselves (WebCodecs). It needs a recent Chrome, Edge, Safari 16.4+ or Firefox 130+ (sound needs a browser with WebCodecs audio, which older Safari lacks); older browsers get a clear message instead of a black box. A viewer on slow Wi-Fi skips ahead instead of falling further behind, and other viewers aren't slowed.
+- **A new player in the app.** Songs get a large cover with its colours lighting the screen, a scrubbing seek bar that shows the time under your finger, a polished play button, shuffle and repeat with a lit dot, and an **Up next** list with covers and a "now playing" meter. Videos get overlay controls that hide after 3 seconds:
+  - **double-tap** the left or right side to skip 10 s (taps add up), the middle to play or pause
+  - **swipe up or down** on the left for brightness, on the right for volume
+  - **full screen** turns the phone to landscape; turning it back by hand leaves full screen
+  - on Android 12+ a playing video floats in picture-in-picture as soon as you swipe home
+  - speed, sleep timer, repeat and shuffle are in one **Playback** sheet (⋯)
+- **A new broadcast player in the browser** (the page viewers open).
+  - A cleaner top bar with the PRISM emblem, and the code entered in 8 boxes.
+  - Controls float over the picture and hide while it plays. Click to play or pause, double-click for full screen; on phones, tap to show the controls and double-tap the sides to skip 10 s.
+  - A seek bar that shows the time under the pointer, glass menus for speed and settings (repeat, shuffle, sleep timer, shortcuts), an **Up next** list, the cover's colour lighting the page, resume bars on files you've started, and a shortcut sheet (press **?**).
+  - New keys: **0–9** jump to 0–90 %, **↑/↓** volume, **< >** speed.
+
+**Changed**
+- **Touch feels physical everywhere.** Buttons, chips, icons, tiles and rows sink slightly under a finger and spring back with a small overshoot. Switches, segmented controls, menus and sliders give a light haptic tick. The tab bar's lens stretches as it travels. Menus grow out of the field that opened them and sheets rise with a soft spring; with Reduced motion they simply appear.
+- New icon set for media and broadcast controls (play, pause, skip, ±10 s, volume, full screen, picture-in-picture, speed, repeat, shuffle, sleep, cast, sound, stop).
+- The Hub tile and the hub notification say **Sharing your screen · N watching** while a screen broadcast runs.
+
+**Permissions**
+- `RECORD_AUDIO`: asked only when you turn on **Share sound**, and used only to capture other apps' playback (AudioPlaybackCapture). PRISM never opens the microphone.
+- `FOREGROUND_SERVICE_MEDIA_PROJECTION` and `FOREGROUND_SERVICE_MICROPHONE`: required by Android 14+ for the screen-sharing notification.
+
+**Test this**
+- [ ] Install `…-optimized.apk` over beta05 and check **Settings** reads `2.0.0-beta06-optimized (208)`.
+- [ ] **Hub → Broadcast → Screen**, **With a code**, quality 720p · smooth, **Share my screen**. Confirm Android's prompt. On a laptop on the same Wi-Fi, open the link, enter a name and the viewer code: your phone's screen appears within about 2 seconds. Open a few apps and scroll: note the delay and smoothness (the stats in the corner show size, fps and Mbps).
+- [ ] Rotate the phone while sharing: the viewer's picture turns too.
+- [ ] Turn on **Share sound**, allow the permission, start again and play a song in another app: the laptop plays it after **Tap for sound**, in step with the picture. Speak: your voice must **not** be heard.
+- [ ] **Everyone on Wi-Fi**: a second device joins with only its name. **Remove** it on the phone: its picture stops at once. **Stop sharing** from the notification: viewers see "Screen sharing ended".
+- [ ] Try the 1080p and 60 fps qualities and a phone browser (Chrome on Android, Safari on iPhone). Please send the phone model and which quality looked best.
+- [ ] Play a song from **Library**: cover, colours, seek by dragging (the time bubble follows), shuffle/repeat dots, Up next. Lock the phone: lock-screen controls still work.
+- [ ] Play a video: tap to show and hide the controls, double-tap left/right (twice quickly = 20 s), swipe for brightness and volume, **full screen** and back by rotating, swipe home to float it (Android 12+).
+- [ ] Broadcast files and open the link on a laptop and a phone: the new player, menus, shortcuts (**?**), and a watch party still keep in sync.
+- [ ] Press and hold buttons, tiles and tabs anywhere in the app: they sink and spring back; switches and tabs tick.
+
 ## 2.0.0-beta05 · 2026-12-03
 
 A reliability pass from the owner's brief. None of it has been checked on a phone yet: see [docs/TEST_REPORT.md](docs/TEST_REPORT.md).

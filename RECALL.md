@@ -31,10 +31,12 @@ Read this first in a new session, then `docs/FUTURE.md` (the plan) and `CLAUDE.m
 | beta02 | Bug: other devices got "didn't send any data" because the address had no `https://` (the UI had hidden the prefix). Fix: the hub detects plain HTTP and redirects to HTTPS; the UI shows the full URL |
 | beta03 | Bug: "problem parsing the package" on Android 13 (minSdk was 36). Fix: minSdk 30 (Android 11), target 36, APKs per ABI + universal, version-gated fallbacks, lint NewApi guard, Android 11 render tests |
 | beta04 | Added 11 features: Tools tab (trim/cut, extract audio/frame/GIF, compress, audio FX, tags & cover, subtitles add/burn/shift), Library + Media3 player, playlist/channel downloads, subtitles-only, scheduled + Wi-Fi-only downloads (WorkManager), copied-link offer, hub clipboard, broadcast watch party. 104 tests |
+| beta05 | Owner's reliability brief (done in another session, arrived as a zip): Vault tab replaces Tools, lighter tab switching, download notification, covers, certificate guidance, TCP_NODELAY, opt-in Fast transfer, optimized APK (N-26). Owner: scrolling "Finally fixed" on build 206 |
+| beta06 | Owner (new session): overwrite the repo with beta05 (`reference/` kept out, repo is public), reimagine the web and app players ("messy", "buttons and logo cheap"), add **screen sharing** to Broadcast (code or everyone on Wi-Fi; owner chose video + optional sound, two modes), make the UI feel interactive. Done: N-29 screen cast (MediaProjection → H.264 + playback-capture audio → framed HTTPS stream → WebCodecs), N-30 players and touch (liquid press, haptics). 132 tests |
 
 ## 4. Current state (end of session)
 
-- **Version:** `2.0.0-beta04`, versionCode 204, package `dev.nostafobic.prism` (debug: `.debug`), minSdk 30, targetSdk 36.
+- **Version:** `2.0.0-beta06`, versionCode 208 (state below was written at beta04; see CHANGELOG for beta05–06), package `dev.nostafobic.prism` (debug: `.debug`), minSdk 30, targetSdk 36.
 - **Tabs:** Download · Queue · Library · Tools · Hub; Settings via the top-bar gear.
 - **Tests:** 104 JVM/Robolectric tests, lint clean. Screenshots render to `app/build/screenshots/`.
 - **Owner testing beta04.** Reported so far:
