@@ -19,6 +19,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Fingerprint, face or screen lock for the Safe and the app lock: without it Android refuses every check (beta12). -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- Screen cast (N-28): the projection service, and sound that other apps play (asked for only when
          "Share sound" is turned on; AudioPlaybackCapture never records the microphone). -->

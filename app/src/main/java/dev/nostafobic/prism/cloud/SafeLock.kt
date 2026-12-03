@@ -23,8 +23,13 @@ import javax.crypto.spec.GCMParameterSpec
 internal object SafeLock {
     private const val ALIAS = "prism.safe.biometric.v1"
 
-    fun available(context: Context): Boolean =
+    /** Whether a strong fingerprint or face is set up. Never throws: if Android refuses to say, it's "no". */
+    fun available(context: Context): Boolean = runCatching {
         context.getSystemService(BiometricManager::class.java)?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+    }.getOrDefault(false)
+
+    /** What to show when Android won't run a check at all (beta12: a missing permission closed PRISM here). */
+    private const val REFUSED = "This phone wouldn't ask for your fingerprint or screen lock. Use your PIN or passphrase."
 
     private fun key(create: Boolean): SecretKey? {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -75,35 +80,39 @@ internal object SafeLock {
         val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
         if (keyguard?.isDeviceSecure != true) { done(true, null); return }
         val executor = context.mainExecutor
-        BiometricPrompt.Builder(context)
-            .setTitle("Open the Safe")
-            .setSubtitle("Confirm it's you")
-            .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
-            .build()
-            .authenticate(CancellationSignal(), executor, object : BiometricPrompt.AuthenticationCallback() {
+        try {
+            BiometricPrompt.Builder(context)
+                .setTitle("Open the Safe")
+                .setSubtitle("Confirm it's you")
+                .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                    android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                .build()
+                .authenticate(CancellationSignal(), executor, object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = done(true, null)
+                    override fun onAuthenticationError(code: Int, message: CharSequence) {
+                        val cancelled = code == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED || code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED
+                        done(false, if (cancelled) null else message.toString())
+                    }
+                })
+        } catch (e: Exception) { done(false, REFUSED) }
+    }
+
+    private fun prompt(context: Context, title: String, subtitle: String, cipher: Cipher, done: (Boolean, String?) -> Unit) {
+        val executor = ContextCompat.getMainExecutor(context)
+        try {
+            val prompt = BiometricPrompt.Builder(context)
+                .setTitle(title).setSubtitle(subtitle)
+                .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                .setNegativeButton("Use passphrase", executor) { _, _ -> done(false, null) }
+                .setConfirmationRequired(false)
+                .build()
+            prompt.authenticate(BiometricPrompt.CryptoObject(cipher), CancellationSignal(), executor, object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = done(true, null)
                 override fun onAuthenticationError(code: Int, message: CharSequence) {
                     val cancelled = code == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED || code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED
                     done(false, if (cancelled) null else message.toString())
                 }
             })
-    }
-
-    private fun prompt(context: Context, title: String, subtitle: String, cipher: Cipher, done: (Boolean, String?) -> Unit) {
-        val executor = ContextCompat.getMainExecutor(context)
-        val prompt = BiometricPrompt.Builder(context)
-            .setTitle(title).setSubtitle(subtitle)
-            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-            .setNegativeButton("Use passphrase", executor) { _, _ -> done(false, null) }
-            .setConfirmationRequired(false)
-            .build()
-        prompt.authenticate(BiometricPrompt.CryptoObject(cipher), CancellationSignal(), executor, object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = done(true, null)
-            override fun onAuthenticationError(code: Int, message: CharSequence) {
-                val cancelled = code == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED || code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED
-                done(false, if (cancelled) null else message.toString())
-            }
-        })
+        } catch (e: Exception) { done(false, REFUSED) }
     }
 }

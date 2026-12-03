@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-03.4 · applies to PRISM 2.0.0-beta11 and later
+Version 2026-12-03.5 · applies to PRISM 2.0.0-beta12 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -79,6 +79,7 @@ PRISM can install an app file (.apk, .apks or .xapk) that you tap in Files or in
 - **Seeing your apps** (apps that appear in the launcher): only to list them in Files → Apps for backup.
 - **Install apps** (REQUEST_INSTALL_PACKAGES): only to install an app file you tap; Android asks you to allow it once and to confirm each install.
 - **Record audio:** only for sharing other apps' sound during screen sharing.
+- **Biometrics** (USE_BIOMETRIC): to ask Android for your fingerprint, face or screen lock when you open the Safe or use the app lock. Android does the check; PRISM never sees your fingerprint, face or screen-lock PIN.
 - **Wake lock:** keeps the phone awake during long transfers and broadcasts.
 - **No camera permission.** To read a QR code, PRISM asks your camera app to take one photo (or you pick a screenshot). PRISM reads the code on the phone and deletes the photo straight away.
 

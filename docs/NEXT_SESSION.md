@@ -5,8 +5,9 @@ Written 2026-12-03 at the end of a long session (beta05 → beta11). Read this f
 ## Where things are
 
 - **Repo:** `nostafobic-dev/PRISM` (private since 2026-12-03, owner's choice). Work happens on **`main`** (owner, 2026-12-03). The earlier work branch `ccr-2e701641-hxseha` was fast-forwarded into `main` and is no longer used.
-- **Last release:** `2.0.0-beta11`, versionCode **221**: the owner's 14-item bugs list. All pushed, APK sent.
-- **Next versionCode:** 222. Bump it every build so it installs over the last one.
+- **Last release:** `2.0.0-beta12`, versionCode **222**: the Safe crash fix (missing `USE_BIOMETRIC`), on top of beta11 (the owner's 14-item bugs list). All pushed, APK sent.
+- **Next versionCode:** 223.
+- **Open question to the owner:** batching previews and log entries to cut Telegram flood waits (3 → about 1.25 messages per file, plus slowing down after a wait). Proposed after beta11; not built until they say yes. Bump it every build so it installs over the last one.
 - `reference/` (old V1.2.0 source) is **not** in the repo (`.gitignore`); it's only in the owner's zips.
 
 ## How the owner works

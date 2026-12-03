@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2.0.0-beta12 · 2026-12-03
+
+Fixes the Safe crash your error report caught.
+
+**Fixed**
+- **The Safe closed PRISM** when it opened (after setup, after unlocking with the right passphrase or PIN, and in Safe settings), and so did the app lock and fingerprint unlock. PRISM never asked Android for permission to use the fingerprint and screen-lock check (`USE_BIOMETRIC`), so Android refused every check. PRISM now declares it (Android grants it at install, with no question), and if Android ever refuses a check again, PRISM says so and lets you use your PIN or passphrase instead of closing.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta12 (222)`; you're asked to agree to the updated privacy policy (it now lists the biometrics permission).
+- [ ] Set up the Safe (PIN or password): it opens and stays open; **Safe settings** opens.
+- [ ] Lock the Safe and open it with the PIN or password, then with your fingerprint: no crash.
+- [ ] Safe settings → turn on fingerprint unlock: Android asks for your fingerprint.
+- [ ] **You → App lock** on: leave PRISM and come back: the cover asks for your fingerprint or screen lock.
+- [ ] If anything closes PRISM: **You → Last error report → Copy** and send it to me.
+
 ## 2.0.0-beta11 · 2026-12-03
 
 The fixes from your bugs list: phone-to-phone sharing with Send and Receive, a PIN for the Safe, an app lock, Safe and cloud stability, Telegram limits, and many smaller things. Not checked on a phone yet.

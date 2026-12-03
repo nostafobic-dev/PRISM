@@ -7,7 +7,7 @@
 - back up and organise files in your own Telegram, encrypted on the phone (PRISM Cloud)
 - turn your phone into a private local hub: pair browsers, share files, broadcast your media files or share your screen live with anyone nearby, with a 15-second code
 
-> **Status: `2.0.0-beta11`.** This rebuild of V1.2.0-android fixes every finding in the [V1.2.0 master audit](docs/reference/v1.2.0-master-audit.md) (F-01 … F-15). beta11 fixes the owner's bugs list: phone-to-phone **Send** and **Receive** with a QR code, a **PIN** for the Safe, an **app lock**, Safe and cloud stability and Telegram limits. beta10 lets you watch a friend's broadcast inside PRISM, installs .apk/.apks/.xapk files, adds audio and subtitle tracks to the player and trims the web hub. beta09 split PRISM into four sides (Media, Hub, Cloud and a new Files side with cleaning and app backup), fixes Telegram sign-in and asks for the passphrase once per phone. beta08 gave the whole app a new look: warm paper and white cards (or a dark theme), black pills, a floating tab bar, motion on every page, and a new logo and app icon. beta07 added:
+> **Status: `2.0.0-beta12`.** This rebuild of V1.2.0-android fixes every finding in the [V1.2.0 master audit](docs/reference/v1.2.0-master-audit.md) (F-01 … F-15). beta12 fixes the Safe and app-lock crash (a missing biometrics permission). beta11 fixes the owner's bugs list: phone-to-phone **Send** and **Receive** with a QR code, a **PIN** for the Safe, an **app lock**, Safe and cloud stability and Telegram limits. beta10 lets you watch a friend's broadcast inside PRISM, installs .apk/.apks/.xapk files, adds audio and subtitle tracks to the player and trims the web hub. beta09 split PRISM into four sides (Media, Hub, Cloud and a new Files side with cleaning and app backup), fixes Telegram sign-in and asks for the passphrase once per phone. beta08 gave the whole app a new look: warm paper and white cards (or a dark theme), black pills, a floating tab bar, motion on every page, and a new logo and app icon. beta07 added:
 > - **PRISM Cloud**: your own Telegram as an encrypted cloud and file manager, with no PRISM server, plus the **Safe** (its own passphrase and fingerprint) and automatic **camera-roll backup**.
 > - **Remote access**: reach the hub away from home with Tailscale, your own tunnel, or a one-tap bore tunnel.
 > - A plain-language **[privacy policy](PRIVACY.md)**, shown once before you start.
@@ -45,9 +45,9 @@ PRISM runs on **Android 11 to Android 16** and is built for Android 16. Pick one
 
 | APK | For | Size |
 |---|---|---|
-| `PRISM-2.0.0-beta11-arm64-v8a-optimized.apk` | Almost every phone from the last 7 years (64-bit ARM). **Start with this one** | ~79 MB |
-| `PRISM-2.0.0-beta11-armeabi-v7a-optimized.apk` | Older or budget phones with a 32-bit ARM CPU | ~72 MB |
-| `PRISM-2.0.0-beta11-universal-optimized.apk` | Any device, when you're not sure (contains all four) | ~250 MB |
+| `PRISM-2.0.0-beta12-arm64-v8a-optimized.apk` | Almost every phone from the last 7 years (64-bit ARM). **Start with this one** | ~79 MB |
+| `PRISM-2.0.0-beta12-armeabi-v7a-optimized.apk` | Older or budget phones with a 32-bit ARM CPU | ~72 MB |
+| `PRISM-2.0.0-beta12-universal-optimized.apk` | Any device, when you're not sure (contains all four) | ~250 MB |
 | `…-x86_64-optimized.apk`, `…-x86-optimized.apk` | Emulators, Chromebooks, some tablets | ~82 MB |
 
 **Optimized** APKs are release code that isn't debuggable, so they run at full speed. **Debug** APKs (`…-debug.apk`) are the same app with debugging on, which makes them noticeably slower. Both use the same package and public test key, so either one installs over the other and keeps your data.

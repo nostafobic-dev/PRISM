@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta12: Safe crash fix (owner's error report)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Declare `USE_BIOMETRIC` (every fingerprint and screen-lock check was refused, closing PRISM in the Safe and the app lock); biometric calls fall back instead of crashing | ✅ code + manifest test (`ManifestPermissionsTest`) · *Test this* on a phone |
+
 ## 2.0.0-beta11: the owner's bugs list (14 items)
 
 | # | Item | Status |
