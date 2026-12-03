@@ -83,7 +83,7 @@ Goal: smooth on cheap 2–3 GB RAM phones on Android 11, and smaller downloads.
 
 ## 5. Open-source release
 
-- Release signing. Owner's decision: their own new key, or the V1.2.0 key so the release updates the old app in place.
+- Release signing with the owner's own new key. (Updating V1.2.0 in place is no longer possible: the app ID is now `dev.nostafobic_dev.prism`, decision N-21.)
 - ~~Remove `reference/v1.2.0/` from the public repo~~: never committed to this repo (decision N-18). Still check commits for anything private before release.
 - Add CONTRIBUTING.md, SECURITY.md (private vulnerability reports), CODE_OF_CONDUCT.md, and issue/PR templates.
 - License audit: every bundled component in `licenses/` and compatible with GPL-3.0 (yt-dlp, FFmpeg components, Media3, WorkManager, NanoHTTPD, Bouncy Castle, ZXing, Coil, scrypt, Geist).

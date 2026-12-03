@@ -37,7 +37,8 @@ android {
 
     defaultConfig {
         // New ID so the rebuild installs next to V1.2.0 (dev.nostafobic.grab). See docs/DECISIONS.md N-1.
-        applicationId = "dev.nostafobic.prism"
+        // App ID chosen by the owner (decision N-21). The Kotlin package/namespace stays dev.nostafobic.prism.
+        applicationId = "dev.nostafobic_dev.prism"
         // Android 11 and newer; built and tuned for Android 16.
         minSdk = 30
         targetSdk = 36

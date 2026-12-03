@@ -20,7 +20,7 @@ Choices that shape PRISM. **Open** ones need the owner's answer; until then the 
 
 | ID | Decision | Why | Status |
 |---|---|---|---|
-| N-1 | Application ID `dev.nostafobic.prism` (debug adds `.debug`). | Installs next to V1.2.0 (`dev.nostafobic.grab`) so both can be compared. Before the first release we decide whether to switch back to `dev.nostafobic.grab` and sign with the original key so it upgrades V1.2.0 in place | **Open** at M8 |
+| N-1 | Application ID `dev.nostafobic.prism` (debug adds `.debug`). | Installs next to V1.2.0 (`dev.nostafobic.grab`) so both can be compared. Before the first release we decide whether to switch back to `dev.nostafobic.grab` and sign with the original key so it upgrades V1.2.0 in place | Superseded by N-21 |
 | N-2 | No Material 3. PRISM's own design system on Compose Foundation. | Audit F-13/F-14: Material widgets kept leaking the Pixel look. Owning every control is simpler than restyling Material | Adopted |
 | N-3 | Single `:app` module, packages by layer (`design`, `ui`, later `engine`, `hub`). | Start small. Split into modules when build time or boundaries need it (likely at M5) | Adopted |
 | N-4 | Version `2.0.0-beta01`, versionCode 201 (alpha01 was 200). | Higher than V1.2.0 (123); clearly a new generation | Adopted |
@@ -40,3 +40,4 @@ Choices that shape PRISM. **Open** ones need the owner's answer; until then the 
 | N-18 | `reference/v1.2.0/` and `docs/reference/v1.2.0-master-audit.md` are kept locally only and are git-ignored; they are never pushed to the public repo. | The repo is public; the old source and audit stay private (owner decision, Dec 2026) | Adopted |
 | N-19 | Tabs: Download, Queue, Library, **Vault**, Hub. The Tools section and its utility pages are removed; Vault becomes a top-level tab. The converter code stays because the Hub's browser Convert uses it. | Owner's implementation brief: fewer, dependable features; Vault is core and must stay easy to reach | Adopted |
 | N-20 | Tab switches use a 150 ms cross-fade (no scale) and a `SaveableStateHolder` per section; long lists use `PrismLazyPage`. Frame timing comes from JankStats (`androidx.metrics:metrics-performance`, Apache-2.0) per section, shown in Diagnostics. | Brief §5: navigation must feel immediate and keep state; measure before claiming improvements | Adopted |
+| N-21 | Application ID `dev.nostafobic_dev.prism` (debug adds `.debug`). The Kotlin package and namespace stay `dev.nostafobic.prism`. | Owner asked for `dev.nostafobic-dev.prism`; Android IDs can't contain hyphens, so the owner chose the underscore form. Installs next to V1.2.0 and beta04; an in-place upgrade of V1.2.0 is no longer possible, so a release uses PRISM's own key | Adopted |

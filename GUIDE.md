@@ -13,7 +13,7 @@
 ## Install
 
 1. Copy the APK to the phone and open it. Use `PRISM-2.0.0-beta04-arm64-v8a-debug.apk` for most phones, `…-armeabi-v7a-…` for older 32-bit phones, or `…-universal-…` if unsure (it works everywhere but is about 216 MB). Allow *Install unknown apps* for your file manager or browser if Android asks.
-2. The app is called **PRISM**, with package `dev.nostafobic.prism.debug`. It installs **next to** V1.2.0 (`dev.nostafobic.grab`), so you can compare the two. Data is not shared between them: set your download folder and cookies again in Settings.
+2. The app is called **PRISM**, with package `dev.nostafobic_dev.prism.debug` (since 2.0.0-beta05). It installs **next to** V1.2.0 (`dev.nostafobic.grab`) and next to beta04 and earlier (`dev.nostafobic.prism.debug`), so uninstall those when you no longer need them. Data is not shared between them: set your download folder and cookies again in Settings, and trust the Hub certificate again on your other devices.
 3. Requirements: Android 11 or newer, any CPU type. Android 16 gets everything; see *Android versions* below.
 4. Future debug builds are signed with the same key (`app/debug.keystore`), so they install over this one and keep your data. That key is public and only for testing; never sign a release with it.
 

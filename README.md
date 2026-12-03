@@ -40,7 +40,7 @@ PRISM runs on **Android 11 to Android 16** and is built for Android 16. Pick one
 | `PRISM-2.0.0-beta04-universal-debug.apk` | Any device, when you're not sure (contains all four) | ~216 MB |
 | `…-x86_64-debug.apk`, `…-x86-debug.apk` | Emulators, Chromebooks, some tablets | ~70 MB |
 
-If an APK says "problem parsing the package" or "app not installed", try the universal one. The package is `dev.nostafobic.prism.debug`, so it installs **next to** V1.2.0. Details are in [GUIDE.md](GUIDE.md).
+If an APK says "problem parsing the package" or "app not installed", try the universal one. The package is `dev.nostafobic_dev.prism.debug` (since 2.0.0-beta05), so it installs **next to** V1.2.0 and next to beta04 and earlier. Details are in [GUIDE.md](GUIDE.md).
 
 ## Build
 

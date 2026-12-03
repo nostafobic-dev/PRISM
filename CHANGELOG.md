@@ -7,6 +7,7 @@ Newest first.
 Follows the owner's implementation brief: make PRISM dependable before adding polish.
 
 **Changed**
+- **New package name:** `dev.nostafobic_dev.prism` (test builds: `dev.nostafobic_dev.prism.debug`). Android treats it as a new app: it installs next to beta04 instead of replacing it, settings and history start fresh, and the Hub makes a new certificate.
 - **Tabs:** Download · Queue · Library · **Vault** · Hub. Vault is its own tab now instead of a page inside Tools.
 - Queue → **Create vault** opens the Vault tab straight into *New vault* with that video already chosen.
 - **Queue filters:** Active · Done · Failed (no more *All*). Queue opens on Active, which includes queued and scheduled items. Cancelled downloads are under Failed, so they can still be retried or dismissed.
@@ -21,6 +22,7 @@ Follows the owner's implementation brief: make PRISM dependable before adding po
 - The Hub's **Convert** for paired browsers is unchanged; it uses the same converter as before.
 
 **Test this**
+- [ ] Install beta05: it appears as a second PRISM next to beta04. Set the download folder again; in the Hub, trust the new certificate on your other devices.
 - [ ] The bottom bar shows exactly Download, Queue, Library, Vault, Hub.
 - [ ] Vault: create, restore, verify, scan a folder, open a record's info, export history.
 - [ ] Finish a video download, tap **Create vault** in Queue: Vault opens on *New vault* with that video as the carrier.
