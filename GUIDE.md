@@ -71,6 +71,12 @@ Your own Telegram account as cloud storage. There's no PRISM server: files go to
 - **Another phone**: sign in to the same Telegram account in PRISM and unlock with the passphrase (or recovery key) to see the same cloud.
 - **Sign out of Telegram** forgets the session and the cloud's key on this phone. Your files stay in Telegram.
 
+**Safe** (switch at the top of the Cloud tab)
+- A second lock for private documents, audio and videos, with **its own passphrase and recovery key**. The cloud's passphrase doesn't open it, and the main cloud can't see what's inside.
+- **Add files** → **Move** removes each original from the phone once it's stored; **Copy** keeps the originals.
+- Photos open inside PRISM; videos and songs play in PRISM's player. Other kinds of files open in another app only after a warning, because that app gets a decrypted copy.
+- **Safe settings**: **Unlock with fingerprint** (on this phone), **Ask for both** (passphrase and fingerprint every time), **Lock now**. The Safe also locks when you leave the Cloud tab, or two minutes after you leave PRISM. Screenshots are blocked while it's open.
+
 ### Settings
 **Glass intensity** moves the glass from Clear to Tinted. **Live blur** (Android 12+) blurs what scrolls under the top and tab bars; turn it off if scrolling feels slow. **Spectrum light** turns the color accents on and off (so does the RGB chip in the top bar). **Nearby → Fast phone-to-phone transfer** turns on the beta native transfer (off by default).
 

@@ -71,10 +71,17 @@ class PlayerActivity : ComponentActivity() {
     private var tint by mutableStateOf<Color?>(null)
     private val clock = PlayerClock()
     private var orientationWatch: OrientationEventListener? = null
+    private var secure = false
+
+    override fun onStart() { super.onStart(); if (secure) secureShowing = true }
+    override fun onStop() { if (secure) secureShowing = false; super.onStop() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        secure = intent.getBooleanExtra("secure", false)
+        // Safe files: no screenshots, screen recordings or app-switcher previews.
+        if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val uris = IntentCompat.getParcelableArrayListExtra(intent, "uris", Uri::class.java).orEmpty()
         val names = intent.getStringArrayListExtra("names").orEmpty()
         val start = intent.getIntExtra("start", 0)
@@ -266,13 +273,18 @@ class PlayerActivity : ComponentActivity() {
 
     companion object {
         /** Plays [uris] in PRISM's player, starting at [start]. */
-        fun open(context: Context, uris: List<Uri>, names: List<String>, start: Int = 0) {
+        fun open(context: Context, uris: List<Uri>, names: List<String>, start: Int = 0, secure: Boolean = false) {
             context.startActivity(Intent(context, PlayerActivity::class.java)
                 .putParcelableArrayListExtra("uris", ArrayList(uris))
                 .putStringArrayListExtra("names", ArrayList(names))
                 .putExtra("start", start)
+                .putExtra("secure", secure)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
         }
+
+        /** True while the player shows a file from the Safe, so the Safe doesn't lock (and delete it) underneath. */
+        @Volatile var secureShowing = false
+            private set
     }
 }
 

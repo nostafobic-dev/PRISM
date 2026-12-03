@@ -1,0 +1,86 @@
+package dev.nostafobic.prism.cloud
+
+import android.content.Context
+import android.hardware.biometrics.BiometricManager
+import android.hardware.biometrics.BiometricPrompt
+import android.os.CancellationSignal
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
+import android.security.keystore.KeyProperties
+import androidx.core.content.ContextCompat
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * Fingerprint unlock for the Safe (decision N-33). The Safe's key is kept on this phone a second time, encrypted
+ * with a Keystore key that Android only lets PRISM use right after a strong biometric check (fingerprint or face
+ * of class 3). Enrolling a new fingerprint destroys that key, so someone who adds their own finger can't get in;
+ * the passphrase still works.
+ */
+internal object SafeLock {
+    private const val ALIAS = "prism.safe.biometric.v1"
+
+    fun available(context: Context): Boolean =
+        context.getSystemService(BiometricManager::class.java)?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+
+    private fun key(create: Boolean): SecretKey? {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        if (!create) return null
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .setUserAuthenticationRequired(true)
+            .setUserAuthenticationParameters(0, KeyProperties.AUTH_BIOMETRIC_STRONG)
+            .setInvalidatedByBiometricEnrollment(true)
+            .build())
+        return generator.generateKey()
+    }
+
+    fun forget() { runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS) } }
+
+    /** Asks for a fingerprint, then encrypts [secret] with the biometric key. Returns iv ‖ ciphertext. */
+    fun seal(context: Context, secret: ByteArray, done: (ByteArray?, String?) -> Unit) {
+        val cipher = try {
+            forget()
+            Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key(create = true)) }
+        } catch (e: Exception) { done(null, "This phone can't keep a fingerprint key (${e.javaClass.simpleName})."); return }
+        prompt(context, "Turn on fingerprint unlock", "Confirm it's you to unlock the Safe with your fingerprint", cipher) { ok, error ->
+            if (!ok) done(null, error) else done(runCatching { cipher.iv + cipher.doFinal(secret) }.getOrNull(), null)
+        }
+    }
+
+    /** Asks for a fingerprint and decrypts what [seal] produced. */
+    fun open(context: Context, sealed: ByteArray, done: (ByteArray?, String?) -> Unit) {
+        val cipher = try {
+            val key = key(create = false) ?: run { done(null, "Fingerprint unlock was turned off. Use your passphrase."); return }
+            Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, sealed, 0, 12)) }
+        } catch (e: KeyPermanentlyInvalidatedException) {
+            forget(); done(null, "A fingerprint was added or removed on this phone, so fingerprint unlock was reset. Use your passphrase, then turn it on again."); return
+        } catch (e: Exception) { done(null, "Fingerprint unlock isn't available right now. Use your passphrase."); return }
+        prompt(context, "Unlock Safe", "Use your fingerprint", cipher) { ok, error ->
+            if (!ok) done(null, error) else done(runCatching { cipher.doFinal(sealed, 12, sealed.size - 12) }.getOrNull(), null)
+        }
+    }
+
+    private fun prompt(context: Context, title: String, subtitle: String, cipher: Cipher, done: (Boolean, String?) -> Unit) {
+        val executor = ContextCompat.getMainExecutor(context)
+        val prompt = BiometricPrompt.Builder(context)
+            .setTitle(title).setSubtitle(subtitle)
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+            .setNegativeButton("Use passphrase", executor) { _, _ -> done(false, null) }
+            .setConfirmationRequired(false)
+            .build()
+        prompt.authenticate(BiometricPrompt.CryptoObject(cipher), CancellationSignal(), executor, object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = done(true, null)
+            override fun onAuthenticationError(code: Int, message: CharSequence) {
+                val cancelled = code == BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED || code == BiometricPrompt.BIOMETRIC_ERROR_CANCELED
+                done(false, if (cancelled) null else message.toString())
+            }
+        })
+    }
+}

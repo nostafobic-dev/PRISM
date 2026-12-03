@@ -71,6 +71,9 @@ class CloudEngine(
     /** Bumped whenever the tree changes, for the UI. */
     @Volatile var version = 0L
         private set
+    /** Sees channel texts that aren't this space's log entries (the Safe's keychain, for one). */
+    @Volatile var onOtherText: ((Long, String) -> Unit)? = null
+
     /** Whether files in a new folder default to encrypted. Safe folders always are. */
     fun encrypts(folder: String) = safe || index.encrypts(folder)
 
@@ -78,7 +81,8 @@ class CloudEngine(
     suspend fun sync(): Boolean = lock.withLock {
         var changed = false
         for ((id, text) in backend.texts(index.last)) {
-            val op = CloudMessages.readOp(masterKey, text, safe) ?: continue
+            val op = CloudMessages.readOp(masterKey, text, safe)
+            if (op == null) { onOtherText?.invoke(id, text); continue }
             if (index.apply(op, id)) changed = true
         }
         if (changed) version++

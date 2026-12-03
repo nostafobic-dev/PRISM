@@ -17,6 +17,14 @@ PRISM Cloud, and the Vault makes way for it. Not checked on a phone yet: see [do
   - **Sign-in** with your number and code, your Telegram password if you use two-step verification, or a QR code from another device. A sheet explains what PRISM can and can't see before you connect. **Sign out** forgets the session and keys on this phone; your files stay in Telegram.
   - If this build has no Telegram app ID, PRISM walks you through making your own at my.telegram.org once. It stays encrypted on the phone.
 
+- **Safe: a second lock for private documents, audio and videos** (Cloud → **Safe**).
+  - Its **own passphrase** and its own recovery key, separate from the cloud's: knowing the cloud passphrase doesn't open the Safe, and the main cloud can't even see the Safe's file or folder names.
+  - **Fingerprint unlock** on this phone (or a strong face unlock), turned on in the Safe's settings. The passphrase always works too, and **Ask for both** requires the passphrase and the fingerprint every time. Adding a new fingerprint to the phone switches fingerprint unlock off until you turn it on again.
+  - **Backed up to the cloud, always encrypted**: Safe files live in the same PRISM Cloud channel, so another phone signed in to your account can open the Safe with its passphrase.
+  - **Private on the phone**: no screenshots, screen recordings or app-switcher previews while it's open; photos open inside PRISM and are decrypted into memory only; videos and songs play in PRISM's player (also screenshot-proof). Other files open in another app only after a warning. Opened files are wiped when the Safe locks.
+  - **Locks itself** when you leave the Cloud tab, or two minutes after PRISM goes to the background. **Lock now** is in its settings.
+  - **Add files** asks whether to **Move** (each original is deleted from the phone once it's safely stored) or **Copy**.
+
 **Removed**
 - **Vault (MP4Vault V2)**: the tab, the Queue's "Create vault" button, the hub's browser Vault card and the saved vault history. MP4Vault lives on in its own repository. The tabs are now **Download · Queue · Library · Cloud · Hub**.
 
@@ -25,7 +33,7 @@ PRISM Cloud, and the Vault makes way for it. Not checked on a phone yet: see [do
 - TDLib comes as a prebuilt library, pinned to an exact checksum in the build.
 
 **Test this**
-- [ ] Install `…-optimized.apk` over beta06 and check **Settings** reads `2.0.0-beta07-optimized (209)`. The tabs read Download, Queue, Library, **Cloud**, Hub, and nothing mentions Vault.
+- [ ] Install `…-optimized.apk` over beta06 and check **Settings** reads `2.0.0-beta07-optimized (210)`. The tabs read Download, Queue, Library, **Cloud**, Hub, and nothing mentions Vault.
 - [ ] **Cloud → Connect Telegram**, read the sheet, **I understand**. If asked for an app ID, follow the three steps (my.telegram.org → API development tools) and paste api_id and api_hash.
 - [ ] Sign in with your number and code (and your Telegram password if you have one). Also try **Sign in with a QR code** once. In Telegram's own app, **Settings → Devices** shows the PRISM session; the archived **PRISM Cloud** channel exists and is muted.
 - [ ] Create the cloud: a passphrase, then save the recovery key. **Upload** a few photos, a video and a large file (over 600 MB) into the top level: the transfers list and the notification show progress; the photos get previews and a lock badge. In Telegram, the channel shows only scrambled `.prsm` files and `prism:op1:` messages; no real names.
@@ -34,6 +42,10 @@ PRISM Cloud, and the Vault makes way for it. Not checked on a phone yet: see [do
 - [ ] Leave PRISM during a big upload: it keeps going (notification). Turn off Wi-Fi in the middle: it fails cleanly, and the channel has no leftover parts.
 - [ ] **Sign out**, sign in again and unlock with the passphrase; then sign out and unlock with the **recovery key** instead. A wrong passphrase is refused.
 - [ ] If you have a second phone: sign in there to the same account and unlock: the same folders and files appear, and a new folder made on one shows up on the other.
+- [ ] **Cloud → Safe**: set up a Safe passphrase (different from the cloud's) and save its recovery key. **Add files** → **Move** a photo and a PDF from Downloads: the originals disappear from the phone. **Copy** a video. Try a screenshot while the Safe is open: Android blocks it, and the app switcher shows a blank card.
+- [ ] Open the photo (it opens inside PRISM), play the video (no screenshots in the player either), and open the PDF (a warning first).
+- [ ] Safe settings → **Unlock with fingerprint**, confirm. Leave the Cloud tab and come back: the Safe asks for your fingerprint. Turn on **Ask for both**: now it wants the passphrase, then the fingerprint. Put PRISM in the background for over two minutes: the Safe is locked when you return.
+- [ ] In Telegram's PRISM Cloud channel, nothing shows the Safe's names. On a second phone, the Safe opens with its passphrase (not with the cloud's).
 
 ## 2.0.0-beta06 · 2026-12-03
 

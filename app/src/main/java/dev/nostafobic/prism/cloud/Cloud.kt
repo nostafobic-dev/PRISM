@@ -52,6 +52,20 @@ sealed interface CloudPhase {
     data class Failed(val message: String) : CloudPhase
 }
 
+/** The two spaces of PRISM Cloud: the main cloud, and the Safe behind its own lock. */
+enum class CloudSpace { Cloud, Safe }
+
+/** Where the Safe is: being looked for, not set up, locked, showing its new recovery key, or open. */
+sealed interface SafePhase {
+    data object Checking : SafePhase
+    data object NotSetUp : SafePhase
+    data class Working(val step: String) : SafePhase
+    data class Recovery(val key: String) : SafePhase
+    data class Locked(val error: String = "") : SafePhase
+    data object Open : SafePhase
+    data class Failed(val message: String) : SafePhase
+}
+
 /** One upload or download, for the transfers list. */
 data class CloudTransfer(
     val id: String, val name: String, val upload: Boolean, val done: Long = 0, val total: Long = -1,
@@ -88,6 +102,14 @@ class Cloud private constructor(private val context: Context) {
     private var watcher: (() -> Unit)? = null
     private var saveJob: Job? = null
     private val thumbs = LruCache<String, Bitmap>(12 * 1024 * 1024)
+    private val safeThumbs = LruCache<String, Bitmap>(6 * 1024 * 1024)
+    private val safeState = MutableStateFlow<SafePhase>(SafePhase.Checking)
+    val safe: StateFlow<SafePhase> = safeState.asStateFlow()
+    @Volatile var safeEngine: CloudEngine? = null
+        private set
+    private var safeKeychain: Keychain? = null
+    private var safeKey: ByteArray? = null
+    private var pendingSafe: ByteArray? = null
     private val tempDir get() = File(context.cacheDir, "cloud-temp").apply { mkdirs() }
 
     /** Whether this build already has a Telegram app ID (from the build) or the user saved one. */
@@ -340,10 +362,19 @@ class Cloud private constructor(private val context: Context) {
         secrets.put(MASTER, master)
         val cached = runCatching { secrets.get(INDEX)?.let { CloudIndex.read(JSONObject(String(it))) } }.getOrNull()
         val engine = CloudEngine(backend, master, tempDir, index = cached ?: CloudIndex())
+        // The Safe's keychain is an ordinary message in the same channel; the main log's sync spots it.
+        engine.onOtherText = { _, text -> CloudMessages.readKeychain(text, safe = true)?.let(::foundSafe) }
         this.engine = engine
         phaseState.value = CloudPhase.Ready(account)
         versionState.value = engine.version + 1
-        refresh()
+        val known = secrets.text(SAFE_KEYCHAIN)?.let { runCatching { Keychain.read(it) }.getOrNull() }
+        if (known != null) foundSafe(known) else safeState.value = SafePhase.Checking
+        scope.launch {
+            runCatching { if (engine.sync()) changed(CloudSpace.Cloud) }
+            // A phone with a cached index only reads new messages; look through the whole log once for a Safe.
+            if (safeKeychain == null) runCatching { backend.texts(0).firstNotNullOfOrNull { CloudMessages.readKeychain(it.second, safe = true) }?.let(::foundSafe) }
+            if (safeKeychain == null) safeState.value = SafePhase.NotSetUp
+        }
         // Pick up changes made on another phone as they arrive.
         watcher?.invoke()
         watcher = telegram?.listen { update ->
@@ -351,15 +382,27 @@ class Cloud private constructor(private val context: Context) {
         }
     }
 
+    fun engineFor(space: CloudSpace) = if (space == CloudSpace.Safe) safeEngine else engine
+
     /** Reads new log entries from the channel. */
     fun refresh() {
         val engine = engine ?: return
-        scope.launch { runCatching { if (engine.sync()) changed() } }
+        scope.launch {
+            runCatching { if (engine.sync()) changed(CloudSpace.Cloud) }
+            safeEngine?.let { safe -> runCatching { if (safe.sync()) changed(CloudSpace.Safe) } }
+        }
     }
 
-    private fun changed() {
-        val engine = engine ?: return
+    private fun changed(space: CloudSpace = CloudSpace.Cloud) {
         versionState.update { it + 1 }
+        if (space == CloudSpace.Safe) {
+            val safe = safeEngine ?: return
+            val key = safeKey ?: return
+            // The Safe's folder list is cached only encrypted with the Safe's own key, so it's unreadable while locked.
+            scope.launch { runCatching { secrets.putPlain(SAFE_INDEX, CloudCrypto.b64(CloudCrypto.seal(key, safe.index.json().toString().toByteArray(), SAFE_INDEX_PURPOSE))) } }
+            return
+        }
+        val engine = engine ?: return
         saveJob?.cancel()
         saveJob = scope.launch {
             delay(800)
@@ -370,17 +413,22 @@ class Cloud private constructor(private val context: Context) {
     /** Signs this phone out of Telegram and forgets the cloud's keys here. The cloud itself stays in Telegram. */
     fun logout() {
         val client = telegram
+        lockSafe()
         engine = null; keychain = null; backend = null; pendingMaster?.fill(0); pendingMaster = null
+        safeKeychain = null
         watcher?.invoke(); watcher = null
-        secrets.clear(CONNECTED, MASTER, INDEX, KEYCHAIN_SEEN, CHANNEL, DB_KEY)
+        secrets.clear(CONNECTED, MASTER, INDEX, KEYCHAIN_SEEN, CHANNEL, DB_KEY, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT)
+        runCatching { SafeLock.forget() }
         thumbs.evictAll()
         transferState.value = emptyList()
         phaseState.value = CloudPhase.Off
+        safeState.value = SafePhase.Checking
         scope.launch {
             runCatching { client?.send(TdApi.LogOut()) }
             delay(1500)
             File(context.filesDir, "tdlib").deleteRecursively()
             File(context.cacheDir, "tdlib").deleteRecursively()
+            File(context.cacheDir, "cloud-open").deleteRecursively()
             tempDir.deleteRecursively()
         }
         telegram = null
@@ -390,43 +438,171 @@ class Cloud private constructor(private val context: Context) {
     fun forgetAppId() { secrets.clear(API_ID, API_HASH); phaseState.value = CloudPhase.AppId() }
 
     // ---------------------------------------------------------------------------------------------
+    // Safe (decision N-33)
+    // ---------------------------------------------------------------------------------------------
+
+    private fun foundSafe(found: Keychain) {
+        if (found.purpose != Keychain.SAFE_PURPOSE) return
+        val first = safeKeychain == null
+        safeKeychain = found
+        secrets.putText(SAFE_KEYCHAIN, found.json())
+        if (first && safeEngine == null && safeState.value !is SafePhase.Recovery) safeState.value = SafePhase.Locked()
+    }
+
+    /** Whether fingerprint unlock is set up on this phone. */
+    val fingerprintOn get() = secrets.plain(SAFE_BIO) != null
+    /** Whether the Safe asks for both the fingerprint and the passphrase. */
+    val strict get() = secrets.plain(SAFE_STRICT) == "1"
+
+    fun setupSafe(passphrase: CharArray) {
+        val backend = backend ?: return
+        if (passphrase.size < 8) { safeState.value = SafePhase.NotSetUp; passphrase.fill(' '); return }
+        safeState.value = SafePhase.Working("Making the Safe's keys")
+        scope.launch {
+            try {
+                val created = withContext(Dispatchers.Default) { Keychain.create(passphrase, purpose = Keychain.SAFE_PURPOSE) }
+                passphrase.fill(' ')
+                backend.sendText(CloudMessages.keychain(created.keychain, safe = true))
+                safeKeychain = created.keychain
+                secrets.putText(SAFE_KEYCHAIN, created.keychain.json())
+                pendingSafe = created.masterKey
+                safeState.value = SafePhase.Recovery(RecoveryKey.format(created.recovery))
+                created.recovery.fill(0)
+            } catch (e: Exception) { safeState.value = SafePhase.Failed(authError(e)) }
+        }
+    }
+
+    fun safeRecoverySaved() {
+        val key = pendingSafe ?: return
+        pendingSafe = null
+        scope.launch { openSafe(key) }
+    }
+
+    /** Unlocks with the passphrase. In "ask for both" mode a fingerprint is asked for afterwards ([context] shows it). */
+    fun unlockSafe(passphrase: CharArray, context: Context) {
+        val keys = safeKeychain ?: return
+        safeState.value = SafePhase.Working("Unlocking")
+        scope.launch {
+            val key = runCatching { withContext(Dispatchers.Default) { keys.unlock(passphrase) } }.getOrNull()
+            passphrase.fill(' ')
+            when {
+                key == null -> safeState.value = SafePhase.Locked("That passphrase doesn't open the Safe.")
+                strict && fingerprintOn -> withContext(Dispatchers.Main) {
+                    val sealed = CloudCrypto.unb64(secrets.plain(SAFE_BIO)!!)
+                    SafeLock.open(context, sealed) { fromFinger, error ->
+                        if (fromFinger != null && fromFinger.contentEquals(key)) scope.launch { openSafe(key) }
+                        else safeState.value = SafePhase.Locked(error ?: "The Safe asks for your fingerprint too.")
+                    }
+                }
+                else -> openSafe(key)
+            }
+        }
+    }
+
+    fun unlockSafeWithRecovery(code: String) {
+        val keys = safeKeychain ?: return
+        val secret = RecoveryKey.parse(code) ?: run { safeState.value = SafePhase.Locked("That recovery key has a typo. It's 32 letters and digits."); return }
+        scope.launch {
+            val key = runCatching { keys.unlockWithRecovery(secret) }.getOrNull()
+            if (key == null) safeState.value = SafePhase.Locked("That recovery key doesn't open the Safe.") else openSafe(key)
+        }
+    }
+
+    fun unlockSafeWithFingerprint(context: Context) {
+        val sealed = secrets.plain(SAFE_BIO)?.let(CloudCrypto::unb64) ?: return
+        SafeLock.open(context, sealed) { key, error ->
+            if (key != null) scope.launch { openSafe(key) }
+            else {
+                if (error != null && "reset" in error) secrets.clear(SAFE_BIO)
+                safeState.value = SafePhase.Locked(error.orEmpty())
+            }
+        }
+    }
+
+    /** Turns fingerprint unlock on (the Safe must be open) or off. */
+    fun setFingerprint(context: Context, on: Boolean, done: (String?) -> Unit) {
+        if (!on) { secrets.clear(SAFE_BIO, SAFE_STRICT); SafeLock.forget(); done(null); return }
+        val key = safeKey ?: return done("Unlock the Safe first.")
+        SafeLock.seal(context, key) { sealed, error ->
+            if (sealed != null) secrets.putPlain(SAFE_BIO, CloudCrypto.b64(sealed))
+            done(if (sealed == null) error ?: "Fingerprint unlock wasn't turned on." else null)
+        }
+    }
+
+    fun setStrict(on: Boolean) = secrets.putPlain(SAFE_STRICT, if (on) "1" else null)
+
+    private suspend fun openSafe(key: ByteArray) {
+        val backend = backend ?: return
+        val cached = runCatching {
+            secrets.plain(SAFE_INDEX)?.let { CloudIndex.read(JSONObject(String(CloudCrypto.open(key, CloudCrypto.unb64(it), SAFE_INDEX_PURPOSE)))) }
+        }.getOrNull()
+        safeKey = key
+        val safe = CloudEngine(backend, key, tempDir, safe = true, index = cached ?: CloudIndex())
+        safeEngine = safe
+        safeState.value = SafePhase.Open
+        versionState.update { it + 1 }
+        runCatching { if (safe.sync()) changed(CloudSpace.Safe) }
+    }
+
+    /** Locks the Safe: forgets its key, its previews and any file opened from it. */
+    fun lockSafe() {
+        val wasOpen = safeEngine != null
+        safeEngine = null
+        safeKey?.fill(0); safeKey = null
+        pendingSafe?.fill(0); pendingSafe = null
+        safeThumbs.evictAll()
+        File(context.cacheDir, "safe-open").deleteRecursively()
+        if (wasOpen || safeState.value is SafePhase.Recovery) safeState.value = SafePhase.Locked()
+    }
+
+    // ---------------------------------------------------------------------------------------------
     // Files
     // ---------------------------------------------------------------------------------------------
 
-    fun makeFolder(parent: String, name: String, encrypted: Boolean, done: (String?) -> Unit = {}) {
-        val engine = engine ?: return
+    fun makeFolder(parent: String, name: String, encrypted: Boolean, space: CloudSpace = CloudSpace.Cloud, done: (String?) -> Unit = {}) {
+        val engine = engineFor(space) ?: return
         scope.launch {
             val result = runCatching { engine.makeFolder(parent, name, encrypted) }
-            changed()
+            changed(space)
             withContext(Dispatchers.Main) { done(result.exceptionOrNull()?.let(::authError)) }
         }
     }
 
-    fun rename(id: String, name: String) { val e = engine ?: return; scope.launch { runCatching { e.rename(id, name) }; changed() } }
-    fun move(id: String, parent: String) { val e = engine ?: return; scope.launch { runCatching { e.move(id, parent) }; changed() } }
-    fun delete(id: String) { val e = engine ?: return; scope.launch { runCatching { e.delete(id) }; changed() } }
+    fun rename(id: String, name: String, space: CloudSpace = CloudSpace.Cloud) { val e = engineFor(space) ?: return; scope.launch { runCatching { e.rename(id, name) }; changed(space) } }
+    fun move(id: String, parent: String, space: CloudSpace = CloudSpace.Cloud) { val e = engineFor(space) ?: return; scope.launch { runCatching { e.move(id, parent) }; changed(space) } }
+    fun delete(id: String, space: CloudSpace = CloudSpace.Cloud) { val e = engineFor(space) ?: return; scope.launch { runCatching { e.delete(id) }; changed(space) } }
 
-    /** Queues [uris] for upload into [parent]. */
-    fun upload(uris: List<Uri>, parent: String) {
-        val engine = engine ?: return
+    /**
+     * Queues [uris] for upload into [parent]. With [removeOriginals], each original is deleted from the phone once
+     * its upload is safely stored; [done] gets how many originals couldn't be removed.
+     */
+    fun upload(uris: List<Uri>, parent: String, space: CloudSpace = CloudSpace.Cloud, removeOriginals: Boolean = false, done: (Int) -> Unit = {}) {
+        val engine = engineFor(space) ?: return
         val items = uris.map { uri -> CloudTransfer(CloudOp.newId(), name(uri), upload = true, total = size(uri) ?: -1) to uri }
         transferState.update { it + items.map { (t, _) -> t } }
         CloudService.start(context)
-        items.forEach { (transfer, uri) ->
-            scope.launch {
+        scope.launch {
+            var kept = 0
+            for ((transfer, uri) in items) {
                 queue.withLock {
                     set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
                     runCatching {
                         engine.upload(source(uri, transfer.name), parent) { done, total -> set(transfer.id) { it.copy(done = done, total = total) } }
                     }.onSuccess {
                         set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }
-                        changed()
+                        changed(space)
+                        if (removeOriginals && !removeOriginal(uri)) kept++
                     }.onFailure { e -> set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(e)) } }
                 }
-                settle()
             }
+            settle()
+            if (removeOriginals) withContext(Dispatchers.Main) { done(kept) }
         }
     }
+
+    private fun removeOriginal(uri: Uri): Boolean = runCatching {
+        android.provider.DocumentsContract.deleteDocument(context.contentResolver, uri)
+    }.getOrElse { runCatching { context.contentResolver.delete(uri, null, null) > 0 }.getOrDefault(false) }
 
     /** Uploads already-built sources (camera roll); returns how many succeeded. */
     suspend fun uploadSources(sources: List<CloudSource>, parent: String, onEach: (CloudSource, Boolean) -> Unit = { _, _ -> }): Int {
@@ -447,10 +623,10 @@ class Cloud private constructor(private val context: Context) {
         return ok
     }
 
-    /** Downloads [node] into PRISM's cache and returns the file (for opening), or throws. */
-    suspend fun fetchToCache(node: CloudNode): File {
-        val engine = engine ?: throw CloudTransferException("The cloud is locked.")
-        val folder = File(context.cacheDir, "cloud-open/${node.id}").apply { mkdirs() }
+    /** Downloads [node] into PRISM's cache and returns the file (for opening), or throws. Safe files go to a folder wiped on lock. */
+    suspend fun fetchToCache(node: CloudNode, space: CloudSpace = CloudSpace.Cloud): File {
+        val engine = engineFor(space) ?: throw CloudTransferException(if (space == CloudSpace.Safe) "The Safe is locked." else "The cloud is locked.")
+        val folder = File(context.cacheDir, (if (space == CloudSpace.Safe) "safe-open/" else "cloud-open/") + node.id).apply { mkdirs() }
         val target = File(folder, CloudEngine.sanitize(node.name))
         if (target.isFile && target.length() == node.size) return target
         val transfer = CloudTransfer(CloudOp.newId(), node.name, upload = false, total = node.size)
@@ -471,9 +647,22 @@ class Cloud private constructor(private val context: Context) {
         } finally { settle() }
     }
 
+    /** A Safe image, decrypted into memory only (never written to storage). */
+    suspend fun safeImage(node: CloudNode): Bitmap? {
+        val engine = safeEngine ?: return null
+        val out = java.io.ByteArrayOutputStream()
+        engine.download(node, out)
+        val bytes = out.toByteArray()
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (bounds.outWidth / (sample * 2) >= 2048 || bounds.outHeight / (sample * 2) >= 2048) sample *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }).also { bytes.fill(0) }
+    }
+
     /** Saves [node] to the phone (Downloads / PRISM / Cloud, or the chosen folder). */
-    suspend fun save(node: CloudNode, destination: dev.nostafobic.prism.Destination): dev.nostafobic.prism.SavedFile {
-        val file = fetchToCache(node)
+    suspend fun save(node: CloudNode, destination: dev.nostafobic.prism.Destination, space: CloudSpace = CloudSpace.Cloud): dev.nostafobic.prism.SavedFile {
+        val file = fetchToCache(node, space)
         return withContext(Dispatchers.IO) { GrabFiles.publish(context, file, destination.copy(section = "Cloud"), node.name) }
     }
 
@@ -485,13 +674,14 @@ class Cloud private constructor(private val context: Context) {
         if (transferState.value.none { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }) CloudService.stop(context)
     }
 
-    /** The decrypted preview of [node], cached in memory. */
-    suspend fun thumbnail(node: CloudNode): Bitmap? {
+    /** The decrypted preview of [node], cached in memory (Safe previews are dropped when it locks). */
+    suspend fun thumbnail(node: CloudNode, space: CloudSpace = CloudSpace.Cloud): Bitmap? {
         if (node.thumb == null) return null
-        thumbs.get(node.id)?.let { return it }
-        val engine = engine ?: return null
+        val cache = if (space == CloudSpace.Safe) safeThumbs else thumbs
+        cache.get(node.id)?.let { return it }
+        val engine = engineFor(space) ?: return null
         val bytes = runCatching { engine.thumbnail(node) }.getOrNull() ?: return null
-        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.also { thumbs.put(node.id, it) }
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.also { cache.put(node.id, it) }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -554,6 +744,11 @@ class Cloud private constructor(private val context: Context) {
         private const val MASTER = "master"
         private const val INDEX = "index"
         private const val KEYCHAIN_SEEN = "keychain"
+        private const val SAFE_KEYCHAIN = "safeKeychain"
+        private const val SAFE_INDEX = "safeIndex"
+        private const val SAFE_BIO = "safeBiometric"
+        private const val SAFE_STRICT = "safeStrict"
+        private const val SAFE_INDEX_PURPOSE = "prism-safe-index-v1"
         const val CHANNEL_TITLE = "PRISM Cloud"
         const val MARKER = "[prism-cloud:v1]"
 

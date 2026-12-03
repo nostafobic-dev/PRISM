@@ -237,4 +237,36 @@ class CloudTest {
         val error = runCatching { engine.download(node, ByteArrayOutputStream()) }.exceptionOrNull()
         assertTrue("SHA-256 check catches a swapped file", error is CloudTransferException)
     }
+
+    @Test fun theSafeAndTheCloudShareAChannelButNotTheirContents() = runBlocking {
+        val channel = FakeChannel()
+        val cloudKey = CloudCrypto.randomKey()
+        val created = Keychain.create("safe phrase here".toCharArray(), quick, purpose = Keychain.SAFE_PURPOSE)
+        channel.sendText(CloudMessages.keychain(created.keychain, safe = true))
+        val cloud = CloudEngine(channel, cloudKey, temp.newFolder())
+        val safe = CloudEngine(channel, created.masterKey, temp.newFolder(), safe = true)
+        cloud.makeFolder("", "Holidays")
+        // The Safe ignores a request for an unencrypted folder: everything in it is encrypted.
+        val folder = safe.makeFolder("", "Passport scans", encrypted = false)
+        assertTrue(folder.encrypted)
+        val doc = safe.upload(source("passport.pdf", "MRZ<<<SECRET".toByteArray(), "application/pdf"), folder.id)
+        assertTrue(doc.encrypted)
+        // Each space reads only its own log, and the main cloud's sync hands over the Safe's keychain.
+        var spotted: Keychain? = null
+        val fresh = CloudEngine(channel, cloudKey, temp.newFolder()).apply { onOtherText = { _, t -> CloudMessages.readKeychain(t, safe = true)?.let { spotted = it } } }
+        fresh.sync()
+        assertEquals(listOf("Holidays"), fresh.index.all().map { it.name })
+        assertEquals(created.keychain, spotted)
+        assertArrayEquals(created.masterKey, spotted!!.unlock("safe phrase here".toCharArray()))
+        val reopened = CloudEngine(channel, created.masterKey, temp.newFolder(), safe = true)
+        reopened.sync()
+        assertEquals(setOf("Passport scans", "passport.pdf"), reopened.index.all().map { it.name }.toSet())
+        // The cloud's key can't read the Safe's log, and the Safe's keychain isn't the cloud's.
+        val withCloudKey = CloudEngine(channel, cloudKey, temp.newFolder(), safe = true)
+        withCloudKey.sync()
+        assertEquals(0, withCloudKey.index.size)
+        assertNull(channel.texts.values.firstNotNullOfOrNull { CloudMessages.readKeychain(it) })
+        val all = channel.texts.values.joinToString() + channel.documents.values.joinToString { it.first + String(it.second, Charsets.ISO_8859_1) }
+        for (leak in listOf("Passport", "passport.pdf", "SECRET")) assertFalse("'$leak' leaked", all.contains(leak))
+    }
 }
