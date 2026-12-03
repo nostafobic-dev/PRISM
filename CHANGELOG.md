@@ -12,6 +12,9 @@ Follows the owner's implementation brief: make PRISM dependable before adding po
 - **Queue filters:** Active · Done · Failed (no more *All*). Queue opens on Active, which includes queued and scheduled items. Cancelled downloads are under Failed, so they can still be retried or dismissed.
 - **Queue cards are more compact:** less padding, a smaller thumbnail, a one-line title, and Cancel sits beside the title (✕ in red) instead of in its own row. A status line that only repeats the state is hidden.
 - Queue builds only the rows on screen, so long queues stay smooth.
+- **Smoother tab switching:** a short 150 ms cross-fade instead of fade + zoom (instant with *Remove animations* on). Each tab keeps its scroll position, filter and search when you come back.
+- **Library opens instantly on revisits:** it shows the last list right away and refreshes it in the background; only visible rows are built; thumbnails are cached (bounded for low-RAM phones) and decode two at a time.
+- **Frame timing** per tab in Settings → Diagnostics (and logcat tag `PrismFrames`), to compare smoothness on real phones.
 
 **Removed**
 - The **Tools** tab and its pages: Trim & cut, Extract, Compress, Audio tools, Tags & cover, Subtitles and the on-phone Convert page, with their background services.
@@ -24,6 +27,8 @@ Follows the owner's implementation brief: make PRISM dependable before adding po
 - [ ] Hub → paired browser → Convert a file: still works.
 - [ ] Queue: only Active, Done and Failed show; cancel a download and find it under Failed with Retry; the red ✕ cancels the right item.
 - [ ] Queue with 30+ items: scrolling is smooth and every button is easy to tap.
+- [ ] Switch Download ↔ Library ↔ Queue ↔ Hub 20 times: no pause, blank frame or zoom; scroll down in Library, switch away and back, the position is kept.
+- [ ] Settings → Diagnostics → Reset frame timing, switch tabs for a minute, reopen Diagnostics and send the *Frame timing* lines (with the phone model).
 
 ## 2.0.0-beta04 · 2026-12-02
 

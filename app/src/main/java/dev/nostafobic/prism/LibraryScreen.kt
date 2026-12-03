@@ -7,6 +7,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.text.format.DateUtils
 import android.text.format.Formatter
+import android.util.LruCache
 import android.util.Size
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -55,12 +57,13 @@ import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.glass
 import dev.nostafobic.prism.ui.shell.LargeTitle
-import dev.nostafobic.prism.ui.shell.PrismPage
+import dev.nostafobic.prism.ui.shell.PrismLazyPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
-/** A file PRISM saved (download, conversion, tool output, received file). */
+/** A file PRISM saved (download or received file). */
 data class LibraryItem(val uri: Uri, val name: String, val mime: String, val size: Long, val modified: Long, val section: String) {
     val kind get() = when {
         mime.startsWith("video/") -> LibraryKind.Video
@@ -116,52 +119,97 @@ object MediaLibrary {
         }
     }.sortedByDescending { it.modified }
 
-    fun thumbnail(context: Context, item: LibraryItem): ImageBitmap? = runCatching {
-        context.contentResolver.loadThumbnail(item.uri, Size(240, 240), null).asImageBitmap()
-    }.getOrNull()
+    /** The last scan of each save location, so reopening Library shows the list at once while a fresh scan runs. */
+    private val lastScan = ConcurrentHashMap<Destination, List<LibraryItem>>()
+
+    fun cached(destination: Destination): List<LibraryItem>? = lastScan[destination]
+
+    /** Scans [destination] and keeps the result for [cached]. A fresh scan also lets missing thumbnails be tried again. */
+    fun scanAndRemember(context: Context, destination: Destination): List<LibraryItem> =
+        scan(context, destination).also { lastScan[destination] = it; noThumbnail.clear() }
+
+    /** Decoded thumbnails, bounded by size (1/16 of the app's heap, at most 24 MB) so low-RAM phones stay safe. */
+    private val thumbnails = object : LruCache<String, ImageBitmap>(
+        (Runtime.getRuntime().maxMemory() / 16).coerceAtMost(24L * 1024 * 1024).toInt(),
+    ) {
+        override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
+    }
+
+    /** Items whose thumbnail failed, so scrolling doesn't retry them on every frame they appear. */
+    private val noThumbnail = ConcurrentHashMap.newKeySet<String>()
+
+    /** At most two thumbnails decode at once, so opening Library or a fast scroll doesn't flood the CPU. */
+    val thumbnailDispatcher = Dispatchers.IO.limitedParallelism(2)
+
+    private fun key(item: LibraryItem) = "${item.uri}|${item.modified}"
+
+    fun cachedThumbnail(item: LibraryItem): ImageBitmap? = thumbnails.get(key(item))
+
+    fun thumbnail(context: Context, item: LibraryItem): ImageBitmap? {
+        val key = key(item)
+        thumbnails.get(key)?.let { return it }
+        if (key in noThumbnail) return null
+        val decoded = runCatching { context.contentResolver.loadThumbnail(item.uri, Size(240, 240), null).asImageBitmap() }.getOrNull()
+        if (decoded != null) thumbnails.put(key, decoded) else noThumbnail += key
+        return decoded
+    }
 }
 
 @Composable
 internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) -> Unit) {
     val context = LocalContext.current
-    var items by remember { mutableStateOf<List<LibraryItem>?>(null) }
+    // Start from the last scan (if any) so returning to Library doesn't flash a spinner and rebuild the list.
+    var items by remember(prefs.destination) { mutableStateOf(MediaLibrary.cached(prefs.destination)) }
     var kindName by rememberSaveable { mutableStateOf(LibraryKind.All.name) }
     val kind = LibraryKind.valueOf(kindName)
     var query by rememberSaveable { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) { refresh++; onPauseOrDispose { } }
     LaunchedEffect(prefs.destination, refresh) {
-        items = withContext(Dispatchers.IO) { runCatching { MediaLibrary.scan(context, prefs.destination) }.getOrDefault(emptyList()) }
+        val fresh = withContext(Dispatchers.IO) { runCatching { MediaLibrary.scanAndRemember(context, prefs.destination) }.getOrNull() }
+        // Keep the shown list (and every row) untouched when nothing changed; a failed scan keeps the last result.
+        if (fresh != null && fresh != items) items = fresh else if (items == null) items = emptyList()
     }
     val shown = items.orEmpty().filter { (kind == LibraryKind.All || it.kind == kind) && (query.isBlank() || it.name.contains(query, true)) }
-    PrismPage {
-        LargeTitle("Library", "Everything PRISM saved in ${prefs.destination.label}. Tap to play.")
-        GlassSegmented(LibraryKind.entries.map { it to it.label }, kind, { kindName = it.name }, Modifier.fillMaxWidth())
-        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
-            GlassField(query, { query = it }, Modifier.weight(1f), placeholder = "Search", leading = R.drawable.ic_scan)
-            val playable = shown.filter { it.playable }
-            if (playable.size > 1) GlassButton("Play all", { onPlay(playable, 0) }, icon = R.drawable.ic_play, kind = ButtonKind.Primary)
+    PrismLazyPage {
+        item(key = "header", contentType = "header") {
+            Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.l)) {
+                LargeTitle("Library", "Everything PRISM saved in ${prefs.destination.label}. Tap to play.")
+                GlassSegmented(LibraryKind.entries.map { it to it.label }, kind, { kindName = it.name }, Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+                    GlassField(query, { query = it }, Modifier.weight(1f), placeholder = "Search", leading = R.drawable.ic_scan)
+                    val playable = shown.filter { it.playable }
+                    if (playable.size > 1) GlassButton("Play all", { onPlay(playable, 0) }, icon = R.drawable.ic_play, kind = ButtonKind.Primary)
+                }
+            }
         }
         when {
-            items == null -> GlassProgress(null)
-            shown.isEmpty() -> EmptyState(R.drawable.ic_library, if (items!!.isEmpty()) "Nothing saved yet" else "No matches",
-                if (items!!.isEmpty()) "Downloads, conversions and tool results appear here." else "Try another filter or search.")
-            else -> shown.forEach { item ->
+            items == null -> item(key = "loading", contentType = "loading") { GlassProgress(null) }
+            shown.isEmpty() -> item(key = "empty", contentType = "empty") {
+                EmptyState(R.drawable.ic_library, if (items!!.isEmpty()) "Nothing saved yet" else "No matches",
+                    if (items!!.isEmpty()) "Downloads and received files appear here." else "Try another filter or search.")
+            }
+            else -> items(shown, key = { it.uri.toString() }, contentType = { "file" }) { item ->
                 LibraryRow(item, onOpen = {
                     if (item.playable) { val list = shown.filter { it.playable }; onPlay(list, list.indexOf(item)) }
                     else runCatching { GrabFiles.open(context, item.uri, item.name) }
                 }, onShare = { runCatching { GrabFiles.open(context, item.uri, item.name, true) } })
             }
         }
-        if (items != null) Note("${items!!.size} files. Files saved outside PRISM's folder are not listed.")
+        if (items != null) item(key = "footer", contentType = "footer") {
+            Note("${items!!.size} files. Files saved outside PRISM's folder are not listed.")
+        }
     }
 }
 
 @Composable
 private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Unit) {
     val context = LocalContext.current
-    var thumb by remember(item.uri) { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(item.uri) { if (item.kind != LibraryKind.Other) thumb = withContext(Dispatchers.IO) { MediaLibrary.thumbnail(context, item) } }
+    // A cached thumbnail shows on the first frame; otherwise it decodes in the background, two at a time.
+    var thumb by remember(item.uri, item.modified) { mutableStateOf(MediaLibrary.cachedThumbnail(item)) }
+    LaunchedEffect(item.uri, item.modified) {
+        if (thumb == null && item.kind != LibraryKind.Other) thumb = withContext(MediaLibrary.thumbnailDispatcher) { MediaLibrary.thumbnail(context, item) }
+    }
     val shape = RoundedCornerShape(PrismRadius.tile)
     Row(
         Modifier.fillMaxWidth().glass(shape, Prism.glass).clickable(role = Role.Button, onClickLabel = if (item.playable) "Play" else "Open", onClick = onOpen)

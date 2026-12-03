@@ -1,10 +1,11 @@
 package dev.nostafobic.prism.ui.shell
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -39,8 +41,12 @@ import dev.nostafobic.prism.design.ToastState
 import dev.nostafobic.prism.design.backdropBlur
 import dev.nostafobic.prism.design.glass
 import dev.nostafobic.prism.design.prismField
+import dev.nostafobic.prism.design.rememberReducedMotion
 
 private val TopBarHeight = 56.dp
+
+/** Section switch cross-fade. Short so a tab change feels immediate. */
+internal const val SectionFadeMs = 150
 private val TabBarClearance = 66.dp + PrismSpace.l + PrismSpace.s
 
 /**
@@ -61,16 +67,23 @@ fun PrismScaffold(
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val padding = PaddingValues(start = PrismSpace.l, end = PrismSpace.l, top = top + TopBarHeight + PrismSpace.l + PrismSpace.s,
         bottom = bottom + TabBarClearance + PrismSpace.l)
+    // Each section keeps its saved UI state (scroll position, filters, search) while another section is shown.
+    val sections = rememberSaveableStateHolder()
+    val reduced = rememberReducedMotion()
     CompositionLocalProvider(LocalToast provides toast, LocalPagePadding provides padding) {
         BackdropHost(
             Modifier.fillMaxSize(),
             content = {
                 Box(Modifier.fillMaxSize().prismField(Prism.spectrum)) {
+                    // A short cross-fade only: no scaling, so neither screen is redrawn into a transformed layer.
                     AnimatedContent(
                         targetState = selected,
-                        transitionSpec = { (fadeIn(tween(220)) + scaleIn(tween(220), initialScale = 0.985f)) togetherWith fadeOut(tween(140)) },
+                        transitionSpec = {
+                            if (reduced) EnterTransition.None togetherWith ExitTransition.None
+                            else fadeIn(tween(SectionFadeMs)) togetherWith fadeOut(tween(SectionFadeMs / 2))
+                        },
                         label = "Section",
-                    ) { content(it) }
+                    ) { route -> sections.SaveableStateProvider(route) { content(route) } }
                 }
             },
             chrome = { Chrome(tabs, selected, onSelect, toast, brand, actions) },

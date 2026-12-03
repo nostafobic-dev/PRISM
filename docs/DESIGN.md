@@ -49,7 +49,8 @@ Rules:
 | Success | prismatic sweep + check morph, `CONFIRM` haptic | 450 ms |
 | Failure | small shake + red-shifted shimmer, `REJECT` haptic | 400 ms |
 | Progress | slow shimmer along the track | loop, paused offscreen |
-| Navigation | container transform / fade-through | 300 ms |
+| Switching tabs | plain cross-fade (no scale), instant with reduced motion; each tab keeps its scroll and filters | 150 ms |
+| Navigation inside a section | container transform / fade-through | 300 ms |
 
 - Springs for anything the finger moves (the tab lens uses damping 0.72).
 - **Reduced motion** (animator scale 0) turns every effect into a short cross-fade.

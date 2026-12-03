@@ -178,6 +178,10 @@ fun SettingsScreen(store: GrabStore, prefs: Preferences) {
         Note("yt-dlp · FFmpeg · QuickJS")
         Note("Free space ${context.cacheDir.usableSpace / (1024 * 1024)} MB")
         Note(if (GrabFiles.sharedGranted) "All files access granted" else "All files access off")
+        var frames by remember { mutableStateOf(FrameStats.text()) }
+        PrismText("Frame timing this session", style = Prism.type.headline)
+        Note(frames)
+        GlassButton("Reset frame timing", { FrameStats.reset(); frames = FrameStats.text() }, kind = ButtonKind.Quiet)
     }
 }
 

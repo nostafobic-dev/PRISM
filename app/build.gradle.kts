@@ -137,6 +137,7 @@ dependencies {
     implementation(libs.media3.session)
     implementation(libs.media3.ui.compose)
     implementation(libs.androidx.work.runtime)
+    implementation(libs.androidx.metrics.performance)
     implementation(libs.coil.compose)
     implementation(libs.youtubedl.library)
     add(upstreamFfmpeg.name, "${libs.youtubedl.ffmpeg.get()}@aar")

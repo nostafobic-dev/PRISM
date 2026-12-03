@@ -28,9 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.metrics.performance.JankStats
+import androidx.metrics.performance.PerformanceMetricsState
 import dev.nostafobic.prism.design.GlassChoiceChip
 import dev.nostafobic.prism.design.GlassIconButton
 import dev.nostafobic.prism.design.PrismColors
@@ -45,6 +48,7 @@ import dev.nostafobic.prism.ui.shell.PrismScaffold
 class MainActivity : ComponentActivity() {
     private var incoming by mutableStateOf(Incoming())
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private var jankStats: JankStats? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val splash = installSplashScreen()
@@ -70,6 +74,19 @@ class MainActivity : ComponentActivity() {
                 if (introActive) PrismIntro(preferences.rgb, onPrepare = { prepared = true }, onFinish = { introActive = false })
             }
         }
+        // Frame timing per section for Settings → Diagnostics (docs/TEST_REPORT.md compares before/after with it).
+        jankStats = runCatching { JankStats.createAndTrack(window) { FrameStats.record(it) } }.getOrNull()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        jankStats?.isTrackingEnabled = true
+    }
+
+    override fun onPause() {
+        jankStats?.isTrackingEnabled = false
+        android.util.Log.i("PrismFrames", FrameStats.text())
+        super.onPause()
     }
 
     /**
@@ -150,6 +167,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
         }
     }
     BackHandler(route != Destination.Start.route) { route = Destination.Start.route }
+    val view = LocalView.current
+    LaunchedEffect(route) { PerformanceMetricsState.getHolderForHierarchy(view).state?.putState(FrameStats.SECTION, route) }
     val play: (Uri, String) -> Unit = { uri, name -> PlayerActivity.open(context, listOf(uri), listOf(name)) }
 
     PrismTheme(spectrum = prefs.rgb, glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality())) {
