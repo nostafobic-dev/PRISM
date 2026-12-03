@@ -4,7 +4,7 @@ Written 2026-12-03 at the end of a long session (beta05 → beta10). Read this f
 
 ## Where things are
 
-- **Repo:** `nostafobic-dev/PRISM` (public). Work happens on branch **`ccr-2e701641-hxseha`**. `main` was never touched; the owner merges when they want.
+- **Repo:** `nostafobic-dev/PRISM` (public). Work happens on **`main`** (owner, 2026-12-03). The earlier work branch `ccr-2e701641-hxseha` was fast-forwarded into `main` and is no longer used.
 - **Last release:** `2.0.0-beta10`, versionCode **220**. All pushed, APK sent. 185 JVM/Robolectric tests (1 skipped on purpose), lint clean.
 - **Next versionCode:** 221. Bump it every build so it installs over the last one.
 - `reference/` (old V1.2.0 source) is **not** in the repo (`.gitignore`); it's only in the owner's zips.

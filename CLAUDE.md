@@ -4,7 +4,7 @@ Read `docs/NEXT_SESSION.md` first (handoff and current state), then `RECALL.md` 
 
 ## Ground rules
 - Do only the step that was asked. No drive-by refactors, renames or reformatting.
-- Work on the assigned `claude/…` branch. Commit each step that compiles and passes tests. Never push to `main`.
+- Work on `main` (owner's decision, 2026-12-03: all work happens there now). Commit each step that compiles and passes tests, then push `main`.
 - Update docs in the same commit as the code: CHANGELOG (with **Test this**), ROADMAP status, README table, DECISIONS if a choice was made.
 - Ask the owner before anything that changes privacy, security, licensing, package ID or signing.
 - Never log or commit codes, cookies, tokens, passphrases or release keys. `app/debug.keystore` is a deliberate public debug key.

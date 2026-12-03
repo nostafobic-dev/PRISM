@@ -1,6 +1,6 @@
 # PRISM status: what's done, what's left, what's untested
 
-Written 2026-12-03, at `2.0.0-beta10` (versionCode 220). Branch `ccr-2e701641-hxseha` on `nostafobic-dev/PRISM`. Everything is pushed; `main` is untouched.
+Written 2026-12-03, at `2.0.0-beta10` (versionCode 220). Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
 
 ## Done (by version)
 
@@ -41,5 +41,5 @@ The steps are in each version's **Test this** list in `CHANGELOG.md`.
 
 ## What lives where
 
-- **GitHub** (`nostafobic-dev/PRISM`, branch `ccr-2e701641-hxseha`): all source, assets (fonts, yt-dlp, web pages, icons), the logo source and its scripts (`tools/logo/`), tests, docs, the build scripts, and the deliberate public debug key `app/debug.keystore`.
+- **GitHub** (`nostafobic-dev/PRISM`, branch `main`): all source, assets (fonts, yt-dlp, web pages, icons), the logo source and its scripts (`tools/logo/`), tests, docs, the build scripts, and the deliberate public debug key `app/debug.keystore`.
 - **Not on GitHub, on purpose:** `reference/` (the old V1.2.0 source; only in the owner's zips), release keys (none exist yet), `local.properties` (machine paths; optional Telegram app ID). Built APKs are not committed; rebuild them from the source.
