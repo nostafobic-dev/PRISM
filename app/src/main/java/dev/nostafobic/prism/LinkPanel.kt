@@ -1,9 +1,9 @@
 package dev.nostafobic.prism
 
 import android.text.format.Formatter
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +19,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import dev.nostafobic.prism.design.CodeBoxes
+import dev.nostafobic.prism.design.CopyButton
 import dev.nostafobic.prism.design.ButtonKind
 import dev.nostafobic.prism.design.GlassButton
 import dev.nostafobic.prism.design.GlassDialog
@@ -143,7 +145,8 @@ private fun SentRow(transfer: LinkTransfer, size: String, receiver: LinkReceiver
         }
         when (transfer.state) {
             LinkTransfer.State.Waiting -> {
-                SelectionContainer { PrismText("Code  ${transfer.code}", style = Prism.type.title) }
+                CodeBoxes(transfer.code)
+                CopyButton(transfer.code, Modifier.fillMaxWidth(), label = "Copy code")
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                     Note("On the other phone: Hub → Files → Enter code. Sending starts as soon as it's accepted.", modifier = Modifier.weight(1f))
                     GlassButton("Cancel", { receiver?.cancelSent(transfer.key) }, kind = ButtonKind.Quiet)

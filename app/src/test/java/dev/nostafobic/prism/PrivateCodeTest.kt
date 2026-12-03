@@ -21,7 +21,7 @@ class PrivateCodeTest {
         library.import("clip.mp4", "video/mp4", ByteArrayInputStream("0123456789".toByteArray()), 10, true)
 
     @Test fun lifetimesArePerScope() {
-        assertEquals(15_000L, access.issue("file:x", CodeLifetime.VIEWER).ttlMs)
+        assertEquals(30_000L, access.issue("file:x", CodeLifetime.VIEWER).ttlMs)
         assertEquals(120_000L, access.issue("pair").ttlMs)
     }
 
@@ -68,7 +68,7 @@ class PrivateCodeTest {
         rejected { access.consume(scope, code.code, "y") }
         assertEquals(CodeFailure.Used, access.lastFailure(scope))
         val late = access.issue(scope, CodeLifetime.VIEWER)
-        time += 15_001
+        time += 30_001
         assertEquals(CodeStatus.Expired, access.status(scope, late.code))
         rejected { access.consume(scope, late.code, "z") }
         assertEquals(CodeFailure.Expired, access.lastFailure(scope))
@@ -111,7 +111,7 @@ class PrivateCodeTest {
             assertEquals(403, hub.status("/api/file/${item.id}", second))
 
             val expiring = library.fileCode(item.id, replace = true)
-            time += 15_001
+            time += 30_001
             assertEquals(403, unlock(second, item.id, expiring.code))
         }
         access.close()

@@ -41,7 +41,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -138,7 +137,7 @@ internal fun HubScreen(store: GrabStore, prefs: Preferences, tab: Destination, g
     fun needsHub(page: HubPage, content: @Composable () -> Unit) = if (snapshot.running) content() else HubGate(page, null, notifications)
 
     when (tab) {
-        Destination.HubShare -> SubTabs(listOf(HubPage.Files to "Files", HubPage.Clipboard to "Clipboard"), share, { share = it }) { page ->
+        Destination.HubShare -> SubTabs(listOf(HubPage.Files to "Send", HubPage.Clipboard to "Clipboard"), share, { share = it }) { page ->
             needsHub(page) {
                 if (page == HubPage.Files) FilesPage(prefs, snapshot, model, null) else ClipboardPage(snapshot, model, null)
             }
@@ -272,17 +271,6 @@ private fun HubHome(snapshot: HubSnapshot, model: HubViewModel, onPage: (HubPage
         }
         Tile("Connect", if (snapshot.running) "Pair a browser · trust certificate" else "Pair browsers with a code",
             R.drawable.ic_link, Modifier.fillMaxWidth(), wide = true, status = if (snapshot.peers.isEmpty()) null else "${snapshot.peers.size} paired") { onPage(HubPage.Connect) }
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
-            Tile("Nearby", when (nearby.mode) {
-                LinkMode.Hosting -> "Sending"
-                LinkMode.Finding, LinkMode.Joining -> "Searching"
-                LinkMode.Joined -> "Connected"
-                LinkMode.Stopping -> "Stopping"
-                LinkMode.Idle -> "Send or receive"
-            }, R.drawable.ic_scan, Modifier.weight(1f).fillMaxHeight(), live = nearby.mode != LinkMode.Idle) { onPage(HubPage.Nearby) }
-            Tile("Share files", if (snapshot.files.isEmpty()) "Library & codes" else "${snapshot.files.size} shared",
-                R.drawable.ic_folder, Modifier.weight(1f).fillMaxHeight()) { onPage(HubPage.Files) }
-        }
         Tile("Broadcast",
             when {
                 snapshot.broadcastScreen -> "Sharing your screen · ${snapshot.viewers} watching"
@@ -293,22 +281,11 @@ private fun HubHome(snapshot: HubSnapshot, model: HubViewModel, onPage: (HubPage
             live = snapshot.broadcastFiles > 0 || snapshot.broadcastScreen) {
             context.startActivity(Intent(context, BroadcastActivity::class.java))
         }
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
-            Tile("Clipboard", if (snapshot.clips.isEmpty()) "Share text & links" else "${snapshot.clips.size} shared", R.drawable.ic_clipboard,
-                Modifier.weight(1f).fillMaxHeight()) { onPage(HubPage.Clipboard) }
-            Tile("Devices", if (snapshot.peers.isEmpty()) "No sessions" else "${snapshot.peers.size} connected", R.drawable.ic_shield,
-                Modifier.weight(1f).fillMaxHeight()) { onPage(HubPage.Devices) }
+        // Nearby, Send, Clipboard, Devices and Remote access have their own tabs now; the tiles that repeated them
+        // are gone (owner, beta10: remove duplicates). Watching someone else's broadcast is new.
+        Tile("Watch a broadcast", "Your friend's files or live screen, here in PRISM", R.drawable.ic_cast, Modifier.fillMaxWidth(), wide = true) {
+            dev.nostafobic.prism.watch.WatchActivity.open(context)
         }
-        val remote by RemoteAccess.settings.collectAsStateWithLifecycle()
-        val tunnel by RemoteAccess.tunnel.collectAsStateWithLifecycle()
-        Tile("Remote access", when {
-            tunnel is RemoteAccess.Tunnel.Open -> "Tunnel open · ${(tunnel as RemoteAccess.Tunnel.Open).url}"
-            remote.vpn && remote.publicAddress.isNotBlank() -> "VPN and your own address"
-            remote.vpn -> "On for VPN networks (Tailscale)"
-            remote.publicAddress.isNotBlank() -> "Your own address · ${remote.publicAddress}"
-            else -> "Off · reach the hub away from home"
-        }, R.drawable.ic_link, Modifier.fillMaxWidth(), wide = true,
-            live = remote.vpn || remote.publicAddress.isNotBlank() || tunnel is RemoteAccess.Tunnel.Open) { onPage(HubPage.Remote) }
         if (snapshot.notice.isNotBlank()) Note(snapshot.notice)
     }
     if (qr.isNotEmpty()) QrDialog(qr) { qr = "" }
@@ -366,7 +343,8 @@ internal fun QrDialog(text: String, onClose: () -> Unit) {
             Bitmap.createBitmap(pixels, code.width, code.height, Bitmap.Config.ARGB_8888).asImageBitmap()
         }
         Image(image, "QR code for $text", Modifier.fillMaxWidth().aspectRatio(1f).glass(RoundedCornerShape(22.dp), GlassStyle.Clear).padding(PrismSpace.s))
-        SelectionContainer { PrismText(text, style = Prism.type.callout) }
+        PrismText(text, style = Prism.type.callout)
+        dev.nostafobic.prism.design.CopyButton(text, label = "Copy address")
     }
 }
 
@@ -417,9 +395,7 @@ internal fun ConnectPage(snapshot: HubSnapshot, model: HubViewModel, back: () ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
                         PrismText("SHA-256 fingerprint: check it matches on the other device", style = Prism.type.caption, color = PrismColors.Muted)
-                        SelectionContainer {
-                            Column { HubTrust.fingerprintLines(snapshot.fingerprint).forEach { PrismText(it, style = Prism.type.caption, color = PrismColors.Silver) } }
-                        }
+                        Column { HubTrust.fingerprintLines(snapshot.fingerprint).forEach { PrismText(it, style = Prism.type.caption, color = PrismColors.Silver) } }
                     }
                     GlassIconButton(R.drawable.ic_copy, "Copy fingerprint", {
                         context.getSystemService(android.content.ClipboardManager::class.java)
@@ -443,7 +419,12 @@ internal fun ConnectPage(snapshot: HubSnapshot, model: HubViewModel, back: () ->
         GlassPanel {
             SectionTitle("2 · Open the address", "On the other device, open one of these in a browser.")
             if (snapshot.urls.isEmpty()) Note(snapshot.error.ifBlank { "Join Wi-Fi or use Nearby to get a local address." }, PrismColors.Caution)
-            snapshot.urls.forEach { url -> SelectionContainer { PrismText(url, style = Prism.type.headline) } }
+            snapshot.urls.forEach { url ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                    PrismText(url, Modifier.weight(1f), style = Prism.type.headline)
+                    dev.nostafobic.prism.design.CopyButton(url, kind = ButtonKind.Quiet)
+                }
+            }
             GlassDivider()
             SectionTitle("3 · Enter a pairing code", "Codes work once and last two minutes.")
             GlassButton("New pairing code", model::pairingCode, icon = R.drawable.ic_shield, kind = ButtonKind.Primary, enabled = snapshot.ready)
@@ -477,7 +458,7 @@ private fun ClipboardPage(snapshot: HubSnapshot, model: HubViewModel, back: (() 
         snapshot.clips.forEach { clip ->
             GlassPanel {
                 Note("From ${if (clip.fromId == "host") "this phone" else clip.fromName}")
-                SelectionContainer { PrismText(clip.text, style = Prism.type.body, maxLines = 12) }
+                PrismText(clip.text, style = Prism.type.body, maxLines = 12)
                 FlowRowSpaced {
                     GlassButton("Copy", {
                         context.getSystemService(android.content.ClipboardManager::class.java)
@@ -570,10 +551,11 @@ private fun NearbyPage(snapshot: HubSnapshot, model: HubViewModel, native: Boole
         }
         if (state.sending && state.groupName.isNotBlank()) GlassPanel {
             SectionTitle("Group", "Other phones can also join this as a normal Wi-Fi network.")
-            SelectionContainer {
+            run {
                 Column {
                     PrismText("Wi-Fi  ${state.groupName}", style = Prism.type.headline)
                     PrismText("Password  ${state.passphrase}", style = Prism.type.headline)
+                    dev.nostafobic.prism.design.CopyButton(state.passphrase, label = "Copy password", secret = true, kind = ButtonKind.Quiet)
                 }
             }
             if (state.band.isNotBlank()) Note("Band  ${state.band}" + if (state.band == "2.4 GHz") " · 5 GHz wasn't available, so transfers may be slower." else "")
@@ -638,15 +620,13 @@ private fun ModeTile(title: String, detail: String, icon: Int, active: Boolean, 
 private fun FilesPage(prefs: Preferences, snapshot: HubSnapshot, model: HubViewModel, back: (() -> Unit)?) {
     val context = LocalContext.current
     val busy by model.busy.collectAsStateWithLifecycle()
-    var addPrivate by rememberSaveable { mutableStateOf(false) }
     var recipient by rememberSaveable { mutableStateOf("") }
     var accepting by remember { mutableStateOf<OfferRow?>(null) }
-    var stopping by remember { mutableStateOf<HubItem?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) model.picked(uri) else model.picker = null
     }
     PrismPage {
-        LargeTitle("Share files", "Send a file to one device, or share a temporary copy with every paired device.", onBack = back)
+        LargeTitle("Send files", "Send a file to a paired device. It accepts with the code shown here.", onBack = back)
         GlassPanel {
             SectionTitle("Send to a device")
             if (snapshot.peers.isEmpty()) Note("Pair a browser in Connect first.")
@@ -679,42 +659,6 @@ private fun FilesPage(prefs: Preferences, snapshot: HubSnapshot, model: HubViewM
                 }
                 GlassDivider()
             }
-        }
-        GlassPanel {
-            SectionTitle("Library", "Temporary copies, removed when the hub stops.")
-            ToggleRow("Require a private code", "Each viewer needs a 15-second, single-use code.", addPrivate, { addPrivate = it })
-            GlassButton("Add temporary copy", {
-                model.picker = PickerRequest(send = false, private = addPrivate, recipient = "")
-                picker.launch(arrayOf("*/*"))
-            }, icon = R.drawable.ic_folder, enabled = !busy)
-            if (busy) GlassProgress(null)
-            snapshot.files.forEach { f ->
-                GlassDivider()
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                    PrismIcon(if (f.restricted) R.drawable.ic_lock else R.drawable.ic_folder, null, size = 20.dp, tint = PrismColors.Silver)
-                    Column(Modifier.weight(1f)) {
-                        PrismText(f.name, style = Prism.type.body, maxLines = 2)
-                        Note((if (f.restricted) "Private" else "All paired devices") + " · " + Formatter.formatFileSize(context, f.size))
-                    }
-                }
-                FlowRowSpaced {
-                    if (f.restricted) {
-                        GlassButton("Show code", { model.fileCode(f, replace = false) }, icon = R.drawable.ic_shield, kind = ButtonKind.Primary)
-                        GlassButton("New code", { model.fileCode(f, replace = true) })
-                    }
-                    GlassButton("Save a copy", { model.saveCopy(f) }, enabled = !busy)
-                    GlassButton(STOP_SHARING_LABEL, { stopping = f }, kind = ButtonKind.Danger)
-                }
-            }
-        }
-    }
-    stopping?.let { item ->
-        GlassDialog(onDismiss = { stopping = null }, title = "$STOP_SHARING_LABEL?", actions = {
-            GlassButton("Keep sharing", { stopping = null }, kind = ButtonKind.Quiet)
-            GlassButton(STOP_SHARING_LABEL, { model.stopSharing(item); stopping = null }, kind = ButtonKind.Danger)
-        }) {
-            PrismText(item.name, style = Prism.type.headline)
-            Note("Viewers lose access at once, any open code stops working, and the temporary copy is deleted. The original file is not touched.")
         }
     }
     accepting?.let { offer ->
@@ -758,12 +702,8 @@ private fun TicketSheet(ticket: TicketUi, model: HubViewModel) {
         GlassButton("Done", model::hideTicket, kind = ButtonKind.Primary)
     }) {
         if (ticket.scope.startsWith("file:")) PrismText(ticket.label, style = Prism.type.callout, color = PrismColors.Muted)
-        GlassSurface(Modifier.fillMaxWidth().prismFx(fx), shape = RoundedCornerShape(22.dp)) {
-            SelectionContainer(Modifier.align(Alignment.Center)) {
-                PrismText(ticket.code.chunked(4).joinToString(" "), style = Prism.type.largeTitle.copy(letterSpacing = 4.sp, fontWeight = FontWeight.SemiBold),
-                    color = if (status == CodeStatus.Active) PrismColors.White else PrismColors.Faint)
-            }
-        }
+        dev.nostafobic.prism.design.CodeBoxes(ticket.code, Modifier.prismFx(fx), dim = status != CodeStatus.Active)
+        if (status == CodeStatus.Active) dev.nostafobic.prism.design.CopyButton(ticket.code, Modifier.fillMaxWidth(), label = "Copy code")
         val text = when (status) {
             CodeStatus.Active -> "One use · ${left}s left" + if (ticket.rotate) " · a fresh code appears when it runs out" else ""
             CodeStatus.Used -> "Used by a viewer. Tap New code for someone else."

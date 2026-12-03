@@ -275,3 +275,31 @@ progress::-moz-progress-bar{background:#0e0e10;border:0}
 .broadcast-glyph{color:#0e0e10}
 .clip-text{color:#0e0e10}
 }
+
+/* Pairing code: one box per character, the same as the broadcast page. */
+.otp{position:relative;height:58px}
+.otp-input{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;letter-spacing:0;text-transform:uppercase;caret-color:transparent;z-index:1}
+.otp-boxes{display:flex;align-items:center;gap:6px;height:100%}
+.otp-boxes span{flex:1;height:100%;display:grid;place-items:center;border-radius:12px;background:rgba(0,0,0,.3);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);font-size:1.4rem;font-weight:650;font-variant-numeric:tabular-nums;transition:box-shadow .2s,transform .2s}
+.otp-boxes span.filled{box-shadow:inset 0 0 0 1px rgba(255,255,255,.34);animation:box-in .3s cubic-bezier(.3,1.5,.6,1)}
+.otp-boxes i{width:10px;height:2px;border-radius:2px;background:rgba(255,255,255,.35);flex:none}
+.otp.focused .otp-boxes span.current{box-shadow:inset 0 0 0 1.5px currentColor,0 0 0 4px rgba(127,127,127,.15)}
+.otp.focused .otp-boxes span.current:empty:after{content:"";width:2px;height:24px;border-radius:2px;background:currentColor;animation:caret 1s steps(1) infinite}
+@keyframes caret{50%{opacity:0}}
+@media (prefers-color-scheme: light){.otp-boxes span{background:#fff;box-shadow:inset 0 0 0 1px #e6e5e0;color:#0e0e10}.otp-boxes span.filled{box-shadow:inset 0 0 0 1px #0e0e10}.otp-boxes i{background:#a3a29d}}
+
+/* beta10: an app, not a page. No text selection or long-press menus (copy buttons instead), no blue tap
+   flash, and every control answers a press. Inputs keep normal selection. */
+*{-webkit-tap-highlight-color:transparent}
+html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,select,[contenteditable]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
+:focus:not(:focus-visible){outline:none}
+input[type=range]:focus{outline:none}
+button,a.button,.button,[role=button],summary{transition:transform .16s cubic-bezier(.3,1.4,.6,1),filter .16s,background-color .2s,box-shadow .2s;will-change:transform}
+button:active:not(:disabled),a.button:active,.button:active,[role=button]:active{transform:scale(.96);filter:brightness(.94)}
+@media (hover:hover){button:hover:not(:disabled),a.button:hover{filter:brightness(1.06)}}
+.code-boxes{display:flex;gap:6px;flex-wrap:nowrap}
+.code-box{display:grid;place-items:center;min-width:2.1em;height:2.6em;border-radius:12px;background:rgba(127,127,127,.12);box-shadow:inset 0 0 0 1px rgba(127,127,127,.25);font-weight:650;font-size:1.25rem;font-variant-numeric:tabular-nums;animation:box-in .38s cubic-bezier(.3,1.5,.6,1) both}
+.code-box:nth-child(4){margin-right:6px}
+@keyframes box-in{from{opacity:0;transform:translateY(8px) scale(.9)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

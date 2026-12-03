@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +45,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.nostafobic.prism.design.CodeBoxes
+import dev.nostafobic.prism.design.CopyButton
 import dev.nostafobic.prism.design.ButtonKind
 import dev.nostafobic.prism.design.EmptyState
 import dev.nostafobic.prism.design.GlassButton
@@ -237,10 +238,13 @@ private fun BroadcastStudio(onClose: () -> Unit) {
                     broadcast.screen?.let { feed -> CastStats(feed, cast, tick) }
                     Note(if (broadcast.otpRequired) "Viewers need a code from this phone." else "Anyone on this network with the link can watch.")
                     runtime.urls.forEach { base ->
-                        val link = "$base/b/${broadcast.id}"
-                        SelectionContainer { PrismText(link, style = Prism.type.callout, color = PrismColors.Silver) }
+                        // The hub's certificate fingerprint rides in the link's #fragment (never sent to the server), so the
+                        // PRISM app on a friend's phone can check it is this phone without asking (N-44); browsers ignore it.
+                        val link = "$base/b/${broadcast.id}" + (runtime.tls?.fingerprint?.let { "#ca=" + HubTrust.plainHex(it) } ?: "")
+                        PrismText(link, style = Prism.type.callout, color = PrismColors.Silver)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                             GlassButton("QR", { qr = link }, icon = R.drawable.ic_scan)
+                            CopyButton(link, label = "Copy link")
                             GlassButton("Share link", {
                                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                                     .putExtra(Intent.EXTRA_TEXT, link), "Share broadcast link"))
@@ -360,14 +364,12 @@ private fun ViewerCodeSheet(hub: BroadcastHub, access: HubAccess, broadcast: Bro
         GlassButton("Cancel code", { hub.cancelCode(); ticket = null }, kind = ButtonKind.Danger)
         GlassButton("Done", onClose, kind = ButtonKind.Primary)
     }) {
-        Note("Read this to one viewer. It works once and lasts 15 seconds; a new one appears automatically.")
+        Note("Read this to one viewer. It works once and lasts 30 seconds; a new one appears automatically.")
         if (current == null) Note("Code cancelled. Close and reopen to make a new one.", PrismColors.Caution)
         else {
             val left = kotlin.math.ceil(current.remaining(now) / 1000.0).toLong()
-            GlassSurface(Modifier.fillMaxWidth().prismFx(fx), shape = RoundedCornerShape(22.dp)) {
-                PrismText(current.code.chunked(4).joinToString(" "), Modifier.align(Alignment.Center),
-                    style = Prism.type.largeTitle.copy(letterSpacing = 4.sp, fontWeight = FontWeight.SemiBold))
-            }
+            CodeBoxes(current.code, Modifier.prismFx(fx))
+            CopyButton(current.code, Modifier.fillMaxWidth(), label = "Copy code")
             GlassProgress((current.remaining(now).toFloat() / current.ttlMs).coerceIn(0f, 1f))
             Note("${left}s left" + if (joined > 0) " · $joined joined while open" else "", PrismColors.Mint)
         }

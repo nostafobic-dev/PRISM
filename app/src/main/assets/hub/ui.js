@@ -91,8 +91,30 @@ export function rows(target, items, signature, render, emptyTitle, emptyDetail) 
   for (const child of Array.from(target.children)) if (!seen.has(child)) child.remove();
 }
 export const validCode = value => /^(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*[0-9])[A-Z0-9]{8}$/.test(value);
+/**
+ * A code field: spaces, dashes and lower case are cleaned away, including in pasted codes ("ABCD EFGH" works), and
+ * when the field sits in an .otp box row each character is drawn in its own box.
+ */
 export function wireCode(input) {
-  input.addEventListener("input", () => { input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0,8); input.setCustomValidity(""); });
+  input.maxLength = 24;
+  const wrap = input.closest(".otp"), boxes = wrap ? [...wrap.querySelectorAll(".otp-boxes span")] : [];
+  const paint = () => boxes.forEach((box, i) => {
+    box.textContent = input.value[i] || "";
+    box.classList.toggle("filled", !!input.value[i]);
+    box.classList.toggle("current", i === Math.min(input.value.length, 7) && document.activeElement === input);
+  });
+  const clean = () => { input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0,8); input.setCustomValidity(""); paint(); };
+  input.addEventListener("input", clean);
+  input.addEventListener("paste", event => {
+    const text = event.clipboardData?.getData("text");
+    if (text == null) return;
+    event.preventDefault(); input.value = text; clean();
+  });
+  if (wrap) {
+    input.addEventListener("focus", () => { wrap.classList.add("focused"); paint(); });
+    input.addEventListener("blur", () => { wrap.classList.remove("focused"); paint(); });
+    input.addEventListener("keyup", paint);
+  }
 }
 export function readCode(input) {
   const value = input.value.toUpperCase().trim();
@@ -114,7 +136,10 @@ export function credential(target, code, hint, ttlMs) {
   clearInterval(expiryTimers.get(target));
   const children = [];
   if (hint) children.push(node("p", hint, "hint"));
-  children.push(node("code", code));
+  // One box per character: copying the code never picks up a space (owner, beta10).
+  const shown = node("span", "", "code-boxes"); shown.setAttribute("aria-label", "Code " + code.split("").join(" "));
+  for (const [i, ch] of [...code].entries()) { const box = node("span", ch, "code-box"); box.style.animationDelay = (i * 35) + "ms"; shown.append(box); }
+  children.push(shown);
   if (navigator.clipboard?.writeText) children.push(button("Copy", async () => {
     await navigator.clipboard.writeText(code); notify("Code copied.");
   }));

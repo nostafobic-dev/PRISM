@@ -225,50 +225,9 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
         val host = who == "host"
         val op = data.getString("op")
         val code = data.optString("code")
-        if (op in setOf("revoke","fileCode")) insist(host, 403, "Only the host phone can do this.")
+        // Downloads, the queue, the converter and private library files left the web hub in beta10 (N-42).
+        if (op == "revoke") insist(host, 403, "Only the host phone can do this.")
         when (op) {
-            "analyze" -> {
-                insist(workSlots.tryAcquire(), 429, "Host phone is processing another request.")
-                try {
-                    val info = MediaEngine.analyze(context, url(data), useCookies = false)
-                    return obj("title" to info.title, "heights" to array(info.heights), "languages" to array(info.languages),
-                        "captions" to array(info.captions.map { obj("key" to it.key, "name" to it.name) }))
-                } finally { workSlots.release() }
-            }
-            "enqueue" -> {
-                val audio = data.optString("kind") == "audio"
-                val p = store.settings.value
-                val format = data.optString("format").ifBlank { if (audio) p.audioFormat else p.videoFormat }.lowercase()
-                insist(format in (if (audio) audioFormats else videoFormats), 400, "Unsupported media format.")
-                val quality = data.optString("quality")
-                val cap = data.optJSONArray("captionKeys")
-                val captions = (0 until minOf(cap?.length() ?: 0,12)).map { cap!!.getString(it).take(80) }
-                val height = quality.removeSuffix("p").toIntOrNull()?.takeIf { it in 0..8640 } ?: p.videoHeight
-                val rate = quality.removeSuffix("k").takeIf { it in bitrates } ?: p.audioBitrate
-                return launchDownload(DownloadPlan(url(data), "", "", audio, format, height, rate, data.optString("language").take(24),
-                    if (audio) emptyList() else captions, p.destination.forMedia(audio), false), who)
-            }
-            "retry", "dismiss", "retryCaptions", "cancel" -> {
-                val job = store.get(key)?.takeIf { host || owners[key] == who } ?: throw HubError(404, "Download unavailable.")
-                when (op) {
-                    "retry" -> {
-                        insist(job.state in listOf(JobState.CANCELLED, JobState.FAILED), 409, "This download cannot be retried.")
-                        return launchDownload(job.plan, who)
-                    }
-                    "dismiss" -> insist(store.dismiss(key) != null, 409, "Wait until the download stops.")
-                    "cancel" -> DownloadService.cancelJob(context, key)
-                    else -> {
-                        insist(job.missingCaptions && !job.addingCaptions && System.currentTimeMillis() >= job.retryAt, 409, "Subtitles are not ready to retry.")
-                        return asyncTool(who) {
-                            tracked(key, { MediaEngine.cancel(key) }) { MediaEngine.retryCaptions(context, job, store) }
-                            val result = store.get(key)
-                            if (result != null && !result.missingCaptions && result.uri.isNotEmpty() && access.live(who))
-                                collected[key] = selected(Uri.parse(result.uri), true, who).id
-                            result?.status ?: "Subtitle retry finished."
-                        }
-                    }
-                }
-            }
             "offer" -> {
                 val (offer, t) = library.offer(peer, data.getString("to"), data.optString("name"), data.optString("mime"),
                     data.optLong("size", -1), data.optString("sha256"), data.optString("fileId").ifBlank { null })
@@ -277,38 +236,9 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
             "accept" -> library.accept(key, who, code)
             "decline" -> library.decline(key, who)
             "finish" -> library.finish(key, who, data.getString("sha256"))
-            "unlockFile" -> library.unlock(key, who, code)
             "clip" -> board.post(peer, data.optString("text"))
             "clipRemove" -> board.remove(key, who)
-            "fileCode" -> return library.fileCode(key, data.optBoolean("replace")).let { obj("code" to it.code, "ttlMs" to it.remaining(System.currentTimeMillis())) }
             "revoke" -> { insist(key != "host", 403, "The host owns this room."); access.revoke(key) }
-            "convert" -> {
-                val batch = data.optJSONArray("ids")
-                val ids = if (batch == null) listOf(key) else {
-                    insist(batch.length() in 1..50, 400, "Choose up to 50 media files.")
-                    (0 until batch.length()).map { batch.getString(it) }.distinct()
-                }
-                val sources = ids.map { fileUri(who, it) }
-                val format = data.getString("format").lowercase()
-                insist(format in videoFormats || format in audioFormats, 400, "Unsupported output format.")
-                return asyncTool(who) {
-                    var done = 0; var failure = ""
-                    for (source in sources) {
-                        insist(access.live(who) && !closed, 410, "Session ended.")
-                        try {
-                            // Browser conversions are staged for that browser only; no second copy on the phone (F-04 §4.15).
-                            val job = id()
-                            tracked(job, { MediaEngine.cancel(job) }) {
-                                MediaEngine.convert(context, source, format, store.settings.value, job) { output, name ->
-                                    output.inputStream().use { library.import(name, GrabFiles.mimeType(name), it, output.length(), true, who) }
-                                }
-                            }
-                            done++
-                        } catch (e: Exception) { failure = userError(e) }
-                    }
-                    "$done of ${sources.size} converted" + if (failure.isBlank()) "." else " · $failure"
-                }
-            }
             else -> throw HubError(404, "Unknown action.")
         }
         return obj("ok" to true)

@@ -127,6 +127,38 @@ internal fun rememberFilesAccess(): Boolean {
     return granted
 }
 
+/**
+ * Installs an app file (.apk, .apks, .xapk) with PRISM's own installer (N-43): asks for "Install unknown apps" the
+ * first time, then reports how it went.
+ */
+@Composable
+internal fun rememberInstaller(): (File, String) -> Unit {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val scope = rememberCoroutineScope()
+    val state by dev.nostafobic.prism.files.ApkInstaller.status.collectAsState()
+    LaunchedEffect(state) {
+        when (val s = state) {
+            is dev.nostafobic.prism.files.ApkInstaller.State.Done -> { toast.show("${s.name} is installed"); dev.nostafobic.prism.files.ApkInstaller.clear() }
+            is dev.nostafobic.prism.files.ApkInstaller.State.Failed -> { toast.show(s.message, error = true); dev.nostafobic.prism.files.ApkInstaller.clear() }
+            else -> Unit
+        }
+    }
+    return remember(context) {
+        { file, name ->
+            if (!dev.nostafobic.prism.files.ApkInstaller.allowed(context)) {
+                toast.show("Allow PRISM to install apps, then tap the file again", "Allow") {
+                    runCatching { context.startActivity(dev.nostafobic.prism.files.ApkInstaller.allowIntent(context)) }
+                }
+                runCatching { context.startActivity(dev.nostafobic.prism.files.ApkInstaller.allowIntent(context)) }
+            } else scope.launch {
+                toast.show("Preparing $name…")
+                runCatching { dev.nostafobic.prism.files.ApkInstaller.install(context, file, name) }
+            }
+        }
+    }
+}
+
 @Composable
 internal fun AccessGate(title: String) {
     val context = LocalContext.current
@@ -329,8 +361,10 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
         else -> Category.valueOf(place.removePrefix("cat:")).label
     }
     BackHandler(selecting) { selecting = false; selected.clear() }
+    val install = rememberInstaller()
     fun openFile(file: PhoneFile) {
         if (file.folder) { open("dir:${file.path}"); return }
+        if (file.kind == FileKind.Apk) { install(file.file, file.name.substringBeforeLast('.')); return }
         runCatching { GrabFiles.open(context, GrabFiles.uriFor(context, file.file), file.name) }
             .onFailure { toast.show("No app here opens ${file.name}.", error = true) }
     }
@@ -499,7 +533,8 @@ private fun FileMenu(file: PhoneFile, starred: Boolean, canUpload: Boolean, uplo
     var renaming by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
     GlassDialog(dismiss, file.name, actions = { GlassButton("Close", dismiss, kind = ButtonKind.Quiet) }) {
-        MenuRow(if (file.folder) R.drawable.ic_folder else R.drawable.ic_eye, if (file.folder) "Open folder" else "Open", open)
+        MenuRow(if (file.folder) R.drawable.ic_folder else if (file.kind == FileKind.Apk) R.drawable.ic_apps else R.drawable.ic_eye,
+            if (file.folder) "Open folder" else if (file.kind == FileKind.Apk) "Install" else "Open", open)
         if (!file.folder) MenuRow(R.drawable.ic_share, "Share") { dismiss(); shareFiles(context, listOf(file.file)) }
         MenuRow(if (starred) R.drawable.ic_star_filled else R.drawable.ic_star, if (starred) "Remove star" else "Star") {
             Starred.toggle(context, file.path); dismiss(); changed()
@@ -564,6 +599,7 @@ private fun FilesSearchPage(prefs: Preferences) {
     val starred by Starred.paths.collectAsState()
     var menu by remember { mutableStateOf<PhoneFile?>(null) }
     var reload by remember { mutableIntStateOf(0) }
+    val install = rememberInstaller()
     val results by produceState<List<PhoneFile>?>(emptyList(), text, reload) {
         if (text.trim().length < 2) { value = emptyList(); return@produceState }
         value = null
@@ -585,7 +621,8 @@ private fun FilesSearchPage(prefs: Preferences) {
                 item(key = "count") { Note("${list.size} match${if (list.size == 1) "" else "es"}") }
                 items(list, key = { it.path }) { file ->
                     FileRow(file, file.path in starred, false, false, onClick = {
-                        runCatching { GrabFiles.open(context, GrabFiles.uriFor(context, file.file), file.name) }
+                        if (file.kind == FileKind.Apk) install(file.file, file.name.substringBeforeLast('.'))
+                        else runCatching { GrabFiles.open(context, GrabFiles.uriFor(context, file.file), file.name) }
                             .onFailure { toast.show("No app here opens ${file.name}.", error = true) }
                     }, onMore = { menu = file }, detail = file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "Internal storage"))
                 }

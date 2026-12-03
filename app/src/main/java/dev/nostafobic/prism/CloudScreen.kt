@@ -48,7 +48,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -422,10 +421,8 @@ private fun RecoveryStep(key: String, title: String = "Your recovery key", what:
     GlassPanel {
         SectionTitle(title)
         Note("If you forget $what, this key is the only way back in. Write it down or store it somewhere safe, away from this phone. It's shown only this once.")
-        SelectionContainer {
-            PrismText(key, Modifier.fillMaxWidth().glass(RoundedCornerShape(PrismRadius.control), GlassStyle.Tinted).padding(PrismSpace.l),
-                style = Prism.type.headline.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.sp, lineHeight = 26.sp))
-        }
+        PrismText(key, Modifier.fillMaxWidth().glass(RoundedCornerShape(PrismRadius.control), GlassStyle.Tinted).padding(PrismSpace.l),
+            style = Prism.type.headline.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.sp, lineHeight = 26.sp))
         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
             GlassButton("Copy", {
                 val clip = ClipData.newPlainText("PRISM recovery key", key)
@@ -706,9 +703,15 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
             .onFailure { toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
     }
 
+    val install = rememberInstaller()
     fun open(node: CloudNode) {
         if (node.folder) { go(node.id); return }
         when {
+            // Apps restored from the cloud install right here (N-43).
+            dev.nostafobic.prism.files.ApkInstaller.installable(node.name) -> scope.launch {
+                runCatching { install(cloud.fetchToCache(node, space), node.name.substringBeforeLast('.')) }
+                    .onFailure { toast.show(it.message ?: "Couldn't download ${node.name}.", error = true) }
+            }
             safe && node.kind == CloudNode.Kind.Image -> viewing = node
             node.kind == CloudNode.Kind.Video || node.kind == CloudNode.Kind.Audio -> scope.launch {
                 runCatching {
@@ -1152,6 +1155,7 @@ private fun CloudSearchPage(cloud: Cloud, openFolder: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     val version by cloud.version.collectAsState()
     val results = remember(text, version) { cloud.search(text).filter { it.first == CloudSpace.Cloud }.map { it.second } }
+    val install = rememberInstaller()
     PrismLazyPage {
         item(key = "title") { LargeTitle("Search", "Find anything in your cloud by its name. The Safe isn't searched.") }
         item(key = "field") {
@@ -1168,7 +1172,8 @@ private fun CloudSearchPage(cloud: Cloud, openFolder: (String) -> Unit) {
                         else scope.launch {
                             runCatching {
                                 val file = cloud.fetchToCache(node)
-                                if (node.kind == CloudNode.Kind.Video || node.kind == CloudNode.Kind.Audio)
+                                if (dev.nostafobic.prism.files.ApkInstaller.installable(node.name)) install(file, node.name.substringBeforeLast('.'))
+                                else if (node.kind == CloudNode.Kind.Video || node.kind == CloudNode.Kind.Audio)
                                     PlayerActivity.open(context, listOf(GrabFiles.uriFor(context, file)), listOf(node.name))
                                 else GrabFiles.open(context, GrabFiles.uriFor(context, file), node.name)
                             }.onFailure { toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }

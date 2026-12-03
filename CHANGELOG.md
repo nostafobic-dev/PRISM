@@ -2,6 +2,39 @@
 
 Newest first.
 
+## 2.0.0-beta10 · 2026-12-03
+
+Watch a friend's broadcast in PRISM, install apps PRISM backed up, pick audio and subtitle tracks, and a leaner web hub. Not checked on a phone yet.
+
+**Added**
+- **Watch a broadcast in the app** (Hub → Watch a broadcast, or open a broadcast link that was shared or copied). Your friend's files play in PRISM's player; a **live screen** plays right in PRISM. No browser needed. Links copied from PRISM carry the phone's security fingerprint, so PRISM checks it's really your friend's phone; for other links PRISM shows the fingerprint to compare once (N-44).
+- **App installer** for **.apk, .apks and .xapk** (with game data). Tap an app file in Files or in your Cloud and it installs, so apps restored from a backup need no other installer. The first time, Android asks you to allow PRISM to install apps; Android confirms every install (N-43).
+- **Audio and subtitles** in PRISM's player: choose the audio language and subtitle track like in VLC or MX Player, turn subtitles off, or **load a subtitle file** (SRT, VTT, ASS) from the phone. Subtitles are now shown over the video.
+- **Web player:** a subtitles menu (off, the phone's subtitles, or a .srt/.vtt from your device) and audio languages where the browser can switch them (Safari).
+- **Copy buttons** for codes, addresses, links and passwords.
+
+**Changed**
+- **Codes are shown one character per box**, in the app and on the web, with a **Copy code** button. Pasting a code with spaces or dashes now works too.
+- **Viewer codes last 30 seconds** (were 15). Pairing and transfer codes keep their 2 minutes.
+- **No press-and-hold copy anywhere in PRISM**; use the copy buttons. Text fields still paste.
+- **Web hub:** Download, Queue, the Library and the converter are gone (download in the app instead). It now has **Send**, **Clipboard**, **Broadcast** and **Devices**. No text selection or long-press menus, and every button reacts to a press.
+- **Share → Send** sends a file to one paired device; the temporary "Library" (a copy for every device, with private viewer codes) is removed, as it did the same thing as Send and Broadcast.
+- **Hub tab:** the tiles that repeated the tab bar are gone; it shows the hub, Connect, Broadcast and the new Watch a broadcast.
+
+**Fixed**
+- **"Expired" right after choosing a file to send**, although the code worked: the sheet looked up the code under the wrong name. It now shows the real status and a live countdown.
+- **Web player:** tapping the seek bar showed a blue box.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta10 (220)`; you're asked to agree to the updated privacy policy.
+- [ ] **Hub → Share → Send**: choose a file for a paired browser: the code shows in boxes with a live countdown (not "Expired"); **Copy code** and paste it in the browser: accepted.
+- [ ] Pair a browser: the code shows in boxes; copy and paste it into the browser's boxes: accepted. Viewer codes in a broadcast count down from 30 s.
+- [ ] Press and hold any text in PRISM: nothing is selected.
+- [ ] Browser on the hub: only Send, Clipboard, Broadcast, Devices; tap the web player's seek bar: no blue box; open the subtitles button and **Load from this device…** with an .srt.
+- [ ] Phone A: start a Broadcast (files), **Copy link**, send it to phone B. Phone B (PRISM): open the link or Hub → **Watch a broadcast** → paste: no fingerprint question, enter name and code, tap a file: it plays in PRISM's player (subtitles if the file has them). Then share the **screen** on A: B shows it live with sound.
+- [ ] Play a video with two audio tracks and embedded subtitles (e.g. an MKV): the **Audio and subtitles** button switches them; **Load a subtitle file** adds an .srt.
+- [ ] **Files → Apps**: back up an app (.apk) and a Play Store app (.apks) to the phone; tap them in Files: Android asks to allow PRISM once, then confirms the install. Do the same from **Cloud → App backups**. Try an .xapk game with OBB data.
+
 ## 2.0.0-beta09 · 2026-12-03
 
 PRISM now has four sides, each its own small app: **Media**, **Hub**, **Cloud** and the new **Files**. Telegram sign-in is fixed and faster, the passphrase is asked once per phone, and pages feel like an app instead of a website. Not checked on a phone yet.

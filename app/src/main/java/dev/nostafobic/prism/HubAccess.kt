@@ -30,8 +30,8 @@ internal enum class CodeStatus { Active, Used, Expired, Cancelled, Replaced }
 internal enum class CodeFailure { Wrong, Expired, Used }
 
 internal object CodeLifetime {
-    /** Private files and broadcast viewers: short, single-use (decision D-2). */
-    const val VIEWER = 15_000L
+    /** Broadcast viewers: short, single-use (decision D-2); 30 s since beta10 (owner: 15 s was too fast). */
+    const val VIEWER = 30_000L
     /** Pairing and transfer offers keep two minutes. */
     const val STANDARD = 120_000L
     /** After an automatic rotation the previous code still works this long, so a viewer mid-typing is not cut off. */

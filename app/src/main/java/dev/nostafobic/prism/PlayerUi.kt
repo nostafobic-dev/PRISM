@@ -116,8 +116,16 @@ internal data class QueueEntry(val uri: Uri, val title: String) {
 
 /** Everything the player shows except the moving clock. */
 @Immutable
+/** One audio or subtitle track the player offers; [id] is "group:track" in the player's current tracks. */
+internal data class TrackOption(val id: String, val label: String, val selected: Boolean)
+
 internal data class PlayerView(
     val title: String = "",
+    /** Audio languages and subtitle tracks (beta10, like VLC or MX Player). */
+    val audioTracks: List<TrackOption> = emptyList(),
+    val textTracks: List<TrackOption> = emptyList(),
+    /** The subtitle line(s) to show now. */
+    val cue: String = "",
     val playing: Boolean = false,
     val buffering: Boolean = false,
     val video: Boolean = false,
@@ -161,7 +169,15 @@ internal interface PlayerActions {
     fun setBrightness(level: Float) {}
     fun volume(): Float = 0.5f
     fun setVolume(level: Float) {}
+    fun selectAudio(id: String) {}
+    /** A subtitle track, or null for none. */
+    fun selectSubtitle(id: String?) {}
+    /** Picks a subtitle file (SRT, VTT, ASS) from the phone and shows it with this video. */
+    fun loadSubtitle() {}
 }
+
+/** Opens the audio and subtitles sheet from anywhere in the player. */
+private val LocalOpenTracks = androidx.compose.runtime.staticCompositionLocalOf<() -> Unit> { {} }
 
 internal val PlayerSpeeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
@@ -184,6 +200,8 @@ internal fun PlayerUi(
     surface: @Composable (Modifier) -> Unit,
 ) {
     var options by remember { mutableStateOf(false) }
+    var tracks by remember { mutableStateOf(false) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalOpenTracks provides { tracks = true }) {
     Box(Modifier.fillMaxSize().background(if (view.video && fullscreen) Color.Black else PrismColors.Background)) {
         if (view.video && fullscreen) {
             VideoStage(view, clock, actions, surface, fullscreen = true, openOptions = { options = true }, modifier = Modifier.fillMaxSize())
@@ -193,6 +211,48 @@ internal fun PlayerUi(
             else AudioLayout(view, clock, actions, art, thumbnail) { options = true }
         }
         if (options) PlaybackOptions(view, actions) { options = false }
+        if (tracks) TracksSheet(view, actions) { tracks = false }
+    }
+    }
+}
+
+/** Audio languages and subtitles, picked like in VLC or MX Player, plus a subtitle file from the phone. */
+@Composable
+private fun TracksSheet(view: PlayerView, actions: PlayerActions, dismiss: () -> Unit) {
+    dev.nostafobic.prism.design.GlassDialog(dismiss, "Audio and subtitles", actions = {
+        dev.nostafobic.prism.design.GlassButton("Done", dismiss, kind = dev.nostafobic.prism.design.ButtonKind.Primary)
+    }) {
+        dev.nostafobic.prism.design.SectionTitle("Audio")
+        if (view.audioTracks.isEmpty()) dev.nostafobic.prism.design.Note("This file has no separate audio tracks.")
+        view.audioTracks.forEach { track -> TrackRow(track.label, track.selected) { actions.selectAudio(track.id) } }
+        dev.nostafobic.prism.design.GlassDivider()
+        dev.nostafobic.prism.design.SectionTitle("Subtitles")
+        TrackRow("Off", view.textTracks.none { it.selected }) { actions.selectSubtitle(null) }
+        view.textTracks.forEach { track -> TrackRow(track.label, track.selected) { actions.selectSubtitle(track.id) } }
+        dev.nostafobic.prism.design.GlassButton("Load a subtitle file", { dismiss(); actions.loadSubtitle() }, Modifier.fillMaxWidth(),
+            icon = R.drawable.ic_subtitles, kind = dev.nostafobic.prism.design.ButtonKind.Quiet)
+    }
+}
+
+@Composable
+private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(PrismRadius.control)
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).prismClickable(label = label, shape = shape, onClick = onClick)
+        .then(if (selected) Modifier.glass(shape, GlassStyle.Tinted) else Modifier).padding(horizontal = PrismSpace.m),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
+        PrismText(label, Modifier.weight(1f), style = Prism.type.body, maxLines = 1)
+        if (selected) PrismIcon(R.drawable.ic_check, null, size = 18.dp, tint = PrismColors.White)
+    }
+}
+
+/** Subtitles drawn over the picture: white text with a soft dark box, readable on any frame. */
+@Composable
+private fun Cues(text: String, fullscreen: Boolean, modifier: Modifier) {
+    if (text.isBlank()) return
+    Box(modifier.fillMaxWidth().padding(horizontal = PrismSpace.l, vertical = if (fullscreen) 56.dp else PrismSpace.m), contentAlignment = Alignment.BottomCenter) {
+        PrismText(text, Modifier.background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
+            style = Prism.type.body.copy(fontSize = if (fullscreen) 20.sp else 16.sp, lineHeight = if (fullscreen) 26.sp else 21.sp,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center), color = Color.White)
     }
 }
 
@@ -262,6 +322,7 @@ private fun AudioLayout(view: PlayerView, clock: PlayerClock, actions: PlayerAct
                     Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                         PlayerChip(R.drawable.ic_speed, speedText(view.speed), view.speed != 1f, openOptions)
                         PlayerChip(R.drawable.ic_moon, sleepText(view.sleep), view.sleep.active, openOptions)
+                        if (view.audioTracks.size > 1) PlayerChip(R.drawable.ic_sound, "Audio track", false, LocalOpenTracks.current)
                     }
                     if (view.error.isNotBlank()) Note(view.error, PrismColors.Fault, Modifier.padding(top = PrismSpace.m))
                     Spacer(Modifier.height(PrismSpace.l))
@@ -429,6 +490,7 @@ private fun VideoOptions(view: PlayerView, actions: PlayerActions, openOptions: 
         if (view.queue.size > 1) PlayerChip(R.drawable.ic_shuffle, "Shuffle", view.shuffle, actions::toggleShuffle)
         PlayerChip(R.drawable.ic_speed, speedText(view.speed), view.speed != 1f, openOptions)
         PlayerChip(R.drawable.ic_moon, sleepText(view.sleep), view.sleep.active, openOptions)
+        PlayerChip(R.drawable.ic_subtitles, "Audio & subtitles", view.textTracks.any { it.selected }, LocalOpenTracks.current)
         PlayerChip(R.drawable.ic_pip, "Pop out", false, actions::pip)
     }
 }
@@ -508,7 +570,10 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         contentAlignment = Alignment.Center,
     ) {
         val wide = maxWidth / maxHeight > view.aspect
-        Box(Modifier.aspectRatio(view.aspect, matchHeightConstraintsFirst = wide)) { surface(Modifier.fillMaxSize()) }
+        Box(Modifier.aspectRatio(view.aspect, matchHeightConstraintsFirst = wide)) {
+            surface(Modifier.fillMaxSize())
+            Cues(view.cue, fullscreen, Modifier.align(Alignment.BottomCenter))
+        }
 
         // Double-tap washes.
         for (side in listOf(-1, 1)) Box(
@@ -574,6 +639,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                             .semantics { contentDescription = "Playback speed ${speedText(view.speed)}" }, contentAlignment = Alignment.Center) {
                             PrismText(speedText(view.speed), style = Prism.type.label, color = if (view.speed != 1f) PrismColors.Cyan else Color.White)
                         }
+                        MediaButton(R.drawable.ic_subtitles, "Audio and subtitles", LocalOpenTracks.current, iconSize = 22.dp,
+                            tint = if (view.textTracks.any { it.selected }) PrismColors.Cyan else Color.White)
                         MediaButton(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
                             if (fullscreen) "Exit full screen" else "Full screen", { actions.fullscreen(!fullscreen) }, iconSize = 22.dp, tint = Color.White)
                     }

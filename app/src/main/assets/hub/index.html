@@ -26,7 +26,7 @@
     <section id="gate" class="gate">
       <div class="intro">
         <h1>Your local hub<span>.</span></h1>
-        <p>Pair this browser with PRISM on your Android device to download media, send files and watch broadcasts.</p>
+        <p>Pair this browser with PRISM on your Android device to send files, share text and links, and watch broadcasts.</p>
         <div class="art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div><div class="light-line"></div><img src="./brand.png" alt=""></div>
       </div>
       <div class="glass pairing">
@@ -35,7 +35,7 @@
           <label for="device-name">Device name</label>
           <input id="device-name" name="deviceName" maxlength="48" autocomplete="off" required placeholder="Your device name">
           <label for="pair-code">Pairing code</label>
-          <input id="pair-code" class="code-input" type="text" maxlength="8" minlength="8" pattern="[A-Z0-9]{8}" placeholder="8 characters" autocapitalize="characters" spellcheck="false" autocomplete="one-time-code" required>
+          <div class="otp" id="pair-otp"><input id="pair-code" class="otp-input" type="text" maxlength="24" minlength="8" pattern="[A-Z0-9]{8}" placeholder="8 characters" autocapitalize="characters" spellcheck="false" autocomplete="one-time-code" required><div class="otp-boxes" aria-hidden="true"><span></span><span></span><span></span><span></span><i></i><span></span><span></span><span></span><span></span></div></div>
           <p class="hint">Open Local Hub on the host phone to get a one-time code.</p>
           <button class="silver wide" type="submit">Connect to PRISM</button>
           <p id="pair-message" role="status" class="form-message" hidden></p>
@@ -45,54 +45,18 @@
 
     <section id="workspace" class="workspace" hidden>
       <nav class="rail" aria-label="Workspace">
-        <button type="button" data-view="downloads" aria-current="page"><i class="nav-icon icon-down" aria-hidden="true"></i>Download</button>
-        <button type="button" data-view="queue"><i class="nav-icon icon-list" aria-hidden="true"></i>Queue</button>
-        <button type="button" data-view="files"><i class="nav-icon icon-folder" aria-hidden="true"></i>Library</button>
-        <button type="button" data-view="transfers"><i class="nav-icon icon-send" aria-hidden="true"></i>Transfers</button>
+        <button type="button" data-view="transfers" aria-current="page"><i class="nav-icon icon-send" aria-hidden="true"></i>Send</button>
         <button type="button" data-view="clipboard"><i class="nav-icon icon-list" aria-hidden="true"></i>Clipboard</button>
         <button type="button" data-view="live"><i class="nav-icon icon-live" aria-hidden="true"></i>Broadcast</button>
         <button type="button" data-view="devices" class="host-only" hidden><i class="nav-icon icon-devices" aria-hidden="true"></i>Devices</button>
       </nav>
       <div class="content">
-        <section data-pane="downloads" class="pane">
-          <div class="page-head"><h1 tabindex="-1">Download</h1><p>Save video or audio to the host phone.</p></div>
-          <form id="download-form" class="glass panel">
-            <div class="segmented" role="group" aria-label="Media type"><button type="button" id="kind-video" aria-pressed="true">Video</button><button type="button" id="kind-audio" aria-pressed="false">Audio</button></div>
-            <label for="media-url">Media link</label>
-            <div class="input-action"><input id="media-url" type="url" placeholder="https://…" inputmode="url" autocomplete="off" required><button type="button" id="inspect" class="neutral">Inspect link</button></div>
-            <div id="media-inspection" class="inspected" hidden><strong id="media-title"></strong><fieldset id="caption-field" hidden><legend>Subtitles</legend><div id="caption-list" class="choices"></div></fieldset><div id="language-row" hidden><label for="language">Audio language</label><select id="language"></select></div></div>
-            <div class="split"><div><label for="format">Format</label><select id="format"></select></div><div id="quality-field"><label id="quality-label" for="quality">Resolution</label><select id="quality"></select></div></div>
-            <button type="submit" class="silver">Queue download</button>
-          </form>
-        </section>
-
-        <section data-pane="queue" class="pane" hidden>
-          <div class="page-head"><h1 tabindex="-1">Queue</h1><p>Track downloads on the host and dismiss finished items.</p></div>
-          <div id="jobs" class="rows"></div>
-        </section>
-
-        <section data-pane="files" class="pane" hidden>
-          <div class="page-head"><h1 tabindex="-1">Library</h1><p>Play and work with files the host has shared.</p></div>
-          <div id="files" class="rows"></div>
-          <div class="tool-grid">
-            <form id="convert-form" class="glass panel">
-              <div class="card-head"><span class="tool-icon icon-send" aria-hidden="true"></span><h2>Convert</h2></div>
-              <fieldset><legend>Source files</legend><div id="convert-sources" class="selection"></div></fieldset>
-              <label for="convert-format">Output format</label><select id="convert-format"><optgroup label="Video"><option value="mp4">MP4</option><option value="mkv">MKV</option></optgroup><optgroup label="Audio"><option value="mp3">MP3</option><option value="m4a">M4A</option><option value="opus">Opus</option><option value="flac">FLAC</option><option value="wav">WAV</option></optgroup></select>
-              <button class="silver" type="submit">Convert selected</button>
-            </form>
-          </div>
-          <div id="tool-notices" class="notices" aria-live="polite"></div>
-        </section>
-
-        <section data-pane="transfers" class="pane" hidden>
+        <section data-pane="transfers" class="pane">
           <div class="page-head"><h1 tabindex="-1">Transfers</h1><p>Choose a recipient and give them the offer’s one-time code.</p></div>
           <form id="offer-form" class="glass panel">
             <h2>Send a file</h2>
             <label for="recipient">Recipient</label><select id="recipient" required></select>
-            <div id="offer-source-row" hidden><label for="offer-source">Send from</label><select id="offer-source"><option value="local">This device</option><option value="library">Host library</option></select></div>
             <div id="offer-local-row"><label for="send-file">File</label><input id="send-file" type="file" required></div>
-            <div id="offer-library-row" hidden><label for="library-offer-file">Library file</label><select id="library-offer-file"></select></div>
             <button type="submit" class="silver">Create offer</button>
             <p id="offer-progress" class="form-message" role="status" hidden></p>
           </form>
@@ -124,7 +88,6 @@
     </section>
   </main>
   <dialog id="player"><div class="dialog-head"><h2 id="player-title">Playback</h2><button type="button" id="player-close" class="icon-button" aria-label="Close player">×</button></div><div id="player-body"></div><p id="player-status" class="hint" role="status" hidden></p></dialog>
-  <dialog id="code-dialog"><form id="unlock-form"><div class="dialog-head"><h2>Unlock a private file</h2><button id="unlock-close" type="button" class="icon-button" aria-label="Close">×</button></div><p id="unlock-filename" class="hint"></p><label for="unlock-code">Viewing code</label><input id="unlock-code" class="code-input" maxlength="8" pattern="[A-Z0-9]{8}" placeholder="8 characters" autocapitalize="characters" autocomplete="one-time-code" spellcheck="false" required><button type="submit" class="silver">Unlock file</button><p id="unlock-message" role="status" class="form-message" hidden></p></form></dialog>
   <dialog id="credential-dialog"><div class="dialog-head"><h2 id="credential-title">One-time code</h2><button type="button" id="credential-close" class="icon-button" aria-label="Close">×</button></div><p id="credential-name" class="hint"></p><div id="credential-value" class="credential"></div></dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <noscript><p class="no-script">Enable JavaScript in this browser to pair with your phone.</p></noscript>

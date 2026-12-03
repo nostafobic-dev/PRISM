@@ -2,6 +2,16 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta10: watch in the app, installer, tracks, leaner hub (owner's request)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Watch a friend's broadcast in the app: files in PRISM's player, live screen decoded natively, pinned TLS | ✅ code + test over real HTTPS (`WatchTest`) · *Test this* with two phones (N-44) |
+| 2 | Installer for .apk, .apks, .xapk from Files and Cloud | ✅ code + test (bundle parts) · *Test this* on a phone (N-43) |
+| 3 | Player: audio and subtitle tracks, subtitle files, subtitles drawn; web subtitles menu | ✅ code · *Test this* with an MKV |
+| 4 | Web hub trimmed (no download/queue/library/converter), library removed in the app, duplicate tiles removed | ✅ code + headless Chromium check (N-42) |
+| 5 | Transfer code status fixed, 30 s viewer codes, code boxes + copy buttons, no hold-to-copy, web seek bar | ✅ code + tests (`PrivateCodeTest`, paste check in Chromium) |
+
 ## 2.0.0-beta09: four sides, Files, sign-in fixes (owner's request)
 
 | # | Item | Status |

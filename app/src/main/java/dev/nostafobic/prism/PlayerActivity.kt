@@ -84,6 +84,7 @@ class PlayerActivity : ComponentActivity() {
         if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         val uris = IntentCompat.getParcelableArrayListExtra(intent, "uris", Uri::class.java).orEmpty()
         val names = intent.getStringArrayListExtra("names").orEmpty()
+        val subtitles = intent.getStringArrayListExtra("subtitles").orEmpty()
         val start = intent.getIntExtra("start", 0)
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
         val future = MediaController.Builder(this, token).buildAsync()
@@ -93,12 +94,19 @@ class PlayerActivity : ComponentActivity() {
             if (savedInstanceState == null && uris.isNotEmpty()) {
                 c.setMediaItems(uris.mapIndexed { i, uri ->
                     MediaItem.Builder().setUri(uri).setMediaId(uri.toString())
-                        .setMediaMetadata(MediaMetadata.Builder().setTitle(names.getOrNull(i) ?: GrabFiles.fileName(this, uri)).build()).build()
+                        .setSubtitleConfigurations(subtitles.getOrNull(i)?.takeIf { it.isNotBlank() }?.let {
+                            listOf(MediaItem.SubtitleConfiguration.Builder(Uri.parse(it)).setMimeType(androidx.media3.common.MimeTypes.TEXT_VTT)
+                                .setLabel("Subtitles").setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build())
+                        }.orEmpty())
+                        .setMediaMetadata(MediaMetadata.Builder().setTitle(names.getOrNull(i) ?: if (uri.scheme == "https") uri.lastPathSegment.orEmpty() else GrabFiles.fileName(this, uri)).build()).build()
                 }, start.coerceIn(0, uris.size - 1), 0)
                 c.prepare(); c.play()
             }
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = refresh(player, events)
+                override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                    view = view.copy(cue = cueGroup.cues.mapNotNull { it.text?.toString()?.trim() }.filter { it.isNotEmpty() }.joinToString("\n"))
+                }
             })
             refresh(c, null)
             tick(c)
@@ -144,10 +152,29 @@ class PlayerActivity : ComponentActivity() {
             index = p.currentMediaItemIndex, queue = queue,
             repeat = p.repeatMode, shuffle = p.shuffleModeEnabled, speed = p.playbackParameters.speed,
             error = p.playerError?.let { "This file can't be played here. It may be damaged or use an unsupported codec." }.orEmpty(),
+            audioTracks = tracks(p, C.TRACK_TYPE_AUDIO), textTracks = tracks(p, C.TRACK_TYPE_TEXT),
         )
         if (video && p.isPlaying) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         updatePip()
+    }
+
+    /** The tracks of [type] the player can play, named by language, label and channels. */
+    private fun tracks(p: Player, type: Int): List<TrackOption> {
+        val out = ArrayList<TrackOption>()
+        p.currentTracks.groups.forEachIndexed { g, group ->
+            if (group.type != type) return@forEachIndexed
+            for (t in 0 until group.length) {
+                if (!group.isTrackSupported(t)) continue
+                val f = group.getTrackFormat(t)
+                val language = f.language?.takeIf { it != "und" && it.isNotBlank() }?.let { java.util.Locale.forLanguageTag(it).displayLanguage }
+                val channels = when (f.channelCount) { 1 -> "Mono"; 2 -> "Stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> null }
+                val label = listOfNotNull(f.label?.takeIf { it.isNotBlank() }, language, if (type == C.TRACK_TYPE_AUDIO) channels else null)
+                    .distinct().joinToString(" · ").ifBlank { (if (type == C.TRACK_TYPE_AUDIO) "Audio " else "Subtitles ") + (out.size + 1) }
+                out += TrackOption("$g:$t", label, group.isTrackSelected(t))
+            }
+        }
+        return out
     }
 
     /** The moving clock, only while the screen is visible. */
@@ -206,6 +233,49 @@ class PlayerActivity : ComponentActivity() {
         override fun setVolume(level: Float) {
             audio.run { setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(level * getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0) }
         }
+
+        override fun selectAudio(id: String) = choose(C.TRACK_TYPE_AUDIO, id)
+        override fun selectSubtitle(id: String?) {
+            val c = controller ?: return
+            if (id == null) c.trackSelectionParameters = c.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+            else choose(C.TRACK_TYPE_TEXT, id)
+        }
+        override fun loadSubtitle() { runCatching { subtitlePicker.launch(arrayOf("*/*")) } }
+    }
+
+    /** Plays track [id] ("group:track") of [type], overriding the player's own choice. */
+    private fun choose(type: Int, id: String) {
+        val c = controller ?: return
+        val (group, track) = id.split(':').mapNotNull(String::toIntOrNull).takeIf { it.size == 2 } ?: return
+        val g = c.currentTracks.groups.getOrNull(group)?.takeIf { it.type == type } ?: return
+        c.trackSelectionParameters = c.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(type, false)
+            .setOverrideForType(androidx.media3.common.TrackSelectionOverride(g.mediaTrackGroup, track))
+            .build()
+    }
+
+    /** A subtitle file picked from the phone joins the current video; playback carries on where it was. */
+    private val subtitlePicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        val c = controller ?: return@registerForActivityResult
+        val item = c.currentMediaItem ?: return@registerForActivityResult
+        if (uri == null) return@registerForActivityResult
+        runCatching { contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+        val name = GrabFiles.fileName(this, uri)
+        val mime = when (name.substringAfterLast('.').lowercase()) {
+            "vtt" -> androidx.media3.common.MimeTypes.TEXT_VTT
+            "ass", "ssa" -> androidx.media3.common.MimeTypes.TEXT_SSA
+            "ttml", "xml", "dfxp" -> androidx.media3.common.MimeTypes.APPLICATION_TTML
+            else -> androidx.media3.common.MimeTypes.APPLICATION_SUBRIP
+        }
+        val subtitle = MediaItem.SubtitleConfiguration.Builder(uri).setMimeType(mime).setLabel(name.substringBeforeLast('.'))
+            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
+        val position = c.currentPosition
+        val playing = c.playWhenReady
+        val existing = item.localConfiguration?.subtitleConfigurations.orEmpty()
+        c.replaceMediaItem(c.currentMediaItemIndex, item.buildUpon().setSubtitleConfigurations(existing + subtitle).build())
+        c.trackSelectionParameters = c.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
+        c.seekTo(position)
+        c.playWhenReady = playing
     }
 
     /**
@@ -275,10 +345,12 @@ class PlayerActivity : ComponentActivity() {
 
     companion object {
         /** Plays [uris] in PRISM's player, starting at [start]. */
-        fun open(context: Context, uris: List<Uri>, names: List<String>, start: Int = 0, secure: Boolean = false) {
+        /** [subtitles]: for each item, a WebVTT link to show with it or "" (a friend's broadcast, N-44). */
+        fun open(context: Context, uris: List<Uri>, names: List<String>, start: Int = 0, secure: Boolean = false, subtitles: List<String> = emptyList()) {
             context.startActivity(Intent(context, PlayerActivity::class.java)
                 .putParcelableArrayListExtra("uris", ArrayList(uris))
                 .putStringArrayListExtra("names", ArrayList(names))
+                .putStringArrayListExtra("subtitles", ArrayList(subtitles))
                 .putExtra("start", start)
                 .putExtra("secure", secure)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))

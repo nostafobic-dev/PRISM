@@ -172,9 +172,10 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
             val file = hub.selected(uri, request.private || request.send, if (request.send) "host" else null)
             if (!request.send) return@work "${file.name} is shared" + if (request.private) " privately. Show its code to let someone watch." else "."
             try {
-                val (_, code) = hub.library.offer(hub.access.host, request.recipient, "", "", 0, "", null, file)
+                val (offer, code) = hub.library.offer(hub.access.host, request.recipient, "", "", 0, "", null, file)
                 val name = hub.access.peers().firstOrNull { it.id == request.recipient }?.name.orEmpty()
-                ticketFlow.value = TicketUi("offer", "Transfer code for $name", code.code, code.ttlMs, System.currentTimeMillis())
+                // The sheet reads this code's status by its real scope; "offer" alone matched nothing and showed Expired.
+                ticketFlow.value = TicketUi("offer:${offer.id}", "Transfer code for $name", code.code, code.ttlMs, System.currentTimeMillis())
                 "Offer sent. Give the transfer code to $name."
             } catch (e: Exception) { hub.library.remove(file.id); throw e }
         }

@@ -362,7 +362,9 @@ function load(i) {
   by("poster-sub").textContent = [item.folder, ext(item.name).toUpperCase()].filter(Boolean).join(" · ");
   by("subtitle").textContent = "Now playing · " + item.name;
   artwork(item, audio);
-  by("captions").hidden = !item.subtitles || audio;
+  // The tracks menu is there for every video: a subtitle file can be loaded from this device even without one (beta10).
+  by("captions").hidden = audio;
+  for (const t of media.querySelectorAll("track")) { if (t.dataset.local) URL.revokeObjectURL(t.src); t.remove(); }
   by("pip").hidden = audio || !(document.pictureInPictureEnabled || by("video").webkitSupportsPresentationMode?.("picture-in-picture"));
   if (item.subtitles && !audio) {
     const track = document.createElement("track");
@@ -614,10 +616,44 @@ function toggleShuffle() {
 }
 by("loop").addEventListener("click", toggleLoop);
 by("shuffle").addEventListener("click", toggleShuffle);
-by("captions").addEventListener("click", () => {
-  const t = media.textTracks?.[0]; if (!t) return;
-  t.mode = t.mode === "showing" ? "hidden" : "showing";
-  by("captions").setAttribute("aria-pressed", t.mode === "showing");
+// Tracks (beta10): subtitles off, the phone's subtitle file, one loaded from this device (SRT or VTT), and audio
+// languages where the browser can switch them (Safari; most browsers play the default one only).
+const subPicker = document.createElement("input");
+subPicker.type = "file"; subPicker.accept = ".srt,.vtt,text/vtt,application/x-subrip"; subPicker.hidden = true; document.body.append(subPicker);
+const srtToVtt = text => "WEBVTT\n\n" + text.replace(/\r/g, "").replace(/^\uFEFF/, "").replace(/(\d{1,2}:\d{2}:\d{2}),(\d{3})/g, "$1.$2");
+function showSubtitle(n) {
+  [...(media.textTracks || [])].forEach((t, i) => { t.mode = i === n ? "showing" : "disabled"; });
+  by("captions").setAttribute("aria-pressed", String(n >= 0));
+}
+subPicker.addEventListener("change", async () => {
+  const file = subPicker.files?.[0]; subPicker.value = "";
+  if (!file) return;
+  if (file.size > 4_000_000) { toast("That subtitle file is too big.", "cc"); return; }
+  const text = await file.text();
+  const vtt = text.trimStart().replace(/^\uFEFF/, "").startsWith("WEBVTT") ? text : srtToVtt(text);
+  for (const t of media.querySelectorAll("track[data-local]")) { URL.revokeObjectURL(t.src); t.remove(); }
+  const track = document.createElement("track");
+  track.kind = "subtitles"; track.label = file.name.replace(/\.[^.]+$/, "").slice(0, 40); track.dataset.local = "1";
+  track.src = URL.createObjectURL(new Blob([vtt], {type: "text/vtt"}));
+  media.append(track);
+  track.addEventListener("load", () => showSubtitle([...media.textTracks].length - 1), {once: true});
+  showSubtitle(media.textTracks.length - 1);
+  toast("Subtitles: " + track.label, "cc");
+});
+by("captions").setAttribute("aria-haspopup", "menu");
+by("captions").addEventListener("click", e => {
+  const subs = [...(media.textTracks || [])];
+  const audioTracks = media.audioTracks ? [...media.audioTracks] : [];
+  openMenu(e.currentTarget, [
+    {title: "Subtitles"},
+    {label: "Off", checked: subs.every(t => t.mode !== "showing"), action: () => showSubtitle(-1)},
+    ...subs.map((t, i) => ({label: t.label || t.language || "Track " + (i + 1), checked: t.mode === "showing", action: () => showSubtitle(i)})),
+    {label: "Load from this device…", action: () => subPicker.click()},
+    ...(audioTracks.length > 1 ? [{divider: true}, {title: "Audio"}, ...audioTracks.map((a, i) => ({
+      label: a.label || a.language || "Track " + (i + 1), checked: a.enabled,
+      action: () => { audioTracks.forEach((x, j) => { x.enabled = j === i; }); toast("Audio: " + (a.label || a.language || "Track " + (i + 1)), "volume"); },
+    }))] : []),
+  ]);
 });
 
 // Picture in picture: the video, or for a live screen a stream of the canvas.

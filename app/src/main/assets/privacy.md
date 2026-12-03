@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-03.2 · applies to PRISM 2.0.0-beta09 and later
+Version 2026-12-03.3 · applies to PRISM 2.0.0-beta10 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -51,10 +51,15 @@ Off unless you turn it on. When on, PRISM reads your photos and videos (in the f
 - **Folder backup** (only for folders you pick) uploads their files to your Cloud like the camera roll.
 - **App backup** sees the list of apps that appear in your launcher, to copy the install files of the apps you pick into Downloads / PRISM / Apps or your Cloud. The list stays on the phone.
 
+## Installing apps
+
+PRISM can install an app file (.apk, .apks or .xapk) that you tap in Files or in your Cloud, for example an app you backed up. It uses Android's installer, and Android asks you to confirm every install. PRISM never installs anything on its own.
+
 ## Screen sharing and broadcasts
 
 - **Screen sharing** shows your screen to viewers you allow, live, on your network (or through remote access if you turned it on). Android asks you each time. **Share sound** captures sound that other apps play (never the microphone); this is why PRISM asks for the "record audio" permission.
 - **Broadcasts** stream the files you choose to viewers who enter your code (or to everyone on your Wi-Fi if you choose that). Viewers enter a name, which you see on your phone; nothing is stored after the broadcast ends.
+- **Watching a friend's broadcast in PRISM** connects only to the address in the link you open, and sends the name you type and the code. PRISM accepts that phone's certificate only when its fingerprint matches the one in the link or the one you confirmed; the viewer session is kept in memory until you leave.
 
 ## Permissions and why
 
@@ -65,6 +70,7 @@ Off unless you turn it on. When on, PRISM reads your photos and videos (in the f
 - **Photos and videos** (READ_MEDIA_IMAGES/VIDEO, or storage on Android 11–12): only for camera-roll backup, asked for when you turn it on.
 - **All files access** (for the Files side, folder backup, or a custom download folder that needs it): to see and manage files on the phone. Asked for only when you use these.
 - **Seeing your apps** (apps that appear in the launcher): only to list them in Files → Apps for backup.
+- **Install apps** (REQUEST_INSTALL_PACKAGES): only to install an app file you tap; Android asks you to allow it once and to confirm each install.
 - **Record audio:** only for sharing other apps' sound during screen sharing.
 - **Wake lock:** keeps the phone awake during long transfers and broadcasts.
 

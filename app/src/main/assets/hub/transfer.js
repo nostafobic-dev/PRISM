@@ -30,15 +30,6 @@ export function createTransfers(api) {
     });
   }
 
-  function setSourceType() {
-    const library = by("offer-source").value === "library" && !by("offer-source-row").hidden;
-    by("offer-local-row").hidden = library;
-    by("offer-library-row").hidden = !library;
-    by("send-file").required = !library;
-    by("library-offer-file").required = library;
-    return library;
-  }
-  by("offer-source").addEventListener("change", setSourceType);
 
   form.addEventListener("submit", event => {
     event.preventDefault();
@@ -47,18 +38,13 @@ export function createTransfers(api) {
       const to = by("recipient").value, state = api.state();
       const recipient = state.devices.find(device => String(device.id) === to) || (to === "host" && {name:"the host phone"});
       if (!recipient) throw Error("Choose a connected recipient.");
-      const source = setSourceType();
-      let file, hash, result;
-      if (source) {
-        result = await api.action("offer", {to, fileId:by("library-offer-file").value});
-      } else {
-        file = by("send-file").files[0];
-        if (!file) throw Error("Choose a file to send.");
-        message(by("offer-progress"), "Checking file integrity…");
-        hash = await digest({blob:file}, (read,size) => message(by("offer-progress"), "Checking file integrity · " + bytes(read) + " of " + bytes(size)));
-        if (version !== generation) return;
-        result = await api.action("offer", {to, name:file.name, size:file.size, mime:file.type || "application/octet-stream", sha256:hash});
-      }
+      // Files are sent from this device only; the shared library was removed in beta10 (it duplicated sending).
+      const file = by("send-file").files[0];
+      if (!file) throw Error("Choose a file to send.");
+      message(by("offer-progress"), "Checking file integrity…");
+      const hash = await digest({blob:file}, (read,size) => message(by("offer-progress"), "Checking file integrity · " + bytes(read) + " of " + bytes(size)));
+      if (version !== generation) return;
+      const result = await api.action("offer", {to, name:file.name, size:file.size, mime:file.type || "application/octet-stream", sha256:hash});
       if (version !== generation) return;
       if (!result.id || !result.code) throw Error("The host could not create this offer.");
       const id = String(result.id);
@@ -191,10 +177,6 @@ export function createTransfers(api) {
     const targets = state.devices.filter(device => String(device.id) !== id);
     if (id !== "host" && !targets.some(device => device.id === "host")) targets.unshift({id:"host",name:"Host phone"});
     setOptions(by("recipient"),targets.map(device => [device.id,device.name]),"Choose a recipient");
-    by("offer-source-row").hidden = !state.self.host;
-    if (sourceSession !== id) { by("offer-source").value=state.self.host ? "library" : "local"; sourceSession=id; }
-    setOptions(by("library-offer-file"),state.files.filter(item => !item.private || item.allowed || state.self.host).map(item=>[item.id,item.name]),"Choose a shared file");
-    setSourceType();
     for (const item of state.offers) {
       const status = statusOf(item), key = String(item.id);
       if (!waiting(status)) codes.delete(key);

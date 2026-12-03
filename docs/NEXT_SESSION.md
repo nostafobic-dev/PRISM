@@ -5,7 +5,7 @@ Written 2026-12-03 at the end of a long session (beta05 → beta07, then the sta
 ## Where things are
 
 - **Repo:** `nostafobic-dev/PRISM` (public). Work happens on branch **`ccr-2e701641-hxseha`**. `main` was never touched; the owner merges when they want.
-- **Last finished release:** `2.0.0-beta09`, versionCode 219 (four sides, Files side, sign-in fixes, keys once per phone, tour), all pushed, APK sent. 180 JVM/Robolectric tests (1 skipped on purpose), lint clean.
+- **Last finished release:** `2.0.0-beta10`, versionCode 220 (watch in the app, installer, player tracks, leaner hub), all pushed, APK sent. 185 JVM/Robolectric tests (1 skipped on purpose), lint clean.
 - **Owner's workflow:** after every change, push the source and send the optimized arm64 APK (`app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`, renamed `PRISM-<version>-<code>-arm64-v8a-optimized.apk`). Bump `versionCode` each time so it installs over the last one.
 - `reference/` (old V1.2.0 source) is **not** in the public repo (`.gitignore`); it is only in the owner's zips.
 
@@ -63,6 +63,10 @@ Check `git log` on the branch to see how far this got before the session ended; 
 ## Done after beta08: beta09, four sides (N-39 to N-41)
 
 Code map: `ui/shell/Destination.kt` (`Side`, every tab), `ui/shell/PrismShell.kt` (3D side turn, directional tabs, `TitleCollapse`), `ui/shell/Page.kt` (`SubTabs`, `LocalPageHeader`), `AppChrome.kt` (`PrismApp`, side button/picker, profile button, You sheet), `design/PrismOverscroll.kt`, `WelcomeTour.kt`, `FilesScreen.kt` + `files/PhoneFiles.kt`, Hub tabs in `HubScreen.kt` (`HubSettingsPage`), Cloud tabs at the end of `CloudScreen.kt`, folder backup in `cloud/CameraBackup.kt`. Tests: `SidesScreenshotTest`, `FilesTest`, `DestinationTest`, `ScreenshotTest` (one per tab). **Next:** the owner's phone test of beta09 (see its Test this list).
+
+## Done after beta09: beta10 (N-42 to N-44)
+
+`watch/` (WatchClient + WatchTrust pinning, LiveDecoder, WatchActivity), `files/ApkInstaller.kt` (+ `InstallReceiver`), player tracks in `PlayerUi.kt`/`PlayerActivity.kt` (TracksSheet, Cues, subtitle picker), `design/CodeBoxes.kt` (CodeBoxes, CopyButton), web: `hub.js`/`index.html` trimmed, `ui.js` wireCode handles pastes and boxes, `watch.js` tracks menu. **Next:** the owner's phone test of beta10 (its Test this list), especially two-phone watching and installs.
 
 ## Open items after the redesign
 
