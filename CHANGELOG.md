@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2.0.0-beta13 · 2026-12-03
+
+Fixes "Cloud is unavailable · PRISM couldn't read your cloud's key" on every other start.
+
+**Fixed**
+- **"Couldn't read your cloud's key from Telegram"** after some restarts, then fine after the next one. On each start PRISM looks up its key message in your PRISM Cloud channel. Telegram's library starts with no messages stored on the phone (on purpose, for privacy), and right after starting it sometimes answered with nothing or only part of the channel. Both lookups then quietly gave up. Now:
+  - when this phone already holds the key for this same channel, PRISM opens your cloud with it even if Telegram doesn't hand over the key message, and reads it again in the background;
+  - PRISM remembers which message holds the key and asks for exactly that one next time;
+  - a short "too many requests" pause from Telegram is waited out instead of failing;
+  - reading the whole channel no longer stops before the start when Telegram is still loading;
+  - if it still fails, the real reason goes to **You → Last error report**.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta13 (223)`.
+- [ ] Open Cloud, close PRISM from recent apps, open it again: do this 5–6 times. Cloud opens every time, without "Cloud is unavailable".
+- [ ] Optional: with airplane mode on, open PRISM and Cloud: it should open with your file list after about 12 seconds. Tell me if it stays on "Finding your PRISM Cloud" or "Reading your cloud's key". Turn airplane mode off.
+- [ ] If "Cloud is unavailable" still appears: **You → Last error report → Copy** and send it to me.
+
 ## 2.0.0-beta12 · 2026-12-03
 
 Fixes the Safe crash your error report caught.

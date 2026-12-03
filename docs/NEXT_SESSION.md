@@ -5,9 +5,9 @@ Written 2026-12-03 at the end of a long session (beta05 → beta11). Read this f
 ## Where things are
 
 - **Repo:** `nostafobic-dev/PRISM` (private since 2026-12-03, owner's choice). Work happens on **`main`** (owner, 2026-12-03). The earlier work branch `ccr-2e701641-hxseha` was fast-forwarded into `main` and is no longer used.
-- **Last release:** `2.0.0-beta12`, versionCode **222**: the Safe crash fix (missing `USE_BIOMETRIC`), on top of beta11 (the owner's 14-item bugs list). All pushed, APK sent.
-- **Next versionCode:** 223.
-- **Open question to the owner:** batching previews and log entries to cut Telegram flood waits (3 → about 1.25 messages per file, plus slowing down after a wait). Proposed after beta11; not built until they say yes. Bump it every build so it installs over the last one.
+- **Last release:** `2.0.0-beta13`, versionCode **223**: the cloud opens even when Telegram doesn't hand over the key message at start; before it, beta12 (Safe crash, missing `USE_BIOMETRIC`) and beta11 (the owner's 14-item bugs list). All pushed, APK sent.
+- **Next versionCode:** 224.
+- **Open questions to the owner:** (1) batching previews and log entries, and sending files as albums of up to 10, to cut Telegram flood waits (3 → about 1.25 messages per file or fewer, plus slowing down after a wait); (2) building PRISM with its own Telegram app ID so sign-in is just number and code (the owner registers it at my.telegram.org and adds `PRISM_TELEGRAM_API_ID` / `PRISM_TELEGRAM_API_HASH` as environment variables; never in chat or the repo). Neither is built until they say yes. The owner thought the sign-in method caused the limits; it doesn't (every Telegram app has an app ID; limits are per account). Bump it every build so it installs over the last one.
 - `reference/` (old V1.2.0 source) is **not** in the repo (`.gitignore`); it's only in the owner's zips.
 
 ## How the owner works

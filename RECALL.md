@@ -39,10 +39,11 @@ Read this first in a new session, then `docs/FUTURE.md` (the plan) and `CLAUDE.m
 | beta10 | Owner asked for an installer for app backups, audio/subtitle tracks, watching a friend's broadcast in the app, a leaner web hub (no download/queue/converter/library), no duplicates, the transfer-code "Expired" bug, 30 s codes, codes in boxes with copy buttons, no hold-to-copy, and the web seek-bar overlay. Done: N-42, N-43, N-44, player tracks. 185 tests |
 | beta11 | Owner sent a 14-item bugs list (bugs.txt) after testing beta10. Done: hints neutral until typed, no home flash, logo tap/hold for sides (N-46), skip badge and landscape full screen, pull to refresh, Sign in on Cloud only, Telegram flood waits and stopping uploads, Safe crash and passphrase-after-restart fixes with a local error report (N-45), Safe PIN or password and app lock (N-48), Cloud kinds and backed-up marks, backup tab live only, and Hub Send/Receive phone to phone with QR codes, Nearby dropped (N-47). The player screenshot for item 6 never arrived |
 | beta12 | The owner's first error report (You → Last error report) showed the Safe crash: `SecurityException` from `BiometricManager.canAuthenticate`, because `USE_BIOMETRIC` was never declared (Robolectric doesn't enforce permissions). Declared it, guarded every biometric call, added `ManifestPermissionsTest` |
+| beta13 | Owner: "Cloud is unavailable · couldn't read your cloud's key" on every other restart. TDLib runs without a message database, so the key message is fetched from Telegram at each start, and both lookups (pinned, then a history scan that could stop early) swallowed their errors. Now the saved key opens the cloud when it belongs to the same channel (`keyStep`), the key message id is remembered, short limits are waited out, failures are recorded |
 
 ## 4. Current state (end of session)
 
-- **Version:** `2.0.0-beta12`, versionCode 222 (state below was written at beta04; see CHANGELOG for beta05–08), package `dev.nostafobic.prism` (debug: `.debug`), minSdk 30, targetSdk 36.
+- **Version:** `2.0.0-beta13`, versionCode 223 (state below was written at beta04; see CHANGELOG for beta05–08), package `dev.nostafobic.prism` (debug: `.debug`), minSdk 30, targetSdk 36.
 - **Tabs:** Download · Queue · Library · Tools · Hub; Settings via the top-bar gear.
 - **Tests:** 104 JVM/Robolectric tests, lint clean. Screenshots render to `app/build/screenshots/`.
 - **Owner testing beta04.** Reported so far:

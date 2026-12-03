@@ -10,6 +10,8 @@ import dev.nostafobic.prism.cloud.CloudOp
 import dev.nostafobic.prism.cloud.CloudSource
 import dev.nostafobic.prism.cloud.CloudTransferException
 import dev.nostafobic.prism.cloud.Keychain
+import dev.nostafobic.prism.cloud.KeyStep
+import dev.nostafobic.prism.cloud.keyStep
 import dev.nostafobic.prism.cloud.RecoveryKey
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -289,5 +291,21 @@ class CloudTest {
         val other = CloudEngine(channel, master, temp.newFolder()).apply { sync() }
         assertTrue("another phone knows it's already backed up", key in other.index.sources())
         assertFalse("the key travels only inside the encrypted log", channel.texts.values.any { "IMG_0001" in it })
+    }
+
+    /** Opening the cloud when Telegram doesn't hand over the key message (beta13: "couldn't read your cloud's key" on every other start). */
+    @Test fun theSavedKeyOpensTheCloudWhenTelegramDoesNotAnswer() {
+        val key = Keychain.create("correct horse battery".toCharArray(), quick).keychain
+        val other = Keychain.create("another passphrase".toCharArray(), quick).keychain
+        // Telegram answered: unchanged key opens, a changed one asks, an empty channel starts a new cloud.
+        assertEquals(KeyStep.Open, keyStep(key, key, hasStoredKey = true, storedForThisChannel = true, emptyChannel = false))
+        assertEquals(KeyStep.Unlock, keyStep(key, other, hasStoredKey = true, storedForThisChannel = true, emptyChannel = false))
+        assertEquals(KeyStep.Unlock, keyStep(key, null, hasStoredKey = false, storedForThisChannel = false, emptyChannel = false))
+        // Telegram didn't answer: this phone's saved key for the same channel opens it.
+        assertEquals(KeyStep.Open, keyStep(null, key, hasStoredKey = true, storedForThisChannel = true, emptyChannel = false))
+        // ...but never a key saved for another channel, and never a new key for a channel that has messages.
+        assertEquals(KeyStep.CantRead, keyStep(null, key, hasStoredKey = true, storedForThisChannel = false, emptyChannel = false))
+        assertEquals(KeyStep.CantRead, keyStep(null, null, hasStoredKey = false, storedForThisChannel = false, emptyChannel = false))
+        assertEquals(KeyStep.NewPassphrase, keyStep(null, null, hasStoredKey = false, storedForThisChannel = false, emptyChannel = true))
     }
 }

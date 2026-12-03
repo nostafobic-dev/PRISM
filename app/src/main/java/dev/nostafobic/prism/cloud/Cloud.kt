@@ -11,6 +11,8 @@ import android.provider.OpenableColumns
 import android.util.LruCache
 import android.util.Size
 import dev.nostafobic.prism.BuildConfig
+import dev.nostafobic.prism.CrashLog
+import kotlinx.coroutines.CancellationException
 import dev.nostafobic.prism.GrabFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -304,6 +306,8 @@ class Cloud private constructor(private val context: Context) {
 
     private suspend fun prepare(client: Telegram) {
         try {
+            // The channel this phone used last time: the saved cloud key belongs to it.
+            val previousChannel = secrets.plain(CHANNEL)?.toLongOrNull()
             phaseState.value = CloudPhase.Preparing("Finding your PRISM Cloud")
             val me = client.send(TdApi.GetMe())
             account = listOf(me.firstName, me.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "your account" }
@@ -317,22 +321,39 @@ class Cloud private constructor(private val context: Context) {
             secrets.putPlain(CHANNEL, chat.toString())
             backend = TelegramCloud(client, chat, me.isPremium)
             var found: Keychain? = null
-            // Telegram can answer slowly or partly right after signing in: look a few times before deciding there's no key.
-            for (attempt in 0 until if (createdNow) 1 else 4) {
+            var problem: Exception? = null
+            val stored = secrets.get(MASTER)
+            // With this channel's key already on the phone, one short look is enough (offline, Telegram holds requests
+            // until it's back); otherwise look a few times, as Telegram can answer slowly or partly right after it starts.
+            val fallback = stored != null && previousChannel == chat
+            for (attempt in 0 until if (createdNow || fallback) 1 else 4) {
                 if (attempt > 0) { phaseState.value = CloudPhase.Preparing("Reading your cloud's key"); delay(1500L * attempt) }
-                found = runCatching { backend!!.pinned()?.second?.let { CloudMessages.readKeychain(it) } ?: findKeychain(backend!!) }.getOrNull()
+                found = try { readKeychain(backend!!, if (fallback) 12_000 else 30_000) }
+                    catch (e: CancellationException) { throw e } catch (e: Exception) { problem = e; null }
                 if (found != null) break
             }
             keychain = found
-            val stored = secrets.get(MASTER)
             val emptyChannel = createdNow || runCatching { client.send(TdApi.GetChat(chat)).lastMessage == null }.getOrDefault(false)
-            when {
+            when (keyStep(found, seenKeychain(), stored != null, previousChannel == chat, emptyChannel)) {
+                KeyStep.Open -> {
+                    if (found == null) {
+                        // Telegram didn't hand over the key message, but this phone already holds this cloud's key (beta13).
+                        // Not recorded in the error report: it keeps one error, and a real crash matters more.
+                        scope.launch { rereadKeychain() }
+                    }
+                    open(stored!!)
+                }
+                KeyStep.Unlock -> phaseState.value = CloudPhase.Unlock()
+                KeyStep.NewPassphrase -> phaseState.value = CloudPhase.NewPassphrase()
                 // A channel that already has messages has a key somewhere: never make a second one (that would hide every file).
-                found == null && !emptyChannel -> phaseState.value = CloudPhase.Failed(
-                    "PRISM couldn't read your cloud's key from Telegram just now. Your files are safe. Wait a minute and tap Try again.")
-                found == null -> phaseState.value = CloudPhase.NewPassphrase()
-                stored != null && seenKeychain() == found -> open(stored)
-                else -> phaseState.value = CloudPhase.Unlock()
+                KeyStep.CantRead -> {
+                    problem?.let { CrashLog.record(context, it, fatal = false) }
+                    val wait = (problem as? TelegramException)?.retryAfter
+                    phaseState.value = CloudPhase.Failed(
+                        if (wait != null) "Telegram asked PRISM to wait ${wait}s before reading your cloud. Your files are safe. Tap Try again after that."
+                        else "PRISM couldn't read your cloud's key from Telegram just now. Your files are safe. Wait a minute and tap Try again." +
+                            if (problem != null) " (Details: You → Last error report.)" else "")
+                }
             }
         } catch (e: Exception) {
             phaseState.value = CloudPhase.Failed("Couldn't open your PRISM Cloud: ${authError(e)}")
@@ -342,8 +363,38 @@ class Cloud private constructor(private val context: Context) {
     /** The keychain this phone last unlocked; while it's unchanged, the saved key opens the cloud without asking. */
     private fun seenKeychain(): Keychain? = secrets.text(KEYCHAIN_SEEN)?.let { runCatching { Keychain.read(it) }.getOrNull() }
 
-    private suspend fun findKeychain(backend: TelegramCloud): Keychain? =
-        backend.texts(0).firstNotNullOfOrNull { (_, text) -> CloudMessages.readKeychain(text) }
+    /**
+     * The cloud's key message: by the id this phone saw last time (one quick request), then the pinned message, then
+     * the newest key in the log. Throws the last error when Telegram didn't answer and nothing was found.
+     */
+    private suspend fun readKeychain(backend: TelegramCloud, timeoutMs: Long): Keychain? {
+        var answered = false
+        val found = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { lookUpKeychain(backend).also { answered = true } }
+        if (!answered) throw java.io.IOException("Telegram didn't answer within ${timeoutMs / 1000} seconds.")
+        return found
+    }
+
+    private suspend fun lookUpKeychain(backend: TelegramCloud): Keychain? {
+        var failure: Exception? = null
+        suspend fun look(block: suspend () -> Pair<Long, String>?): Keychain? = try {
+            block()?.let { (id, text) -> CloudMessages.readKeychain(text)?.also { secrets.putPlain(KEYCHAIN_AT, "${backend.chatId}:$id") } }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { failure = e; null }
+        val known = secrets.plain(KEYCHAIN_AT)?.split(':')?.takeIf { it.size == 2 && it[0] == backend.chatId.toString() }?.get(1)?.toLongOrNull()
+        if (known != null) look { backend.text(known) }?.let { return it }
+        look { backend.pinned() }?.let { return it }
+        look { backend.texts(0).lastOrNull { CloudMessages.readKeychain(it.second) != null } }?.let { return it }
+        failure?.let { throw it }
+        return null
+    }
+
+    /** After opening with the saved key, reads the key message again later, for changing the passphrase. */
+    private suspend fun rereadKeychain() {
+        for (wait in listOf(20_000L, 60_000L, 180_000L)) {
+            delay(wait)
+            val backend = backend ?: return
+            runCatching { readKeychain(backend, 60_000) }.getOrNull()?.let { keychain = it; return }
+        }
+    }
 
     /**
      * The channel PRISM made for this account, by the marker in its description. Quick paths first: the channel this
@@ -532,7 +583,7 @@ class Cloud private constructor(private val context: Context) {
         engine = null; keychain = null; backend = null; pendingMaster?.fill(0); pendingMaster = null
         safeKeychain = null
         watcher?.invoke(); watcher = null
-        secrets.clear(CONNECTED, MASTER, INDEX, KEYCHAIN_SEEN, CHANNEL, DB_KEY, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT,
+        secrets.clear(CONNECTED, MASTER, INDEX, KEYCHAIN_SEEN, KEYCHAIN_AT, CHANNEL, DB_KEY, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT,
             SAFE_KEY, PROFILE_NAME, PROFILE_USER)
         photoFile.delete()
         runCatching { SafeLock.forget() }
@@ -1002,6 +1053,8 @@ class Cloud private constructor(private val context: Context) {
         private const val MASTER = "master"
         private const val INDEX = "index"
         private const val KEYCHAIN_SEEN = "keychain"
+        /** "chat:message" of the cloud's key message, so it's fetched directly next time (beta13). */
+        private const val KEYCHAIN_AT = "keychainAt"
         private const val SAFE_KEYCHAIN = "safeKeychain"
         private const val SAFE_INDEX = "safeIndex"
         private const val SAFE_BIO = "safeBiometric"
@@ -1019,4 +1072,21 @@ class Cloud private constructor(private val context: Context) {
         @Volatile private var instance: Cloud? = null
         fun get(context: Context): Cloud = instance ?: synchronized(this) { instance ?: Cloud(context.applicationContext).also { instance = it } }
     }
+}
+
+/** What opening the cloud does once PRISM has looked for its key message (beta13). */
+internal enum class KeyStep { Open, Unlock, NewPassphrase, CantRead }
+
+/**
+ * [found] is the key message read from Telegram (null when it couldn't be read), [seen] the one this phone last
+ * unlocked. The saved key opens the cloud when the key is unchanged, and also when Telegram didn't hand the key over
+ * but the saved key is for this same channel. A channel with messages but no readable key never gets a new key:
+ * that would hide every file.
+ */
+internal fun keyStep(found: Keychain?, seen: Keychain?, hasStoredKey: Boolean, storedForThisChannel: Boolean, emptyChannel: Boolean): KeyStep = when {
+    found == null && emptyChannel -> KeyStep.NewPassphrase
+    found == null && hasStoredKey && storedForThisChannel -> KeyStep.Open
+    found == null -> KeyStep.CantRead
+    hasStoredKey && seen == found -> KeyStep.Open
+    else -> KeyStep.Unlock
 }

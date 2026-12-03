@@ -28,6 +28,8 @@ object TelegramLimits {
     const val GAP_MS = 2_500L
     /** The longest PRISM waits out a single limit before reporting the upload as failed. */
     const val PATIENCE_S = 1_800
+    /** While opening the cloud, a limit is waited out this long before PRISM says what's wrong (beta13). */
+    const val READ_PATIENCE_S = 20
 }
 
 /** An error Telegram returned. [retryAfter] is set for flood limits ("Too Many Requests: retry after N"). */
@@ -209,9 +211,18 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
         val out = ArrayList<Pair<Long, String>>()
         val seen = HashSet<Long>()
         var from = 0L
+        var empty = 0
         while (true) {
-            val batch = telegram.sendPatiently(TdApi.GetChatHistory(chatId, from, 0, 100, false)).messages.filter { seen.add(it.id) }
-            if (batch.isEmpty()) break
+            val raw = telegram.sendPatiently(TdApi.GetChatHistory(chatId, from, 0, 100, false)).messages
+            val batch = raw.filter { seen.add(it.id) }
+            if (batch.isEmpty()) {
+                // Right after it starts, TDLib may answer with only the message it already has (the one asked from)
+                // while it loads older ones; ask again a few times before deciding this is the start of the channel.
+                if (raw.isEmpty() || ++empty > 3) break
+                kotlinx.coroutines.delay(400L * empty)
+                continue
+            }
+            empty = 0
             var reached = false
             for (m in batch) {
                 if (m.id <= after) { reached = true; break }
@@ -223,10 +234,17 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
         return out.asReversed()
     }
 
-    override suspend fun pinned(): Pair<Long, String>? = runCatching {
-        val m = telegram.send(TdApi.GetChatPinnedMessage(chatId))
-        (m.content as? TdApi.MessageText)?.let { m.id to it.text.text }
-    }.getOrNull()
+    /** The pinned text message, or null when nothing is pinned. Limits are waited out briefly; other errors are thrown. */
+    override suspend fun pinned(): Pair<Long, String>? = message(TdApi.GetChatPinnedMessage(chatId))
+
+    /** Message [id] if it's text, or null when it's gone or isn't text. Other errors (limits, network) are thrown. */
+    suspend fun text(id: Long): Pair<Long, String>? = message(TdApi.GetMessage(chatId, id))
+
+    private suspend fun message(function: TdApi.Function<TdApi.Message>): Pair<Long, String>? {
+        val m = try { telegram.sendPatiently(function, TelegramLimits.READ_PATIENCE_S) }
+        catch (e: TelegramException) { if (e.code == 404 || e.code == 400) return null else throw e }
+        return (m.content as? TdApi.MessageText)?.let { m.id to it.text.text }
+    }
 
     override suspend fun pin(id: Long) { telegram.send(TdApi.PinChatMessage(chatId, id, true, false)) }
 }

@@ -1,6 +1,6 @@
 # PRISM status: what's done, what's left, what's untested
 
-Written 2026-12-03, at `2.0.0-beta12` (versionCode 222). Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
+Written 2026-12-03, at `2.0.0-beta13` (versionCode 223). Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
 
 ## Done (by version)
 
@@ -12,6 +12,7 @@ Written 2026-12-03, at `2.0.0-beta12` (versionCode 222). Branch `main` on `nosta
 | beta08 | New look (warm paper, white cards, black pills, light/dark), motion, the owner's new 2D logo and app icon, press shade fix |
 | beta09 | Four sides (Media, Hub, Cloud, Files), profile button, welcome tour, Files side (categories, starred, search, large files, duplicates, app backup), folder backup, Telegram sign-in fixes, passphrase once per phone, PRISM pull instead of stretch |
 | beta10 | Watch a friend's broadcast in the app (files + live screen), installer for .apk/.apks/.xapk, audio and subtitle tracks, leaner web hub, transfer-code fix, 30 s codes, code boxes + copy buttons, no hold-to-copy |
+| beta13 | "Couldn't read your cloud's key" on every other start (owner's screenshot) |
 | beta12 | The Safe and app-lock crash from the owner's error report: `USE_BIOMETRIC` was never declared |
 | beta11 | The owner's 14-item bugs list: Send/Receive phone to phone with QR codes (Nearby dropped), Clipboard tab, no-Wi-Fi card with a hotspot shortcut, Safe PIN or password, app lock, Safe/cloud crash fixes and a local error report, Telegram flood waits, stop and duplicate skipping, logo side switching, pull to refresh, Cloud kinds and backed-up marks, backup tab live only, player fixes |
 

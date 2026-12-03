@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta13: cloud key read at start (owner's report)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | "Couldn't read your cloud's key" on every other start: open with this phone's saved key for the same channel, fetch the key message by its remembered id, wait out short limits, history scan no longer stops early, failures recorded | ✅ code + test (`keyStep`) · *Test this* on a phone (N-45) |
+
 ## 2.0.0-beta12: Safe crash fix (owner's error report)
 
 | # | Item | Status |
