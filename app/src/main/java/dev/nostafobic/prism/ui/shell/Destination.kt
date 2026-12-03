@@ -30,7 +30,7 @@ enum class Destination(val route: String, val label: String, @param:DrawableRes 
 
     Hub("hub", "Hub", R.drawable.ic_hub, Side.Hub),
     HubShare("hub-share", "Share", R.drawable.ic_share, Side.Hub),
-    HubNearby("hub-nearby", "Nearby", R.drawable.ic_scan, Side.Hub),
+    HubClipboard("hub-clipboard", "Clipboard", R.drawable.ic_clipboard, Side.Hub),
     HubDevices("hub-devices", "Devices", R.drawable.ic_devices, Side.Hub),
     HubSettings("hub-settings", "Settings", R.drawable.ic_settings, Side.Hub),
 

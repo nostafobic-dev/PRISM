@@ -187,7 +187,8 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         return when {
             path == "/api/state" && req.method == Method.GET -> json(200, routes.state(peer))
             path == "/api/action" && req.method == Method.POST -> json(200, routes.action(peer, bodyJson(req)))
-            path.startsWith("/api/chunk/") && req.method == Method.PATCH -> {
+            // PATCH from browsers; POST too, for the PRISM app sending to another phone (beta11).
+            path.startsWith("/api/chunk/") && (req.method == Method.PATCH || req.method == Method.POST) -> {
                 insist(req.headers["content-type"]?.substringBefore(';') == "application/octet-stream", 415, "Expected a file chunk.")
                 val offset = req.parameters["offset"]?.singleOrNull()?.toLongOrNull() ?: throw HubError(400, "Missing byte offset.")
                 json(200, obj("offset" to routes.library.chunk(path.substringAfterLast('/'), peer.id, offset, body(req, 1024 * 1024))))

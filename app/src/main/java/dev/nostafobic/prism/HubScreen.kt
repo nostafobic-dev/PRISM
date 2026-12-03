@@ -1,10 +1,11 @@
 package dev.nostafobic.prism
 
-import android.Manifest
 import android.content.ClipData
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.provider.Settings
 import android.text.format.Formatter
@@ -20,16 +21,13 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -42,6 +40,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -53,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -104,11 +102,7 @@ import kotlinx.coroutines.delay
 import java.security.cert.X509Certificate
 
 /** Hub sections, each its own page (audit F-10). */
-enum class HubPage { Home, Connect, Nearby, Files, Clipboard, Devices, Remote }
-
-/** Wi-Fi Direct needs "Nearby devices" on Android 13+, and precise Location before that. */
-private val directPermission = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU)
-    Manifest.permission.NEARBY_WIFI_DEVICES else Manifest.permission.ACCESS_FINE_LOCATION
+enum class HubPage { Home, Connect, Files, Receive, Clipboard, Devices, Remote }
 
 /** One label for the destructive library action, easy to rename (decision D-4). */
 private const val STOP_SHARING_LABEL = "Stop sharing"
@@ -120,7 +114,7 @@ internal fun HubScreen(store: GrabStore, prefs: Preferences, tab: Destination, g
     val message by model.message.collectAsStateWithLifecycle()
     val toast = LocalToast.current
     LaunchedEffect(message) { if (message.isNotBlank()) { toast.show(message); model.say("") } }
-    // Grouped views inside a tab (N-39): Share has Files and Clipboard, Devices has paired browsers and remote access.
+    // Grouped views inside a tab (N-39): Share has Send and Receive (beta11), Devices has paired browsers and remote access.
     var share by rememberSaveable { mutableStateOf(HubPage.Files) }
     var devices by rememberSaveable { mutableStateOf(HubPage.Devices) }
     var connect by rememberSaveable { mutableStateOf(false) }
@@ -128,8 +122,8 @@ internal fun HubScreen(store: GrabStore, prefs: Preferences, tab: Destination, g
         when (page) {
             HubPage.Home -> go(Destination.Hub)
             HubPage.Connect -> connect = true
-            HubPage.Nearby -> go(Destination.HubNearby)
-            HubPage.Files, HubPage.Clipboard -> { share = page; go(Destination.HubShare) }
+            HubPage.Files, HubPage.Receive -> { share = page; go(Destination.HubShare) }
+            HubPage.Clipboard -> go(Destination.HubClipboard)
             HubPage.Devices, HubPage.Remote -> { devices = page; go(Destination.HubDevices) }
         }
     }
@@ -137,12 +131,13 @@ internal fun HubScreen(store: GrabStore, prefs: Preferences, tab: Destination, g
     fun needsHub(page: HubPage, content: @Composable () -> Unit) = if (snapshot.running) content() else HubGate(page, null, notifications)
 
     when (tab) {
-        Destination.HubShare -> SubTabs(listOf(HubPage.Files to "Send", HubPage.Clipboard to "Clipboard"), share, { share = it }) { page ->
-            needsHub(page) {
-                if (page == HubPage.Files) FilesPage(prefs, snapshot, model, null) else ClipboardPage(snapshot, model, null)
-            }
+        // Sending to another phone works without this phone's hub; receiving needs it (owner, beta11: Share = Send + Receive).
+        Destination.HubShare -> SubTabs(listOf(HubPage.Files to "Send", HubPage.Receive to "Receive"),
+            if (share == HubPage.Receive) HubPage.Receive else HubPage.Files, { share = it }) { page ->
+            if (page == HubPage.Files) SendPage(snapshot, model, notifications)
+            else needsHub(page) { ReceivePage(snapshot, model) { open(HubPage.Remote) } }
         }
-        Destination.HubNearby -> needsHub(HubPage.Nearby) { NearbyPage(snapshot, model, prefs.nativeTransfer, null) }
+        Destination.HubClipboard -> needsHub(HubPage.Clipboard) { ClipboardPage(snapshot, model, null) }
         Destination.HubDevices -> SubTabs(listOf(HubPage.Devices to "Paired", HubPage.Remote to "Remote access"), devices, { devices = it }) { page ->
             needsHub(page) { if (page == HubPage.Devices) DevicesPage(snapshot, model, null) else RemotePage(snapshot, null) }
         }
@@ -167,7 +162,7 @@ internal fun HubScreen(store: GrabStore, prefs: Preferences, tab: Destination, g
     ticket?.let { TicketSheet(it, model) }
 }
 
-/** Hub settings (N-39): the port, phone-to-phone transfer, and what the hub keeps. */
+/** Hub settings (N-39): the port and what the hub keeps. */
 @Composable
 private fun HubSettingsPage(store: GrabStore, prefs: Preferences, snapshot: HubSnapshot) {
     val context = LocalContext.current
@@ -197,13 +192,6 @@ private fun HubSettingsPage(store: GrabStore, prefs: Preferences, snapshot: HubS
             Note("Paired browsers need the new address after a change; scan the QR code on the Hub tab again.")
         }
         GlassPanel {
-            SectionTitle("Nearby")
-            ToggleRow("Fast phone-to-phone transfer (beta)", "Receive files from another PRISM phone over Wi-Fi Direct through an " +
-                "encrypted direct connection, straight into Received, instead of the browser. Turn it on on both phones. " +
-                "Not yet tested on real phones.",
-                prefs.nativeTransfer, { value -> store.setPreferences { it.copy(nativeTransfer = value) } })
-        }
-        GlassPanel {
             SectionTitle("Privacy")
             Note("The hub only answers devices that entered this phone's pairing code. Shared files, clipboard items and sessions are kept in memory and cleared when the hub stops.")
             if (snapshot.running) GlassButton("Stop the hub", { HubService.stop(context) }, kind = ButtonKind.Danger)
@@ -214,8 +202,8 @@ private fun HubSettingsPage(store: GrabStore, prefs: Preferences, snapshot: HubS
 private fun title(page: HubPage) = when (page) {
     HubPage.Home -> "Hub"
     HubPage.Connect -> "Connect"
-    HubPage.Nearby -> "Nearby"
-    HubPage.Files -> "Share files"
+    HubPage.Files -> "Send"
+    HubPage.Receive -> "Receive"
     HubPage.Clipboard -> "Clipboard"
     HubPage.Devices -> "Devices"
     HubPage.Remote -> "Remote access"
@@ -240,7 +228,6 @@ private fun HubGate(page: HubPage, back: (() -> Unit)?, notifications: () -> Uni
 @Composable
 private fun HubHome(snapshot: HubSnapshot, model: HubViewModel, onPage: (HubPage) -> Unit, notifications: () -> Unit) {
     val context = LocalContext.current
-    val nearby by model.nearby.collectAsStateWithLifecycle()
     val fx = rememberPrismFx()
     var qr by remember { mutableStateOf("") }
     // Pull down to look for the phone's addresses again (Wi-Fi changed, hotspot on, VPN up).
@@ -258,7 +245,7 @@ private fun HubHome(snapshot: HubSnapshot, model: HubViewModel, onPage: (HubPage
                     }, style = Prism.type.headline)
                     Note(when {
                         !snapshot.running -> "Start it to pair browsers, share files and broadcast."
-                        snapshot.urls.isEmpty() -> snapshot.error.ifBlank { "Join Wi-Fi or use Nearby to get a local address." }
+                        snapshot.urls.isEmpty() -> snapshot.error.ifBlank { "Join Wi-Fi or turn on this phone's hotspot to get a local address." }
                         else -> "${snapshot.peers.size} paired · ${snapshot.files.size} shared"
                     })
                 }
@@ -283,8 +270,8 @@ private fun HubHome(snapshot: HubSnapshot, model: HubViewModel, onPage: (HubPage
             live = snapshot.broadcastFiles > 0 || snapshot.broadcastScreen) {
             context.startActivity(Intent(context, BroadcastActivity::class.java))
         }
-        // Nearby, Send, Clipboard, Devices and Remote access have their own tabs now; the tiles that repeated them
-        // are gone (owner, beta10: remove duplicates). Watching someone else's broadcast is new.
+        // Send, Receive, Clipboard, Devices and Remote access have their own tabs; the tiles that repeated them are gone
+        // (owner, beta10: remove duplicates).
         Tile("Watch a broadcast", "Your friend's files or live screen, here in PRISM", R.drawable.ic_cast, Modifier.fillMaxWidth(), wide = true) {
             dev.nostafobic.prism.watch.WatchActivity.open(context)
         }
@@ -340,15 +327,21 @@ private fun FlowRowSpaced(content: @Composable () -> Unit) {
 @Composable
 internal fun QrDialog(text: String, onClose: () -> Unit) {
     GlassDialog(onDismiss = onClose, title = "Scan to open", actions = { GlassButton("Done", onClose, kind = ButtonKind.Primary) }) {
-        val image = remember(text) {
-            val code = MultiFormatWriter().encode(text, BarcodeFormat.QR_CODE, 512, 512)
-            val pixels = IntArray(code.width * code.height) { i -> if (code[i % code.width, i / code.width]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
-            Bitmap.createBitmap(pixels, code.width, code.height, Bitmap.Config.ARGB_8888).asImageBitmap()
-        }
-        Image(image, "QR code for $text", Modifier.fillMaxWidth().aspectRatio(1f).glass(RoundedCornerShape(22.dp), GlassStyle.Clear).padding(PrismSpace.s))
+        QrImage(text, "QR code for $text", Modifier.fillMaxWidth())
         PrismText(text, style = Prism.type.callout)
         dev.nostafobic.prism.design.CopyButton(text, label = "Copy address")
     }
+}
+
+/** A QR code, dark on white in both themes so every camera reads it. */
+@Composable
+internal fun QrImage(text: String, description: String, modifier: Modifier = Modifier) {
+    val image = remember(text) {
+        val code = MultiFormatWriter().encode(text, BarcodeFormat.QR_CODE, 512, 512)
+        val pixels = IntArray(code.width * code.height) { i -> if (code[i % code.width, i / code.width]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
+        Bitmap.createBitmap(pixels, code.width, code.height, Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+    Image(image, description, modifier.aspectRatio(1f).glass(RoundedCornerShape(22.dp), GlassStyle.Clear).padding(PrismSpace.s))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -421,7 +414,7 @@ internal fun ConnectPage(snapshot: HubSnapshot, model: HubViewModel, back: () ->
         }
         GlassPanel {
             SectionTitle("2 · Open the address", "On the other device, open one of these in a browser.")
-            if (snapshot.urls.isEmpty()) Note(snapshot.error.ifBlank { "Join Wi-Fi or use Nearby to get a local address." }, PrismColors.Caution)
+            if (snapshot.urls.isEmpty()) Note(snapshot.error.ifBlank { "Join Wi-Fi or turn on this phone's hotspot to get a local address." }, PrismColors.Caution)
             snapshot.urls.forEach { url ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                     PrismText(url, Modifier.weight(1f), style = Prism.type.headline)
@@ -510,170 +503,278 @@ private fun DevicesPage(snapshot: HubSnapshot, model: HubViewModel, back: (() ->
 }
 
 // ---------------------------------------------------------------------------------------------
-// Nearby (Send / Receive)
+// Receive (beta11): files from another phone or a paired browser, taken and saved without a code
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun NearbyPage(snapshot: HubSnapshot, model: HubViewModel, native: Boolean, back: (() -> Unit)?) {
+private fun ReceivePage(snapshot: HubSnapshot, model: HubViewModel, remote: () -> Unit) {
     val context = LocalContext.current
-    val state by model.nearby.collectAsStateWithLifecycle()
-    val link by model.link.collectAsStateWithLifecycle()
-    val links = HubService.nearby
-    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) pending?.invoke() else model.say(if (directPermission == Manifest.permission.ACCESS_FINE_LOCATION)
-            "Allow Location to use Send and Receive (Android 12 and older need it for Wi-Fi Direct)."
-            else "Allow Nearby devices to use Send and Receive.")
-        pending = null
+    val hub by model.runtime.collectAsStateWithLifecycle()
+    // While this screen is open, files from paired devices are accepted and saved without a transfer code.
+    DisposableEffect(hub) {
+        val library = hub?.library
+        library?.autoAccept(true)
+        onDispose { library?.autoAccept(false) }
     }
-    fun withPermission(action: () -> Unit) {
-        if (context.checkSelfPermission(directPermission) == PackageManager.PERMISSION_GRANTED) action()
-        else { pending = action; permission.launch(directPermission) }
+    // A pairing code that renews itself when it's used or runs out, so the QR code always works.
+    var code by remember(hub) { mutableStateOf<Ticket?>(null) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(hub) {
+        val access = hub?.access ?: return@LaunchedEffect
+        while (true) {
+            now = System.currentTimeMillis()
+            val current = code
+            if (current == null || access.status("pair", current.code) != CodeStatus.Active) code = access.issue("pair")
+            delay(500)
+        }
     }
-    val sendFx = rememberPrismFx()
-    val receiveFx = rememberPrismFx()
+    var chosen by rememberSaveable { mutableStateOf("") }
+    val url = snapshot.urls.firstOrNull { it == chosen } ?: snapshot.urls.firstOrNull().orEmpty()
+    val wifi = rememberOnWifi()
+    val incoming = snapshot.offers.filter { it.toId == "host" }
     PrismPage {
-        LargeTitle("Nearby", "Connect two Android phones directly, without a router: tap Send on one and Receive on the other.", onBack = back)
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
-            ModeTile("Send", "Host a Direct group", R.drawable.ic_download, state.sending, Modifier.weight(1f).fillMaxHeight().prismFx(sendFx),
-                disabledReason = if (state.receiving) "Stop searching to send" else null,
-                onStart = { withPermission { links?.startHosting(); sendFx.start() } }, onStop = { links?.stop() })
-            ModeTile("Receive", "Find a sending phone", R.drawable.ic_scan, state.receiving, Modifier.weight(1f).fillMaxHeight().prismFx(receiveFx),
-                disabledReason = if (state.sending) "Stop sending to receive" else null,
-                onStart = { withPermission { links?.startFinding(); receiveFx.start() } }, onStop = { links?.stop() })
-        }
-        if (links?.supported == false) Note("This phone does not support Wi-Fi Direct.", PrismColors.Caution)
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU)
-            Note("On this Android version, keep Location turned on while sending or receiving.")
-        if (state.message.isNotBlank() || state.mode == LinkMode.Stopping) GlassPanel {
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
-                StatusDot(if (state.mode == LinkMode.Idle) PrismColors.Faint else PrismColors.Mint)
-                Note(state.message, PrismColors.White, Modifier.weight(1f))
+        LargeTitle("Receive", "Get files from another phone on the same Wi-Fi. Keep this screen open; files are saved in Received.")
+        if (!wifi || snapshot.urls.isEmpty()) NoWifiCard(snapshot.urls.isNotEmpty(), remote)
+        val ticket = code
+        if (url.isNotEmpty() && ticket != null && snapshot.fingerprint.isNotBlank()) GlassPanel {
+            SectionTitle("On the other phone", "PRISM › Hub › Share › Send › Scan QR code")
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                QrImage(PhoneLink.of(url, snapshot.fingerprint, ticket.code), "QR code to send files to this phone", Modifier.fillMaxWidth(0.72f))
             }
-            if (state.mode == LinkMode.Stopping) GlassProgress(null)
-        }
-        if (state.sending && state.groupName.isNotBlank()) GlassPanel {
-            SectionTitle("Group", "Other phones can also join this as a normal Wi-Fi network.")
-            run {
-                Column {
-                    PrismText("Wi-Fi  ${state.groupName}", style = Prism.type.headline)
-                    PrismText("Password  ${state.passphrase}", style = Prism.type.headline)
-                    dev.nostafobic.prism.design.CopyButton(state.passphrase, label = "Copy password", secret = true, kind = ButtonKind.Quiet)
-                }
+            Note("Or type this address and code there. A browser can scan the code too.")
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                PrismText(url.removePrefix("https://"), Modifier.weight(1f), style = Prism.type.headline)
+                dev.nostafobic.prism.design.CopyButton(url.removePrefix("https://"), kind = ButtonKind.Quiet)
             }
-            if (state.band.isNotBlank()) Note("Band  ${state.band}" + if (state.band == "2.4 GHz") " · 5 GHz wasn't available, so transfers may be slower." else "")
-            Note(if (state.clients == 0) "Waiting for the receiver…" else "${state.clients} connected. Then pair them in Connect.")
-            if (native) {
-                GlassDivider()
-                Note("Fast transfer (beta) is on. The other phone pairs with a code from here. Then send it files from Files › Send " +
-                    "to a device; files it sends you appear in Files › Transfers, where you accept them with its code.")
-                GlassButton("New pairing code", model::pairingCode, icon = R.drawable.ic_shield, enabled = snapshot.ready)
-            }
-        }
-        if (state.receiving && state.mode != LinkMode.Joined) GlassPanel {
-            SectionTitle("Nearby phones")
-            if (state.peers.isEmpty()) Note("Looking… Keep Send open on the other phone.")
-            state.peers.forEach { peer ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
-                    PrismText(peer.name, Modifier.weight(1f), style = Prism.type.body)
-                    GlassButton("Join", { links?.connect(peer) }, enabled = state.mode == LinkMode.Finding)
-                }
-            }
-        }
-        if (state.mode == LinkMode.Joined && state.owner.isNotBlank()) {
-            if (native) FastTransferPanel(state.owner, link, model.receiver)
-            GlassButton("Open sender's hub", {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://${state.owner}:${snapshot.port}"))) }
-            }, icon = R.drawable.ic_link, kind = if (native) ButtonKind.Secondary else ButtonKind.Primary)
+            if (snapshot.urls.size > 1) GlassSelect("Network", url, snapshot.urls.map { it to it.removePrefix("https://") }, { chosen = it })
+            dev.nostafobic.prism.design.CodeBoxes(ticket.code)
+            val left = ((ticket.until - now) / 1000).coerceAtLeast(0)
+            Note("Pairing code · ${left}s · a new one appears when it's used or runs out", PrismColors.Mint)
+            GlassProgress(((ticket.until - now).toFloat() / ticket.ttlMs).coerceIn(0f, 1f))
         }
         GlassPanel {
-            Note("To share with an iPhone or PC, turn on your phone's own hotspot in Android settings, then use Connect.")
-            GlassButton("Open Wi-Fi settings", { runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS)) } }, kind = ButtonKind.Quiet)
+            SectionTitle("Received", "Saved in Received as soon as each file arrives and checks out.")
+            if (incoming.isEmpty()) Note("Files sent to this phone appear here.")
+            incoming.forEachIndexed { index, o ->
+                if (index > 0) GlassDivider()
+                Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
+                    PrismText(o.name, style = Prism.type.body, maxLines = 2)
+                    Note("From ${o.fromName} · ${Formatter.formatFileSize(context, o.size)} · " + when {
+                        o.saved.isNotBlank() -> "saved as ${o.saved}"
+                        o.saveError.isNotBlank() -> "couldn't save it: ${o.saveError}"
+                        o.status == "complete" && o.auto -> "saving…"
+                        o.status == "complete" -> "received"
+                        o.status == "transferring" || o.status == "accepted" -> "receiving"
+                        o.status == "pending" -> "waiting"
+                        else -> o.status
+                    }, if (o.saved.isNotBlank()) PrismColors.Mint else if (o.saveError.isNotBlank() || o.status == "failed") PrismColors.Fault else PrismColors.Muted)
+                    if (o.status == "transferring" && o.size > 0) GlassProgress(o.offset.toFloat() / o.size)
+                    FlowRowSpaced {
+                        if (o.status in setOf("pending", "accepted", "transferring")) GlassButton("Stop", { model.decline(o) }, kind = ButtonKind.Quiet)
+                        if (o.status == "complete" && o.saved.isBlank() && (!o.auto || o.saveError.isNotBlank()))
+                            GlassButton("Save to Received", { model.saveReceived(o, GrabStore.get(context).settings.value.destination) })
+                    }
+                }
+            }
         }
     }
 }
 
+/** Not on Wi-Fi (owner, beta11): join one, turn on the hotspot, or use remote access. */
 @Composable
-private fun ModeTile(title: String, detail: String, icon: Int, active: Boolean, modifier: Modifier, disabledReason: String?,
-    onStart: () -> Unit, onStop: () -> Unit) {
-    val shape = RoundedCornerShape(PrismRadius.tile)
-    Column(
-        modifier.heightIn(min = 170.dp).glass(shape, if (active) GlassStyle.Clear else Prism.glass)
-            .padding(PrismSpace.l),
-        verticalArrangement = Arrangement.spacedBy(PrismSpace.s),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PrismIcon(icon, null, size = 26.dp, tint = if (disabledReason != null) PrismColors.Faint else PrismColors.Silver)
-            Box(Modifier.weight(1f))
-            if (active) GlassChip("On", leading = { StatusDot(PrismColors.Mint) })
+private fun NoWifiCard(hasAddress: Boolean, remote: () -> Unit) {
+    val context = LocalContext.current
+    GlassPanel {
+        SectionTitle("Not on Wi-Fi", if (hasAddress) "If this phone's hotspot is on, the other phone can join it and use the code below."
+            else "Both phones need to be on the same network.")
+        Note("Join the same Wi-Fi as the other phone, or turn on this phone's hotspot and connect the other phone to it. Far apart? Use remote access.")
+        FlowRowSpaced {
+            GlassButton("Wi-Fi", { openWifiSettings(context) }, icon = R.drawable.ic_wifi)
+            GlassButton("Hotspot", { openHotspotSettings(context) }, icon = R.drawable.ic_hotspot)
+            GlassButton("Remote access", remote, icon = R.drawable.ic_link, kind = ButtonKind.Quiet)
         }
-        PrismText(title, style = Prism.type.title, color = if (disabledReason != null) PrismColors.Faint else PrismColors.White)
-        Note(disabledReason ?: detail)
-        Box(Modifier.weight(1f))
-        if (active) GlassButton("Stop", onStop, kind = ButtonKind.Danger)
-        else GlassButton(title, onStart, kind = ButtonKind.Primary, enabled = disabledReason == null)
     }
 }
 
+internal fun openWifiSettings(context: android.content.Context) {
+    runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** Android has no public hotspot screen; these open it on most phones, then fall back to network settings. */
+internal fun openHotspotSettings(context: android.content.Context) {
+    val tries = listOf(
+        Intent("android.settings.TETHER_SETTINGS"),
+        Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings"),
+        Intent(Settings.ACTION_WIRELESS_SETTINGS),
+        Intent(Settings.ACTION_SETTINGS),
+    )
+    for (intent in tries) if (runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+}
+
+/** Whether the phone's current network is Wi-Fi (or Ethernet), kept up to date while shown. */
+@Composable
+private fun rememberOnWifi(): Boolean {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) {
+        val manager = context.getSystemService(ConnectivityManager::class.java)
+        fun check() {
+            on = runCatching {
+                manager?.getNetworkCapabilities(manager.activeNetwork)?.let {
+                    it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                } ?: false
+            }.getOrDefault(true)
+        }
+        check()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = check()
+            override fun onLost(network: Network) = check()
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = check()
+        }
+        val registered = runCatching { manager?.registerDefaultNetworkCallback(callback) }.isSuccess
+        onDispose { if (registered) runCatching { manager?.unregisterNetworkCallback(callback) } }
+    }
+    return on
+}
+
 // ---------------------------------------------------------------------------------------------
-// Files: send, inbox, library
+// Send: to another phone (beta11) or to a paired browser
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun FilesPage(prefs: Preferences, snapshot: HubSnapshot, model: HubViewModel, back: (() -> Unit)?) {
+private fun SendPage(snapshot: HubSnapshot, model: HubViewModel, notifications: () -> Unit) {
     val context = LocalContext.current
     val busy by model.busy.collectAsStateWithLifecycle()
     var recipient by rememberSaveable { mutableStateOf("") }
-    var accepting by remember { mutableStateOf<OfferRow?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) model.picked(uri) else model.picker = null
     }
+    val outgoing = snapshot.offers.filter { it.fromId == "host" }
     PrismPage {
-        LargeTitle("Send files", "Send a file to a paired device. It accepts with the code shown here.", onBack = back)
+        LargeTitle("Send", "Send files to another phone, or to a paired browser.")
+        PhoneSendPanel()
         GlassPanel {
-            SectionTitle("Send to a device")
-            if (snapshot.peers.isEmpty()) Note("Pair a browser in Connect first.")
-            else {
-                val target = snapshot.peers.firstOrNull { it.id == recipient } ?: snapshot.peers.first()
-                GlassSelect("Recipient", target.id, snapshot.peers.map { it.id to "${it.name} · ${it.id.take(6)}" }, { recipient = it })
-                GlassButton("Choose file to send", {
-                    // The request is saved before the picker opens, so it survives activity recreation.
-                    model.picker = PickerRequest(send = true, private = true, recipient = target.id)
-                    picker.launch(arrayOf("*/*"))
-                }, icon = R.drawable.ic_folder, kind = ButtonKind.Primary, enabled = !busy)
+            SectionTitle("To a paired browser", "It accepts with the code shown here.")
+            when {
+                !snapshot.running -> {
+                    Note("Start the hub, then pair the browser in Hub › Connect.")
+                    GlassButton("Start hub", { HubService.start(context); notifications() }, icon = R.drawable.ic_hub)
+                }
+                snapshot.peers.isEmpty() -> Note("Pair a browser in Hub › Connect first.")
+                else -> {
+                    val target = snapshot.peers.firstOrNull { it.id == recipient } ?: snapshot.peers.first()
+                    GlassSelect("Recipient", target.id, snapshot.peers.map { it.id to "${it.name} · ${it.id.take(6)}" }, { recipient = it })
+                    GlassButton("Choose file to send", {
+                        // The request is saved before the picker opens, so it survives activity recreation.
+                        model.picker = PickerRequest(send = true, private = true, recipient = target.id)
+                        picker.launch(arrayOf("*/*"))
+                    }, icon = R.drawable.ic_folder, enabled = !busy)
+                }
             }
-        }
-        GlassPanel {
-            SectionTitle("Transfers")
-            if (snapshot.offers.isEmpty()) Note("Incoming and outgoing offers appear here.")
-            snapshot.offers.forEach { o ->
+            outgoing.forEach { o ->
+                GlassDivider()
                 Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
                     PrismText(o.name, style = Prism.type.body, maxLines = 2)
-                    Note("${o.fromName} → ${o.toName} · ${Formatter.formatFileSize(context, o.size)} · ${o.status}")
-                    if (o.status == "transferring" && o.size > 0) {
-                        GlassProgress(o.offset.toFloat() / o.size)
-                        Note("${Formatter.formatFileSize(context, o.offset)} of ${Formatter.formatFileSize(context, o.size)}")
-                    }
-                    if (o.toId == "host" && o.status == "pending") FlowRowSpaced {
-                        GlassButton("Enter code", { accepting = o }, kind = ButtonKind.Primary)
-                        GlassButton("Decline", { model.decline(o) }, kind = ButtonKind.Quiet)
-                    }
-                    if (o.toId == "host" && o.status == "complete") GlassButton("Save to Received", { model.saveReceived(o, prefs.destination) }, enabled = !busy)
+                    Note("To ${o.toName} · ${Formatter.formatFileSize(context, o.size)} · ${o.status}")
+                    if (o.status == "transferring" && o.size > 0) GlassProgress(o.offset.toFloat() / o.size)
                 }
-                GlassDivider()
             }
         }
     }
-    accepting?.let { offer ->
-        var entered by remember { mutableStateOf("") }
-        GlassDialog(onDismiss = { accepting = null }, title = "Accept ${offer.name}?", actions = {
-            GlassButton("Cancel", { accepting = null }, kind = ButtonKind.Quiet)
-            GlassButton("Accept", { if (model.accept(offer, entered)) accepting = null }, kind = ButtonKind.Primary, enabled = entered.length == 8)
-        }) {
-            Note("Enter the transfer code from ${offer.fromName}.")
-            GlassField(entered, { entered = it.uppercase().filter { c -> c in 'A'..'Z' || c in '0'..'9' }.take(8) }, label = "Transfer code",
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters))
+}
+
+/** Sending to another PRISM phone's Receive screen: scan its QR code (or type its address and code), then pick files. */
+@Composable
+private fun PhoneSendPanel() {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val state by PhoneSend.state.collectAsStateWithLifecycle()
+    val items by PhoneSend.items.collectAsStateWithLifecycle()
+    var address by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    // The fingerprint from a scanned QR code, kept while the address it came with stays unchanged.
+    var scannedCa by rememberSaveable { mutableStateOf<String?>(null) }
+    val link = PhoneLink.parse(address)
+    val scanner = rememberQrScanner(onText = { text ->
+        val scanned = PhoneLink.parse(text)
+        if (scanned == null || scanned.ca == null) toast.show("That QR code isn't from PRISM's Receive screen.")
+        else {
+            address = scanned.hostPort; scannedCa = scanned.ca
+            scanned.code?.let { code = it; PhoneSend.connect(context, scanned, it) }
         }
+    }, onFail = { toast.show(it) })
+    val files = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isNotEmpty()) PhoneSend.send(context, uris)
+    }
+    GlassPanel {
+        SectionTitle("To another phone", "Same Wi-Fi or hotspot. On the other phone: Hub › Share › Receive.")
+        when (val s = state) {
+            is PhoneSend.State.Connected -> {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                    StatusDot(PrismColors.Mint)
+                    PrismText("Connected to ${s.link.hostPort}", Modifier.weight(1f), style = Prism.type.headline)
+                    GlassButton("Disconnect", PhoneSend::disconnect, kind = ButtonKind.Quiet)
+                }
+                GlassButton("Choose files to send", { files.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder, kind = ButtonKind.Primary)
+            }
+            is PhoneSend.State.Confirm -> {
+                Note("Typed addresses can't prove which phone answers. Check that this matches the fingerprint in Hub › Connect on the other phone.")
+                Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(PrismRadius.control)).padding(PrismSpace.m)) {
+                    dev.nostafobic.prism.watch.WatchTrust.pretty(s.ca).forEach {
+                        PrismText(it, style = Prism.type.callout.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                    GlassButton("Cancel", PhoneSend::disconnect, kind = ButtonKind.Quiet)
+                    GlassButton("They match", { PhoneSend.confirm(context, s) }, Modifier.weight(1f), kind = ButtonKind.Primary)
+                }
+            }
+            else -> {
+                val connecting = s is PhoneSend.State.Connecting
+                GlassButton("Scan QR code", scanner.camera, Modifier.fillMaxWidth(), icon = R.drawable.ic_scan, kind = ButtonKind.Primary, enabled = !connecting)
+                GlassButton("Scan a screenshot", scanner.picture, Modifier.fillMaxWidth(), icon = R.drawable.ic_image, kind = ButtonKind.Quiet, enabled = !connecting)
+                GlassDivider()
+                GlassField(address, { address = it.trim().take(120); scannedCa = null }, Modifier.fillMaxWidth(), label = "Address", placeholder = "192.168.1.5:7743",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false), isError = address.length > 6 && link == null)
+                GlassField(code, { code = it.uppercase().filter { c -> c in 'A'..'Z' || c in '0'..'9' }.take(8) }, Modifier.fillMaxWidth(),
+                    label = "Pairing code", placeholder = "8 characters",
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false))
+                if (s is PhoneSend.State.Failed) Note(s.message, PrismColors.Fault)
+                GlassButton(if (connecting) "Connecting…" else "Connect", {
+                    link?.let { PhoneSend.connect(context, it.copy(ca = it.ca ?: scannedCa), code) }
+                }, Modifier.fillMaxWidth(), enabled = link != null && code.length == 8 && !connecting)
+            }
+        }
+        if (items.isNotEmpty()) {
+            GlassDivider()
+            items.forEach { item -> PhoneSendRow(item) }
+            FlowRowSpaced {
+                if (items.any { it.status in setOf(PhoneSend.Status.Waiting, PhoneSend.Status.NeedsCode, PhoneSend.Status.Sending, PhoneSend.Status.Checking) })
+                    GlassButton("Stop", PhoneSend::cancel, icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
+                if (items.any { it.status in setOf(PhoneSend.Status.Done, PhoneSend.Status.Failed, PhoneSend.Status.Cancelled) })
+                    GlassButton("Clear finished", PhoneSend::clearFinished, kind = ButtonKind.Quiet)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PhoneSendRow(item: PhoneSend.Item) {
+    val context = LocalContext.current
+    fun size(bytes: Long) = Formatter.formatFileSize(context, bytes.coerceAtLeast(0))
+    Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
+        PrismText(item.name, style = Prism.type.body, maxLines = 2)
+        val (text, color) = when (item.status) {
+            PhoneSend.Status.Waiting -> "Waiting" to PrismColors.Muted
+            PhoneSend.Status.NeedsCode -> "Waiting for the other phone. Open Hub › Share › Receive there to take it." to PrismColors.Caution
+            PhoneSend.Status.Sending -> "${size(item.sent)} of ${size(item.size)}" to PrismColors.Muted
+            PhoneSend.Status.Checking -> "Checking on the other phone…" to PrismColors.Muted
+            PhoneSend.Status.Done -> "Sent · ${size(item.size)}" to PrismColors.Mint
+            PhoneSend.Status.Failed -> item.message to PrismColors.Fault
+            PhoneSend.Status.Cancelled -> "Stopped" to PrismColors.Muted
+        }
+        Note(text, color)
+        if (item.status == PhoneSend.Status.Sending) GlassProgress(item.progress)
     }
 }
 

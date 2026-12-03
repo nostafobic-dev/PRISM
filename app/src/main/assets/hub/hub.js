@@ -107,6 +107,9 @@ function defaultDevice() {
   return "Web browser";
 }
 by("device-name").value = defaultDevice(); wireCode(by("pair-code"));
+// A PRISM phone's Receive QR code carries its pairing code (beta11): fill it in, then drop it from the address bar.
+{const m = /(?:^|[#&])pair=([A-Za-z0-9]{8})(?:&|$)/.exec(location.hash);
+ if (m) {const input = by("pair-code"); input.value = m[1]; input.dispatchEvent(new Event("input")); history.replaceState(null,"",location.pathname+location.search);}}
 by("pair-form").addEventListener("submit",event=>{
   event.preventDefault();
   busy(event.currentTarget.querySelector("button"),async()=>{

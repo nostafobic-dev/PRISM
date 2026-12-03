@@ -27,7 +27,7 @@ class ScreenshotTest {
     @Test fun download() = shoot("download", Destination.Download)
     @Test fun queue() = shoot("queue", Destination.Queue)
     @Test fun hub() = shoot("hub", Destination.Hub)
-    @Test fun hubNearbyGate() = shoot("hub-nearby", Destination.HubNearby)
+    @Test fun hubClipboardGate() = shoot("hub-clipboard", Destination.HubClipboard)
     @Test fun cloud() = shoot("cloud", Destination.Cloud)
     @Test fun library() = shoot("library", Destination.Library)
     @Test fun settings() = shoot("settings", Destination.MediaSettings)

@@ -1,12 +1,12 @@
 # Handoff for the next session
 
-Written 2026-12-03 at the end of a long session (beta05 → beta10). Read this first, then `docs/STATUS.md` (what's left and untested), `RECALL.md`, `docs/FUTURE.md` and `CLAUDE.md`.
+Written 2026-12-03 at the end of a long session (beta05 → beta11). Read this first, then `docs/STATUS.md` (what's left and untested), `RECALL.md`, `docs/FUTURE.md` and `CLAUDE.md`.
 
 ## Where things are
 
-- **Repo:** `nostafobic-dev/PRISM` (public). Work happens on **`main`** (owner, 2026-12-03). The earlier work branch `ccr-2e701641-hxseha` was fast-forwarded into `main` and is no longer used.
-- **Last release:** `2.0.0-beta10`, versionCode **220**. All pushed, APK sent. 185 JVM/Robolectric tests (1 skipped on purpose), lint clean.
-- **Next versionCode:** 221. Bump it every build so it installs over the last one.
+- **Repo:** `nostafobic-dev/PRISM` (private since 2026-12-03, owner's choice). Work happens on **`main`** (owner, 2026-12-03). The earlier work branch `ccr-2e701641-hxseha` was fast-forwarded into `main` and is no longer used.
+- **Last release:** `2.0.0-beta11`, versionCode **221**: the owner's 14-item bugs list. All pushed, APK sent.
+- **Next versionCode:** 222. Bump it every build so it installs over the last one.
 - `reference/` (old V1.2.0 source) is **not** in the repo (`.gitignore`); it's only in the owner's zips.
 
 ## How the owner works
@@ -31,9 +31,10 @@ export ANDROID_HOME=/root/android-sdk
 
 ## The app today (code map)
 
+- **App-wide:** `CrashLog.kt` (local last-error report, `PrismApplication`), `AppLock.kt` (app lock and cover).
 - **Frame (N-39):** four sides in `ui/shell/Destination.kt` (`Side`, every tab), `ui/shell/PrismShell.kt` (3D side turn, tab slides, `TitleCollapse`), `ui/shell/Page.kt` (`PrismPage`, `LargeTitle`, `SubTabs`), `AppChrome.kt` (`PrismApp`, side button and picker, profile button, You sheet), `WelcomeTour.kt`, `design/PrismOverscroll.kt` (pull at the top instead of stretch).
 - **Media side:** `DownloadScreen`, `QueueScreen`, `LibraryScreen`, `SettingsScreen.kt` (`MediaSettingsScreen`), `PlayerActivity`/`PlayerUi` (+ audio/subtitle tracks, subtitle files, cues).
-- **Hub side:** `HubScreen.kt` (tabs Hub, Share = Send/Clipboard, Nearby, Devices = Paired/Remote, Settings with port), `HubRuntime`, `HubHttp`, `HubAccess` (codes: viewer 30 s, pairing/transfer 120 s), `BroadcastActivity`, `ScreenCaster`/`ScreenFeed`. Web pages in `assets/hub/` (hub: Send, Clipboard, Broadcast, Devices; `watch.*` is the broadcast player).
+- **Hub side:** `HubScreen.kt` (tabs Hub, Share = Send/Receive, Clipboard, Devices = Paired/Remote, Settings with port), `PhoneSend.kt` (sending to another phone's Receive screen, N-47), `QrScan.kt`, `HubRuntime`, `HubHttp`, `HubAccess` (codes: viewer 30 s, pairing/transfer 120 s), `BroadcastActivity`, `ScreenCaster`/`ScreenFeed`. Web pages in `assets/hub/` (hub: Send, Clipboard, Broadcast, Devices; `watch.*` is the broadcast player).
 - **Watching another phone (N-44):** `watch/WatchClient.kt` (`WatchLink`, `WatchTrust` CA pinning + scoped cookies), `watch/LiveDecoder.kt`, `watch/WatchActivity.kt`.
 - **Cloud side:** `cloud/` (`Cloud`, `CloudCrypto`, `CloudIndex`, `CloudEngine`, `Telegram`, `SafeLock`, `CameraBackup` incl. folder backup), `CloudScreen.kt` (setup, Files with Phone/Cloud switch, Search, Backup, Settings).
 - **Files side (N-41, N-43):** `FilesScreen.kt`, `files/PhoneFiles.kt` (storage, categories, duplicates, starred, app backup), `files/ApkInstaller.kt` (+ `InstallReceiver`).
@@ -42,6 +43,6 @@ export ANDROID_HOME=/root/android-sdk
 
 ## Next
 
-1. The owner's phone test of beta10 (and beta09, still untested); fix what they find. See `docs/STATUS.md`.
-2. Possible next features the owner may ask for: watch-party sync in the in-app viewer, QR scanning.
+1. The owner's phone test of beta11 (the bugs list); fix what they find. See `docs/STATUS.md`. The item 6 player screenshot never arrived; ask for it if the player still looks wrong.
+2. Possible next features the owner may ask for: watch-party sync in the in-app viewer; deleting the unused Wi-Fi Direct code.
 3. Before a public release: TDLib from official source, release signing with the owner's key (never in the repo), then open source and desktop per `docs/FUTURE.md`.

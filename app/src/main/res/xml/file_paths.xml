@@ -4,4 +4,5 @@
     <cache-path name="hub_items" path="local-hub/" />
     <cache-path name="hub_trust" path="hub-trust/" />
     <cache-path name="cloud_open" path="cloud-open/" />
+    <cache-path name="qr_scan" path="qr-scan/" />
 </paths>

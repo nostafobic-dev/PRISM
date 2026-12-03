@@ -18,6 +18,12 @@ internal class FileOffer(val id: String, val name: String, val mime: String, val
     val to: HubPeer, val file: File, var digest: String, val existing: Boolean, val expires: Long) {
     @Volatile var status = "pending"
     @Volatile var offset = 0L
+    /** Taken by the host's Receive screen without a code, and saved into Received once complete (beta11). */
+    @Volatile var auto = false
+    /** The name it was saved under in Received, or a reason it couldn't be. */
+    @Volatile var saved = ""
+    @Volatile var saveError = ""
+    internal var saving = false
     /** [now] makes the lifetime relative, so the browser's clock does not matter. */
     fun json(now: Long = System.currentTimeMillis()) = obj("id" to id, "name" to name, "mime" to mime, "size" to size,
         "from" to from.id, "to" to to.id, "fromName" to from.name, "toName" to to.name, "status" to status,
@@ -103,6 +109,24 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
         offers.values.filter { it.file == item.file }.forEach { cancel(it, "expired") }
         item.file.parentFile?.deleteRecursively()
     }
+    /** Set while the host's Receive screen is open: offers to the host are accepted without the transfer code. */
+    @Volatile var autoAcceptToHost = false
+        private set
+
+    /**
+     * The host's Receive screen opened ([on]) or closed. Opening it also takes the files paired devices already
+     * offered, so a sender waiting on it goes on at once.
+     */
+    @Synchronized fun autoAccept(on: Boolean) {
+        autoAcceptToHost = on
+        if (!on) return
+        expire()
+        offers.values.filter { it.to.id == "host" && it.from.id != "host" && !it.existing && it.status == "pending" }.forEach {
+            it.status = "accepted"; it.auto = true
+            access.cancel("offer:${it.id}")
+        }
+    }
+
     @Synchronized fun offer(sender: HubPeer, to: String, name: String, mime: String, size: Long, sha: String,
         itemId: String?, direct: HubItem? = null): Pair<FileOffer, Ticket> {
         expire()
@@ -125,6 +149,12 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
             sender, receiver, selected?.file ?: ownedFile(name), selected?.digest ?: sha.lowercase(), selected != null,
             clock() + OFFER_LIFETIME)
         offers[key] = item
+        // While this phone's Receive screen is open, files a paired device sends to it are taken without a code (beta11):
+        // the sender already proved it knows this phone's pairing code.
+        if (autoAcceptToHost && receiver.id == "host" && sender.id != "host" && !item.existing) {
+            item.status = "accepted"; item.auto = true
+            access.cancel("offer:$key")
+        }
         return item to code
     }
     @Synchronized fun accept(id: String, who: String, code: String) {
@@ -194,6 +224,10 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
     @Synchronized fun sent(id: String, who: String): FileOffer = find(id).also {
         insist(it.from.id == who && !it.existing, 403, "This transfer is unavailable.")
     }
+    /** An upload the Receive screen took that just completed: returned once, to be saved into Received. */
+    @Synchronized fun takeAutoSave(id: String): FileOffer? =
+        offers[id]?.takeIf { it.auto && it.status == "complete" && !it.saving && it.saved.isEmpty() }?.also { it.saving = true }
+
     @Synchronized fun received(id: String, who: String): FileOffer = find(id).also {
         insist(it.to.id == who && it.status == "complete", 403, "This transfer is unavailable.")
     }

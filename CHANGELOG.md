@@ -2,6 +2,66 @@
 
 Newest first.
 
+## 2.0.0-beta11 · 2026-12-03
+
+The fixes from your bugs list: phone-to-phone sharing with Send and Receive, a PIN for the Safe, an app lock, Safe and cloud stability, Telegram limits, and many smaller things. Not checked on a phone yet.
+
+**Added**
+- **Share → Send | Receive** (N-47). On the receiving phone, open **Receive**: it shows a QR code and a pairing code that renews itself. On the sending phone, **Send → Scan QR code** (or type the address and code), then **Choose files**. Files from paired devices are taken without a code while Receive is open and saved in **Received**, with progress on both phones. Sending doesn't need the hub on the sending phone. A browser can scan the same QR code and finds the pairing code filled in.
+- **Not on Wi-Fi?** Receive shows buttons for **Wi-Fi**, **Hotspot** (opens the hotspot settings) and **Remote access**.
+- **QR codes** can be scanned: Send to a phone, and **Watch a broadcast**. PRISM asks your camera app for one photo and reads the code itself, so it needs no camera permission. **Scan a screenshot** works too.
+- **Clipboard** has its own tab in the Hub.
+- **Safe: 6-digit PIN or password** (N-48). Choose one when you set the Safe up, and switch either way in Safe settings; the PIN uses the phone's number keyboard. Same files, same recovery key.
+- **App lock** (You → App lock): PRISM shows only a cover until your fingerprint, face or screen lock confirms, at start and after it was in the background. Recent apps shows the cover too.
+- **Cloud → Files: browse by kind.** After the Safe: **Photos & videos**, **Audio**, **Documents** (from every folder, newest first) and **Backups**. **Folder backup** is at the bottom of Files.
+- **Backed-up marks:** phone files that are already in your cloud (same name and size) show a small cloud mark, on the Files side and in Cloud's Phone view.
+- **Pull to refresh** with the PRISM mark spinning, where it helps: the Files browser and overview, Cloud files, the Hub's addresses and the Library. Pulling up at the end of a page shows three dots rising instead.
+- **Last error report** (You): if PRISM closes unexpectedly, the error is saved on the phone so you can copy it into a bug report. Never sent anywhere.
+- **Upload notification** with the percentage, how many are done, and **Stop**.
+
+**Changed**
+- **Side switching on the logo:** tap the PRISM logo for the next side, hold it for all sides. Only the logo reacts, and it's no longer cut round on the left. A one-time hint points at it. The side menu uses a plain fade and short rise, so the first card animates too.
+- **"Sign in"** shows on the Cloud side only; elsewhere the profile button is a small round button.
+- **Backup tab** shows only live progress; camera-roll settings moved to **Cloud → Settings**.
+- **Players:** a double tap shows a small badge with arrows and the seconds (like YouTube) instead of the half circle, in the app and on the web. The web play button is smaller and centred between the skip buttons.
+- **Telegram limits:** uploads are spaced out, and when Telegram says "retry after N", PRISM waits it out with a countdown in Transfers instead of failing. Files already in the folder (same name and size) are skipped. **Stop all** in Transfers.
+- **Hub → Settings:** the fast phone-to-phone transfer (beta) is gone, replaced by Send and Receive.
+
+**Removed**
+- **Hub → Nearby** (Wi-Fi Direct). PRISM no longer asks for Nearby devices or location.
+
+**Fixed**
+- **The Safe closed PRISM** on confirm during setup and when unlocking with the right passphrase. Cloud work can't close PRISM any more: errors are shown and saved in the error report, and key setup has more memory.
+- **After a restart the cloud asked to set up a passphrase again.** PRISM now never offers a new passphrase for an existing cloud whose key it couldn't read; it tries again, then asks you to.
+- **Turning camera backup off kept uploading.** It now stops the running pass.
+- **"Too short" and "don't match" showed before typing.** Hints stay neutral until something is typed (passphrases, port).
+- **Home flashed before the tour** on first launch.
+- **Full screen went back to portrait** with auto-rotate off. It now stays landscape until you leave full screen.
+- **The watch-party seek bar** in Broadcast jumped back while dragging; it now seeks once when you let go.
+- **Paste and clear icons** in fields had a circle around them.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta11 (221)`; you're asked to agree to the updated privacy policy.
+- [ ] First launch (clear data): the opening goes straight into the tour, no flash of home; then a hint points at the logo.
+- [ ] Tap the logo: next side. Hold it: the side menu fades in with every card. The logo isn't cut on the left.
+- [ ] Hub, Media and Files sides show a small round profile button; Cloud shows **Sign in** when signed out.
+- [ ] Cloud: type a passphrase: no "too short" before typing; "don't match" only once the second one is as long.
+- [ ] **Safe:** set it up with a **PIN** (number keyboard, six boxes): no crash on confirm. Lock and open it with the PIN. Switch to a password in Safe settings, open it with the password. Restart PRISM: no new-passphrase screen.
+- [ ] **You → App lock** on: leave PRISM and come back: only the cover shows until you unlock. Recent apps shows the cover.
+- [ ] Upload many files: no "retry after" failure; a countdown shows instead. Upload the same file again: skipped. Turn camera backup off mid-upload: it stops. The notification shows percent and Stop.
+- [ ] Cloud → Files: the kind tiles after the Safe open photos, audio and documents. Files side: files you backed up show a cloud mark.
+- [ ] Pull down on Files or Cloud files: the PRISM mark spins, then the list refreshes. Pull up at the end of a page: three dots.
+- [ ] Video: double tap left and right: a small badge with the seconds. Full screen with auto-rotate **off**: stays landscape. Web player: compact centred play button.
+- [ ] Broadcast with a watch party: drag the seek bar: it follows your finger and seeks when you let go.
+- [ ] **Phone A: Hub → Share → Receive** (hub on). **Phone B: Hub → Share → Send → Scan QR code**, point at A's code: B connects. **Choose files** (one large video): progress on B, then "Sent"; on A it shows "saved as …" and the file is in **Received**.
+- [ ] Same, but close Receive on A first and send from B: B waits; open Receive on A: it starts at once.
+- [ ] Type A's address and code on B instead of scanning: B shows A's fingerprint to compare (Hub → Connect on A); **They match** connects.
+- [ ] Turn Wi-Fi off on A and open Receive: the Not on Wi-Fi card; **Hotspot** opens the hotspot settings. Turn the hotspot on and join it from B: sending works.
+- [ ] Scan A's Receive QR code with an iPhone or laptop camera: the browser opens the hub with the pairing code filled in.
+- [ ] **Watch a broadcast → Scan QR code** on a broadcast link's QR code: it opens the broadcast.
+- [ ] **Hub → Clipboard** is its own tab; Nearby is gone.
+- [ ] If anything closes PRISM: **You → Last error report → Copy** and send it to me.
+
 ## 2.0.0-beta10 · 2026-12-03
 
 Watch a friend's broadcast in PRISM, install apps PRISM backed up, pick audio and subtitle tracks, and a leaner web hub. Not checked on a phone yet.

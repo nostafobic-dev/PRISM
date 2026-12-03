@@ -19,7 +19,7 @@ class DestinationTest {
 
     @Test fun everySideHasItsOwnTabsEndingInSettings() {
         assertEquals(listOf("download", "queue", "library", "media-settings"), Side.Media.tabs.map { it.route })
-        assertEquals(listOf("hub", "hub-share", "hub-nearby", "hub-devices", "hub-settings"), Side.Hub.tabs.map { it.route })
+        assertEquals(listOf("hub", "hub-share", "hub-clipboard", "hub-devices", "hub-settings"), Side.Hub.tabs.map { it.route })
         assertEquals(listOf("cloud", "cloud-search", "cloud-backup", "cloud-settings"), Side.Cloud.tabs.map { it.route })
         assertEquals(listOf("files", "files-search", "files-clean", "files-apps", "files-settings"), Side.Files.tabs.map { it.route })
         Side.entries.forEach { side ->

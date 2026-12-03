@@ -22,7 +22,7 @@ class HubService : Service() {
         // The port is the user's choice in Hub → Settings (N-39).
         val runtime = HubRuntime(applicationContext, port = GrabStore.get(applicationContext).settings.value.hubPort)
         current.value = runtime
-        nearby = NearbyLinks.create(applicationContext)
+        // Wi-Fi Direct (the Nearby tab) left in beta11 (owner): phones share over Wi-Fi or a hotspot instead.
         scope.launch {
             while (isActive) {
                 try { runtime.refresh(); runtime.access.expire(); runtime.library.expire() }

@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-03.3 · applies to PRISM 2.0.0-beta10 and later
+Version 2026-12-03.4 · applies to PRISM 2.0.0-beta11 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -16,7 +16,8 @@ PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in
 
 - **Download.** When you analyze or download a link, PRISM (through yt-dlp) contacts that website and the servers it uses for the video, audio, thumbnail and subtitles. Those sites see your IP address and the request, as they would in a browser. If you import cookies, they are kept only on your phone and sent only to the sites they belong to.
 - **Cloud (Telegram).** Only after you tap **Connect Telegram** and agree, PRISM signs in to your Telegram account with Telegram's official library (TDLib) and talks to Telegram's servers. See "Cloud and the Safe" below.
-- **Local hub.** The hub runs on your phone and is reached by devices on the same Wi-Fi, hotspot or Wi-Fi Direct. It doesn't contact the internet.
+- **Local hub.** The hub runs on your phone and is reached by devices on the same Wi-Fi or hotspot. It doesn't contact the internet.
+- **Sending to another phone.** PRISM connects only to the address you scan or type, and sends the files you pick. As when watching a broadcast, it accepts that phone's certificate only when its fingerprint matches the one in the QR code or the one you confirmed.
 - **Remote access** (off unless you turn it on): with **VPN networks** on, devices in your own Tailscale, ZeroTier or WireGuard network can reach the hub; that service is your own choice and its policy applies. With **Your own tunnel**, the tunnel you run forwards connections. With **Quick tunnel with bore**, PRISM connects to the bore server you choose (bore.pub by default, a free server run by a volunteer). Tunnels only carry encrypted (HTTPS) traffic; they can see that someone connected and how much data moved, not the content.
 - **Links PRISM opens for you** (my.telegram.org, tailscale.com) open in your browser.
 
@@ -30,6 +31,7 @@ PRISM sends nothing anywhere else.
 - For Cloud: your Telegram session, the cloud's and the Safe's keys, the encrypted folder list, and temporary copies of files you open or upload. These are encrypted with a key held by Android's Keystore and live in PRISM's private storage. PRISM keeps no copy of your Telegram chats.
 - **Remembered keys.** After you unlock the cloud, and the Safe, once on a phone, PRISM keeps their keys on that phone (sealed by Android's Keystore) so you don't type the passphrase again. The Safe still asks for your fingerprint, face or screen lock each time it opens. Uninstalling PRISM, clearing its data, signing out or "Forget the key on this phone" removes them; another phone asks for the passphrase or recovery key once.
 - **Your Telegram name, @username and profile photo**, to show on the profile button. Kept in PRISM's private storage (name and username encrypted) and removed when you sign out.
+- **Last error report.** If PRISM closes unexpectedly, or a background job fails in a way it shouldn't, PRISM saves that error's technical details (which can include a file name), the PRISM and Android versions and the phone model in its private storage, so you can copy them into a bug report from You → Last error report. It's never sent anywhere; Clear removes it.
 - Android app backups are turned off for PRISM, so none of this goes into a phone or Google backup.
 
 ## Cloud and the Safe
@@ -38,8 +40,13 @@ PRISM sends nothing anywhere else.
 - **What PRISM touches.** PRISM creates one private channel called "PRISM Cloud" in your account and reads and writes messages only there. To find that channel again on another phone, it looks through your chat list for a channel with that name and checks its description; it doesn't open messages in your other chats and doesn't read your contacts. It reads your name (to show who is signed in) and whether you have Telegram Premium (which allows bigger files).
 - **Encrypted folders and the Safe.** Files, file names and folder names are encrypted on your phone (AES-256-GCM, with keys made from your passphrase using Argon2id). Telegram, anyone who gets into your Telegram account, and the PRISM authors can't read them. Without your passphrase or recovery key, nobody can open them, including you; there is no reset. Telegram can still see how many files there are, their sizes and when they were uploaded, and anyone with access to your account can delete them.
 - **Unencrypted folders** (only if you choose this for a folder) are stored as they are, so Telegram and anyone with access to your account can see their contents. Folder names stay encrypted.
-- **Fingerprint unlock** for the Safe uses Android's biometric system (or your screen lock). PRISM never sees your fingerprint, face or PIN; Android only tells PRISM that it matched.
+- **Safe PIN or password.** You open the Safe with a 6-digit PIN or a password; either is turned into a key on the phone with Argon2id, like the passphrase. A PIN is quicker but much easier to guess than a password for someone who gets into your Telegram account, because the Safe's locked keys are stored there.
+- **Fingerprint unlock** for the Safe uses Android's biometric system (or your screen lock). PRISM never sees your fingerprint, face or screen-lock PIN; Android only tells PRISM that it matched.
 - **Telegram's own terms and privacy policy** apply to everything stored in your Telegram account. PRISM isn't made by or affiliated with Telegram.
+
+## App lock
+
+Off unless you turn it on (You → App lock). PRISM then asks for your fingerprint, face or screen lock each time it opens, and shows only a cover until you unlock. The recent-apps view shows the cover instead of PRISM's screen. Android does the check; PRISM only learns that it matched.
 
 ## Camera-roll backup
 
@@ -58,6 +65,7 @@ PRISM can install an app file (.apk, .apks or .xapk) that you tap in Files or in
 ## Screen sharing and broadcasts
 
 - **Screen sharing** shows your screen to viewers you allow, live, on your network (or through remote access if you turned it on). Android asks you each time. **Share sound** captures sound that other apps play (never the microphone); this is why PRISM asks for the "record audio" permission.
+- **Receiving files** (Hub → Share → Receive): while that screen is open, a device that paired with this phone's code can send you files without a code for each file. They are saved in Received. The QR code on that screen holds this phone's address, its certificate's fingerprint and the current pairing code, so show it only to people you want to send you files.
 - **Broadcasts** stream the files you choose to viewers who enter your code (or to everyone on your Wi-Fi if you choose that). Viewers enter a name, which you see on your phone; nothing is stored after the broadcast ends.
 - **Watching a friend's broadcast in PRISM** connects only to the address in the link you open, and sends the name you type and the code. PRISM accepts that phone's certificate only when its fingerprint matches the one in the link or the one you confirmed; the viewer session is kept in memory until you leave.
 
@@ -66,13 +74,13 @@ PRISM can install an app file (.apk, .apks or .xapk) that you tap in Files or in
 - **Internet, network and Wi-Fi state:** downloads, the hub, Cloud and remote access.
 - **Notifications:** progress for downloads, transfers, backups, the hub and screen sharing.
 - **Foreground services** (data sync, connected device, media playback, media projection, microphone): keep downloads, transfers, the hub, playback and screen sharing running when PRISM is in the background.
-- **Nearby Wi-Fi devices** (Android 13+), or **location** on Android 11–12 only: needed by Android for Wi-Fi Direct. PRISM doesn't use your location.
 - **Photos and videos** (READ_MEDIA_IMAGES/VIDEO, or storage on Android 11–12): only for camera-roll backup, asked for when you turn it on.
 - **All files access** (for the Files side, folder backup, or a custom download folder that needs it): to see and manage files on the phone. Asked for only when you use these.
 - **Seeing your apps** (apps that appear in the launcher): only to list them in Files → Apps for backup.
 - **Install apps** (REQUEST_INSTALL_PACKAGES): only to install an app file you tap; Android asks you to allow it once and to confirm each install.
 - **Record audio:** only for sharing other apps' sound during screen sharing.
 - **Wake lock:** keeps the phone awake during long transfers and broadcasts.
+- **No camera permission.** To read a QR code, PRISM asks your camera app to take one photo (or you pick a screenshot). PRISM reads the code on the phone and deletes the photo straight away.
 
 ## Children
 

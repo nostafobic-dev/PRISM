@@ -7,7 +7,7 @@
 - back up and organise files in your own Telegram, encrypted on the phone (PRISM Cloud)
 - turn your phone into a private local hub: pair browsers, share files, broadcast your media files or share your screen live with anyone nearby, with a 15-second code
 
-> **Status: `2.0.0-beta08`.** This rebuild of V1.2.0-android fixes every finding in the [V1.2.0 master audit](docs/reference/v1.2.0-master-audit.md) (F-01 … F-15). beta10 lets you watch a friend's broadcast inside PRISM, installs .apk/.apks/.xapk files, adds audio and subtitle tracks to the player and trims the web hub. beta09 split PRISM into four sides (Media, Hub, Cloud and a new Files side with cleaning and app backup), fixes Telegram sign-in and asks for the passphrase once per phone. beta08 gave the whole app a new look: warm paper and white cards (or a dark theme), black pills, a floating tab bar, motion on every page, and a new logo and app icon. beta07 added:
+> **Status: `2.0.0-beta11`.** This rebuild of V1.2.0-android fixes every finding in the [V1.2.0 master audit](docs/reference/v1.2.0-master-audit.md) (F-01 … F-15). beta11 fixes the owner's bugs list: phone-to-phone **Send** and **Receive** with a QR code, a **PIN** for the Safe, an **app lock**, Safe and cloud stability and Telegram limits. beta10 lets you watch a friend's broadcast inside PRISM, installs .apk/.apks/.xapk files, adds audio and subtitle tracks to the player and trims the web hub. beta09 split PRISM into four sides (Media, Hub, Cloud and a new Files side with cleaning and app backup), fixes Telegram sign-in and asks for the passphrase once per phone. beta08 gave the whole app a new look: warm paper and white cards (or a dark theme), black pills, a floating tab bar, motion on every page, and a new logo and app icon. beta07 added:
 > - **PRISM Cloud**: your own Telegram as an encrypted cloud and file manager, with no PRISM server, plus the **Safe** (its own passphrase and fingerprint) and automatic **camera-roll backup**.
 > - **Remote access**: reach the hub away from home with Tailscale, your own tunnel, or a one-tap bore tunnel.
 > - A plain-language **[privacy policy](PRIVACY.md)**, shown once before you start.
@@ -30,8 +30,8 @@
 | **Download & Queue** | Analyze a link, pick format/resolution/bitrate/language/subtitles, live progress, cancel/retry/undo, quick share sheet. Queue filters **Active · Done · Failed**. **Playlists and channels** (pick items, one quality for all), **subtitles only**, **scheduled** downloads (later tonight, Wi-Fi only), and an offer to download a **copied link** |
 | **Library & player** | Everything PRISM saved, with search and filters. A built-in player: songs lit by their cover, videos with tap, double-tap and swipe gestures, full screen, picture-in-picture, background audio, lock-screen controls, speed, repeat/shuffle, Up next and a sleep timer |
 | **Cloud** | Your own Telegram as cloud storage, with no PRISM server: sign in with your account, and PRISM keeps a private **PRISM Cloud** channel as a file manager (folders, upload, previews, open, save, rename, move, delete). Each folder is **encrypted on the phone** (AES-256-GCM, key from your passphrase via Argon2id, plus a recovery key) or, if you choose, stored as is. Other phones on the same account see the same cloud after unlocking |
-| **Hub** | HTTPS hub with its own private certificate, pairing codes and 4-hour sessions. A home grid opens Connect, Nearby, Share files, Broadcast, **Clipboard** and Devices pages |
-| **Nearby** | Wi-Fi Direct **Send** / **Receive** modes, only one at a time, with **Stop**; asks for 5 GHz first. **Fast transfer (beta, opt-in)**: phone-to-phone, both ways, over an encrypted direct link (J-PAKE pairing code + TLS 1.3), with MB/s, time left, Cancel, Resume and a SHA-256 check |
+| **Hub** | HTTPS hub with its own private certificate, pairing codes and 4-hour sessions. Tabs: Hub (Connect, Broadcast, Watch a broadcast), **Share** (Send, Receive), **Clipboard**, Devices and Settings |
+| **Send & Receive** | Phone to phone on the same Wi-Fi or hotspot: **Receive** shows a QR code with a self-renewing pairing code and saves incoming files in Received; **Send** scans it (no camera permission) and uploads in chunks over HTTPS with a SHA-256 check. Not on Wi-Fi: shortcuts to Wi-Fi, the hotspot and remote access |
 | **Private files** | 15-second, single-use codes. **Show code** and **New code** are separate; **Done** never cancels a code, only **Cancel code** does; the code's status comes from the hub itself |
 | **Broadcast** | Stream your video/audio **files** (single files or whole folders), or **share your screen live** (with optional sound from apps, never the microphone). Viewers open a link, enter a code (or join without one in **Everyone on Wi-Fi** mode) and get a polished web player with a file manager. **Watch party** keeps every viewer in sync with your remote. Keeps running in the background |
 | **Look** | Light (warm paper, white cards, black pills) or dark theme, a floating tab bar whose active tab grows into a pill, pages whose cards rise in, numbers that count up, controls that sink and spring back with haptic ticks; the player follows the theme too. No Material components |
@@ -45,9 +45,9 @@ PRISM runs on **Android 11 to Android 16** and is built for Android 16. Pick one
 
 | APK | For | Size |
 |---|---|---|
-| `PRISM-2.0.0-beta10-arm64-v8a-optimized.apk` | Almost every phone from the last 7 years (64-bit ARM). **Start with this one** | ~79 MB |
-| `PRISM-2.0.0-beta10-armeabi-v7a-optimized.apk` | Older or budget phones with a 32-bit ARM CPU | ~72 MB |
-| `PRISM-2.0.0-beta10-universal-optimized.apk` | Any device, when you're not sure (contains all four) | ~250 MB |
+| `PRISM-2.0.0-beta11-arm64-v8a-optimized.apk` | Almost every phone from the last 7 years (64-bit ARM). **Start with this one** | ~79 MB |
+| `PRISM-2.0.0-beta11-armeabi-v7a-optimized.apk` | Older or budget phones with a 32-bit ARM CPU | ~72 MB |
+| `PRISM-2.0.0-beta11-universal-optimized.apk` | Any device, when you're not sure (contains all four) | ~250 MB |
 | `…-x86_64-optimized.apk`, `…-x86-optimized.apk` | Emulators, Chromebooks, some tablets | ~82 MB |
 
 **Optimized** APKs are release code that isn't debuggable, so they run at full speed. **Debug** APKs (`…-debug.apk`) are the same app with debugging on, which makes them noticeably slower. Both use the same package and public test key, so either one installs over the other and keeps your data.
@@ -87,8 +87,11 @@ app/
     BroadcastActivity Native broadcast studio
     Hub*.kt           HTTPS server, access codes, library, runtime, service, ViewModel
     Broadcast*.kt     Broadcast sessions, viewer role, media sources
-    NearbyLinks.kt    Wi-Fi Direct Send/Receive state machine
-    NativeLink.kt, LinkReceiver.kt, LinkPanel.kt  Fast transfer (beta): J-PAKE pairing, TLS 1.3 link, receiver and its panel
+    PhoneSend.kt      Sending to another phone's Receive screen (pair, offer, chunks, SHA-256)
+    QrScan.kt         QR codes read from one camera-app photo or a screenshot (zxing)
+    CrashLog.kt, AppLock.kt  Local last-error report; app lock and its cover screen
+    NearbyLinks.kt    Wi-Fi Direct state machine (unused since beta11)
+    NativeLink.kt, LinkReceiver.kt, LinkPanel.kt  Wi-Fi Direct fast transfer (off since beta11): J-PAKE pairing, TLS 1.3 link
     OutboundPolicy.kt Public-address rule for outbound requests
     ConvertCommand.kt Converter command builder, detection, progress (used by the hub's browser Convert)
   src/main/assets/hub/  Web hub (index.html, hub.js …) and broadcast player (watch.html/js/css)

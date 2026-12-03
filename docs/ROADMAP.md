@@ -2,6 +2,19 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta11: the owner's bugs list (14 items)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Hints neutral until typed; home flash before the tour; Sign in on Cloud only; borderless paste icons (bugs 1, 4, 5, 9) | ✅ code + screenshots |
+| 2 | Logo: tap = next side, hold = menu, not cut; plain menu animation; first-run hint (bugs 2, 3) | ✅ code + screenshot tests (N-46) |
+| 3 | Players: YouTube-style skip badge, full screen stays landscape, party seek bar, compact web play (bug 6) | ✅ code · *Test this* on a phone |
+| 4 | Hub: Nearby removed; Share = Send + Receive phone to phone; Clipboard tab; no-Wi-Fi card with hotspot; QR scanning; ShareIt-style dropped (bug 7) | ✅ code + end-to-end test over real HTTPS (`PhoneSendTest`) · *Test this* with two phones (N-47) |
+| 5 | Pull to refresh with the PRISM mark; dots at the bottom (bug 8) | ✅ code + screenshot (N-46) |
+| 6 | Cloud: Telegram flood waits, stop, duplicates, Safe and passphrase crashes (bugs 10, 12) | ✅ code + tests · *Test this* on a phone (N-45) |
+| 7 | Safe PIN or password, app lock with a cover (bug 11) | ✅ code + tests (N-48) |
+| 8 | Cloud Files kinds, backed-up marks, backup tab live only, upload notification (bugs 13, 14) | ✅ code + screenshots |
+
 ## 2.0.0-beta10: watch in the app, installer, tracks, leaner hub (owner's request)
 
 | # | Item | Status |

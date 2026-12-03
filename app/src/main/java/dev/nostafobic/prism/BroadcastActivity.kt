@@ -251,7 +251,7 @@ private fun BroadcastStudio(onClose: () -> Unit) {
                             }, icon = R.drawable.ic_link)
                         }
                     }
-                    if (runtime.urls.isEmpty()) Note("Connect to Wi-Fi or use Nearby so viewers can reach this phone.", PrismColors.Caution)
+                    if (runtime.urls.isEmpty()) Note("Connect to Wi-Fi or turn on this phone's hotspot so viewers can reach this phone.", PrismColors.Caution)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                         if (broadcast.otpRequired) GlassButton("Show viewer code", { showCode = true }, icon = R.drawable.ic_shield, kind = ButtonKind.Primary)
                         GlassButton(if (broadcast.live) "Stop sharing" else "Stop broadcast", { confirmStop = true }, kind = ButtonKind.Danger,

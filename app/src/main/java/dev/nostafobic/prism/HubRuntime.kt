@@ -52,6 +52,8 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
             owners.entries.removeAll { it.value == who }
             onRevoke?.invoke(who)
         }
+        // Fast transfer over Wi-Fi Direct was dropped in beta11 (owner); a beta10 opt-in is turned off here.
+        if (store.settings.value.nativeTransfer) store.setPreferences { it.copy(nativeTransfer = false) }
         workers.launch { store.settings.map { it.nativeTransfer }.distinctUntilChanged().collect { syncLinks() } }
     }
     @Synchronized fun refresh() {
@@ -219,6 +221,17 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
         }
         return obj("id" to job.id, "message" to "Added to the download queue.")
     }
+    /** Saves a file the Receive screen took into Received, then frees its copy in the hub's staging area (beta11). */
+    private fun autoSave(offer: FileOffer) {
+        try {
+            val saved = GrabFiles.publish(context, offer.file, store.settings.value.destination.copy(section = "Received"), offer.name)
+            offer.saved = saved.name
+            runCatching { offer.file.delete() }
+        } catch (e: Exception) {
+            offer.saveError = userError(e)
+        } finally { offer.saving = false }
+    }
+
     override fun action(peer: HubPeer, data: JSONObject): JSONObject {
         val who = peer.id
         val key = data.optString("id")
@@ -235,7 +248,10 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
             }
             "accept" -> library.accept(key, who, code)
             "decline" -> library.decline(key, who)
-            "finish" -> library.finish(key, who, data.getString("sha256"))
+            "finish" -> {
+                library.finish(key, who, data.getString("sha256"))
+                library.takeAutoSave(key)?.let { offer -> workers.launch { autoSave(offer) } }
+            }
             "clip" -> board.post(peer, data.optString("text"))
             "clipRemove" -> board.remove(key, who)
             "revoke" -> { insist(key != "host", 403, "The host owns this room."); access.revoke(key) }

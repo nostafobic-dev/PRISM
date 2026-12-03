@@ -185,7 +185,10 @@ class WatchActivity : ComponentActivity() {
                 else Files(shown) { step = Step.Link() }
                 else -> Page(onClose = { finish() }) {
                     when (shown) {
-                        is Step.Link -> LinkStep(text, { text = it }, shown.error) {
+                        is Step.Link -> LinkStep(text, { text = it }, shown.error, onScan = { scanned ->
+                            text = scanned
+                            WatchLink.parse(scanned)?.let(::open) ?: run { step = Step.Link("That QR code isn't a PRISM broadcast link.") }
+                        }) {
                             val link = WatchLink.parse(text)
                             if (link == null) step = Step.Link("That isn't a PRISM broadcast link. It looks like https://192.168.1.5:7743/b/…") else open(link)
                         }
@@ -228,10 +231,15 @@ class WatchActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun LinkStep(text: String, onText: (String) -> Unit, error: String, go: () -> Unit) {
+    private fun LinkStep(text: String, onText: (String) -> Unit, error: String, onScan: (String) -> Unit, go: () -> Unit) {
         val context = LocalContext.current
+        var scanError by remember { mutableStateOf("") }
+        // The link's QR code on the friend's phone, read from one photo (beta11).
+        val scanner = dev.nostafobic.prism.rememberQrScanner(onText = { scanError = ""; onScan(it.trim().take(300)) }, onFail = { scanError = it })
         GlassPanel {
             SectionTitle("Your friend's link", "Watch their files or live screen here, without a browser.")
+            GlassButton("Scan QR code", scanner.camera, Modifier.fillMaxWidth(), icon = R.drawable.ic_scan)
+            if (scanError.isNotBlank()) Note(scanError, PrismColors.Caution)
             GlassField(text, { onText(it.take(300)) }, Modifier.fillMaxWidth(), placeholder = "https://192.168.1.5:7743/b/…",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
                 trailing = {
@@ -241,7 +249,7 @@ class WatchActivity : ComponentActivity() {
                 })
             if (error.isNotBlank()) Note(error, PrismColors.Fault)
             GlassButton("Continue", go, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = text.isNotBlank())
-            Note("On your friend's phone: Hub → Broadcast → Copy link, then send it to you. Both phones need to be on the same Wi-Fi (or on their remote access).")
+            Note("On your friend's phone: Hub → Broadcast → show the link's QR code, or Copy link and send it to you. Both phones need to be on the same Wi-Fi (or on their remote access).")
         }
     }
 

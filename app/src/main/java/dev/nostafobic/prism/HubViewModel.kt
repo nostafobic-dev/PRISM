@@ -43,7 +43,8 @@ internal data class HubSnapshot(
 
 /** Immutable view of a [FileOffer] so changes are detected by value. */
 internal data class OfferRow(val id: String, val name: String, val size: Long, val fromId: String, val fromName: String,
-    val toId: String, val toName: String, val status: String, val offset: Long = 0)
+    val toId: String, val toName: String, val status: String, val offset: Long = 0, val saved: String = "", val saveError: String = "",
+    val auto: Boolean = false)
 
 /** A code shown on the phone. Status always comes from the server ticket (F-02 §2.5). */
 internal data class TicketUi(val scope: String, val label: String, val code: String, val ttlMs: Long, val issuedAt: Long,
@@ -102,7 +103,7 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
             peers = hub.access.peers().filter { it.id != "host" },
             files = hub.library.list("host").filter { it.owner == null },
             offers = hub.library.offered("host").map {
-                OfferRow(it.id, it.name, it.size, it.from.id, it.from.name, it.to.id, it.to.name, it.status, it.offset)
+                OfferRow(it.id, it.name, it.size, it.from.id, it.from.name, it.to.id, it.to.name, it.status, it.offset, it.saved, it.saveError, it.auto)
             },
             notice = hub.hostNotice(),
             fingerprint = hub.tls?.fingerprint.orEmpty(),
@@ -180,6 +181,9 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
             } catch (e: Exception) { hub.library.remove(file.id); throw e }
         }
     }
+
+    /** Receive screen open: take files from paired devices without a code (beta11). */
+    fun autoAccept(on: Boolean) { runtime.value?.library?.autoAccept(on) }
 
     fun stopSharing(item: HubItem) { runtime.value?.library?.remove(item.id); say("Stopped sharing ${item.name}.") }
     fun saveCopy(item: HubItem) = work { hub -> "Saved ${hub.saveCopy(item.id).name} in Received." }

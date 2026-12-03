@@ -1,6 +1,6 @@
 # PRISM status: what's done, what's left, what's untested
 
-Written 2026-12-03, at `2.0.0-beta10` (versionCode 220). Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
+Written 2026-12-03, at `2.0.0-beta11` (versionCode 221). Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
 
 ## Done (by version)
 
@@ -12,16 +12,18 @@ Written 2026-12-03, at `2.0.0-beta10` (versionCode 220). Branch `main` on `nosta
 | beta08 | New look (warm paper, white cards, black pills, light/dark), motion, the owner's new 2D logo and app icon, press shade fix |
 | beta09 | Four sides (Media, Hub, Cloud, Files), profile button, welcome tour, Files side (categories, starred, search, large files, duplicates, app backup), folder backup, Telegram sign-in fixes, passphrase once per phone, PRISM pull instead of stretch |
 | beta10 | Watch a friend's broadcast in the app (files + live screen), installer for .apk/.apks/.xapk, audio and subtitle tracks, leaner web hub, transfer-code fix, 30 s codes, code boxes + copy buttons, no hold-to-copy |
+| beta11 | The owner's 14-item bugs list: Send/Receive phone to phone with QR codes (Nearby dropped), Clipboard tab, no-Wi-Fi card with a hotspot shortcut, Safe PIN or password, app lock, Safe/cloud crash fixes and a local error report, Telegram flood waits, stop and duplicate skipping, logo side switching, pull to refresh, Cloud kinds and backed-up marks, backup tab live only, player fixes |
 
-Details: `CHANGELOG.md` (user-facing, with a **Test this** list per version) and `docs/DECISIONS.md` (why, N-29 to N-44).
+Details: `CHANGELOG.md` (user-facing, with a **Test this** list per version) and `docs/DECISIONS.md` (why, N-29 to N-48).
 
 ## Left: limits in what's built
 
 1. **Watch party in the app.** The web player follows the host's play/pause; the in-app viewer (`watch/WatchActivity`) plays a friend's files on its own and ignores the broadcast's `party` state.
-2. **No QR scanning in the app.** A broadcast is opened from its link (shared, copied or pasted). Scanning needs camera code.
+2. **QR codes are read from one photo**, not a live viewfinder (no camera permission, N-47). A blurry photo means trying again.
 3. **Web audio language switching** works only where the browser exposes `audioTracks` (Safari). The app switches audio tracks everywhere; the web player offers subtitles everywhere.
 4. **A broadcast link shared through another app** may lose its `#ca=` fingerprint; PRISM then shows the fingerprint once to compare with the friend's Hub → Connect.
-5. **Remaining overlaps, kept on purpose:** Nearby (phone-to-phone over Wi-Fi Direct) and Send (to a paired browser) both send files over different connections; the Cloud side's Phone view reuses the Files side's browser (the owner asked for a two-sided manager). Ask the owner before merging.
+5. **Phone-to-phone sending runs in the app, not a service.** A long transfer continues while PRISM is in the background, but Android may stop it if the phone is short of memory; keep PRISM open for big files. The Wi-Fi Direct code (`NearbyLinks`, `NativeLink`, `LinkReceiver`, `LinkPanel`) is unused since beta11 and can be deleted.
+6. **Remaining overlap, kept on purpose:** the Cloud side's Phone view reuses the Files side's browser (the owner asked for a two-sided manager). Ask the owner before merging.
 
 ## Left: bigger items (roadmap)
 
@@ -31,8 +33,9 @@ Details: `CHANGELOG.md` (user-facing, with a **Test this** list per version) and
 
 ## Not yet tested on a real phone
 
-Everything below was built and tested on the JVM/Robolectric (185 tests) and, for the web pages, in headless Chromium. None of it has run on a phone yet:
+Everything below was built and tested on the JVM/Robolectric and, for the web pages, in headless Chromium. None of it has run on a phone yet:
 
+- **beta11:** everything in its Test this list, above all: Send/Receive between two phones (QR scan, typed address with fingerprint, hotspot), the Safe with a PIN and after a restart, the app lock, Telegram flood waits during a big upload, stopping camera backup, full screen with auto-rotate off.
 - **beta10:** two-phone watching (files and live screen with sound); installs from Files and Cloud (.apk, .apks, .xapk with OBB); audio/subtitle switching and loading an .srt; the transfer code countdown; copy-and-paste codes; the web hub's four tabs and subtitles menu.
 - **beta09:** the four sides and side turn; the top-of-page pull; Telegram sign-in from scratch; no passphrase after restart; the Safe opening with fingerprint/face/screen lock; Phone → Cloud upload; cloud Search; folder backup; Files → Browse, Clean (large files, duplicates), Apps backup; the hub's custom port.
 - **Earlier:** large Telegram uploads/downloads; camera backup starting on its own; Tailscale and bore.pub; screen sharing with sound; the broadcast player in Safari/Firefox; fast phone-to-phone transfer; the player in light and dark; the new app icon on the launcher.
