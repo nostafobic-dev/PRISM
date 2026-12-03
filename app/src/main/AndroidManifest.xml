@@ -66,7 +66,6 @@
             </intent-filter>
         </activity>
 
-        <service android:name=".ConvertService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service
             android:name=".PlaybackService"
             android:exported="true"
@@ -80,7 +79,6 @@
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
-        <service android:name=".ToolService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".HubService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
 

@@ -28,17 +28,12 @@ class ScreenshotTest {
     @Test fun queue() = shoot("queue", Destination.Queue)
     @Test fun hub() = shoot("hub", Destination.Hub)
     @Test fun hubNearbyGate() = shoot("hub-nearby", Destination.Hub, HubPage.Nearby)
-    @Test fun convert() = shoot("convert", Destination.Tools, tool = ToolPage.Convert)
-    @Test fun vault() = shoot("vault", Destination.Tools, tool = ToolPage.Vault)
-    @Test fun tools() = shoot("tools", Destination.Tools)
-    @Test fun trim() = shoot("tools-trim", Destination.Tools, tool = ToolPage.Edit)
-    @Test fun compress() = shoot("tools-compress", Destination.Tools, tool = ToolPage.Compress)
-    @Test fun audioTools() = shoot("tools-audio", Destination.Tools, tool = ToolPage.Audio)
+    @Test fun vault() = shoot("vault", Destination.Vault)
     @Test fun library() = shoot("library", Destination.Library)
     @Test fun settings() = shoot("settings", Destination.Settings)
 
-    private fun shoot(name: String, destination: Destination, hub: HubPage = HubPage.Home, tool: ToolPage = ToolPage.Home) {
-        compose.setContent { PrismApp(GrabStore.get(compose.activity), Incoming(), {}, destination, hub, tool) }
+    private fun shoot(name: String, destination: Destination, hub: HubPage = HubPage.Home) {
+        compose.setContent { PrismApp(GrabStore.get(compose.activity), Incoming(), {}, destination, hub) }
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
         // Draw the window into a software bitmap; captureToImage() waits for a hardware frame Robolectric never makes.

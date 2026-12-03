@@ -101,8 +101,6 @@ class MainActivity : ComponentActivity() {
             intent?.getBooleanExtra("queue", false) == true,
             System.nanoTime(),
             intent?.getBooleanExtra("hub", false) == true,
-            intent?.getBooleanExtra("convert", false) == true,
-            intent?.getBooleanExtra("tools", false) == true,
         )
     }
 
@@ -126,27 +124,24 @@ class MainActivity : ComponentActivity() {
 }
 
 data class Incoming(val link: String? = null, val queue: Boolean = false, val event: Long = 0, val hub: Boolean = false,
-    val convert: Boolean = false, val tools: Boolean = false, val clipboard: String? = null) {
-    val utility get() = queue || hub || convert || tools
+    val clipboard: String? = null) {
+    val utility get() = queue || hub
 }
 
 @Composable
 internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications: () -> Unit,
-    start: Destination = Destination.Start, startHub: HubPage = HubPage.Home, startTool: ToolPage = ToolPage.Home) {
+    start: Destination = Destination.Start, startHub: HubPage = HubPage.Home) {
     val context = LocalContext.current
     val prefs by store.settings.collectAsState()
     val queue by store.downloads.collectAsState()
     var route by rememberSaveable { mutableStateOf(start.route) }
     var link by rememberSaveable { mutableStateOf("") }
     var hubPage by rememberSaveable { mutableStateOf(startHub.name) }
-    var toolPage by rememberSaveable { mutableStateOf(startTool.name) }
     var carrier by remember { mutableStateOf<Uri?>(null) }
     val toast = remember { ToastState() }
     val active = queue.count { it.state.active }
     LaunchedEffect(incoming.event) {
         if (incoming.hub) route = Destination.Hub.route
-        if (incoming.convert) { route = Destination.Tools.route; toolPage = ToolPage.Convert.name }
-        if (incoming.tools) route = Destination.Tools.route
         if (incoming.queue) route = Destination.Queue.route
         incoming.link?.let { link = it; route = Destination.Download.route }
         incoming.clipboard?.let { copied ->
@@ -176,9 +171,9 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
         ) { current ->
             when (Destination.fromRoute(current)) {
                 Destination.Download -> DownloadScreen(link, { link = it }, prefs, requestNotifications) { route = Destination.Queue.route }
-                Destination.Queue -> QueueScreen(queue, store, requestNotifications, play) { carrier = it; toolPage = ToolPage.Vault.name; route = Destination.Tools.route }
+                Destination.Queue -> QueueScreen(queue, store, requestNotifications, play) { carrier = it; route = Destination.Vault.route }
                 Destination.Library -> LibraryScreen(prefs) { items, index -> PlayerActivity.open(context, items.map { it.uri }, items.map { it.name }, index) }
-                Destination.Tools -> ToolsScreen(prefs, store, ToolPage.valueOf(toolPage), { toolPage = it.name }, carrier, { carrier = null }, play)
+                Destination.Vault -> VaultScreen(store, prefs, carrier, { carrier = null })
                 Destination.Hub -> HubScreen(prefs, HubPage.valueOf(hubPage), { hubPage = it.name }, requestNotifications)
                 Destination.Settings -> SettingsScreen(store, prefs)
             }

@@ -27,18 +27,13 @@ class Android11ScreensTest {
     @Test fun download() = render("api30-download", Destination.Download)
     @Test fun hub() = render("api30-hub", Destination.Hub)
     @Test fun nearbyGate() = render("api30-nearby", Destination.Hub, HubPage.Nearby)
-    @Test fun convert() = render("api30-convert", Destination.Tools, tool = ToolPage.Convert)
-    @Test fun tools() = render("api30-tools", Destination.Tools)
-    @Test fun extract() = render("api30-extract", Destination.Tools, tool = ToolPage.Extract)
-    @Test fun tags() = render("api30-tags", Destination.Tools, tool = ToolPage.Tags)
-    @Test fun subtitles() = render("api30-subtitles", Destination.Tools, tool = ToolPage.Subtitles)
     @Test fun library() = render("api30-library", Destination.Library)
     @Test fun settings() = render("api30-settings", Destination.Settings)
-    @Test fun vault() = render("api30-vault", Destination.Tools, tool = ToolPage.Vault)
+    @Test fun vault() = render("api30-vault", Destination.Vault)
     @Test fun queue() = render("api30-queue", Destination.Queue)
 
-    private fun render(name: String, destination: Destination, hub: HubPage = HubPage.Home, tool: ToolPage = ToolPage.Home) {
-        compose.setContent { PrismApp(GrabStore.get(compose.activity), Incoming(), {}, destination, hub, tool) }
+    private fun render(name: String, destination: Destination, hub: HubPage = HubPage.Home) {
+        compose.setContent { PrismApp(GrabStore.get(compose.activity), Incoming(), {}, destination, hub) }
         compose.mainClock.advanceTimeBy(1_000)
         compose.waitForIdle()
         val root = compose.activity.window.decorView

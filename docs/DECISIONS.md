@@ -33,8 +33,9 @@ Choices that shape PRISM. **Open** ones need the owner's answer; until then the 
 | N-11 | Conversions requested from a browser are kept only as a private copy for that browser, not also saved on the phone. | Avoids storing each file twice (F-04 §4.15) | Adopted |
 | N-12 | Real backdrop blur only on floating chrome (top bar, tab bar, toasts); cards use the cheaper Static glass; dialogs use the system's blur-behind. | Meets the GPU budget (≤ 3 blurred layers) and avoids recursive sampling | Adopted |
 | N-13 | Codes avoid look-alike characters (no I, O, 0, 1). | 15-second codes must be quick to read aloud and type | Adopted |
-| N-14 | Tabs: Download, Queue, Library, Tools, Hub; Settings in the top bar; Convert and Vault live in Tools. | Five tabs stay readable; tools are grouped where people look for editing | Adopted |
+| N-14 | Tabs: Download, Queue, Library, Tools, Hub; Settings in the top bar; Convert and Vault live in Tools. | Five tabs stay readable; tools are grouped where people look for editing | Superseded by N-19 |
 | N-15 | Media3 (ExoPlayer + MediaSession) for the in-app player. | Background audio, lock-screen controls, wide format support; PRISM draws its own controls | Adopted |
 | N-16 | WorkManager for scheduled downloads; the worker runs jobs itself in the foreground. | Android 12+ forbids starting foreground services from the background | Adopted |
 | N-17 | Watch party is host-led (the phone is the remote); viewers can opt out. | One source of truth, no viewer can disrupt others | Adopted |
 | N-18 | `reference/v1.2.0/` and `docs/reference/v1.2.0-master-audit.md` are kept locally only and are git-ignored; they are never pushed to the public repo. | The repo is public; the old source and audit stay private (owner decision, Dec 2026) | Adopted |
+| N-19 | Tabs: Download, Queue, Library, **Vault**, Hub. The Tools section and its utility pages are removed; Vault becomes a top-level tab. The converter code stays because the Hub's browser Convert uses it. | Owner's implementation brief: fewer, dependable features; Vault is core and must stay easy to reach | Adopted |

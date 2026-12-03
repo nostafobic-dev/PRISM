@@ -106,16 +106,4 @@ class ConvertCommandTest {
     @Test fun failureKeepsLastEightLines() {
         assertEquals((3..10).joinToString("\n") { "line $it" }, ConvertCommand.failureText((1..10).map { "line $it" } + ""))
     }
-
-    @Test fun batchStateRecordsEveryResultAndCancelResetsBusy() {
-        var state = ConvertState(true, "mp3", listOf(ConvertItem("a"), ConvertItem("b"), ConvertItem("c")))
-        state = state.update(0) { it.copy(result = ConvertResult.Done) }
-        state = state.update(1) { it.copy(result = ConvertResult.Failed, message = "No audio") }
-        state = state.update(2) { it.copy(result = ConvertResult.Converting) }
-        val stopped = state.stopped()
-        assertFalse(stopped.running)
-        assertEquals(listOf(ConvertResult.Done, ConvertResult.Failed, ConvertResult.Cancelled), stopped.items.map { it.result })
-        assertEquals(stopped, stopped.stopped())
-        assertEquals("Cancelled · 1 of 3 converted", stopped.summary)
-    }
 }

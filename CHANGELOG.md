@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2.0.0-beta05 · in progress
+
+Follows the owner's implementation brief: make PRISM dependable before adding polish.
+
+**Changed**
+- **Tabs:** Download · Queue · Library · **Vault** · Hub. Vault is its own tab now instead of a page inside Tools.
+- Queue → **Create vault** opens the Vault tab straight into *New vault* with that video already chosen.
+
+**Removed**
+- The **Tools** tab and its pages: Trim & cut, Extract, Compress, Audio tools, Tags & cover, Subtitles and the on-phone Convert page, with their background services.
+- The Hub's **Convert** for paired browsers is unchanged; it uses the same converter as before.
+
+**Test this**
+- [ ] The bottom bar shows exactly Download, Queue, Library, Vault, Hub.
+- [ ] Vault: create, restore, verify, scan a folder, open a record's info, export history.
+- [ ] Finish a video download, tap **Create vault** in Queue: Vault opens on *New vault* with that video as the carrier.
+- [ ] Hub → paired browser → Convert a file: still works.
+
 ## 2.0.0-beta04 · 2026-12-02
 
 **New**

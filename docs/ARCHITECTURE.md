@@ -26,14 +26,14 @@ dev.nostafobic.prism
 │   └── Toast.kt            glass toasts with actions
 ├── ui/shell/               PrismScaffold (floating chrome), pages, destinations
 ├── DownloadScreen, QueueScreen, VaultScreen, SettingsScreen, ShareActivity
-├── HubScreen.kt            Hub home + Connect, Nearby, Files, Convert, Devices, code sheet
+├── HubScreen.kt            Hub home + Connect, Nearby, Files, Devices, code sheet
 ├── HubViewModel.kt         1.5 s snapshot, saved picker request, code UI state
 ├── BroadcastActivity.kt    native studio, rotating viewer code
 ├── Hub engine              HubService, HubRuntime (job registry), HubHttp, HubAccess, HubLibrary, HubTls
 ├── Broadcast engine        BroadcastSession (BroadcastHub, viewer role), BroadcastMedia (Uri streaming)
 ├── NearbyLinks.kt          LinkMode state machine over P2pDriver
 ├── OutboundPolicy.kt       public-address rule + manual redirects
-├── MediaEngine, ConvertCommand, ConvertService, DownloadService
+├── MediaEngine, ConvertCommand (also used by the Hub's browser Convert), DownloadService
 └── Vault                   VaultCodec, VaultFiles
 assets/hub/                 web hub (index, hub.js, transfer.js, ui.js) + broadcast player (watch.*)
 ```

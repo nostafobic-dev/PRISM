@@ -1,4 +1,17 @@
-# Test report · 2.0.0-beta04
+# Test report
+
+## 2.0.0-beta05 (in progress)
+
+Same container (JDK 21, Android SDK 36, Robolectric). Still **no phone or emulator**: nothing below is device-tested.
+
+| Step | Automated | Device-tested | Not tested |
+|---|---|---|---|
+| Baseline (unchanged beta04 import) | 104/104 tests, lint 0, 5 debug APKs (arm64 74.7 MB, armeabi-v7a 68.1 MB, x86 73.4 MB, x86_64 77.8 MB, universal 220.3 MB) | — | everything in *Needs a phone* below |
+| Tools → Vault tab | 83/83 tests, lint 0, APKs build. Removed with the feature: `MediaToolsTest` (13), the in-app converter's batch-state test (1), 10 Tools screenshot cases. Added: `DestinationTest.tabsAreDownloadQueueLibraryVaultHub`, `VaultTabTest` (2: Queue's carrier opens *New vault* with that video; no carrier opens Vault home). Vault and Queue screenshots checked on API 36 and API 30 | — | Vault create/restore/verify/scan on a phone; Queue → Create vault on a phone; Hub browser Convert on a phone |
+
+---
+
+# 2.0.0-beta04
 
 Built and tested in a Linux container with JDK 21 and Android SDK 36 (Robolectric runtimes for Android 11 and 16). There was no phone or emulator, so items under **Needs a phone** were not run.
 

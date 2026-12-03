@@ -12,7 +12,7 @@
 <p>
   <img src="docs/screenshots/hub.png" width="240" alt="Hub home: status card and bento grid of features">
   <img src="docs/screenshots/download.png" width="240" alt="Download screen in Liquid Glass">
-  <img src="docs/screenshots/tools.png" width="240" alt="Tools tab: trim, extract, compress, audio, tags, subtitles, convert, vault">
+  <img src="docs/screenshots/vault.png" width="240" alt="Vault tab: new vault, restore, scan and history">
 </p>
 
 ## What's inside
@@ -21,7 +21,7 @@
 |---|---|
 | **Download & Queue** | Analyze a link, pick format/resolution/bitrate/language/subtitles, live progress, cancel/retry/undo, quick share sheet. **Playlists and channels** (pick items, one quality for all), **subtitles only**, **scheduled** downloads (later tonight, Wi-Fi only), and an offer to download a **copied link** |
 | **Library & player** | Everything PRISM saved, with search and filters. A built-in player with background audio, lock-screen controls, picture-in-picture, speed, repeat/shuffle, a queue and a sleep timer |
-| **Tools** | **Trim & cut** (lossless or exact), **Extract** audio / a frame / a GIF, **Compress** to a target size, **Audio tools** (loudness, speed, pitch, volume, cut silence), **Tags & cover**, **Subtitles** (add, burn in, fix timing), **Convert** and **Vault**. All offline, with progress and Cancel |
+| **Vault** | Its own tab. Hide encrypted files or folders inside a video (MP4Vault V2), restore or verify them with a passphrase, scan a folder for vault videos, and keep a history. Queue → **Create vault** starts one from a finished download |
 | **Hub** | HTTPS hub with its own private certificate, pairing codes and 4-hour sessions. A home grid opens Connect, Nearby, Share files, Broadcast, **Clipboard** and Devices pages |
 | **Nearby** | Wi-Fi Direct **Send** / **Receive** modes, only one at a time, with **Stop** |
 | **Private files** | 15-second, single-use codes. **Show code** and **New code** are separate; **Done** never cancels a code, only **Cancel code** does; the code's status comes from the hub itself |
@@ -63,8 +63,7 @@ app/
   src/main/java/dev/nostafobic/prism/
     design/           Liquid Glass kit: tokens, glass, backdrop + AGSL lens, controls, PrismFx, toasts
     ui/shell/         App frame: floating top bar and tab bar, pages
-    *Screen.kt        Download, Queue, Library, Tools (+ pages), Hub (+ pages), Vault, Settings
-    MediaTools.kt     Tools-tab FFmpeg command builders; ToolService runs them
+    *Screen.kt        Download, Queue, Library, Vault, Hub (+ pages), Settings
     PlayerActivity    In-app player (Media3) + PlaybackService for background audio
     Playlists.kt, DownloadScheduler.kt  Playlist parsing; scheduled / Wi-Fi-only downloads (WorkManager)
     HubBoard.kt       Shared hub clipboard

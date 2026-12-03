@@ -16,6 +16,13 @@ class DestinationTest {
         assertEquals(Destination.Hub, Destination.fromRoute("hub"))
     }
 
+    @Test fun tabsAreDownloadQueueLibraryVaultHub() {
+        assertEquals(listOf("Download", "Queue", "Library", "Vault", "Hub"), Destination.tabs.map { it.label })
+        assertEquals(Destination.Vault, Destination.fromRoute("vault"))
+        // The removed Tools section must not be reachable, even from a route saved before the update.
+        assertEquals(Destination.Start, Destination.fromRoute("tools"))
+    }
+
     @Test fun pickerRequestSurvivesEncoding() {
         val request = PickerRequest(send = false, private = true, recipient = "")
         assertEquals(request, PickerRequest.decode(request.encode()))

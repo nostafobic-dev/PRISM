@@ -205,6 +205,12 @@ fun durationText(seconds: Long): String {
     return if (hours > 0) "$hours:${minutes.toString().padStart(2, '0')}:$tail" else "$minutes:$tail"
 }
 
+/** Playback position with tenths, e.g. `1:05.3`. Used by the player and the watch-party remote. */
+internal fun clock(ms: Long): String {
+    val tenths = (ms / 100) % 10
+    return durationText(ms / 1000) + ".$tenths"
+}
+
 fun normalizedLink(value: String): String? {
     val first = Regex("https?://[^\\s<>]+", RegexOption.IGNORE_CASE).find(value.trim())?.value
         ?: value.trim().takeIf { it.isNotEmpty() && it.none(Char::isWhitespace) }?.let { "https://$it" }

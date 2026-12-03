@@ -30,7 +30,7 @@ Everything works on Android 11 and newer. A few effects need newer system featur
 
 ## Using PRISM
 
-The tabs are **Download · Queue · Library · Tools · Hub**. Settings is the gear in the top bar.
+The tabs are **Download · Queue · Library · Vault · Hub**. Settings is the gear in the top bar.
 
 ### Download
 - **Video / Audio / Shorts / Reels**: paste a link, **Analyze**, pick the quality and tap **Queue download**.
@@ -45,19 +45,13 @@ Everything PRISM saved in its download folder: filter by type, search, **Play al
 - A video floats in picture-in-picture when you go home.
 - There's speed, repeat, shuffle, an "Up next" list, and a **sleep timer** (15–60 min with a 10-second fade, or "end of item").
 
-### Tools
-All tools work offline and keep running in the background; **Cancel** stops them at once. Results go to your download folder (pictures to *Images*, subtitles to *Subtitles*).
-
-| Tool | How to use it |
-|---|---|
-| **Trim & cut** | Drag the two handles over the frame strip. *Keep selection* saves that part; *Remove selection* deletes it and joins the rest. **Exact cut** re-encodes so it lands on the exact frame; without it, the cut is instant and lossless but snaps to the nearest keyframe |
-| **Extract** | **Audio** saves the sound track (*Original* means no quality loss). **Frame** saves one picture. **GIF** makes a looping clip of up to 20 s |
-| **Compress** | Pick 8–100 MB or type a size. PRISM picks the bitrate and resolution so the file fits |
-| **Audio tools** | Normalize loudness, cut silences, change speed (0.5–2×), pitch (±12 semitones) and volume (±10 dB) |
-| **Tags & cover** | Edit title, artist, album, year and genre; choose or remove cover art (music files) |
-| **Subtitles** | **Add to video** as a switchable track or **burn in** to the picture. **Fix timing** shifts an SRT/VTT file earlier or later |
-| **Convert** | Batch-convert to MP4, MKV, MP3, M4A, Opus, FLAC or WAV |
-| **Vault** | Create, restore, verify and scan MP4Vault backups |
+### Vault
+Hide encrypted files inside a video (MP4Vault V2). The video still plays normally; only the passphrase opens what's inside.
+- **New vault**: choose a carrier video and a file (or **Choose a folder instead**), type the passphrase twice, add an optional encrypted note, and tap **Create vault**.
+- From **Queue**, a finished video has **Create vault**: it opens here with that video already chosen.
+- **Restore**: open a vault video and enter the passphrase to get the files back, or just **verify** that they're intact.
+- **Scan**: find vault videos in a folder on this phone.
+- **History** lists recent vaults; **Export history** saves it as a file.
 
 ### Settings
 **Glass intensity** moves the glass from Clear to Tinted. **Spectrum light** turns the color accents on and off (so does the RGB chip in the top bar).
