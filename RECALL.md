@@ -38,7 +38,7 @@ Read this first in a new session, then `docs/FUTURE.md` (the plan) and `CLAUDE.m
 
 ## 4. Current state (end of session)
 
-- **Version:** `2.0.0-beta08`, versionCode 214 (state below was written at beta04; see CHANGELOG for beta05–08), package `dev.nostafobic.prism` (debug: `.debug`), minSdk 30, targetSdk 36.
+- **Version:** `2.0.0-beta08`, versionCode 215 (state below was written at beta04; see CHANGELOG for beta05–08), package `dev.nostafobic.prism` (debug: `.debug`), minSdk 30, targetSdk 36.
 - **Tabs:** Download · Queue · Library · Tools · Hub; Settings via the top-bar gear.
 - **Tests:** 104 JVM/Robolectric tests, lint clean. Screenshots render to `app/build/screenshots/`.
 - **Owner testing beta04.** Reported so far:

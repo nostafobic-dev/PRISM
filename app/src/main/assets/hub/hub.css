@@ -225,3 +225,52 @@ button,.button{width:auto;border-radius:18px;min-height:44px}
 /* Shared clipboard */
 textarea{width:100%;min-height:88px;border-radius:18px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);padding:12px 14px;resize:vertical}
 .clip-text{white-space:pre-wrap;word-break:break-word;color:var(--ink);margin:.35rem 0 .6rem}
+
+/* beta08 (N-37): the light look to match the app. Devices in dark mode keep the dark look above. */
+@media (prefers-color-scheme: light){
+:root{color-scheme:light;--ground:#f2f1ee;--surface:#fff;--ink:#0e0e10;--muted:#6f6e6a;--dim:#8a8984;--line:#e6e5e0;--edge:#e2e1dc;--error:#c43d3d;--mint:#2e9e57}
+html,body{background:#f2f1ee;color:#0e0e10}
+body{background:#f2f1ee}
+body:before{background:none}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:#0e0e10}
+.skip{background:#0e0e10;color:#fff}
+.mast{background:rgba(242,241,238,.88);border-bottom:1px solid #e6e5e0;backdrop-filter:blur(14px)}
+.mini-mark{background:#0e0e10;border-color:#0e0e10;box-shadow:none}
+.product,.connection{color:#55544f}
+.brand-divider{background:#d9d8d3}
+.intro h1 span{color:#8a8984}
+.art:before{background:none}
+.orbit,.orbit-two{border-color:#d9d8d3;color:#d9d8d3;box-shadow:none}
+.light-line{background:linear-gradient(90deg,transparent,#0e0e10,transparent);box-shadow:none}
+.glass,dialog,.row.glass{background:#fff;border:1px solid transparent;box-shadow:0 1px 2px rgba(0,0,0,.04);backdrop-filter:none;-webkit-backdrop-filter:none}
+dialog{color:#0e0e10;box-shadow:0 24px 60px rgba(0,0,0,.18)}
+dialog::backdrop{background:rgba(20,20,22,.28);backdrop-filter:blur(6px)}
+.tool-icon,.tile-icon{background:#ecebe7;border-color:transparent;box-shadow:none;color:#0e0e10}
+.nav-icon{color:inherit}
+label,legend{color:#55544f}
+.optional,.hint,.form-message{color:#7a7974}
+.form-message.error,.fault{color:#c43d3d}
+input:not([type=checkbox]),select,textarea{background:#fff;border:1px solid #e6e5e0;box-shadow:none;color:#0e0e10}
+input::placeholder,textarea::placeholder{color:#a6a5a0}
+::file-selector-button{background:#ecebe7;border:0;color:#0e0e10}
+.silver{background:#0e0e10;border-color:#0e0e10;color:#fff;box-shadow:none}
+.neutral,.icon-button{background:#fff;border:1px solid #e6e5e0;color:#0e0e10;box-shadow:none}
+button.silver:hover:not(:disabled),button.neutral:hover:not(:disabled){box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.rail{background:#fff;border-color:#e6e5e0}
+.rail button{background:transparent;border-color:transparent;color:#55544f}
+.rail button[aria-current=page]{background:#0e0e10;border-color:#0e0e10;color:#fff;box-shadow:none}
+.rail button:hover{color:#0e0e10}
+.segmented{background:#ecebe7;border-color:transparent}
+.segmented button{background:transparent;border-color:transparent;color:#7a7974}
+.segmented button[aria-pressed=true]{background:#fff;border-color:transparent;color:#0e0e10;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.inspected,.choices label,.empty,.credential,.notices p,.broadcast-field{background:#f7f6f3;border-color:#e6e5e0}
+.row{box-shadow:none}
+.row-text p,.empty p,.notices p,#live-idle p{color:#7a7974}
+progress,progress::-webkit-progress-bar{background:#ecebe7;border:0}
+progress::-webkit-progress-value{background:#0e0e10;border:0}
+progress::-moz-progress-bar{background:#0e0e10;border:0}
+#toast{background:#0e0e10;border-color:#0e0e10;color:#fff;box-shadow:0 12px 30px rgba(0,0,0,.2)}
+#toast.error{border-color:#c43d3d;color:#ffb3b3}
+.broadcast-glyph{color:#0e0e10}
+.clip-text{color:#0e0e10}
+}

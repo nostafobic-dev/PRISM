@@ -19,14 +19,16 @@ A new look for the whole app, built from the owner's reference designs, with mot
 - **Hub** tiles show their icons in round wells; empty screens show a large, gently floating icon with a short explanation.
 - **Toasts** are a dark pill at the bottom.
 - **Motion**: when a page opens, its cards rise in one after another; numbers count up; the tab pill springs between tabs; buttons, tiles and rows sink and spring back under a finger; progress bars glide. With Reduced motion, things simply appear.
+- **The hub's browser page** (what a paired computer sees) follows the same look when that device is in light mode, and keeps the dark look in dark mode. The broadcast player stays dark, like the app's player.
 - Settings: **Glass intensity** and **Live blur** are gone (there's no glass any more); the top bar's **RGB** pill moved to **Settings → Spectrum light**.
 
 **Test this**
-- [ ] Install `…-optimized.apk` over beta07; **Settings** reads `2.0.0-beta08-optimized (214)`.
+- [ ] Install `…-optimized.apk` over beta07; **Settings** reads `2.0.0-beta08-optimized (215)`.
 - [ ] Look at every tab in light and dark (**Settings → Appearance → Theme**), and with **System** while switching the phone's dark mode. Text should always be readable and the status bar icons visible.
 - [ ] Switch tabs: the black pill springs to the new tab with its name, and the page's cards rise in quickly. Scroll a long Library: rows don't animate while scrolling.
 - [ ] **Cloud** (signed in): the black card counts up to your file count; **Upload**, **Folder** and **Sync** work; the violet **Safe** card opens the Safe; back returns.
 - [ ] Open the player from Library: it's dark even on the light theme, with no white flash.
+- [ ] On a laptop in light mode, open the hub's address: paper background, white cards, black buttons. In dark mode it stays dark.
 - [ ] Turn on Reduced motion (Android → Accessibility → Remove animations): pages appear without motion.
 
 ## 2.0.0-beta07 · 2026-12-03
