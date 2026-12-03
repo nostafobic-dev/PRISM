@@ -67,9 +67,14 @@ class MainActivity : ComponentActivity() {
             var prepared by remember { mutableStateOf(false) }
             val request = incoming
             LaunchedEffect(request.event) { if (request.utility || request.link != null) introActive = false }
+            var agreed by remember { mutableStateOf(PrivacyPolicy.accepted(this)) }
             Box(Modifier.fillMaxSize().background(Color.Black)) {
                 if (!introActive || prepared) PrismApp(store, request, ::requestNotifications)
                 if (introActive) PrismIntro(preferences.rgb, onPrepare = { prepared = true }, onFinish = { introActive = false })
+            }
+            // The privacy policy, once (and again when it changes), before PRISM is used.
+            if (!agreed && !introActive) PrismTheme(spectrum = preferences.rgb) {
+                PrivacyAgreement(onAgree = { PrivacyPolicy.accept(this); agreed = true }, onDecline = { finish() })
             }
         }
         FrameStats.attach(this)

@@ -58,6 +58,7 @@ fun SettingsScreen(store: GrabStore, prefs: Preferences) {
     val toast = LocalToast.current
     var chooseFolder by remember { mutableStateOf(false) }
     var diagnostics by remember { mutableStateOf(false) }
+    var privacy by remember { mutableStateOf(false) }
     var intensity by remember(prefs.glassIntensity) { mutableFloatStateOf(prefs.glassIntensity) }
     val cookies = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
@@ -152,6 +153,11 @@ fun SettingsScreen(store: GrabStore, prefs: Preferences) {
             SectionTitle("Storage")
             GlassButton("Diagnostics and cleanup", { diagnostics = true }, icon = R.drawable.ic_shield)
         }
+        GlassPanel {
+            SectionTitle("Privacy", "Policy ${PrivacyPolicy.VERSION}")
+            Note("No servers, accounts, analytics or ads. PRISM only connects when you ask it to.")
+            GlassButton("Privacy policy", { privacy = true }, icon = R.drawable.ic_shield)
+        }
         SmoothnessPanel()
         GlassPanel {
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
@@ -165,6 +171,7 @@ fun SettingsScreen(store: GrabStore, prefs: Preferences) {
             Note("Free software under the GNU GPL v3.0. Source and license notices ship with the project.")
         }
     }
+    if (privacy) PrivacyDialog { privacy = false }
     if (chooseFolder) DestinationDialog(prefs.destination, { chooseFolder = false }, { choice ->
         store.setPreferences { it.copy(destination = choice) }
         chooseFolder = false

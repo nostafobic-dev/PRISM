@@ -2,9 +2,9 @@
 
 Newest first.
 
-## 2.0.0-beta07 · in progress
+## 2.0.0-beta07 · 2026-12-03
 
-PRISM Cloud, and the Vault makes way for it. Not checked on a phone yet: see [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
+PRISM Cloud with the Safe and camera-roll backup, remote access, and a privacy policy. The Vault makes way. Not checked on a phone yet: see [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
 
 **Added**
 - **Cloud tab: your own Telegram as cloud storage.** There's no PRISM server and no bot: you sign in with your own Telegram account, and PRISM keeps your files in a private channel called **PRISM Cloud** in that account (created for you, muted and archived). PRISM isn't made by or affiliated with Telegram.
@@ -38,6 +38,8 @@ PRISM Cloud, and the Vault makes way for it. Not checked on a phone yet: see [do
   - **Quick tunnel with bore (advanced)**: PRISM opens a tunnel itself through bore.pub or your own bore server (with its secret) and shows the public address.
   - Pairing still needs the code from the phone, and PRISM now pauses pairing for everyone after 30 wrong codes in 10 minutes.
 
+- **Privacy policy** ([PRIVACY.md](PRIVACY.md)), in plain words: what PRISM connects to and when, what stays on the phone, how Cloud and the Safe are encrypted, and why each permission is needed. PRISM shows a short summary once before you start (with the full text a tap away) and again whenever the policy changes. It's also in **Settings → Privacy**.
+
 **Permissions**
 - `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` (Android 13+), `READ_MEDIA_VISUAL_USER_SELECTED` (Android 14+) and `READ_EXTERNAL_STORAGE` (Android 11–12 only): asked for only when you turn on camera-roll backup.
 
@@ -49,7 +51,8 @@ PRISM Cloud, and the Vault makes way for it. Not checked on a phone yet: see [do
 - TDLib comes as a prebuilt library, pinned to an exact checksum in the build.
 
 **Test this**
-- [ ] Install `…-optimized.apk` over beta06 and check **Settings** reads `2.0.0-beta07-optimized (212)`. The tabs read Download, Queue, Library, **Cloud**, Hub, and nothing mentions Vault.
+- [ ] On first start after installing, a **Before you start** sheet lists what PRISM does with your data; **Read the full policy** shows all of it; **Agree and continue** opens PRISM and it doesn't ask again. **Settings → Privacy → Privacy policy** shows it any time.
+- [ ] Install `…-optimized.apk` over beta06 and check **Settings** reads `2.0.0-beta07-optimized (213)`. The tabs read Download, Queue, Library, **Cloud**, Hub, and nothing mentions Vault.
 - [ ] **Cloud → Connect Telegram**, read the sheet, **I understand**. If asked for an app ID, follow the three steps (my.telegram.org → API development tools) and paste api_id and api_hash.
 - [ ] Sign in with your number and code (and your Telegram password if you have one). Also try **Sign in with a QR code** once. In Telegram's own app, **Settings → Devices** shows the PRISM session; the archived **PRISM Cloud** channel exists and is muted.
 - [ ] Create the cloud: a passphrase, then save the recovery key. **Upload** a few photos, a video and a large file (over 600 MB) into the top level: the transfers list and the notification show progress; the photos get previews and a lock badge. In Telegram, the channel shows only scrambled `.prsm` files and `prism:op1:` messages; no real names.

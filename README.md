@@ -7,9 +7,10 @@
 - back up and organise files in your own Telegram, encrypted on the phone (PRISM Cloud)
 - turn your phone into a private local hub: pair browsers, share files, broadcast your media files or share your screen live with anyone nearby, with a 15-second code
 
-> **Status: `2.0.0-beta07` (in progress).** This rebuild of V1.2.0-android fixes every finding in the [V1.2.0 master audit](docs/reference/v1.2.0-master-audit.md) (F-01 … F-15) and moves the whole app onto PRISM's own Liquid Glass design system. beta07 adds:
-> - **PRISM Cloud**: your own Telegram as an encrypted cloud and file manager, with no PRISM server. It replaces the Vault tab.
-> - Still to come in beta07: the **Safe**, automatic **camera-roll backup**, **remote access** (Tailscale, or your own tunnel) and a privacy policy.
+> **Status: `2.0.0-beta07`.** This rebuild of V1.2.0-android fixes every finding in the [V1.2.0 master audit](docs/reference/v1.2.0-master-audit.md) (F-01 … F-15) and moves the whole app onto PRISM's own Liquid Glass design system. beta07 adds:
+> - **PRISM Cloud**: your own Telegram as an encrypted cloud and file manager, with no PRISM server, plus the **Safe** (its own passphrase and fingerprint) and automatic **camera-roll backup**. It replaces the Vault tab.
+> - **Remote access**: reach the hub away from home with Tailscale, your own tunnel, or a one-tap bore tunnel.
+> - A plain-language **[privacy policy](PRIVACY.md)**, shown once before you start.
 >
 > beta06 added live screen sharing, rebuilt players and touch feedback.
 > beta05 before it was a reliability pass (Vault tab, lighter tab switching, a real download notification, certificate guidance, opt-in phone-to-phone transfer).
@@ -34,6 +35,8 @@
 | **Private files** | 15-second, single-use codes. **Show code** and **New code** are separate; **Done** never cancels a code, only **Cancel code** does; the code's status comes from the hub itself |
 | **Broadcast** | Stream your video/audio **files** (single files or whole folders), or **share your screen live** (with optional sound from apps, never the microphone). Viewers open a link, enter a code (or join without one in **Everyone on Wi-Fi** mode) and get a polished web player with a file manager. **Watch party** keeps every viewer in sync with your remote. Keeps running in the background |
 | **Look** | Liquid Glass everywhere (live blur and refraction for floating bars, intensity slider), PrismFx motion, controls that sink and spring back under a finger with haptic ticks, no Material components |
+| **Remote access** | Off by default. Reach the hub away from home through **Tailscale** (or ZeroTier/WireGuard), **your own TCP tunnel** (playit.gg, Cloudflare, frp, `ssh -R`) or a one-tap **bore** tunnel. HTTPS stays end to end, and pairing still needs the code from the phone |
+| **Privacy** | No servers, accounts, analytics or ads; PRISM only connects when you ask. See [PRIVACY.md](PRIVACY.md) |
 | **Security** | Every outbound request and redirect must reach a public address. Broadcast viewers get a separate role that can't use any other hub feature |
 
 ## Install
@@ -42,10 +45,10 @@ PRISM runs on **Android 11 to Android 16** and is built for Android 16. Pick one
 
 | APK | For | Size |
 |---|---|---|
-| `PRISM-2.0.0-beta07-arm64-v8a-optimized.apk` | Almost every phone from the last 7 years (64-bit ARM). **Start with this one** | ~66 MB |
-| `PRISM-2.0.0-beta07-armeabi-v7a-optimized.apk` | Older or budget phones with a 32-bit ARM CPU | ~60 MB |
-| `PRISM-2.0.0-beta07-universal-optimized.apk` | Any device, when you're not sure (contains all four) | ~205 MB |
-| `…-x86_64-optimized.apk`, `…-x86-optimized.apk` | Emulators, Chromebooks, some tablets | ~67 MB |
+| `PRISM-2.0.0-beta07-arm64-v8a-optimized.apk` | Almost every phone from the last 7 years (64-bit ARM). **Start with this one** | ~79 MB |
+| `PRISM-2.0.0-beta07-armeabi-v7a-optimized.apk` | Older or budget phones with a 32-bit ARM CPU | ~72 MB |
+| `PRISM-2.0.0-beta07-universal-optimized.apk` | Any device, when you're not sure (contains all four) | ~250 MB |
+| `…-x86_64-optimized.apk`, `…-x86-optimized.apk` | Emulators, Chromebooks, some tablets | ~82 MB |
 
 **Optimized** APKs are release code that isn't debuggable, so they run at full speed. **Debug** APKs (`…-debug.apk`) are the same app with debugging on, which makes them noticeably slower. Both use the same package and public test key, so either one installs over the other and keeps your data.
 

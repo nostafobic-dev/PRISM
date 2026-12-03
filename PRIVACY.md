@@ -1,0 +1,74 @@
+# PRISM privacy policy
+
+Version 2026-12-03 · applies to PRISM 2.0.0-beta07 and later
+
+PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
+
+## The short version
+
+- PRISM has **no servers, no accounts, no analytics, no ads and no crash reporting**. The PRISM authors never receive your data.
+- PRISM only connects to the internet when you ask it to: to download from a link, to use your own Telegram (Cloud), or to reach your hub remotely.
+- Everything PRISM keeps stays on your phone, in PRISM's private storage or in the folders you choose.
+- **Cloud** stores your files in **your own Telegram account**. Encrypted folders and the Safe are encrypted on the phone first, so Telegram can't read them.
+- You can delete everything: sign out of Telegram in PRISM, clear PRISM's storage, or uninstall it.
+
+## What PRISM connects to, and when
+
+- **Download.** When you analyze or download a link, PRISM (through yt-dlp) contacts that website and the servers it uses for the video, audio, thumbnail and subtitles. Those sites see your IP address and the request, as they would in a browser. If you import cookies, they are kept only on your phone and sent only to the sites they belong to.
+- **Cloud (Telegram).** Only after you tap **Connect Telegram** and agree, PRISM signs in to your Telegram account with Telegram's official library (TDLib) and talks to Telegram's servers. See "Cloud and the Safe" below.
+- **Local hub.** The hub runs on your phone and is reached by devices on the same Wi-Fi, hotspot or Wi-Fi Direct. It doesn't contact the internet.
+- **Remote access** (off unless you turn it on): with **VPN networks** on, devices in your own Tailscale, ZeroTier or WireGuard network can reach the hub; that service is your own choice and its policy applies. With **Your own tunnel**, the tunnel you run forwards connections. With **Quick tunnel with bore**, PRISM connects to the bore server you choose (bore.pub by default, a free server run by a volunteer). Tunnels only carry encrypted (HTTPS) traffic; they can see that someone connected and how much data moved, not the content.
+- **Links PRISM opens for you** (my.telegram.org, tailscale.com) open in your browser.
+
+PRISM sends nothing anywhere else.
+
+## What stays on your phone
+
+- Your settings, download queue and history, and the files you download, in the folder you choose.
+- Imported cookies (only if you import them), in PRISM's private storage. You can remove them in Settings.
+- The hub's certificate authority and keys (in Android's Keystore), pairing sessions (in memory, up to 4 hours) and shared files.
+- For Cloud: your Telegram session, the cloud's and the Safe's keys while unlocked, the encrypted folder list, and temporary copies of files you open or upload. These are encrypted with a key held by Android's Keystore and live in PRISM's private storage. PRISM keeps no copy of your Telegram chats.
+- Android app backups are turned off for PRISM, so none of this goes into a phone or Google backup.
+
+## Cloud and the Safe
+
+- **Sign-in.** PRISM signs in to your Telegram account like any Telegram app. It appears in Telegram → Settings → Devices, and you can end it there or in PRISM at any time. Your phone number and sign-in codes go only to Telegram.
+- **What PRISM touches.** PRISM creates one private channel called "PRISM Cloud" in your account and reads and writes messages only there. To find that channel again on another phone, it looks through your chat list for a channel with that name and checks its description; it doesn't open messages in your other chats and doesn't read your contacts. It reads your name (to show who is signed in) and whether you have Telegram Premium (which allows bigger files).
+- **Encrypted folders and the Safe.** Files, file names and folder names are encrypted on your phone (AES-256-GCM, with keys made from your passphrase using Argon2id). Telegram, anyone who gets into your Telegram account, and the PRISM authors can't read them. Without your passphrase or recovery key, nobody can open them, including you; there is no reset. Telegram can still see how many files there are, their sizes and when they were uploaded, and anyone with access to your account can delete them.
+- **Unencrypted folders** (only if you choose this for a folder) are stored as they are, so Telegram and anyone with access to your account can see their contents. Folder names stay encrypted.
+- **Fingerprint unlock** for the Safe uses Android's biometric system. PRISM never sees your fingerprint; Android only tells PRISM that it matched.
+- **Telegram's own terms and privacy policy** apply to everything stored in your Telegram account. PRISM isn't made by or affiliated with Telegram.
+
+## Camera-roll backup
+
+Off unless you turn it on. When on, PRISM reads your photos and videos (in the folders you choose) and uploads new ones to your Cloud, encrypted unless you chose otherwise. "Free up space" deletes local copies only after you confirm in Android's dialog.
+
+## Screen sharing and broadcasts
+
+- **Screen sharing** shows your screen to viewers you allow, live, on your network (or through remote access if you turned it on). Android asks you each time. **Share sound** captures sound that other apps play (never the microphone); this is why PRISM asks for the "record audio" permission.
+- **Broadcasts** stream the files you choose to viewers who enter your code (or to everyone on your Wi-Fi if you choose that). Viewers enter a name, which you see on your phone; nothing is stored after the broadcast ends.
+
+## Permissions and why
+
+- **Internet, network and Wi-Fi state:** downloads, the hub, Cloud and remote access.
+- **Notifications:** progress for downloads, transfers, backups, the hub and screen sharing.
+- **Foreground services** (data sync, connected device, media playback, media projection, microphone): keep downloads, transfers, the hub, playback and screen sharing running when PRISM is in the background.
+- **Nearby Wi-Fi devices** (Android 13+), or **location** on Android 11–12 only: needed by Android for Wi-Fi Direct. PRISM doesn't use your location.
+- **Photos and videos** (READ_MEDIA_IMAGES/VIDEO, or storage on Android 11–12): only for camera-roll backup, asked for when you turn it on.
+- **All files access** (only if you choose a custom download folder that needs it): to save downloads there.
+- **Record audio:** only for sharing other apps' sound during screen sharing.
+- **Wake lock:** keeps the phone awake during long transfers and broadcasts.
+
+## Children
+
+PRISM isn't directed at children and doesn't knowingly collect anything from anyone.
+
+## Your choices
+
+- Sign out of Telegram in PRISM to remove the session and keys from the phone (your files stay in your Telegram until you delete them there or in PRISM).
+- Turn off camera-roll backup, remote access or any hub feature at any time.
+- Clear PRISM's storage or uninstall it to remove everything PRISM kept on the phone.
+
+## Changes and contact
+
+If this policy changes, PRISM shows the new version once before you continue. Questions or reports: open an issue on the project's GitHub page (github.com/nostafobic-dev/PRISM). Never post codes, passwords, passphrases or recovery keys there.
