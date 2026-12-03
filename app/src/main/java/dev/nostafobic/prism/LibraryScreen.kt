@@ -42,6 +42,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.foundation.lazy.items
+import dev.nostafobic.prism.design.PrismMotion
+import dev.nostafobic.prism.design.prismClickable
 import dev.nostafobic.prism.design.ButtonKind
 import dev.nostafobic.prism.design.EmptyState
 import dev.nostafobic.prism.design.GlassButton
@@ -270,7 +272,8 @@ private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Uni
     }
     val shape = RoundedCornerShape(PrismRadius.tile)
     Row(
-        Modifier.fillMaxWidth().glass(shape, Prism.glass).clickable(role = Role.Button, onClickLabel = if (item.playable) "Play" else "Open", onClick = onOpen)
+        Modifier.fillMaxWidth().prismClickable(label = if (item.playable) "Play" else "Open", depth = PrismMotion.PressDepthLarge, onClick = onOpen)
+            .glass(shape, Prism.glass)
             .padding(PrismSpace.m),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -326,7 +326,7 @@ function renderBroadcast(state) {
   by("broadcast-live").hidden = !b.active;
   if (!b.active) return;
   by("broadcast-title").textContent = b.title || "Broadcast";
-  by("broadcast-detail").textContent = [b.files + (b.files === 1 ? " file" : " files"),
+  by("broadcast-detail").textContent = [b.screen ? "Live screen" : b.files + (b.files === 1 ? " file" : " files"),
     b.otp ? "Ask the host for a viewer code" : "Open to everyone on this network"].join(" · ");
   by("broadcast-open").href = "/b/" + encodeURIComponent(b.id);
 }

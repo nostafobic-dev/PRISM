@@ -34,6 +34,8 @@ internal data class HubSnapshot(
     val fingerprint: String = "",
     val broadcastTitle: String = "",
     val broadcastFiles: Int = 0,
+    /** A live screen cast is running (N-28). */
+    val broadcastScreen: Boolean = false,
     val viewers: Int = 0,
     val port: Int = 7743,
     val clips: List<HubBoard.Clip> = emptyList(),
@@ -106,6 +108,7 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
             fingerprint = hub.tls?.fingerprint.orEmpty(),
             broadcastTitle = broadcast?.title.orEmpty(),
             broadcastFiles = broadcast?.items?.size ?: 0,
+            broadcastScreen = broadcast?.live == true,
             viewers = if (broadcast == null) 0 else hub.broadcast.activeViewers(),
             port = hub.port,
             clips = hub.board.list(),

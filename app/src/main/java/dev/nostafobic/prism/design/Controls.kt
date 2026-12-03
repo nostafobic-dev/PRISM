@@ -157,8 +157,6 @@ fun GlassButton(
     fx: PrismFx? = null,
 ) {
     val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, spring(stiffness = Spring.StiffnessMedium), label = "Press")
     val shape = RoundedCornerShape(PrismRadius.control)
     val content = when {
         !enabled -> PrismColors.Faint
@@ -177,7 +175,7 @@ fun GlassButton(
     Row(
         modifier
             .heightIn(min = MinTouch)
-            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .liquidPress(source)
             .then(surface)
             .then(if (fx != null) Modifier.prismFx(fx) else Modifier)
             .clickable(interactionSource = source, indication = PressIndication, enabled = enabled, role = Role.Button, onClick = onClick)
@@ -195,8 +193,8 @@ fun GlassButton(
 fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean = true, tint: Color = PrismColors.Silver) {
     Box(
-        modifier.size(MinTouch).clip(CircleShape).glass(CircleShape, Prism.glass)
-            .clickable(enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick)
+        modifier.size(MinTouch).prismClickable(enabled, label = label, depth = 0.9f, onClick = onClick)
+            .clip(CircleShape).glass(CircleShape, Prism.glass)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) { PrismIcon(icon, null, size = 20.dp, tint = if (enabled) tint else PrismColors.Faint) }
@@ -210,7 +208,12 @@ fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, 
 @Composable
 fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val fx = rememberPrismFx()
-    val knob by animateDpAsState(if (checked) 22.dp else 2.dp, spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMedium), label = "Knob")
+    val view = LocalView.current
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    // Pressed, the knob stretches like a drop of liquid (iOS 27), towards where it's about to go.
+    val stretch by animateDpAsState(if (pressed && enabled) 6.dp else 0.dp, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "Stretch")
+    val knob by animateDpAsState(if (checked) 22.dp else 2.dp, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow), label = "Knob")
     val glow by animateFloatAsState(if (checked) 1f else 0f, label = "Track")
     val shape = RoundedCornerShape(50)
     Box(
@@ -224,15 +227,18 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
                 onDrawBehind { drawRect(lit, alpha = 0.85f * glow) }
             }
             .prismFx(fx)
-            .toggleable(checked, enabled = enabled, role = Role.Switch) {
+            .toggleable(checked, enabled = enabled, role = Role.Switch, interactionSource = source, indication = null) {
                 if (it) fx.bloom()
+                PrismHaptics.toggle(view, it)
                 onChange(it)
             },
     ) {
+        val pill = RoundedCornerShape(50)
         Box(
-            Modifier.offset { IntOffset(knob.roundToPx(), 2.dp.roundToPx()) }.size(28.dp)
-                .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFD6D9E0))), CircleShape)
-                .border(0.5.dp, Color(0x55000000), CircleShape),
+            Modifier.offset { IntOffset((knob - if (checked) stretch else 0.dp).roundToPx(), 2.dp.roundToPx()) }
+                .size(28.dp + stretch, 28.dp)
+                .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFD6D9E0))), pill)
+                .border(0.5.dp, Color(0x55000000), pill),
         )
     }
 }
@@ -323,11 +329,18 @@ fun <T> GlassSegmented(
     enabled: Boolean = true,
 ) {
     val shape = RoundedCornerShape(PrismRadius.control)
+    val view = LocalView.current
     BoxWithConstraints(modifier.height(44.dp).glass(shape, GlassStyle.Tinted).padding(4.dp)) {
         val slot = maxWidth / options.size.coerceAtLeast(1)
         val index = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
-        val x by animateDpAsState(slot * index, spring(dampingRatio = 0.75f, stiffness = Spring.StiffnessMediumLow), label = "Segment")
+        val x by animateDpAsState(slot * index, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow), label = "Segment")
+        val target = slot * index
+        // While it travels the lens stretches a little in the direction of travel, then settles (liquid glass).
         Box(Modifier.offset { IntOffset(x.roundToPx(), 0) }.width(slot).fillMaxHeight()
+            .graphicsLayer {
+                val travel = ((target - x) / slot).let { kotlin.math.abs(it) }.coerceAtMost(1f)
+                scaleX = 1f + 0.18f * travel; scaleY = 1f - 0.08f * travel
+            }
             .background(Brush.verticalGradient(listOf(Color(0x47FFFFFF), Color(0x1AFFFFFF))), RoundedCornerShape(14.dp))
             .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(14.dp)))
         Row(Modifier.fillMaxSize().selectableGroup()) {
@@ -335,7 +348,10 @@ fun <T> GlassSegmented(
                 val active = key == selected
                 Box(
                     Modifier.weight(1f).fillMaxHeight()
-                        .selectable(active, enabled = enabled, role = Role.Tab, interactionSource = null, indication = null) { onSelect(key) },
+                        .selectable(active, enabled = enabled, role = Role.Tab, interactionSource = null, indication = null) {
+                            if (!active) PrismHaptics.select(view)
+                            onSelect(key)
+                        },
                     contentAlignment = Alignment.Center,
                 ) {
                     PrismText(label, style = Prism.type.label, color = if (active) PrismColors.White else PrismColors.Muted, maxLines = 1)
@@ -350,14 +366,19 @@ fun <T> GlassSegmented(
 fun GlassChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val shape = RoundedCornerShape(PrismRadius.chip)
     val tint by animateColorAsState(if (selected) PrismColors.White else PrismColors.Muted, label = "Chip")
+    val source = remember { MutableInteractionSource() }
+    val view = LocalView.current
     Row(
         modifier
             .heightIn(min = 36.dp)
+            .liquidPress(source)
             .alpha(if (enabled) 1f else 0.45f)
             .glass(shape, if (selected) GlassStyle.Clear else Prism.glass)
             .then(if (selected) Modifier.background(Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x14FFFFFF))), shape)
                 .border(1.dp, Color(0x73FFFFFF), shape) else Modifier)
-            .selectable(selected, enabled = enabled, role = Role.Checkbox, onClick = onClick)
+            .selectable(selected, enabled = enabled, role = Role.Checkbox, interactionSource = source, indication = PressIndication) {
+                PrismHaptics.tick(view); onClick()
+            }
             .padding(horizontal = PrismSpace.m, vertical = PrismSpace.xs + 2.dp),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -379,12 +400,14 @@ fun GlassSelect(
 ) {
     var open by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(PrismRadius.control)
+    val view = LocalView.current
     Column(modifier, verticalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp)) {
         PrismText(label, style = Prism.type.caption, color = PrismColors.Muted)
         Box {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).glass(shape, Prism.glass)
-                    .clickable(enabled = enabled, role = Role.DropdownList, onClickLabel = "Choose $label") { open = true }
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .prismClickable(enabled, Role.DropdownList, "Choose $label", PrismMotion.PressDepthLarge) { open = true }
+                    .glass(shape, Prism.glass)
                     .padding(horizontal = PrismSpace.m),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -399,8 +422,17 @@ fun GlassSelect(
                 onDismissRequest = { open = false },
                 properties = PopupProperties(focusable = true),
             ) {
+                val appear = remember { androidx.compose.animation.core.Animatable(0f) }
+                val reduced = rememberReducedMotion()
+                LaunchedEffect(Unit) { if (reduced) appear.snapTo(1f) else appear.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 700f)) }
                 Column(
                     Modifier.widthIn(min = 200.dp, max = 340.dp).heightIn(max = 380.dp)
+                        // Menus grow out of the field that opened them.
+                        .graphicsLayer {
+                            val t = appear.value
+                            alpha = t.coerceIn(0f, 1f); scaleX = 0.9f + 0.1f * t; scaleY = 0.86f + 0.14f * t
+                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                        }
                         .glass(RoundedCornerShape(22.dp), GlassStyle.Tinted)
                         .verticalScroll(rememberScrollState()).padding(PrismSpace.xs),
                 ) {
@@ -409,7 +441,7 @@ fun GlassSelect(
                         Row(
                             Modifier.fillMaxWidth().heightIn(min = MinTouch).clip(RoundedCornerShape(16.dp))
                                 .then(if (active) Modifier.background(Color(0x26FFFFFF)) else Modifier)
-                                .selectable(active, role = Role.RadioButton) { open = false; onChoice(key) }
+                                .selectable(active, role = Role.RadioButton) { PrismHaptics.select(view); open = false; onChoice(key) }
                                 .padding(horizontal = PrismSpace.m),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),
@@ -460,8 +492,12 @@ fun GlassProgress(progress: Float?, modifier: Modifier = Modifier) {
 
 /** Glass slider for 0..1 values (glass intensity). */
 @Composable
-fun GlassSlider(value: Float, onChange: (Float) -> Unit, label: String, modifier: Modifier = Modifier) {
+fun GlassSlider(value: Float, onChange: (Float) -> Unit, label: String, modifier: Modifier = Modifier,
+    onRelease: (() -> Unit)? = null) {
     val shape = RoundedCornerShape(50)
+    var touching by remember { mutableStateOf(false) }
+    val grow by animateFloatAsState(if (touching) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "Thumb")
+    val view = LocalView.current
     BoxWithConstraints(
         modifier.fillMaxWidth().height(MinTouch)
             .semantics {
@@ -470,18 +506,36 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, label: String, modifier
                 setProgress { onChange(it.coerceIn(0f, 1f)); true }
             }
             .pointerInput(Unit) {
-                detectTapGestures { onChange((it.x / size.width).coerceIn(0f, 1f)) }
+                detectTapGestures(onPress = {
+                    touching = true
+                    onChange((it.x / size.width).coerceIn(0f, 1f))
+                    tryAwaitRelease()
+                    touching = false
+                    onRelease?.invoke()
+                })
             }
             .pointerInput(Unit) {
-                detectHorizontalDragGestures { change, _ -> onChange((change.position.x / size.width).coerceIn(0f, 1f)) }
+                var last = -1f
+                detectHorizontalDragGestures(
+                    onDragStart = { touching = true },
+                    onDragEnd = { touching = false; onRelease?.invoke() },
+                    onDragCancel = { touching = false; onRelease?.invoke() },
+                ) { change, _ ->
+                    val v = (change.position.x / size.width).coerceIn(0f, 1f)
+                    // A light tick when the thumb reaches either end.
+                    if ((v == 0f || v == 1f) && v != last) PrismHaptics.tick(view)
+                    last = v
+                    onChange(v)
+                }
             },
         contentAlignment = Alignment.CenterStart,
     ) {
         val track = maxWidth
-        Box(Modifier.fillMaxWidth().height(8.dp).clip(shape).background(Color(0x24FFFFFF)))
-        Box(Modifier.width(track * value).height(8.dp).clip(shape)
-            .background(Brush.horizontalGradient(listOf(PrismColors.Silver.copy(alpha = 0.4f), PrismColors.Silver))))
+        Box(Modifier.fillMaxWidth().height(8.dp).graphicsLayer { scaleY = 1f + 0.35f * grow }.clip(shape).background(Color(0x24FFFFFF)))
+        Box(Modifier.width(track * value).height(8.dp).graphicsLayer { scaleY = 1f + 0.35f * grow; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
+            .clip(shape).background(Brush.horizontalGradient(listOf(PrismColors.Silver.copy(alpha = 0.4f), PrismColors.Silver))))
         Box(Modifier.offset(x = (track - 26.dp) * value).size(26.dp)
+            .graphicsLayer { val s = 1f + 0.22f * grow; scaleX = s; scaleY = s; shadowElevation = 6f * grow; this.shape = CircleShape; clip = false }
             .background(Brush.verticalGradient(listOf(Color.White, Color(0xFFD6D9E0))), CircleShape)
             .border(0.5.dp, Color(0x55000000), CircleShape))
     }
@@ -514,8 +568,17 @@ fun GlassDialog(
                 } else it.setDimAmount(0.6f) // no cross-window blur before Android 12: a deeper dim instead
             }
         }
+        val appear = remember { androidx.compose.animation.core.Animatable(0f) }
+        val reduced = rememberReducedMotion()
+        LaunchedEffect(Unit) { if (reduced) appear.snapTo(1f) else appear.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 600f)) }
         Column(
             modifier.padding(PrismSpace.l).widthIn(max = 520.dp).fillMaxWidth()
+                // Sheets rise and settle with a soft spring.
+                .graphicsLayer {
+                    val t = appear.value
+                    alpha = t.coerceIn(0f, 1f); val s = 0.92f + 0.08f * t; scaleX = s; scaleY = s
+                    translationY = (1f - t) * 24.dp.toPx()
+                }
                 .glass(RoundedCornerShape(PrismRadius.sheet), GlassStyle.Tinted)
                 .padding(PrismSpace.xl),
             verticalArrangement = Arrangement.spacedBy(PrismSpace.m),

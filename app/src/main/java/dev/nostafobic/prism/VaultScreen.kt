@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.nostafobic.prism.design.PrismMotion
+import dev.nostafobic.prism.design.prismClickable
 import dev.nostafobic.prism.design.ButtonKind
 import dev.nostafobic.prism.design.EmptyState
 import dev.nostafobic.prism.design.GlassButton
@@ -285,7 +287,7 @@ internal class VaultModel : ViewModel() {
 private fun VaultTile(title: String, detail: String, icon: Int, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(PrismRadius.tile)
     Column(
-        modifier.heightIn(min = 120.dp).glass(shape, Prism.glass).clickable(role = Role.Button, onClick = onClick).padding(PrismSpace.l),
+        modifier.heightIn(min = 120.dp).prismClickable(depth = PrismMotion.PressDepthLarge, onClick = onClick).glass(shape, Prism.glass).padding(PrismSpace.l),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         PrismIcon(icon, null, size = 24.dp, tint = PrismColors.Silver)

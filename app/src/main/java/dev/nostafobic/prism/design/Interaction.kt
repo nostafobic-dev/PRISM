@@ -1,0 +1,185 @@
+package dev.nostafobic.prism.design
+
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import android.view.View
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
+import androidx.compose.ui.node.LayoutModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/**
+ * Motion spec for touch (docs/DESIGN.md → Interaction). One place for the press "squish" and its springs, so
+ * every control in PRISM reacts to a finger the same way.
+ */
+object PrismMotion {
+    /** How far a pressed control sinks: buttons and chips. */
+    const val PressDepth = 0.955f
+    /** Large surfaces (tiles, cards, rows) sink less, or they feel heavy. */
+    const val PressDepthLarge = 0.982f
+    /** Going down is quick and critically damped… */
+    val pressIn = spring<Float>(dampingRatio = 1f, stiffness = 1_600f)
+    /** …coming back overshoots a touch, like iOS 27's liquid glass. */
+    val pressOut = spring<Float>(dampingRatio = 0.48f, stiffness = 520f)
+}
+
+/**
+ * Haptics paired with motion. Light ticks for selection changes, a confirm for toggles turning on. Android 11+
+ * constants only; Android 14+ gets the finer segment ticks.
+ */
+object PrismHaptics {
+    fun tick(view: View) {
+        view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.CLOCK_TICK)
+    }
+    fun select(view: View) {
+        view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.VIRTUAL_KEY)
+    }
+    fun toggle(view: View, on: Boolean) {
+        view.performHapticFeedback(if (on) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CLOCK_TICK)
+    }
+    fun press(view: View) { view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
+    fun longPress(view: View) { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+}
+
+/**
+ * The liquid press: while pressed the element sinks to [depth]; released, it springs back with a little overshoot.
+ * The scale is applied in a graphics layer read during placement, so pressing never recomposes anything.
+ */
+fun Modifier.liquidPress(source: InteractionSource, depth: Float = PrismMotion.PressDepth): Modifier =
+    this then LiquidPressElement(source, depth)
+
+private data class LiquidPressElement(val source: InteractionSource, val depth: Float) : ModifierNodeElement<LiquidPressNode>() {
+    override fun create() = LiquidPressNode(source, depth)
+    override fun update(node: LiquidPressNode) { node.update(source, depth) }
+}
+
+private class LiquidPressNode(private var source: InteractionSource, private var depth: Float) : Modifier.Node(), LayoutModifierNode {
+    private val scale = Animatable(1f)
+    private var job: Job? = null
+
+    override fun onAttach() = listen()
+
+    fun update(source: InteractionSource, depth: Float) {
+        this.depth = depth
+        if (source != this.source) { this.source = source; if (isAttached) listen() }
+    }
+
+    private fun listen() {
+        job?.cancel()
+        job = coroutineScope.launch {
+            val presses = mutableListOf<PressInteraction.Press>()
+            source.interactions.collect { interaction ->
+                when (interaction) {
+                    is PressInteraction.Press -> presses += interaction
+                    is PressInteraction.Release -> presses -= interaction.press
+                    is PressInteraction.Cancel -> presses -= interaction.press
+                    else -> return@collect
+                }
+                val down = presses.isNotEmpty()
+                launch { scale.animateTo(if (down) depth else 1f, if (down) PrismMotion.pressIn else PrismMotion.pressOut) }
+            }
+        }
+    }
+
+    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) {
+            placeable.placeWithLayer(0, 0) { val s = scale.value; scaleX = s; scaleY = s }
+        }
+    }
+}
+
+/**
+ * PRISM's clickable: liquid press + the soft white wash + optional haptic. Use it instead of `clickable` for any
+ * tappable surface so the whole app answers touch the same way.
+ */
+fun Modifier.prismClickable(
+    enabled: Boolean = true,
+    role: Role = Role.Button,
+    label: String? = null,
+    depth: Float = PrismMotion.PressDepth,
+    haptic: Boolean = false,
+    onClick: () -> Unit,
+): Modifier = composed {
+    val source = remember { MutableInteractionSource() }
+    val view = LocalView.current
+    this.liquidPress(source, depth).clickable(source, PressIndication, enabled = enabled, onClickLabel = label, role = role) {
+        if (haptic) PrismHaptics.press(view)
+        onClick()
+    }
+}
+
+/** A "LIVE" pill with a softly pulsing light (still with reduced motion). */
+@Composable
+fun LiveBadge(modifier: Modifier = Modifier, text: String = "LIVE") {
+    val reduced = rememberReducedMotion()
+    val pulse = if (reduced) null else rememberInfiniteTransition(label = "Live").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(1_400, easing = LinearEasing), RepeatMode.Restart), label = "Live pulse",
+    )
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier.heightIn(min = 26.dp)
+            .background(Color(0x33FF5277), shape)
+            .border(1.dp, Color(0x66FF8FA8), shape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(8.dp).drawBehind {
+            pulse?.let { p ->
+                val t = p.value
+                drawCircle(LiveRed.copy(alpha = 0.45f * (1f - t)), radius = size.minDimension / 2 * (1f + 1.4f * t))
+            }
+            drawCircle(LiveRed)
+        })
+        PrismText(text, style = Prism.type.caption.copy(letterSpacing = androidx.compose.ui.unit.TextUnit(1.2f, androidx.compose.ui.unit.TextUnitType.Sp)),
+            color = Color(0xFFFFD6DF), maxLines = 1)
+    }
+}
+
+private val LiveRed = Color(0xFFFF4D6D)
+
+/** A small round light for "on" states, with a soft halo. */
+@Composable
+fun GlowDot(color: Color, modifier: Modifier = Modifier) {
+    Box(modifier.size(10.dp).drawBehind {
+        drawCircle(color.copy(alpha = 0.25f), radius = size.minDimension * 0.8f)
+        drawCircle(color, radius = size.minDimension / 2.6f)
+    })
+}
+

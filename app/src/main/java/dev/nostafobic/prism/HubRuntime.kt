@@ -142,7 +142,7 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
 
     /** What paired browsers learn about a running broadcast: enough to open its page, never a code. */
     private fun broadcastSummary() = broadcast.current?.let { obj("active" to true, "id" to it.id, "title" to it.title,
-        "otp" to it.otpRequired, "files" to it.items.size) } ?: obj("active" to false)
+        "otp" to it.otpRequired, "files" to it.items.size, "screen" to it.live) } ?: obj("active" to false)
 
     fun hostNotice(): String = notices["host"].orEmpty()
 

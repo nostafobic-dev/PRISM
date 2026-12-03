@@ -13,6 +13,11 @@
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <!-- Screen cast (N-28): the projection service, and sound that other apps play (asked for only when
+         "Share sound" is turned on; AudioPlaybackCapture never records the microphone). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" />
     <!-- Wi-Fi Direct on Android 11 and 12 (before Nearby devices existed). -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="32" />
@@ -80,6 +85,7 @@
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
         <service android:name=".HubService" android:exported="false" android:foregroundServiceType="connectedDevice" />
+        <service android:name=".ScreenCastService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />
         <service android:name=".DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
 
         <provider

@@ -215,7 +215,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         }
     }
 
-    /** Broadcast viewer API: `/api/b/<id>/(info|join|state|leave|file/<item>|thumb/<item>|sub/<item>)`. */
+    /** Broadcast viewer API: `/api/b/<id>/(info|join|state|leave|live|file/<item>|thumb/<item>|sub/<item>)`. */
     private fun broadcast(req: IHTTPSession, path: String): Response {
         val parts = path.removePrefix("/api/b/").split('/')
         val id = parts.getOrNull(0).orEmpty()
@@ -249,6 +249,14 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                 val item = b.item(itemId)
                 viewer.watching = item.id
                 stream(req, item::open, item.size, item.name, item.mime, item.etag, cache = true)
+            }
+            op == "live" && req.method == Method.GET -> {
+                // One long response per viewer: the screen cast's frames as they're encoded (ScreenFeed's wire format).
+                val feed = b.screen ?: throw HubError(404, "This broadcast isn't a live screen.")
+                viewer.watching = LIVE_WATCHING
+                newChunkedResponse(Response.Status.OK, "application/octet-stream", feed.open()).also {
+                    it.addHeader("Cache-Control", "no-store")
+                }
             }
             op == "thumb" && req.method == Method.GET -> {
                 val image = b.item(itemId).thumbnail() ?: throw HubError(404, "No thumbnail.")
@@ -313,15 +321,17 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         return response
     }
 
-    private companion object {
-        const val MAX_CONNECTIONS = 64
-        const val HANDSHAKE_TIMEOUT_MS = 20_000
-        const val TLS_HANDSHAKE = 0x16
-        val ON_ANDROID = runCatching { Class.forName("dalvik.system.VMRuntime") }.isSuccess
-        val SAFE_PATH = Regex("[A-Za-z0-9/_.~%?=&-]{1,512}")
-        val BUSY_RESPONSE = ("HTTP/1.1 503 Service Unavailable\r\nContent-Type: text/plain; charset=utf-8\r\n" +
+    companion object {
+        /** What a viewer's "watching" reads while they watch a live screen. */
+        const val LIVE_WATCHING = "screen"
+        private const val MAX_CONNECTIONS = 64
+        private const val HANDSHAKE_TIMEOUT_MS = 20_000
+        private const val TLS_HANDSHAKE = 0x16
+        private val ON_ANDROID = runCatching { Class.forName("dalvik.system.VMRuntime") }.isSuccess
+        private val SAFE_PATH = Regex("[A-Za-z0-9/_.~%?=&-]{1,512}")
+        private val BUSY_RESPONSE = ("HTTP/1.1 503 Service Unavailable\r\nContent-Type: text/plain; charset=utf-8\r\n" +
             "Content-Length: 12\r\nRetry-After: 2\r\nConnection: close\r\n\r\nHub is busy.").toByteArray()
-        val STATIC = mapOf(
+        private val STATIC = mapOf(
             "index.html" to "text/html; charset=utf-8",
             "watch.html" to "text/html; charset=utf-8",
             "hub.css" to "text/css; charset=utf-8",
@@ -335,7 +345,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             "wordmark.woff" to "font/woff",
             "brand.png" to "image/png",
         )
-        val INLINE = setOf("video/mp4", "video/webm", "video/quicktime", "video/x-matroska", "video/ogg", "video/3gpp",
+        private val INLINE = setOf("video/mp4", "video/webm", "video/quicktime", "video/x-matroska", "video/ogg", "video/3gpp",
             "audio/mpeg", "audio/mp4", "audio/aac", "audio/ogg", "audio/opus", "audio/flac", "audio/wav", "audio/x-wav",
             "audio/webm", "audio/x-m4a")
     }

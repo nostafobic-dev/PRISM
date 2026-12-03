@@ -33,6 +33,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 
 /** One entry in a [GlassTabBar]. */
@@ -64,19 +68,27 @@ fun GlassTabBar(
             animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
             label = "Tab lens",
         )
+        val target = slot * index
         Box(
             Modifier
                 .offset { IntOffset(lensX.roundToPx(), 0) }
                 .width(slot)
                 .fillMaxHeight()
+                // The lens stretches as it slides between tabs and settles round again (iOS 27 tab bar).
+                .graphicsLayer {
+                    val travel = kotlin.math.abs((target - lensX) / slot).coerceAtMost(1.5f)
+                    scaleX = 1f + 0.22f * travel; scaleY = 1f - 0.07f * travel
+                }
                 .background(
                     Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x14FFFFFF))),
                     pill,
                 )
                 .border(1.dp, Brush.verticalGradient(listOf(Color(0x80FFFFFF), Color(0x1AFFFFFF))), pill),
         )
+        val view = LocalView.current
         Row(Modifier.fillMaxSize().selectableGroup()) {
             tabs.forEach { tab ->
+                val source = remember { MutableInteractionSource() }
                 val isSelected = tab.key == selected
                 val tint by animateColorAsState(
                     if (isSelected) PrismColors.White else PrismColors.Muted,
@@ -87,11 +99,12 @@ fun GlassTabBar(
                         .weight(1f)
                         .fillMaxHeight()
                         .semantics { contentDescription = if (tab.badge > 0) "${tab.label}, ${tab.badge} active" else tab.label }
+                        .liquidPress(source, 0.88f)
                         .selectable(
                             selected = isSelected,
-                            onClick = { onSelect(tab.key) },
+                            onClick = { if (!isSelected) PrismHaptics.select(view); onSelect(tab.key) },
                             role = Role.Tab,
-                            interactionSource = null,
+                            interactionSource = source,
                             indication = null,
                         ),
                     verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),

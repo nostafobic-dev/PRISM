@@ -49,8 +49,11 @@ class HubService : Service() {
             if (wakeLock == null) wakeLock = getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "PRISM:broadcast").apply { setReferenceCounted(false); acquire(6 * 3_600_000L) }
         } else releaseLocks()
-        val text = if (b == null) "Local sharing is on"
-            else "Broadcasting ${b.items.size} ${if (b.items.size == 1) "file" else "files"} · $watching watching"
+        val text = when {
+            b == null -> "Local sharing is on"
+            b.live -> "Sharing your screen · $watching watching"
+            else -> "Broadcasting ${b.items.size} ${if (b.items.size == 1) "file" else "files"} · $watching watching"
+        }
         if (text != shownText) {
             shownText = text
             getSystemService(NotificationManager::class.java).notify(773, notification(text))

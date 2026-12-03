@@ -84,7 +84,10 @@ internal class Broadcast(
     val items: List<BroadcastItem>,
     val otpRequired: Boolean,
     val maxViewers: Int,
+    /** Set for a live screen cast (N-28): viewers watch [screen] instead of browsing files. */
+    val screen: ScreenFeed? = null,
 ) {
+    val live get() = screen != null
     private val byId = items.associateBy { it.id }
     fun item(itemId: String) = byId[itemId] ?: throw HubError(404, "This file is not in the broadcast.")
 }
@@ -114,10 +117,20 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
         return Broadcast(token(12), label, items, otpRequired, maxViewers.coerceIn(1, MAX_VIEWERS)).also { current = it }
     }
 
+    /**
+     * Starts a live screen cast (N-28). With [otpRequired] each viewer needs a 15-second, single-use code, exactly
+     * like a file broadcast; without it anyone on the network who opens the link can watch.
+     */
+    @Synchronized fun startScreen(title: String, feed: ScreenFeed, otpRequired: Boolean, maxViewers: Int): Broadcast {
+        stopLocked()
+        val label = title.filter { !it.isISOControl() }.trim().take(80).ifBlank { "Live screen" }
+        return Broadcast(token(12), label, emptyList(), otpRequired, maxViewers.coerceIn(1, MAX_VIEWERS), feed).also { current = it }
+    }
+
     @Synchronized fun stop() { stopLocked() }
 
     private fun stopLocked() {
-        current?.let { access.cancel(scope(it.id)) }
+        current?.let { access.cancel(scope(it.id)); it.screen?.close() }
         current = null
         party = null
         viewers.clear()
@@ -174,7 +187,7 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
     /** Public facts shown before joining: no file list. */
     @Synchronized fun info(id: String): JSONObject {
         val b = current?.takeIf { it.id == id } ?: throw HubError(404, "This broadcast has ended.")
-        return obj("id" to b.id, "title" to b.title, "otp" to b.otpRequired, "files" to b.items.size)
+        return obj("id" to b.id, "title" to b.title, "otp" to b.otpRequired, "files" to b.items.size, "screen" to b.live)
     }
 
     @Synchronized fun viewers(): List<BroadcastViewer> = viewers.values.sortedBy { it.joined }
@@ -187,6 +200,7 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
     /** Starts a watch party on [itemId], paused at the start. */
     @Synchronized fun startParty(itemId: String) {
         val b = current ?: throw HubError(409, "Start a broadcast first.")
+        insist(!b.live, 409, "A live screen is already in sync for everyone.")
         val item = b.item(itemId)
         party = Party(item.id, false, 0, clock(), item.durationMs)
     }
@@ -207,6 +221,7 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
         return obj(
             "id" to b.id, "title" to b.title, "viewer" to v.name,
             "items" to array(b.items.map { it.json() }),
+            "screen" to b.screen?.json(),
             "party" to party?.let { obj("item" to it.itemId, "playing" to it.playing, "positionMs" to it.position(now)) },
         )
     }

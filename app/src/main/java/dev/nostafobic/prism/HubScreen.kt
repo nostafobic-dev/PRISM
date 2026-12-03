@@ -65,6 +65,9 @@ import dev.nostafobic.prism.design.ButtonKind
 import dev.nostafobic.prism.design.EmptyState
 import dev.nostafobic.prism.design.GlassButton
 import dev.nostafobic.prism.design.GlassChip
+import dev.nostafobic.prism.design.GlowDot
+import dev.nostafobic.prism.design.PrismMotion
+import dev.nostafobic.prism.design.prismClickable
 import dev.nostafobic.prism.design.GlassDialog
 import dev.nostafobic.prism.design.GlassDivider
 import dev.nostafobic.prism.design.GlassField
@@ -210,9 +213,13 @@ private fun HubHome(snapshot: HubSnapshot, model: HubViewModel, onPage: (HubPage
                 R.drawable.ic_folder, Modifier.weight(1f).fillMaxHeight()) { onPage(HubPage.Files) }
         }
         Tile("Broadcast",
-            if (snapshot.broadcastFiles > 0) "${snapshot.broadcastTitle} · ${snapshot.broadcastFiles} files · ${snapshot.viewers} watching"
-            else "Stream your video and audio files to anyone nearby with a code",
-            R.drawable.ic_play, Modifier.fillMaxWidth(), wide = true, live = snapshot.broadcastFiles > 0) {
+            when {
+                snapshot.broadcastScreen -> "Sharing your screen · ${snapshot.viewers} watching"
+                snapshot.broadcastFiles > 0 -> "${snapshot.broadcastTitle} · ${snapshot.broadcastFiles} files · ${snapshot.viewers} watching"
+                else -> "Stream your files, or share your screen live, to anyone nearby"
+            },
+            if (snapshot.broadcastScreen) R.drawable.ic_cast else R.drawable.ic_play, Modifier.fillMaxWidth(), wide = true,
+            live = snapshot.broadcastFiles > 0 || snapshot.broadcastScreen) {
             context.startActivity(Intent(context, BroadcastActivity::class.java))
         }
         Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
@@ -231,8 +238,9 @@ private fun Tile(title: String, detail: String, icon: Int, modifier: Modifier, w
     status: String? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(PrismRadius.tile)
     Box(
-        modifier.heightIn(min = if (wide) 92.dp else 132.dp).glass(shape, Prism.glass)
-            .clickable(role = Role.Button, onClickLabel = "Open $title", onClick = onClick)
+        modifier.heightIn(min = if (wide) 92.dp else 132.dp)
+            .prismClickable(label = "Open $title", depth = PrismMotion.PressDepthLarge, onClick = onClick)
+            .glass(shape, Prism.glass)
             .padding(PrismSpace.l)
             .semantics { contentDescription = "$title. $detail" },
     ) {
@@ -244,7 +252,7 @@ private fun Tile(title: String, detail: String, icon: Int, modifier: Modifier, w
                 Note(detail)
             }
             when {
-                live -> GlassChip("Live", leading = { StatusDot(PrismColors.Mint) })
+                live -> GlassChip("Live", leading = { GlowDot(PrismColors.Mint) })
                 status != null -> GlassChip(status)
                 else -> PrismIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = PrismColors.Muted)
             }
