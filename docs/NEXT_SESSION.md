@@ -5,7 +5,7 @@ Written 2026-12-03 at the end of a long session (beta05 → beta07, then the sta
 ## Where things are
 
 - **Repo:** `nostafobic-dev/PRISM` (public). Work happens on branch **`ccr-2e701641-hxseha`**. `main` was never touched; the owner merges when they want.
-- **Last finished release:** `2.0.0-beta08`, versionCode 217 (new look, player follows the theme, the owner's new logo), all pushed, APK sent. 161 JVM/Robolectric tests (1 skipped on purpose), lint clean.
+- **Last finished release:** `2.0.0-beta08`, versionCode 218 (new look, player follows the theme, the owner's new logo, press wash fix), all pushed, APK sent. 162 JVM/Robolectric tests (1 skipped on purpose), lint clean.
 - **Owner's workflow:** after every change, push the source and send the optimized arm64 APK (`app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`, renamed `PRISM-<version>-<code>-arm64-v8a-optimized.apk`). Bump `versionCode` each time so it installs over the last one.
 - `reference/` (old V1.2.0 source) is **not** in the public repo (`.gitignore`); it is only in the owner's zips.
 
@@ -40,7 +40,7 @@ Everything in the beta06 and beta07 **Test this** lists in `CHANGELOG.md`. In pa
 
 ## Done in this session after beta07: beta08 UI/UX redesign (N-37)
 
-Shipped as `2.0.0-beta08` (214): palette by role with light/dark themes, the kit restyled, floating tab bar, Cloud hero + Safe cards, motion helpers (`entrance`, `CountUp`, `floating`). The web hub page follows the light look via a `prefers-color-scheme: light` layer at the end of `hub.css`; the broadcast player (`watch.*`) has the same light layer (video stays on black). Build 217 adopted the owner's new 2D logo (N-38): `design/PrismMark.kt`, launcher vectors and web `brand.png` all come from `tools/logo/` (run `trace.py`, `gen.py`, `emit.py` on `tools/logo/prism-logo.png`); the opening is drawn in `PrismIntro.kt`. **Still to do:** the owner's review on a phone, motion tuning, and any screens the owner still finds weak (ask for screenshots). The original spec is kept below.
+Shipped as `2.0.0-beta08` (214): palette by role with light/dark themes, the kit restyled, floating tab bar, Cloud hero + Safe cards, motion helpers (`entrance`, `CountUp`, `floating`). The web hub page follows the light look via a `prefers-color-scheme: light` layer at the end of `hub.css`; the broadcast player (`watch.*`) has the same light layer (video stays on black). Build 217 adopted the owner's new 2D logo (N-38): `design/PrismMark.kt`, launcher vectors and web `brand.png` all come from `tools/logo/` (run `trace.py`, `gen.py`, `emit.py` on `tools/logo/prism-logo.png`); the opening is drawn in `PrismIntro.kt`. The owner's Xiaomi (HyperOS) kept showing the old icon after updating: the APK holds no old artwork, it's the phone's per-app icon cache (restart, or toggle the icon style/theme in the Themes app). **Still to do:** the owner's review on a phone, motion tuning, and any screens the owner still finds weak (ask for screenshots). The original spec is kept below.
 
 ### Spec
 

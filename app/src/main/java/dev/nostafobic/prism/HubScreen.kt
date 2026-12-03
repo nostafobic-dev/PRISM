@@ -255,7 +255,7 @@ private fun Tile(title: String, detail: String, icon: Int, modifier: Modifier, w
     val shape = RoundedCornerShape(PrismRadius.tile)
     Box(
         modifier.entrance().heightIn(min = if (wide) 92.dp else 132.dp)
-            .prismClickable(label = "Open $title", depth = PrismMotion.PressDepthLarge, onClick = onClick)
+            .prismClickable(label = "Open $title", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
             .glass(shape, Prism.glass)
             .padding(PrismSpace.l)
             .semantics { contentDescription = "$title. $detail" },

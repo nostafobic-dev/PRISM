@@ -71,7 +71,7 @@ fun GlassToastHost(state: ToastState, modifier: Modifier = Modifier) {
         ) {
             PrismText(shown.text, Modifier.weight(1f, fill = false).padding(vertical = PrismSpace.m), style = Prism.type.callout,
                 color = if (shown.error) Color(0xFFFF9A9A) else p.onHero)
-            if (shown.action != null) Box(Modifier.heightIn(min = 44.dp).clip(shape).prismClickable(label = shown.action) { shown.onAction?.invoke(); state.dismiss() }
+            if (shown.action != null) Box(Modifier.heightIn(min = 44.dp).clip(shape).prismClickable(label = shown.action, shape = shape) { shown.onAction?.invoke(); state.dismiss() }
                 .padding(horizontal = PrismSpace.l), contentAlignment = Alignment.Center) {
                 PrismText(shown.action, style = Prism.type.label, color = p.onHero)
             }

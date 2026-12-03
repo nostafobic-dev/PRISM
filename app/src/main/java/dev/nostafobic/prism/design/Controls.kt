@@ -186,7 +186,7 @@ fun GlassButton(
 fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean = true, tint: Color = PrismColors.White) {
     Box(
-        modifier.size(MinTouch).prismClickable(enabled, label = label, depth = 0.9f, onClick = onClick)
+        modifier.size(MinTouch).prismClickable(enabled, label = label, depth = 0.9f, shape = CircleShape, onClick = onClick)
             .clip(CircleShape).glass(CircleShape, Prism.glass)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -394,7 +394,7 @@ fun GlassSelect(
         Box {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                    .prismClickable(enabled, Role.DropdownList, "Choose $label", PrismMotion.PressDepthLarge) { open = true }
+                    .prismClickable(enabled, Role.DropdownList, "Choose $label", PrismMotion.PressDepthLarge, shape = shape) { open = true }
                     .glass(shape, Prism.glass)
                     .padding(horizontal = PrismSpace.m),
                 verticalAlignment = Alignment.CenterVertically,

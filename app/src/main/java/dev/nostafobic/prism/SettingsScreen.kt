@@ -87,7 +87,7 @@ fun SettingsScreen(store: GrabStore, prefs: Preferences) {
                 { value -> store.setPreferences { it.copy(theme = value) } }, Modifier.fillMaxWidth())
             Note("System follows your phone's dark mode. Everything follows the theme, the player included; video itself always plays on black.")
             GlassDivider()
-            ToggleRow("Spectrum light", "Colour in effects, the dark theme's background and the intro film.", prefs.rgb, { value ->
+            ToggleRow("Spectrum light", "Colour in effects and the dark theme's background.", prefs.rgb, { value ->
                 store.setPreferences { it.copy(rgb = value) }
             })
         }

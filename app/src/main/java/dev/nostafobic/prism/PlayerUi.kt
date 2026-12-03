@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -334,7 +335,7 @@ private fun repeatLabel(mode: Int) = when (mode) {
 private fun PlayerChip(@DrawableRes icon: Int, text: String, active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(50)
     Row(
-        modifier.heightIn(min = 40.dp).prismClickable(label = text, onClick = onClick)
+        modifier.heightIn(min = 40.dp).prismClickable(label = text, shape = shape, onClick = onClick)
             .glass(shape, if (active) GlassStyle.Tinted else Prism.glass)
             .padding(horizontal = PrismSpace.m + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -368,7 +369,7 @@ private fun QueueRow(entry: QueueEntry, index: Int, current: Boolean, playing: B
     val shape = RoundedCornerShape(PrismRadius.control)
     Row(
         Modifier.fillMaxWidth().padding(horizontal = PrismSpace.m, vertical = 2.dp)
-            .prismClickable(label = "Play ${entry.title}", depth = PrismMotion.PressDepthLarge, onClick = onClick)
+            .prismClickable(label = "Play ${entry.title}", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
             .then(if (current) Modifier.glass(shape, GlassStyle.Tinted) else Modifier)
             .padding(horizontal = PrismSpace.s, vertical = PrismSpace.s),
         verticalAlignment = Alignment.CenterVertically,
@@ -569,7 +570,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         MediaTime({ clock.duration }, ::mediaClock, color = Color.White.copy(alpha = 0.7f))
                         Spacer(Modifier.weight(1f))
                         if (view.queue.size > 1) MediaButton(R.drawable.ic_skip_next, "Next", { actions.next(); poke++ }, iconSize = 22.dp, tint = Color.White)
-                        Box(Modifier.size(44.dp).prismClickable(label = "Playback speed", depth = 0.86f, onClick = openOptions)
+                        Box(Modifier.size(44.dp).prismClickable(label = "Playback speed", depth = 0.86f, shape = CircleShape, onClick = openOptions)
                             .semantics { contentDescription = "Playback speed ${speedText(view.speed)}" }, contentAlignment = Alignment.Center) {
                             PrismText(speedText(view.speed), style = Prism.type.label, color = if (view.speed != 1f) PrismColors.Cyan else Color.White)
                         }

@@ -10,6 +10,9 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.isSpecified
@@ -63,15 +66,21 @@ fun PrismIcon(
 }
 
 /**
- * Default press feedback: a soft white wash instead of Material's ripple.
+ * Default press feedback: a soft white wash instead of Material's ripple, filling the clickable's bounds.
  * PrismFx (docs/DESIGN.md) layers richer motion on top of this later.
  */
-object PressIndication : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode = PressNode(interactionSource)
-    override fun equals(other: Any?) = other === this
-    override fun hashCode() = 7
+val PressIndication: IndicationNodeFactory = ShapedPressIndication(RectangleShape)
 
-    private class PressNode(private val source: InteractionSource) : Node(), DrawModifierNode {
+/**
+ * The press wash drawn in [shape], for round or rounded surfaces whose clip comes after the clickable: the wash
+ * then never shows as a square around a circle button or past a card's corners (seen on the dark theme).
+ */
+class ShapedPressIndication(private val shape: Shape) : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = PressNode(interactionSource, shape)
+    override fun equals(other: Any?) = other is ShapedPressIndication && other.shape == shape
+    override fun hashCode() = shape.hashCode()
+
+    private class PressNode(private val source: InteractionSource, private val shape: Shape) : Node(), DrawModifierNode {
         private var pressed = false
 
         override fun onAttach() {
@@ -92,7 +101,13 @@ object PressIndication : IndicationNodeFactory {
 
         override fun ContentDrawScope.draw() {
             drawContent()
-            if (pressed) drawRect(Color.White.copy(alpha = 0.08f))
+            if (!pressed) return
+            if (shape === RectangleShape) drawRect(Wash)
+            else drawOutline(shape.createOutline(size, layoutDirection, this), Wash)
         }
+    }
+
+    private companion object {
+        val Wash = Color.White.copy(alpha = 0.08f)
     }
 }

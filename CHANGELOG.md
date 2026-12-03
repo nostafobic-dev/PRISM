@@ -28,8 +28,14 @@ A new look for the whole app, built from the owner's reference designs, with mot
 - **The hub's browser page and the broadcast player** (what a paired computer or a viewer sees) follow the viewer's device: light in light mode, dark in dark mode. The video picture and its overlay controls stay dark in both.
 - Settings: **Glass intensity** and **Live blur** are gone (there's no glass any more); the top bar's **RGB** pill moved to **Settings → Spectrum light**.
 
+**Fixed** (218)
+- In the dark theme, pressing a round button (Settings, the player's buttons) showed a faint square around it. The press shade now keeps to the button's own shape, and to the rounded corners of cards, tiles and rows.
+- The **Spectrum light** setting no longer mentions the intro film, which is gone.
+- The new APK contains no old logo artwork at all (checked by unpacking it). If the home screen, recents or a file manager still shows the old glass prism, the phone is showing its own saved copy of the icon: restart the phone; on Xiaomi HyperOS/MIUI, if it stays, switch the icon style or theme in the Themes app and back.
+
 **Test this**
-- [ ] Install `…-optimized.apk` over beta07; **Settings** reads `2.0.0-beta08-optimized (217)`.
+- [ ] Install `…-optimized.apk` over beta07; **Settings** reads `2.0.0-beta08-optimized (218)`.
+- [ ] Dark theme: press and hold the round Settings button, the player's buttons, a Hub tile and the Safe card: the light shade stays inside the circle or the rounded shape, with no square around it.
 - [ ] **Logo**: the home screen shows the new icon (white mark on a dark tile, shaped by your launcher); with themed icons on, it follows the wallpaper colours. Open PRISM from the launcher in **Light** and in **Dark**: the pieces swirl in, the tile opens, **PRISM** rises, then the app appears with no black flash. The top bar and **Settings → About** show the dark tile in light mode and the light tile in dark mode.
 - [ ] Look at every tab in light and dark (**Settings → Appearance → Theme**), and with **System** while switching the phone's dark mode. Text should always be readable and the status bar icons visible.
 - [ ] Switch tabs: the black pill springs to the new tab with its name, and the page's cards rise in quickly. Scroll a long Library: rows don't animate while scrolling.

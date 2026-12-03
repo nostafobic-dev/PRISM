@@ -189,7 +189,7 @@ fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = 
     Box(
         modifier.size(size)
             .drawBehind { if (!glass) drawCircle(accent.copy(alpha = 0.08f), this.size.minDimension * 0.62f) }
-            .prismClickable(label = label, depth = 0.9f, haptic = true, onClick = onClick)
+            .prismClickable(label = label, depth = 0.9f, haptic = true, shape = CircleShape, onClick = onClick)
             .then(surface)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -226,7 +226,7 @@ fun MediaButton(
     )
     Box(
         modifier.size(size)
-            .prismClickable(enabled, label = label, depth = 0.86f, haptic = active != null, onClick = onClick)
+            .prismClickable(enabled, label = label, depth = 0.86f, haptic = active != null, shape = CircleShape, onClick = onClick)
             .then(if (scrim) Modifier.background(Color(0x47000000), CircleShape) else Modifier)
             .semantics { contentDescription = label; if (active != null) stateDescription = if (on) "On" else "Off" },
         contentAlignment = Alignment.Center,

@@ -31,6 +31,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
@@ -135,11 +137,14 @@ fun Modifier.prismClickable(
     label: String? = null,
     depth: Float = PrismMotion.PressDepth,
     haptic: Boolean = false,
+    /** The visible surface's shape, so the press wash stays inside it even when the clip comes later in the chain. */
+    shape: Shape = RectangleShape,
     onClick: () -> Unit,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
     val view = LocalView.current
-    this.liquidPress(source, depth).clickable(source, PressIndication, enabled = enabled, onClickLabel = label, role = role) {
+    val indication = remember(shape) { if (shape === RectangleShape) PressIndication else ShapedPressIndication(shape) }
+    this.liquidPress(source, depth).clickable(source, indication, enabled = enabled, onClickLabel = label, role = role) {
         if (haptic) PrismHaptics.press(view)
         onClick()
     }

@@ -71,7 +71,7 @@ Rules:
 
 ## Touch (beta06)
 
-- Every tappable surface uses `prismClickable` or `liquidPress`: it sinks to 0.955 (large tiles and rows 0.982, icon buttons 0.9) with a critically damped spring and returns with a small overshoot (`PrismMotion`). The scale is applied in a placement layer, so pressing never recomposes.
+- Every tappable surface uses `prismClickable` or `liquidPress`: it sinks to 0.955 (large tiles and rows 0.982, icon buttons 0.9) with a critically damped spring and returns with a small overshoot (`PrismMotion`). The scale is applied in a placement layer, so pressing never recomposes. The press wash (8 % white) is drawn in the surface's shape: pass `shape =` to `prismClickable` when the clip comes after it in the chain (round buttons, rounded cards and tiles), or the wash shows as a square on the dark theme (`PressWashTest`).
 - Haptics come from `PrismHaptics`: a segment tick for selection (switches, segmented controls, menus, tabs), confirm for a switch turning on, a tick at a slider's ends.
 - The tab lens stretches with its travel; a GlassSelect menu grows from its field; GlassDialog rises with a spring. Reduced motion snaps menus and sheets into place.
 

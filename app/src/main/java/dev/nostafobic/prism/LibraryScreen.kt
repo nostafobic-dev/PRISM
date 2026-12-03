@@ -273,7 +273,7 @@ private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Uni
     }
     val shape = RoundedCornerShape(PrismRadius.tile)
     Row(
-        Modifier.entrance().fillMaxWidth().prismClickable(label = if (item.playable) "Play" else "Open", depth = PrismMotion.PressDepthLarge, onClick = onOpen)
+        Modifier.entrance().fillMaxWidth().prismClickable(label = if (item.playable) "Play" else "Open", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onOpen)
             .glass(shape, Prism.glass)
             .padding(PrismSpace.m),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,

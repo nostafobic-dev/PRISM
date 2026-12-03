@@ -709,7 +709,7 @@ private fun Crumbs(path: List<CloudNode>, root: String = "Cloud", go: (String) -
 @Composable
 private fun Crumb(text: String, current: Boolean, onClick: () -> Unit) {
     Box(Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(PrismRadius.chip))
-        .prismClickable(!current, label = "Open $text", onClick = onClick)
+        .prismClickable(!current, label = "Open $text", shape = RoundedCornerShape(PrismRadius.chip), onClick = onClick)
         .then(if (current) Modifier.glass(RoundedCornerShape(PrismRadius.chip), GlassStyle.Tinted) else Modifier)
         .padding(horizontal = PrismSpace.m), contentAlignment = Alignment.Center) {
         PrismText(text, style = Prism.type.label, color = if (current) PrismColors.White else PrismColors.Muted, maxLines = 1)
@@ -754,7 +754,7 @@ private fun CloudRow(cloud: Cloud, node: CloudNode, space: CloudSpace, onOpen: (
     val shape = RoundedCornerShape(PrismRadius.tile)
     Row(
         Modifier.entrance().fillMaxWidth().prismClickable(label = if (node.folder) "Open folder ${node.name}" else "Open ${node.name}",
-            depth = PrismMotion.PressDepthLarge, onClick = onOpen)
+            depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onOpen)
             .glass(shape, Prism.glass).padding(PrismSpace.m),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -848,7 +848,7 @@ private fun ItemDialog(cloud: Cloud, node: CloudNode, prefs: Preferences, space:
 @Composable
 private fun ActionRow(@DrawableRes icon: Int, text: String, danger: Boolean = false, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(PrismRadius.control))
-        .prismClickable(label = text, depth = PrismMotion.PressDepthLarge, onClick = onClick).padding(horizontal = PrismSpace.s),
+        .prismClickable(label = text, depth = PrismMotion.PressDepthLarge, shape = RoundedCornerShape(PrismRadius.control), onClick = onClick).padding(horizontal = PrismSpace.s),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
         PrismIcon(icon, null, size = 20.dp, tint = if (danger) PrismColors.Fault else PrismColors.Silver)
         PrismText(text, style = Prism.type.body, color = if (danger) PrismColors.Fault else PrismColors.White)
@@ -1005,7 +1005,7 @@ private fun HeroAction(@DrawableRes icon: Int, label: String, modifier: Modifier
     val p = Prism.palette
     val shape = RoundedCornerShape(22.dp)
     Column(
-        modifier.heightIn(min = 84.dp).prismClickable(label = label, depth = 0.94f, haptic = true, onClick = onClick)
+        modifier.heightIn(min = 84.dp).prismClickable(label = label, depth = 0.94f, haptic = true, shape = shape, onClick = onClick)
             .clip(shape).background(p.heroRaised, shape).padding(vertical = PrismSpace.m),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PrismSpace.s, Alignment.CenterVertically),
     ) {
@@ -1020,7 +1020,7 @@ internal fun SafeCard(open: () -> Unit) {
     val p = Prism.palette
     val shape = RoundedCornerShape(PrismRadius.card)
     Row(
-        Modifier.entrance().fillMaxWidth().prismClickable(label = "Open the Safe", depth = PrismMotion.PressDepthLarge, onClick = open)
+        Modifier.entrance().fillMaxWidth().prismClickable(label = "Open the Safe", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = open)
             .clip(shape).background(Brush.linearGradient(listOf(Color(0xFF1E1B4B), Color(0xFF3B2F9E), p.violet)), shape)
             .padding(PrismSpace.xl),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.l), verticalAlignment = Alignment.CenterVertically,
