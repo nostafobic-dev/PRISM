@@ -31,6 +31,7 @@ class CloudService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP) { stopSelf(); return START_NOT_STICKY }
+        if (intent?.action == STOP_ALL) { Cloud.get(this).stopTransfers(); stopSelf(); return START_NOT_STICKY }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Cloud transfers", NotificationManager.IMPORTANCE_LOW))
         runCatching { startForeground(ID, notification("Preparing…", null), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
@@ -41,14 +42,16 @@ class CloudService : Service() {
                 if (active.isEmpty()) { stopSelf(); return@collectLatest }
                 val current = active.firstOrNull { it.state == CloudTransfer.State.Running } ?: active.first()
                 val verb = if (current.upload) "Uploading" else "Downloading"
+                val done = list.count { it.state == CloudTransfer.State.Done }
                 val more = if (active.size > 1) " · ${active.size - 1} more" else ""
-                manager.notify(ID, notification("$verb ${current.name}$more", current.fraction))
+                val percent = current.fraction?.let { " · ${(it * 100).toInt()}%" }.orEmpty()
+                manager.notify(ID, notification("$verb ${current.name}$percent$more", current.fraction, if (done > 0) "$done done" else null))
             }
         }
         return START_NOT_STICKY
     }
 
-    private fun notification(text: String, progress: Float?): Notification {
+    private fun notification(text: String, progress: Float?, sub: String? = null): Notification {
         val open = PendingIntent.getActivity(this, ID, Intent(this, MainActivity::class.java).putExtra("cloud", true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL)
@@ -58,6 +61,9 @@ class CloudService : Service() {
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .apply { if (sub != null) setSubText(sub) }
+            .addAction(Notification.Action.Builder(null, "Stop", PendingIntent.getService(this, ID + 1,
+                Intent(this, CloudService::class.java).setAction(STOP_ALL), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build())
             .apply { if (progress != null) setProgress(1000, (progress * 1000).toInt(), false) else setProgress(0, 0, true) }
             .build()
     }
@@ -70,6 +76,7 @@ class CloudService : Service() {
         private const val CHANNEL = "prism_cloud"
         private const val ID = 781
         private const val STOP = "dev.nostafobic.prism.cloud.STOP"
+        private const val STOP_ALL = "dev.nostafobic.prism.cloud.STOP_ALL"
 
         fun start(context: Context) { runCatching { ContextCompat.startForegroundService(context, Intent(context, CloudService::class.java)) } }
         fun stop(context: Context) { runCatching { context.startService(Intent(context, CloudService::class.java).setAction(STOP)) } }

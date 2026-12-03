@@ -199,7 +199,11 @@ private fun depth(place: String) = when {
  * the cloud folder that's open there); without it, files can still go to PRISM Cloud's "From phone" folder.
  */
 @Composable
-internal fun PhoneBrowser(prefs: Preferences, title: String, summary: String?, upload: ((List<File>) -> Unit)? = null, uploadLabel: String = "Upload to cloud") {
+internal fun PhoneBrowser(prefs: Preferences, title: String, summary: String?, upload: ((List<File>) -> Unit)? = null, uploadLabel: String = "Upload to cloud") =
+    BackupMarks { PhoneBrowserContent(prefs, title, summary, upload, uploadLabel) }
+
+@Composable
+private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: String?, upload: ((List<File>) -> Unit)?, uploadLabel: String) {
     var place by rememberSaveable { mutableStateOf("home") }
     BackHandler(place != "home") { place = parentOf(place) }
     AnimatedContent(
@@ -490,10 +494,27 @@ private fun SelectionBar(count: Int, canUpload: Boolean, uploadLabel: String, al
     }
 }
 
-/** One file or folder: preview or icon, name, size and date, star, and its menu. */
+/** Whether a phone file is already in PRISM Cloud (same name and size), for the cloud mark on rows (beta11). */
+internal val LocalBackedUp = androidx.compose.runtime.staticCompositionLocalOf<(PhoneFile) -> Boolean> { { false } }
+
+/** Provides [LocalBackedUp] from the cloud's folder list, kept current as the cloud changes. */
+@Composable
+internal fun BackupMarks(content: @Composable () -> Unit) {
+    val context = LocalContext.current
+    val cloud = remember { Cloud.get(context) }
+    val version by cloud.version.collectAsState()
+    val phase by cloud.phase.collectAsState()
+    val known = remember(version, phase) {
+        cloud.engine?.index?.all()?.filter { !it.folder }?.mapTo(HashSet()) { it.name to it.size } ?: emptySet<Pair<String, Long>>()
+    }
+    val check: (PhoneFile) -> Boolean = remember(known) { { f -> !f.folder && (f.name to f.size) in known } }
+    androidx.compose.runtime.CompositionLocalProvider(LocalBackedUp provides check, content = content)
+}
+
+/** One file or folder: preview or icon, name, size and date, star, cloud mark, and its menu. */
 @Composable
 internal fun FileRow(file: PhoneFile, starred: Boolean, selecting: Boolean, selected: Boolean, onClick: () -> Unit, onMore: () -> Unit,
-    detail: String? = null) {
+    detail: String? = null, backedUp: Boolean = LocalBackedUp.current(file)) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(PrismRadius.tile)
     Row(
@@ -517,6 +538,7 @@ internal fun FileRow(file: PhoneFile, starred: Boolean, selecting: Boolean, sele
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs), verticalAlignment = Alignment.CenterVertically) {
                 PrismText(file.name, Modifier.weight(1f, fill = false), style = Prism.type.headline, maxLines = 1)
                 if (starred) PrismIcon(R.drawable.ic_star_filled, "Starred", size = 14.dp, tint = PrismColors.Caution)
+                if (backedUp) PrismIcon(R.drawable.ic_cloud, "Backed up", size = 14.dp, tint = PrismColors.Success)
             }
             Note(detail ?: describe(context, file), modifier = Modifier.semantics { contentDescription = describe(context, file) })
         }

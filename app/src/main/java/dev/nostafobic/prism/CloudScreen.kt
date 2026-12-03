@@ -676,6 +676,8 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
     val scope = rememberCoroutineScope()
     val safe = space == CloudSpace.Safe
     var cloudFolder by folderState
+    // Photos and videos, audio, documents or backups across the whole cloud (beta11).
+    var kind by rememberSaveable { mutableStateOf<String?>(null) }
     var safeFolder by rememberSaveable { mutableStateOf(CloudIndex.ROOT) }
     val folder = if (safe) safeFolder else cloudFolder
     val go: (String) -> Unit = { if (safe) safeFolder = it else cloudFolder = it }
@@ -693,7 +695,14 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
     var picked by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var viewing by remember { mutableStateOf<CloudNode?>(null) }
     var external by remember { mutableStateOf<CloudNode?>(null) }
-    BackHandler(folder != CloudIndex.ROOT) { go(path.dropLast(1).lastOrNull()?.id ?: CloudIndex.ROOT) }
+    BackHandler(folder != CloudIndex.ROOT && kind == null) { go(path.dropLast(1).lastOrNull()?.id ?: CloudIndex.ROOT) }
+    BackHandler(kind != null) { kind = null }
+    val kindNodes = remember(version, kind) {
+        val k = kind ?: return@remember null
+        val all = index?.all().orEmpty()
+        if (k == "backups") all.filter { it.folder && it.parent == CloudIndex.ROOT && it.name in BACKUP_FOLDERS }
+        else all.filter { !it.folder && kindOf(it) == k }.sortedByDescending { it.modified }
+    }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
         if (safe) picked = uris
@@ -730,6 +739,24 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
     dev.nostafobic.prism.design.PullToRefresh({ cloud.refresh(); kotlinx.coroutines.delay(900) }) {
     PrismLazyPage {
         item(key = "top") { top() }
+        if (kindNodes != null) {
+            item(key = "kind-head") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                    GlassIconButton(R.drawable.ic_chevron_back, "Back", { kind = null })
+                    Column(Modifier.weight(1f)) {
+                        PrismText(CLOUD_KINDS.firstOrNull { it.first == kind }?.second ?: "Files", style = Prism.type.title)
+                        Note(if (kind == "backups") "Folders PRISM backs up into" else "${kindNodes.size} file${if (kindNodes.size == 1) "" else "s"}, newest first, from every folder")
+                    }
+                }
+            }
+            if (kindNodes.isEmpty()) item(key = "kind-empty") { EmptyState(R.drawable.ic_cloud, "Nothing here yet", "Files of this kind appear here once they're in your cloud.") }
+            items(kindNodes, key = { "kind-" + it.id }) { node ->
+                Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+                    CloudRow(cloud, node, space, { if (node.folder) { kind = null; go(node.id) } else open(node) }, { menu = node })
+                    if (!node.folder) Note(cloud.location(space, node), modifier = Modifier.padding(start = PrismSpace.s))
+                }
+            }
+        } else {
         val home = !safe && folder == CloudIndex.ROOT
         if (home) {
             item(key = "hero") {
@@ -737,6 +764,7 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
                     onUpload = { pick.launch(arrayOf("*/*")) }, onFolder = { newFolder = true }, onSync = { cloud.refresh(); toast.show("Checking for changes") })
             }
             item(key = "safe-card") { SafeCard(openSafe) }
+            item(key = "kinds") { CloudKinds { kind = it } }
             if (items.isNotEmpty()) item(key = "files-title") { SectionLabel("Files") }
         } else {
             item(key = "summary") {
@@ -765,6 +793,8 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
             EmptyState(if (safe) R.drawable.ic_lock else R.drawable.ic_cloud, if (folder != CloudIndex.ROOT) "This folder is empty" else if (safe) "The Safe is empty" else "Your cloud is empty",
                 if (safe) "Tap Add files to move private documents, audio and videos in." else "Tap Upload to add files, or New folder to organise them.")
         } else items(items, key = { it.id }) { node -> CloudRow(cloud, node, space, { open(node) }, { menu = node }) }
+        if (home) item(key = "folder-backup") { FolderBackupPanel() }
+        }
         if (safe) item(key = "safe-settings") { SafeSettings(cloud) }
     }
     }
@@ -1200,15 +1230,32 @@ private fun CloudSearchPage(cloud: Cloud, openFolder: (String) -> Unit) {
     }
 }
 
-/** Automatic backups: the camera roll and any folders the user picked. */
+/** The Backup tab (beta11): live progress only. Camera roll settings are in Settings; folder backup is on Files. */
 @Composable
 private fun BackupPage(cloud: Cloud) {
+    val context = LocalContext.current
     val transfers by cloud.transfers.collectAsState()
+    val status by CameraBackup.status.collectAsState()
+    LaunchedEffect(Unit) { CameraBackup.loadStatus(context) }
     PrismPage {
-        LargeTitle("Backup", "Your camera roll and chosen folders, uploaded automatically.")
-        CameraPanel(cloud)
-        FolderBackupPanel()
+        LargeTitle("Backup", "What's uploading right now.")
+        GlassPanel {
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(44.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
+                    PrismIcon(R.drawable.ic_backup, null, size = 22.dp, tint = if (status.running) PrismColors.Success else PrismColors.Silver)
+                }
+                Column(Modifier.weight(1f)) {
+                    PrismText(if (status.running) "Backing up" else "Automatic backup", style = Prism.type.headline)
+                    Note(status.message.ifBlank { "Camera roll and folder backups report here. Set them up in Settings and on Files." })
+                }
+            }
+            if (status.running) {
+                GlassProgress(if (status.uploaded + status.waiting > 0) status.uploaded.toFloat() / (status.uploaded + status.waiting) else null)
+                Note("${status.uploaded} uploaded · ${status.waiting.coerceAtLeast(0)} to go")
+            } else if (status.lastRun > 0) Note("Last check ${android.text.format.DateUtils.getRelativeTimeSpanString(status.lastRun)} · ${status.uploaded} uploaded")
+        }
         if (transfers.isNotEmpty()) Transfers(transfers, cloud::clearFinished)
+        else EmptyState(R.drawable.ic_cloud_upload, "Nothing uploading", "Uploads and downloads show their progress here, and in a notification while PRISM is in the background.")
     }
 }
 
@@ -1295,6 +1342,7 @@ private fun CloudSettingsPage(cloud: Cloud) {
             }
             Note("PRISM is signed in as one of your Telegram devices (Telegram → Settings → Devices). Your files live in the private \"PRISM Cloud\" channel.")
         }
+        CameraPanel(cloud)
         GlassPanel {
             SectionTitle("Unlocking", "This phone remembers the cloud's key")
             Note("You type the passphrase once per phone. The key is kept encrypted by Android's Keystore on this phone only, and is gone if PRISM is uninstalled, its data is cleared, or you sign out. Another phone asks for the passphrase or recovery key once.")
@@ -1326,5 +1374,39 @@ private fun CloudSettingsPage(cloud: Cloud) {
         GlassButton("Sign out", { logout = false; cloud.logout() }, kind = ButtonKind.Danger)
     }) {
         Note("This phone forgets your Telegram session and the cloud's keys. Your files stay in Telegram; sign in and unlock again to see them.")
+    }
+}
+
+
+/** The Files tab's shortcuts across the whole cloud (beta11). */
+private val CLOUD_KINDS = listOf("media" to "Photos & videos", "audio" to "Audio", "docs" to "Documents", "backups" to "Backups")
+private val BACKUP_FOLDERS = setOf(CameraBackup.FOLDER, CameraBackup.FOLDERS, "App backups", "From phone")
+
+private fun kindOf(node: CloudNode) = when (node.kind) {
+    CloudNode.Kind.Image, CloudNode.Kind.Video -> "media"
+    CloudNode.Kind.Audio -> "audio"
+    else -> "docs"
+}
+
+@Composable
+private fun CloudKinds(open: (String) -> Unit) {
+    val icons = mapOf("media" to R.drawable.ic_photo, "audio" to R.drawable.ic_music, "docs" to R.drawable.ic_doc, "backups" to R.drawable.ic_backup)
+    Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
+        SectionLabel("Browse by kind")
+        CLOUD_KINDS.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
+                pair.forEach { (key, label) ->
+                    val shape = RoundedCornerShape(PrismRadius.tile)
+                    Row(Modifier.weight(1f).heightIn(min = 64.dp).prismClickable(label = "Open $label", depth = PrismMotion.PressDepthLarge, shape = shape) { open(key) }
+                        .glass(shape, Prism.glass).padding(PrismSpace.m),
+                        horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(36.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
+                            PrismIcon(icons.getValue(key), null, size = 18.dp, tint = PrismColors.White)
+                        }
+                        PrismText(label, style = Prism.type.headline, maxLines = 1)
+                    }
+                }
+            }
+        }
     }
 }
