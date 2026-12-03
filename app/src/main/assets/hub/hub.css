@@ -20,8 +20,8 @@ main:focus,h1:focus{outline:0}
 .mast-inner{max-width:1320px;margin:auto;min-height:78px;padding:12px clamp(20px,5vw,76px);display:flex;align-items:center;justify-content:space-between;gap:1rem}
 .identity,.connection,.card-head,.actions,.dialog-head{display:flex;align-items:center}
 .identity{gap:.8rem;min-width:0;white-space:nowrap}
-.mini-mark{display:grid;place-items:center;width:40px;height:40px;background:radial-gradient(ellipse at 32% 5%,#555b66 -30%,#1c2028 37%,#08090c 88%);border:1px solid var(--edge);border-radius:12px;box-shadow:inset 0 1px 0 #ffffff47,0 5px 12px #0009}
-.mini-mark img{display:block;object-fit:contain;width:34px;height:34px}
+.mini-mark{display:block;width:40px;height:40px;flex:none}
+.mini-mark img{display:block;width:100%;height:100%;filter:invert(1)}
 .identity strong{font-family:"PRISM Inlay",Geist,sans-serif;font-size:1.18rem;font-weight:400;letter-spacing:.015em}
 .brand-divider{width:1px;height:18px;background:var(--edge);margin:0 .12rem}
 .product{font-size:.92rem;font-weight:490;color:#caccd2;letter-spacing:-.018em}
@@ -39,7 +39,7 @@ main:focus,h1:focus{outline:0}
 .intro>p{max-width:37ch;margin-top:1.05rem}
 .art{height:clamp(160px,21vw,280px);position:relative;isolation:isolate;display:grid;place-items:center;overflow:hidden;margin:16px 0 0;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 94%,transparent)}
 .art:before{content:"";inset:8% -8% -10%;position:absolute;background:radial-gradient(ellipse closest-side at 49% 75%,#9bb4d32f,transparent 73%),radial-gradient(ellipse closest-side at 60% 84%,#d4a4b31c,transparent 60%);z-index:-2}
-.art img{position:absolute;inset:0;margin:auto;width:85%;height:90%;max-height:100%;max-width:100%;object-fit:contain;filter:drop-shadow(0 13px 20px #000b)}
+.art img{position:absolute;inset:0;margin:auto;width:auto;height:62%;aspect-ratio:1;max-width:100%;filter:invert(1) drop-shadow(0 14px 26px #0009)}
 .orbit{position:absolute;height:21%;width:87%;border:1px solid #b9c5d232;border-left-color:#d5b4b239;border-bottom-color:#e8e6ed52;left:7%;top:64%;border-radius:50%;transform:rotate(-8deg);z-index:-1;box-shadow:inset 0 -.7px 2px #fff2,0 4px 3px #000}
 .orbit-two{width:80%;left:8%;top:69%;height:19%;border-bottom-color:#b0d3cf33}
 .orbit-three{width:71%;left:12%;top:74%;height:17%;opacity:.50}
@@ -159,14 +159,14 @@ dialog::backdrop{background:#000c;backdrop-filter:blur(5px)}
 @media(max-width:650px){
   .mast-inner{padding:10px 16px;min-height:62px;gap:.65rem}
   .identity{gap:.54rem}.identity strong{font-size:1rem}.product{font-size:.83rem}.brand-divider{margin:0}
-  .mini-mark{width:34px;height:34px;border-radius:10px}.mini-mark img{width:29px;height:29px}
+  .mini-mark{width:34px;height:34px}
   .connection{font-size:.78rem;gap:.3rem;max-width:33%}
   .gate{grid-template-columns:1fr;min-height:0;padding-top:clamp(24px,5vw,35px);padding-bottom:2.5rem;gap:20px}
   .intro{min-height:104px;padding-right:clamp(90px,24vw,142px)}
   .intro h1{font-size:clamp(2.35rem,8.5vw,3.7rem)}
   .intro>p{font-size:.93rem;line-height:1.45;margin-top:.55rem}
   .art{position:absolute;right:-5px;top:0;bottom:0;width:clamp(90px,24vw,142px);height:auto;min-height:80px;margin:0}
-  .art img{width:95%;height:92%;max-height:138px}
+  .art img{height:64%;max-height:104px}
   .workspace{display:block;padding-top:0}
   .rail{position:relative;top:auto;flex-direction:row;overflow:auto;margin:0 -4px 24px;padding:.45rem 2px;border-radius:0;border:0;border-bottom:1px solid var(--line);gap:.17rem;background:none;scrollbar-width:thin}
   .rail button{flex:none;padding:.5rem .65rem;min-height:39px;font-size:.87rem;gap:.35rem}
@@ -235,7 +235,8 @@ body:before{background:none}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:#0e0e10}
 .skip{background:#0e0e10;color:#fff}
 .mast{background:rgba(242,241,238,.88);border-bottom:1px solid #e6e5e0;backdrop-filter:blur(14px)}
-.mini-mark{background:#0e0e10;border-color:#0e0e10;box-shadow:none}
+.mini-mark img{filter:none}
+.art img{filter:drop-shadow(0 14px 26px #0e0e1024)}
 .product,.connection{color:#55544f}
 .brand-divider{background:#d9d8d3}
 .intro h1 span{color:#8a8984}

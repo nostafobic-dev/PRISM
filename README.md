@@ -7,7 +7,7 @@
 - back up and organise files in your own Telegram, encrypted on the phone (PRISM Cloud)
 - turn your phone into a private local hub: pair browsers, share files, broadcast your media files or share your screen live with anyone nearby, with a 15-second code
 
-> **Status: `2.0.0-beta08`.** This rebuild of V1.2.0-android fixes every finding in the [V1.2.0 master audit](docs/reference/v1.2.0-master-audit.md) (F-01 … F-15). beta08 gives the whole app a new look: warm paper and white cards (or a dark theme), black pills, a floating tab bar, and motion on every page. beta07 added:
+> **Status: `2.0.0-beta08`.** This rebuild of V1.2.0-android fixes every finding in the [V1.2.0 master audit](docs/reference/v1.2.0-master-audit.md) (F-01 … F-15). beta08 gives the whole app a new look: warm paper and white cards (or a dark theme), black pills, a floating tab bar, motion on every page, and a new logo and app icon. beta07 added:
 > - **PRISM Cloud**: your own Telegram as an encrypted cloud and file manager, with no PRISM server, plus the **Safe** (its own passphrase and fingerprint) and automatic **camera-roll backup**.
 > - **Remote access**: reach the hub away from home with Tailscale, your own tunnel, or a one-tap bore tunnel.
 > - A plain-language **[privacy policy](PRIVACY.md)**, shown once before you start.
@@ -71,9 +71,9 @@ GitHub Actions builds the APK and screenshots on every push (`.github/workflows/
 ```
 app/
   engine/             FFmpeg preparation (16 KB-aligned libwebp) — prepare_ffmpeg.py
-  motion/             Blender/Python sources of the intro film and PRISM Vector font
+  motion/             Blender/Python sources of the old intro film (no longer shipped) and the PRISM Vector font
   src/main/java/dev/nostafobic/prism/
-    design/           Liquid Glass kit: tokens, glass, backdrop + AGSL lens, controls, PrismFx, toasts
+    design/           Design kit: palette and tokens, surfaces, controls, the PRISM mark, motion, PrismFx, toasts
     ui/shell/         App frame: floating top bar and tab bar, pages
     *Screen.kt        Download, Queue, Library, Cloud, Hub (+ pages), Settings
     cloud/            PRISM Cloud: encryption, folder log, engine, Telegram (TDLib) backend, transfers service

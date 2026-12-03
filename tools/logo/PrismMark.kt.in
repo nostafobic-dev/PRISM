@@ -1,0 +1,85 @@
+package dev.nostafobic.prism.design
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.vector.PathParser
+
+/**
+ * The PRISM mark (N-38): four rounded triangles turning around a centre, traced from the owner's 2D logo.
+ * Paths sit in a 100 x 100 box. The launcher icon (res/drawable/ic_prism_launcher.xml), the monochrome icon
+ * and the web brand.png use the same outlines (tools/logo/ regenerates all of them).
+ */
+object PrismMark {
+    /** The brand tile colour from the owner's artwork. */
+    val Tile = Color(0xFF171A1E)
+
+    /** Top, left, right and bottom piece: the order the opening animation brings them in. */
+    val pieces: List<String> = listOf(
+@@PATHS@@
+    )
+
+    /** Where each piece's weight sits, so motion can push it out from the centre and back. */
+    val centroids: List<Offset> = listOf(@@CENTROIDS@@)
+
+    val paths: List<Path> by lazy { pieces.map { PathParser().parsePathString(it).toPath() } }
+
+    /** The glyph's share of the tile's side, as in the artwork and the launcher icon. */
+    const val GLYPH = 0.58f
+
+    /** Corner radius of the rounded-rectangle tile, as a share of its side. */
+    const val CORNER = 0.23f
+
+    /** Tile and glyph for the current theme: the dark tile on light pages, the inverse on dark ones. */
+    @Composable
+    fun colors(): Pair<Color, Color> {
+        val palette = Prism.palette
+        return if (palette.dark) palette.ink to Tile else Tile to Color.White
+    }
+}
+
+/** Draws the four pieces scaled to [side] px with the box's top-left corner at [origin]. */
+fun DrawScope.drawPrismGlyph(color: Color, side: Float, origin: Offset = Offset.Zero) {
+    translate(origin.x, origin.y) {
+        scale(side / 100f, side / 100f, pivot = Offset.Zero) {
+            PrismMark.paths.forEach { drawPath(it, color) }
+        }
+    }
+}
+
+/** The bare glyph in one colour, centred in the smaller side of [modifier]. */
+@Composable
+fun PrismGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val side = size.minDimension
+        drawPrismGlyph(color, side, Offset((size.width - side) / 2, (size.height - side) / 2))
+    }
+}
+
+/** The app logo: the glyph on a rounded-rectangle tile, following the light and dark themes. */
+@Composable
+fun PrismMarkTile(modifier: Modifier = Modifier) {
+    val (tile, glyph) = PrismMark.colors()
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val side = minOf(maxWidth, maxHeight)
+        Box(
+            Modifier.fillMaxSize().clip(RoundedCornerShape(side * PrismMark.CORNER)).background(tile),
+            contentAlignment = Alignment.Center
+        ) {
+            PrismGlyph(glyph, Modifier.fillMaxSize(PrismMark.GLYPH))
+        }
+    }
+}

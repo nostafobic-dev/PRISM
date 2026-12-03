@@ -1,21 +1,15 @@
 package dev.nostafobic.prism
 
-import android.content.Context
-import android.graphics.RenderEffect
-import android.os.Build
-import android.graphics.SurfaceTexture
-import android.media.MediaPlayer
-import android.util.Log
-import android.view.Surface
-import android.view.TextureView
-import android.view.ViewGroup
-import android.widget.FrameLayout
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
@@ -23,19 +17,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -46,196 +41,146 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
+import dev.nostafobic.prism.design.PrismColors
+import dev.nostafobic.prism.design.PrismMark
+import dev.nostafobic.prism.design.PrismMarkTile
+import dev.nostafobic.prism.design.PrismSpace
+import dev.nostafobic.prism.design.PrismSystemBars
+import dev.nostafobic.prism.design.PrismTheme
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val PrismLettering = FontFamily(Font(R.font.prism_inlay))
 
-/** The custom PRISM lettering is cut for these five logo characters only. */
+/** The custom PRISM lettering is cut for these five logo characters only. Flat ink, like the mark. */
 @Composable
-internal fun PrismWordmark(modifier: Modifier = Modifier, fontSize: TextUnit = 26.sp, solid: Color? = null) {
+internal fun PrismWordmark(modifier: Modifier = Modifier, fontSize: TextUnit = 26.sp, color: Color = PrismColors.White) {
     BasicText(
         text = stringResource(R.string.app_name),
         modifier = modifier,
         maxLines = 1,
         softWrap = false,
-        // Chrome lettering on dark backgrounds (the intro, the dark theme); solid ink on the light theme.
-        style = if (solid != null) TextStyle(fontFamily = PrismLettering, fontSize = fontSize, letterSpacing = 0.015.em, color = solid)
-        else TextStyle(
-            fontFamily = PrismLettering, fontSize = fontSize, letterSpacing = 0.015.em,
-            brush = Brush.verticalGradient(
-                0f to Color(0xFFF1F5FF), .30f to Color.White, .49f to Color(0xFFD8E0EB),
-                .55f to Color(0xFF93A1B2), .74f to Color(0xFFC6CDD8), 1f to Color(0xFFF4F8FF)
-            )
-        )
+        style = TextStyle(fontFamily = PrismLettering, fontSize = fontSize, letterSpacing = 0.015.em, color = color)
     )
 }
 
+/** The app logo inside PRISM: the owner's mark on its rounded tile, inverted on the dark theme (N-38). */
 @Composable
-internal fun PrismLogo(rgb: Boolean, modifier: Modifier = Modifier, glow: Boolean = false) {
-    val grayscale = remember { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        if (glow) {
-            Canvas(Modifier.fillMaxSize()) {
-                val radius = size.minDimension * .50f
-                if (radius > 0) drawCircle(
-                    Brush.radialGradient(
-                        listOf(if (rgb) Color(0x409AADC8) else Color(0x408B9197), Color.Transparent),
-                        center = center, radius = radius
-                    ), radius, center
-                )
-            }
-        }
-        val artwork = if (maxWidth <= 42.dp) R.drawable.prism_glass_small else R.drawable.prism_glass
-        Image(
-            painter = painterResource(artwork), contentDescription = null,
-            colorFilter = if (rgb) null else grayscale, contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize()
-        )
-    }
+internal fun PrismLogo(modifier: Modifier = Modifier) = PrismMarkTile(modifier)
+
+/** Opening timeline in milliseconds (N-38). The app is composed underneath at [PREPARE], shown at [FINISH]. */
+internal object IntroTimeline {
+    const val PIECE_START = 80L
+    const val PIECE_STAGGER = 80L
+    const val TILE = 860L
+    const val WORD = 1000L
+    const val PREPARE = 1200L
+    const val FINISH = 1880L
+    const val FADE = 240
 }
 
-/** Owns a silent local decoder for this one surface. The TextureView participates in
- * normal view composition, including the grayscale effect and the final handoff. */
-private class IntroFilmView(
-    context: Context,
-    private val firstFrame: () -> Unit,
-    private val completed: () -> Unit,
-    private val failed: () -> Unit
-) : FrameLayout(context), TextureView.SurfaceTextureListener {
-    private val texture = TextureView(context)
-    private var player: MediaPlayer? = null
-    private var output: Surface? = null
-    private var reportedFrame = false
-    private val grayscale = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
-
-    init {
-        texture.surfaceTextureListener = this
-        addView(texture, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-    }
-
-    /** Silver (grayscale) film when RGB is off: a render effect on Android 12+, a layer paint before that. */
-    fun setRgb(rgb: Boolean) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            setRenderEffect(if (rgb) null else RenderEffect.createColorFilterEffect(grayscale))
-        } else {
-            texture.setLayerPaint(if (rgb) null else android.graphics.Paint().apply { colorFilter = grayscale })
-        }
-    }
-
-    override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
-        try {
-            val decoder = MediaPlayer()
-            player = decoder
-            val screen = Surface(surface)
-            output = screen
-            decoder.setSurface(screen)
-            decoder.setVolume(0f, 0f)
-            resources.openRawResourceFd(R.raw.prism_intro).use { asset ->
-                decoder.setDataSource(asset.fileDescriptor, asset.startOffset, asset.length)
-            }
-            decoder.setOnErrorListener { current, _, _ ->
-                if (current === player) {
-                    releaseDecoder()
-                    failed()
-                }
-                true
-            }
-            decoder.setOnCompletionListener { current -> if (current === player) completed() }
-            decoder.setOnPreparedListener { current ->
-                if (current === player) {
-                    try {
-                        current.start()
-                    } catch (error: IllegalStateException) {
-                        releaseDecoder()
-                        failed()
-                    }
-                }
-            }
-            decoder.prepareAsync()
-        } catch (error: Exception) {
-            Log.w("PrismIntro", "Opening film unavailable", error)
-            releaseDecoder()
-            failed()
-        }
-    }
-
-    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
-        if (!reportedFrame && player != null) {
-            reportedFrame = true
-            firstFrame()
-        }
-    }
-
-    override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) = Unit
-
-    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
-        releaseDecoder()
-        failed()
-        return true
-    }
-
-    private fun releaseDecoder() {
-        val current = player
-        player = null
-        current?.setOnPreparedListener(null)
-        current?.setOnCompletionListener(null)
-        current?.setOnErrorListener(null)
-        current?.release()
-        output?.release()
-        output = null
-    }
-
-    fun dispose() {
-        texture.surfaceTextureListener = null
-        releaseDecoder()
-    }
-}
-
+/**
+ * The four pieces swirl in from outside and lock together, the tile opens behind them (the glyph turns to the
+ * tile's inverse inside it), and the wordmark rises. Drawn, not a film: it follows the theme and has nothing to
+ * decode. No tap-to-skip (F-15); reduced motion and TalkBack skip it before it starts (MainActivity).
+ */
 @Composable
-internal fun PrismIntro(rgb: Boolean, onPrepare: () -> Unit, onFinish: () -> Unit) {
+internal fun PrismIntro(dark: Boolean?, onPrepare: () -> Unit, onFinish: () -> Unit) {
     val prepare by rememberUpdatedState(onPrepare)
     val finish by rememberUpdatedState(onFinish)
     val handoff = remember { IntroHandoff({ prepare() }, { finish() }) }
-    var firstFrame by remember { mutableStateOf(false) }
-    var completed by remember { mutableStateOf(false) }
+    val pieces = remember { List(PrismMark.paths.size) { Animatable(0f) } }
+    val tile = remember { Animatable(0f) }
+    val word = remember { Animatable(0f) }
     val opacity = remember { Animatable(1f) }
 
     DisposableEffect(handoff) { onDispose { handoff.dispose() } }
-    LaunchedEffect(firstFrame) {
-        if (firstFrame) {
-            delay(1450)
-            handoff.prepare()
-            delay(2100)
-        } else {
-            // An unavailable or stalled decoder should never hold the launcher open.
-            delay(1500)
-        }
-        handoff.finish()
-    }
-    LaunchedEffect(completed) {
-        if (completed) {
-            handoff.prepare()
-            opacity.animateTo(0f, tween(125))
-            handoff.finish()
+    LaunchedEffect(handoff) {
+        coroutineScope {
+            pieces.forEachIndexed { i, piece ->
+                launch {
+                    delay(IntroTimeline.PIECE_START + i * IntroTimeline.PIECE_STAGGER)
+                    piece.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 170f))
+                }
+            }
+            launch {
+                delay(IntroTimeline.TILE)
+                tile.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow))
+            }
+            launch {
+                delay(IntroTimeline.WORD)
+                word.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+            }
+            launch {
+                delay(IntroTimeline.PREPARE)
+                handoff.prepare()
+                delay(IntroTimeline.FINISH - IntroTimeline.PREPARE)
+                opacity.animateTo(0f, tween(IntroTimeline.FADE))
+                handoff.finish()
+            }
         }
     }
 
-    BoxWithConstraints(
-        // No tap-to-skip: the film always plays. Reduced motion and TalkBack bypass it before it starts.
-        Modifier.fillMaxSize().graphicsLayer { alpha = opacity.value }.background(Color.Black)
-            .semantics { contentDescription = "PRISM opening animation" },
-        contentAlignment = Alignment.Center
-    ) {
-        val width = minOf(maxWidth, maxHeight * 1.5f, 520.dp)
-        AndroidView(
-            modifier = Modifier.size(width, width / 1.5f),
-            factory = { context ->
-                IntroFilmView(context, { firstFrame = true }, { completed = true }, handoff::finish)
-            },
-            update = { it.setRgb(rgb) },
-            onRelease = { it.dispose() }
-        )
+    PrismTheme(dark = dark) {
+        PrismSystemBars()
+        val (tileColor, glyphColor) = PrismMark.colors()
+        BoxWithConstraints(
+            Modifier.fillMaxSize().graphicsLayer { alpha = opacity.value }.background(PrismColors.Background)
+                .semantics { contentDescription = "PRISM opening animation" },
+            contentAlignment = Alignment.Center
+        ) {
+            val side = minOf(maxWidth * 0.38f, maxHeight * 0.22f, 156.dp)
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PrismSpace.xxl)) {
+                Canvas(Modifier.size(side).graphicsLayer {
+                    // A small settle once the tile is in, so the end feels caught rather than stopped.
+                    val grow = 0.94f + 0.06f * tile.value.coerceAtMost(1f)
+                    scaleX = grow; scaleY = grow
+                }) {
+                    drawIntroMark(pieces.map { it.value }, tile.value, tileColor, glyphColor)
+                }
+                PrismWordmark(
+                    Modifier.graphicsLayer {
+                        alpha = word.value
+                        translationY = (1f - word.value) * 18.dp.toPx()
+                    },
+                    fontSize = 30.sp, color = PrismColors.White
+                )
+            }
+        }
+    }
+}
+
+/**
+ * One frame of the opening: [pieces] run 0 (outside, turned back, clear) to 1 (in place); [tile] 0 to 1 opens the
+ * rounded tile from the centre. Outside the tile the glyph is drawn in the tile colour; inside, in the glyph colour.
+ */
+private fun DrawScope.drawIntroMark(pieces: List<Float>, tile: Float, tileColor: Color, glyphColor: Color) {
+    val box = size.minDimension
+    val glyph = box * PrismMark.GLYPH
+    val origin = Offset((size.width - glyph) / 2, (size.height - glyph) / 2)
+    val unit = glyph / 100f
+    val centre = Offset(50f, 50f)
+    fun glyphLayer(color: Color) {
+        PrismMark.paths.forEachIndexed { i, path ->
+            val p = pieces[i]
+            val away = (PrismMark.centroids[i] - centre) * ((1f - p) * 1.5f)
+            withTransform({
+                translate(origin.x + away.x * unit, origin.y + away.y * unit)
+                rotate(-80f * (1f - p), pivot = Offset(glyph / 2, glyph / 2))
+                scale(unit, unit, pivot = Offset.Zero)
+            }) { drawPath(path, color, alpha = (p * 1.8f).coerceIn(0f, 1f)) }
+        }
+    }
+    glyphLayer(tileColor)
+    if (tile <= 0f) return
+    val open = box * tile.coerceAtLeast(0f)
+    val corner = open * PrismMark.CORNER
+    val lens = Path().apply {
+        addRoundRect(RoundRect((size.width - open) / 2, (size.height - open) / 2, (size.width + open) / 2, (size.height + open) / 2, CornerRadius(corner)))
+    }
+    clipPath(lens) {
+        drawRect(tileColor, Offset.Zero, Size(size.width, size.height))
+        glyphLayer(glyphColor)
     }
 }

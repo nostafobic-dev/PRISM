@@ -71,11 +71,9 @@ svg{width:22px;height:22px;flex:none;display:block}
 /* ---------- top bar ---------- */
 .topbar{position:sticky;top:max(10px,env(safe-area-inset-top));z-index:30;display:flex;align-items:center;gap:12px;margin:10px auto 0;max-width:1320px;width:calc(100% - 20px);padding:7px 8px 7px 8px;border-radius:999px;transition:transform .5s var(--ease),opacity .4s}
 .brand{display:flex;align-items:center;gap:10px;flex:none;color:inherit;text-decoration:none;padding-right:4px}
-.emblem{position:relative;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:radial-gradient(circle at 50% 35%,rgba(255,255,255,.12),rgba(0,0,0,.4));box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
-.emblem:after{content:"";position:absolute;inset:-1px;border-radius:50%;padding:1px;background:conic-gradient(from 210deg,rgba(255,128,171,.0),rgba(194,148,251,.7),rgba(130,224,255,.8),rgba(167,233,172,.0) 60%,rgba(255,128,171,0));
-  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.8}
-.emblem img{width:28px;height:28px;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6))}
-.wordmark{font-family:"PRISM Inlay",Geist,sans-serif;font-size:1.02rem;letter-spacing:.14em;background:linear-gradient(180deg,#fff,#c9ccd6);-webkit-background-clip:text;background-clip:text;color:transparent}
+.emblem{display:grid;place-items:center;width:34px;height:34px;flex:none}
+.emblem img{display:block;width:34px;height:34px;filter:invert(1)}
+.wordmark{font-family:"PRISM Inlay",Geist,sans-serif;font-size:1.02rem;letter-spacing:.14em;color:#f4f4f7}
 .heading{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}
 .title{font-size:.98rem;font-weight:640;letter-spacing:-.012em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .subtitle{font-size:.74rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -94,8 +92,8 @@ main{max-width:1320px;margin:0 auto;padding:16px 14px 48px}
 .eyebrow{font-size:.72rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;background:var(--spectrum);-webkit-background-clip:text;background-clip:text;color:transparent}
 .emblem-hero{position:relative;width:84px;height:84px;display:grid;place-items:center;margin-bottom:6px}
 .center-screen>.emblem-hero{margin:0 auto}
-.emblem-hero:before{content:"";position:absolute;inset:-14px;border-radius:50%;background:conic-gradient(from 0deg,rgba(255,128,171,.35),rgba(194,148,251,.35),rgba(130,224,255,.35),rgba(167,233,172,.3),rgba(255,128,171,.35));filter:blur(18px);opacity:.7;animation:spin 9s linear infinite}
-.emblem-hero img{position:relative;width:84px;height:84px;filter:drop-shadow(0 10px 22px rgba(0,0,0,.6))}
+.emblem-hero:before{content:"";position:absolute;inset:-18px;border-radius:50%;background:radial-gradient(circle,rgba(244,244,247,.14),transparent 68%)}
+.emblem-hero img{position:relative;width:84px;height:84px;filter:invert(1) drop-shadow(0 10px 22px rgba(0,0,0,.6))}
 .emblem-hero.dim{filter:grayscale(1);opacity:.55}.emblem-hero.dim:before{display:none}
 .emblem-hero.pulse img{animation:breathe 2.4s var(--ease) infinite}
 .field-label{font-size:.78rem;font-weight:620;color:var(--muted);margin-top:8px}
@@ -371,7 +369,9 @@ html,body{background:#f2f1ee;color:#0e0e10}
 .icon-button{color:#0e0e10}
 .icon-button:hover{background:#ecebe7}
 .icon-button[aria-pressed="true"]{color:#fff;background:#0e0e10}
-.emblem{background:#0e0e10;box-shadow:none}
+.emblem img{filter:none}
+.emblem-hero img{filter:drop-shadow(0 10px 22px rgba(14,14,16,.16))}
+.emblem-hero:before{display:none}
 .viewer-chip{background:#fff;box-shadow:inset 0 0 0 1px #e6e5e0;color:#0e0e10}
 .input,.search{background:#fff;box-shadow:inset 0 0 0 1px #e6e5e0;color:#0e0e10}
 .input:focus,.search:focus-within{box-shadow:inset 0 0 0 2px #0e0e10}

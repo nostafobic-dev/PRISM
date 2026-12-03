@@ -147,7 +147,7 @@ fun SettingsScreen(store: GrabStore, prefs: Preferences) {
         SmoothnessPanel()
         GlassPanel {
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                PrismLogo(prefs.rgb, Modifier.size(44.dp))
+                PrismLogo(Modifier.size(44.dp))
                 Column(Modifier.weight(1f)) {
                     PrismWordmark()
                     Note("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")

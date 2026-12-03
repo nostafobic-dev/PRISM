@@ -10,6 +10,7 @@ The Liquid Glass sections below describe the look before beta08 and are kept for
 - **Surfaces**: solid cards (28 dp), pills for buttons, fields, chips and segmented controls; icons in 44–48 dp round wells; grouped rows with inset dividers; hairlines only in dark.
 - **Type**: Geist; large bold titles; grey section labels; 16 sp body.
 - **Hero cards**: a black card (both themes) for the main figure and quick actions; one violet gradient card for the Safe.
+- **Logo** (N-38): the owner's mark, four rounded triangles turning around a centre (`design/PrismMark.kt`: `PrismMarkTile`, `PrismGlyph`). Tile `#171A1E` with a white mark on light pages; an ink tile with a `#171A1E` mark on dark pages. Tile corners are 23 % of its side, the mark is 58 % of it. The **PRISM** wordmark is flat ink. Launcher icon: the same tile and mark, shaped by the launcher.
 - **Chrome**: no top bar surface (logo + wordmark, round settings button; the page colour fades in behind); floating white tab bar whose active tab grows into a black pill with its label.
 - **Motion**: `entrance()` stagger on page open, `CountUp`, `floating()` empty-state icon, tab pill spring, liquid press, gliding progress. Reduced motion turns them off.
 - **Player**: follows the theme like every screen (cover-colour wash on paper or a deeper glow on dark; the play disc is the theme's accent pill). The video surface and its overlay controls are always white on black. Media controls in `design/Media.kt` take a colour (ink on the page, white over video).

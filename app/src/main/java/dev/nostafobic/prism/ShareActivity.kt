@@ -76,7 +76,7 @@ class ShareActivity : ComponentActivity() {
                     verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s + 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PrismLogo(prefs.rgb, Modifier.size(34.dp))
+                        PrismLogo(Modifier.size(34.dp))
                         PrismText("Quick download", Modifier.weight(1f), style = Prism.type.title)
                         GlassIconButton(R.drawable.ic_close, "Dismiss", ::finish, tint = PrismColors.Muted)
                     }

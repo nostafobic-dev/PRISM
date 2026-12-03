@@ -7,6 +7,12 @@ Newest first.
 A new look for the whole app, built from the owner's reference designs, with motion that answers every touch. Not checked on a phone yet.
 
 **Changed**
+- **New logo** (217), from the owner's 2D design: four rounded triangles turning around a centre.
+  - **App icon**: the white mark on a dark rounded tile. Your launcher decides the outer shape (rounded square, squircle or circle). With themed icons on (Android 13+), it takes your wallpaper colours like other apps.
+  - **Inside PRISM** (top bar, Settings → About, Quick download): a dark tile in the light theme, a light tile with a dark mark in the dark theme. The **PRISM** lettering is now flat ink in both themes instead of chrome.
+  - **New opening**: the video of the glass prism is gone (the APK is about 0.8 MB smaller). The four pieces now swirl in and lock together, the tile opens behind them and **PRISM** rises underneath. It's drawn by the app, so it follows the theme, and it's shorter (about 2 s). It still can't be skipped by tapping; Reduced motion and TalkBack skip it.
+  - The launch screen before it is paper (or dark in dark mode) instead of black, so there's no black flash.
+  - The **hub's browser page** and the **broadcast player** use the new mark too (light tile on dark pages, dark tile on light pages), and so do their browser-tab icons.
 - **New visual language** (replaces the dark Liquid Glass look):
   - Warm paper background, solid white rounded cards and grouped lists.
   - Black pill buttons and chips, with white pills as the second choice; icons sit in soft round wells.
@@ -23,7 +29,8 @@ A new look for the whole app, built from the owner's reference designs, with mot
 - Settings: **Glass intensity** and **Live blur** are gone (there's no glass any more); the top bar's **RGB** pill moved to **Settings → Spectrum light**.
 
 **Test this**
-- [ ] Install `…-optimized.apk` over beta07; **Settings** reads `2.0.0-beta08-optimized (216)`.
+- [ ] Install `…-optimized.apk` over beta07; **Settings** reads `2.0.0-beta08-optimized (217)`.
+- [ ] **Logo**: the home screen shows the new icon (white mark on a dark tile, shaped by your launcher); with themed icons on, it follows the wallpaper colours. Open PRISM from the launcher in **Light** and in **Dark**: the pieces swirl in, the tile opens, **PRISM** rises, then the app appears with no black flash. The top bar and **Settings → About** show the dark tile in light mode and the light tile in dark mode.
 - [ ] Look at every tab in light and dark (**Settings → Appearance → Theme**), and with **System** while switching the phone's dark mode. Text should always be readable and the status bar icons visible.
 - [ ] Switch tabs: the black pill springs to the new tab with its name, and the page's cards rise in quickly. Scroll a long Library: rows don't animate while scrolling.
 - [ ] **Cloud** (signed in): the black card counts up to your file count; **Upload**, **Folder** and **Sync** work; the violet **Safe** card opens the Safe; back returns.

@@ -12,6 +12,7 @@
 | 4 | Motion: page entrance stagger, count-up, floating empty states | ✅ |
 | 5 | Cloud home: black hero card + violet Safe card | ✅ |
 | 6 | Web hub page and broadcast player in the new look (light when the viewer's device is light, dark otherwise; video stays on black) | ✅ checked in headless Chromium, both schemes |
+| 7 | Owner's new 2D logo: launcher icon (adaptive + themed), in-app tile for light/dark, drawn opening instead of the film, web mark and favicon | ✅ code + screenshots (`brand-*`) · *Test this* on a launcher (N-38) |
 
 ## 2.0.0-beta07: PRISM Cloud, Safe, camera backup, remote access (owner's request)
 
@@ -87,7 +88,7 @@ Legend: ✅ done · 🔨 in progress · ⏳ planned · *Test this* = needs a rea
 3. **Quality governor:** High / Medium / Static from device RAM and frame time.
 4. **Component kit:** GlassButton (content-sized), GlassToggle, GlassField, GlassChoice (segmented/chips), GlassProgress, GlassSheet, GlassMenu, GlassToast, collapsing large title, plus a debug gallery screen.
 5. **PrismFx:** toggle-on refraction bloom, feature-start light sweep, success prism sweep + check morph, failure shake + shimmer, progress shimmer. Each ≤ 450 ms, with haptics; reduced motion falls back to cross-fades.
-6. **Intro film:** reuse `prism_intro.mp4` with **no tap-to-skip** (F-15). Accessibility and utility launches still bypass it (D-5).
+6. **Intro film:** reuse `prism_intro.mp4` with **no tap-to-skip** (F-15). *(Replaced in beta08 (217) by a drawn opening of the new logo, still with no tap-to-skip: N-38.)* Accessibility and utility launches still bypass it (D-5).
 7. **Navigation:** Navigation Compose with container transitions (D-6).
 
 *Done when:* gallery screenshots cover every component at three intensities, and no screen recomposes on a timer while idle.

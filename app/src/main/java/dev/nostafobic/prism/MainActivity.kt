@@ -13,7 +13,6 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -26,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -58,7 +56,7 @@ class MainActivity : ComponentActivity() {
         val fromLauncher = intent?.action == Intent.ACTION_MAIN && !incoming.utility
         val hasMotion = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
         val touchExploration = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
-        // The film always plays from the launcher; only accessibility and utility launches bypass it (D-5).
+        // The opening always plays from the launcher; only accessibility and utility launches bypass it (D-5).
         val playIntro = savedInstanceState == null && fromLauncher && hasMotion && !touchExploration
         setContent {
             val store = remember { GrabStore.get(this) }
@@ -68,9 +66,9 @@ class MainActivity : ComponentActivity() {
             val request = incoming
             LaunchedEffect(request.event) { if (request.utility || request.link != null) introActive = false }
             var agreed by remember { mutableStateOf(PrivacyPolicy.accepted(this)) }
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
+            Box(Modifier.fillMaxSize()) {
                 if (!introActive || prepared) PrismApp(store, request, ::requestNotifications)
-                if (introActive) PrismIntro(preferences.rgb, onPrepare = { prepared = true }, onFinish = { introActive = false })
+                if (introActive) PrismIntro(preferences.dark, onPrepare = { prepared = true }, onFinish = { introActive = false })
             }
             // The privacy policy, once (and again when it changes), before PRISM is used.
             if (!agreed && !introActive) PrismTheme(spectrum = preferences.rgb, dark = preferences.dark) {
@@ -182,8 +180,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
             onSelect = { route = it },
             toast = toast,
             brand = {
-                PrismLogo(prefs.rgb, Modifier.size(30.dp))
-                PrismWordmark(fontSize = 21.sp, solid = if (dev.nostafobic.prism.design.Prism.palette.dark) null else PrismColors.White)
+                PrismLogo(Modifier.size(30.dp))
+                PrismWordmark(fontSize = 21.sp)
             },
             actions = {
                 GlassIconButton(R.drawable.ic_settings, "Settings", { route = Destination.Settings.route },
