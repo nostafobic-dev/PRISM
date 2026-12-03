@@ -38,13 +38,17 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.animation.animateContentSize
 
 /** One entry in a [GlassTabBar]. */
 data class GlassTab(val key: String, val label: String, @param:DrawableRes val icon: Int, val badge: Int = 0)
 
 /**
- * Floating pill tab bar. The selection lens slides between tabs with a spring; its position is
- * read in the layout phase so moving it does not recompose the bar.
+ * Floating tab bar (beta08, N-37): a white pill on the page; the active tab grows into a solid pill with its icon and
+ * label on a spring, the others are quiet icons. Selection ticks the phone.
  */
 @Composable
 fun GlassTabBar(
@@ -54,72 +58,50 @@ fun GlassTabBar(
     modifier: Modifier = Modifier,
 ) {
     val pill = RoundedCornerShape(50)
-    BoxWithConstraints(
+    val view = LocalView.current
+    Row(
         modifier
-            .height(66.dp)
-            .backdropBlur(pill, 33f)
+            .height(68.dp)
+            .shadow(18.dp, pill, clip = false, ambientColor = Color(0x22000000), spotColor = Color(0x33000000))
             .glass(pill, Prism.glass)
-            .padding(5.dp),
+            .padding(horizontal = 6.dp, vertical = 6.dp)
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        val slot = maxWidth / tabs.size
-        val index = tabs.indexOfFirst { it.key == selected }.coerceAtLeast(0)
-        val lensX by animateDpAsState(
-            targetValue = slot * index,
-            animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-            label = "Tab lens",
-        )
-        val target = slot * index
-        Box(
-            Modifier
-                .offset { IntOffset(lensX.roundToPx(), 0) }
-                .width(slot)
-                .fillMaxHeight()
-                // The lens stretches as it slides between tabs and settles round again (iOS 27 tab bar).
-                .graphicsLayer {
-                    val travel = kotlin.math.abs((target - lensX) / slot).coerceAtMost(1.5f)
-                    scaleX = 1f + 0.22f * travel; scaleY = 1f - 0.07f * travel
+        tabs.forEach { tab ->
+            val source = remember { MutableInteractionSource() }
+            val active = tab.key == selected
+            val fill by animateColorAsState(if (active) PrismColors.Accent else Color.Transparent, spring(stiffness = Spring.StiffnessMediumLow), label = "Tab fill")
+            val tint by animateColorAsState(if (active) PrismColors.OnAccent else PrismColors.Muted, label = "Tab tint")
+            Row(
+                Modifier
+                    .fillMaxHeight()
+                    .semantics { contentDescription = if (tab.badge > 0) "${tab.label}, ${tab.badge} active" else tab.label }
+                    .liquidPress(source, 0.9f)
+                    .clip(pill)
+                    .background(fill, pill)
+                    .selectable(
+                        selected = active,
+                        onClick = { if (!active) PrismHaptics.select(view); onSelect(tab.key) },
+                        role = Role.Tab,
+                        interactionSource = source,
+                        indication = null,
+                    )
+                    .animateContentSize(spring(dampingRatio = 0.78f, stiffness = 420f))
+                    .padding(horizontal = if (active) 18.dp else 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box {
+                    PrismIcon(tab.icon, contentDescription = null, size = 22.dp, tint = tint)
+                    if (tab.badge > 0) Box(
+                        Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp).heightIn(min = 16.dp).widthIn(min = 16.dp)
+                            .background(PrismColors.Cyan, RoundedCornerShape(50)).padding(horizontal = 4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) { PrismText(tab.badge.toString(), style = Prism.type.caption, color = Color.White, maxLines = 1) }
                 }
-                .background(
-                    Brush.verticalGradient(listOf(Color(0x40FFFFFF), Color(0x14FFFFFF))),
-                    pill,
-                )
-                .border(1.dp, Brush.verticalGradient(listOf(Color(0x80FFFFFF), Color(0x1AFFFFFF))), pill),
-        )
-        val view = LocalView.current
-        Row(Modifier.fillMaxSize().selectableGroup()) {
-            tabs.forEach { tab ->
-                val source = remember { MutableInteractionSource() }
-                val isSelected = tab.key == selected
-                val tint by animateColorAsState(
-                    if (isSelected) PrismColors.White else PrismColors.Muted,
-                    label = "Tab tint",
-                )
-                Column(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .semantics { contentDescription = if (tab.badge > 0) "${tab.label}, ${tab.badge} active" else tab.label }
-                        .liquidPress(source, 0.88f)
-                        .selectable(
-                            selected = isSelected,
-                            onClick = { if (!isSelected) PrismHaptics.select(view); onSelect(tab.key) },
-                            role = Role.Tab,
-                            interactionSource = source,
-                            indication = null,
-                        ),
-                    verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box {
-                        PrismIcon(tab.icon, contentDescription = null, size = 21.dp, tint = tint)
-                        if (tab.badge > 0) Box(
-                            Modifier.align(Alignment.TopEnd).offset(x = 9.dp, y = (-5).dp).heightIn(min = 16.dp).widthIn(min = 16.dp)
-                                .background(PrismColors.Silver, RoundedCornerShape(50)).padding(horizontal = 4.dp),
-                            contentAlignment = Alignment.Center,
-                        ) { PrismText(tab.badge.toString(), style = Prism.type.caption, color = Color(0xFF131317), maxLines = 1) }
-                    }
-                    PrismText(tab.label, style = Prism.type.caption, color = tint, maxLines = 1)
-                }
+                if (active) PrismText(tab.label, style = Prism.type.label.copy(fontSize = 15.sp), color = tint, maxLines = 1)
             }
         }
     }

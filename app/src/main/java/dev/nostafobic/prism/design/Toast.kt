@@ -24,6 +24,12 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import kotlinx.coroutines.delay
 
 data class ToastMessage(val text: String, val action: String? = null, val onAction: (() -> Unit)? = null,
@@ -52,19 +58,24 @@ fun GlassToastHost(state: ToastState, modifier: Modifier = Modifier) {
     }
     AnimatedVisibility(message != null, modifier, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
         val shown = message ?: return@AnimatedVisibility
-        val shape = RoundedCornerShape(22.dp)
+        val shape = RoundedCornerShape(50)
+        val p = Prism.palette
         Row(
             Modifier.widthIn(max = 520.dp).heightIn(min = 52.dp)
-                .backdropBlur(shape, 22f)
-                .glass(shape, GlassStyle.Tinted)
+                .shadow(16.dp, shape, clip = false)
+                .background(p.hero, shape)
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .padding(start = PrismSpace.l, end = PrismSpace.xs),
             horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PrismText(shown.text, Modifier.weight(1f, fill = false).padding(vertical = PrismSpace.m), style = Prism.type.callout,
-                color = if (shown.error) PrismColors.Fault else PrismColors.White)
-            if (shown.action != null) GlassButton(shown.action, { shown.onAction?.invoke(); state.dismiss() }, kind = ButtonKind.Quiet)
+                color = if (shown.error) Color(0xFFFF9A9A) else p.onHero)
+            if (shown.action != null) Box(Modifier.heightIn(min = 44.dp).clip(shape).prismClickable(label = shown.action) { shown.onAction?.invoke(); state.dismiss() }
+                .padding(horizontal = PrismSpace.l), contentAlignment = Alignment.Center) {
+                PrismText(shown.action, style = Prism.type.label, color = p.onHero)
+            }
+            if (shown.action == null) Box(Modifier.size(PrismSpace.s))
         }
     }
 }

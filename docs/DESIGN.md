@@ -2,6 +2,18 @@
 
 Black, silver and light. PRISM looks like a glass prism on a dark desk: surfaces are translucent and lit at the edges, and color appears only as **refracted light**, never as flat fills.
 
+## beta08 visual language (current, N-37)
+
+The Liquid Glass sections below describe the look before beta08 and are kept for history.
+
+- **Palette by role** (`design/Tokens.kt`): light = paper `#F2F1EE`, cards `#FFFFFF`, wells `#ECEBE7`, lines `#E6E5E0`, ink `#0E0E10`, secondary `#55544F`, muted `#7A7974`, faint `#A6A5A0`; accent pill = ink with white text. Dark = `#0B0B0D`, cards `#17171A`, wells `#242428`, ink `#F4F4F7`, accent = white with dark text. Accents: blue, violet, green, orange, rose, used only for dots, small icons and hero cards.
+- **Surfaces**: solid cards (28 dp), pills for buttons, fields, chips and segmented controls; icons in 44–48 dp round wells; grouped rows with inset dividers; hairlines only in dark.
+- **Type**: Geist; large bold titles; grey section labels; 16 sp body.
+- **Hero cards**: a black card (both themes) for the main figure and quick actions; one violet gradient card for the Safe.
+- **Chrome**: no top bar surface (logo + wordmark, round settings button; the page colour fades in behind); floating white tab bar whose active tab grows into a black pill with its label.
+- **Motion**: `entrance()` stagger on page open, `CountUp`, `floating()` empty-state icon, tab pill spring, liquid press, gliding progress. Reduced motion turns them off.
+- **Player**: always dark (cinema), with the media controls in `design/Media.kt`.
+
 ## Core theme (kept from V1.2.0)
 
 | Token | Value | Use |

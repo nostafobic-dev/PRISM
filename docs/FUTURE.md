@@ -8,8 +8,8 @@ The owner's implementation brief (December 2026) set the current priorities: **r
 |---|---|---|
 | 0 | Owner tests on real phones and reports bugs | 🔨 beta07 (PRISM Cloud with the Safe and camera backup, remote access, privacy policy; on top of beta06's screen sharing and players) is ready for the owner's phones; the checklist is in [TEST_REPORT.md](TEST_REPORT.md). Nothing has been device-tested yet |
 | 1 | Fix everything found in testing | 🔨 beta05 fixed the brief's items (see [ROADMAP.md](ROADMAP.md)); whatever the phone tests find comes next |
-| 2 | UI/UX: **restrained** Liquid Glass (changed by the brief) | ⏳ **next**: the owner asked for a full UI/UX pass as the last step after the beta07 features ("it still looks cheap"); start by collecting screenshots of what looks cheap and reference apps |
-| 3 | Motion graphics, refined to a polished, professional level | 🔨 started at the owner's request in beta06: liquid press, haptics, spring menus and sheets, rebuilt players. The rest waits for device checks |
+| 2 | UI/UX | ✅ beta08: new visual language from the owner's references (light/dark, solid cards, black pills, floating tab bar), N-37. Next: the web hub/broadcast pages in the same look, and the owner's feedback |
+| 3 | Motion graphics, refined to a polished, professional level | 🔨 beta06 (press, haptics, springs) + beta08 (page entrance stagger, count-up, tab pill, floating empty states). Tune on the owner's phone |
 | 4 | Optimization and low-end devices | ⏳ (frame-time measurement already added: Settings → Smoothness) |
 | 5 | Open-source release on GitHub | ⏳ |
 | 6 | Desktop: Windows, Linux, macOS | 💤 **deferred**, when the owner has time |

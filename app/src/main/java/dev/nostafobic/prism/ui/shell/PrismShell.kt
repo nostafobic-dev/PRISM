@@ -28,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
@@ -88,7 +89,9 @@ fun PrismScaffold(
                         // ModulateAlpha fades each draw directly; the default would render the whole screen into an
                         // extra offscreen buffer on every frame of the fade.
                         Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.value; compositingStrategy = CompositingStrategy.ModulateAlpha }) {
-                            sections.SaveableStateProvider(selected) { content(selected) }
+                            CompositionLocalProvider(dev.nostafobic.prism.design.LocalEntrance provides remember { dev.nostafobic.prism.design.Entrance() }) {
+                                sections.SaveableStateProvider(selected) { content(selected) }
+                            }
                         }
                     }
                 }
@@ -103,12 +106,16 @@ private fun BoxScope.Chrome(
     tabs: List<GlassTab>, selected: String, onSelect: (String) -> Unit, toast: ToastState,
     brand: @Composable () -> Unit, actions: @Composable () -> Unit,
 ) {
-    val pill = RoundedCornerShape(50)
+    val background = dev.nostafobic.prism.design.PrismColors.Background
+    // Content scrolls under the top bar and tab bar; the page colour fades in behind them so text never clashes.
+    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().height(TopBarHeight + PrismSpace.l)
+        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(background, background, background.copy(alpha = 0f)))))
+    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()).background(background))
+    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)
+        .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(background.copy(alpha = 0f), background.copy(alpha = 0.92f), background))))
     Row(
-        Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = PrismSpace.m, vertical = PrismSpace.s)
-            .widthIn(max = 640.dp).fillMaxWidth().height(TopBarHeight)
-            .backdropBlur(pill, 28f).glass(pill, Prism.glass)
-            .padding(start = PrismSpace.m, end = PrismSpace.xs + 2.dp),
+        Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = PrismSpace.l, vertical = PrismSpace.s)
+            .widthIn(max = 640.dp).fillMaxWidth().height(TopBarHeight),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.s + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -126,6 +133,6 @@ private fun BoxScope.Chrome(
         selected = selected,
         onSelect = onSelect,
         modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-            .padding(horizontal = PrismSpace.l, vertical = PrismSpace.s).widthIn(max = 560.dp).fillMaxWidth(),
+            .padding(horizontal = PrismSpace.l, vertical = PrismSpace.m).widthIn(max = 560.dp).fillMaxWidth(),
     )
 }

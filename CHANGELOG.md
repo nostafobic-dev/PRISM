@@ -2,6 +2,33 @@
 
 Newest first.
 
+## 2.0.0-beta08 · 2026-12-03
+
+A new look for the whole app, built from the owner's reference designs, with motion that answers every touch. Not checked on a phone yet.
+
+**Changed**
+- **New visual language** (replaces the dark Liquid Glass look):
+  - Warm paper background, solid white rounded cards and grouped lists.
+  - Black pill buttons and chips, with white pills as the second choice; icons sit in soft round wells.
+  - Large bold titles and quiet grey labels. Colour only for small accents and two hero cards.
+- **Light and dark themes**: **Settings → Appearance → Theme**: System (default), Light or Dark. The status bar icons follow, and the player is always dark.
+- **Tab bar**: a floating white pill; the tab you're on grows into a black pill with its name.
+- **Cloud home**:
+  - a black **Telegram Cloud** card with your file count (it counts up), folders and size, and quick **Upload**, **Folder** and **Sync**
+  - a violet **Safe** card that opens the Safe; inside the Safe, the back arrow returns to the cloud
+- **Hub** tiles show their icons in round wells; empty screens show a large, gently floating icon with a short explanation.
+- **Toasts** are a dark pill at the bottom.
+- **Motion**: when a page opens, its cards rise in one after another; numbers count up; the tab pill springs between tabs; buttons, tiles and rows sink and spring back under a finger; progress bars glide. With Reduced motion, things simply appear.
+- Settings: **Glass intensity** and **Live blur** are gone (there's no glass any more); the top bar's **RGB** pill moved to **Settings → Spectrum light**.
+
+**Test this**
+- [ ] Install `…-optimized.apk` over beta07; **Settings** reads `2.0.0-beta08-optimized (214)`.
+- [ ] Look at every tab in light and dark (**Settings → Appearance → Theme**), and with **System** while switching the phone's dark mode. Text should always be readable and the status bar icons visible.
+- [ ] Switch tabs: the black pill springs to the new tab with its name, and the page's cards rise in quickly. Scroll a long Library: rows don't animate while scrolling.
+- [ ] **Cloud** (signed in): the black card counts up to your file count; **Upload**, **Folder** and **Sync** work; the violet **Safe** card opens the Safe; back returns.
+- [ ] Open the player from Library: it's dark even on the light theme, with no white flash.
+- [ ] Turn on Reduced motion (Android → Accessibility → Remove animations): pages appear without motion.
+
 ## 2.0.0-beta07 · 2026-12-03
 
 PRISM Cloud with the Safe and camera-roll backup, remote access, and a privacy policy. The Vault makes way. Not checked on a phone yet: see [docs/TEST_REPORT.md](docs/TEST_REPORT.md).

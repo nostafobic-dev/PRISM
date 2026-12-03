@@ -5,7 +5,7 @@ Written 2026-12-03 at the end of a long session (beta05 → beta07, then the sta
 ## Where things are
 
 - **Repo:** `nostafobic-dev/PRISM` (public). Work happens on branch **`ccr-2e701641-hxseha`**. `main` was never touched; the owner merges when they want.
-- **Last finished release:** `2.0.0-beta07`, versionCode 213, all pushed, APK sent. 151 JVM/Robolectric tests (1 skipped on purpose), lint clean.
+- **Last finished release:** `2.0.0-beta08`, versionCode 214 (new look), all pushed, APK sent. 153 JVM/Robolectric tests (1 skipped on purpose), lint clean.
 - **Owner's workflow:** after every change, push the source and send the optimized arm64 APK (`app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`, renamed `PRISM-<version>-<code>-arm64-v8a-optimized.apk`). Bump `versionCode` each time so it installs over the last one.
 - `reference/` (old V1.2.0 source) is **not** in the public repo (`.gitignore`); it is only in the owner's zips.
 
@@ -38,7 +38,11 @@ Code map for the new parts:
 
 Everything in the beta06 and beta07 **Test this** lists in `CHANGELOG.md`. In particular: real Telegram sign-in/uploads, fingerprint unlock, camera backup triggers, Tailscale, the bore client against the real bore.pub (only tested against a stand-in written from the protocol), screen sharing encoders, WebCodecs in Safari/Firefox.
 
-## In progress: beta08 UI/UX redesign (owner's last item for this phase)
+## Done in this session after beta07: beta08 UI/UX redesign (N-37)
+
+Shipped as `2.0.0-beta08` (214): palette by role with light/dark themes, the kit restyled, floating tab bar, Cloud hero + Safe cards, motion helpers (`entrance`, `CountUp`, `floating`). **Still to do for the redesign:** the web hub (`assets/hub/index.html`, `hub.css`, `ui.js`) and the broadcast player (`watch.*`) in the same look; review on the owner's phone and tune motion. The original spec is kept below.
+
+### Spec
 
 The owner said the app "still looks cheap" and sent reference screenshots of a file/cloud app (kept in the session only). The look to build:
 

@@ -117,7 +117,12 @@ data class Preferences(
     val nativeTransfer: Boolean = false,
     /** Real blur behind the floating bars (Android 12+). Off means plain glass everywhere, which is cheaper to draw. */
     val liveBlur: Boolean = true,
-)
+    /** "system", "light" or "dark" (beta08). */
+    val theme: String = "system",
+) {
+    /** The theme to force, or null to follow the phone. */
+    val dark: Boolean? get() = when (theme) { "light" -> false; "dark" -> true; else -> null }
+}
 
 class GrabStore private constructor(context: Context) {
     private val prefs = context.getSharedPreferences("grab", Context.MODE_PRIVATE)
@@ -133,6 +138,7 @@ class GrabStore private constructor(context: Context) {
         cookieFile.isFile, prefs.getBoolean("offerClipboard", true),
         prefs.getFloat("glassIntensity", 0.5f), prefs.getBoolean("nativeTransfer", false),
         prefs.getBoolean("liveBlur", true),
+        prefs.getString("theme", "system") ?: "system",
     ))
     val settings = config.asStateFlow()
 
@@ -148,7 +154,7 @@ class GrabStore private constructor(context: Context) {
             .putInt("videoHeight", next.videoHeight).putString("audioBitrate", next.audioBitrate)
             .putFloat("glassIntensity", next.glassIntensity).putBoolean("offerClipboard", next.offerClipboard)
             .putBoolean("nativeTransfer", next.nativeTransfer)
-            .putBoolean("liveBlur", next.liveBlur).apply()
+            .putBoolean("liveBlur", next.liveBlur).putString("theme", next.theme).apply()
         config.value = next
     }
 

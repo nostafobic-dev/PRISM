@@ -16,6 +16,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import dev.nostafobic.prism.design.entrance
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -405,12 +408,10 @@ private fun UnlockStep(cloud: Cloud, error: String) {
 private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String) {
     var space by rememberSaveable { mutableStateOf(CloudSpace.Cloud) }
     val safe by cloud.safe.collectAsState()
+    BackHandler(space == CloudSpace.Safe) { space = CloudSpace.Cloud }
     val top: @Composable () -> Unit = {
-        Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
-            LargeTitle(if (space == CloudSpace.Safe) "Safe" else "Cloud",
-                if (space == CloudSpace.Safe) "Private documents, audio and videos behind a second lock." else "Signed in as $account.")
-            GlassSegmented(listOf(CloudSpace.Cloud to "Cloud", CloudSpace.Safe to "Safe"), space, { space = it }, Modifier.fillMaxWidth())
-        }
+        if (space == CloudSpace.Safe) LargeTitle("Safe", "Private documents, audio and videos behind a second lock.", onBack = { space = CloudSpace.Cloud })
+        else LargeTitle("Cloud", account)
     }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val view = androidx.compose.ui.platform.LocalView.current
@@ -439,7 +440,7 @@ private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String) {
         if (secure) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         onDispose { if (secure) window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
     }
-    if (space == CloudSpace.Cloud || safe == SafePhase.Open) CloudFiles(cloud, prefs, space, top)
+    if (space == CloudSpace.Cloud || safe == SafePhase.Open) CloudFiles(cloud, prefs, space, top) { space = CloudSpace.Safe }
     else PrismPage {
         top()
         SafeGate(cloud, safe)
@@ -551,7 +552,7 @@ private fun SafeSettings(cloud: Cloud) {
 }
 
 @Composable
-private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top: @Composable () -> Unit) {
+private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top: @Composable () -> Unit, openSafe: () -> Unit = {}) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
@@ -605,11 +606,21 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
 
     PrismLazyPage {
         item(key = "top") { top() }
-        item(key = "summary") {
-            Note("${usage.second} files · ${Formatter.formatShortFileSize(context, usage.first)}" + if (safe) " in the Safe" else "")
+        val home = !safe && folder == CloudIndex.ROOT
+        if (home) {
+            item(key = "hero") {
+                HeroCard(usage.second.toLong(), index?.all()?.count { it.folder } ?: 0, Formatter.formatShortFileSize(context, usage.first),
+                    onUpload = { pick.launch(arrayOf("*/*")) }, onFolder = { newFolder = true }, onSync = { cloud.refresh(); toast.show("Checking for changes") })
+            }
+            item(key = "safe-card") { SafeCard(openSafe) }
+            if (items.isNotEmpty()) item(key = "files-title") { SectionLabel("Files") }
+        } else {
+            item(key = "summary") {
+                Note("${usage.second} files · ${Formatter.formatShortFileSize(context, usage.first)}" + if (safe) " in the Safe" else "")
+            }
+            item(key = "crumbs") { Crumbs(path, if (safe) "Safe" else "Cloud") { go(it) } }
         }
-        item(key = "crumbs") { Crumbs(path, if (safe) "Safe" else "Cloud") { go(it) } }
-        item(key = "actions") {
+        if (!home) item(key = "actions") {
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
                 GlassButton(if (safe) "Add files" else "Upload", { pick.launch(arrayOf("*/*")) }, icon = R.drawable.ic_cloud_upload, kind = ButtonKind.Primary)
                 GlassButton("New folder", { newFolder = true }, icon = R.drawable.ic_folder_add)
@@ -617,7 +628,7 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
                 GlassIconButton(R.drawable.ic_history, "Refresh", cloud::refresh, tint = PrismColors.Muted)
             }
         }
-        if (!safe) item(key = "lock") {
+        if (!safe && !home) item(key = "lock") {
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
                 PrismIcon(if (encrypted) R.drawable.ic_lock else R.drawable.ic_lock_open_rot, null, size = 16.dp,
                     tint = if (encrypted) PrismColors.Success else PrismColors.Caution)
@@ -742,7 +753,7 @@ private fun CloudRow(cloud: Cloud, node: CloudNode, space: CloudSpace, onOpen: (
     val thumb by produceState<Bitmap?>(null, node.id, node.thumb) { if (node.thumb != null) value = cloud.thumbnail(node, space) }
     val shape = RoundedCornerShape(PrismRadius.tile)
     Row(
-        Modifier.fillMaxWidth().prismClickable(label = if (node.folder) "Open folder ${node.name}" else "Open ${node.name}",
+        Modifier.entrance().fillMaxWidth().prismClickable(label = if (node.folder) "Open folder ${node.name}" else "Open ${node.name}",
             depth = PrismMotion.PressDepthLarge, onClick = onOpen)
             .glass(shape, Prism.glass).padding(PrismSpace.m),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,
@@ -947,5 +958,80 @@ private fun CameraPanel(cloud: Cloud) {
         }, kind = ButtonKind.Primary)
     }) {
         Note("${freeing.size} photos and videos are safely in your cloud. Android asks you to confirm before they're deleted from this phone. Encrypted ones can then only be opened in PRISM.")
+    }
+}
+
+/** A grey label above a group, like the section names in the owner's references. */
+@Composable
+private fun SectionLabel(text: String) {
+    PrismText(text, Modifier.padding(start = PrismSpace.xs, top = PrismSpace.s), style = Prism.type.headline.copy(fontWeight = FontWeight.Normal),
+        color = PrismColors.Muted)
+}
+
+/** The black hero card: how much is in the cloud, and the three things you do most. */
+@Composable
+internal fun HeroCard(files: Long, folders: Int, size: String, onUpload: () -> Unit, onFolder: () -> Unit, onSync: () -> Unit) {
+    val p = Prism.palette
+    val shape = RoundedCornerShape(PrismRadius.card)
+    Column(
+        Modifier.entrance().fillMaxWidth().clip(shape).background(p.hero, shape)
+            .then(if (p.dark) Modifier.border(1.dp, p.line, shape) else Modifier)
+            .padding(PrismSpace.xl),
+        verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).background(p.blue, CircleShape), contentAlignment = Alignment.Center) {
+                PrismIcon(R.drawable.ic_cloud, null, size = 20.dp, tint = Color.White)
+            }
+            PrismText("Telegram Cloud", style = Prism.type.headline, color = p.onHero.copy(alpha = 0.85f))
+            Box(Modifier.weight(1f))
+            PrismIcon(R.drawable.ic_lock, "Encrypted on this phone", size = 16.dp, tint = p.onHero.copy(alpha = 0.6f))
+        }
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            dev.nostafobic.prism.design.CountUp(files, style = Prism.type.largeTitle.copy(fontSize = 56.sp, lineHeight = 60.sp), color = p.onHero)
+            PrismText(if (files == 1L) "file" else "files", Modifier.padding(bottom = 10.dp), style = Prism.type.title, color = p.onHero.copy(alpha = 0.6f))
+        }
+        PrismText("in $folders folder${if (folders == 1) "" else "s"} · $size · safe in your account", style = Prism.type.callout, color = p.onHero.copy(alpha = 0.6f))
+        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            HeroAction(R.drawable.ic_cloud_upload, "Upload", Modifier.weight(1f), onUpload)
+            HeroAction(R.drawable.ic_folder_add, "Folder", Modifier.weight(1f), onFolder)
+            HeroAction(R.drawable.ic_history, "Sync", Modifier.weight(1f), onSync)
+        }
+    }
+}
+
+@Composable
+private fun HeroAction(@DrawableRes icon: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
+    val p = Prism.palette
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier.heightIn(min = 84.dp).prismClickable(label = label, depth = 0.94f, haptic = true, onClick = onClick)
+            .clip(shape).background(p.heroRaised, shape).padding(vertical = PrismSpace.m),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PrismSpace.s, Alignment.CenterVertically),
+    ) {
+        PrismIcon(icon, null, size = 22.dp, tint = p.onHero)
+        PrismText(label, style = Prism.type.label, color = p.onHero)
+    }
+}
+
+/** The violet card that opens the Safe. */
+@Composable
+internal fun SafeCard(open: () -> Unit) {
+    val p = Prism.palette
+    val shape = RoundedCornerShape(PrismRadius.card)
+    Row(
+        Modifier.entrance().fillMaxWidth().prismClickable(label = "Open the Safe", depth = PrismMotion.PressDepthLarge, onClick = open)
+            .clip(shape).background(Brush.linearGradient(listOf(Color(0xFF1E1B4B), Color(0xFF3B2F9E), p.violet)), shape)
+            .padding(PrismSpace.xl),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.l), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(52.dp).background(Color(0x33FFFFFF), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+            PrismIcon(R.drawable.ic_lock, null, size = 24.dp, tint = Color(0xFFFFC857))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+            PrismText("Safe", style = Prism.type.title, color = Color.White)
+            PrismText("Its own passphrase and fingerprint. Only you can open it.", style = Prism.type.callout, color = Color.White.copy(alpha = 0.8f))
+        }
+        PrismIcon(R.drawable.ic_chevron, null, size = 20.dp, tint = Color.White)
     }
 }

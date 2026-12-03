@@ -32,6 +32,7 @@ import dev.nostafobic.prism.design.GlassDivider
 import dev.nostafobic.prism.design.GlassField
 import dev.nostafobic.prism.design.GlassPanel
 import dev.nostafobic.prism.design.GlassSelect
+import dev.nostafobic.prism.design.GlassSegmented
 import dev.nostafobic.prism.design.GlassSlider
 import dev.nostafobic.prism.design.LocalToast
 import dev.nostafobic.prism.design.Note
@@ -59,7 +60,6 @@ fun SettingsScreen(store: GrabStore, prefs: Preferences) {
     var chooseFolder by remember { mutableStateOf(false) }
     var diagnostics by remember { mutableStateOf(false) }
     var privacy by remember { mutableStateOf(false) }
-    var intensity by remember(prefs.glassIntensity) { mutableFloatStateOf(prefs.glassIntensity) }
     val cookies = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             runCatching {
@@ -82,26 +82,12 @@ fun SettingsScreen(store: GrabStore, prefs: Preferences) {
         LargeTitle("Settings", "Look, formats, storage and privacy.")
         GlassPanel {
             SectionTitle("Appearance")
-            Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    PrismText("Glass intensity", Modifier.weight(1f), style = Prism.type.body)
-                    PrismText(when {
-                        intensity < 0.25f -> "Clear"
-                        intensity > 0.75f -> "Tinted"
-                        else -> "Balanced"
-                    } + " · ${(intensity * 100).roundToInt()}%", style = Prism.type.caption, color = PrismColors.Muted)
-                }
-                GlassSlider(intensity, { intensity = it; store.setPreferences { p -> p.copy(glassIntensity = it) } }, "Glass intensity")
-                Note("Clear shows more of what's behind the glass; Tinted is easier to read.")
-            }
+            PrismText("Theme", style = Prism.type.body)
+            GlassSegmented(listOf("system" to "System", "light" to "Light", "dark" to "Dark"), prefs.theme,
+                { value -> store.setPreferences { it.copy(theme = value) } }, Modifier.fillMaxWidth())
+            Note("System follows your phone's dark mode. The player is always dark.")
             GlassDivider()
-            if (liveBlurSupported(context)) {
-                ToggleRow("Live blur", "The top and tab bars blur and bend what scrolls under them. It costs extra drawing on " +
-                    "every frame; turn it off if scrolling or switching tabs feels slow. The bars then use plain glass.",
-                    prefs.liveBlur, { value -> store.setPreferences { it.copy(liveBlur = value) } })
-                GlassDivider()
-            }
-            ToggleRow("Spectrum light", "Color in the light field, motion and the intro film.", prefs.rgb, { value ->
+            ToggleRow("Spectrum light", "Colour in effects, the dark theme's background and the intro film.", prefs.rgb, { value ->
                 store.setPreferences { it.copy(rgb = value) }
             })
         }

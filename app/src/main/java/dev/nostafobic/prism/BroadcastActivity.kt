@@ -97,7 +97,8 @@ class BroadcastActivity : ComponentActivity() {
             val store = remember { GrabStore.get(this) }
             val prefs by store.settings.collectAsState()
             val toast = remember { ToastState() }
-            PrismTheme(spectrum = prefs.rgb, glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur))) {
+            PrismTheme(spectrum = prefs.rgb, glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), dark = prefs.dark) {
+                dev.nostafobic.prism.design.PrismSystemBars()
                 val insets = WindowInsets.safeDrawing.asPaddingValues()
                 CompositionLocalProvider(LocalToast provides toast, LocalPagePadding provides PaddingValues(
                     start = PrismSpace.l, end = PrismSpace.l, top = insets.calculateTopPadding() + PrismSpace.l,

@@ -34,10 +34,11 @@ Read this first in a new session, then `docs/FUTURE.md` (the plan) and `CLAUDE.m
 | beta05 | Owner's reliability brief (done in another session, arrived as a zip): Vault tab replaces Tools, lighter tab switching, download notification, covers, certificate guidance, TCP_NODELAY, opt-in Fast transfer, optimized APK (N-26). Owner: scrolling "Finally fixed" on build 206 |
 | beta06 | Owner (new session): overwrite the repo with beta05 (`reference/` kept out, repo is public), reimagine the web and app players ("messy", "buttons and logo cheap"), add **screen sharing** to Broadcast (code or everyone on Wi-Fi; owner chose video + optional sound, two modes), make the UI feel interactive. Done: N-29 screen cast (MediaProjection → H.264 + playback-capture audio → framed HTTPS stream → WebCodecs), N-30 players and touch (liquid press, haptics). 132 tests |
 | beta07 | Owner: Telegram cloud without servers (bot idea dropped: user signs in with own account via TDLib), Vault removed (owner keeps MP4Vault in a separate public repo), per-folder encryption with an unencrypted option, Safe (own passphrase + fingerprint, backed up), camera-roll backup, WAN = Tailscale for normal users + own tunnel/bore for advanced (owner used serveo/playit before), privacy policy. Done as N-31…N-36 in builds 209–213, pushed and APK sent after each. Next: full UI/UX pass ("still looks cheap"); ask for screenshots/reference apps first. 151 tests |
+| beta08 | Owner sent reference screenshots (warm paper, white cards, black pills, floating tab bar with growing black pill, black hero card, violet vault card) and asked to reimagine everything with motion. Done: palette by role + light/dark (N-37), kit restyle, Cloud hero/Safe cards, entrance/count-up/float motion. Web pages still in the old look. 153 tests |
 
 ## 4. Current state (end of session)
 
-- **Version:** `2.0.0-beta07`, versionCode 213 (state below was written at beta04; see CHANGELOG for beta05–07), package `dev.nostafobic.prism` (debug: `.debug`), minSdk 30, targetSdk 36.
+- **Version:** `2.0.0-beta08`, versionCode 214 (state below was written at beta04; see CHANGELOG for beta05–08), package `dev.nostafobic.prism` (debug: `.debug`), minSdk 30, targetSdk 36.
 - **Tabs:** Download · Queue · Library · Tools · Hub; Settings via the top-bar gear.
 - **Tests:** 104 JVM/Robolectric tests, lint clean. Screenshots render to `app/build/screenshots/`.
 - **Owner testing beta04.** Reported so far:

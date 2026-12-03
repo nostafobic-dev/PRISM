@@ -63,7 +63,7 @@
             android:launchMode="singleTask"
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.Prism" />
+            android:theme="@style/Theme.Prism.Player" />
         <activity
             android:name=".ShareActivity"
             android:exported="true"

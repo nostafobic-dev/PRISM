@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
@@ -78,7 +79,15 @@ fun rememberPrismFx(): PrismFx {
 }
 
 /** Draws [fx] over this element. Animated values are read in draw/layer lambdas only. */
-fun Modifier.prismFx(fx: PrismFx): Modifier = this
+fun Modifier.prismFx(fx: PrismFx): Modifier = composed {
+    val p = LocalPalette.current
+    // Screen lightens; on the light theme effects are painted over instead, more softly.
+    val blend = if (p.dark) BlendMode.Screen else BlendMode.SrcOver
+    val spectrum = listOf(p.rose, p.violet, p.blue, p.green)
+    Modifier.prismFxDraw(fx, p, blend, spectrum)
+}
+
+private fun Modifier.prismFxDraw(fx: PrismFx, p: PrismPalette, blend: BlendMode, spectrum: List<Color>): Modifier = this
     .graphicsLayer { translationX = fx.shake.value * density }
     .drawWithContent {
         drawContent()
@@ -86,7 +95,7 @@ fun Modifier.prismFx(fx: PrismFx): Modifier = this
         if (t >= 1f) return@drawWithContent
         val fade = 1f - t
         if (fx.isReduced) {
-            val tint = if (fx.kind == FxKind.Failure) PrismColors.Fault else Color.White
+            val tint = if (fx.kind == FxKind.Failure) p.fault else p.ink
             drawRect(tint.copy(alpha = 0.10f * fade))
             return@drawWithContent
         }
@@ -97,33 +106,33 @@ fun Modifier.prismFx(fx: PrismFx): Modifier = this
                 val r = max(w, h) * (0.2f + 0.9f * t)
                 drawRect(
                     Brush.radialGradient(
-                        PrismColors.Spectrum.map { it.copy(alpha = 0.32f * fade) } + Color.Transparent,
+                        spectrum.map { it.copy(alpha = (if (p.dark) 0.32f else 0.16f) * fade) } + Color.Transparent,
                         center = Offset(w / 2, h / 2), radius = r,
                     ),
-                    blendMode = BlendMode.Screen,
+                    blendMode = blend,
                 )
             }
             FxKind.Sweep, FxKind.Success -> {
                 val band = max(w, h) * 0.45f
                 val x = -band + (w + band * 2) * t
-                val colors = if (fx.kind == FxKind.Success) PrismColors.Spectrum else listOf(Color.White, PrismColors.Silver)
+                val colors = if (fx.kind == FxKind.Success) spectrum else listOf(p.ink, p.secondary)
                 drawRect(
                     Brush.linearGradient(
-                        listOf(Color.Transparent) + colors.map { it.copy(alpha = 0.38f * fade) } + Color.Transparent,
+                        listOf(Color.Transparent) + colors.map { it.copy(alpha = (if (p.dark) 0.38f else 0.14f) * fade) } + Color.Transparent,
                         start = Offset(x - band, 0f), end = Offset(x + band, h),
                     ),
-                    blendMode = BlendMode.Screen,
+                    blendMode = blend,
                 )
             }
             FxKind.Failure -> {
-                drawRect(PrismColors.Fault.copy(alpha = 0.16f * fade))
+                drawRect(p.fault.copy(alpha = 0.16f * fade))
                 val x = w * t
                 drawRect(
                     Brush.horizontalGradient(
-                        listOf(Color.Transparent, PrismColors.Rose.copy(alpha = 0.35f * fade), Color.Transparent),
+                        listOf(Color.Transparent, p.rose.copy(alpha = 0.35f * fade), Color.Transparent),
                         startX = x - w * 0.3f, endX = x + w * 0.3f,
                     ),
-                    blendMode = BlendMode.Screen,
+                    blendMode = blend,
                 )
             }
         }

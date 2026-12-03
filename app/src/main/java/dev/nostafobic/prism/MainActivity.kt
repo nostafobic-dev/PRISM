@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
                 if (introActive) PrismIntro(preferences.rgb, onPrepare = { prepared = true }, onFinish = { introActive = false })
             }
             // The privacy policy, once (and again when it changes), before PRISM is used.
-            if (!agreed && !introActive) PrismTheme(spectrum = preferences.rgb) {
+            if (!agreed && !introActive) PrismTheme(spectrum = preferences.rgb, dark = preferences.dark) {
                 PrivacyAgreement(onAgree = { PrivacyPolicy.accept(this); agreed = true }, onDecline = { finish() })
             }
         }
@@ -173,7 +173,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     LaunchedEffect(route) { FrameStats.section(route) }
     val play: (Uri, String) -> Unit = { uri, name -> PlayerActivity.open(context, listOf(uri), listOf(name)) }
 
-    PrismTheme(spectrum = prefs.rgb, glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur))) {
+    PrismTheme(spectrum = prefs.rgb, glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), dark = prefs.dark) {
+        dev.nostafobic.prism.design.PrismSystemBars()
         val tabs = remember(active) { Destination.tabs.map { GlassTab(it.route, it.label, it.icon, if (it == Destination.Queue) active else 0) } }
         PrismScaffold(
             tabs = tabs,
@@ -182,10 +183,9 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
             toast = toast,
             brand = {
                 PrismLogo(prefs.rgb, Modifier.size(30.dp))
-                PrismWordmark(fontSize = 21.sp)
+                PrismWordmark(fontSize = 21.sp, solid = if (dev.nostafobic.prism.design.Prism.palette.dark) null else PrismColors.White)
             },
             actions = {
-                GlassChoiceChip("RGB", prefs.rgb, { store.setPreferences { it.copy(rgb = !it.rgb) } })
                 GlassIconButton(R.drawable.ic_settings, "Settings", { route = Destination.Settings.route },
                     tint = if (route == Destination.Settings.route) PrismColors.White else PrismColors.Muted)
             },

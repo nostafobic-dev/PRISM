@@ -53,13 +53,15 @@ private val PrismLettering = FontFamily(Font(R.font.prism_inlay))
 
 /** The custom PRISM lettering is cut for these five logo characters only. */
 @Composable
-internal fun PrismWordmark(modifier: Modifier = Modifier, fontSize: TextUnit = 26.sp) {
+internal fun PrismWordmark(modifier: Modifier = Modifier, fontSize: TextUnit = 26.sp, solid: Color? = null) {
     BasicText(
         text = stringResource(R.string.app_name),
         modifier = modifier,
         maxLines = 1,
         softWrap = false,
-        style = TextStyle(
+        // Chrome lettering on dark backgrounds (the intro, the dark theme); solid ink on the light theme.
+        style = if (solid != null) TextStyle(fontFamily = PrismLettering, fontSize = fontSize, letterSpacing = 0.015.em, color = solid)
+        else TextStyle(
             fontFamily = PrismLettering, fontSize = fontSize, letterSpacing = 0.015.em,
             brush = Brush.verticalGradient(
                 0f to Color(0xFFF1F5FF), .30f to Color.White, .49f to Color(0xFFD8E0EB),

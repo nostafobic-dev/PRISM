@@ -133,7 +133,7 @@ fun GlassSeekBar(
                 val b = (buffered().toFloat() / d).coerceIn(f, 1f)
                 drawRoundRect(Color(0x33FFFFFF), Offset(0f, y), Size(size.width * b, h), r)
             }
-            drawRoundRect(Brush.horizontalGradient(listOf(PrismColors.Silver.copy(alpha = 0.55f), Color.White), endX = size.width * f.coerceAtLeast(0.01f)),
+            drawRoundRect(Brush.horizontalGradient(listOf(Color(0x8CC9C9CF), Color.White), endX = size.width * f.coerceAtLeast(0.01f)),
                 Offset(0f, y), Size(size.width * f, h), r)
             val cx = size.width * f
             val radius = (6.dp + 5.dp * g).toPx()

@@ -77,7 +77,7 @@ class PlayerScreenshotTest {
 
     private fun shoot(name: String, view: PlayerView, art: androidx.compose.ui.graphics.ImageBitmap?, tint: Color?, fullscreen: Boolean) {
         compose.setContent {
-            PrismTheme {
+            PrismTheme(dark = true) {
                 PlayerUi(view, clock, actions, art, tint, fullscreen, { null }) { modifier ->
                     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF1B3B6F), Color(0xFF6A2C70), Color(0xFFE07A5F)))))
                 }

@@ -17,6 +17,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -73,40 +74,16 @@ object GlassMath {
     private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
 }
 
-/** Applies PRISM glass to any shape: tinted body, specular sheen and a lit rim. */
-fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default): Modifier {
-    val fill = GlassMath.fillAlpha(style.intensity)
-    val rim = GlassMath.rimAlpha(style.intensity)
-    val sheen = GlassMath.sheenAlpha(style.intensity)
-    val body = Brush.linearGradient(
-        listOf(
-            Color(0xFF2E2F36).copy(alpha = fill),
-            Color(0xFF131419).copy(alpha = fill * 0.94f),
-            Color(0xFF0A0A0D).copy(alpha = fill),
-            Color(0xFF1E1F24).copy(alpha = fill * 0.96f),
-        ),
-    )
-    val rimBrush = Brush.linearGradient(
-        listOf(
-            Color(0xFFE7ECF8).copy(alpha = rim),
-            Color(0xFF4D5060).copy(alpha = rim * 0.45f),
-            Color(0xFF3F4249).copy(alpha = rim * 0.20f),
-            Color(0xFF6D7384).copy(alpha = rim * 0.85f),
-        ),
-    )
-    return this
-        .clip(shape)
-        .background(body)
-        .drawWithCache {
-            val reach = max(size.width, size.height)
-            val highlight = Brush.radialGradient(
-                listOf(Color(0xFFCDDBE6).copy(alpha = sheen), Color.Transparent),
-                center = Offset(size.width * 0.18f, -reach * 0.35f),
-                radius = reach * 0.85f,
-            )
-            onDrawBehind { drawRect(highlight) }
-        }
-        .border(1.dp, rimBrush, shape)
+/**
+ * A PRISM surface on any shape (beta08, N-37): solid, like the cards in the owner's references. [GlassStyle.Tinted]
+ * (intensity 1) means a *well* (icon circles, tracks, selected states); anything else is a card. Dark theme adds a
+ * hairline so cards don't melt into the background. The name stays `glass` so every screen picks the new look up.
+ */
+fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default): Modifier = composed {
+    val p = LocalPalette.current
+    val well = style.intensity >= 0.99f
+    Modifier.clip(shape).background(if (well) p.well else p.surface, shape)
+        .then(if (p.dark && !well) Modifier.border(1.dp, p.line, shape) else Modifier)
 }
 
 /** A glass panel. Size it to its content; only primary layouts should fill the width. */
@@ -155,32 +132,33 @@ fun StatusDot(color: Color, modifier: Modifier = Modifier) {
  * with filtering. That looks the same as drawing them full size, but each frame costs one texture draw instead of
  * four full-screen gradient passes. This matters because the live blur behind the bars samples this layer too.
  */
-fun Modifier.prismField(spectrum: Boolean): Modifier = drawWithCache {
-    val small = IntSize(max(1, (size.width / FIELD_SCALE).roundToInt()), max(1, (size.height / FIELD_SCALE).roundToInt()))
-    val image = ImageBitmap(small.width, small.height)
-    CanvasDrawScope().draw(this, layoutDirection, Canvas(image), Size(small.width.toFloat(), small.height.toFloat())) {
-        paintField(spectrum)
+fun Modifier.prismField(spectrum: Boolean): Modifier = composed {
+    val p = LocalPalette.current
+    Modifier.drawWithCache {
+        val small = IntSize(max(1, (size.width / FIELD_SCALE).roundToInt()), max(1, (size.height / FIELD_SCALE).roundToInt()))
+        val image = ImageBitmap(small.width, small.height)
+        CanvasDrawScope().draw(this, layoutDirection, Canvas(image), Size(small.width.toFloat(), small.height.toFloat())) {
+            paintField(spectrum, p)
+        }
+        val target = IntSize(size.width.roundToInt(), size.height.roundToInt())
+        onDrawBehind { drawImage(image, dstSize = target, filterQuality = FilterQuality.Low) }
     }
-    val target = IntSize(size.width.roundToInt(), size.height.roundToInt())
-    onDrawBehind { drawImage(image, dstSize = target, filterQuality = FilterQuality.Low) }
 }
 
 private const val FIELD_SCALE = 8f
 
-/** The field itself, relative to the current size: black with three faint spectrum glows (or one grey glow). */
-internal fun DrawScope.paintField(spectrum: Boolean) {
+/** The page background: flat paper (light) or near-black (dark), with a faint spectrum glow in dark when RGB is on. */
+internal fun DrawScope.paintField(spectrum: Boolean, p: PrismPalette = LightPalette) {
     val w = size.width
     val h = size.height
-    drawRect(PrismColors.Black)
-    if (spectrum) {
+    drawRect(p.background)
+    if (p.dark && spectrum) {
         listOf(
-            Triple(PrismColors.Violet, Offset(w * 0.92f, h * -0.04f), w * 0.95f),
-            Triple(PrismColors.Cyan, Offset(w * -0.10f, h * 0.38f), w * 0.80f),
-            Triple(PrismColors.Rose, Offset(w * 1.05f, h * 0.78f), w * 0.70f),
+            Triple(p.violet, Offset(w * 0.92f, h * -0.04f), w * 0.95f),
+            Triple(p.blue, Offset(w * -0.10f, h * 0.38f), w * 0.80f),
+            Triple(p.rose, Offset(w * 1.05f, h * 0.78f), w * 0.70f),
         ).forEach { (color, center, radius) ->
-            drawRect(Brush.radialGradient(listOf(color.copy(alpha = 0.10f), Color.Transparent), center, radius))
+            drawRect(Brush.radialGradient(listOf(color.copy(alpha = 0.07f), Color.Transparent), center, radius))
         }
-    } else {
-        drawRect(Brush.radialGradient(listOf(Color(0x334A505D), Color.Transparent), Offset(w * 0.9f, -w * 0.18f), w))
     }
 }

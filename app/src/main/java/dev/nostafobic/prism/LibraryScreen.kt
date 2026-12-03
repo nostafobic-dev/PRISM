@@ -59,6 +59,7 @@ import dev.nostafobic.prism.design.PrismIcon
 import dev.nostafobic.prism.design.PrismRadius
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
+import dev.nostafobic.prism.design.entrance
 import dev.nostafobic.prism.design.glass
 import dev.nostafobic.prism.ui.shell.LargeTitle
 import dev.nostafobic.prism.ui.shell.PrismLazyPage
@@ -272,7 +273,7 @@ private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Uni
     }
     val shape = RoundedCornerShape(PrismRadius.tile)
     Row(
-        Modifier.fillMaxWidth().prismClickable(label = if (item.playable) "Play" else "Open", depth = PrismMotion.PressDepthLarge, onClick = onOpen)
+        Modifier.entrance().fillMaxWidth().prismClickable(label = if (item.playable) "Play" else "Open", depth = PrismMotion.PressDepthLarge, onClick = onOpen)
             .glass(shape, Prism.glass)
             .padding(PrismSpace.m),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,

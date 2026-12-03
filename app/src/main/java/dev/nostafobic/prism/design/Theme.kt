@@ -9,8 +9,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.activity.enableEdgeToEdge
 
-val LocalContentColor = compositionLocalOf { PrismColors.White }
+val LocalContentColor = compositionLocalOf { LightPalette.ink }
 val LocalTextStyle = compositionLocalOf { TextStyle.Default }
 val LocalPrismTypography = staticCompositionLocalOf { PrismTypography.default() }
 val LocalGlassStyle = compositionLocalOf { GlassStyle.Default }
@@ -24,13 +25,17 @@ val LocalSpectrum = compositionLocalOf { true }
 fun PrismTheme(
     spectrum: Boolean = true,
     glass: GlassStyle = GlassStyle.Default,
+    /** Dark theme. Null follows the phone's setting. */
+    dark: Boolean? = null,
     content: @Composable () -> Unit,
 ) {
     val typography = remember { PrismTypography.default() }
+    val palette = if (dark ?: androidx.compose.foundation.isSystemInDarkTheme()) DarkPalette else LightPalette
     CompositionLocalProvider(
+        LocalPalette provides palette,
         LocalPrismTypography provides typography,
-        LocalTextStyle provides typography.body,
-        LocalContentColor provides PrismColors.White,
+        LocalTextStyle provides typography.body.copy(color = palette.ink),
+        LocalContentColor provides palette.ink,
         LocalGlassStyle provides glass,
         LocalSpectrum provides spectrum,
         LocalIndication provides PressIndication,
@@ -48,4 +53,18 @@ object Prism {
         @Composable @ReadOnlyComposable get() = LocalSpectrum.current
     val content: Color
         @Composable @ReadOnlyComposable get() = LocalContentColor.current
+    val palette: PrismPalette
+        @Composable @ReadOnlyComposable get() = LocalPalette.current
+}
+
+/** Matches the status and navigation bar icons to the theme (dark icons on the light theme). */
+@Composable
+fun PrismSystemBars() {
+    val dark = Prism.palette.dark
+    val activity = androidx.compose.ui.platform.LocalContext.current as? androidx.activity.ComponentActivity ?: return
+    androidx.compose.runtime.LaunchedEffect(dark) {
+        val clear = android.graphics.Color.TRANSPARENT
+        val style = if (dark) androidx.activity.SystemBarStyle.dark(clear) else androidx.activity.SystemBarStyle.light(clear, clear)
+        activity.enableEdgeToEdge(style, style)
+    }
 }

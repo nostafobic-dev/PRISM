@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="prism_window">#0B0B0D</color>
+    <style name="Theme.Prism" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/prism_window</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>

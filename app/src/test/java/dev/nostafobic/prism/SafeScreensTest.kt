@@ -31,6 +31,26 @@ class SafeScreensTest {
     @Test fun locked() = shoot("safe-locked", SafePhase.Locked("That passphrase doesn't open the Safe."))
     @Test fun recovery() = shoot("safe-recovery", SafePhase.Recovery("K7QM-3FDA-9XWE-2BNR-H4TC-8PZV-6MJS-1QAD"))
 
+    /** The Cloud home's hero and Safe cards (beta08), light and dark. */
+    @Test fun cloudHome() = home("cloud-home", dark = false)
+    @Test fun cloudHomeDark() = home("cloud-home-dark", dark = true)
+
+    private fun home(name: String, dark: Boolean) {
+        compose.setContent {
+            PrismTheme(dark = dark) {
+                Box(Modifier.fillMaxSize().prismField(true)) {
+                    PrismPage {
+                        dev.nostafobic.prism.ui.shell.LargeTitle("Cloud", "ISeeBlueZz")
+                        HeroCard(128, 6, "2.4 GB", {}, {}, {})
+                        SafeCard {}
+                        dev.nostafobic.prism.design.EmptyState(R.drawable.ic_cloud, "This folder is empty", "Tap Upload to add files, or New folder to organise them.")
+                    }
+                }
+            }
+        }
+        capture(name)
+    }
+
     private fun shoot(name: String, phase: SafePhase) {
         compose.setContent {
             PrismTheme {
@@ -39,7 +59,11 @@ class SafeScreensTest {
                 }
             }
         }
-        compose.mainClock.advanceTimeBy(1_000)
+        capture(name)
+    }
+
+    private fun capture(name: String) {
+        compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
         val root = compose.activity.window.decorView
         val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)

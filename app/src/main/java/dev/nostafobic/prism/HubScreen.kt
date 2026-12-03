@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
@@ -91,6 +92,7 @@ import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.SectionTitle
 import dev.nostafobic.prism.design.StatusDot
 import dev.nostafobic.prism.design.ToggleRow
+import dev.nostafobic.prism.design.entrance
 import dev.nostafobic.prism.design.glass
 import dev.nostafobic.prism.design.prismFx
 import dev.nostafobic.prism.design.rememberPrismFx
@@ -252,7 +254,7 @@ private fun Tile(title: String, detail: String, icon: Int, modifier: Modifier, w
     status: String? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(PrismRadius.tile)
     Box(
-        modifier.heightIn(min = if (wide) 92.dp else 132.dp)
+        modifier.entrance().heightIn(min = if (wide) 92.dp else 132.dp)
             .prismClickable(label = "Open $title", depth = PrismMotion.PressDepthLarge, onClick = onClick)
             .glass(shape, Prism.glass)
             .padding(PrismSpace.l)
@@ -260,7 +262,7 @@ private fun Tile(title: String, detail: String, icon: Int, modifier: Modifier, w
     ) {
         if (wide) Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
             verticalAlignment = Alignment.CenterVertically) {
-            PrismIcon(icon, null, size = 26.dp, tint = PrismColors.Silver)
+            IconWell(icon)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
                 PrismText(title, style = Prism.type.headline)
                 Note(detail)
@@ -272,7 +274,7 @@ private fun Tile(title: String, detail: String, icon: Int, modifier: Modifier, w
             }
         } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PrismIcon(icon, null, size = 24.dp, tint = PrismColors.Silver)
+                IconWell(icon)
                 Box(Modifier.weight(1f))
                 if (live) StatusDot(PrismColors.Mint)
             }
@@ -784,4 +786,12 @@ private fun RemotePage(snapshot: HubSnapshot, back: () -> Unit) {
         Note("Browsers away from home must trust the hub's certificate too: Connect → Trust this phone.")
     }
     if (qr.isNotEmpty()) QrDialog(qr) { qr = "" }
+}
+
+/** An icon in a soft round well, as in the owner's reference designs. */
+@Composable
+private fun IconWell(icon: Int) {
+    Box(Modifier.size(46.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
+        PrismIcon(icon, null, size = 22.dp, tint = PrismColors.White)
+    }
 }

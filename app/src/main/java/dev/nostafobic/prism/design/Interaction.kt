@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
@@ -183,3 +184,54 @@ fun GlowDot(color: Color, modifier: Modifier = Modifier) {
     })
 }
 
+
+// ---------------------------------------------------------------------------------------------
+// Motion (beta08, N-37)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Hands out the order in which a freshly opened page's sections appear, so they rise in one after another. Anything
+ * composed later (scrolling, updates) shows at once: entrance motion only plays when a page opens.
+ */
+class Entrance {
+    internal val start = android.os.SystemClock.uptimeMillis()
+    private val counter = java.util.concurrent.atomic.AtomicInteger(0)
+    internal fun next() = counter.getAndIncrement()
+}
+
+val LocalEntrance = androidx.compose.runtime.staticCompositionLocalOf<Entrance?> { null }
+
+/** Rises in (fade + 18 dp lift on a soft spring), staggered by order, when the page has just opened. */
+fun Modifier.entrance(): Modifier = composed {
+    val entrance = LocalEntrance.current
+    val reduced = rememberReducedMotion()
+    val order = remember { if (entrance != null && android.os.SystemClock.uptimeMillis() - entrance.start < 600) entrance.next() else -1 }
+    if (order < 0 || reduced) return@composed Modifier
+    val t = remember { Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(minOf(order, 9) * 45L)
+        t.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 300f))
+    }
+    Modifier.graphicsLayer { alpha = t.value.coerceIn(0f, 1f); translationY = (1f - t.value) * 18.dp.toPx() }
+}
+
+/** A slow, gentle float for empty-state icons. Still with reduced motion. */
+fun Modifier.floating(): Modifier = composed {
+    if (rememberReducedMotion()) return@composed Modifier
+    val phase = androidx.compose.animation.core.rememberInfiniteTransition(label = "Float").animateFloat(
+        0f, 1f, infiniteRepeatable(tween(3_200, easing = LinearEasing), RepeatMode.Restart), label = "Float phase",
+    )
+    Modifier.graphicsLayer { translationY = kotlin.math.sin(phase.value * 2 * Math.PI).toFloat() * 4.dp.toPx() }
+}
+
+/** A number that counts up to [value] the first time and glides between values after that. */
+@Composable
+fun CountUp(value: Long, modifier: Modifier = Modifier, style: androidx.compose.ui.text.TextStyle = Prism.type.largeTitle,
+    color: Color = Color.Unspecified, format: (Long) -> String = { it.toString() }) {
+    val reduced = rememberReducedMotion()
+    val shown = remember { Animatable(if (reduced) value.toFloat() else 0f) }
+    androidx.compose.runtime.LaunchedEffect(value) {
+        if (reduced) shown.snapTo(value.toFloat()) else shown.animateTo(value.toFloat(), tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+    }
+    PrismText(format(shown.value.toLong()), modifier, style = style, color = color, maxLines = 1)
+}
