@@ -87,6 +87,8 @@ import dev.nostafobic.prism.design.EmptyState
 import dev.nostafobic.prism.design.GlassButton
 import dev.nostafobic.prism.design.GlassDialog
 import dev.nostafobic.prism.design.GlassField
+import dev.nostafobic.prism.design.PinField
+import dev.nostafobic.prism.design.GlassSegmented
 import dev.nostafobic.prism.design.GlassIconButton
 import dev.nostafobic.prism.design.GlassPanel
 import dev.nostafobic.prism.design.GlassProgress
@@ -565,23 +567,37 @@ internal fun SafeGate(cloud: Cloud, phase: SafePhase) {
 private fun SafeSetup(cloud: Cloud) {
     var first by remember { mutableStateOf("") }
     var second by remember { mutableStateOf("") }
+    // beta11: a 6-digit PIN on the number pad, or a password. Either can be switched later in Safe settings.
+    var usePin by rememberSaveable { mutableStateOf(true) }
+    var confirming by remember { mutableStateOf(false) }
+    var shake by remember { mutableStateOf(0) }
     GlassPanel(spacing = PrismSpace.l) {
         PrismText("A second lock for private files", style = Prism.type.title)
-        Feature(R.drawable.ic_key, "Its own passphrase", "Different from your cloud's. Even someone who knows your cloud passphrase can't open the Safe.")
-        Feature(R.drawable.ic_fingerprint, "Fingerprint on this phone", "Turn it on after setup. The passphrase always works too, and you can ask for both.")
-        Feature(R.drawable.ic_cloud, "Backed up, encrypted", "Safe files live in your PRISM Cloud channel, always encrypted. Their names and folders are hidden even from the main cloud.")
+        Feature(R.drawable.ic_key, "Its own PIN or password", "Different from your cloud's. Even someone who knows your cloud passphrase can't open the Safe.")
+        Feature(R.drawable.ic_fingerprint, "Fingerprint on this phone", "After the first unlock, this phone opens the Safe with your fingerprint, face or screen lock.")
         Feature(R.drawable.ic_lock, "Stays private on the phone", "No screenshots while it's open. Photos open inside PRISM only, and it locks when you leave.")
-        GlassField(first, { first = it.take(256) }, Modifier.fillMaxWidth(), label = "Safe passphrase", visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
-        GlassField(second, { second = it.take(256) }, Modifier.fillMaxWidth(), label = "Type it again", visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), isError = second.length >= first.length && second.isNotEmpty() && second != first)
-        Note(when {
-            second.length >= first.length && second.isNotEmpty() && second != first -> "The two don't match."
-            first.length < 8 -> "At least 8 characters. Nobody can reset it; you'll get a recovery key next."
-            else -> "Nobody can reset it. You'll get a recovery key next."
-        }, if (second.length >= first.length && second.isNotEmpty() && second != first) PrismColors.Caution else PrismColors.Muted)
-        GlassButton("Set up the Safe", { cloud.setupSafe(first.toCharArray()); first = ""; second = "" }, Modifier.fillMaxWidth(),
-            icon = R.drawable.ic_lock, kind = ButtonKind.Primary, enabled = first.length >= 8 && first == second)
+        GlassSegmented(listOf(true to "6-digit PIN", false to "Password"), usePin, { usePin = it; first = ""; second = ""; confirming = false }, Modifier.fillMaxWidth())
+        if (usePin) {
+            Note(if (!confirming) "Choose a 6-digit PIN." else "Type the same PIN again.")
+            if (!confirming) PinField(first, { first = it }, onDone = { confirming = true })
+            else PinField(second, { second = it }, shake = shake, onDone = { again ->
+                if (again == first) { cloud.setupSafe(first.toCharArray(), pin = true); first = ""; second = "" }
+                else { second = ""; shake++ }
+            })
+            Note("A PIN is quick but easier to guess than a password for someone who gets into your Telegram. You'll get a recovery key next.")
+        } else {
+            GlassField(first, { first = it.take(256) }, Modifier.fillMaxWidth(), label = "Safe password", visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
+            GlassField(second, { second = it.take(256) }, Modifier.fillMaxWidth(), label = "Type it again", visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), isError = second.length >= first.length && second.isNotEmpty() && second != first)
+            Note(when {
+                second.length >= first.length && second.isNotEmpty() && second != first -> "The two don't match."
+                first.length < 8 -> "At least 8 characters. Nobody can reset it; you'll get a recovery key next."
+                else -> "Nobody can reset it. You'll get a recovery key next."
+            }, if (second.length >= first.length && second.isNotEmpty() && second != first) PrismColors.Caution else PrismColors.Muted)
+            GlassButton("Set up the Safe", { cloud.setupSafe(first.toCharArray()); first = ""; second = "" }, Modifier.fillMaxWidth(),
+                icon = R.drawable.ic_lock, kind = ButtonKind.Primary, enabled = first.length >= 8 && first == second)
+        }
     }
 }
 
@@ -620,13 +636,20 @@ private fun SafeLocked(cloud: Cloud, error: String) {
             }
             Column(Modifier.weight(1f)) {
                 PrismText("The Safe is locked", style = Prism.type.headline)
-                Note(if (finger && cloud.strict) "Enter the passphrase, then confirm with your fingerprint." else if (finger) "Use your fingerprint or the passphrase." else "Enter the Safe's passphrase.")
+                val secret = if (cloud.safeUsesPin) "PIN" else "password"
+                Note(if (finger && cloud.strict) "Enter the $secret, then confirm with your fingerprint." else if (finger) "Use your fingerprint or the $secret." else "Enter the Safe's $secret.")
             }
         }
         if (finger && !cloud.strict && !recovery) GlassButton("Unlock with fingerprint", { cloud.unlockSafeWithFingerprint(context) }, Modifier.fillMaxWidth(),
             icon = R.drawable.ic_fingerprint, kind = ButtonKind.Primary)
-        if (!recovery) {
-            GlassField(passphrase, { passphrase = it }, Modifier.fillMaxWidth(), label = "Safe passphrase", visualTransformation = PasswordVisualTransformation(),
+        if (!recovery && cloud.safeUsesPin) {
+            PinField(passphrase, { passphrase = it }, shake = error.hashCode().takeIf { error.isNotBlank() } ?: 0, onDone = { pin ->
+                cloud.unlockSafe(pin.toCharArray(), context); passphrase = ""
+            })
+            if (error.isNotBlank()) Note(error.replace("passphrase", "PIN"), PrismColors.Fault)
+            GlassButton("Use the Safe's recovery key", { recovery = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Quiet)
+        } else if (!recovery) {
+            GlassField(passphrase, { passphrase = it }, Modifier.fillMaxWidth(), label = "Safe password", visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
             if (error.isNotBlank()) Note(error, PrismColors.Fault)
             GlassButton("Unlock", { cloud.unlockSafe(passphrase.toCharArray(), context); passphrase = "" }, Modifier.fillMaxWidth(),
@@ -664,6 +687,10 @@ private fun SafeSettings(cloud: Cloud) {
             GlassButton("Forget the key on this phone", { cloud.forgetSafeKey(); toast.show("The Safe asks for the passphrase next time") },
                 Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
         }
+        var changing by remember { mutableStateOf<Boolean?>(null) }
+        GlassButton(if (cloud.safeUsesPin) "Switch to a password" else "Switch to a 6-digit PIN", { changing = !cloud.safeUsesPin },
+            Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Quiet)
+        changing?.let { toPin -> ChangeSafeSecret(cloud, toPin) { changing = null } }
         GlassButton("Lock now", cloud::lockSafe, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock)
     }
 }
@@ -1408,5 +1435,30 @@ private fun CloudKinds(open: (String) -> Unit) {
                 }
             }
         }
+    }
+}
+
+
+/** A new PIN or password for the open Safe (beta11). */
+@Composable
+private fun ChangeSafeSecret(cloud: Cloud, pin: Boolean, dismiss: () -> Unit) {
+    val toast = LocalToast.current
+    var value by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    GlassDialog(dismiss, if (pin) "New 6-digit PIN" else "New password", actions = {
+        GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet)
+        if (!pin) GlassButton("Save", {
+            busy = true
+            cloud.changeSafeSecret(value.toCharArray(), false) { error -> busy = false; if (error == null) { toast.show("The Safe now opens with the new password"); dismiss() } else toast.show(error, error = true) }
+        }, kind = ButtonKind.Primary, enabled = value.length >= 8 && !busy)
+    }) {
+        if (pin) PinField(value, { value = it }, onDone = { digits ->
+            busy = true
+            cloud.changeSafeSecret(digits.toCharArray(), true) { error -> busy = false; if (error == null) { toast.show("The Safe now opens with the new PIN"); dismiss() } else toast.show(error, error = true) }
+        })
+        else GlassField(value, { value = it.take(256) }, Modifier.fillMaxWidth(), label = "New password", visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
+        if (busy) GlassProgress(null)
+        Note("The Safe's files stay as they are, and your recovery key keeps working.")
     }
 }

@@ -460,7 +460,8 @@ class Cloud private constructor(private val context: Context) {
         scope.launch {
             runCatching { if (engine.sync()) changed(CloudSpace.Cloud) }
             // A phone with a cached index only reads new messages; look through the whole log once for a Safe.
-            if (safeKeychain == null) runCatching { backend.texts(0).firstNotNullOfOrNull { CloudMessages.readKeychain(it.second, safe = true) }?.let(::foundSafe) }
+            // The newest Safe keychain wins: changing the PIN or password posts a new one.
+            if (safeKeychain == null) runCatching { backend.texts(0).mapNotNull { CloudMessages.readKeychain(it.second, safe = true) }.lastOrNull()?.let(::foundSafe) }
             if (safeKeychain == null) safeState.value = SafePhase.NotSetUp
         }
         // Pick up changes made on another phone as they arrive.
@@ -592,9 +593,14 @@ class Cloud private constructor(private val context: Context) {
     /** Stops keeping the cloud's key on this phone: the passphrase or recovery key is asked at the next start. */
     fun forgetCloudKey() = secrets.clear(MASTER, KEYCHAIN_SEEN)
 
-    fun setupSafe(passphrase: CharArray) {
+    /** Whether the Safe is opened with a 6-digit PIN on this phone (beta11) rather than a password. */
+    val safeUsesPin get() = secrets.plain(SAFE_TYPE) == "pin"
+
+    fun setupSafe(passphrase: CharArray, pin: Boolean = false) {
         val backend = backend ?: return
-        if (passphrase.size < 8) { safeState.value = SafePhase.NotSetUp; passphrase.fill(' '); return }
+        val valid = if (pin) passphrase.size == 6 && passphrase.all(Char::isDigit) else passphrase.size >= 8
+        if (!valid) { safeState.value = SafePhase.NotSetUp; passphrase.fill(' '); return }
+        secrets.putPlain(SAFE_TYPE, if (pin) "pin" else "password")
         safeState.value = SafePhase.Working("Making the Safe's keys")
         scope.launch {
             try {
@@ -667,6 +673,27 @@ class Cloud private constructor(private val context: Context) {
         SafeLock.seal(context, key) { sealed, error ->
             if (sealed != null) secrets.putPlain(SAFE_BIO, CloudCrypto.b64(sealed))
             done(if (sealed == null) error ?: "Fingerprint unlock wasn't turned on." else null)
+        }
+    }
+
+    /**
+     * Changes how the Safe opens: a new PIN or password (the Safe must be open). Its files keep the same key; only the
+     * wrapped copy in the channel changes, and the recovery key keeps working.
+     */
+    fun changeSafeSecret(secret: CharArray, pin: Boolean, done: (String?) -> Unit) {
+        val backend = backend ?: return done("The cloud isn't open.")
+        val keys = safeKeychain ?: return done("The Safe isn't set up.")
+        val key = safeKey ?: return done("Unlock the Safe first.")
+        scope.launch {
+            val error = try {
+                val next = withContext(Dispatchers.Default) { keys.withPassphrase(key, secret) }
+                backend.sendText(CloudMessages.keychain(next, safe = true))
+                safeKeychain = next
+                secrets.putText(SAFE_KEYCHAIN, next.json())
+                secrets.putPlain(SAFE_TYPE, if (pin) "pin" else "password")
+                null
+            } catch (e: Throwable) { if (e is kotlinx.coroutines.CancellationException) throw e; friendly(e) } finally { secret.fill(' ') }
+            withContext(Dispatchers.Main) { done(error) }
         }
     }
 
@@ -980,6 +1007,7 @@ class Cloud private constructor(private val context: Context) {
         private const val SAFE_BIO = "safeBiometric"
         private const val SAFE_STRICT = "safeStrict"
         private const val SAFE_KEY = "safeKey"
+        private const val SAFE_TYPE = "safeType"
         private const val PROFILE_NAME = "profileName"
         private const val PROFILE_USER = "profileUser"
         private const val SAFE_INDEX_PURPOSE = "prism-safe-index-v1"

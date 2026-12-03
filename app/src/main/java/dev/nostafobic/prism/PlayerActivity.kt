@@ -113,7 +113,7 @@ class PlayerActivity : ComponentActivity() {
         }, MoreExecutors.directExecutor())
         val store = GrabStore.get(this)
         lifecycleScope.launch { PlaybackService.sleep.collect { view = view.copy(sleep = it) } }
-        setContent {
+        setContent { dev.nostafobic.prism.AppLockGate {
             val prefs by store.settings.collectAsState()
             val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
             val fullscreen = landscape && view.video
@@ -131,7 +131,7 @@ class PlayerActivity : ComponentActivity() {
                     }
                 }
             }
-        }
+        } }
     }
 
     /** Copies what the screen shows out of the player; the queue is rebuilt only when the playlist changes. */

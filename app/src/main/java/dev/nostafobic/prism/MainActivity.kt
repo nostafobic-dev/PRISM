@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
         val touchExploration = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
         // The opening always plays from the launcher; only accessibility and utility launches bypass it (D-5).
         val playIntro = savedInstanceState == null && fromLauncher && hasMotion && !touchExploration
-        setContent {
+        setContent { dev.nostafobic.prism.AppLockGate {
             val store = remember { GrabStore.get(this) }
             val preferences by store.settings.collectAsState()
             var introActive by remember { mutableStateOf(playIntro) }
@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
             if (!touring && !agreed && !introActive) PrismTheme(spectrum = preferences.rgb, dark = preferences.dark) {
                 PrivacyAgreement(onAgree = { PrivacyPolicy.accept(this); agreed = true }, onDecline = { finish() })
             }
-        }
+        } }
         FrameStats.attach(this)
     }
 

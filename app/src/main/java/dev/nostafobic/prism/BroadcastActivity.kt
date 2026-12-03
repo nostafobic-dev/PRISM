@@ -94,7 +94,7 @@ class BroadcastActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
-        setContent {
+        setContent { dev.nostafobic.prism.AppLockGate {
             val store = remember { GrabStore.get(this) }
             val prefs by store.settings.collectAsState()
             val toast = remember { ToastState() }
@@ -110,7 +110,7 @@ class BroadcastActivity : ComponentActivity() {
                     }
                 }
             }
-        }
+        } }
     }
 }
 

@@ -382,6 +382,16 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
         Note("System follows your phone's dark mode. Video itself always plays on black.")
         ToggleRow("Spectrum light", "Colour in effects and the dark theme's background.", prefs.rgb, { value -> store.setPreferences { it.copy(rgb = value) } })
         GlassDivider()
+        // App lock (beta11): turning it on asks once, so nobody locks themselves out.
+        val lockContext = androidx.compose.ui.platform.LocalContext.current
+        var lockOn by remember { mutableStateOf(AppLock.enabled(lockContext)) }
+        val secure = remember { lockContext.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true }
+        ToggleRow("App lock", if (secure) "Ask for your fingerprint, face or screen lock when PRISM opens." else "Set a screen lock in Android's settings first.",
+            lockOn, { on ->
+                if (!on) { AppLock.set(lockContext, false); lockOn = false }
+                else if (secure) dev.nostafobic.prism.cloud.SafeLock.confirm(lockContext) { ok, _ -> if (ok) { AppLock.set(lockContext, true); lockOn = true } }
+            })
+        GlassDivider()
         SectionTitle("PRISM", "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
             GlassButton("Tour", showTour, icon = R.drawable.ic_sides)
