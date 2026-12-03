@@ -39,6 +39,11 @@ The tabs are **Download · Queue · Library · Vault · Hub**. Settings is the g
 - **When**: choose *Now*, *In 1 hour*, *Tonight, 1 AM* or *Tomorrow, 6 AM*, and/or **Wi-Fi only**. PRISM wakes itself up at that time, even if it's closed.
 - **Copied links**: copy a link in another app, then open PRISM. A message offers **Download**. Turn this off in Settings → Downloads.
 
+### Queue
+- **Active** (the default) shows queued, scheduled, downloading and processing items. The red **✕** cancels one.
+- **Done** has **Play**, **Share** and, for videos, **Create vault**.
+- **Failed** also holds cancelled downloads; **Retry** starts them again, the grey **✕** removes them (with **Undo**).
+
 ### Library
 Everything PRISM saved in its download folder: filter by type, search, **Play all**. Tap a video or song to play it in PRISM's player:
 - Audio keeps playing after you leave the app, with lock-screen controls.

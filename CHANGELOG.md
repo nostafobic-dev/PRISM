@@ -9,6 +9,9 @@ Follows the owner's implementation brief: make PRISM dependable before adding po
 **Changed**
 - **Tabs:** Download · Queue · Library · **Vault** · Hub. Vault is its own tab now instead of a page inside Tools.
 - Queue → **Create vault** opens the Vault tab straight into *New vault* with that video already chosen.
+- **Queue filters:** Active · Done · Failed (no more *All*). Queue opens on Active, which includes queued and scheduled items. Cancelled downloads are under Failed, so they can still be retried or dismissed.
+- **Queue cards are more compact:** less padding, a smaller thumbnail, a one-line title, and Cancel sits beside the title (✕ in red) instead of in its own row. A status line that only repeats the state is hidden.
+- Queue builds only the rows on screen, so long queues stay smooth.
 
 **Removed**
 - The **Tools** tab and its pages: Trim & cut, Extract, Compress, Audio tools, Tags & cover, Subtitles and the on-phone Convert page, with their background services.
@@ -19,6 +22,8 @@ Follows the owner's implementation brief: make PRISM dependable before adding po
 - [ ] Vault: create, restore, verify, scan a folder, open a record's info, export history.
 - [ ] Finish a video download, tap **Create vault** in Queue: Vault opens on *New vault* with that video as the carrier.
 - [ ] Hub → paired browser → Convert a file: still works.
+- [ ] Queue: only Active, Done and Failed show; cancel a download and find it under Failed with Retry; the red ✕ cancels the right item.
+- [ ] Queue with 30+ items: scrolling is smooth and every button is easy to tap.
 
 ## 2.0.0-beta04 · 2026-12-02
 

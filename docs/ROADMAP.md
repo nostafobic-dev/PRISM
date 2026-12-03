@@ -17,7 +17,7 @@ Legend: ✅ done · 🔨 in progress · ⏳ planned · *Test this* = needs a rea
 | M6 | Nearby & files | F-01, F-02, F-06 | ✅ 2.0.0-beta01 |
 | M7 | Broadcast | F-11, F-12 | ✅ 2.0.0-beta01 |
 | M8 | Polish & release | Part 5 checklist | 🔨 device checks in docs/TEST_REPORT.md, then release signing |
-| M9 | Hardening (owner's implementation brief, 2.0.0-beta05) | — | 🔨 Tools → Vault tab ✅ · Queue ⏳ · smooth tabs ⏳ · download notification ⏳ · audio artwork ⏳ · Hub certificate guide ⏳ · native phone-to-phone transfer ⏳ · tunnel guide ⏳ |
+| M9 | Hardening (owner's implementation brief, 2.0.0-beta05) | — | 🔨 Tools → Vault tab ✅ · Queue ✅ · smooth tabs ⏳ · download notification ⏳ · audio artwork ⏳ · Hub certificate guide ⏳ · native phone-to-phone transfer ⏳ · tunnel guide ⏳ |
 
 > **2.0.0-beta01:** M1–M7 are implemented and covered by automated tests. What still needs a real phone is listed in [TEST_REPORT.md](TEST_REPORT.md). The milestone notes below describe each milestone as it was planned.
 
