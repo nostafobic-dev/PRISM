@@ -41,6 +41,8 @@
     </queries>
 
     <application
+        android:name=".PrismApplication"
+        android:largeHeap="true"
         tools:replace="android:allowBackup"
         android:allowBackup="false"
         android:icon="@mipmap/ic_prism"

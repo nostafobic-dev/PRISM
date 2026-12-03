@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
@@ -16,6 +17,18 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+
+/**
+ * Telegram's flood limit (beta11): when Telegram asks PRISM to slow down ("retry after N"), PRISM waits the full time
+ * and carries on; [until] is when sending may resume, for the transfers list's countdown (0 when not waiting).
+ */
+object TelegramLimits {
+    val until = MutableStateFlow(0L)
+    /** At least this long between two messages PRISM sends to its channel, so bursts don't trigger the limit. */
+    const val GAP_MS = 2_500L
+    /** The longest PRISM waits out a single limit before reporting the upload as failed. */
+    const val PATIENCE_S = 1_800
+}
 
 /** An error Telegram returned. [retryAfter] is set for flood limits ("Too Many Requests: retry after N"). */
 class TelegramException(val code: Int, message: String) : Exception(message) {
@@ -65,6 +78,12 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
         return { listeners -= block }
     }
 
+    /** Sends [function] without waiting for the answer (safe on TDLib's callback thread). */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun fire(function: TdApi.Function<*>) {
+        if (ready.isCompleted) runCatching { ready.getCompleted().send(function) {} }
+    }
+
     @Suppress("UNCHECKED_CAST")
     suspend fun <T : TdApi.Object> send(function: TdApi.Function<T>): T {
         val client = ready.await()
@@ -76,15 +95,20 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
         }
     }
 
-    /** [send], waiting out Telegram's flood limits up to [patience] seconds in total. */
-    suspend fun <T : TdApi.Object> sendPatiently(function: TdApi.Function<T>, patience: Int = 120): T {
+    /** [send], waiting out Telegram's flood limits up to [patience] seconds in total (shown as a countdown). */
+    suspend fun <T : TdApi.Object> sendPatiently(function: TdApi.Function<T>, patience: Int = TelegramLimits.PATIENCE_S): T =
+        patiently(patience) { send(function) }
+
+    /** Runs [block], waiting and retrying while Telegram answers "retry after N" (cancelling stops the wait at once). */
+    suspend fun <T> patiently(patience: Int = TelegramLimits.PATIENCE_S, block: suspend () -> T): T {
         var waited = 0
         while (true) {
-            try { return send(function) } catch (e: TelegramException) {
+            try { return block() } catch (e: TelegramException) {
                 val wait = e.retryAfter ?: throw e
                 if (waited + wait > patience) throw e
                 waited += wait
-                kotlinx.coroutines.delay(wait * 1000L)
+                TelegramLimits.until.value = System.currentTimeMillis() + wait * 1000L
+                try { kotlinx.coroutines.delay(wait * 1000L + 500) } finally { TelegramLimits.until.value = 0 }
             }
         }
     }
@@ -98,11 +122,23 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
     override val maxPart: Long = if (premium) 3_990L shl 20 else 1_990L shl 20
     private val fetched = ConcurrentHashMap<Long, Int>()
 
-    override suspend fun sendText(text: String): Long =
-        awaitSent(TdApi.InputMessageText(TdApi.FormattedText(text, emptyArray()), TdApi.LinkPreviewOptions().apply { isDisabled = true }, false)) {}
+    private val gate = kotlinx.coroutines.sync.Mutex()
+    private var lastSend = 0L
 
-    override suspend fun sendFile(file: File, progress: (Long) -> Unit): Long =
-        awaitSent(TdApi.InputMessageDocument(TdApi.InputFileLocal(file.absolutePath), null, true, TdApi.FormattedText("", emptyArray())), progress)
+    /** Keeps messages at least [TelegramLimits.GAP_MS] apart, so a batch of uploads doesn't hit Telegram's limit. */
+    private suspend fun pace() = gate.withLock {
+        val wait = lastSend + TelegramLimits.GAP_MS - System.currentTimeMillis()
+        if (wait > 0) kotlinx.coroutines.delay(wait)
+        lastSend = System.currentTimeMillis()
+    }
+
+    override suspend fun sendText(text: String): Long = telegram.patiently {
+        pace(); awaitSent(TdApi.InputMessageText(TdApi.FormattedText(text, emptyArray()), TdApi.LinkPreviewOptions().apply { isDisabled = true }, false)) {}
+    }
+
+    override suspend fun sendFile(file: File, progress: (Long) -> Unit): Long = telegram.patiently {
+        pace(); awaitSent(TdApi.InputMessageDocument(TdApi.InputFileLocal(file.absolutePath), null, true, TdApi.FormattedText("", emptyArray())), progress)
+    }
 
     /** Sends [content] and waits until Telegram has stored it (uploads finish first). Cancelling stops the upload. */
     private suspend fun awaitSent(content: TdApi.InputMessageContent, progress: (Long) -> Unit): Long {
@@ -117,6 +153,8 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
                 }
                 is TdApi.UpdateMessageSendFailed -> if (update.message.chatId == chatId) {
                     val error = TelegramException(update.error.code, update.error.message)
+                    // Fire and forget: this runs on TDLib's own thread, which must never wait for an answer.
+                    if (error.retryAfter != null) telegram.fire(TdApi.DeleteMessages(chatId, longArrayOf(update.message.id), true))
                     if (temp.get() == update.oldMessageId) done.completeExceptionally(error) else early[update.oldMessageId] = error
                 }
                 is TdApi.UpdateFile -> if (fileId.get() != 0L && update.file.id.toLong() == fileId.get()) progress(update.file.remote.uploadedSize)

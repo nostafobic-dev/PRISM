@@ -88,7 +88,13 @@ data class CloudTransfer(
  * Nothing goes to any server but Telegram's, and encrypted folders only send ciphertext.
  */
 class Cloud private constructor(private val context: Context) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // An unexpected error in background cloud work must never close PRISM: it is recorded and shown instead (beta11).
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
+        dev.nostafobic.prism.CrashLog.record(context, e, fatal = false)
+        val message = friendly(e)
+        if (safeState.value is SafePhase.Working) safeState.value = SafePhase.Failed(message)
+        if (phaseState.value is CloudPhase.Preparing || phaseState.value == CloudPhase.Starting) phaseState.value = CloudPhase.Failed(message)
+    })
     private val secrets = DeviceSecrets(context)
     private val phaseState = MutableStateFlow<CloudPhase>(if (secrets.plain(CONNECTED) == "1") CloudPhase.Starting else CloudPhase.Off)
     val phase: StateFlow<CloudPhase> = phaseState.asStateFlow()
@@ -145,6 +151,12 @@ class Cloud private constructor(private val context: Context) {
     fun connect() {
         if (!hasAppId) { phaseState.value = CloudPhase.AppId(); return }
         start()
+    }
+
+    /** "Try again" after a failure: re-reads the cloud if Telegram is signed in, otherwise starts signing in. */
+    fun retry() {
+        val client = telegram
+        if (client != null && client.auth.value is TdApi.AuthorizationStateReady) scope.launch { prepare(client) } else connect()
     }
 
     fun saveAppId(id: String, hash: String) {
@@ -236,6 +248,12 @@ class Cloud private constructor(private val context: Context) {
         }
     }
 
+    /** Words for any failure, including running out of memory while deriving a key. */
+    private fun friendly(e: Throwable): String = when (e) {
+        is OutOfMemoryError -> "This phone ran out of free memory while working on your keys. Close other apps and try again."
+        else -> authError(e)
+    }
+
     private fun durationWords(seconds: Int) = when {
         seconds < 90 -> "$seconds seconds"
         seconds < 5400 -> "${seconds / 60} minutes"
@@ -290,17 +308,28 @@ class Cloud private constructor(private val context: Context) {
             val me = client.send(TdApi.GetMe())
             account = listOf(me.firstName, me.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "your account" }
             loadProfile(client, me)
+            var createdNow = false
             val chat = findChannel(client) ?: run {
                 phaseState.value = CloudPhase.Preparing("Creating your private PRISM Cloud channel")
+                createdNow = true
                 createChannel(client)
             }
             secrets.putPlain(CHANNEL, chat.toString())
             backend = TelegramCloud(client, chat, me.isPremium)
-            val pinned = backend!!.pinned()
-            val found = pinned?.second?.let { CloudMessages.readKeychain(it) } ?: findKeychain(backend!!)
+            var found: Keychain? = null
+            // Telegram can answer slowly or partly right after signing in: look a few times before deciding there's no key.
+            for (attempt in 0 until if (createdNow) 1 else 4) {
+                if (attempt > 0) { phaseState.value = CloudPhase.Preparing("Reading your cloud's key"); delay(1500L * attempt) }
+                found = runCatching { backend!!.pinned()?.second?.let { CloudMessages.readKeychain(it) } ?: findKeychain(backend!!) }.getOrNull()
+                if (found != null) break
+            }
             keychain = found
             val stored = secrets.get(MASTER)
+            val emptyChannel = createdNow || runCatching { client.send(TdApi.GetChat(chat)).lastMessage == null }.getOrDefault(false)
             when {
+                // A channel that already has messages has a key somewhere: never make a second one (that would hide every file).
+                found == null && !emptyChannel -> phaseState.value = CloudPhase.Failed(
+                    "PRISM couldn't read your cloud's key from Telegram just now. Your files are safe. Wait a minute and tap Try again.")
                 found == null -> phaseState.value = CloudPhase.NewPassphrase()
                 stored != null && seenKeychain() == found -> open(stored)
                 else -> phaseState.value = CloudPhase.Unlock()
@@ -577,7 +606,7 @@ class Cloud private constructor(private val context: Context) {
                 pendingSafe = created.masterKey
                 safeState.value = SafePhase.Recovery(RecoveryKey.format(created.recovery))
                 created.recovery.fill(0)
-            } catch (e: Exception) { safeState.value = SafePhase.Failed(authError(e)) }
+            } catch (e: Throwable) { if (e is kotlinx.coroutines.CancellationException) throw e; safeState.value = SafePhase.Failed(friendly(e)) }
         }
     }
 
@@ -593,9 +622,11 @@ class Cloud private constructor(private val context: Context) {
         val keys = safeKeychain ?: return
         safeState.value = SafePhase.Working("Unlocking")
         scope.launch {
-            val key = runCatching { withContext(Dispatchers.Default) { keys.unlock(passphrase) } }.getOrNull()
+            val attempt = runCatching { withContext(Dispatchers.Default) { keys.unlock(passphrase) } }
+            val key = attempt.getOrNull()
             passphrase.fill(' ')
             when {
+                attempt.exceptionOrNull() is OutOfMemoryError -> safeState.value = SafePhase.Locked(friendly(attempt.exceptionOrNull()!!))
                 key == null -> safeState.value = SafePhase.Locked("That passphrase doesn't open the Safe.")
                 strict && fingerprintOn -> withContext(Dispatchers.Main) {
                     val sealed = CloudCrypto.unb64(secrets.plain(SAFE_BIO)!!)
@@ -645,6 +676,15 @@ class Cloud private constructor(private val context: Context) {
     }
 
     private suspend fun openSafe(key: ByteArray) {
+        try { openSafeNow(key) } catch (e: Throwable) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            dev.nostafobic.prism.CrashLog.record(context, e, fatal = false)
+            safeEngine = null
+            safeState.value = SafePhase.Failed("The Safe couldn't open: ${friendly(e)}")
+        }
+    }
+
+    private suspend fun openSafeNow(key: ByteArray) {
         val backend = backend ?: return
         val cached = runCatching {
             secrets.plain(SAFE_INDEX)?.let { CloudIndex.read(JSONObject(String(CloudCrypto.open(key, CloudCrypto.unb64(it), SAFE_INDEX_PURPOSE)))) }
@@ -691,10 +731,13 @@ class Cloud private constructor(private val context: Context) {
      */
     fun upload(uris: List<Uri>, parent: String, space: CloudSpace = CloudSpace.Cloud, removeOriginals: Boolean = false, done: (Int) -> Unit = {}) {
         val engine = engineFor(space) ?: return
-        val items = uris.map { uri -> CloudTransfer(CloudOp.newId(), name(uri), upload = true, total = size(uri) ?: -1) to uri }
-        transferState.update { it + items.map { (t, _) -> t } }
+        val all = uris.map { uri -> CloudTransfer(CloudOp.newId(), name(uri), upload = true, total = size(uri) ?: -1) to uri }
+        // A file already in this folder (same name and size) isn't uploaded twice.
+        val (twice, items) = all.partition { (t, _) -> t.total > 0 && duplicate(engine, parent, t.name, t.total) }
+        transferState.update { it + twice.map { (t, _) -> t.copy(state = CloudTransfer.State.Done, done = t.total, error = SKIPPED) } + items.map { (t, _) -> t } }
+        if (items.isEmpty()) return
         CloudService.start(context)
-        scope.launch {
+        jobs += scope.launch {
             var kept = 0
             for ((transfer, uri) in items) {
                 queue.withLock {
@@ -723,11 +766,13 @@ class Cloud private constructor(private val context: Context) {
      */
     fun uploadFiles(files: List<File>, parent: String, space: CloudSpace = CloudSpace.Cloud, after: (File, Boolean) -> Unit = { _, _ -> }) {
         val engine = engineFor(space) ?: return
-        val items = files.filter { it.isFile }.map { CloudTransfer(CloudOp.newId(), it.name, upload = true, total = it.length()) to it }
+        val all = files.filter { it.isFile }.map { CloudTransfer(CloudOp.newId(), it.name, upload = true, total = it.length()) to it }
+        val (twice, items) = all.partition { (t, _) -> duplicate(engine, parent, t.name, t.total) }
+        transferState.update { it + twice.map { (t, _) -> t.copy(state = CloudTransfer.State.Done, done = t.total, error = SKIPPED) } + items.map { (t, _) -> t } }
+        twice.forEach { (_, f) -> after(f, true) }
         if (items.isEmpty()) return
-        transferState.update { it + items.map { (t, _) -> t } }
         CloudService.start(context)
-        scope.launch {
+        jobs += scope.launch {
             for ((transfer, file) in items) queue.withLock {
                 set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
                 val result = runCatching { engine.upload(fileSource(file), parent) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } } }
@@ -836,6 +881,22 @@ class Cloud private constructor(private val context: Context) {
         return withContext(Dispatchers.IO) { GrabFiles.publish(context, file, destination.copy(section = "Cloud"), node.name) }
     }
 
+    private val jobs = java.util.concurrent.CopyOnWriteArrayList<Job>()
+
+    private fun duplicate(engine: CloudEngine, parent: String, name: String, size: Long) =
+        engine.index.children(parent).any { !it.folder && it.name == name && it.size == size }
+
+    /**
+     * Stops every upload and download now (beta11): running ones are cancelled (a part already sent is removed from
+     * the channel), waiting ones are dropped, and a camera or folder backup in progress stops too.
+     */
+    fun stopTransfers() {
+        jobs.forEach { it.cancel() }; jobs.clear()
+        CameraBackup.stop(context)
+        transferState.update { list -> list.map { if (it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running) it.copy(state = CloudTransfer.State.Failed, error = "Stopped") else it } }
+        settle()
+    }
+
     fun clearFinished() = transferState.update { list -> list.filter { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running } }
 
     private fun set(id: String, change: (CloudTransfer) -> CloudTransfer) = transferState.update { list -> list.map { if (it.id == id) change(it) else it } }
@@ -923,6 +984,7 @@ class Cloud private constructor(private val context: Context) {
         private const val PROFILE_USER = "profileUser"
         private const val SAFE_INDEX_PURPOSE = "prism-safe-index-v1"
         const val CHANNEL_TITLE = "PRISM Cloud"
+        const val SKIPPED = "Already in this folder, skipped"
         const val MARKER = "[prism-cloud:v1]"
 
         @SuppressLint("StaticFieldLeak")

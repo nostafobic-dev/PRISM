@@ -1,0 +1,47 @@
+package dev.nostafobic.prism
+
+import android.app.Application
+import android.content.Context
+import android.os.Build
+import java.io.File
+import java.util.Date
+
+/** PRISM's application: sets up the local crash report before anything else runs. */
+class PrismApplication : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        CrashLog.install(this)
+    }
+}
+
+/**
+ * The last unexpected error, kept on this phone only (beta11). If PRISM closes unexpectedly (or a background job
+ * fails in a way it shouldn't), the stack trace is saved here; You → "Last error report" lets the owner copy it into a
+ * bug report. Nothing is sent anywhere, and it holds no codes, keys or passwords.
+ */
+object CrashLog {
+    private const val FILE = "last-error.txt"
+
+    fun install(context: Context) {
+        val app = context.applicationContext
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching { record(app, error, fatal = true, thread = thread.name) }
+            previous?.uncaughtException(thread, error)
+        }
+    }
+
+    fun record(context: Context, error: Throwable, fatal: Boolean, thread: String = Thread.currentThread().name) {
+        val text = buildString {
+            append("PRISM ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ")
+            append("${Build.MANUFACTURER} ${Build.MODEL}\n")
+            append(if (fatal) "PRISM closed unexpectedly" else "Handled error").append(" on thread $thread · ${Date()}\n\n")
+            append(error.stackTraceToString().take(16_000))
+        }
+        runCatching { File(context.applicationContext.filesDir, FILE).writeText(text) }
+    }
+
+    fun read(context: Context): String? = File(context.filesDir, FILE).takeIf { it.isFile }?.readText()?.takeIf { it.isNotBlank() }
+
+    fun clear(context: Context) { File(context.filesDir, FILE).delete() }
+}

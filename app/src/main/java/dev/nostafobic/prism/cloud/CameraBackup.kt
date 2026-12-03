@@ -63,6 +63,7 @@ object CameraBackup {
     private const val PERIODIC = "prism-camera-periodic"
     private const val TRIGGER = "prism-camera-trigger"
     private const val NOW = "prism-camera-now"
+    private const val TAG = "prism-backup"
 
     private fun prefs(context: Context) = context.getSharedPreferences("prism.camera", Context.MODE_PRIVATE)
 
@@ -118,9 +119,9 @@ object CameraBackup {
     fun schedule(context: Context) {
         val work = WorkManager.getInstance(context)
         val settings = settings(context)
-        if (!settings.active) { work.cancelUniqueWork(PERIODIC); work.cancelUniqueWork(TRIGGER); return }
+        if (!settings.active) { stop(context); return }
         work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE,
-            PeriodicWorkRequestBuilder<CameraBackupWorker>(6, TimeUnit.HOURS).setConstraints(constraints(settings).build()).build())
+            PeriodicWorkRequestBuilder<CameraBackupWorker>(6, TimeUnit.HOURS).setConstraints(constraints(settings).build()).addTag(TAG).build())
         armTrigger(context, settings)
     }
 
@@ -132,7 +133,16 @@ object CameraBackup {
             .setTriggerContentMaxDelay(10, TimeUnit.MINUTES)
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(TRIGGER, ExistingWorkPolicy.REPLACE,
-            OneTimeWorkRequestBuilder<CameraBackupWorker>().setConstraints(trigger).build())
+            OneTimeWorkRequestBuilder<CameraBackupWorker>().setConstraints(trigger).addTag(TAG).build())
+    }
+
+    /** Stops backing up now, including a pass that is uploading this moment (beta11: turning backup off really stops it). */
+    fun stop(context: Context) {
+        val work = WorkManager.getInstance(context)
+        if (!settings(context).active) { work.cancelUniqueWork(PERIODIC); work.cancelUniqueWork(TRIGGER) }
+        work.cancelUniqueWork(NOW)
+        work.cancelAllWorkByTag(TAG)
+        if (statusState.value.running) report(context, statusState.value.copy(running = false, message = "Stopped."))
     }
 
     /** Backs up now (still honouring Wi-Fi only and charging). */
@@ -140,7 +150,7 @@ object CameraBackup {
         val settings = settings(context)
         WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP,
             OneTimeWorkRequestBuilder<CameraBackupWorker>().setConstraints(constraints(settings).setRequiresBatteryNotLow(false).build())
-                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build())
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).addTag(TAG).build())
         statusState.value = statusState.value.copy(message = if (settings.wifiOnly) "Starting when Wi-Fi is available…" else "Starting…")
     }
 
@@ -219,7 +229,7 @@ object CameraBackup {
         var uploaded = 0
         var failed = 0
         for ((i, item) in pending.withIndex()) {
-            if (stopped()) break
+            if (stopped() || !settings(context).on) break
             progress(i, pending.size)
             val month = folder(engine, root, month(item.taken), settings.encrypt)
             val source = cloud.source(item.uri, item.name, item.key, item.taken)
@@ -243,6 +253,7 @@ object CameraBackup {
         for ((i, pair) in files.withIndex()) {
             if (stopped()) break
             val (folder, file) = pair
+            if (folder.path !in settings(context).folders) continue
             progress(i, files.size)
             val parents = listOf(FOLDERS, folder.name) + (file.parentFile?.relativeTo(folder)?.invariantSeparatorsPath?.split('/').orEmpty())
             val parent = runCatching { cloud.ensureFolder(parents, settings.encrypt) }.getOrNull() ?: continue

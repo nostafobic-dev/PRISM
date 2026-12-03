@@ -214,7 +214,7 @@ private fun SetupStep(cloud: Cloud, phase: CloudPhase, askConsent: () -> Unit) {
                 SectionTitle("Cloud is unavailable")
                 Note(phase.message, PrismColors.Fault)
                 Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                    GlassButton("Try again", cloud::connect, kind = ButtonKind.Primary)
+                    GlassButton("Try again", cloud::retry, kind = ButtonKind.Primary)
                     GlassButton("Sign out", cloud::logout, kind = ButtonKind.Quiet)
                 }
             }
@@ -824,12 +824,20 @@ private fun Crumb(text: String, current: Boolean, onClick: () -> Unit) {
 
 @Composable
 private fun Transfers(list: List<CloudTransfer>, clear: () -> Unit) {
+    val cloud = Cloud.get(LocalContext.current)
+    val until by dev.nostafobic.prism.cloud.TelegramLimits.until.collectAsState()
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(until) { while (until > System.currentTimeMillis()) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
+    val active = list.any { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }
     GlassPanel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
             PrismText("Transfers", Modifier.weight(1f), style = Prism.type.headline)
+            if (active) GlassButton("Stop all", cloud::stopTransfers, kind = ButtonKind.Danger)
             if (list.any { it.state == CloudTransfer.State.Done || it.state == CloudTransfer.State.Failed })
                 GlassButton("Clear finished", clear, kind = ButtonKind.Quiet)
         }
+        // Telegram's own speed limit: PRISM waits it out and continues by itself.
+        if (until > now) Note("Telegram asked PRISM to slow down. Uploads continue in ${((until - now) / 1000).let { "%d:%02d".format(it / 60, it % 60) }}, by themselves.", PrismColors.Caution)
         list.takeLast(6).reversed().forEach { t ->
             Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
@@ -838,7 +846,7 @@ private fun Transfers(list: List<CloudTransfer>, clear: () -> Unit) {
                     PrismText(when (t.state) {
                         CloudTransfer.State.Waiting -> "Waiting"
                         CloudTransfer.State.Running -> t.fraction?.let { "${(it * 100).toInt()}%" } ?: "…"
-                        CloudTransfer.State.Done -> "Done"
+                        CloudTransfer.State.Done -> if (t.error == Cloud.SKIPPED) "Skipped" else "Done"
                         CloudTransfer.State.Failed -> "Failed"
                     }, style = Prism.type.caption, color = when (t.state) {
                         CloudTransfer.State.Done -> PrismColors.Success
@@ -848,6 +856,7 @@ private fun Transfers(list: List<CloudTransfer>, clear: () -> Unit) {
                 }
                 if (t.state == CloudTransfer.State.Running) GlassProgress(t.fraction)
                 if (t.state == CloudTransfer.State.Failed && t.error.isNotBlank()) Note(t.error, PrismColors.Fault)
+                if (t.error == Cloud.SKIPPED) Note("Already in this folder, so it wasn't uploaded again.")
             }
         }
     }

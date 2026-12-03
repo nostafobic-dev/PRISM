@@ -347,6 +347,17 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
             GlassButton("Smoothness", { smoothness = true }, kind = ButtonKind.Quiet)
         }
         Note("By nostafobic-dev (AKA ISeeBlueZz). Free software under the GNU GPL v3.0.")
+        // The last unexpected error, so a bug report can include it (stays on this phone until copied).
+        val context = androidx.compose.ui.platform.LocalContext.current
+        var report by remember { mutableStateOf(CrashLog.read(context)) }
+        report?.let { text ->
+            GlassDivider()
+            SectionTitle("Last error report", text.lineSequence().drop(1).firstOrNull().orEmpty())
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                dev.nostafobic.prism.design.CopyButton(text, label = "Copy report")
+                GlassButton("Clear", { CrashLog.clear(context); report = null }, kind = ButtonKind.Quiet)
+            }
+        }
     }
     if (privacy) PrivacyDialog { privacy = false }
     if (smoothness) GlassDialog({ smoothness = false }, "Smoothness", actions = { GlassButton("Done", { smoothness = false }, kind = ButtonKind.Primary) }) {
