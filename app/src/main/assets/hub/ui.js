@@ -1,0 +1,166 @@
+export const by = id => document.getElementById(id);
+export function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text !== undefined && text !== null) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+export function message(target, text = "", bad = false) {
+  target.hidden = !text;
+  target.textContent = text;
+  target.classList.toggle("error", bad);
+}
+let toastTimer;
+export function notify(text, bad = false) {
+  const target = by("toast");
+  clearTimeout(toastTimer);
+  message(target, text, bad);
+  toastTimer = setTimeout(() => message(target), bad ? 8000 : 4500);
+}
+export async function busy(button, task, report = error => notify(error.message, true)) {
+  if (button.dataset.working) return;
+  button.dataset.working = "1";
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+  try { await task(); } catch (error) {
+    if (error.name !== "AbortError") report(error);
+  } finally {
+    delete button.dataset.working;
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+  }
+}
+export function button(text, task, className = "neutral") {
+  const control = node("button", text, className);
+  control.type = "button";
+  control.addEventListener("click", () => busy(control, task));
+  return control;
+}
+export function bytes(value) {
+  if (!Number.isFinite(value) || value < 0) return "Unknown size";
+  if (value < 1024) return value + " B";
+  const units = ["KiB","MiB","GiB","TiB"];
+  let n = value / 1024, i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  return n.toLocaleString(undefined, {maximumFractionDigits: n >= 10 ? 0 : 1}) + " " + units[i];
+}
+export function setOptions(select, choices, placeholder = "", want = select.value) {
+  const signature = JSON.stringify([choices, placeholder]);
+  if (select.dataset.choices !== signature) {
+    select.dataset.choices = signature;
+    const options = choices.map(([value, label]) => new Option(label, String(value)));
+    if (placeholder) options.unshift(new Option(placeholder, ""));
+    select.replaceChildren(...options);
+  }
+  if (Array.from(select.options).some(option => option.value === String(want))) select.value = String(want);
+}
+export function row(title, detail, icon) {
+  const wrap = node("article", null, "glass row");
+  const emblem = node("span", null, "tile-icon icon-" + icon);
+  emblem.setAttribute("aria-hidden", "true");
+  const body = node("div", null, "row-text");
+  const description = node("p", detail);
+  description.hidden = !detail;
+  const controls = node("div", null, "actions");
+  body.append(node("h3", title), description, controls);
+  wrap.append(emblem, body);
+  return {wrap, body, controls};
+}
+export function rows(target, items, signature, render, emptyTitle, emptyDetail) {
+  if (!items.length) {
+    if (!target.firstElementChild?.classList.contains("empty")) {
+      const empty = node("div", null, "empty");
+      empty.append(node("h3", emptyTitle), node("p", emptyDetail)); target.replaceChildren(empty);
+    }
+    return;
+  }
+  const old = new Map(Array.from(target.children).map(el => [el.dataset.id, el]));
+  const seen = new Set();
+  items.forEach((item, index) => {
+    const id = String(item.id), key = signature(item);
+    let element = old.get(id);
+    if (!element || key !== element.dataset.signature) {
+      const fresh = render(item);
+      fresh.dataset.id = id;
+      fresh.dataset.signature = key;
+      if (element) element.replaceWith(fresh); element = fresh;
+    }
+    seen.add(element);
+    if (target.children[index] !== element) target.insertBefore(element, target.children[index] || null);
+  });
+  for (const child of Array.from(target.children)) if (!seen.has(child)) child.remove();
+}
+export const validCode = value => /^(?=[A-Z0-9]*[A-Z])(?=[A-Z0-9]*[0-9])[A-Z0-9]{8}$/.test(value);
+export function wireCode(input) {
+  input.addEventListener("input", () => { input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0,8); input.setCustomValidity(""); });
+}
+export function readCode(input) {
+  const value = input.value.toUpperCase().trim();
+  if (!validCode(value)) {
+    input.setCustomValidity("Enter all eight letters and numbers from the code.");
+    input.reportValidity();
+    throw Error("Check the eight-character code.");
+  }
+  return value;
+}
+const expiryTimers = new WeakMap();
+/**
+ * Shows a one-time code. ttlMs is relative to when the host answered, so phones with different
+ * clocks still agree on the countdown.
+ */
+export function credential(target, code, hint, ttlMs) {
+  if (!validCode(code)) throw Error("The host did not return a valid code.");
+  target.hidden = false;
+  clearInterval(expiryTimers.get(target));
+  const children = [];
+  if (hint) children.push(node("p", hint, "hint"));
+  children.push(node("code", code));
+  if (navigator.clipboard?.writeText) children.push(button("Copy", async () => {
+    await navigator.clipboard.writeText(code); notify("Code copied.");
+  }));
+  if (Number.isFinite(ttlMs)) {
+    const expires = Date.now() + ttlMs;
+    const left = node("p", "", "hint countdown");
+    children.push(left);
+    const tick = () => {
+      const seconds = Math.ceil((expires - Date.now()) / 1000);
+      if (!target.isConnected) return clearInterval(expiryTimers.get(target));
+      if (seconds <= 0) {
+        clearInterval(expiryTimers.get(target));
+        target.replaceChildren(node("p", "Code expired. Request a new one.", "hint"));
+      } else left.textContent = seconds < 120 ? "Expires in " + seconds + " s" : "Expires in " + Math.ceil(seconds / 60) + " min";
+    };
+    tick();
+    expiryTimers.set(target, setInterval(tick, 500));
+  }
+  target.replaceChildren(...children);
+}
+export function showCredential(title, name, code, ttlMs) {
+  by("credential-title").textContent = title;
+  by("credential-name").textContent = name;
+  credential(by("credential-value"), code, "Single-use code", ttlMs);
+  by("credential-dialog").showModal();
+}
+export function showPlayer(title, src, isAudio) {
+  const media = node(isAudio ? "audio" : "video");
+  media.controls = true; media.playsInline = true; media.preload = "metadata";
+  by("player-title").textContent = title;
+  message(by("player-status"));
+  media.addEventListener("error", () => message(by("player-status"), "This browser could not play the media. Check host access and codec support.", true));
+  by("player-body").replaceChildren(media);
+  by("player").showModal();
+  media.src = src;
+  media.play().catch(() => {});
+}
+export function turnOffPlayer() {
+  const media = by("player-body").firstElementChild;
+  if (media) { media.pause(); media.removeAttribute("src"); media.load(); media.remove(); }
+  message(by("player-status"));
+}
+export const idPath = id => encodeURIComponent(String(id));
+export function checkable(text, value, name) {
+  const label = node("label");
+  const input = node("input");
+  input.type = "checkbox"; input.name = name; input.value = value;
+  label.append(input, node("span", text)); return label;
+}

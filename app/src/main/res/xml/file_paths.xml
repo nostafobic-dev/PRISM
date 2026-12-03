@@ -1,0 +1,6 @@
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <external-path name="shared" path="." />
+    <root-path name="volumes" path="storage/" />
+    <cache-path name="hub_items" path="local-hub/" />
+    <cache-path name="hub_trust" path="hub-trust/" />
+</paths>

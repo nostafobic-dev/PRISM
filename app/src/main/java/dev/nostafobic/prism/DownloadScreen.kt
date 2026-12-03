@@ -1,0 +1,320 @@
+package dev.nostafobic.prism
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import dev.nostafobic.prism.design.ButtonKind
+import dev.nostafobic.prism.design.GlassButton
+import dev.nostafobic.prism.design.GlassChoiceChip
+import dev.nostafobic.prism.design.GlassDivider
+import dev.nostafobic.prism.design.GlassField
+import dev.nostafobic.prism.design.GlassIconButton
+import dev.nostafobic.prism.design.GlassPanel
+import dev.nostafobic.prism.design.GlassSegmented
+import dev.nostafobic.prism.design.GlassSelect
+import dev.nostafobic.prism.design.GlassStyle
+import dev.nostafobic.prism.design.LocalToast
+import dev.nostafobic.prism.design.Note
+import dev.nostafobic.prism.design.Prism
+import dev.nostafobic.prism.design.PrismColors
+import dev.nostafobic.prism.design.PrismIcon
+import dev.nostafobic.prism.design.PrismSpace
+import dev.nostafobic.prism.design.PrismText
+import dev.nostafobic.prism.design.SectionTitle
+import dev.nostafobic.prism.design.ToggleRow
+import dev.nostafobic.prism.design.glass
+import dev.nostafobic.prism.design.prismFx
+import dev.nostafobic.prism.design.rememberPrismFx
+import dev.nostafobic.prism.ui.shell.LargeTitle
+import dev.nostafobic.prism.ui.shell.PrismPage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.net.URI
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, requestNotifications: () -> Unit, onQueue: () -> Unit) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboard.current
+    val toast = LocalToast.current
+    val scope = rememberCoroutineScope()
+    val configuration = remember { BringIntoViewRequester() }
+    val fx = rememberPrismFx()
+    var tabName by rememberSaveable { mutableStateOf(MediaTab.VIDEO.name) }
+    val tab = MediaTab.valueOf(tabName)
+    var info by remember { mutableStateOf<MediaDetails?>(null) }
+    var list by remember { mutableStateOf<PlaylistDetails?>(null) }
+    var picked by remember { mutableStateOf(emptySet<String>()) }
+    var inspecting by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf("") }
+    var audio by rememberSaveable { mutableStateOf(false) }
+    var format by rememberSaveable { mutableStateOf("mp4") }
+    var height by rememberSaveable { mutableIntStateOf(0) }
+    var bitrate by rememberSaveable { mutableStateOf("") }
+    var language by rememberSaveable { mutableStateOf("") }
+    var whenName by rememberSaveable { mutableStateOf(DownloadScheduler.When.Now.name) }
+    var wifiOnly by rememberSaveable { mutableStateOf(false) }
+    var selectedCaptions by remember { mutableStateOf(emptySet<String>()) }
+    var savingSubs by remember { mutableStateOf(false) }
+    val normalized = normalizedLink(link)
+    val validation = normalized?.let { tabError(it, tab) }
+
+    LaunchedEffect(link, tab) {
+        if (info?.url != normalized) info = null
+        if (list?.url?.let { Playlists.normalize(normalized ?: "") != it } != false) list = null
+        error = ""
+    }
+
+    fun presets(forAudio: Boolean) {
+        audio = forAudio
+        format = if (forAudio) prefs.audioFormat else prefs.videoFormat
+        height = prefs.videoHeight; bitrate = prefs.audioBitrate; language = ""
+    }
+
+    fun inspect() {
+        val url = normalized ?: return
+        if (validation != null || inspecting) return
+        error = ""; inspecting = true; info = null; list = null
+        fx.start()
+        scope.launch {
+            try {
+                if (tab == MediaTab.PLAYLIST) {
+                    val next = withContext(Dispatchers.IO) { MediaEngine.analyzePlaylist(context, url) }
+                    list = next; picked = next.entries.map { it.url }.toSet(); presets(false)
+                } else {
+                    val next = withContext(Dispatchers.IO) { MediaEngine.analyze(context, url) }
+                    info = next; presets(tab == MediaTab.AUDIO || !next.hasVideo); selectedCaptions = emptySet()
+                }
+            } catch (e: Exception) {
+                error = userError(e); fx.failure()
+            } finally { inspecting = false }
+        }
+    }
+
+    fun plan(url: String, title: String, image: String, captions: List<String>): DownloadPlan {
+        val start = DownloadScheduler.startTime(DownloadScheduler.When.valueOf(whenName))
+        return DownloadPlan(url, title, image, audio, format, height, bitrate, language, if (audio) emptyList() else captions,
+            prefs.destination.forMedia(audio), notBefore = start, wifiOnly = wifiOnly)
+    }
+
+    fun queue(plans: List<DownloadPlan>) {
+        val store = GrabStore.get(context)
+        val jobs = plans.map { p -> store.enqueue(p).also { job ->
+            if (p.scheduled) store.update(job.id) { it.copy(status = DownloadScheduler.waitingText(p)) }
+        } }
+        try {
+            if (plans.any { !it.scheduled }) { DownloadService.start(context); requestNotifications() }
+            DownloadScheduler.schedule(context)
+            if (plans.all { it.scheduled }) toast.show("${plans.size} scheduled · ${DownloadScheduler.waitingText(plans.first())}")
+            onQueue()
+        } catch (e: Exception) {
+            jobs.forEach { job -> store.update(job.id) { it.copy(state = JobState.FAILED, status = userError(e)) } }
+            error = userError(e); fx.failure()
+        }
+    }
+
+    PrismPage {
+        LargeTitle("Download", "Paste a link, choose the quality and PRISM saves it on this phone.")
+        GlassPanel(Modifier.prismFx(fx)) {
+            GlassSegmented(MediaTab.entries.map { it to it.label }, tab, { tabName = it.name; info = null; list = null },
+                Modifier.fillMaxWidth(), enabled = !inspecting)
+            GlassField(
+                value = link, onValueChange = onLink, enabled = !inspecting,
+                label = if (tab == MediaTab.PLAYLIST) "Playlist or channel link" else "Media link", placeholder = tab.example, leading = R.drawable.ic_link,
+                trailing = {
+                    GlassIconButton(
+                        if (link.isEmpty()) R.drawable.ic_paste else R.drawable.ic_close,
+                        if (link.isEmpty()) "Paste link" else "Clear link",
+                        onClick = {
+                            if (link.isNotEmpty()) onLink("") else scope.launch {
+                                val text = clipboard.getClipEntry()?.clipData?.getItemAt(0)?.coerceToText(context)?.toString()
+                                if (!text.isNullOrBlank()) onLink(text)
+                            }
+                        },
+                        enabled = !inspecting,
+                    )
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { inspect() }),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                GlassButton(if (inspecting) "Analyzing…" else "Analyze", ::inspect, icon = R.drawable.ic_link, kind = ButtonKind.Primary,
+                    enabled = normalized != null && validation == null && !inspecting)
+                Note(
+                    if (link.isBlank()) (if (tab == MediaTab.PLAYLIST) "YouTube playlists and channels, and other sites' lists" else "YouTube, Instagram, Facebook and more")
+                    else validation ?: if (normalized == null) "Enter a valid link." else "Ready to analyze",
+                    if (link.isNotBlank() && (normalized == null || validation != null)) PrismColors.Caution else PrismColors.Muted,
+                    Modifier.weight(1f),
+                )
+            }
+            if (validation != null && tab != MediaTab.PLAYLIST && normalized != null && Playlists.looksLikeList(normalized))
+                GlassButton("Open in Playlist tab", { tabName = MediaTab.PLAYLIST.name }, kind = ButtonKind.Quiet)
+            Note(error, PrismColors.Fault)
+        }
+
+        val media = info?.takeIf { it.url == normalized }
+        if (media != null) {
+            LaunchedEffect(media.url) { configuration.bringIntoView(); fx.success() }
+            GlassPanel(Modifier.bringIntoViewRequester(configuration)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(96.dp, 60.dp).clip(RoundedCornerShape(14.dp)).glass(RoundedCornerShape(14.dp), GlassStyle.Tinted),
+                        contentAlignment = Alignment.Center) {
+                        PrismIcon(R.drawable.ic_video, null, tint = PrismColors.Muted)
+                        if (media.thumbnail.startsWith("http")) AsyncImage(media.thumbnail, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+                        PrismText(media.title, style = Prism.type.headline, maxLines = 3)
+                        Note(listOf(media.creator, media.duration.takeIf { it > 0 }?.let(::durationText).orEmpty())
+                            .filter { it.isNotBlank() }.joinToString(" · "))
+                    }
+                }
+                if (media.hasVideo && tab != MediaTab.AUDIO) GlassSegmented(listOf(false to "Video", true to "Audio only"), audio,
+                    { presets(it) }, Modifier.fillMaxWidth())
+                QualityRow(audio, format, { format = it }, height, { height = it }, bitrate, { bitrate = it }, media.heights)
+                if (media.languages.size > 1) GlassSelect("Audio language", language,
+                    listOf("" to "Original") + media.languages.map { it to languageLabel(it) }, { language = it })
+                if (media.captions.isNotEmpty()) {
+                    SectionTitle("Subtitles", if (audio) "Save them as files alongside, or switch to Video to embed." else "Embedded into the video. Up to 12.")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                        media.captions.forEach { track ->
+                            val selected = track.key in selectedCaptions
+                            GlassChoiceChip(track.name + if (track.generated) " · Auto" else "", selected, {
+                                selectedCaptions = if (selected) selectedCaptions - track.key else selectedCaptions + track.key
+                            }, enabled = selected || selectedCaptions.size < 12)
+                        }
+                    }
+                    if (selectedCaptions.isNotEmpty()) GlassButton(if (savingSubs) "Saving subtitles…" else "Save subtitles only", {
+                        savingSubs = true
+                        scope.launch {
+                            runCatching { withContext(Dispatchers.IO) { MediaEngine.saveSubtitles(context, media, selectedCaptions, prefs.destination) } }
+                                .onSuccess { toast.show("Saved ${it.size} subtitle ${if (it.size == 1) "file" else "files"} in Subtitles") }
+                                .onFailure { toast.show(userError(it), error = true) }
+                            savingSubs = false
+                        }
+                    }, icon = R.drawable.ic_subtitles, enabled = !savingSubs)
+                }
+                GlassDivider()
+                WhenRow(whenName, { whenName = it }, wifiOnly, { wifiOnly = it })
+                Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                    GlassButton(if (whenName == DownloadScheduler.When.Now.name && !wifiOnly) "Queue download" else "Schedule",
+                        { queue(listOf(plan(media.url, media.title, media.thumbnail, selectedCaptions.toList()))) },
+                        icon = R.drawable.ic_download, kind = ButtonKind.Primary)
+                    Note("Saves to ${prefs.destination.forMedia(audio).display}", modifier = Modifier.weight(1f))
+                }
+            }
+        }
+
+        val playlist = list
+        if (playlist != null) {
+            LaunchedEffect(playlist.url) { configuration.bringIntoView(); fx.success() }
+            GlassPanel(Modifier.bringIntoViewRequester(configuration)) {
+                SectionTitle(playlist.title, listOf(playlist.owner, "${playlist.entries.size} items" +
+                    if (playlist.truncated) " (first ${Playlists.LIMIT})" else "").filter { it.isNotBlank() }.joinToString(" · "))
+                Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+                    GlassButton("Select all", { picked = playlist.entries.map { it.url }.toSet() }, kind = ButtonKind.Quiet)
+                    GlassButton("None", { picked = emptySet() }, kind = ButtonKind.Quiet)
+                    Box(Modifier.weight(1f))
+                    PrismText("${picked.size} chosen", style = Prism.type.caption, color = PrismColors.Muted)
+                }
+                playlist.entries.forEach { entry ->
+                    val on = entry.url in picked
+                    Row(
+                        Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { picked = if (on) picked - entry.url else picked + entry.url }
+                            .padding(vertical = PrismSpace.xs),
+                        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(72.dp, 44.dp).clip(RoundedCornerShape(10.dp)).glass(RoundedCornerShape(10.dp), GlassStyle.Tinted),
+                            contentAlignment = Alignment.Center) {
+                            if (entry.thumbnail.startsWith("http")) AsyncImage(entry.thumbnail, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                        }
+                        Column(Modifier.weight(1f)) {
+                            PrismText(entry.title, style = Prism.type.callout, maxLines = 2, color = if (on) PrismColors.White else PrismColors.Faint)
+                            if (entry.durationSec > 0) Note(durationText(entry.durationSec))
+                        }
+                        GlassChoiceChip(if (on) "✓" else "+", on, { picked = if (on) picked - entry.url else picked + entry.url })
+                    }
+                }
+            }
+            GlassPanel {
+                GlassSegmented(listOf(false to "Video", true to "Audio"), audio, { presets(it) }, Modifier.fillMaxWidth())
+                QualityRow(audio, format, { format = it }, height, { height = it }, bitrate, { bitrate = it }, emptyList())
+                WhenRow(whenName, { whenName = it }, wifiOnly, { wifiOnly = it })
+                GlassButton("Queue ${picked.size} ${if (picked.size == 1) "item" else "items"}", {
+                    queue(playlist.entries.filter { it.url in picked }.map { plan(it.url, it.title, it.thumbnail, emptyList()) })
+                }, Modifier.fillMaxWidth(), icon = R.drawable.ic_download, kind = ButtonKind.Primary, enabled = picked.isNotEmpty())
+                Note("Downloads run one at a time. Saves to ${prefs.destination.forMedia(audio).display}")
+            }
+        }
+    }
+}
+
+@Composable
+private fun QualityRow(audio: Boolean, format: String, onFormat: (String) -> Unit, height: Int, onHeight: (Int) -> Unit,
+    bitrate: String, onBitrate: (String) -> Unit, heights: List<Int>) {
+    Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
+        if (audio) {
+            GlassSelect("Format", format, audioFormats.map { it to it.uppercase() }, onFormat, Modifier.weight(1f))
+            if (format in lossyAudio) GlassSelect("Bitrate", bitrate, bitrates.map { it to if (it.isBlank()) "Best" else "$it kbps" }, onBitrate, Modifier.weight(1f))
+        } else {
+            GlassSelect("Format", format, listOf("mp4" to "MP4", "mkv" to "MKV"), onFormat, Modifier.weight(1f))
+            val options = (if (heights.isEmpty()) dev.nostafobic.prism.heights.filter { it > 0 }
+                else heights + listOfNotNull(height.takeIf { it > 0 })).distinct().sortedDescending()
+            GlassSelect("Resolution", height.toString(), listOf("0" to "Best") + options.map { it.toString() to "${it}p" },
+                { onHeight(it.toInt()) }, Modifier.weight(1f))
+        }
+    }
+}
+
+/** "Now / later" and "Wi-Fi only" for downloads. */
+@Composable
+private fun WhenRow(whenName: String, onWhen: (String) -> Unit, wifiOnly: Boolean, onWifi: (Boolean) -> Unit) {
+    GlassSelect("When", whenName, DownloadScheduler.When.entries.map { it.name to it.label }, onWhen)
+    ToggleRow("Wi-Fi only", "Wait for an unmetered Wi-Fi connection.", wifiOnly, onWifi)
+}
+
+private fun languageLabel(code: String) = java.util.Locale.forLanguageTag(code).displayName.ifBlank { code }
+
+private fun tabError(link: String, tab: MediaTab): String? {
+    val uri = URI(link)
+    val host = uri.host.lowercase().removePrefix("www.").removePrefix("m.").removePrefix("music.")
+    val path = uri.path.orEmpty()
+    if (tab == MediaTab.PLAYLIST) return null
+    if (Playlists.looksLikeList(link)) return "This is a playlist or channel. Use the Playlist tab."
+    if (tab == MediaTab.SHORTS && !(host == "youtube.com" && path.startsWith("/shorts/"))) return "Use a YouTube Shorts link or select Video."
+    if (tab == MediaTab.REELS && host !in listOf("instagram.com", "facebook.com", "fb.watch", "fb.com")) return "Use an Instagram or Facebook reel link."
+    return null
+}

@@ -1,0 +1,108 @@
+package dev.nostafobic.prism
+
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/**
+ * Owns the in-app player. Playback continues when the app is in the background, with lock-screen
+ * and notification controls from Media3's session, and stops at a sleep timer if one is set.
+ */
+class PlaybackService : MediaSessionService() {
+    private var session: MediaSession? = null
+    private val main = Handler(Looper.getMainLooper())
+    private var fade: Runnable? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        val player = ExoPlayer.Builder(this)
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
+            .setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL)
+            .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
+            .build()
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                // "End of item" sleep: stop when the item that was playing finishes.
+                if (sleepState.value.endOfItem && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) { player.pause(); clearSleep() }
+            }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED && sleepState.value.endOfItem) clearSleep()
+            }
+        })
+        session = MediaSession.Builder(this, player).build()
+        instance = this
+    }
+
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
+
+    /** Stop when the user swipes the app away and nothing is playing. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        val player = session?.player
+        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) stopSelf()
+    }
+
+    override fun onDestroy() {
+        instance = null
+        fade?.let(main::removeCallbacks)
+        session?.run { player.release(); release() }
+        session = null
+        clearSleep()
+        super.onDestroy()
+    }
+
+    private fun schedule(minutes: Int) {
+        fade?.let(main::removeCallbacks)
+        if (minutes <= 0) return
+        val until = System.currentTimeMillis() + minutes * 60_000L
+        sleepState.value = Sleep(until, false)
+        val task = Runnable { fadeOut() }
+        fade = task
+        main.postDelayed(task, minutes * 60_000L - FADE_MS)
+    }
+
+    /** Lowers the volume over 10 s, pauses, then restores it for next time. */
+    private fun fadeOut() {
+        val player = session?.player ?: return
+        val start = player.volume
+        val steps = 20
+        for (i in 1..steps) main.postDelayed({
+            player.volume = start * (1f - i.toFloat() / steps)
+            if (i == steps) { player.pause(); player.volume = start; clearSleep() }
+        }, i * FADE_MS / steps)
+    }
+
+    data class Sleep(val until: Long = 0, val endOfItem: Boolean = false) {
+        val active get() = until > 0 || endOfItem
+    }
+
+    companion object {
+        private const val FADE_MS = 10_000L
+        private var instance: PlaybackService? = null
+        private val sleepState = MutableStateFlow(Sleep())
+        val sleep: StateFlow<Sleep> = sleepState.asStateFlow()
+
+        /** Sets the sleep timer: minutes > 0, 0 = off, -1 = at the end of the current item. */
+        fun setSleep(minutes: Int) {
+            val service = instance
+            service?.fade?.let(service.main::removeCallbacks)
+            when {
+                minutes < 0 -> sleepState.value = Sleep(0, true)
+                minutes == 0 -> clearSleep()
+                else -> service?.schedule(minutes)
+            }
+        }
+
+        private fun clearSleep() { sleepState.value = Sleep() }
+    }
+}

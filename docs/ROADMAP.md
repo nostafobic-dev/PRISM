@@ -1,0 +1,95 @@
+# PRISM rebuild roadmap
+
+> **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
+
+PRISM 2 is rebuilt from scratch rather than patched. The V1.2.0 master audit (kept private, decision N-18) still sets the requirements: every finding (F-01 … F-15) is assigned to the milestone that designs it out. Decision defaults D-1 … D-9 from the audit are adopted in [DECISIONS.md](DECISIONS.md).
+
+Legend: ✅ done · 🔨 in progress · ⏳ planned · *Test this* = needs a real phone.
+
+| Milestone | Theme | Fixes | Status |
+|---|---|---|---|
+| M0 | Foundation | — | ✅ |
+| M1 | Design system & motion | F-13, F-14, F-15 | ✅ 2.0.0-beta01 |
+| M2 | Download & Queue | F-03 | ✅ 2.0.0-beta01 |
+| M3 | Converter | F-04 | ✅ 2.0.0-beta01 |
+| M4 | Vault | — | ✅ 2.0.0-beta01 (ported) |
+| M5 | Hub core | F-05, F-07, F-08, F-09, F-10 | ✅ 2.0.0-beta01 |
+| M6 | Nearby & files | F-01, F-02, F-06 | ✅ 2.0.0-beta01 |
+| M7 | Broadcast | F-11, F-12 | ✅ 2.0.0-beta01 |
+| M8 | Polish & release | Part 5 checklist | 🔨 device checks in docs/TEST_REPORT.md, then release signing |
+
+> **2.0.0-beta01:** M1–M7 are implemented and covered by automated tests. What still needs a real phone is listed in [TEST_REPORT.md](TEST_REPORT.md). The milestone notes below describe each milestone as it was planned.
+
+---
+
+## M0: Foundation ✅
+
+- Repo, docs, CI (debug APK + screenshots as artifacts), shared debug key.
+- Kotlin + Compose with **no Material**. PRISM owns every control.
+- Design tokens (palette, spacing, radii, Geist + PRISM Vector), static glass tier, floating glass tab bar, ambient prism light field.
+- Shell with five sections. Hub home previews the bento layout.
+- Unit tests and Robolectric screenshot tests.
+
+## M1: Design system & motion
+
+**Goal:** real Liquid Glass everywhere, before any feature screen is built.
+
+1. **Backdrop glass:** capture the scene into one shared graphics layer; each glass shape draws a blurred, saturated, edge-refracted copy (RenderEffect + AGSL `RuntimeShader`), plus specular rim and faint chromatic dispersion.
+2. **Glass intensity** (clear ↔ tinted) as a setting.
+3. **Quality governor:** High / Medium / Static from device RAM and frame time.
+4. **Component kit:** GlassButton (content-sized), GlassToggle, GlassField, GlassChoice (segmented/chips), GlassProgress, GlassSheet, GlassMenu, GlassToast, collapsing large title, plus a debug gallery screen.
+5. **PrismFx:** toggle-on refraction bloom, feature-start light sweep, success prism sweep + check morph, failure shake + shimmer, progress shimmer. Each ≤ 450 ms, with haptics; reduced motion falls back to cross-fades.
+6. **Intro film:** reuse `prism_intro.mp4` with **no tap-to-skip** (F-15). Accessibility and utility launches still bypass it (D-5).
+7. **Navigation:** Navigation Compose with container transitions (D-6).
+
+*Done when:* gallery screenshots cover every component at three intensities, and no screen recomposes on a timer while idle.
+*Test this:* glass looks right over moving content, motion is smooth on a mid-range phone, and the intro cannot be skipped by tapping.
+
+## M2: Download & Queue
+
+- Engine: youtubedl-android + yt-dlp + FFmpeg, with an update path for yt-dlp.
+- Download screen: analyze link, video/audio presets, quality, language, subtitles, destination (Downloads/PRISM/Video|Audio, SAF folder, custom path).
+- Queue: foreground service, live progress, cancel/retry/dismiss/undo, subtitle 429 retry.
+- Quick share sheet as a transparent activity hosting a GlassSheet.
+- **OutboundPolicy from day one (F-03):** every outbound request, including caption downloads and each redirect hop, is checked against private, loopback, link-local, CGNAT, multicast and IPv6 ranges.
+
+## M3: Converter (F-04)
+
+Probe-first conversion with typed errors (audio-only → video target, silent video → audio target), a wider container list, quality settings, `-progress` percent/ETA, cancel that kills FFmpeg within about 1 s, per-file results, free-space check, no 3× storage. Works with the hub off.
+
+## M4: Vault
+
+MP4Vault V2 create, restore, verify and scan, compatible with existing vaults. The codec is ported from `reference/v1.2.0` with tests against known vectors.
+
+## M5: Hub core
+
+- HTTPS server with a private CA in Android Keystore, pairing codes, 4 h sessions, devices list.
+- **Layered navigation (F-10):** Hub home → Connect (+ Trust), Nearby, Share files, Broadcast, Convert, Devices. A "Start the hub" gate replaces blank pages.
+- State in a ViewModel, with no 700 ms whole-screen recomposition (F-08).
+- Stopping the hub cancels hub-started jobs and their processes (F-05, D-8).
+- Server fixes (F-07): clean 503 at the connection cap, keep-alive and caching for media, listeners that survive address changes.
+- Hardening (F-09).
+
+## M6: Nearby & files
+
+- **Send / Receive state machine (F-01):** one mode at a time with a Stop button. The other tile is disabled with a reason. No hotspot button or silent hotspot fallback (D-1).
+- **Private codes (F-02):** per-scope lifetimes (15 s for private files and viewers, 120 s for pairing and offers), single use, "Show code" / "New code", **closing the sheet never cancels**, separate **Cancel code**, server-truth status, relative TTL for browsers, private flag survives activity recreation, and an end-to-end HTTPS test.
+- **Library (F-06):** honest "temporary copy" wording, **Stop sharing** with confirm (D-4), **Save a copy** (D-9).
+
+## M7: Broadcast (F-11, F-12)
+
+- Broadcast sessions of media **files** (not camera or mic), with a link `/b/<id>`, OTP gate and a separate **viewer role** that can only use `/api/b/*`.
+- Stream straight from the source Uri with Range, thumbnails, duration and `.srt` → `.vtt`.
+- **Web player:** play/pause, seek with buffered ranges, ±10 s, speed, volume, fullscreen, sleep timer, PiP, background audio (Media Session), resume, shortcuts, loop/shuffle/next.
+- **File-manager view:** grid/list, folders and breadcrumb, sort, search, badges, play all.
+- **Native BroadcastActivity** that keeps streaming in the background until you tap Stop.
+- No WebRTC, StudioActivity, camera or microphone permissions in the rebuild at all.
+
+## M8: Polish & release
+
+JankStats-driven glass quality, pausing offscreen animation, Baseline Profile, TalkBack labels, 48 dp targets, a contrast check at Tinted, the full Part 5 regression checklist, a release signing plan, and `docs/TEST_REPORT.md`.
+
+## Stretch
+
+- Local filtering proxy for yt-dlp to close the DNS-rebinding window (audit C24).
+- On-demand remux for formats browsers cannot play (D-7).

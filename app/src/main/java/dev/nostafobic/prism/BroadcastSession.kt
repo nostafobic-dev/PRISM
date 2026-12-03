@@ -1,0 +1,236 @@
+package dev.nostafobic.prism
+
+import org.json.JSONObject
+import java.io.FileInputStream
+import java.io.InputStream
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+
+/**
+ * One media file in a broadcast. Bytes are streamed straight from the source (a SAF Uri on the
+ * phone, a File in tests); nothing is copied into the cache (audit F-11).
+ */
+internal class BroadcastItem(
+    val id: String,
+    val name: String,
+    val mime: String,
+    val size: Long,
+    /** Folder path inside a picked folder, e.g. "Season 1/Extras"; empty for the top level. */
+    val folder: String = "",
+    val modified: Long = 0,
+    private val opener: () -> FileInputStream,
+    private val subtitleOpener: (() -> InputStream)? = null,
+    private val thumbnailer: (() -> ByteArray?)? = null,
+    durationMs: Long = 0,
+) {
+    @Volatile var durationMs: Long = durationMs
+    @Volatile private var thumbnail: ByteArray? = null
+    @Volatile private var thumbnailTried = false
+
+    val audio get() = mime.startsWith("audio/")
+    val hasSubtitles get() = subtitleOpener != null
+    /** Strong validator for caching: changes whenever the source file changes. */
+    val etag: String by lazy {
+        val digest = MessageDigest.getInstance("SHA-256").digest("$id|$size|$modified|$name".toByteArray())
+        "\"" + hex(digest).take(32) + "\""
+    }
+
+    fun open(): FileInputStream = try { opener() } catch (e: SecurityException) {
+        throw HubError(410, "The host no longer has access to this file. Ask them to pick it again.")
+    } catch (e: java.io.FileNotFoundException) {
+        throw HubError(410, "This file was moved or deleted on the host phone.")
+    }
+
+    fun subtitlesVtt(): String? = subtitleOpener?.let { open ->
+        Subtitles.toVtt(open().use { it.readUpTo(4 * 1024 * 1024) }.toString(Charsets.UTF_8))
+    }
+
+    @Synchronized fun thumbnail(): ByteArray? {
+        if (!thumbnailTried) {
+            thumbnailTried = true
+            thumbnail = runCatching { thumbnailer?.invoke() }.getOrNull()
+        }
+        return thumbnail
+    }
+
+    fun json() = obj(
+        "id" to id, "name" to name, "mime" to mime, "size" to size, "folder" to folder, "modified" to modified,
+        "durationMs" to durationMs, "audio" to audio, "subtitles" to hasSubtitles,
+    )
+}
+
+/**
+ * Watch party: the host drives one item and every viewer follows. Position is stored with the time it
+ * was set, so anyone can compute where playback is now.
+ */
+internal data class Party(val itemId: String, val playing: Boolean, val positionMs: Long, val updatedAt: Long, val durationMs: Long = 0) {
+    fun position(now: Long): Long {
+        val raw = if (playing) positionMs + (now - updatedAt) else positionMs
+        return if (durationMs > 0) raw.coerceIn(0, durationMs) else raw.coerceAtLeast(0)
+    }
+}
+
+internal class BroadcastViewer(val id: String, val name: String, val client: String, val joined: Long, val until: Long) {
+    @Volatile var lastSeen = joined
+    @Volatile var watching = ""
+    fun json(now: Long) = obj("id" to id, "name" to name, "joined" to joined, "watching" to watching,
+        "active" to (now - lastSeen < BroadcastHub.PRESENCE_MS))
+}
+
+internal class Broadcast(
+    val id: String,
+    val title: String,
+    val items: List<BroadcastItem>,
+    val otpRequired: Boolean,
+    val maxViewers: Int,
+) {
+    private val byId = items.associateBy { it.id }
+    fun item(itemId: String) = byId[itemId] ?: throw HubError(404, "This file is not in the broadcast.")
+}
+
+/**
+ * Broadcast sessions with their own viewer role (audit F-11): a viewer cookie only works on
+ * `/api/b/<id>/...`; it can never analyze, download, convert, transfer or use Vault.
+ */
+internal class BroadcastHub(private val access: HubAccess, private val clock: () -> Long = System::currentTimeMillis) {
+    private val rng = SecureRandom()
+    private val viewers = mutableMapOf<String, BroadcastViewer>()
+    private val wires = mutableMapOf<String, MutableSet<java.io.Closeable>>()
+    @Volatile var current: Broadcast? = null
+        private set
+    @Volatile var party: Party? = null
+        private set
+    /** Called when the viewer count may have changed (wake/Wi-Fi locks, notification). */
+    @Volatile var changed: () -> Unit = {}
+
+    fun scope(id: String) = "b:$id"
+
+    @Synchronized fun start(title: String, items: List<BroadcastItem>, otpRequired: Boolean, maxViewers: Int): Broadcast {
+        insist(items.isNotEmpty(), 400, "Choose at least one audio or video file.")
+        insist(items.size <= MAX_ITEMS, 400, "A broadcast can hold up to $MAX_ITEMS files.")
+        stopLocked()
+        val label = title.filter { !it.isISOControl() }.trim().take(80).ifBlank { "PRISM broadcast" }
+        return Broadcast(token(12), label, items, otpRequired, maxViewers.coerceIn(1, MAX_VIEWERS)).also { current = it }
+    }
+
+    @Synchronized fun stop() { stopLocked() }
+
+    private fun stopLocked() {
+        current?.let { access.cancel(scope(it.id)) }
+        current = null
+        party = null
+        viewers.clear()
+        closeWires(wires.keys.toList())
+        changed()
+    }
+
+    /** Remembers an open connection of [viewerId] so removing the viewer cuts its stream at once. */
+    @Synchronized fun tie(viewerId: String, connection: java.io.Closeable) { wires.getOrPut(viewerId) { mutableSetOf() }.add(connection) }
+    @Synchronized fun untie(viewerId: String, connection: java.io.Closeable) { wires[viewerId]?.remove(connection) }
+    private fun closeWires(ids: List<String>) {
+        ids.flatMap { wires.remove(it)?.toList().orEmpty() }.forEach { runCatching { it.close() } }
+    }
+
+    /** A fresh viewer code. [rotate] keeps the previous code alive for the short grace period. */
+    @Synchronized fun code(rotate: Boolean = false): Ticket {
+        val b = current ?: throw HubError(409, "Start a broadcast first.")
+        insist(b.otpRequired, 409, "This broadcast does not use codes.")
+        return access.issue(scope(b.id), CodeLifetime.VIEWER, if (rotate) CodeLifetime.ROTATION_GRACE else 0)
+    }
+
+    @Synchronized fun cancelCode() { current?.let { access.cancel(scope(it.id)) } }
+
+    /** Joins broadcast [id]; returns the viewer's cookie token. */
+    @Synchronized fun join(id: String, code: String, name: String, client: String): String {
+        val b = current?.takeIf { it.id == id } ?: throw HubError(404, "This broadcast has ended.")
+        val time = clock()
+        expire(time)
+        insist(viewers.size < b.maxViewers, 409, "This broadcast is full. Try again later.")
+        if (b.otpRequired) access.consume(scope(b.id), code.trim().uppercase(), client)
+        val label = name.filter { !it.isISOControl() }.trim().take(40).ifBlank { "Viewer" }
+        val key = token(32)
+        viewers[key] = BroadcastViewer(token(8), label, client, time, time + SESSION_MS)
+        changed()
+        return key
+    }
+
+    /** Resolves a viewer cookie for broadcast [id]; marks the viewer as present. */
+    @Synchronized fun viewer(id: String, key: String): Pair<Broadcast, BroadcastViewer> {
+        val b = current?.takeIf { it.id == id } ?: throw HubError(410, "This broadcast has ended.")
+        val time = clock()
+        val v = viewers[key]?.takeIf { it.until > time } ?: throw HubError(401, "Enter the broadcast code to watch.")
+        v.lastSeen = time
+        return b to v
+    }
+
+    @Synchronized fun leave(key: String) { viewers.remove(key)?.let { closeWires(listOf(it.id)); changed() } }
+
+    /** Host removes a viewer: its cookie stops working and its open streams are closed. */
+    @Synchronized fun remove(viewerId: String) {
+        if (viewers.entries.removeAll { it.value.id == viewerId }) { closeWires(listOf(viewerId)); changed() }
+    }
+
+    /** Public facts shown before joining: no file list. */
+    @Synchronized fun info(id: String): JSONObject {
+        val b = current?.takeIf { it.id == id } ?: throw HubError(404, "This broadcast has ended.")
+        return obj("id" to b.id, "title" to b.title, "otp" to b.otpRequired, "files" to b.items.size)
+    }
+
+    @Synchronized fun viewers(): List<BroadcastViewer> = viewers.values.sortedBy { it.joined }
+
+    /** Viewers seen in the last [PRESENCE_MS]. */
+    @Synchronized fun activeViewers(): Int { val t = clock(); return viewers.values.count { t - it.lastSeen < PRESENCE_MS } }
+
+    private fun expire(time: Long) { viewers.entries.removeAll { it.value.until <= time } }
+
+    /** Starts a watch party on [itemId], paused at the start. */
+    @Synchronized fun startParty(itemId: String) {
+        val b = current ?: throw HubError(409, "Start a broadcast first.")
+        val item = b.item(itemId)
+        party = Party(item.id, false, 0, clock(), item.durationMs)
+    }
+
+    /** Host controls: play/pause and/or jump to [seekMs]. */
+    @Synchronized fun controlParty(playing: Boolean? = null, seekMs: Long? = null) {
+        val p = party ?: return
+        val now = clock()
+        val duration = current?.let { b -> runCatching { b.item(p.itemId).durationMs }.getOrNull() } ?: p.durationMs
+        party = p.copy(playing = playing ?: p.playing, positionMs = (seekMs ?: p.position(now)).coerceAtLeast(0), updatedAt = now,
+            durationMs = duration)
+    }
+
+    @Synchronized fun stopParty() { party = null }
+
+    fun state(b: Broadcast, v: BroadcastViewer): JSONObject {
+        val now = clock()
+        return obj(
+            "id" to b.id, "title" to b.title, "viewer" to v.name,
+            "items" to array(b.items.map { it.json() }),
+            "party" to party?.let { obj("item" to it.itemId, "playing" to it.playing, "positionMs" to it.position(now)) },
+        )
+    }
+
+    private fun token(bytes: Int) = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(bytes).also(rng::nextBytes))
+
+    companion object {
+        const val MAX_ITEMS = 2000
+        const val MAX_VIEWERS = 32
+        const val SESSION_MS = 4 * 3_600_000L
+        const val PRESENCE_MS = 30_000L
+        const val COOKIE = "__Host-prism-b"
+    }
+}
+
+/** Subtitle helpers for the web player. */
+internal object Subtitles {
+    /** Converts SRT to WebVTT; VTT passes through. Handles BOMs and CRLF. */
+    fun toVtt(text: String): String {
+        val clean = text.removePrefix("﻿").replace("\r\n", "\n").replace('\r', '\n')
+        if (clean.trimStart().startsWith("WEBVTT")) return clean
+        val body = clean.lines().joinToString("\n") { line ->
+            if ("-->" in line) line.replace(Regex("""(\d{1,2}:\d{2}:\d{2}),(\d{3})"""), "$1.$2") else line
+        }
+        return "WEBVTT\n\n" + body.trim() + "\n"
+    }
+}

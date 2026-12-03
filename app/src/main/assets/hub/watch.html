@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>PRISM · Broadcast</title>
+  <link rel="icon" href="/brand.png">
+  <link rel="stylesheet" href="/watch.css">
+  <script type="module" src="/watch.js"></script>
+</head>
+<body>
+  <div class="field" aria-hidden="true"></div>
+  <header class="bar glass">
+    <div class="brand"><img src="/brand.png" alt=""><strong>PRISM</strong></div>
+    <h1 id="title" class="title">Broadcast</h1>
+    <div class="bar-end">
+      <span id="viewer" class="chip" hidden></span>
+      <button id="leave" type="button" class="chip-button" hidden>Leave</button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Join: OTP gate -->
+    <section id="gate" class="gate" hidden>
+      <form id="join-form" class="glass card join">
+        <span class="lens" aria-hidden="true"></span>
+        <h2 id="gate-title">Join the broadcast</h2>
+        <p id="gate-hint" class="hint">Ask the host for the viewer code. It lasts 15 seconds and works once.</p>
+        <label for="name">Your name</label>
+        <input id="name" maxlength="40" autocomplete="nickname" placeholder="Name shown to the host">
+        <div id="code-row">
+          <label for="code">Viewer code</label>
+          <input id="code" class="code" maxlength="8" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" spellcheck="false" placeholder="8 characters">
+        </div>
+        <button type="submit" class="primary">Watch</button>
+        <p id="gate-message" class="message" role="status" hidden></p>
+      </form>
+    </section>
+
+    <!-- Ended / unavailable -->
+    <section id="ended" class="gate" hidden>
+      <div class="glass card join">
+        <span class="lens off" aria-hidden="true"></span>
+        <h2>Broadcast ended</h2>
+        <p id="ended-text" class="hint">The host stopped this broadcast or removed you.</p>
+        <button id="retry" type="button" class="primary">Try again</button>
+      </div>
+    </section>
+
+    <!-- Library + player -->
+    <section id="room" class="room" hidden>
+      <div id="party" class="party glass" role="status" hidden>
+        <span class="lens small" aria-hidden="true"></span>
+        <span id="party-text">Watch party · in sync with the host</span>
+        <button id="party-toggle" type="button" class="chip-button">Watch on my own</button>
+        <button id="party-join" type="button" class="primary small" hidden>Tap to join playback</button>
+      </div>
+      <div id="stage" class="stage glass" hidden>
+        <div id="screen" class="screen">
+          <video id="video" playsinline preload="metadata"></video>
+          <audio id="audio" preload="metadata"></audio>
+          <div id="art" class="art" hidden><img id="art-img" alt=""><span id="art-glyph" class="glyph-audio" aria-hidden="true"></span></div>
+          <p id="media-error" class="media-error" role="alert" hidden></p>
+        </div>
+        <div class="controls" role="group" aria-label="Player controls">
+          <div class="now"><strong id="now-title">—</strong><span id="now-sub" class="hint"></span></div>
+          <div class="seek">
+            <span id="time" class="time">0:00</span>
+            <div class="track" id="track">
+              <div id="buffered" class="buffered"></div>
+              <input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Seek">
+            </div>
+            <span id="duration" class="time">0:00</span>
+          </div>
+          <div class="buttons">
+            <button id="prev" type="button" class="icon" aria-label="Previous (Shift+N)">⏮&#xFE0E;</button>
+            <button id="back" type="button" class="icon" aria-label="Back 10 seconds (J)">−10</button>
+            <button id="play" type="button" class="icon play" aria-label="Play (Space)">▶&#xFE0E;</button>
+            <button id="ahead" type="button" class="icon" aria-label="Forward 10 seconds (L)">+10</button>
+            <button id="next" type="button" class="icon" aria-label="Next (N)">⏭&#xFE0E;</button>
+            <span class="spacer"></span>
+            <button id="mute" type="button" class="icon" aria-label="Mute (M)">♪</button>
+            <input id="volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume" class="volume">
+            <select id="speed" aria-label="Playback speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select>
+            <select id="sleep" aria-label="Sleep timer"><option value="">Sleep off</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="end">End of item</option></select>
+            <button id="captions" type="button" class="icon" aria-label="Subtitles (C)" aria-pressed="false" hidden>CC</button>
+            <button id="loop" type="button" class="icon" aria-label="Repeat" aria-pressed="false">↻</button>
+            <button id="shuffle" type="button" class="icon" aria-label="Shuffle" aria-pressed="false">⤮</button>
+            <button id="pip" type="button" class="icon" aria-label="Picture in picture (P)" hidden>⧉</button>
+            <button id="full" type="button" class="icon" aria-label="Full screen (F)">⛶&#xFE0E;</button>
+          </div>
+          <p id="sleep-status" class="hint" hidden></p>
+        </div>
+      </div>
+
+      <div class="library">
+        <div class="toolbar glass">
+          <nav id="crumbs" class="crumbs" aria-label="Folders"></nav>
+          <div class="tools">
+            <input id="search" type="search" placeholder="Search files" aria-label="Search files">
+            <select id="sort" aria-label="Sort"><option value="name">Name</option><option value="date">Date</option><option value="size">Size</option><option value="type">Type</option></select>
+            <div class="segmented" role="group" aria-label="View">
+              <button id="as-grid" type="button" aria-pressed="true">Grid</button>
+              <button id="as-list" type="button" aria-pressed="false">List</button>
+            </div>
+            <button id="select" type="button" class="chip-button" aria-pressed="false">Select</button>
+            <button id="play-all" type="button" class="primary small">Play all</button>
+          </div>
+        </div>
+        <p id="selection-bar" class="selection glass" hidden><span id="selection-count">0 selected</span><button id="play-selected" type="button" class="primary small">Play selected</button></p>
+        <div id="files" class="files grid" aria-live="polite"></div>
+        <p id="empty" class="empty" hidden>No files here.</p>
+      </div>
+    </section>
+
+    <section id="loading" class="gate"><p class="hint">Connecting to the host…</p></section>
+  </main>
+  <div id="toast" role="status" aria-live="polite" hidden></div>
+  <noscript><p class="empty">Enable JavaScript to watch this broadcast.</p></noscript>
+</body>
+</html>

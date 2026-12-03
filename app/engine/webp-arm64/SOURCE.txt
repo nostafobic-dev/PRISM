@@ -1,0 +1,4 @@
+libwebp 1.6.0 for aarch64, packaged by Termux.
+https://packages.termux.dev/apt/termux-main/pool/main/libw/libwebp/libwebp_1.6.0.0.0.1+really1.6.0_aarch64.deb
+SHA-256 of the source package
+8ba7fcfadd1a9957a7632c6407d6ef3e41d34dbd96a41769b245592ed4559045
