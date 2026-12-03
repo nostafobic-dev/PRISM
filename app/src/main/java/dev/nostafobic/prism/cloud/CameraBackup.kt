@@ -1,0 +1,255 @@
+package dev.nostafobic.prism.cloud
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.ContentUris
+import android.content.Context
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
+import androidx.core.content.ContextCompat
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.ForegroundInfo
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.OutOfQuotaPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import dev.nostafobic.prism.R
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+/**
+ * Automatic camera-roll backup to PRISM Cloud (decision N-34). New photos and videos are uploaded into
+ * "Camera roll / YYYY-MM" in the main cloud, encrypted unless the user chose otherwise. Each item is remembered by
+ * its name, size and capture time (inside the encrypted log), so nothing is uploaded twice, even from another phone.
+ */
+object CameraBackup {
+    enum class Scope(val label: String) { Camera("Camera only"), CameraAndScreenshots("Camera and screenshots"), Everything("All photos and videos") }
+
+    data class Settings(
+        val on: Boolean = false, val photos: Boolean = true, val videos: Boolean = true,
+        val wifiOnly: Boolean = true, val charging: Boolean = false, val scope: Scope = Scope.Camera, val encrypt: Boolean = true,
+    )
+
+    data class Status(val lastRun: Long = 0, val uploaded: Int = 0, val waiting: Int = -1, val message: String = "", val running: Boolean = false)
+
+    /** One photo or video on the phone. */
+    data class Item(val uri: Uri, val key: String, val name: String, val size: Long, val mime: String, val taken: Long, val path: String, val video: Boolean)
+
+    private val statusState = MutableStateFlow(Status())
+    val status: StateFlow<Status> = statusState.asStateFlow()
+
+    const val FOLDER = "Camera roll"
+    private const val PERIODIC = "prism-camera-periodic"
+    private const val TRIGGER = "prism-camera-trigger"
+    private const val NOW = "prism-camera-now"
+
+    private fun prefs(context: Context) = context.getSharedPreferences("prism.camera", Context.MODE_PRIVATE)
+
+    fun settings(context: Context): Settings = prefs(context).run {
+        Settings(getBoolean("on", false), getBoolean("photos", true), getBoolean("videos", true), getBoolean("wifi", true),
+            getBoolean("charging", false), runCatching { Scope.valueOf(getString("scope", null) ?: "") }.getOrDefault(Scope.Camera), getBoolean("encrypt", true))
+    }
+
+    fun save(context: Context, settings: Settings) {
+        prefs(context).edit().putBoolean("on", settings.on).putBoolean("photos", settings.photos).putBoolean("videos", settings.videos)
+            .putBoolean("wifi", settings.wifiOnly).putBoolean("charging", settings.charging).putString("scope", settings.scope.name)
+            .putBoolean("encrypt", settings.encrypt).apply()
+        schedule(context)
+    }
+
+    fun loadStatus(context: Context) {
+        if (statusState.value.lastRun != 0L || statusState.value.running) return
+        prefs(context).run { statusState.value = Status(getLong("lastRun", 0), getInt("uploaded", 0), getInt("waiting", -1), getString("message", "") ?: "") }
+    }
+
+    private fun report(context: Context, status: Status) {
+        statusState.value = status
+        if (!status.running) prefs(context).edit().putLong("lastRun", status.lastRun).putInt("uploaded", status.uploaded)
+            .putInt("waiting", status.waiting).putString("message", status.message).apply()
+    }
+
+    /** Permissions to ask for. Android 14+ also offers "selected photos only". */
+    fun permissions(): Array<String> = when {
+        Build.VERSION.SDK_INT >= 34 -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+        Build.VERSION.SDK_INT >= 33 -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
+        else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    }
+
+    private fun granted(context: Context, permission: String) = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
+
+    /** Full access to photos and videos. */
+    fun fullAccess(context: Context) = if (Build.VERSION.SDK_INT >= 33)
+        granted(context, Manifest.permission.READ_MEDIA_IMAGES) || granted(context, Manifest.permission.READ_MEDIA_VIDEO)
+    else granted(context, Manifest.permission.READ_EXTERNAL_STORAGE)
+
+    /** Android 14+: the user allowed only some photos. */
+    fun partialAccess(context: Context) = Build.VERSION.SDK_INT >= 34 && !fullAccess(context) && granted(context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
+
+    fun hasAccess(context: Context) = fullAccess(context) || partialAccess(context)
+
+    private fun constraints(settings: Settings) = Constraints.Builder()
+        .setRequiredNetworkType(if (settings.wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED)
+        .setRequiresCharging(settings.charging)
+        .setRequiresBatteryNotLow(true)
+
+    /** A check every six hours, plus a wake-up whenever new photos or videos appear. */
+    fun schedule(context: Context) {
+        val work = WorkManager.getInstance(context)
+        val settings = settings(context)
+        if (!settings.on) { work.cancelUniqueWork(PERIODIC); work.cancelUniqueWork(TRIGGER); return }
+        work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE,
+            PeriodicWorkRequestBuilder<CameraBackupWorker>(6, TimeUnit.HOURS).setConstraints(constraints(settings).build()).build())
+        armTrigger(context, settings)
+    }
+
+    private fun armTrigger(context: Context, settings: Settings) {
+        val trigger = constraints(settings)
+            .addContentUriTrigger(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true)
+            .addContentUriTrigger(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true)
+            .setTriggerContentUpdateDelay(30, TimeUnit.SECONDS)
+            .setTriggerContentMaxDelay(10, TimeUnit.MINUTES)
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(TRIGGER, ExistingWorkPolicy.REPLACE,
+            OneTimeWorkRequestBuilder<CameraBackupWorker>().setConstraints(trigger).build())
+    }
+
+    /** Backs up now (still honouring Wi-Fi only and charging). */
+    fun runNow(context: Context) {
+        val settings = settings(context)
+        WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP,
+            OneTimeWorkRequestBuilder<CameraBackupWorker>().setConstraints(constraints(settings).setRequiresBatteryNotLow(false).build())
+                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build())
+        statusState.value = statusState.value.copy(message = if (settings.wifiOnly) "Starting when Wi-Fi is available…" else "Starting…")
+    }
+
+    /** The stable key an item is remembered by. */
+    fun key(name: String, size: Long, taken: Long) = "cam:$name:$size:$taken"
+
+    /** Which items [scope] covers, by their folder on the phone. */
+    fun inScope(path: String, scope: Scope): Boolean {
+        val p = path.lowercase()
+        return when (scope) {
+            Scope.Camera -> p.startsWith("dcim/")
+            Scope.CameraAndScreenshots -> p.startsWith("dcim/") || "screenshot" in p
+            Scope.Everything -> true
+        }
+    }
+
+    /** Photos and videos on the phone that [settings] covers, newest first. */
+    fun scan(context: Context, settings: Settings): List<Item> {
+        val out = ArrayList<Item>()
+        fun query(collection: Uri, video: Boolean) {
+            val columns = arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.SIZE,
+                MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DATE_MODIFIED, MediaStore.MediaColumns.MIME_TYPE,
+                MediaStore.MediaColumns.RELATIVE_PATH)
+            runCatching {
+                context.contentResolver.query(collection, columns, "${MediaStore.MediaColumns.IS_PENDING} = 0", null,
+                    "${MediaStore.MediaColumns.DATE_MODIFIED} DESC")?.use { c ->
+                    while (c.moveToNext()) {
+                        val name = c.getString(1) ?: continue
+                        val size = c.getLong(2)
+                        if (size <= 0) continue
+                        val taken = if (c.isNull(3)) c.getLong(4) * 1000 else c.getLong(3)
+                        val path = c.getString(6).orEmpty()
+                        if (!inScope(path, settings.scope)) continue
+                        out += Item(ContentUris.withAppendedId(collection, c.getLong(0)), key(name, size, taken), name, size,
+                            c.getString(5) ?: if (video) "video/mp4" else "image/jpeg", taken, path, video)
+                    }
+                }
+            }
+        }
+        if (settings.photos) query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, false)
+        if (settings.videos) query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true)
+        return out.sortedByDescending { it.taken }
+    }
+
+    fun month(taken: Long): String = SimpleDateFormat("yyyy-MM", Locale.US).format(Date(taken))
+
+    /** Items already in the cloud: what "Free up space" may remove from the phone. */
+    fun backedUp(context: Context, engine: CloudEngine): List<Uri> {
+        val done = engine.index.sources()
+        return scan(context, settings(context).copy(photos = true, videos = true, scope = Scope.Everything)).filter { it.key in done }.map { it.uri }
+    }
+
+    private suspend fun folder(engine: CloudEngine, parent: String, name: String, encrypted: Boolean): String =
+        engine.index.children(parent).firstOrNull { it.folder && it.name == name }?.id ?: engine.makeFolder(parent, name, encrypted).id
+
+    /** One backup pass. Returns how many items were uploaded. [stopped] is checked between items. */
+    suspend fun run(context: Context, stopped: () -> Boolean, progress: (Int, Int) -> Unit = { _, _ -> }): Int {
+        val settings = settings(context)
+        if (!settings.on) return 0
+        if (!hasAccess(context)) { report(context, Status(System.currentTimeMillis(), 0, -1, "PRISM needs access to your photos and videos.")); return 0 }
+        val cloud = Cloud.get(context)
+        cloud.resume()
+        if (!cloud.awaitReady(90_000)) { report(context, statusState.value.copy(message = "Waiting for PRISM Cloud to be signed in and unlocked.", running = false)); return 0 }
+        val engine = cloud.engine ?: return 0
+        runCatching { engine.sync() }
+        val done = engine.index.sources()
+        val pending = scan(context, settings).filter { it.key !in done }
+        report(context, Status(System.currentTimeMillis(), 0, pending.size, if (pending.isEmpty()) "Everything is backed up." else "Backing up…", running = pending.isNotEmpty()))
+        if (pending.isEmpty()) return 0
+        val root = folder(engine, CloudIndex.ROOT, FOLDER, settings.encrypt)
+        var uploaded = 0
+        var failed = 0
+        for ((i, item) in pending.withIndex()) {
+            if (stopped()) break
+            progress(i, pending.size)
+            val month = folder(engine, root, month(item.taken), settings.encrypt)
+            val source = cloud.source(item.uri, item.name, item.key, item.taken)
+            if (cloud.uploadSources(listOf(source), month) == 1) uploaded++ else failed++
+            report(context, Status(System.currentTimeMillis(), uploaded, pending.size - i - 1, "Backing up…", running = true))
+        }
+        val left = (pending.size - uploaded).coerceAtLeast(0)
+        report(context, Status(System.currentTimeMillis(), uploaded, left, when {
+            left == 0 -> "Everything is backed up."
+            failed > 0 -> "$failed couldn't be uploaded. PRISM tries again later."
+            else -> "Paused. PRISM continues when the conditions allow."
+        }))
+        return uploaded
+    }
+
+    internal fun notification(context: Context, text: String): Notification {
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel("prism_camera", "Camera-roll backup", NotificationManager.IMPORTANCE_LOW))
+        return Notification.Builder(context, "prism_camera").setSmallIcon(R.drawable.ic_cloud_upload)
+            .setContentTitle("Camera-roll backup").setContentText(text).setOngoing(true).setOnlyAlertOnce(true).build()
+    }
+
+    internal fun rearm(context: Context) { if (settings(context).on) armTrigger(context, settings(context)) }
+}
+
+/** Runs one camera-roll backup pass in the foreground, then waits for the next new photo. */
+class CameraBackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        runCatching { setForeground(getForegroundInfo()) }
+        try {
+            CameraBackup.run(applicationContext, { isStopped }) { i, total ->
+                runCatching { setForegroundAsync(info("Uploading ${i + 1} of $total")) }
+            }
+        } catch (e: Exception) {
+            return Result.retry()
+        } finally {
+            CameraBackup.rearm(applicationContext)
+        }
+        return Result.success()
+    }
+
+    override suspend fun getForegroundInfo() = info("Looking for new photos and videos")
+
+    private fun info(text: String) = ForegroundInfo(793, CameraBackup.notification(applicationContext, text), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+}

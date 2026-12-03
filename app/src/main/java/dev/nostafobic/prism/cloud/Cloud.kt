@@ -20,6 +20,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -114,6 +115,11 @@ class Cloud private constructor(private val context: Context) {
 
     /** Whether this build already has a Telegram app ID (from the build) or the user saved one. */
     val hasAppId get() = BuildConfig.TELEGRAM_API_ID != 0 || secrets.plain(API_ID) != null
+
+    /** Waits until the cloud is signed in and unlocked (for background work). False on timeout or when it needs the user. */
+    suspend fun awaitReady(timeoutMs: Long): Boolean = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
+        phase.first { it is CloudPhase.Ready || it is CloudPhase.Off || it is CloudPhase.Failed || it is CloudPhase.Unlock || it is CloudPhase.Phone }
+    } is CloudPhase.Ready
 
     /** Resumes a session from a previous launch. Safe to call often. */
     fun resume() {

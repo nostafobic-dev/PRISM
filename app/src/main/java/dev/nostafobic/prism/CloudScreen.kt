@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
+import dev.nostafobic.prism.cloud.CameraBackup
 import dev.nostafobic.prism.cloud.Cloud
 import dev.nostafobic.prism.cloud.CloudIndex
 import dev.nostafobic.prism.cloud.CloudNode
@@ -75,6 +76,7 @@ import dev.nostafobic.prism.design.GlassIconButton
 import dev.nostafobic.prism.design.GlassPanel
 import dev.nostafobic.prism.design.GlassProgress
 import dev.nostafobic.prism.design.GlassSegmented
+import dev.nostafobic.prism.design.GlassSelect
 import dev.nostafobic.prism.design.GlassStyle
 import dev.nostafobic.prism.design.LocalToast
 import dev.nostafobic.prism.design.Note
@@ -628,6 +630,7 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
             EmptyState(if (safe) R.drawable.ic_lock else R.drawable.ic_cloud, if (folder != CloudIndex.ROOT) "This folder is empty" else if (safe) "The Safe is empty" else "Your cloud is empty",
                 if (safe) "Tap Add files to move private documents, audio and videos in." else "Tap Upload to add files, or New folder to organise them.")
         } else items(items, key = { it.id }) { node -> CloudRow(cloud, node, space, { open(node) }, { menu = node }) }
+        if (!safe) item(key = "camera") { CameraPanel(cloud) }
         item(key = "account") {
             if (safe) SafeSettings(cloud)
             else GlassPanel {
@@ -858,5 +861,91 @@ private fun MoveDialog(cloud: Cloud, node: CloudNode, space: CloudSpace, dismiss
         if (space == CloudSpace.Cloud && !node.folder && index.encrypts(target) != node.encrypted) Note(
             if (node.encrypted) "This file stays encrypted even in an unencrypted folder." else "This file stays unencrypted. Upload it again to encrypt it.",
             PrismColors.Caution)
+    }
+}
+
+@Composable
+private fun CameraPanel(cloud: Cloud) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val scope = rememberCoroutineScope()
+    var settings by remember { mutableStateOf(CameraBackup.settings(context)) }
+    val status by CameraBackup.status.collectAsState()
+    LaunchedEffect(Unit) { CameraBackup.loadStatus(context) }
+    var setup by remember { mutableStateOf(false) }
+    var freeing by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (CameraBackup.hasAccess(context)) setup = true
+        else toast.show("PRISM needs access to your photos and videos to back them up.", error = true)
+    }
+    val delete = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) toast.show("Space freed on this phone")
+    }
+    fun update(next: CameraBackup.Settings) { settings = next; CameraBackup.save(context, next) }
+
+    GlassPanel {
+        SectionTitle("Camera-roll backup", if (settings.on) "On" else "Off")
+        if (!settings.on) {
+            Note("Back up new photos and videos to Camera roll in your cloud automatically, encrypted, on Wi-Fi.")
+            GlassButton("Turn on", { if (CameraBackup.hasAccess(context)) setup = true else ask.launch(CameraBackup.permissions()) },
+                icon = R.drawable.ic_photo, kind = ButtonKind.Primary)
+        } else {
+            val line = when {
+                status.running -> "Backing up · ${status.waiting} left"
+                status.lastRun > 0 -> listOf(status.message, "Checked ${DateUtils.getRelativeTimeSpanString(status.lastRun)}").filter { it.isNotBlank() }.joinToString(" · ")
+                else -> status.message.ifBlank { "Waiting for the first check." }
+            }
+            Note(line, if (status.running) PrismColors.Cyan else PrismColors.Muted)
+            if (status.running) GlassProgress(null)
+            if (CameraBackup.partialAccess(context)) Note("PRISM can only see the photos you picked. To back up everything, allow all photos and videos for PRISM in Android's settings.", PrismColors.Caution)
+            ToggleRow("Photos", null, settings.photos, { update(settings.copy(photos = it)) })
+            ToggleRow("Videos", null, settings.videos, { update(settings.copy(videos = it)) })
+            ToggleRow("Wi-Fi only", "Don't use mobile data.", settings.wifiOnly, { update(settings.copy(wifiOnly = it)) })
+            ToggleRow("Only while charging", null, settings.charging, { update(settings.copy(charging = it)) })
+            GlassSelect("What to back up", settings.scope.name, CameraBackup.Scope.entries.map { it.name to it.label },
+                { update(settings.copy(scope = CameraBackup.Scope.valueOf(it))) }, Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                GlassButton("Back up now", { CameraBackup.runNow(context) }, icon = R.drawable.ic_cloud_upload)
+                GlassButton("Free up space", {
+                    scope.launch {
+                        val uris = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cloud.engine?.let { CameraBackup.backedUp(context, it) }.orEmpty() }
+                        if (uris.isEmpty()) toast.show("Nothing backed up yet that could be removed.") else freeing = uris
+                    }
+                }, kind = ButtonKind.Quiet)
+            }
+            GlassButton("Turn off", { update(settings.copy(on = false)) }, kind = ButtonKind.Quiet)
+        }
+    }
+    if (setup) {
+        var encrypt by remember { mutableStateOf(true) }
+        var wifi by remember { mutableStateOf(settings.wifiOnly) }
+        var what by remember { mutableStateOf(settings.scope) }
+        GlassDialog({ setup = false }, "Back up your camera roll", actions = {
+            GlassButton("Cancel", { setup = false }, kind = ButtonKind.Quiet)
+            GlassButton("Start", {
+                setup = false
+                update(settings.copy(on = true, encrypt = encrypt, wifiOnly = wifi, scope = what))
+                CameraBackup.runNow(context)
+            }, kind = ButtonKind.Primary)
+        }) {
+            Note("New photos and videos go to Camera roll in your cloud, sorted by month. PRISM checks when new ones appear and every few hours, and never uploads the same one twice.")
+            GlassSelect("What to back up", what.name, CameraBackup.Scope.entries.map { it.name to it.label }, { what = CameraBackup.Scope.valueOf(it) }, Modifier.fillMaxWidth())
+            ToggleRow("Wi-Fi only", "Recommended. Videos can be large.", wifi, { wifi = it })
+            ToggleRow("Encrypt the Camera roll folder", "Recommended. Can't be changed later.", encrypt, { encrypt = it })
+            if (!encrypt) Note("Photos are stored as they are, so anyone who gets into your Telegram account, and Telegram itself, can see them.", PrismColors.Caution)
+        }
+    }
+    if (freeing.isNotEmpty()) GlassDialog({ freeing = emptyList() }, "Free up space?", actions = {
+        GlassButton("Cancel", { freeing = emptyList() }, kind = ButtonKind.Quiet)
+        GlassButton("Continue", {
+            val uris = freeing
+            freeing = emptyList()
+            runCatching {
+                val request = android.provider.MediaStore.createDeleteRequest(context.contentResolver, uris)
+                delete.launch(androidx.activity.result.IntentSenderRequest.Builder(request.intentSender).build())
+            }.onFailure { toast.show("Android didn't allow removing them.", error = true) }
+        }, kind = ButtonKind.Primary)
+    }) {
+        Note("${freeing.size} photos and videos are safely in your cloud. Android asks you to confirm before they're deleted from this phone. Encrypted ones can then only be opened in PRISM.")
     }
 }

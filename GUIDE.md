@@ -71,6 +71,12 @@ Your own Telegram account as cloud storage. There's no PRISM server: files go to
 - **Another phone**: sign in to the same Telegram account in PRISM and unlock with the passphrase (or recovery key) to see the same cloud.
 - **Sign out of Telegram** forgets the session and the cloud's key on this phone. Your files stay in Telegram.
 
+**Camera-roll backup** (in the Cloud tab, below your files)
+- **Turn on**, allow access to photos and videos, choose what to back up and keep **Encrypt** and **Wi-Fi only** on unless you have a reason not to, then **Start**.
+- New photos and videos go to **Camera roll / YYYY-MM**. PRISM checks when new ones appear and every few hours, waits while the battery is low, and never uploads the same photo twice.
+- **Back up now** checks straight away. **Free up space** deletes from the phone the photos and videos that are already in your cloud; Android asks you to confirm first.
+- It only runs while you're signed in and the cloud is unlocked on this phone.
+
 **Safe** (switch at the top of the Cloud tab)
 - A second lock for private documents, audio and videos, with **its own passphrase and recovery key**. The cloud's passphrase doesn't open it, and the main cloud can't see what's inside.
 - **Add files** → **Move** removes each original from the phone once it's stored; **Copy** keeps the originals.

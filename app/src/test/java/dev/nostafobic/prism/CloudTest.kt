@@ -269,4 +269,25 @@ class CloudTest {
         val all = channel.texts.values.joinToString() + channel.documents.values.joinToString { it.first + String(it.second, Charsets.ISO_8859_1) }
         for (leak in listOf("Passport", "passport.pdf", "SECRET")) assertFalse("'$leak' leaked", all.contains(leak))
     }
+
+    @Test fun cameraBackupRemembersItemsAcrossPhonesAndPicksTheRightFolders() = runBlocking {
+        val camera = dev.nostafobic.prism.cloud.CameraBackup
+        assertTrue(camera.inScope("DCIM/Camera/", dev.nostafobic.prism.cloud.CameraBackup.Scope.Camera))
+        assertFalse(camera.inScope("Pictures/Screenshots/", dev.nostafobic.prism.cloud.CameraBackup.Scope.Camera))
+        assertTrue(camera.inScope("Pictures/Screenshots/", dev.nostafobic.prism.cloud.CameraBackup.Scope.CameraAndScreenshots))
+        assertFalse(camera.inScope("Download/", dev.nostafobic.prism.cloud.CameraBackup.Scope.CameraAndScreenshots))
+        assertTrue(camera.inScope("Download/", dev.nostafobic.prism.cloud.CameraBackup.Scope.Everything))
+        assertEquals("2023-11", camera.month(java.util.GregorianCalendar(2023, 10, 14, 12, 0).timeInMillis))
+        val key = camera.key("IMG_0001.jpg", 2_345_678, 1_700_000_000_000)
+        val channel = FakeChannel()
+        val master = CloudCrypto.randomKey()
+        val phone = CloudEngine(channel, master, temp.newFolder())
+        val roll = phone.makeFolder("", camera.FOLDER)
+        val bytes = Random(9).nextBytes(4000)
+        phone.upload(CloudSource("IMG_0001.jpg", bytes.size.toLong(), "image/jpeg", 0, { ByteArrayInputStream(bytes) }, source = key), roll.id)
+        assertTrue(key in phone.index.sources())
+        val other = CloudEngine(channel, master, temp.newFolder()).apply { sync() }
+        assertTrue("another phone knows it's already backed up", key in other.index.sources())
+        assertFalse("the key travels only inside the encrypted log", channel.texts.values.any { "IMG_0001" in it })
+    }
 }
