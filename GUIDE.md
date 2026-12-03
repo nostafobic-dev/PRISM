@@ -30,7 +30,7 @@ Everything works on Android 11 and newer. A few effects need newer system featur
 
 ## Using PRISM
 
-The tabs are **Download · Queue · Library · Vault · Hub**. Settings is the gear in the top bar.
+The tabs are **Download · Queue · Library · Cloud · Hub**. Settings is the gear in the top bar.
 
 ### Download
 - **Video / Audio / Shorts / Reels**: paste a link, **Analyze**, pick the quality and tap **Queue download**.
@@ -51,15 +51,25 @@ Everything PRISM saved in its download folder: filter by type, search, **Play al
 ### Queue
 Three filters: **Active** (queued, scheduled, downloading and processing), **Done** and **Failed**. Cancelled downloads are under **Failed**, where **Retry** puts them back in Active and **×** dismisses them (with Undo).
 - **Play** opens a finished file in PRISM's player; the link icon shares it.
-- The lock icon on a finished video opens **Vault → New vault** with that video chosen.
 - While something downloads, the notification shows the item, its state, percent, speed and time left, with **Cancel**. Tap it to jump to that item in the Queue. If notifications are off, downloads still run; the Queue shows **Turn on** to fix it.
 
-### Vault
-Hide files inside an ordinary video as an encrypted MP4Vault V2 backup. The video still plays normally.
-- **New vault**: choose the carrier video, then a file (or **Choose a folder instead**), the passphrase twice and an optional encrypted note. The vault video is saved to your download folder unless you pick another one.
-- **Restore**: choose a vault video and enter the passphrase. **Restore** saves the files; **Verify only** checks the vault without saving anything.
-- **Scan**: choose a folder (and **Include subfolders** if needed) to find vault videos, then **Add to history**.
-- **History** lists the vaults you made or found (turn it off in Settings). **Export history** saves the list.
+### Cloud
+Your own Telegram account as cloud storage. There's no PRISM server: files go to a private channel called **PRISM Cloud** in your account. PRISM isn't made by or affiliated with Telegram.
+
+**First time**
+1. **Connect Telegram** and read what PRISM will and won't do, then **I understand**.
+2. If PRISM asks for an **app ID**: open my.telegram.org in a browser, sign in with your number (the code arrives in your Telegram app), tap **API development tools**, fill in App title *PRISM*, Short name *prism*, Platform *Android*, and **Create application**. Copy **api_id** and **api_hash** into PRISM. You do this once; it stays encrypted on the phone.
+3. Sign in with your phone number and the code Telegram sends (or **Sign in with a QR code** from another device: Telegram → Settings → Devices → Link Desktop Device). Enter your Telegram password if you have two-step verification.
+4. PRISM creates the **PRISM Cloud** channel (muted and archived, so it stays out of your way).
+5. Choose a **passphrase**. Then PRISM shows a **recovery key** once: copy or save it somewhere safe, away from the phone. Without the passphrase or the recovery key, encrypted files can't be opened by anyone, including you.
+
+**Using it**
+- **Upload** files, **New folder** (encrypted by default; you can make a folder unencrypted after reading the warning; this can't be changed later), tap a folder to open it, and the path at the top to go back.
+- **⋯** on any item: **Open on this phone**, **Save to phone** (Downloads / PRISM / Cloud), **Rename**, **Move to…**, **Delete** (removes it from your Telegram for good).
+- Encrypted files show a small lock. Telegram only ever receives scrambled data for them, with random names. Folder names are always private, even for unencrypted folders.
+- Uploads and downloads keep going in the background, with a notification. Files over 2 GB are split into parts automatically.
+- **Another phone**: sign in to the same Telegram account in PRISM and unlock with the passphrase (or recovery key) to see the same cloud.
+- **Sign out of Telegram** forgets the session and the cloud's key on this phone. Your files stay in Telegram.
 
 ### Settings
 **Glass intensity** moves the glass from Clear to Tinted. **Live blur** (Android 12+) blurs what scrolls under the top and tab bars; turn it off if scrolling feels slow. **Spectrum light** turns the color accents on and off (so does the RGB chip in the top bar). **Nearby → Fast phone-to-phone transfer** turns on the beta native transfer (off by default).
@@ -165,7 +175,7 @@ Every time? yes / sometimes / once
 Other side: browser + device, if a second device was involved
 ```
 
-Never send codes, passwords or vault passphrases in a report.
+Never send codes, passwords, cloud passphrases or recovery keys in a report.
 
 ## Request a feature
 

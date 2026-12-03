@@ -1,0 +1,194 @@
+package dev.nostafobic.prism.cloud
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import org.drinkless.tdlib.Client
+import org.drinkless.tdlib.TdApi
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/** An error Telegram returned. [retryAfter] is set for flood limits ("Too Many Requests: retry after N"). */
+class TelegramException(val code: Int, message: String) : Exception(message) {
+    val retryAfter: Int? get() = Regex("retry after (\\d+)").find(message.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
+}
+
+/**
+ * A thin coroutine wrapper over TDLib, Telegram's official client library (decision N-31). It signs in with the
+ * user's own account; PRISM has no server and no bot. TDLib's own log is turned off so nothing about the account
+ * (codes, numbers, messages) is written to the phone's log.
+ */
+internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) {
+    private val ready = CompletableDeferred<Client>()
+    private val listeners = CopyOnWriteArrayList<(TdApi.Object) -> Unit>()
+    private val authState = MutableStateFlow<TdApi.AuthorizationState?>(null)
+    val auth: StateFlow<TdApi.AuthorizationState?> = authState.asStateFlow()
+    @Volatile var closed = false
+        private set
+
+    private val lock = Any()
+    private var client: Client? = null
+    private var parametersPending = false
+
+    fun start() {
+        runCatching { Client.execute(TdApi.SetLogVerbosityLevel(0)) }
+        val created = Client.create({ update ->
+            if (update is TdApi.UpdateAuthorizationState) {
+                val state = update.authorizationState
+                if (state is TdApi.AuthorizationStateWaitTdlibParameters) {
+                    // The first update can arrive before Client.create returns.
+                    val ready = synchronized(lock) { client ?: run { parametersPending = true; null } }
+                    ready?.send(parameters()) {}
+                }
+                if (state is TdApi.AuthorizationStateClosed) closed = true
+                authState.value = state
+            }
+            listeners.forEach { runCatching { it(update) } }
+        }, null, null)
+        val pending = synchronized(lock) { client = created; parametersPending.also { parametersPending = false } }
+        if (pending) created.send(parameters()) {}
+        ready.complete(created)
+    }
+
+    /** Calls [block] for every update until the returned function is called. */
+    fun listen(block: (TdApi.Object) -> Unit): () -> Unit {
+        listeners += block
+        return { listeners -= block }
+    }
+
+    @Suppress("UNCHECKED_CAST")
+    suspend fun <T : TdApi.Object> send(function: TdApi.Function<T>): T {
+        val client = ready.await()
+        return suspendCancellableCoroutine { continuation ->
+            client.send(function) { result ->
+                if (result is TdApi.Error) continuation.resumeWithException(TelegramException(result.code, result.message))
+                else continuation.resume(result as T)
+            }
+        }
+    }
+
+    /** [send], waiting out Telegram's flood limits up to [patience] seconds in total. */
+    suspend fun <T : TdApi.Object> sendPatiently(function: TdApi.Function<T>, patience: Int = 120): T {
+        var waited = 0
+        while (true) {
+            try { return send(function) } catch (e: TelegramException) {
+                val wait = e.retryAfter ?: throw e
+                if (waited + wait > patience) throw e
+                waited += wait
+                kotlinx.coroutines.delay(wait * 1000L)
+            }
+        }
+    }
+}
+
+/**
+ * The cloud's bytes in the user's private "PRISM Cloud" channel: every log entry is a text message and every
+ * file part a document. Telegram only ever receives ciphertext for encrypted folders.
+ */
+internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, premium: Boolean) : CloudBackend {
+    override val maxPart: Long = if (premium) 3_990L shl 20 else 1_990L shl 20
+    private val fetched = ConcurrentHashMap<Long, Int>()
+
+    override suspend fun sendText(text: String): Long =
+        awaitSent(TdApi.InputMessageText(TdApi.FormattedText(text, emptyArray()), TdApi.LinkPreviewOptions().apply { isDisabled = true }, false)) {}
+
+    override suspend fun sendFile(file: File, progress: (Long) -> Unit): Long =
+        awaitSent(TdApi.InputMessageDocument(TdApi.InputFileLocal(file.absolutePath), null, true, TdApi.FormattedText("", emptyArray())), progress)
+
+    /** Sends [content] and waits until Telegram has stored it (uploads finish first). Cancelling stops the upload. */
+    private suspend fun awaitSent(content: TdApi.InputMessageContent, progress: (Long) -> Unit): Long {
+        val done = CompletableDeferred<Long>()
+        val temp = AtomicLong(0)
+        val fileId = AtomicLong(0)
+        val early = ConcurrentHashMap<Long, Any>()
+        val stop = telegram.listen { update ->
+            when (update) {
+                is TdApi.UpdateMessageSendSucceeded -> if (update.message.chatId == chatId) {
+                    if (temp.get() == update.oldMessageId) done.complete(update.message.id) else early[update.oldMessageId] = update.message.id
+                }
+                is TdApi.UpdateMessageSendFailed -> if (update.message.chatId == chatId) {
+                    val error = TelegramException(update.error.code, update.error.message)
+                    if (temp.get() == update.oldMessageId) done.completeExceptionally(error) else early[update.oldMessageId] = error
+                }
+                is TdApi.UpdateFile -> if (fileId.get() != 0L && update.file.id.toLong() == fileId.get()) progress(update.file.remote.uploadedSize)
+            }
+        }
+        try {
+            val message = telegram.sendPatiently(TdApi.SendMessage().apply {
+                chatId = this@TelegramCloud.chatId
+                options = TdApi.MessageSendOptions().apply { disableNotification = true }
+                inputMessageContent = content
+            })
+            if (message.sendingState == null) return message.id
+            (message.content as? TdApi.MessageDocument)?.document?.document?.id?.let { fileId.set(it.toLong()) }
+            temp.set(message.id)
+            when (val result = early.remove(message.id)) {
+                is Long -> return result
+                is Throwable -> throw result
+            }
+            return done.await()
+        } catch (e: CancellationException) {
+            val pending = temp.get()
+            if (pending != 0L) withContext(NonCancellable) { runCatching { telegram.send(TdApi.DeleteMessages(chatId, longArrayOf(pending), true)) } }
+            throw e
+        } finally { stop() }
+    }
+
+    override suspend fun fetch(id: Long, progress: (Long) -> Unit): File {
+        val message = telegram.send(TdApi.GetMessage(chatId, id))
+        val document = (message.content as? TdApi.MessageDocument)?.document?.document ?: throw CloudTransferException("A part of this file is missing from the channel.")
+        fetched[id] = document.id
+        val stop = telegram.listen { if (it is TdApi.UpdateFile && it.file.id == document.id) progress(it.file.local.downloadedSize) }
+        try {
+            val file = telegram.send(TdApi.DownloadFile(document.id, 16, 0, 0, true))
+            if (!file.local.isDownloadingCompleted) throw CloudTransferException("The download stopped before it finished.")
+            return File(file.local.path)
+        } catch (e: CancellationException) {
+            withContext(NonCancellable) { runCatching { telegram.send(TdApi.CancelDownloadFile(document.id, false)) } }
+            throw e
+        } finally { stop() }
+    }
+
+    override suspend fun release(id: Long) {
+        val file = fetched.remove(id) ?: return
+        runCatching { telegram.send(TdApi.DeleteFile(file)) }
+    }
+
+    override suspend fun delete(ids: List<Long>) {
+        ids.distinct().chunked(100).forEach { telegram.sendPatiently(TdApi.DeleteMessages(chatId, it.toLongArray(), true)) }
+    }
+
+    override suspend fun texts(after: Long): List<Pair<Long, String>> {
+        val out = ArrayList<Pair<Long, String>>()
+        val seen = HashSet<Long>()
+        var from = 0L
+        while (true) {
+            val batch = telegram.sendPatiently(TdApi.GetChatHistory(chatId, from, 0, 100, false)).messages.filter { seen.add(it.id) }
+            if (batch.isEmpty()) break
+            var reached = false
+            for (m in batch) {
+                if (m.id <= after) { reached = true; break }
+                (m.content as? TdApi.MessageText)?.let { out += m.id to it.text.text }
+            }
+            if (reached) break
+            from = batch.last().id
+        }
+        return out.asReversed()
+    }
+
+    override suspend fun pinned(): Pair<Long, String>? = runCatching {
+        val m = telegram.send(TdApi.GetChatPinnedMessage(chatId))
+        (m.content as? TdApi.MessageText)?.let { m.id to it.text.text }
+    }.getOrNull()
+
+    override suspend fun pin(id: Long) { telegram.send(TdApi.PinChatMessage(chatId, id, true, false)) }
+}

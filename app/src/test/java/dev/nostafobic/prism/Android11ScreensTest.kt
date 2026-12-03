@@ -29,7 +29,7 @@ class Android11ScreensTest {
     @Test fun nearbyGate() = render("api30-nearby", Destination.Hub, HubPage.Nearby)
     @Test fun library() = render("api30-library", Destination.Library)
     @Test fun settings() = render("api30-settings", Destination.Settings)
-    @Test fun vault() = render("api30-vault", Destination.Vault)
+    @Test fun cloud() = render("api30-cloud", Destination.Cloud)
     @Test fun queue() = render("api30-queue", Destination.Queue)
 
     private fun render(name: String, destination: Destination, hub: HubPage = HubPage.Home) {

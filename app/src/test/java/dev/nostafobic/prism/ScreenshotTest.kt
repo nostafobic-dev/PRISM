@@ -28,7 +28,7 @@ class ScreenshotTest {
     @Test fun queue() = shoot("queue", Destination.Queue)
     @Test fun hub() = shoot("hub", Destination.Hub)
     @Test fun hubNearbyGate() = shoot("hub-nearby", Destination.Hub, HubPage.Nearby)
-    @Test fun vault() = shoot("vault", Destination.Vault)
+    @Test fun cloud() = shoot("cloud", Destination.Cloud)
     @Test fun library() = shoot("library", Destination.Library)
     @Test fun settings() = shoot("settings", Destination.Settings)
 

@@ -1,9 +1,17 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.security.MessageDigest
+import java.util.Properties
 
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+}
+
+fun localSetting(property: String, environment: String): String? {
+    val file = rootProject.file("local.properties")
+    val local = if (file.isFile) Properties().apply { file.inputStream().use { load(it) } }.getProperty(property) else null
+    return local?.takeIf { it.isNotBlank() } ?: System.getenv(environment)?.takeIf { it.isNotBlank() }
 }
 
 // Every CPU type Android 11+ devices use. One APK per ABI plus a universal APK (see `splits` below).
@@ -41,8 +49,13 @@ android {
         // Android 11 and newer; built and tuned for Android 16.
         minSdk = 30
         targetSdk = 36
-        versionCode = 208
-        versionName = "2.0.0-beta06"
+        versionCode = 209
+        versionName = "2.0.0-beta07"
+        // PRISM Cloud (N-31): an optional Telegram app ID baked into the build, from local.properties
+        // (prism.telegramApiId / prism.telegramApiHash) or the environment. Never committed. Without one, the app
+        // asks the user for their own from my.telegram.org.
+        buildConfigField("int", "TELEGRAM_API_ID", (localSetting("prism.telegramApiId", "PRISM_TELEGRAM_API_ID") ?: "0").toIntOrNull()?.toString() ?: "0")
+        buildConfigField("String", "TELEGRAM_API_HASH", "\"" + (localSetting("prism.telegramApiHash", "PRISM_TELEGRAM_API_HASH") ?: "").filter { it.isLetterOrDigit() } + "\"")
     }
 
     signingConfigs {
@@ -155,10 +168,11 @@ dependencies {
     implementation(libs.youtubedl.library)
     add(upstreamFfmpeg.name, "${libs.youtubedl.ffmpeg.get()}@aar")
     implementation(files(ffmpegArchive).builtBy(prepareFfmpeg))
-    implementation(libs.scrypt)
     implementation(libs.nanohttpd)
     implementation(libs.bouncycastle.pkix)
     implementation(libs.zxing.core)
+    // TDLib (Telegram's client library) for PRISM Cloud. The AAR's checksum is pinned below.
+    implementation(libs.tdlib)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 
@@ -168,3 +182,18 @@ dependencies {
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
 }
+
+// PRISM Cloud signs in to people's Telegram accounts through TDLib, a prebuilt native library from JitPack
+// (com.github.tdlibx:td). Pin its exact bytes so a changed upload can never slip into a build (decision N-31).
+val tdlibSha256 = "0ad84491ddc56aa8d7055371fdbae992e83a552a58738e26ab8d779a3676090a"
+val tdlibArchive: Configuration by configurations.creating { isTransitive = false }
+dependencies { add(tdlibArchive.name, "${libs.tdlib.get()}@aar") }
+val verifyTdlib = tasks.register("verifyTdlib") {
+    val archive: FileCollection = tdlibArchive
+    inputs.files(archive)
+    doLast {
+        val digest = MessageDigest.getInstance("SHA-256").digest(archive.singleFile.readBytes()).joinToString("") { "%02x".format(it) }
+        if (digest != tdlibSha256) throw GradleException("TDLib AAR checksum mismatch: $digest")
+    }
+}
+tasks.named("preBuild") { dependsOn(verifyTdlib) }

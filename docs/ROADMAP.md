@@ -2,6 +2,16 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta07: PRISM Cloud, Safe, camera backup, remote access (owner's request)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Vault removed; **Cloud** tab: Telegram sign-in (TDLib), private PRISM Cloud channel, passphrase + recovery key, per-folder encryption, file manager, background transfers | ✅ code + tests (encryption, log, engine against an in-memory channel) · *Test this* with a real Telegram account (N-31, N-32) |
+| 2 | **Safe**: fingerprint and passphrase, backed up to the cloud encrypted | ⏳ next |
+| 3 | **Camera-roll backup**: automatic, Wi-Fi/charging options, skip duplicates, free up space | ⏳ |
+| 4 | **Remote access**: Tailscale for everyone, your own tunnel for advanced users, harder pairing limits | ⏳ |
+| 5 | **Privacy policy** and consent screen | ⏳ (a consent sheet before connecting Telegram is already in) |
+
 ## 2.0.0-beta06: screen sharing, players, touch (owner's request)
 
 | # | Item | Status |
@@ -37,7 +47,7 @@ Legend: ✅ done · 🔨 in progress · ⏳ planned · *Test this* = needs a rea
 | M1 | Design system & motion | F-13, F-14, F-15 | ✅ 2.0.0-beta01 |
 | M2 | Download & Queue | F-03 | ✅ 2.0.0-beta01 |
 | M3 | Converter | F-04 | ✅ 2.0.0-beta01 |
-| M4 | Vault | — | ✅ 2.0.0-beta01 (ported) |
+| M4 | Vault | — | ✅ 2.0.0-beta01 (ported) · removed in beta07 (N-32) |
 | M5 | Hub core | F-05, F-07, F-08, F-09, F-10 | ✅ 2.0.0-beta01 |
 | M6 | Nearby & files | F-01, F-02, F-06 | ✅ 2.0.0-beta01 |
 | M7 | Broadcast | F-11, F-12 | ✅ 2.0.0-beta01 |
@@ -82,7 +92,7 @@ Legend: ✅ done · 🔨 in progress · ⏳ planned · *Test this* = needs a rea
 
 Probe-first conversion with typed errors (audio-only → video target, silent video → audio target), a wider container list, quality settings, `-progress` percent/ETA, cancel that kills FFmpeg within about 1 s, per-file results, free-space check, no 3× storage. Works with the hub off.
 
-## M4: Vault
+## M4: Vault (removed in 2.0.0-beta07, N-32)
 
 MP4Vault V2 create, restore, verify and scan, compatible with existing vaults. The codec is ported from `reference/v1.2.0` with tests against known vectors.
 

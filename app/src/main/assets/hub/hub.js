@@ -20,11 +20,11 @@ function resetSession(ended) {
   for (const dialog of document.querySelectorAll("dialog[open]")) dialog.close();
   turnOffPlayer(); activeFile = ""; unlockedFile = "";
   by("workspace").hidden = true; by("gate").hidden = false;
-  by("vault-password").value = ""; by("media-url").value = ""; by("pair-code").value = "";
-  by("vault-note").value = ""; by("jobs").replaceChildren(); by("files").replaceChildren();
+  by("media-url").value = ""; by("pair-code").value = "";
+  by("jobs").replaceChildren(); by("files").replaceChildren();
   by("devices").replaceChildren(); by("tool-notices").replaceChildren(); by("convert-sources").replaceChildren();
   by("convert-sources").removeAttribute("data-files"); by("credential-value").replaceChildren();
-  for (const field of ["vault-file","vault-payload","recipient","library-offer-file"]) setOptions(by(field),[]);
+  for (const field of ["recipient","library-offer-file"]) setOptions(by(field),[]);
   inspected = null; inspectGeneration++; by("media-inspection").hidden = true; by("media-title").textContent = "";
   by("caption-list").replaceChildren(); view = "downloads";
   Object.assign(choices.video,{format:"",quality:null}); Object.assign(choices.audio,{format:"",quality:null});
@@ -236,7 +236,6 @@ function renderFiles(state) {
     }));
     return tile.wrap;
   },"No shared files","The host can add files from Local Hub on the phone.");
-  setOptions(by("vault-file"),options,"Choose a file"); setOptions(by("vault-payload"),options,"Choose a file");
   const sourceList = by("convert-sources"), signature = JSON.stringify(options);
   if (sourceList.dataset.files !== signature) {
     const selected = new Set(Array.from(sourceList.querySelectorAll("input:checked"),el=>el.value));
@@ -260,23 +259,6 @@ by("convert-form").addEventListener("submit",event=>{
     await action("convert",ids.length===1 ? {id:ids[0],format} : {ids,format});
     selected.forEach(input=>{input.checked=false;});
     await refresh(); notify(ids.length === 1 ? "Conversion submitted." : ids.length+" conversions submitted.");
-  });
-});
-by("vault-mode").addEventListener("change",()=>{
-  const create=by("vault-mode").value==="enc";
-  by("vault-source-label").textContent=create ? "Carrier video" : "Vault video";
-  by("vault-payload-row").hidden=!create; by("vault-payload").required=create;
-});
-by("vault-form").addEventListener("submit",event=>{
-  event.preventDefault(); busy(event.currentTarget.querySelector("button[type=submit]"),async()=>{
-    const mode=by("vault-mode").value, id=by("vault-file").value, payload={id,mode,password:by("vault-password").value};
-    if (mode==="enc") {
-      if (id===by("vault-payload").value) throw Error("Choose a separate file to protect.");
-      payload.payloadId=by("vault-payload").value; payload.note=by("vault-note").value;
-    }
-    const result=await action("vault",payload);
-    by("vault-password").value=""; by("vault-note").value="";
-    await refresh(); notify(result.message || "Vault operation submitted.");
   });
 });
 function renderDevices(state) {

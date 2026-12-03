@@ -1,0 +1,266 @@
+package dev.nostafobic.prism.cloud
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.UUID
+
+/*
+ * The cloud's folder tree is a log of small operations, each sent as one message to the PRISM Cloud channel and
+ * encrypted with the master key (decision N-31). Replaying the log in message order rebuilds the tree on any phone
+ * signed into the same account, so two phones stay in step without a server and nothing is ever overwritten.
+ */
+
+/** One change to the tree. [at] is the phone's clock, kept for display only; order comes from the channel. */
+sealed interface CloudOp {
+    val id: String
+    val at: Long
+
+    data class MakeFolder(override val id: String, val parent: String, val name: String, val encrypted: Boolean,
+        override val at: Long = System.currentTimeMillis()) : CloudOp
+
+    /**
+     * A finished upload. [parts] are the channel messages holding the file's bytes in order; [key] is the file's
+     * own key when it is encrypted (it travels only inside this encrypted entry). [thumb] holds a small preview.
+     */
+    data class AddFile(
+        override val id: String, val parent: String, val name: String, val size: Long, val mime: String,
+        val modified: Long, val sha256: String, val encrypted: Boolean, val key: ByteArray?, val parts: List<Long>,
+        val thumb: Long? = null, val width: Int = 0, val height: Int = 0, val durationMs: Long = 0,
+        /** Set by camera-roll backup so the same photo isn't uploaded twice. */
+        val source: String? = null,
+        override val at: Long = System.currentTimeMillis(),
+    ) : CloudOp {
+        override fun equals(other: Any?) = other is AddFile && id == other.id && parts == other.parts && sha256 == other.sha256
+        override fun hashCode() = id.hashCode()
+    }
+
+    data class Rename(override val id: String, val name: String, override val at: Long = System.currentTimeMillis()) : CloudOp
+    data class Move(override val id: String, val parent: String, override val at: Long = System.currentTimeMillis()) : CloudOp
+    data class Remove(override val id: String, override val at: Long = System.currentTimeMillis()) : CloudOp
+
+    fun json(): JSONObject = when (this) {
+        is MakeFolder -> JSONObject().put("op", "mkdir").put("id", id).put("parent", parent).put("name", name).put("enc", encrypted)
+        is AddFile -> JSONObject().put("op", "file").put("id", id).put("parent", parent).put("name", name).put("size", size)
+            .put("mime", mime).put("mtime", modified).put("sha256", sha256).put("enc", encrypted)
+            .put("parts", JSONArray(parts)).apply {
+                key?.let { put("key", CloudCrypto.b64(it)) }
+                thumb?.let { put("thumb", it) }
+                if (width > 0) put("w", width)
+                if (height > 0) put("h", height)
+                if (durationMs > 0) put("dur", durationMs)
+                source?.let { put("src", it) }
+            }
+        is Rename -> JSONObject().put("op", "rename").put("id", id).put("name", name)
+        is Move -> JSONObject().put("op", "move").put("id", id).put("parent", parent)
+        is Remove -> JSONObject().put("op", "rm").put("id", id)
+    }.put("at", at)
+
+    companion object {
+        fun newId(): String = UUID.randomUUID().toString().replace("-", "").take(20)
+
+        fun read(o: JSONObject): CloudOp {
+            val id = o.getString("id")
+            require(id.isNotBlank() && id.length <= 64) { "Bad id." }
+            val at = o.optLong("at")
+            return when (o.getString("op")) {
+                "mkdir" -> MakeFolder(id, o.getString("parent"), cleanName(o.getString("name")), o.getBoolean("enc"), at)
+                "file" -> AddFile(
+                    id, o.getString("parent"), cleanName(o.getString("name")), o.getLong("size"), o.optString("mime", "application/octet-stream"),
+                    o.optLong("mtime"), o.optString("sha256"), o.getBoolean("enc"),
+                    o.optString("key").takeIf { it.isNotEmpty() }?.let(CloudCrypto::unb64),
+                    o.getJSONArray("parts").let { a -> (0 until a.length()).map { a.getLong(it) } },
+                    if (o.has("thumb")) o.getLong("thumb") else null, o.optInt("w"), o.optInt("h"), o.optLong("dur"),
+                    o.optString("src").takeIf { it.isNotEmpty() }, at,
+                )
+                "rename" -> Rename(id, cleanName(o.getString("name")), at)
+                "move" -> Move(id, o.getString("parent"), at)
+                "rm" -> Remove(id, at)
+                else -> throw IllegalArgumentException("Unknown operation.")
+            }
+        }
+
+        /** Names can't contain path separators or control characters and are at most 255 characters. */
+        fun cleanName(name: String): String =
+            name.replace(Regex("[\\u0000-\\u001f/\\\\]"), "_").trim().take(255).ifBlank { "Untitled" }
+    }
+}
+
+/** The text form of log entries and the keychain as they appear in the channel. */
+object CloudMessages {
+    const val OP = "prism:op1:"
+    const val SAFE_OP = "prism:sop1:"
+    const val KEYCHAIN = "prism:key1:"
+    const val SAFE_KEYCHAIN = "prism:skey1:"
+    private const val OP_PURPOSE = "prism-cloud-op-v1"
+    private const val SAFE_OP_PURPOSE = "prism-safe-op-v1"
+
+    fun op(masterKey: ByteArray, op: CloudOp, safe: Boolean = false): String =
+        (if (safe) SAFE_OP else OP) + CloudCrypto.b64(CloudCrypto.seal(masterKey, op.json().toString().toByteArray(), if (safe) SAFE_OP_PURPOSE else OP_PURPOSE))
+
+    /** The operation in [text], or null when the text isn't one (or is the other space's, or can't be opened). */
+    fun readOp(masterKey: ByteArray, text: String, safe: Boolean = false): CloudOp? {
+        val prefix = if (safe) SAFE_OP else OP
+        if (!text.startsWith(prefix)) return null
+        return runCatching {
+            val plain = CloudCrypto.open(masterKey, CloudCrypto.unb64(text.removePrefix(prefix).trim()), if (safe) SAFE_OP_PURPOSE else OP_PURPOSE)
+            CloudOp.read(JSONObject(String(plain)))
+        }.getOrNull()
+    }
+
+    fun keychain(keychain: Keychain, safe: Boolean = false) = (if (safe) SAFE_KEYCHAIN else KEYCHAIN) + CloudCrypto.b64(keychain.json().toByteArray())
+    fun readKeychain(text: String, safe: Boolean = false): Keychain? {
+        val prefix = if (safe) SAFE_KEYCHAIN else KEYCHAIN
+        if (!text.startsWith(prefix)) return null
+        return runCatching { Keychain.read(String(CloudCrypto.unb64(text.removePrefix(prefix).trim()))) }.getOrNull()
+    }
+}
+
+/** A folder or file in the tree. [message] is the log message that created it (folders) or its upload entry (files). */
+data class CloudNode(
+    val id: String, val parent: String, val name: String, val folder: Boolean, val encrypted: Boolean,
+    val size: Long = 0, val mime: String = "", val modified: Long = 0, val sha256: String = "",
+    val key: ByteArray? = null, val parts: List<Long> = emptyList(), val thumb: Long? = null,
+    val width: Int = 0, val height: Int = 0, val durationMs: Long = 0, val source: String? = null,
+    val at: Long = 0, val message: Long = 0,
+) {
+    val kind: Kind get() = when {
+        folder -> Kind.Folder
+        mime.startsWith("image/") -> Kind.Image
+        mime.startsWith("video/") -> Kind.Video
+        mime.startsWith("audio/") -> Kind.Audio
+        else -> Kind.File
+    }
+    enum class Kind { Folder, Image, Video, Audio, File }
+
+    override fun equals(other: Any?) = other is CloudNode && id == other.id && parent == other.parent && name == other.name &&
+        folder == other.folder && encrypted == other.encrypted && parts == other.parts && thumb == other.thumb && message == other.message
+    override fun hashCode() = id.hashCode()
+}
+
+/**
+ * The tree rebuilt from the log. The root is the empty id and is encrypted. Applying is idempotent and tolerant:
+ * entries about unknown items are ignored, and moving a folder into itself or its own subfolder is refused.
+ */
+class CloudIndex {
+    private val nodes = LinkedHashMap<String, CloudNode>()
+    /** Highest channel message applied. */
+    var last: Long = 0
+        private set
+
+    val size get() = nodes.size
+    fun get(id: String) = nodes[id]
+    fun all(): Collection<CloudNode> = nodes.values
+
+    /** Applies [op] from channel message [message]. Returns true when the tree changed. */
+    fun apply(op: CloudOp, message: Long): Boolean {
+        if (message > last) last = message
+        return when (op) {
+            is CloudOp.MakeFolder -> {
+                if (nodes.containsKey(op.id) || !exists(op.parent)) false
+                else { nodes[op.id] = CloudNode(op.id, op.parent, op.name, true, op.encrypted, at = op.at, message = message); true }
+            }
+            is CloudOp.AddFile -> {
+                if (nodes.containsKey(op.id) || !exists(op.parent)) false
+                else {
+                    nodes[op.id] = CloudNode(op.id, op.parent, op.name, false, op.encrypted, op.size, op.mime, op.modified, op.sha256,
+                        op.key, op.parts, op.thumb, op.width, op.height, op.durationMs, op.source, op.at, message)
+                    true
+                }
+            }
+            is CloudOp.Rename -> nodes[op.id]?.let { nodes[op.id] = it.copy(name = op.name); true } ?: false
+            is CloudOp.Move -> {
+                val node = nodes[op.id] ?: return false
+                if (!exists(op.parent) || op.parent == op.id || (node.folder && isInside(op.parent, op.id))) false
+                else { nodes[op.id] = node.copy(parent = op.parent); true }
+            }
+            is CloudOp.Remove -> {
+                if (!nodes.containsKey(op.id)) false
+                else { (descendants(op.id) + op.id).forEach { nodes.remove(it) }; true }
+            }
+        }
+    }
+
+    private fun exists(id: String) = id == ROOT || nodes[id]?.folder == true
+
+    /** True when [id] is [ancestor] or lies anywhere below it. */
+    fun isInside(id: String, ancestor: String): Boolean {
+        var cursor: String? = id
+        var guard = 0
+        while (cursor != null && cursor != ROOT && guard++ < 10_000) {
+            if (cursor == ancestor) return true
+            cursor = nodes[cursor]?.parent
+        }
+        return ancestor == ROOT
+    }
+
+    fun children(parent: String): List<CloudNode> = nodes.values.filter { it.parent == parent }
+        .sortedWith(compareByDescending<CloudNode> { it.folder }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+
+    fun descendants(id: String): List<String> {
+        val out = mutableListOf<String>()
+        val stack = ArrayDeque(listOf(id))
+        while (stack.isNotEmpty()) {
+            val current = stack.removeLast()
+            nodes.values.filter { it.parent == current }.forEach { out += it.id; if (it.folder) stack += it.id }
+        }
+        return out
+    }
+
+    /** Folders from the root down to [id] (excluding the root). */
+    fun path(id: String): List<CloudNode> {
+        val out = mutableListOf<CloudNode>()
+        var cursor = nodes[id]
+        var guard = 0
+        while (cursor != null && guard++ < 10_000) { out += cursor; cursor = nodes[cursor.parent] }
+        return out.reversed()
+    }
+
+    /** Whether new files in [folder] are encrypted. */
+    fun encrypts(folder: String) = folder == ROOT || nodes[folder]?.encrypted ?: true
+
+    /** Total bytes and file count under [folder] (the whole cloud for the root). */
+    fun usage(folder: String = ROOT): Pair<Long, Int> {
+        val files = (if (folder == ROOT) nodes.values else descendants(folder).mapNotNull { nodes[it] }).filter { !it.folder }
+        return files.sumOf { it.size } to files.size
+    }
+
+    /** Sources already backed up (camera roll). */
+    fun sources(): Set<String> = nodes.values.mapNotNullTo(HashSet()) { it.source }
+
+    /** A name not used by another item in [parent]: "photo.jpg", "photo (2).jpg", … */
+    fun freeName(parent: String, name: String): String {
+        val taken = children(parent).mapTo(HashSet()) { it.name.lowercase() }
+        if (name.lowercase() !in taken) return name
+        val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
+        val base = name.substring(0, dot); val ext = name.substring(dot)
+        var n = 2
+        while ("$base ($n)$ext".lowercase() in taken) n++
+        return "$base ($n)$ext"
+    }
+
+    /** Saved form for the local cache (inside the app, itself encrypted with the device key). */
+    fun json(): JSONObject = JSONObject().put("last", last).put("nodes", JSONArray(nodes.values.map { n ->
+        JSONObject().put("message", n.message).put("op", (if (n.folder) CloudOp.MakeFolder(n.id, n.parent, n.name, n.encrypted, n.at)
+            else CloudOp.AddFile(n.id, n.parent, n.name, n.size, n.mime, n.modified, n.sha256, n.encrypted, n.key, n.parts, n.thumb,
+                n.width, n.height, n.durationMs, n.source, n.at)).json())
+    }))
+
+    companion object {
+        const val ROOT = ""
+
+        /** Rebuilds an index saved by [json]. Parents are restored before children. */
+        fun read(json: JSONObject): CloudIndex {
+            val index = CloudIndex()
+            val array = json.getJSONArray("nodes")
+            val pending = (0 until array.length()).map { array.getJSONObject(it) }.map { it.getLong("message") to CloudOp.read(it.getJSONObject("op")) }.toMutableList()
+            var progress = true
+            while (pending.isNotEmpty() && progress) {
+                progress = false
+                val it = pending.iterator()
+                while (it.hasNext()) { val (message, op) = it.next(); if (index.apply(op, message)) { it.remove(); progress = true } }
+            }
+            index.last = maxOf(index.last, json.optLong("last"))
+            return index
+        }
+    }
+}

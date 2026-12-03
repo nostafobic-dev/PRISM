@@ -69,7 +69,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** A file PRISM saved (download, vault, received file). */
+/** A file PRISM saved (download, cloud file, received file). */
 data class LibraryItem(val uri: Uri, val name: String, val mime: String, val size: Long, val modified: Long, val section: String) {
     val kind get() = when {
         mime.startsWith("video/") -> LibraryKind.Video

@@ -17,6 +17,11 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // Only TDLib comes from JitPack; nothing else may resolve there.
+        exclusiveContent {
+            forRepository { maven("https://jitpack.io") { name = "JitPack" } }
+            filter { includeModule("com.github.tdlibx", "td") }
+        }
     }
 }
 

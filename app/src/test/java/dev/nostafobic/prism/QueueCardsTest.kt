@@ -69,7 +69,7 @@ class QueueCardsTest {
             val jobs by store.downloads.collectAsState()
             PrismTheme(spectrum = true, glass = GlassStyle()) {
                 PrismScaffold(listOf(GlassTab("queue", "Queue", R.drawable.ic_queue)), "queue", {}, ToastState(), {}, {}) {
-                    QueueScreen(jobs, store, {}, { _, _ -> }, start = filter) {}
+                    QueueScreen(jobs, store, {}, { _, _ -> }, start = filter)
                 }
             }
         }

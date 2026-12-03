@@ -75,7 +75,7 @@ internal enum class QueueFilter(val label: String) {
  */
 @Composable
 internal fun QueueScreen(jobs: List<DownloadJob>, store: GrabStore, requestNotifications: () -> Unit, onPlay: (Uri, String) -> Unit,
-    focus: Pair<String, Long>? = null, start: QueueFilter = QueueFilter.ACTIVE, onVault: (Uri) -> Unit) {
+    focus: Pair<String, Long>? = null, start: QueueFilter = QueueFilter.ACTIVE) {
     val context = LocalContext.current
     val toast = LocalToast.current
     var filterName by rememberSaveable { mutableStateOf(start.name) }
@@ -150,8 +150,7 @@ internal fun QueueScreen(jobs: List<DownloadJob>, store: GrabStore, requestNotif
                     if (!share && GrabFiles.mimeType(job.fileName).let { it.startsWith("video/") || it.startsWith("audio/") })
                         onPlay(Uri.parse(job.uri), job.fileName)
                     else GrabFiles.open(context, Uri.parse(job.uri), job.fileName, share) }
-                    .onFailure { toast.show("Couldn't open the saved file.", error = true) } },
-                onVault = { onVault(Uri.parse(job.uri)) })
+                    .onFailure { toast.show("Couldn't open the saved file.", error = true) } })
         }
     }
 }
@@ -168,7 +167,7 @@ private val Thumb = 44.dp
  */
 @Composable
 private fun JobCard(job: DownloadJob, highlighted: Boolean, onRemove: () -> Unit, onCancel: () -> Unit, onRetry: () -> Unit,
-    onCaptions: () -> Unit, onFile: (Boolean) -> Unit, onVault: () -> Unit) {
+    onCaptions: () -> Unit, onFile: (Boolean) -> Unit) {
     var now by remember(job.retryAt) { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(job.retryAt) { while (job.retryAt > now) { delay(1_000); now = System.currentTimeMillis() } }
     val wait = ((job.retryAt - now + 999) / 1000).coerceAtLeast(0)
@@ -209,8 +208,6 @@ private fun JobCard(job: DownloadJob, highlighted: Boolean, onRemove: () -> Unit
             JobState.DONE -> Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
                 GlassButton("Play", { onFile(false) }, icon = R.drawable.ic_play)
                 GlassIconButton(R.drawable.ic_link, "Share ${job.plan.title}", { onFile(true) })
-                if (!job.plan.audio) GlassIconButton(R.drawable.ic_lock, "Create vault from ${job.plan.title}", onVault,
-                    enabled = !job.addingCaptions)
                 if (job.missingCaptions) GlassButton(if (wait > 0) "Subtitles in ${durationText(wait)}" else "Retry subtitles",
                     onCaptions, kind = ButtonKind.Quiet, enabled = !job.addingCaptions && wait == 0L)
             }

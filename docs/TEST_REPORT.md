@@ -1,10 +1,10 @@
-# Test report · 2.0.0-beta06 (in progress)
+# Test report · 2.0.0-beta07 (in progress)
 
 Built and tested on 2026-12-03 in a Linux container: 4 CPUs, JDK 21, Android SDK 36, and Robolectric runtimes for Android 11 (API 30) and Android 16 (API 36). **There was no phone or emulator.** Nothing in this report was run on a real device. Everything a phone must confirm is under **Not tested**.
 
 ## Automated
 
-**132 tests: 131 passed, 0 failed, 1 skipped on purpose** (the transfer benchmark, which runs only when `PRISM_BENCHMARK=1`). **Lint: no issues** (`NewApi`/`InlinedApi` at minSdk 30 included). The debug and optimized APKs build.
+**139 tests: 138 passed, 0 failed, 1 skipped on purpose** (the transfer benchmark, which runs only when `PRISM_BENCHMARK=1`). **Lint: no issues** (`NewApi`/`InlinedApi` at minSdk 30 included). The debug and optimized APKs build.
 
 | Suite | What it proves | Brief / audit |
 |---|---|---|
@@ -21,6 +21,7 @@ Built and tested on 2026-12-03 in a Linux container: 4 CPUs, JDK 21, Android SDK
 | `LocalHubTest` (5) | Pairing, rate limit, sessions, transfers with resume and SHA-256 check, codes scoped to one file and one viewer, HTTPS pairing + Range seek + cross-origin block | F-02, F-07 |
 | `PlainHttpTest` (1) | Plain `http://` on the hub port gets a 301 to `https://`; HTTPS still served on the same port | F-07 |
 | `BroadcastTest` (5) | **Real HTTPS**: player page, OTP, single use, viewer role can't use other routes, Range 206, ETag 304, SRT→VTT, Remove/Stop end access, viewer limit, 4 h expiry, moved source → 410 | F-11 |
+| `CloudTest` (10) | **PRISM Cloud (N-31).** Files round-trip at every segment boundary (0 B to 3 MiB + 77); a wrong key, one flipped bit, a dropped last segment, swapped segments and non-PRISM data are all refused; any segment decrypts on its own. The keychain opens with the passphrase or a loosely typed recovery key (lower case, spaces, O/0 and I/1 mixed up), a typo in the recovery key is caught by its checksum, a new passphrase keeps the master and recovery keys, and planted Argon2 settings that would exhaust memory are refused. Log entries hide folder names and can't be read with another key or in the other space. The index refuses moving a folder into itself and deletes subtrees. **Against an in-memory channel:** an encrypted 2.6 MB file spans three parts and the channel contains **no folder name, file name, content or preview**; it downloads intact with its preview; unencrypted folders upload with real names; a second phone with the same key sees the same tree after renames, a stranger with another key sees nothing, and deleting a folder deletes its files' messages; a network failure after two parts deletes them again and leaves no entry and no temp files; a swapped download fails the SHA-256 check | Owner request |
 | `ScreenFeedTest` (7) | **Screen sharing (N-29).** The codec string comes from the SPS; a viewer starts with the format and waits for a key frame, and SPS/PPS ride in front of every key frame; **a viewer that stops reading drops ~4 MB of backlog and resumes at the next key frame without blocking the encoder or other viewers**; closing ends every stream with a reason; idle streams get pings. **Real HTTPS**: Everyone-on-Wi-Fi join without a code → live stream (`application/octet-stream`, `no-store`) → key frame arrives → **Remove cuts the stream at once** → Stop closes the feed; With-a-code mode refuses a wrong code and accepts the viewer OTP; watch party is refused for a screen broadcast | Owner request |
 | `BoardPartyTest` (3) | Clipboard cleaning, limits and permissions; watch-party position, pause and state | Hub |
 | `HubLifecycleTest` (2) | Stop cancels the hub's own jobs without blocking; late jobs are cancelled at once | F-05 |
@@ -109,6 +110,8 @@ Brief §3 asks for a beta04 baseline on real phones before changes. That baselin
 - [ ] Bring-your-own tunnel ([GUIDE.md](../GUIDE.md#away-from-home-your-own-tunnel)) on a real tailnet through a home subnet router. It is checked only in code and unit tests.
 
 ## Known issues and limits
+
+- **PRISM Cloud (beta07):** the real Telegram sign-in, channel creation, uploads and downloads can't run here (TDLib is an Android library and this container can't reach Telegram); they're covered by the engine tests against an in-memory channel and need a phone. Downloads first fetch all parts into Telegram's cache and then decrypt, so a large file needs about twice its size in free space for a moment. The TDLib library is a community prebuild pinned by checksum; building it from Telegram's source is due before a public release.
 
 - **Screen sharing (beta06):** apps that set `FLAG_SECURE` (banking, many streaming apps) show black to viewers, and apps that opt out of playback capture are silent; Android decides both. Sound needs WebCodecs audio in the viewer's browser; older Safari shows the picture without sound. Each viewer gets its own stream, so 1080p to many viewers on weak Wi-Fi will skip frames (each slow viewer skips to the next key frame on its own).
 

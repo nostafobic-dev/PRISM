@@ -300,25 +300,6 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
                     "$done of ${sources.size} converted" + if (failure.isBlank()) "." else " · $failure"
                 }
             }
-            "vault" -> {
-                val mode = data.optString("mode")
-                insist(mode in setOf("enc","dec","verify"), 400, "Choose a vault operation.")
-                val src = fileUri(who, key)
-                val payload = if (mode == "enc") fileUri(who, data.optString("payloadId")) else null
-                val pass = data.optString("password").toCharArray()
-                insist(pass.size in 1..1024, 400, "Enter a passphrase up to 1,024 characters.")
-                val note = data.optString("note").take(2000)
-                return asyncTool(who) {
-                    try {
-                        val dest = store.settings.value.destination
-                        val result = if (mode == "enc") VaultFiles.create(context, src, payload!!, false, pass, note, dest) {}.first
-                            else VaultFiles.restore(context, src, pass, dest, mode == "verify") {}.second
-                        if (result == null) "Vault verified." else {
-                            selected(result.uri, true, who); "Saved · ${result.name}"
-                        }
-                    } finally { pass.fill('\u0000') }
-                }
-            }
             else -> throw HubError(404, "Unknown action.")
         }
         return obj("ok" to true)

@@ -94,7 +94,7 @@ internal class Broadcast(
 
 /**
  * Broadcast sessions with their own viewer role (audit F-11): a viewer cookie only works on
- * `/api/b/<id>/...`; it can never analyze, download, convert, transfer or use Vault.
+ * `/api/b/<id>/...`; it can never analyze, download, convert or transfer.
  */
 internal class BroadcastHub(private val access: HubAccess, private val clock: () -> Long = System::currentTimeMillis) {
     private val rng = SecureRandom()

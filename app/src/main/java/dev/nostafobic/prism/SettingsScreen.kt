@@ -149,9 +149,7 @@ fun SettingsScreen(store: GrabStore, prefs: Preferences) {
             }
         }
         GlassPanel {
-            SectionTitle("Vault")
-            ToggleRow("Remember vault history", "Keep local records of vaults you create or add.", prefs.vaultHistory, { value ->
-                store.setPreferences { it.copy(vaultHistory = value) } })
+            SectionTitle("Storage")
             GlassButton("Diagnostics and cleanup", { diagnostics = true }, icon = R.drawable.ic_shield)
         }
         SmoothnessPanel()
@@ -163,7 +161,7 @@ fun SettingsScreen(store: GrabStore, prefs: Preferences) {
                     Note("Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
                 }
             }
-            Note("By nostafobic-dev (AKA ISeeBlueZz) · MP4Vault V2 format by Mr. Root")
+            Note("By nostafobic-dev (AKA ISeeBlueZz)")
             Note("Free software under the GNU GPL v3.0. Source and license notices ship with the project.")
         }
     }
@@ -179,7 +177,7 @@ fun SettingsScreen(store: GrabStore, prefs: Preferences) {
                 val count = withContext(Dispatchers.IO) {
                     val threshold = System.currentTimeMillis() - 24L * 60 * 60 * 1000
                     context.cacheDir.listFiles().orEmpty().count {
-                        it.isDirectory && (it.name.startsWith("vault-") || it.name.startsWith("convert-") || it.name.startsWith("download-")) &&
+                        it.isDirectory && (it.name.startsWith("vault-") || it.name.startsWith("cloud-") || it.name.startsWith("convert-") || it.name.startsWith("download-")) &&
                             it.lastModified() < threshold && it.deleteRecursively()
                     }
                 }

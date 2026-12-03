@@ -119,7 +119,7 @@ Approach to evaluate first: **Kotlin Multiplatform + Compose Multiplatform**, so
 
 What carries over almost as-is (plain Kotlin/JVM):
 - The hub server (NanoHTTPD, TLS, access codes, broadcast, clipboard).
-- OutboundPolicy, MediaTools and ConvertCommand, Playlists, and the vault codec.
+- OutboundPolicy, MediaTools and ConvertCommand, Playlists, and PRISM Cloud's encryption and folder log.
 - The web hub and broadcast player, which are just files.
 
 What needs a desktop version:

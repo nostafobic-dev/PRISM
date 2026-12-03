@@ -110,6 +110,7 @@ class MainActivity : ComponentActivity() {
             System.nanoTime(),
             intent?.getBooleanExtra("hub", false) == true,
             intent?.getStringExtra("job"),
+            cloud = intent?.getBooleanExtra("cloud", false) == true,
         )
     }
 
@@ -134,8 +135,8 @@ class MainActivity : ComponentActivity() {
 
 /** What opened MainActivity: a shared link, the Queue (optionally a specific [job]), the Hub, or a copied link. */
 data class Incoming(val link: String? = null, val queue: Boolean = false, val event: Long = 0, val hub: Boolean = false,
-    val job: String? = null, val clipboard: String? = null) {
-    val utility get() = queue || hub
+    val job: String? = null, val clipboard: String? = null, val cloud: Boolean = false) {
+    val utility get() = queue || hub || cloud
 }
 
 @Composable
@@ -150,11 +151,11 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     var route by rememberSaveable { mutableStateOf(start.route) }
     var link by rememberSaveable { mutableStateOf("") }
     var hubPage by rememberSaveable { mutableStateOf(startHub.name) }
-    var carrier by remember { mutableStateOf<Uri?>(null) }
     var focus by remember { mutableStateOf<Pair<String, Long>?>(null) }
     val toast = remember { ToastState() }
     LaunchedEffect(incoming.event) {
         if (incoming.hub) route = Destination.Hub.route
+        if (incoming.cloud) route = Destination.Cloud.route
         if (incoming.queue) route = Destination.Queue.route
         if (incoming.queue && incoming.job != null) focus = incoming.job to incoming.event
         incoming.link?.let { link = it; route = Destination.Download.route }
@@ -188,10 +189,10 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                 Destination.Download -> DownloadScreen(link, { link = it }, prefs, requestNotifications) { route = Destination.Queue.route }
                 Destination.Queue -> {
                     val queue by store.downloads.collectAsState()
-                    QueueScreen(queue, store, requestNotifications, play, focus) { carrier = it; route = Destination.Vault.route }
+                    QueueScreen(queue, store, requestNotifications, play, focus)
                 }
                 Destination.Library -> LibraryScreen(prefs) { items, index -> PlayerActivity.open(context, items.map { it.uri }, items.map { it.name }, index) }
-                Destination.Vault -> VaultScreen(store, prefs, carrier, { carrier = null })
+                Destination.Cloud -> CloudScreen(prefs)
                 Destination.Hub -> HubScreen(prefs, HubPage.valueOf(hubPage), { hubPage = it.name }, requestNotifications)
                 Destination.Settings -> SettingsScreen(store, prefs)
             }

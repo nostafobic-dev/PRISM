@@ -16,8 +16,8 @@ class DestinationTest {
         assertEquals(Destination.Hub, Destination.fromRoute("hub"))
     }
 
-    @Test fun tabsAreDownloadQueueLibraryVaultHub() {
-        assertEquals(listOf("download", "queue", "library", "vault", "hub"), Destination.tabs.map { it.route })
+    @Test fun tabsAreDownloadQueueLibraryCloudHub() {
+        assertEquals(listOf("download", "queue", "library", "cloud", "hub"), Destination.tabs.map { it.route })
         assertEquals(null, Destination.entries.firstOrNull { it.route == "tools" })
     }
 

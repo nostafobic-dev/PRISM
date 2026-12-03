@@ -4,14 +4,14 @@
 
 - download video and audio with yt-dlp
 - convert files for paired browsers with FFmpeg
-- hide encrypted backups inside videos (MP4Vault V2)
+- back up and organise files in your own Telegram, encrypted on the phone (PRISM Cloud)
 - turn your phone into a private local hub: pair browsers, share files, broadcast your media files or share your screen live with anyone nearby, with a 15-second code
 
-> **Status: `2.0.0-beta06`.** This rebuild of V1.2.0-android fixes every finding in the [V1.2.0 master audit](docs/reference/v1.2.0-master-audit.md) (F-01 … F-15) and moves the whole app onto PRISM's own Liquid Glass design system. beta06 adds:
-> - **Live screen sharing** in Broadcast, with a code or for everyone on the Wi-Fi, with optional sound from apps.
-> - A rebuilt player in the app and in viewers' browsers.
-> - Touch that answers: controls sink and spring back, with haptic ticks.
+> **Status: `2.0.0-beta07` (in progress).** This rebuild of V1.2.0-android fixes every finding in the [V1.2.0 master audit](docs/reference/v1.2.0-master-audit.md) (F-01 … F-15) and moves the whole app onto PRISM's own Liquid Glass design system. beta07 adds:
+> - **PRISM Cloud**: your own Telegram as an encrypted cloud and file manager, with no PRISM server. It replaces the Vault tab.
+> - Still to come in beta07: the **Safe**, automatic **camera-roll backup**, **remote access** (Tailscale, or your own tunnel) and a privacy policy.
 >
+> beta06 added live screen sharing, rebuilt players and touch feedback.
 > beta05 before it was a reliability pass (Vault tab, lighter tab switching, a real download notification, certificate guidance, opt-in phone-to-phone transfer).
 >
 > None of it has been checked on a phone yet; [docs/TEST_REPORT.md](docs/TEST_REPORT.md) lists what was tested here and what still needs a phone.
@@ -19,7 +19,7 @@
 <p>
   <img src="docs/screenshots/hub.png" width="240" alt="Hub home: status card and bento grid of features">
   <img src="docs/screenshots/download.png" width="240" alt="Download screen in Liquid Glass">
-  <img src="docs/screenshots/vault.png" width="240" alt="Vault tab: new vault, restore or verify, scan, history">
+  <img src="docs/screenshots/cloud.png" width="240" alt="Cloud tab: connect Telegram, encrypted on this phone, no PRISM server">
 </p>
 
 ## What's inside
@@ -28,7 +28,7 @@
 |---|---|
 | **Download & Queue** | Analyze a link, pick format/resolution/bitrate/language/subtitles, live progress, cancel/retry/undo, quick share sheet. Queue filters **Active · Done · Failed**. **Playlists and channels** (pick items, one quality for all), **subtitles only**, **scheduled** downloads (later tonight, Wi-Fi only), and an offer to download a **copied link** |
 | **Library & player** | Everything PRISM saved, with search and filters. A built-in player: songs lit by their cover, videos with tap, double-tap and swipe gestures, full screen, picture-in-picture, background audio, lock-screen controls, speed, repeat/shuffle, Up next and a sleep timer |
-| **Vault** | Its own tab: hide files or a folder inside a video as an encrypted MP4Vault V2 backup, restore or verify with the passphrase, scan for vault videos, and keep a history. A finished video in the Queue opens **New vault** with that video chosen |
+| **Cloud** | Your own Telegram as cloud storage, with no PRISM server: sign in with your account, and PRISM keeps a private **PRISM Cloud** channel as a file manager (folders, upload, previews, open, save, rename, move, delete). Each folder is **encrypted on the phone** (AES-256-GCM, key from your passphrase via Argon2id, plus a recovery key) or, if you choose, stored as is. Other phones on the same account see the same cloud after unlocking |
 | **Hub** | HTTPS hub with its own private certificate, pairing codes and 4-hour sessions. A home grid opens Connect, Nearby, Share files, Broadcast, **Clipboard** and Devices pages |
 | **Nearby** | Wi-Fi Direct **Send** / **Receive** modes, only one at a time, with **Stop**; asks for 5 GHz first. **Fast transfer (beta, opt-in)**: phone-to-phone, both ways, over an encrypted direct link (J-PAKE pairing code + TLS 1.3), with MB/s, time left, Cancel, Resume and a SHA-256 check |
 | **Private files** | 15-second, single-use codes. **Show code** and **New code** are separate; **Done** never cancels a code, only **Cancel code** does; the code's status comes from the hub itself |
@@ -42,9 +42,9 @@ PRISM runs on **Android 11 to Android 16** and is built for Android 16. Pick one
 
 | APK | For | Size |
 |---|---|---|
-| `PRISM-2.0.0-beta06-arm64-v8a-optimized.apk` | Almost every phone from the last 7 years (64-bit ARM). **Start with this one** | ~66 MB |
-| `PRISM-2.0.0-beta06-armeabi-v7a-optimized.apk` | Older or budget phones with a 32-bit ARM CPU | ~60 MB |
-| `PRISM-2.0.0-beta06-universal-optimized.apk` | Any device, when you're not sure (contains all four) | ~205 MB |
+| `PRISM-2.0.0-beta07-arm64-v8a-optimized.apk` | Almost every phone from the last 7 years (64-bit ARM). **Start with this one** | ~66 MB |
+| `PRISM-2.0.0-beta07-armeabi-v7a-optimized.apk` | Older or budget phones with a 32-bit ARM CPU | ~60 MB |
+| `PRISM-2.0.0-beta07-universal-optimized.apk` | Any device, when you're not sure (contains all four) | ~205 MB |
 | `…-x86_64-optimized.apk`, `…-x86-optimized.apk` | Emulators, Chromebooks, some tablets | ~67 MB |
 
 **Optimized** APKs are release code that isn't debuggable, so they run at full speed. **Debug** APKs (`…-debug.apk`) are the same app with debugging on, which makes them noticeably slower. Both use the same package and public test key, so either one installs over the other and keeps your data.
@@ -72,7 +72,8 @@ app/
   src/main/java/dev/nostafobic/prism/
     design/           Liquid Glass kit: tokens, glass, backdrop + AGSL lens, controls, PrismFx, toasts
     ui/shell/         App frame: floating top bar and tab bar, pages
-    *Screen.kt        Download, Queue, Library, Vault, Hub (+ pages), Settings
+    *Screen.kt        Download, Queue, Library, Cloud, Hub (+ pages), Settings
+    cloud/            PRISM Cloud: encryption, folder log, engine, Telegram (TDLib) backend, transfers service
     FrameStats.kt     Frame-time summary per tab (JankStats), shown in Settings → Smoothness
     PlayerActivity    In-app player (Media3) + PlaybackService for background audio
     Playlists.kt, DownloadScheduler.kt  Playlist parsing; scheduled / Wi-Fi-only downloads (WorkManager)
@@ -97,7 +98,7 @@ licenses/             Third-party license texts
 
 ## Credits
 
-By nostafobic-dev (AKA ISeeBlueZz). [MP4Vault](https://github.com/nostafobic-dev/mp4vault) uses the V2 format by Mr. Root.
+By nostafobic-dev (AKA ISeeBlueZz). The MP4Vault feature was removed in beta07; it lives on in [MP4Vault](https://github.com/nostafobic-dev/mp4vault) (V2 format by Mr. Root). PRISM Cloud uses [TDLib](https://core.telegram.org/tdlib); PRISM isn't made by or affiliated with Telegram.
 
 PRISM includes:
 

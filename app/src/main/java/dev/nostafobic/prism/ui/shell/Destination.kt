@@ -8,7 +8,7 @@ enum class Destination(val route: String, val label: String, @param:DrawableRes 
     Download("download", "Download", R.drawable.ic_download),
     Queue("queue", "Queue", R.drawable.ic_queue),
     Library("library", "Library", R.drawable.ic_library),
-    Vault("vault", "Vault", R.drawable.ic_lock),
+    Cloud("cloud", "Cloud", R.drawable.ic_cloud),
     Hub("hub", "Hub", R.drawable.ic_hub),
     Settings("settings", "Settings", R.drawable.ic_settings, tab = false);
 

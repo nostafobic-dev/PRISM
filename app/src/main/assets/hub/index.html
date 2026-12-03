@@ -80,14 +80,6 @@
               <label for="convert-format">Output format</label><select id="convert-format"><optgroup label="Video"><option value="mp4">MP4</option><option value="mkv">MKV</option></optgroup><optgroup label="Audio"><option value="mp3">MP3</option><option value="m4a">M4A</option><option value="opus">Opus</option><option value="flac">FLAC</option><option value="wav">WAV</option></optgroup></select>
               <button class="silver" type="submit">Convert selected</button>
             </form>
-            <form id="vault-form" class="glass panel">
-              <div class="card-head"><span class="tool-icon icon-key" aria-hidden="true"></span><h2>Vault</h2></div>
-              <label for="vault-mode">Action</label><select id="vault-mode"><option value="verify">Verify a vault</option><option value="dec">Restore a backup</option><option value="enc">Create a vault</option></select>
-              <label for="vault-file" id="vault-source-label">Vault video</label><select id="vault-file" required></select>
-              <div id="vault-payload-row" hidden><label for="vault-payload">File to protect</label><select id="vault-payload"></select><label for="vault-note">Note <span class="optional">optional</span></label><input id="vault-note" maxlength="400" autocomplete="off"></div>
-              <label for="vault-password">Passphrase</label><input id="vault-password" maxlength="1024" type="password" autocomplete="off" required>
-              <button class="silver" type="submit">Run Vault</button>
-            </form>
           </div>
           <div id="tool-notices" class="notices" aria-live="polite"></div>
         </section>

@@ -2,6 +2,39 @@
 
 Newest first.
 
+## 2.0.0-beta07 · in progress
+
+PRISM Cloud, and the Vault makes way for it. Not checked on a phone yet: see [docs/TEST_REPORT.md](docs/TEST_REPORT.md).
+
+**Added**
+- **Cloud tab: your own Telegram as cloud storage.** There's no PRISM server and no bot: you sign in with your own Telegram account, and PRISM keeps your files in a private channel called **PRISM Cloud** in that account (created for you, muted and archived). PRISM isn't made by or affiliated with Telegram.
+  - **Encrypted on the phone.** Each folder is encrypted by default. Files are encrypted before they leave the phone (AES-256-GCM, a fresh key per file), and their names and the folder list itself are kept in an encrypted log. Telegram, anyone who gets into your account, and the PRISM authors see only scrambled data with random file names.
+  - **Your choice per folder.** You can make a folder unencrypted, after a plain warning: its files are stored as they are and open in Telegram's own apps. The folder's name stays private either way. This can't be changed later.
+  - **Passphrase and recovery key.** You choose a passphrase when you set up the cloud, and PRISM shows a recovery key once. Either one opens your cloud on any phone; without both, encrypted files are gone for good. That's what keeps them private.
+  - **A file manager.** Folders, upload several files at once, previews for photos and videos, open on the phone, save to Downloads / PRISM / Cloud, rename, move, delete. Big files are split into parts automatically (Telegram allows 2 GB per file, 4 GB with Premium).
+  - **Background transfers** with a notification, one at a time. A failed upload leaves nothing half-done behind, and every download is checked against the original's SHA-256.
+  - **Several phones.** Sign in to the same Telegram account on another phone and unlock: you see the same cloud, and changes show up on both.
+  - **Sign-in** with your number and code, your Telegram password if you use two-step verification, or a QR code from another device. A sheet explains what PRISM can and can't see before you connect. **Sign out** forgets the session and keys on this phone; your files stay in Telegram.
+  - If this build has no Telegram app ID, PRISM walks you through making your own at my.telegram.org once. It stays encrypted on the phone.
+
+**Removed**
+- **Vault (MP4Vault V2)**: the tab, the Queue's "Create vault" button, the hub's browser Vault card and the saved vault history. MP4Vault lives on in its own repository. The tabs are now **Download · Queue · Library · Cloud · Hub**.
+
+**Security notes**
+- The Telegram session, the cloud's key and the cached folder list are encrypted on the phone with a key held by Android's Keystore. PRISM keeps no copy of your chats, Telegram's own log is off, and Android app backups stay disabled.
+- TDLib comes as a prebuilt library, pinned to an exact checksum in the build.
+
+**Test this**
+- [ ] Install `…-optimized.apk` over beta06 and check **Settings** reads `2.0.0-beta07-optimized (209)`. The tabs read Download, Queue, Library, **Cloud**, Hub, and nothing mentions Vault.
+- [ ] **Cloud → Connect Telegram**, read the sheet, **I understand**. If asked for an app ID, follow the three steps (my.telegram.org → API development tools) and paste api_id and api_hash.
+- [ ] Sign in with your number and code (and your Telegram password if you have one). Also try **Sign in with a QR code** once. In Telegram's own app, **Settings → Devices** shows the PRISM session; the archived **PRISM Cloud** channel exists and is muted.
+- [ ] Create the cloud: a passphrase, then save the recovery key. **Upload** a few photos, a video and a large file (over 600 MB) into the top level: the transfers list and the notification show progress; the photos get previews and a lock badge. In Telegram, the channel shows only scrambled `.prsm` files and `prism:op1:` messages; no real names.
+- [ ] **New folder** → turn encryption off, read the warning, create it, upload a song: in Telegram it appears with its real name and plays there.
+- [ ] Open a photo, play the video and the song from the cloud; **Save to phone** puts a copy in Downloads / PRISM / Cloud. Rename, move into a folder and delete: the channel's messages for a deleted file disappear.
+- [ ] Leave PRISM during a big upload: it keeps going (notification). Turn off Wi-Fi in the middle: it fails cleanly, and the channel has no leftover parts.
+- [ ] **Sign out**, sign in again and unlock with the passphrase; then sign out and unlock with the **recovery key** instead. A wrong passphrase is refused.
+- [ ] If you have a second phone: sign in there to the same account and unlock: the same folders and files appear, and a new folder made on one shows up on the other.
+
 ## 2.0.0-beta06 · 2026-12-03
 
 Screen sharing, two new players, and touch that answers. None of it has been checked on a phone yet: see [docs/TEST_REPORT.md](docs/TEST_REPORT.md).

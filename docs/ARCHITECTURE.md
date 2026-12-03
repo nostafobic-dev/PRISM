@@ -25,7 +25,7 @@ dev.nostafobic.prism
 │   ├── PrismFx.kt          bloom, sweep, success, failure + haptics
 │   └── Toast.kt            glass toasts with actions
 ├── ui/shell/               PrismScaffold (floating chrome), pages, destinations
-├── DownloadScreen, QueueScreen, VaultScreen, SettingsScreen, ShareActivity
+├── DownloadScreen, QueueScreen, CloudScreen, SettingsScreen, ShareActivity
 ├── HubScreen.kt            Hub home + Connect, Nearby, Files, Convert, Devices, code sheet
 ├── HubViewModel.kt         1.5 s snapshot, saved picker request, code UI state
 ├── BroadcastActivity.kt    native studio, rotating viewer code
@@ -36,7 +36,9 @@ dev.nostafobic.prism
 ├── LinkReceiver, LinkPanel joined phone's transfers both ways (resume, SHA-256, MB/s) and its Nearby panel
 ├── OutboundPolicy.kt       public-address rule + manual redirects
 ├── MediaEngine, ConvertCommand, ConvertService, DownloadService
-└── Vault                   VaultCodec, VaultFiles
+└── cloud/                  PRISM Cloud (N-31): CloudCrypto (Argon2id, AES-256-GCM STREAM, recovery key), CloudIndex (folder log),
+                            CloudEngine (uploads/downloads over CloudBackend), Telegram + TelegramCloud (TDLib), Cloud (setup, keys,
+                            transfers), CloudService (foreground transfers), DeviceSecrets (Keystore)
 assets/hub/                 web hub (index, hub.js, transfer.js, ui.js) + broadcast player (watch.*)
 ```
 

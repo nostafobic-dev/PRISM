@@ -108,7 +108,7 @@ data class DownloadJob(
 data class Preferences(
     val rgb: Boolean = true, val destination: Destination = Destination(), val videoFormat: String = "mp4",
     val audioFormat: String = "mp3", val videoHeight: Int = 0, val audioBitrate: String = "",
-    val vaultHistory: Boolean = true, val cookiesImported: Boolean = false,
+    val cookiesImported: Boolean = false,
     /** Offer to download a link copied in another app when PRISM opens. */
     val offerClipboard: Boolean = true,
     /** Liquid Glass intensity: 0 clear … 1 tinted (iOS-27-style slider). */
@@ -130,19 +130,22 @@ class GrabStore private constructor(context: Context) {
         prefs.getString("videoFormat", "mp4") ?: "mp4", prefs.getString("audioFormat", "mp3") ?: "mp3",
         prefs.getInt("videoHeight", if (prefs.getString("preset", "") == "1080p MP4") 1080 else 0),
         prefs.getString("audioBitrate", "") ?: "",
-        prefs.getBoolean("vaultHistory", true), cookieFile.isFile, prefs.getBoolean("offerClipboard", true),
+        cookieFile.isFile, prefs.getBoolean("offerClipboard", true),
         prefs.getFloat("glassIntensity", 0.5f), prefs.getBoolean("nativeTransfer", false),
         prefs.getBoolean("liveBlur", true),
     ))
     val settings = config.asStateFlow()
-    private val history = MutableStateFlow(readArray("vaultHistoryRecords").mapNotNull { runCatching { VaultRecord.read(it) }.getOrNull() })
-    val vaults = history.asStateFlow()
+
+    init {
+        // MP4Vault was removed in beta07; drop what it kept.
+        if (prefs.contains("vaultHistoryRecords") || prefs.contains("vaultHistory")) prefs.edit().remove("vaultHistoryRecords").remove("vaultHistory").apply()
+    }
 
     @Synchronized fun setPreferences(update: (Preferences) -> Preferences) {
         val next = update(config.value)
         prefs.edit().putBoolean("rgb", next.rgb).putString("destination", next.destination.json().toString())
             .putString("videoFormat", next.videoFormat).putString("audioFormat", next.audioFormat)
-            .putInt("videoHeight", next.videoHeight).putString("audioBitrate", next.audioBitrate).putBoolean("vaultHistory", next.vaultHistory)
+            .putInt("videoHeight", next.videoHeight).putString("audioBitrate", next.audioBitrate)
             .putFloat("glassIntensity", next.glassIntensity).putBoolean("offerClipboard", next.offerClipboard)
             .putBoolean("nativeTransfer", next.nativeTransfer)
             .putBoolean("liveBlur", next.liveBlur).apply()
@@ -181,19 +184,6 @@ class GrabStore private constructor(context: Context) {
 
     @Synchronized fun undo(job: DownloadJob) {
         if (get(job.id) == null) saveJobs((jobs.value + job).sortedByDescending { it.created })
-    }
-
-    @Synchronized fun remember(record: VaultRecord) {
-        if (!config.value.vaultHistory) return
-        saveVaults((listOf(record) + history.value.filterNot { it.uri == record.uri }).take(300))
-    }
-
-    @Synchronized fun removeVault(uri: String) { saveVaults(history.value.filterNot { it.uri == uri }) }
-    @Synchronized fun exportVaults() = JSONArray(history.value.map { it.json() }).toString(2)
-
-    private fun saveVaults(items: List<VaultRecord>) {
-        prefs.edit().putString("vaultHistoryRecords", JSONArray(items.map { it.json() }).toString()).apply()
-        history.value = items
     }
 
     private fun saveJobs(items: List<DownloadJob>) {
