@@ -8,6 +8,7 @@ Same container (JDK 21, Android SDK 36, Robolectric). Still **no phone or emulat
 |---|---|---|---|
 | Baseline (unchanged beta04 import) | 104/104 tests, lint 0, 5 debug APKs (arm64 74.7 MB, armeabi-v7a 68.1 MB, x86 73.4 MB, x86_64 77.8 MB, universal 220.3 MB) | — | everything in *Needs a phone* below |
 | Tools → Vault tab | 83/83 tests, lint 0, APKs build. Removed with the feature: `MediaToolsTest` (13), the in-app converter's batch-state test (1), 10 Tools screenshot cases. Added: `DestinationTest.tabsAreDownloadQueueLibraryVaultHub`, `VaultTabTest` (2: Queue's carrier opens *New vault* with that video; no carrier opens Vault home). Vault and Queue screenshots checked on API 36 and API 30 | — | Vault create/restore/verify/scan on a phone; Queue → Create vault on a phone; Hub browser Convert on a phone |
+| Queue filters and compact cards | 89/89 tests, lint 0, APKs build. Added `QueueFilterTest` (3: exactly Active/Done/Failed, old "ALL" falls back to Active, every state in exactly one filter, cancelled under Failed, scheduled under Active) and 3 screenshots with sample jobs (`queue-active`, `queue-done`, `queue-failed`). From the screenshots: an active card is about 108 dp tall and a finished one about 150 dp (estimated about 200 dp for an active card before). Queue is a lazy list with stable keys | — | Scrolling a long queue on a low-end phone; cancel from the ✕ on a phone |
 
 ---
 
