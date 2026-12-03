@@ -193,6 +193,20 @@ fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, 
     ) { PrismIcon(icon, null, size = 20.dp, tint = if (enabled) tint else PrismColors.Faint) }
 }
 
+/**
+ * An icon button without a circle around it (beta11), for icons inside a field: paste, clear. Same 48 dp touch
+ * target and press shade as [GlassIconButton].
+ */
+@Composable
+fun PlainIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = PrismColors.Muted,
+    enabled: Boolean = true) {
+    Box(
+        modifier.size(MinTouch).prismClickable(enabled, label = label, depth = 0.88f, shape = CircleShape, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { PrismIcon(icon, null, size = 20.dp, tint = tint) }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Toggle
 // ---------------------------------------------------------------------------------------------

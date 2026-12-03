@@ -66,15 +66,17 @@ class MainActivity : ComponentActivity() {
             val request = incoming
             LaunchedEffect(request.event) { if (request.utility || request.link != null) introActive = false }
             var agreed by remember { mutableStateOf(PrivacyPolicy.accepted(this)) }
+            val touring = !preferences.toured && !incoming.utility
             Box(Modifier.fillMaxSize()) {
                 if (!introActive || prepared) PrismApp(store, request, ::requestNotifications)
+                // First launch: the tour sits right under the opening, so the opening fades into the tour, never into
+                // the home screen first (beta11). Then the privacy policy (once, and again when it changes).
+                if (touring && (!introActive || prepared)) PrismTheme(spectrum = preferences.rgb, dark = preferences.dark) {
+                    WelcomeTour { store.setPreferences { it.copy(toured = true) } }
+                }
                 if (introActive) PrismIntro(preferences.dark, onPrepare = { prepared = true }, onFinish = { introActive = false })
             }
-            // First launch: a short tour of PRISM's sides (N-39), then the privacy policy (once, and again when it changes).
-            if (!preferences.toured && !introActive && !incoming.utility) PrismTheme(spectrum = preferences.rgb, dark = preferences.dark) {
-                WelcomeTour { store.setPreferences { it.copy(toured = true) } }
-            }
-            else if (!agreed && !introActive) PrismTheme(spectrum = preferences.rgb, dark = preferences.dark) {
+            if (!touring && !agreed && !introActive) PrismTheme(spectrum = preferences.rgb, dark = preferences.dark) {
                 PrivacyAgreement(onAgree = { PrivacyPolicy.accept(this); agreed = true }, onDecline = { finish() })
             }
         }

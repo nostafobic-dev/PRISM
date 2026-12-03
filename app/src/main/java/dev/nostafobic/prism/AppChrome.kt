@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -14,6 +15,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -72,6 +74,7 @@ import dev.nostafobic.prism.design.ToastState
 import dev.nostafobic.prism.design.ToggleRow
 import dev.nostafobic.prism.design.glass
 import dev.nostafobic.prism.design.prismClickable
+import dev.nostafobic.prism.design.liquidPress
 import dev.nostafobic.prism.design.rememberGlassQuality
 import dev.nostafobic.prism.ui.shell.Destination
 import dev.nostafobic.prism.ui.shell.LocalTitleCollapse
@@ -153,8 +156,10 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                 onSelect = { go(Destination.fromRoute(it)) },
                 toast = toast,
                 collapse = collapse,
-                topStart = { SideButton(side, page) { switching = true } },
-                topEnd = { ProfileButton(profile) { you = true } },
+                // Tap the logo: the next side. Hold it: all sides (beta11).
+                topStart = { SideButton(side, page, next = { turn(Side.entries[(side.ordinal + 1) % Side.entries.size]) }, menu = { switching = true }) },
+                // The Telegram account belongs to the Cloud side; elsewhere a small round button opens the app's settings.
+                topEnd = { if (side == Side.Cloud) ProfileButton(profile) { you = true } else YouButton(profile) { you = true } },
             ) { current ->
                 when (current) {
                     Destination.Download -> DownloadScreen(link, { link = it }, prefs, requestNotifications) { go(Destination.Queue) }
@@ -173,6 +178,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                 }
             }
             SideSwitcher(switching, side, { switching = false }, ::turn)
+            // First run: show once how turning sides works.
+            if (!prefs.sideHint && prefs.toured) SideHint { store.setPreferences { it.copy(sideHint = true) } }
         }
         if (you) YouSheet(store, prefs, profile, { you = false },
             cloudSettings = { you = false; go(Destination.CloudSettings) },
@@ -187,21 +194,26 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
 // -------------------------------------------------------------------------------------------------
 
 /**
- * The side button: the PRISM mark with the side's name, which hands over to the page's name as its title scrolls
- * away. Tapping it shows PRISM's sides.
+ * The side button (beta11): only the PRISM logo is tappable. A tap turns to the next side; holding it shows every
+ * side. Next to it, the side's name, which hands over to the page's name as its title scrolls away.
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SideButton(side: Side, page: Destination, onClick: () -> Unit) {
+private fun SideButton(side: Side, page: Destination, next: () -> Unit, menu: () -> Unit) {
     val collapse = LocalTitleCollapse.current
-    val pill = RoundedCornerShape(PrismRadius.control)
-    Row(
-        Modifier.heightIn(min = 48.dp).clip(pill)
-            .prismClickable(label = "Sides of PRISM. Now: ${side.title}", depth = PrismMotion.PressDepthLarge, shape = pill, onClick = onClick)
-            .padding(end = PrismSpace.s),
-        horizontalArrangement = Arrangement.spacedBy(PrismSpace.s + 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PrismLogo(Modifier.size(34.dp))
+    val view = androidx.compose.ui.platform.LocalView.current
+    val tile = RoundedCornerShape(34.dp * dev.nostafobic.prism.design.PrismMark.CORNER)
+    val source = remember { MutableInteractionSource() }
+    Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s + 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            Modifier.size(48.dp).liquidPress(source, 0.88f).combinedClickable(
+                interactionSource = source, indication = remember { dev.nostafobic.prism.design.ShapedPressIndication(tile) },
+                onClickLabel = "Next side", onLongClickLabel = "All sides",
+                onLongClick = { dev.nostafobic.prism.design.PrismHaptics.select(view); menu() },
+                onClick = { dev.nostafobic.prism.design.PrismHaptics.select(view); next() },
+            ).semantics { contentDescription = "PRISM, ${side.title} side. Tap for the next side, hold for all sides." },
+            contentAlignment = Alignment.Center,
+        ) { PrismLogo(Modifier.size(34.dp)) }
         Box(contentAlignment = Alignment.CenterStart) {
             Column(Modifier.graphicsLayer {
                 val p = collapse.progress
@@ -215,7 +227,38 @@ private fun SideButton(side: Side, page: Destination, onClick: () -> Unit) {
                 alpha = p; translationY = 8.dp.toPx() * (1f - p)
             })
         }
-        PrismIcon(R.drawable.ic_expand, null, size = 16.dp, tint = PrismColors.Muted)
+    }
+}
+
+/** A small round button on the Media, Hub and Files sides: the account photo if signed in, a plain icon otherwise. */
+@Composable
+private fun YouButton(profile: CloudProfile?, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).prismClickable(label = "App settings", depth = 0.9f, shape = CircleShape, onClick = onClick)
+        .glass(CircleShape, Prism.glass), contentAlignment = Alignment.Center) {
+        if (profile != null) Avatar(profile, 38.dp) else PrismIcon(R.drawable.ic_person, null, size = 20.dp, tint = PrismColors.Muted)
+    }
+}
+
+/** Shown once, after the tour: how turning sides works, pointing at the logo. */
+@Composable
+private fun SideHint(done: () -> Unit) {
+    val arrive = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(500); arrive.animateTo(1f, tween(260)) }
+    val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "Hint").animateFloat(1f, 1.18f,
+        androidx.compose.animation.core.infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "Pulse")
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = arrive.value }.background(Color.Black.copy(alpha = 0.45f))
+        .clickable(remember { MutableInteractionSource() }, null, onClick = done)) {
+        Box(Modifier.statusBarsPadding().padding(start = PrismSpace.l, top = PrismSpace.s).size(48.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
+            .background(PrismColors.Surface, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { PrismLogo(Modifier.size(34.dp)) }
+        Column(
+            Modifier.statusBarsPadding().padding(start = PrismSpace.l, end = PrismSpace.l, top = 72.dp).widthIn(max = 360.dp)
+                .glass(RoundedCornerShape(PrismRadius.card), Prism.glass).padding(PrismSpace.l),
+            verticalArrangement = Arrangement.spacedBy(PrismSpace.s),
+        ) {
+            PrismText("Turn PRISM's sides", style = Prism.type.headline)
+            Note("Tap the PRISM logo to go to the next side: Media, Hub, Cloud, Files. Hold it to see all sides and jump straight to one.")
+            GlassButton("Got it", done, kind = ButtonKind.Primary)
+        }
     }
 }
 
@@ -263,9 +306,8 @@ private fun SideSwitcher(open: Boolean, current: Side, dismiss: () -> Unit, pick
     }
     AnimatedVisibility(
         open,
-        enter = slideInVertically(spring(dampingRatio = 0.8f, stiffness = 420f)) { -it / 3 } + fadeIn(tween(140)) +
-            scaleIn(spring(dampingRatio = 0.8f, stiffness = 420f), initialScale = 0.96f),
-        exit = slideOutVertically(tween(160)) { -it / 4 } + fadeOut(tween(120)) + scaleOut(tween(160), targetScale = 0.97f),
+        enter = fadeIn(tween(160)) + slideInVertically(tween(200)) { -it / 12 },
+        exit = fadeOut(tween(130)) + slideOutVertically(tween(150)) { -it / 16 },
     ) {
         Column(
             Modifier.statusBarsPadding().padding(PrismSpace.l).widthIn(max = 560.dp).fillMaxWidth()
@@ -288,13 +330,13 @@ private fun SideSwitcher(open: Boolean, current: Side, dismiss: () -> Unit, pick
 @Composable
 private fun SideCard(side: Side, current: Boolean, order: Int, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(PrismRadius.tile)
-    // Cards arrive one after another, like the faces of the prism coming round.
+    // Every card, the first included, fades and rises a little, one shortly after another (beta11: simple).
     val arrive = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(40L * order); arrive.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 380f)) }
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(60L + 35L * order); arrive.animateTo(1f, tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
     Column(
         modifier.graphicsLayer {
             val t = arrive.value
-            alpha = t.coerceIn(0f, 1f); translationY = (1f - t) * 22.dp.toPx(); rotationX = (1f - t) * 24f
+            alpha = t.coerceIn(0f, 1f); translationY = (1f - t) * 10.dp.toPx()
         }.heightIn(min = 118.dp)
             .prismClickable(label = "${side.title}: ${side.tagline}", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
             .clip(shape).background(if (current) PrismColors.Accent else PrismColors.Well, shape).padding(PrismSpace.l)

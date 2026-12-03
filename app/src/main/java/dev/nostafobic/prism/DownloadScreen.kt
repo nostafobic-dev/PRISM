@@ -161,7 +161,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
                 value = link, onValueChange = onLink, enabled = !inspecting,
                 label = if (tab == MediaTab.PLAYLIST) "Playlist or channel link" else "Media link", placeholder = tab.example, leading = R.drawable.ic_link,
                 trailing = {
-                    GlassIconButton(
+                    dev.nostafobic.prism.design.PlainIconButton(
                         if (link.isEmpty()) R.drawable.ic_paste else R.drawable.ic_close,
                         if (link.isEmpty()) "Paste link" else "Clear link",
                         onClick = {

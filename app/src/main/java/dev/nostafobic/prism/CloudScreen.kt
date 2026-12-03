@@ -403,10 +403,13 @@ private fun NewPassphraseStep(cloud: Cloud, error: String) {
         Note("Choose a passphrase. It encrypts your files and folder names on this phone before anything is uploaded. Nobody can reset it, which is what keeps your files private. A short sentence is easy to remember and hard to guess.")
         GlassField(first, { first = it.take(256) }, Modifier.fillMaxWidth(), label = "Passphrase", visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
-        Note(strength, if (first.length < 8) PrismColors.Caution else PrismColors.Success)
+        // Nothing is "wrong" before anything is typed: a neutral hint first, the strength once there's a passphrase.
+        if (first.isEmpty()) Note("At least 8 characters. A short sentence works well.")
+        else Note(strength, if (first.length < 8) PrismColors.Muted else PrismColors.Success)
         GlassField(second, { second = it.take(256) }, Modifier.fillMaxWidth(), label = "Type it again", visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), isError = second.isNotEmpty() && second != first)
-        if (second.isNotEmpty() && second != first) Note("The two don't match yet.", PrismColors.Fault)
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), isError = second.length >= first.length && second.isNotEmpty() && second != first)
+        // Only once the second one is as long as the first: not while it's still being typed.
+        if (second.length >= first.length && second.isNotEmpty() && second != first) Note("The two don't match.", PrismColors.Fault)
         if (error.isNotBlank()) Note(error, PrismColors.Fault)
         GlassButton("Create my cloud", { cloud.create(first.toCharArray()); first = ""; second = "" }, Modifier.fillMaxWidth(),
             kind = ButtonKind.Primary, enabled = first.length >= 8 && first == second)
@@ -571,12 +574,12 @@ private fun SafeSetup(cloud: Cloud) {
         GlassField(first, { first = it.take(256) }, Modifier.fillMaxWidth(), label = "Safe passphrase", visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
         GlassField(second, { second = it.take(256) }, Modifier.fillMaxWidth(), label = "Type it again", visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), isError = second.isNotEmpty() && second != first)
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), isError = second.length >= first.length && second.isNotEmpty() && second != first)
         Note(when {
-            first.isNotEmpty() && first.length < 8 -> "Use at least 8 characters."
-            second.isNotEmpty() && second != first -> "The two don't match yet."
+            second.length >= first.length && second.isNotEmpty() && second != first -> "The two don't match."
+            first.length < 8 -> "At least 8 characters. Nobody can reset it; you'll get a recovery key next."
             else -> "Nobody can reset it. You'll get a recovery key next."
-        }, if ((first.isNotEmpty() && first.length < 8) || (second.isNotEmpty() && second != first)) PrismColors.Caution else PrismColors.Muted)
+        }, if (second.length >= first.length && second.isNotEmpty() && second != first) PrismColors.Caution else PrismColors.Muted)
         GlassButton("Set up the Safe", { cloud.setupSafe(first.toCharArray()); first = ""; second = "" }, Modifier.fillMaxWidth(),
             icon = R.drawable.ic_lock, kind = ButtonKind.Primary, enabled = first.length >= 8 && first == second)
     }
@@ -1169,7 +1172,7 @@ private fun CloudSearchPage(cloud: Cloud, openFolder: (String) -> Unit) {
         item(key = "title") { LargeTitle("Search", "Find anything in your cloud by its name. The Safe isn't searched.") }
         item(key = "field") {
             GlassField(text, { text = it.take(80) }, Modifier.fillMaxWidth(), placeholder = "File or folder name", leading = R.drawable.ic_search,
-                trailing = if (text.isNotEmpty()) ({ GlassIconButton(R.drawable.ic_close, "Clear", { text = "" }, tint = PrismColors.Muted) }) else null)
+                trailing = if (text.isNotEmpty()) ({ dev.nostafobic.prism.design.PlainIconButton(R.drawable.ic_close, "Clear", { text = "" }) }) else null)
         }
         when {
             text.isBlank() -> item(key = "hint") { EmptyState(R.drawable.ic_search, "Search your cloud", "Names are searched on this phone; nothing is sent to Telegram.") }

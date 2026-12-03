@@ -233,14 +233,14 @@ class WatchActivity : ComponentActivity() {
         GlassPanel {
             SectionTitle("Your friend's link", "Watch their files or live screen here, without a browser.")
             GlassField(text, { onText(it.take(300)) }, Modifier.fillMaxWidth(), placeholder = "https://192.168.1.5:7743/b/…",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false))
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                trailing = {
+                    dev.nostafobic.prism.design.PlainIconButton(R.drawable.ic_paste, "Paste link", {
+                        context.getSystemService(ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.let(onText)
+                    })
+                })
             if (error.isNotBlank()) Note(error, PrismColors.Fault)
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                GlassButton("Paste", {
-                    context.getSystemService(ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.let(onText)
-                }, icon = R.drawable.ic_paste)
-                GlassButton("Continue", go, Modifier.weight(1f), kind = ButtonKind.Primary, enabled = text.isNotBlank())
-            }
+            GlassButton("Continue", go, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = text.isNotBlank())
             Note("On your friend's phone: Hub → Broadcast → Copy link, then send it to you. Both phones need to be on the same Wi-Fi (or on their remote access).")
         }
     }

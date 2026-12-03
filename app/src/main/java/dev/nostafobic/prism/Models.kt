@@ -129,6 +129,8 @@ data class Preferences(
     val largeMb: Int = 100,
     /** The welcome tour was shown (or skipped). */
     val toured: Boolean = false,
+    /** The first-run hint about tapping and holding the logo was shown. */
+    val sideHint: Boolean = false,
 ) {
     companion object { const val HUB_PORT = 7743 }
 
@@ -153,6 +155,7 @@ class GrabStore private constructor(context: Context) {
         prefs.getString("theme", "system") ?: "system",
         prefs.getInt("hubPort", Preferences.HUB_PORT), prefs.getBoolean("showHidden", false),
         prefs.getString("fileSort", "name") ?: "name", prefs.getInt("largeMb", 100), prefs.getBoolean("toured", false),
+        prefs.getBoolean("sideHint", false),
     ))
     val settings = config.asStateFlow()
 
@@ -170,7 +173,7 @@ class GrabStore private constructor(context: Context) {
             .putBoolean("nativeTransfer", next.nativeTransfer)
             .putBoolean("liveBlur", next.liveBlur).putString("theme", next.theme)
             .putInt("hubPort", next.hubPort).putBoolean("showHidden", next.showHidden).putString("fileSort", next.fileSort)
-            .putInt("largeMb", next.largeMb).putBoolean("toured", next.toured).apply()
+            .putInt("largeMb", next.largeMb).putBoolean("toured", next.toured).putBoolean("sideHint", next.sideHint).apply()
         config.value = next
     }
 

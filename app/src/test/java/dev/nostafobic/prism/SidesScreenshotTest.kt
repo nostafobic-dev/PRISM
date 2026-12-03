@@ -5,8 +5,10 @@ import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import dev.nostafobic.prism.design.PrismTheme
 import dev.nostafobic.prism.ui.shell.Destination
 import org.junit.Rule
@@ -31,16 +33,27 @@ class SidesScreenshotTest {
         compose.waitForIdle()
     }
 
+    private fun holdLogo(side: String = "Media") =
+        compose.onNodeWithContentDescription("PRISM, $side side", substring = true).performTouchInput { longClick() }
+
     @Test fun sidePicker() {
         app()
-        compose.onNodeWithText("Media").performClick()
+        holdLogo()
         compose.mainClock.advanceTimeBy(900)
         capture("sides-picker")
     }
 
+    @Test fun tappingTheLogoTurnsToTheNextSide() {
+        app()
+        compose.onNodeWithContentDescription("PRISM, Media side", substring = true).performClick()
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onNodeWithContentDescription("PRISM, Hub side", substring = true).assertExists()
+        capture("sides-next")
+    }
+
     @Test fun turningToTheCloudSide() {
         app()
-        compose.onNodeWithText("Media").performClick()
+        holdLogo()
         compose.mainClock.advanceTimeBy(900)
         compose.onNodeWithText("Cloud").performClick()
         compose.mainClock.autoAdvance = false
@@ -51,7 +64,7 @@ class SidesScreenshotTest {
     }
 
     @Test fun profileSheet() {
-        app()
+        app(Destination.Cloud)
         compose.onNodeWithText("Sign in").performClick()
         compose.mainClock.advanceTimeBy(800)
         capture("sides-you")

@@ -610,7 +610,7 @@ private fun FilesSearchPage(prefs: Preferences) {
         item(key = "title") { LargeTitle("Search", "Find any file on this phone by its name.") }
         item(key = "field") {
             GlassField(text, { text = it.take(80) }, Modifier.fillMaxWidth(), placeholder = "File name", leading = R.drawable.ic_search,
-                trailing = if (text.isNotEmpty()) ({ GlassIconButton(R.drawable.ic_close, "Clear", { text = "" }, tint = PrismColors.Muted) }) else null)
+                trailing = if (text.isNotEmpty()) ({ dev.nostafobic.prism.design.PlainIconButton(R.drawable.ic_close, "Clear", { text = "" }) }) else null)
         }
         val list = results
         when {
