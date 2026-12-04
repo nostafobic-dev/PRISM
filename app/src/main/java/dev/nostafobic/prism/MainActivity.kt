@@ -53,6 +53,12 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         receive(intent)
         resumeQueue()
+        // beta28: while the opening plays, look at the phone (network, storage, savers) and quietly start the cloud, so
+        // a session ended from another device shows on the account photo without opening the Cloud side.
+        if (savedInstanceState == null) {
+            SystemCheck.run(this)
+            runCatching { dev.nostafobic.prism.cloud.Cloud.get(this).resume() }
+        }
         val fromLauncher = intent?.action == Intent.ACTION_MAIN && !incoming.utility
         val hasMotion = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
         val touchExploration = getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true

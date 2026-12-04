@@ -43,6 +43,8 @@ data class PrismPalette(
     val green: Color,
     val orange: Color,
     val rose: Color,
+    /** A filled "something's wrong" mark (beta28): the same strong red in both themes, so white reads on it. */
+    val critical: Color = Color(0xFFE5484D),
 )
 
 val LightPalette = PrismPalette(
@@ -88,6 +90,7 @@ object PrismColors {
     val Success: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.success
     val Fault: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.fault
     val Caution: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.caution
+    val Critical: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.critical
 
     val Rose: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.rose
     val Violet: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.violet

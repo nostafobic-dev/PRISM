@@ -25,7 +25,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -56,6 +61,35 @@ sealed interface CloudPhase {
     data class Unlock(val error: String = "") : CloudPhase
     data class Ready(val account: String) : CloudPhase
     data class Failed(val message: String) : CloudPhase
+    /** Telegram ended this phone's session (beta28), from another device or by itself; the keys here are gone. */
+    data class SignedOut(val reason: String) : CloudPhase
+}
+
+/**
+ * Something wrong between PRISM and the user's Telegram (beta28), shown as a red mark on the account photo with
+ * [label] where the username goes.
+ */
+enum class CloudProblem(val label: String) {
+    SignedOut("Signed out"),
+    Offline("Offline"),
+    NoConnection("No connection"),
+    Error("Cloud error"),
+}
+
+/** How TDLib's link to Telegram is doing, for [cloudProblem]. */
+internal enum class CloudLink { Fine, NoNetwork, Stuck }
+
+/**
+ * The problem to show on the account photo, if any (beta28). A session that ended wins; the rest only matter while an
+ * account is signed in on this phone.
+ */
+internal fun cloudProblem(phase: CloudPhase, signedIn: Boolean, ended: Boolean, online: Boolean, link: CloudLink): CloudProblem? = when {
+    ended -> CloudProblem.SignedOut
+    !signedIn -> null
+    !online || link == CloudLink.NoNetwork -> CloudProblem.Offline
+    link == CloudLink.Stuck -> CloudProblem.NoConnection
+    phase is CloudPhase.Failed -> CloudProblem.Error
+    else -> null
 }
 
 /** The signed-in Telegram account, for the profile button. */
@@ -116,8 +150,23 @@ class Cloud private constructor(private val context: Context) {
     /** The signed-in Telegram account (name, @username, photo), for the profile button. */
     val profile: StateFlow<CloudProfile?> = profileState.asStateFlow()
 
+    private val clientState = MutableStateFlow<Telegram?>(null)
     private var telegram: Telegram? = null
+        set(value) { field = value; clientState.value = value }
     private var authJob: Job? = null
+    /** Opening the cloud after sign-in runs on its own, so a sign-out Telegram sends meanwhile is seen at once (beta28). */
+    private var prepareJob: Job? = null
+    /** A phone number typed while the sign-in was being reset (beta28); sent once Telegram asks for one. */
+    @Volatile private var pendingPhone: String? = null
+    /** The sign-in is being reset after the QR code (beta28): the phone step stays on screen meanwhile. */
+    @Volatile private var restarting = false
+    private val endedState = MutableStateFlow(false)
+    private val onlineState = MutableStateFlow(true)
+    private val problemState = MutableStateFlow<CloudProblem?>(null)
+    /** What's wrong between PRISM and Telegram right now, for the red mark on the account photo (beta28). */
+    val problem: StateFlow<CloudProblem?> = problemState.asStateFlow()
+    /** The phone's network as TDLib was last told (beta28). Declared before init, which starts following it. */
+    @Volatile private var networkType: TdApi.NetworkType = TdApi.NetworkTypeOther()
     /** Sign-out cleanup still running: a new sign-in waits for it, so the two never share TDLib's files. */
     private var cleanup: Job? = null
     private var backend: TelegramCloud? = null
@@ -150,11 +199,14 @@ class Cloud private constructor(private val context: Context) {
                     is CloudPhase.EmailCode -> p.error
                     is CloudPhase.NewPassphrase -> p.error
                     is CloudPhase.Unlock -> p.error
+                    is CloudPhase.SignedOut -> p.reason
                     else -> ""
                 }
                 PrismLog.i("cloud", "screen: ${p.javaClass.simpleName}" + if (detail.isNotEmpty()) " · $detail" else "")
             }
         }
+        watchHealth()
+        watchNetwork()
         scope.launch {
             safeState.collect { p ->
                 val detail = when (p) { is SafePhase.Working -> p.step; is SafePhase.Failed -> p.message; is SafePhase.Locked -> p.error; else -> "" }
@@ -169,12 +221,69 @@ class Cloud private constructor(private val context: Context) {
     private var pendingSafe: ByteArray? = null
     private val tempDir get() = File(context.cacheDir, "cloud-temp").apply { mkdirs() }
 
+    /** Keeps [problem] up to date from the screen, the account, the phone's network and TDLib's link (beta28). */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private fun watchHealth() {
+        val link = clientState
+            .flatMapLatest { client -> client?.connection ?: flowOf(null) }
+            .transformLatest { state ->
+                when (state) {
+                    is TdApi.ConnectionStateWaitingForNetwork -> emit(CloudLink.NoNetwork)
+                    is TdApi.ConnectionStateConnecting, is TdApi.ConnectionStateConnectingToProxy -> {
+                        emit(CloudLink.Fine)
+                        delay(STUCK_MS)
+                        emit(CloudLink.Stuck)
+                    }
+                    else -> emit(CloudLink.Fine)
+                }
+            }
+        scope.launch {
+            combine(phaseState, profileState, endedState, onlineState, link) { phase, profile, ended, online, l ->
+                cloudProblem(phase, profile != null, ended, online, l)
+            }.distinctUntilChanged().collect { p ->
+                if (p != problemState.value) PrismLog.i("cloud", "health: ${p?.label ?: "fine"}")
+                problemState.value = p
+            }
+        }
+    }
+
+    /** Follows the phone's network, for [problem] and so TDLib reconnects as soon as one comes back (beta28). */
+    private fun watchNetwork() {
+        val manager = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return
+        fun update(online: Boolean, type: TdApi.NetworkType) {
+            onlineState.value = online
+            if (type.javaClass != networkType.javaClass) {
+                networkType = type
+                telegram?.fire(TdApi.SetNetworkType(type))
+            }
+        }
+        runCatching {
+            val now = manager.activeNetwork
+            val caps = now?.let { manager.getNetworkCapabilities(it) }
+            update(now != null, if (now == null) TdApi.NetworkTypeNone() else typeOf(caps))
+        }
+        runCatching {
+            manager.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) = update(true, typeOf(manager.getNetworkCapabilities(network)))
+                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) = update(true, typeOf(caps))
+                override fun onLost(network: android.net.Network) = update(false, TdApi.NetworkTypeNone())
+            })
+        }.onFailure { PrismLog.w("cloud", "Can't follow the network: ${it.javaClass.simpleName}") }
+    }
+
+    private fun typeOf(caps: android.net.NetworkCapabilities?): TdApi.NetworkType = when {
+        caps == null -> TdApi.NetworkTypeOther()
+        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> TdApi.NetworkTypeWiFi()
+        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR) -> TdApi.NetworkTypeMobile()
+        else -> TdApi.NetworkTypeOther()
+    }
+
     /** Whether this build already has a Telegram app ID (from the build) or the user saved one. */
     val hasAppId get() = BuildConfig.TELEGRAM_API_ID != 0 || secrets.plain(API_ID) != null
 
     /** Waits until the cloud is signed in and unlocked (for background work). False on timeout or when it needs the user. */
     suspend fun awaitReady(timeoutMs: Long): Boolean = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
-        phase.first { it is CloudPhase.Ready || it is CloudPhase.Off || it is CloudPhase.Failed || it is CloudPhase.Unlock || it is CloudPhase.Phone }
+        phase.first { it is CloudPhase.Ready || it is CloudPhase.Off || it is CloudPhase.Failed || it is CloudPhase.Unlock || it is CloudPhase.Phone || it is CloudPhase.SignedOut }
     } is CloudPhase.Ready
 
     /** Resumes a session from a previous launch. Safe to call often. */
@@ -191,7 +300,12 @@ class Cloud private constructor(private val context: Context) {
     /** "Try again" after a failure: re-reads the cloud if Telegram is signed in, otherwise starts signing in. */
     fun retry() {
         val client = telegram
-        if (client != null && client.auth.value is TdApi.AuthorizationStateReady) scope.launch { prepare(client) } else connect()
+        if (client != null && client.auth.value is TdApi.AuthorizationStateReady) openCloud(client) else connect()
+    }
+
+    private fun openCloud(client: Telegram) {
+        prepareJob?.cancel()
+        prepareJob = scope.launch { prepare(client) }
     }
 
     fun saveAppId(id: String, hash: String) {
@@ -238,6 +352,8 @@ class Cloud private constructor(private val context: Context) {
                 if (telegram === client) telegram = null
                 return@launch
             }
+            // TDLib waits for a network instead of trying to connect while the phone has none (beta28).
+            client.fire(TdApi.SetNetworkType(networkType))
             // Only this client's states drive the screen; a signed-out client can't pull it back to an old step.
             client.auth.collect { state -> if (state != null && telegram === client) onAuth(client, state) }
         }
@@ -254,18 +370,34 @@ class Cloud private constructor(private val context: Context) {
 
     private suspend fun onAuth(client: Telegram, state: TdApi.AuthorizationState) {
         when (state) {
-            is TdApi.AuthorizationStateWaitTdlibParameters -> phaseState.value = CloudPhase.Starting
-            is TdApi.AuthorizationStateWaitPhoneNumber -> phaseState.value = CloudPhase.Phone()
+            is TdApi.AuthorizationStateWaitTdlibParameters -> if (!restarting) phaseState.value = CloudPhase.Starting
+            // Signed in last time but Telegram asks for a number: the session is gone (beta28).
+            is TdApi.AuthorizationStateWaitPhoneNumber -> if (secrets.plain(CONNECTED) == "1") sessionEnded(client) else {
+                restarting = false
+                val typed = pendingPhone
+                pendingPhone = null
+                busyState.value = false
+                if (phaseState.value !is CloudPhase.Phone) phaseState.value = CloudPhase.Phone()
+                if (typed != null) phone(typed)
+            }
             is TdApi.AuthorizationStateWaitCode -> phaseState.value = CloudPhase.Code(state.codeInfo.phoneNumber, describe(state.codeInfo.type))
             is TdApi.AuthorizationStateWaitPassword -> phaseState.value = CloudPhase.Password(state.passwordHint.orEmpty())
             is TdApi.AuthorizationStateWaitEmailAddress -> phaseState.value = CloudPhase.Email()
             is TdApi.AuthorizationStateWaitEmailCode -> phaseState.value = CloudPhase.EmailCode(state.codeInfo.emailAddressPattern)
-            is TdApi.AuthorizationStateWaitOtherDeviceConfirmation -> phaseState.value = CloudPhase.Qr(state.link)
+            // A new link every 30 s or so: only while the QR step is what the user chose (beta28).
+            is TdApi.AuthorizationStateWaitOtherDeviceConfirmation -> if (!restarting) phaseState.value = CloudPhase.Qr(state.link)
             is TdApi.AuthorizationStateWaitRegistration -> phaseState.value = CloudPhase.NoAccount
             is TdApi.AuthorizationStateWaitPremiumPurchase -> phaseState.value = CloudPhase.Failed("Telegram asks for Premium to sign in with this number from a new app. Sign in once in Telegram's own app, then try again.")
-            is TdApi.AuthorizationStateReady -> { busyState.value = false; secrets.putPlain(CONNECTED, "1"); prepare(client) }
-            is TdApi.AuthorizationStateLoggingOut, is TdApi.AuthorizationStateClosing -> phaseState.value = CloudPhase.Preparing("Signing out")
-            is TdApi.AuthorizationStateClosed -> if (telegram === client) { telegram = null; if (secrets.plain(CONNECTED) != "1") phaseState.value = CloudPhase.Off }
+            is TdApi.AuthorizationStateReady -> { busyState.value = false; endedState.value = false; secrets.putPlain(CONNECTED, "1"); openCloud(client) }
+            // PRISM's own sign-outs let go of the client first, so a signed-in client logging out here means Telegram
+            // ended the session: from another device's Devices list, or by itself (beta28).
+            is TdApi.AuthorizationStateLoggingOut, is TdApi.AuthorizationStateClosing ->
+                if (client.loggedOut && secrets.plain(CONNECTED) == "1") sessionEnded(client) else phaseState.value = CloudPhase.Preparing("Signing out")
+            is TdApi.AuthorizationStateClosed -> if (telegram === client) when {
+                client.loggedOut && secrets.plain(CONNECTED) == "1" -> sessionEnded(client)
+                secrets.plain(CONNECTED) != "1" -> { telegram = null; phaseState.value = CloudPhase.Off }
+                else -> { telegram = null; prepareJob?.cancel(); phaseState.value = CloudPhase.Failed("Telegram's library stopped. Tap Try again.") }
+            }
         }
     }
 
@@ -312,7 +444,21 @@ class Cloud private constructor(private val context: Context) {
         }
     }
 
-    fun phone(number: String) = act({ it.send(TdApi.SetAuthenticationPhoneNumber(number.filter { c -> c.isDigit() || c == '+' }, null)) }) { CloudPhase.Phone(it) }
+    fun phone(number: String) {
+        val client = telegram
+        when {
+            // Telegram doesn't take a phone number while a QR sign-in is pending, and keeps that state even after
+            // PRISM closes (beta28): start the sign-in again and send the number once it asks for one.
+            secrets.plain(CONNECTED) != "1" &&
+                (client == null || restarting || client.auth.value is TdApi.AuthorizationStateWaitOtherDeviceConfirmation) -> {
+                if (busyState.value) return
+                pendingPhone = number
+                busyState.value = true
+                if (!restarting) restartSignIn()
+            }
+            else -> act({ it.send(TdApi.SetAuthenticationPhoneNumber(number.filter { c -> c.isDigit() || c == '+' }, null)) }) { CloudPhase.Phone(it) }
+        }
+    }
     fun code(code: String) {
         val current = phaseState.value as? CloudPhase.Code ?: return
         act({ it.send(TdApi.CheckAuthenticationCode(code.filter(Char::isLetterOrDigit))) }) { current.copy(error = it) }
@@ -330,8 +476,39 @@ class Cloud private constructor(private val context: Context) {
         val current = phaseState.value as? CloudPhase.EmailCode ?: return
         act({ it.send(TdApi.CheckAuthenticationEmailCode(TdApi.EmailAddressAuthenticationCode(code.trim()))) }) { current.copy(error = it) }
     }
-    fun qr() = act({ it.send(TdApi.RequestQrCodeAuthentication(LongArray(0))) }) { CloudPhase.Phone(it) }
-    fun usePhoneInstead() { phaseState.value = CloudPhase.Phone() }
+    fun qr() {
+        if (restarting) return
+        act({ it.send(TdApi.RequestQrCodeAuthentication(LongArray(0))) }) { CloudPhase.Phone(it) }
+    }
+
+    /** Back from the QR code to the phone number (beta28): Telegram's pending QR sign-in is dropped, not just hidden. */
+    fun usePhoneInstead() {
+        phaseState.value = CloudPhase.Phone()
+        if (telegram?.auth?.value is TdApi.AuthorizationStateWaitOtherDeviceConfirmation) restartSignIn()
+    }
+
+    /**
+     * Drops the sign-in in progress and starts a fresh one that asks for a phone number (beta28). Nobody is signed
+     * in yet, so TDLib's half-made session is simply destroyed (no network needed); the phone step stays on screen.
+     */
+    private fun restartSignIn() {
+        if (secrets.plain(CONNECTED) == "1") return
+        PrismLog.i("cloud", "Starting the sign-in again for a phone number")
+        restarting = true
+        val client = telegram
+        authJob?.cancel(); authJob = null
+        telegram = null
+        val previous = cleanup
+        cleanup = scope.launch {
+            previous?.join()
+            runCatching { client?.send(TdApi.Destroy()) }
+            kotlinx.coroutines.withTimeoutOrNull(15_000) { client?.auth?.first { it is TdApi.AuthorizationStateClosed } }
+            File(context.filesDir, "tdlib").deleteRecursively()
+            File(context.cacheDir, "tdlib").deleteRecursively()
+        }
+        start()
+        phaseState.value = CloudPhase.Phone()
+    }
 
     // ---------------------------------------------------------------------------------------------
     // Channel and keys
@@ -684,7 +861,38 @@ class Cloud private constructor(private val context: Context) {
 
     /** Signs this phone out of Telegram and forgets the cloud's keys here. The cloud itself stays in Telegram. */
     fun logout() {
-        val client = telegram
+        endedState.value = false
+        signOutHere(telegram, CloudPhase.Off, sendLogOut = true)
+        profileState.value = null
+    }
+
+    /**
+     * Telegram ended this phone's session (beta28). Everything [logout] forgets is forgotten here too, since whoever
+     * ended it may not want this phone in the cloud any more. The account photo stays in memory, with a red mark,
+     * until the next sign-in.
+     */
+    private fun sessionEnded(client: Telegram) {
+        if (telegram !== client) return
+        PrismLog.w("cloud", "Telegram ended this phone's session")
+        val shown = profileState.value
+        endedState.value = true
+        signOutHere(client, CloudPhase.SignedOut("Your Telegram session on this phone was ended, from another device or by Telegram."),
+            sendLogOut = !client.loggedOut)
+        profileState.value = shown
+    }
+
+    private fun signOutHere(client: Telegram?, phase: CloudPhase, sendLogOut: Boolean) {
+        val opening = prepareJob
+        opening?.cancel(); prepareJob = null
+        // A cloud that was being opened may write one last step while it stops: put this screen back after it.
+        if (opening != null) scope.launch {
+            opening.join()
+            val now = phaseState.value
+            val fromOpening = now is CloudPhase.Preparing || now is CloudPhase.Failed || now is CloudPhase.Ready || now is CloudPhase.Unlock ||
+                now is CloudPhase.NewPassphrase || now is CloudPhase.Recovery
+            if (telegram == null && fromOpening) phaseState.value = phase
+        }
+        pendingPhone = null; restarting = false
         lockSafe()
         engine = null; keychain = null; backend = null; pendingMaster?.fill(0); pendingMaster = null
         safeKeychain = null
@@ -695,16 +903,15 @@ class Cloud private constructor(private val context: Context) {
         runCatching { SafeLock.forget() }
         thumbs.evictAll()
         transferState.value = emptyList()
-        profileState.value = null
         busyState.value = false
-        phaseState.value = CloudPhase.Off
+        phaseState.value = phase
         safeState.value = SafePhase.Checking
         authJob?.cancel(); authJob = null
         telegram = null
         val previous = cleanup
         cleanup = scope.launch {
             previous?.join()
-            runCatching { client?.send(TdApi.LogOut()) }
+            if (sendLogOut) runCatching { client?.send(TdApi.LogOut()) }
             // TDLib's files are removed only once that client has closed, and a new sign-in waits for this.
             kotlinx.coroutines.withTimeoutOrNull(15_000) { client?.auth?.first { it is TdApi.AuthorizationStateClosed } }
             File(context.filesDir, "tdlib").deleteRecursively()
@@ -1351,6 +1558,8 @@ class Cloud private constructor(private val context: Context) {
         private const val PROFILE_NAME = "profileName"
         private const val PROFILE_USER = "profileUser"
         private const val SAFE_INDEX_PURPOSE = "prism-safe-index-v1"
+        /** How long TDLib may keep trying to connect before the account photo says "No connection" (beta28). */
+        internal const val STUCK_MS = 20_000L
         const val CHANNEL_TITLE = "PRISM Cloud"
         const val SKIPPED = "Already in this folder, skipped"
         const val MARKER = "[prism-cloud:v1]"

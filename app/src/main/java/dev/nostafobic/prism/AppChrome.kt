@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.height
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.padding
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.nostafobic.prism.cloud.Cloud
+import dev.nostafobic.prism.cloud.CloudProblem
 import dev.nostafobic.prism.cloud.CloudProfile
 import dev.nostafobic.prism.design.ButtonKind
 import dev.nostafobic.prism.design.GlassButton
@@ -126,6 +128,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     val collapse = remember { TitleCollapse() }
     val cloud = remember { Cloud.get(context) }
     val profile by cloud.profile.collectAsState()
+    // beta28: a red mark on the account photo when the session ended or Telegram can't be reached.
+    val problem by cloud.problem.collectAsState()
     val page = Destination.fromRoute(route)
     val side = page.side
     fun go(to: Destination) {
@@ -186,7 +190,7 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                     Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
                         // beta25: day, night or follow the phone, right in the top bar.
                         ThemeSwitch(prefs.theme) { value -> store.setPreferences { it.copy(theme = value) } }
-                        if (side == Side.Cloud) ProfileButton(profile) { you = true } else YouButton(profile) { you = true }
+                        if (side == Side.Cloud) ProfileButton(profile, problem) { you = true } else YouButton(profile, problem) { you = true }
                     }
                 },
                 mini = if (playing && !safePlaying) ({ modifier -> MiniPlayer(modifier) }) else null,
@@ -213,7 +217,7 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
             ImageViewer(viewer)
             dev.nostafobic.prism.design.FlyFxHost(fly)
         }
-        if (you) YouSheet(store, prefs, profile, side, { you = false },
+        if (you) YouSheet(store, prefs, profile, problem, side, { you = false },
             cloudSettings = { you = false; go(Destination.CloudSettings) },
             connect = { you = false; go(Destination.Cloud) },
             showTour = { you = false; tour = true })
@@ -414,10 +418,16 @@ private fun ThemeKey(@androidx.annotation.DrawableRes icon: Int, label: String, 
 
 /** A small round button on the Media, Hub and Files sides: the account photo if signed in, a plain icon otherwise. */
 @Composable
-private fun YouButton(profile: CloudProfile?, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).prismClickable(label = "App settings", depth = 0.9f, shape = CircleShape, onClick = onClick)
-        .glass(CircleShape, Prism.glass), contentAlignment = Alignment.Center) {
-        if (profile != null) Avatar(profile, 38.dp) else PrismIcon(R.drawable.ic_person, null, size = 20.dp, tint = PrismColors.Muted)
+internal fun YouButton(profile: CloudProfile?, problem: CloudProblem?, onClick: () -> Unit) {
+    // The red mark sits outside the round glass, which would clip it (beta28).
+    Box(Modifier.size(44.dp)) {
+        Box(Modifier.fillMaxSize().prismClickable(label = "App settings" + (problem?.let { ", ${it.label}" } ?: ""), depth = 0.9f, shape = CircleShape, onClick = onClick)
+            .glass(CircleShape, Prism.glass), contentAlignment = Alignment.Center) {
+            if (profile != null) Avatar(profile, 38.dp) else PrismIcon(R.drawable.ic_person, null, size = 20.dp, tint = PrismColors.Muted)
+        }
+        if (profile != null && problem != null) {
+            dev.nostafobic.prism.design.CriticalBadge(Modifier.align(Alignment.BottomEnd).offset(x = 2.dp, y = 2.dp), 17.dp, label = problem.label)
+        }
     }
 }
 
@@ -448,7 +458,7 @@ private fun SideHint(done: () -> Unit) {
 
 /** The Telegram account (photo and @username) where Settings used to be; "Sign in" when PRISM Cloud isn't connected. */
 @Composable
-private fun ProfileButton(profile: CloudProfile?, onClick: () -> Unit) {
+internal fun ProfileButton(profile: CloudProfile?, problem: CloudProblem?, onClick: () -> Unit) {
     val pill = RoundedCornerShape(PrismRadius.control)
     Row(
         Modifier.heightIn(min = 44.dp).prismClickable(label = "Profile and app settings", depth = 0.94f, shape = pill, onClick = onClick)
@@ -456,22 +466,42 @@ private fun ProfileButton(profile: CloudProfile?, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(profile, 34.dp)
-        PrismText(profile?.handle ?: "Sign in", style = Prism.type.label, maxLines = 1, modifier = Modifier.widthIn(max = 128.dp))
+        Avatar(profile, 34.dp, problem)
+        // beta28: the reason, in a word or two, where the username goes while something's wrong.
+        val shown = problem?.takeIf { profile != null }
+        androidx.compose.animation.Crossfade(shown, label = "Account line") { now ->
+            if (now != null) PrismText(now.label, style = Prism.type.label, color = PrismColors.Fault, maxLines = 1, modifier = Modifier.widthIn(max = 128.dp))
+            else PrismText(profile?.handle ?: "Sign in", style = Prism.type.label, maxLines = 1, modifier = Modifier.widthIn(max = 128.dp))
+        }
     }
 }
 
-/** The account photo, its initials, or a person icon. */
+/** What a [CloudProblem] means, for the profile sheet (beta28). */
+internal fun CloudProblem.detail(): String = when (this) {
+    CloudProblem.SignedOut -> "Signed out of Telegram. Log in again on the Cloud side."
+    CloudProblem.Offline -> "This phone is offline. PRISM Cloud reconnects when it's back."
+    CloudProblem.NoConnection -> "PRISM can't reach Telegram right now. It keeps trying."
+    CloudProblem.Error -> "PRISM Cloud ran into a problem. The Cloud side says what happened."
+}
+
+/** The account photo, its initials, or a person icon; with a red mark at its corner while [problem] is set (beta28). */
 @Composable
-internal fun Avatar(profile: CloudProfile?, size: Dp) {
+internal fun Avatar(profile: CloudProfile?, size: Dp, problem: CloudProblem? = null) {
     val photo = profile?.photo
-    Box(Modifier.size(size).clip(CircleShape).background(if (photo == null && profile != null) PrismColors.Accent else PrismColors.Well),
-        contentAlignment = Alignment.Center) {
-        when {
-            photo != null -> Image(remember(photo) { photo.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            profile != null -> PrismText(profile.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "?" },
-                style = Prism.type.label, color = PrismColors.OnAccent)
-            else -> PrismIcon(R.drawable.ic_person, null, size = size * 0.5f, tint = PrismColors.Muted)
+    Box(Modifier.size(size)) {
+        Box(Modifier.fillMaxSize().clip(CircleShape).background(if (photo == null && profile != null) PrismColors.Accent else PrismColors.Well),
+            contentAlignment = Alignment.Center) {
+            when {
+                photo != null -> Image(remember(photo) { photo.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                profile != null -> PrismText(profile.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "?" },
+                    style = Prism.type.label, color = PrismColors.OnAccent)
+                else -> PrismIcon(R.drawable.ic_person, null, size = size * 0.5f, tint = PrismColors.Muted)
+            }
+        }
+        if (problem != null && profile != null) {
+            val badge = (size * 0.42f).coerceAtLeast(14.dp)
+            dev.nostafobic.prism.design.CriticalBadge(Modifier.align(Alignment.BottomEnd).offset(x = badge * 0.18f, y = badge * 0.18f), badge,
+                label = problem.label)
         }
     }
 }
@@ -487,24 +517,28 @@ internal fun Avatar(profile: CloudProfile?, size: Dp) {
 /** You: the Telegram account, and the settings that belong to all of PRISM (look, privacy, about). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile?, side: Side, dismiss: () -> Unit,
+private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile?, problem: CloudProblem?, side: Side, dismiss: () -> Unit,
     cloudSettings: () -> Unit, connect: () -> Unit, showTour: () -> Unit) {
     var privacy by remember { mutableStateOf(false) }
     GlassDialog(dismiss, "You", actions = { GlassButton("Done", dismiss, kind = ButtonKind.Primary) }) {
         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(profile, 56.dp)
+            Avatar(profile, 56.dp, problem)
             Column(Modifier.weight(1f)) {
                 PrismText(profile?.name?.ifBlank { null } ?: if (profile == null) "Not signed in" else "Telegram account", style = Prism.type.headline)
-                Note(when {
-                    profile == null -> "Connect your Telegram to use PRISM Cloud."
-                    profile.username.isNotBlank() -> "${profile.username} · PRISM Cloud"
-                    else -> "PRISM Cloud"
-                })
+                when {
+                    profile != null && problem != null -> Note(problem.detail(), PrismColors.Fault)
+                    else -> Note(when {
+                        profile == null -> "Connect your Telegram to use PRISM Cloud."
+                        profile.username.isNotBlank() -> "${profile.username} · PRISM Cloud"
+                        else -> "PRISM Cloud"
+                    })
+                }
             }
         }
         // beta26: on the Cloud side its own Settings tab has all of this, so the shortcut only shows on the other sides.
         if (side != Side.Cloud) {
             if (profile == null) GlassButton("Connect Telegram", connect, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
+            else if (problem == CloudProblem.SignedOut) GlassButton("Log in again", connect, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
             else GlassButton("Account and cloud settings", cloudSettings, Modifier.fillMaxWidth(), icon = R.drawable.ic_settings)
         }
         GlassDivider()

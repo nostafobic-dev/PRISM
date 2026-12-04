@@ -2,6 +2,15 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta28: ended sessions, account health, QR → phone (owner's notes after beta27)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Phone sign-in after the QR code: the pending QR sign-in is dropped and started again; a typed number waits for it | ✅ code · *Test this* on a phone (N-75) |
+| 2 | A session ended from Telegram is noticed at once: **Signed out of Telegram** with **Log in** and a 15 s ring that then opens the sign-in; keys forgotten as on Sign out | ✅ code + test (`signedOutStepLogsInAfterFifteenSeconds`, `signed-out-step*`) · *Test this* on a phone (N-76) |
+| 3 | Red mark on the account photo with a short reason (Signed out, Offline, No connection, Cloud error); You explains it | ✅ code + test (`account-problems*`, `cloudProblem` rules) · *Test this* on a phone (N-77) |
+| 4 | Quiet launch check: cloud started during the opening, phone check (network, storage, savers) into the beta log, network changes passed to TDLib | ✅ code + test (`systemCheckLineHoldsOnlyStatesAndSizes`) · *Test this* on a phone (N-77) |
+
 ## 2.0.0-beta27: feedback everywhere, Cloud Explorer (owner's notes after beta26)
 
 | # | Item | Status |

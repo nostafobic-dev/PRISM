@@ -183,6 +183,7 @@ private fun stepOrder(phase: CloudPhase): Int = when (phase) {
     is CloudPhase.NewPassphrase, is CloudPhase.Unlock -> 7
     is CloudPhase.Recovery -> 8
     is CloudPhase.Failed -> 9
+    is CloudPhase.SignedOut -> 1
     is CloudPhase.Ready -> 10
 }
 
@@ -239,8 +240,29 @@ private fun SetupStep(cloud: Cloud, phase: CloudPhase, askConsent: () -> Unit) {
                     GlassButton("Sign out", cloud::logout, kind = ButtonKind.Quiet)
                 }
             }
+            is CloudPhase.SignedOut -> SignedOutStep(phase.reason, cloud::connect)
             is CloudPhase.Ready -> Unit
         }
+}
+
+/** How long the "Signed out" step waits before it opens the sign-in by itself (beta28). */
+internal const val SIGNED_OUT_WAIT_S = 15
+
+/**
+ * Telegram ended this phone's session (beta28). Not "Try again": nothing here can bring the session back, so the one
+ * way on is signing in again, which opens by itself after [SIGNED_OUT_WAIT_S] seconds.
+ */
+@Composable
+internal fun SignedOutStep(reason: String, logIn: () -> Unit) {
+    GlassPanel {
+        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+            dev.nostafobic.prism.design.CriticalBadge(size = 28.dp, ring = androidx.compose.ui.graphics.Color.Transparent)
+            PrismText("Signed out of Telegram", style = Prism.type.headline, modifier = Modifier.weight(1f))
+        }
+        Note(reason)
+        Note("Your files are still in your Telegram. Log in again to reach them; PRISM will ask for your cloud passphrase once more, since its keys left this phone with the session.")
+        dev.nostafobic.prism.design.CountdownButton("Log in", SIGNED_OUT_WAIT_S, logIn, Modifier.fillMaxWidth())
+    }
 }
 
 @Composable

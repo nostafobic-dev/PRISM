@@ -87,6 +87,9 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
     val connection: StateFlow<TdApi.ConnectionState?> = connectionState.asStateFlow()
     @Volatile var closed = false
         private set
+    /** Telegram signed this client out (beta28): the session was ended, from another device or by Telegram. */
+    @Volatile var loggedOut = false
+        private set
 
     private val lock = Any()
     private var client: Client? = null
@@ -112,6 +115,7 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
                     val ready = synchronized(lock) { client ?: run { parametersPending = true; null } }
                     ready?.send(parameters()) {}
                 }
+                if (state is TdApi.AuthorizationStateLoggingOut) loggedOut = true
                 if (state is TdApi.AuthorizationStateClosed) closed = true
                 dev.nostafobic.prism.PrismLog.i("tdlib", "auth: ${state.javaClass.simpleName.removePrefix("AuthorizationState")}")
                 authState.value = state

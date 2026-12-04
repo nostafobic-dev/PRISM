@@ -2,6 +2,29 @@
 
 Newest first.
 
+## 2.0.0-beta28 · 2026-12-04
+
+PRISM notices a Telegram session that was ended elsewhere, shows problems on the account photo, and phone sign-in works after the QR code (owner's notes after beta27). Not checked on a phone yet.
+
+**Fixed**
+- **After "Sign in with QR code", the phone number didn't work any more, even after closing PRISM** (N-75). Telegram keeps a pending QR sign-in (in its files on the phone) and refuses a phone number while it waits; its new QR links also pulled the screen back to the QR step. Now "Use my phone number instead" drops the pending QR sign-in and starts a fresh one; a number typed meanwhile is sent as soon as Telegram is ready. Phones already stuck are fixed by the same button, no clearing data.
+- **A session ended from the Telegram app went unnoticed, and PRISM offered "Try again"** (N-76). Opening the cloud held up the sign-in messages, so Telegram's "signed out" arrived late and a "couldn't reach your cloud" error showed instead. Opening the cloud now runs on its own, and an ended session gets its own step: **Signed out of Telegram** with a **Log in** button and a 15-second ring; when it runs out, the sign-in opens by itself. As with Sign out, the cloud's and the Safe's keys are forgotten on this phone (you'll type your passphrase again).
+
+**Added**
+- **A red mark on the account photo** when something's wrong, with the reason in a word or two where the username goes: **Signed out**, **Offline**, **No connection** (Telegram not reached for 20 s), **Cloud error** (N-77). The round account button on the other sides shows the mark too, and You explains it (with **Log in again** after a sign-out).
+- **A quiet check while the opening plays** (N-77): PRISM starts the cloud in the background when it's connected (so an ended session shows straight away, not only on the Cloud side), and looks at the phone: online or not and the kind of network, free storage, battery and data saver. It goes into the beta log; low storage is flagged. PRISM also tells Telegram's library when the network comes and goes, so it reconnects at once.
+
+**Privacy**
+- Policy **2026-12-04.5**: PRISM reconnects to Telegram when it opens (once connected), what happens to keys and the account name after a session is ended elsewhere, and the phone's state in the beta log. PRISM asks you to agree again.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta28 (238)`. Agree to the updated privacy policy.
+- [ ] Cloud → sign in → **Sign in with QR code** → **Use my phone number instead** → type your number → Next: the code step comes (not the QR step). Also try it after closing PRISM on the QR step.
+- [ ] While signed in, end PRISM's session in Telegram → Settings → Devices. Open PRISM: the account photo gets a red mark and says **Signed out**; the Cloud side shows **Signed out of Telegram** with **Log in** and a ring counting 15 s; wait it out: the phone-number step opens by itself. Do it again and tap **Log in** before it runs out.
+- [ ] Turn on airplane mode with PRISM open and signed in: **Offline** with a red mark; turn it off: the mark goes away and the cloud reconnects.
+- [ ] On the Media side the round account button shows the mark; tap it: You says what's wrong.
+- [ ] You → Beta log → Copy: a `system` line with the network, storage and savers (no names or numbers).
+
 ## 2.0.0-beta27 · 2026-12-04
 
 The player's black picture fixed, actions that show where they went, and the Cloud Explorer (owner's notes after beta26). Not checked on a phone yet.
