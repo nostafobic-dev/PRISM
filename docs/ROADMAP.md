@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta29: password hint (owner's note after beta28)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Telegram password hint on its own green line with a key | ✅ code + screenshot (`sign-in-password*`) · *Test this* on a phone |
+
 ## 2.0.0-beta28: ended sessions, account health, QR → phone (owner's notes after beta27)
 
 | # | Item | Status |

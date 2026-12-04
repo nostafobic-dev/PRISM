@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2.0.0-beta29 · 2026-12-04
+
+The Telegram password step shows your hint where you'll see it (owner's note). Everything in beta28 is still to be tested.
+
+**Changed**
+- **Two-step verification:** the hint is no longer tacked onto the end of the sentence. It has its own line under it, in green with a key: **Hint: …**
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta29 (239)`.
+- [ ] Sign in to an account with a Telegram password that has a hint: the hint shows on its own green line under "This account has a Telegram password…". Without a hint, the line doesn't show.
+- [ ] Everything in beta28's **Test this** below.
+
 ## 2.0.0-beta28 · 2026-12-04
 
 PRISM notices a Telegram session that was ended elsewhere, shows problems on the account photo, and phone sign-in works after the QR code (owner's notes after beta27). Not checked on a phone yet.

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.nostafobic.prism.cloud.Cloud
 import dev.nostafobic.prism.cloud.SafePhase
@@ -39,6 +40,23 @@ class SafeScreensTest {
         capture("sign-in-phone")
         compose.onNodeWithContentDescription("Country:", substring = true).performClick()
         capture("sign-in-countries")
+    }
+
+    /** beta29: the Telegram password step shows its hint on its own green line. */
+    @Test fun passwordStep() = password("sign-in-password", dark = false)
+    @Test fun passwordStepDark() = password("sign-in-password-dark", dark = true)
+
+    private fun password(name: String, dark: Boolean) {
+        compose.setContent {
+            PrismTheme(dark = dark) {
+                Box(Modifier.fillMaxSize().prismField(true)) {
+                    PrismPage { PasswordStep(Cloud.get(compose.activity), dev.nostafobic.prism.cloud.CloudPhase.Password("MyNameMyName!")) }
+                }
+            }
+        }
+        compose.onNodeWithText("Hint:").assertExists()
+        compose.onNodeWithText("MyNameMyName!").assertExists()
+        capture(name)
     }
 
     /** The Cloud home's hero and Safe cards (beta08), light and dark. */

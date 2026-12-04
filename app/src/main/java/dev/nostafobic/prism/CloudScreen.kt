@@ -450,17 +450,36 @@ private fun CodeStep(cloud: Cloud, phase: CloudPhase.Code) {
 }
 
 @Composable
-private fun PasswordStep(cloud: Cloud, phase: CloudPhase.Password) {
+internal fun PasswordStep(cloud: Cloud, phase: CloudPhase.Password) {
     var password by remember { mutableStateOf("") }
     GlassPanel {
         SectionTitle("Two-step verification")
-        Note("This account has a Telegram password. Enter it to finish signing in." + if (phase.hint.isNotBlank()) " Hint: ${phase.hint}" else "")
+        Note("This account has a Telegram password. Enter it to finish signing in.")
+        // beta29: the hint on its own line, in green, so it's seen before typing.
+        if (phase.hint.isNotBlank()) PasswordHint(phase.hint)
         GlassField(password, { password = it }, Modifier.fillMaxWidth(), placeholder = "Telegram password",
             visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
         if (phase.error.isNotBlank()) Note(phase.error, PrismColors.Fault)
         val busy by cloud.busy.collectAsState()
         GlassButton(if (busy) "Checking…" else "Continue", { cloud.password(password); password = "" }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
             enabled = !busy && password.isNotEmpty())
+    }
+}
+
+/** The hint the user set for their Telegram password: a green key, "Hint:" and the hint itself (beta29). */
+@Composable
+internal fun PasswordHint(hint: String) {
+    val green = PrismColors.Success
+    val shape = RoundedCornerShape(PrismRadius.control)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(green.copy(alpha = 0.12f), shape)
+            .padding(horizontal = PrismSpace.m, vertical = PrismSpace.s),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PrismIcon(R.drawable.ic_key, null, size = 18.dp, tint = green)
+        PrismText("Hint:", style = Prism.type.label, color = PrismColors.Muted)
+        PrismText(hint, style = Prism.type.label, color = green, modifier = Modifier.weight(1f))
     }
 }
 
