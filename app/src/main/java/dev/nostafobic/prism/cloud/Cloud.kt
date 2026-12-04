@@ -518,7 +518,11 @@ class Cloud private constructor(private val context: Context) {
         // Pick up changes made on another phone as they arrive.
         watcher?.invoke()
         watcher = telegram?.listen { update ->
-            if (update is TdApi.UpdateNewMessage && update.message.chatId == backend.chatId && update.message.content is TdApi.MessageText) refresh()
+            // Log entries are texts, or captions of uploads and preview packs (beta14).
+            if (update is TdApi.UpdateNewMessage && update.message.chatId == backend.chatId) {
+                val content = update.message.content
+                if (content is TdApi.MessageText || (content is TdApi.MessageDocument && !content.caption?.text.isNullOrEmpty())) refresh()
+            }
         }
     }
 
@@ -829,6 +833,7 @@ class Cloud private constructor(private val context: Context) {
                     }.onFailure { e -> set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(e)) } }
                 }
             }
+            sendPreviews()
             settle()
             if (removeOriginals) withContext(Dispatchers.Main) { done(kept) }
         }
@@ -858,6 +863,7 @@ class Cloud private constructor(private val context: Context) {
                 else set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(result.exceptionOrNull()!!)) }
                 after(file, result.isSuccess)
             }
+            sendPreviews()
             settle()
         }
     }
@@ -912,8 +918,27 @@ class Cloud private constructor(private val context: Context) {
                 onEach(source, result.isSuccess)
             }
         }
+        // Backups upload one file per call: the waiting previews go out with the tenth, at the end of the run, or
+        // after a quiet 45 seconds.
+        if (ok > 0) previewsSoon()
         settle()
         return ok
+    }
+
+    private var previewTimer: kotlinx.coroutines.Job? = null
+
+    private fun previewsSoon() {
+        previewTimer?.cancel()
+        previewTimer = scope.launch { delay(45_000); sendPreviews() }
+    }
+
+    /** Sends the previews waiting for a pack (beta14), for the Cloud and the Safe, and shows them. */
+    suspend fun sendPreviews() {
+        for ((space, engine) in listOf(CloudSpace.Cloud to engine, CloudSpace.Safe to safeEngine)) {
+            val e = engine ?: continue
+            if (!e.previewsWaiting()) continue
+            if (runCatching { e.flushPreviews() }.isSuccess) changed(space)
+        }
     }
 
     /** Downloads [node] into PRISM's cache and returns the file (for opening), or throws. Safe files go to a folder wiped on lock. */

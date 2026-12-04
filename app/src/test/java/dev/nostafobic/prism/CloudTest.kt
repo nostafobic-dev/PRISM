@@ -13,6 +13,7 @@ import dev.nostafobic.prism.cloud.Keychain
 import dev.nostafobic.prism.cloud.KeyStep
 import dev.nostafobic.prism.cloud.keyStep
 import dev.nostafobic.prism.cloud.RecoveryKey
+import dev.nostafobic.prism.cloud.TelegramLimits
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -38,28 +39,39 @@ class CloudTest {
     /** Fast Argon2 settings for tests; the app uses 64 MiB × 3. */
     private val quick = CloudCrypto.Kdf(memoryKiB = 8 * 1024, iterations = 1)
 
-    /** A channel in memory: texts and documents keyed by increasing message ids. */
-    private class FakeChannel(override val maxPart: Long = 1L shl 30) : CloudBackend {
+    /**
+     * A channel in memory: texts, documents and their captions keyed by increasing message ids. [captionLimit] is
+     * Telegram's (1024 on a normal account); 0 makes every log entry its own text message, as before beta14.
+     */
+    private class FakeChannel(override val maxPart: Long = 1L shl 30, val captions: Int = 1024) : CloudBackend {
         val ids = AtomicLong(100)
         val texts = sortedMapOf<Long, String>()
         val documents = sortedMapOf<Long, Pair<String, ByteArray>>()
+        val captioned = sortedMapOf<Long, String>()
         var pinnedId: Long? = null
         var failAfterParts = Int.MAX_VALUE
         var fetched = 0
+        /** Every message sent, in order: what Telegram's limits count. */
+        val sends get() = synchronized(this) { texts.size + documents.size }
+        /** Everything Telegram could read: texts, captions, file names and contents. */
+        val everything get() = synchronized(this) { texts.values.joinToString() + captioned.values.joinToString() +
+            documents.values.joinToString { it.first + String(it.second, Charsets.ISO_8859_1) } }
         override suspend fun sendText(text: String) = ids.incrementAndGet().also { synchronized(this) { texts[it] = text } }
-        override suspend fun sendFile(file: File, progress: (Long) -> Unit): Long {
+        override suspend fun sendFile(file: File, caption: String?, progress: (Long) -> Unit): Long {
             if (documents.size >= failAfterParts) throw java.io.IOException("Network went away.")
+            if (caption != null) assertTrue("caption over Telegram's limit", caption.length <= captions)
             progress(file.length())
-            return ids.incrementAndGet().also { synchronized(this) { documents[it] = file.name to file.readBytes() } }
+            return ids.incrementAndGet().also { synchronized(this) { documents[it] = file.name to file.readBytes(); caption?.let { c -> captioned[it] = c } } }
         }
+        override suspend fun captionLimit() = captions
         override suspend fun fetch(id: Long, progress: (Long) -> Unit): File {
             val (name, bytes) = documents[id] ?: throw CloudTransferException("missing")
             fetched++
             return File.createTempFile("prism-dl", "-" + name).apply { writeBytes(bytes); deleteOnExit() }
         }
         override suspend fun release(id: Long) {}
-        override suspend fun delete(ids: List<Long>) { synchronized(this) { ids.forEach { texts.remove(it); documents.remove(it) } } }
-        override suspend fun texts(after: Long) = synchronized(this) { texts.filterKeys { it > after }.toList() }
+        override suspend fun delete(ids: List<Long>) { synchronized(this) { ids.forEach { texts.remove(it); documents.remove(it); captioned.remove(it) } } }
+        override suspend fun texts(after: Long) = synchronized(this) { (texts + captioned).toSortedMap().filterKeys { it > after }.toList() }
         override suspend fun pinned() = pinnedId?.let { id -> texts[id]?.let { id to it } }
         override suspend fun pin(id: Long) { pinnedId = id }
     }
@@ -169,12 +181,15 @@ class CloudTest {
         val engine = CloudEngine(channel, master, temp.newFolder(), encryptedPart = 1L shl 20)
         val photos = engine.makeFolder("", "Holiday photos", encrypted = true)
         val secret = ("Meet at 7 behind the old library. ".repeat(80_000)).toByteArray()
-        val node = engine.upload(source("plan.txt", secret, "text/plain", thumb = "tiny-preview".toByteArray()), photos.id)
-        assertTrue(node.encrypted)
-        assertEquals(3, node.parts.size)
+        val uploaded = engine.upload(source("plan.txt", secret, "text/plain", thumb = "tiny-preview".toByteArray()), photos.id)
+        assertTrue(uploaded.encrypted)
+        assertEquals(3, uploaded.parts.size)
+        // The preview waits for its pack.
+        engine.flushPreviews()
+        val node = engine.index.get(uploaded.id)!!
         assertNotNull(node.thumb)
         // Nothing readable in the channel: no names, no content, no preview.
-        val everything = channel.texts.values.joinToString() + channel.documents.values.joinToString { it.first + String(it.second, Charsets.ISO_8859_1) }
+        val everything = channel.everything
         for (leak in listOf("Holiday", "plan.txt", "old library", "tiny-preview")) assertFalse("'$leak' leaked", everything.contains(leak))
         assertTrue(channel.documents.values.all { it.first.endsWith(".prsm") })
         val out = ByteArrayOutputStream()
@@ -192,7 +207,7 @@ class CloudTest {
         assertFalse(node.encrypted)
         assertEquals("song.mp3", channel.documents[node.parts.single()]!!.first)
         assertArrayEquals(bytes, channel.documents[node.parts.single()]!!.second)
-        assertFalse("folder names stay private even here", channel.texts.values.any { "Shared" in it })
+        assertFalse("folder names stay private even here", (channel.texts.values + channel.captioned.values).any { "Shared" in it })
         val out = ByteArrayOutputStream(); engine.download(node, out)
         assertArrayEquals(bytes, out.toByteArray())
     }
@@ -268,7 +283,7 @@ class CloudTest {
         withCloudKey.sync()
         assertEquals(0, withCloudKey.index.size)
         assertNull(channel.texts.values.firstNotNullOfOrNull { CloudMessages.readKeychain(it) })
-        val all = channel.texts.values.joinToString() + channel.documents.values.joinToString { it.first + String(it.second, Charsets.ISO_8859_1) }
+        val all = channel.everything
         for (leak in listOf("Passport", "passport.pdf", "SECRET")) assertFalse("'$leak' leaked", all.contains(leak))
     }
 
@@ -290,7 +305,7 @@ class CloudTest {
         assertTrue(key in phone.index.sources())
         val other = CloudEngine(channel, master, temp.newFolder()).apply { sync() }
         assertTrue("another phone knows it's already backed up", key in other.index.sources())
-        assertFalse("the key travels only inside the encrypted log", channel.texts.values.any { "IMG_0001" in it })
+        assertFalse("the key travels only inside the encrypted log", channel.everything.contains("IMG_0001"))
     }
 
     /** Opening the cloud when Telegram doesn't hand over the key message (beta13: "couldn't read your cloud's key" on every other start). */
@@ -307,5 +322,125 @@ class CloudTest {
         assertEquals(KeyStep.CantRead, keyStep(null, key, hasStoredKey = true, storedForThisChannel = false, emptyChannel = false))
         assertEquals(KeyStep.CantRead, keyStep(null, null, hasStoredKey = false, storedForThisChannel = false, emptyChannel = false))
         assertEquals(KeyStep.NewPassphrase, keyStep(null, null, hasStoredKey = false, storedForThisChannel = false, emptyChannel = true))
+    }
+
+    // --- Fewer messages per upload (beta14, N-49) -------------------------------------------------
+
+    @Test fun aFileCostsOneMessageAndPreviewsShareAPack() = runBlocking {
+        val channel = FakeChannel()
+        val master = CloudCrypto.randomKey()
+        val engine = CloudEngine(channel, master, temp.newFolder())
+        val roll = engine.makeFolder("", "Camera")
+        val before = channel.sends
+        val bytes = (1..12).map { Random(it).nextBytes(3000 + it) }
+        val photos = bytes.mapIndexed { i, b -> engine.upload(source("IMG_${i + 1}.jpg", b, "image/jpeg", thumb = "preview ${i + 1}".toByteArray()), roll.id) }
+        // Twelve files are twelve messages; the first ten previews went out together as one pack.
+        assertEquals(12 + 1, channel.sends - before)
+        engine.flushPreviews()
+        assertEquals(12 + 2, channel.sends - before)
+        assertEquals("only the folder's entry is a text message", 1, channel.texts.size)
+        photos.forEachIndexed { i, p -> assertEquals("preview ${i + 1}", String(engine.thumbnail(engine.index.get(p.id)!!)!!)) }
+        // Another phone sees every file, with its parts and preview.
+        val other = CloudEngine(channel, master, temp.newFolder())
+        assertTrue(other.sync())
+        assertEquals(12, other.index.children(roll.id).size)
+        photos.forEachIndexed { i, p ->
+            val node = other.index.get(p.id)!!
+            assertEquals(p.parts, node.parts)
+            assertEquals("preview ${i + 1}", String(other.thumbnail(node)!!))
+            val out = ByteArrayOutputStream(); other.download(node, out)
+            assertArrayEquals(bytes[i], out.toByteArray())
+        }
+        for (leak in listOf("IMG_", "preview", "Camera")) assertFalse("'$leak' leaked", channel.everything.contains(leak))
+    }
+
+    @Test fun aLargeFileRecordsAllItsPartsInTheLastPartsCaption() = runBlocking {
+        val channel = FakeChannel()
+        val master = CloudCrypto.randomKey()
+        val engine = CloudEngine(channel, master, temp.newFolder(), encryptedPart = 1L shl 20)
+        val big = Random(5).nextBytes(2 * CloudCrypto.SEGMENT + 12345)
+        val node = engine.upload(source("film.mkv", big), "")
+        assertTrue(node.parts.size >= 2)
+        assertEquals("one caption, on the last part", listOf(node.parts.last()), channel.captioned.keys.toList())
+        assertTrue("no text message for the upload", channel.texts.isEmpty())
+        val other = CloudEngine(channel, master, temp.newFolder()).apply { sync() }
+        val out = ByteArrayOutputStream(); other.download(other.index.get(node.id)!!, out)
+        assertArrayEquals(big, out.toByteArray())
+        // A plain file that ends exactly at the part size: its second part is still known to be the last.
+        val plain = FakeChannel(maxPart = 1000)
+        val open = CloudEngine(plain, master, temp.newFolder())
+        val folder = open.makeFolder("", "Open", encrypted = false)
+        val exact = Random(6).nextBytes(2000)
+        val split = open.upload(source("exact.bin", exact), folder.id)
+        assertEquals(2, split.parts.size)
+        assertEquals(listOf(split.parts.last()), plain.captioned.keys.toList())
+        val reader = CloudEngine(plain, master, temp.newFolder()).apply { sync() }
+        val back = ByteArrayOutputStream(); reader.download(reader.index.get(split.id)!!, back)
+        assertArrayEquals(exact, back.toByteArray())
+    }
+
+    @Test fun entriesTooLongForACaptionGoAsTheirOwnMessage() = runBlocking {
+        for (limit in listOf(300, 0)) {
+            val channel = FakeChannel(captions = limit)
+            val master = CloudCrypto.randomKey()
+            val engine = CloudEngine(channel, master, temp.newFolder())
+            val node = engine.upload(source("a very long name ".repeat(12) + ".pdf", "contents".toByteArray(), thumb = "pv".toByteArray()), "")
+            engine.flushPreviews()
+            assertTrue("limit $limit: the entry is a text message", channel.texts.isNotEmpty())
+            val other = CloudEngine(channel, master, temp.newFolder()).apply { sync() }
+            val seen = other.index.get(node.id)!!
+            assertEquals("pv", String(other.thumbnail(seen)!!))
+            val out = ByteArrayOutputStream(); other.download(seen, out)
+            assertEquals("contents", String(out.toByteArray()))
+        }
+    }
+
+    @Test fun deletingKeepsASharedPackUntilItsLastFileGoes() = runBlocking {
+        val channel = FakeChannel()
+        val engine = CloudEngine(channel, CloudCrypto.randomKey(), temp.newFolder())
+        val files = (1..3).map { engine.upload(source("p$it.jpg", Random(it).nextBytes(500), "image/jpeg", thumb = "t$it".toByteArray()), "") }
+        engine.flushPreviews()
+        val pack = engine.index.get(files[0].id)!!.thumb!!
+        assertTrue(files.all { engine.index.get(it.id)!!.thumb == pack })
+        engine.delete(files[0].id)
+        assertTrue("still used by two files", pack in channel.documents)
+        assertEquals("t2", String(engine.thumbnail(engine.index.get(files[1].id)!!)!!))
+        engine.delete(files[1].id); engine.delete(files[2].id)
+        assertTrue("the pack went with the last file", channel.documents.isEmpty())
+    }
+
+    @Test fun filesSavedTheOldWayStillOpen() = runBlocking {
+        // Before beta14: the file, its preview and its entry were three messages.
+        val channel = FakeChannel()
+        val master = CloudCrypto.randomKey()
+        val key = CloudCrypto.randomKey()
+        fun sealed(bytes: ByteArray) = ByteArrayOutputStream().also { CloudCrypto.encrypt(key, ByteArrayInputStream(bytes), it) }.toByteArray()
+        val content = "old file".toByteArray()
+        val file = temp.newFile("a.prsm").apply { writeBytes(sealed(content)) }
+        val preview = temp.newFile("b.prsm").apply { writeBytes(sealed("old preview".toByteArray())) }
+        val part = channel.sendFile(file) {}
+        val thumb = channel.sendFile(preview) {}
+        val sha = java.security.MessageDigest.getInstance("SHA-256").digest(content).joinToString("") { "%02x".format(it) }
+        channel.sendText(CloudMessages.op(master, CloudOp.AddFile("old1", "", "old.txt", content.size.toLong(), "text/plain", 0, sha, true, key, listOf(part), thumb)))
+        val engine = CloudEngine(channel, master, temp.newFolder()).apply { sync() }
+        val node = engine.index.get("old1")!!
+        assertEquals("old preview", String(engine.thumbnail(node)!!))
+        val out = ByteArrayOutputStream(); engine.download(node, out)
+        assertArrayEquals(content, out.toByteArray())
+    }
+
+    @Test fun theGapStartsShortAndGrowsWhenTelegramAsksToWait() {
+        TelegramLimits.reset()
+        try {
+            assertEquals(1_500L, TelegramLimits.gapMs)
+            // Doubles, at least 2.5 s, at most 10 s.
+            TelegramLimits.slowDown(); assertEquals(3_000L, TelegramLimits.gapMs)
+            TelegramLimits.slowDown(); assertEquals(6_000L, TelegramLimits.gapMs)
+            TelegramLimits.slowDown(); assertEquals(10_000L, TelegramLimits.gapMs)
+            repeat(TelegramLimits.CALM_RUN) { TelegramLimits.sent() }
+            assertEquals("a calm run speeds up a little", 8_000L, TelegramLimits.gapMs)
+            repeat(TelegramLimits.CALM_RUN * 30) { TelegramLimits.sent() }
+            assertEquals("never below the start", 1_500L, TelegramLimits.gapMs)
+        } finally { TelegramLimits.reset() }
     }
 }

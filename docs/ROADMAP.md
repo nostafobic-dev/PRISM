@@ -2,6 +2,15 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta14: fewer Telegram messages per upload (owner: waiting time; Telefy Cloud comparison)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Upload entry in the last part's caption (0 = carrying message), long entries fall back to a text | ✅ code + tests (`CloudTest`) (N-49) |
+| 2 | Previews in packs of ten (`SetThumbs`), flushed at ten, batch or run end, 45 s idle; shared packs deleted with their last file | ✅ code + tests |
+| 3 | Self-adjusting gap: 1.5 s, doubling to 10 s after a wait, shrinking after 40 calm sends | ✅ code + test · *Test this* with a big backup |
+| — | Telegram-made previews for unencrypted folders, one channel per folder | ✗ not built: little gain (N-49) |
+
 ## 2.0.0-beta13: cloud key read at start (owner's report)
 
 | # | Item | Status |

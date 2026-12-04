@@ -6,7 +6,9 @@ import java.util.UUID
 
 /*
  * The cloud's folder tree is a log of small operations, each sent as one message to the PRISM Cloud channel and
- * encrypted with the master key (decision N-31). Replaying the log in message order rebuilds the tree on any phone
+ * encrypted with the master key (decision N-31). Since beta14 an upload's entry usually rides in the caption of the
+ * file's own (last) message, and a batch's previews arrive in one pack whose caption says which preview is whose,
+ * so a file costs about one message instead of three (N-49). Replaying the log in message order rebuilds the tree on any phone
  * signed into the same account, so two phones stay in step without a server and nothing is ever overwritten.
  */
 
@@ -19,8 +21,10 @@ sealed interface CloudOp {
         override val at: Long = System.currentTimeMillis()) : CloudOp
 
     /**
-     * A finished upload. [parts] are the channel messages holding the file's bytes in order; [key] is the file's
-     * own key when it is encrypted (it travels only inside this encrypted entry). [thumb] holds a small preview.
+     * A finished upload. [parts] are the channel messages holding the file's bytes in order; a 0 among them means
+     * the message this entry rides in (its caption). [key] is the file's own key when it is encrypted (it travels
+     * only inside this encrypted entry). [thumb] holds a small preview: the whole message, or [thumbLength] bytes
+     * from [thumbAt] when it's one of a pack's previews.
      */
     data class AddFile(
         override val id: String, val parent: String, val name: String, val size: Long, val mime: String,
@@ -29,6 +33,7 @@ sealed interface CloudOp {
         /** Set by camera-roll backup so the same photo isn't uploaded twice. */
         val source: String? = null,
         override val at: Long = System.currentTimeMillis(),
+        val thumbAt: Long = -1, val thumbLength: Long = 0,
     ) : CloudOp {
         override fun equals(other: Any?) = other is AddFile && id == other.id && parts == other.parts && sha256 == other.sha256
         override fun hashCode() = id.hashCode()
@@ -37,6 +42,13 @@ sealed interface CloudOp {
     data class Rename(override val id: String, val name: String, override val at: Long = System.currentTimeMillis()) : CloudOp
     data class Move(override val id: String, val parent: String, override val at: Long = System.currentTimeMillis()) : CloudOp
     data class Remove(override val id: String, override val at: Long = System.currentTimeMillis()) : CloudOp
+
+    /**
+     * Previews for files already in the tree, packed one after another into one document (beta14): [items] are
+     * (file id, offset, length). [pack] is that document's message, or 0 for the message this entry rides in.
+     */
+    data class SetThumbs(override val id: String, val items: List<Triple<String, Long, Long>>, val pack: Long = 0,
+        override val at: Long = System.currentTimeMillis()) : CloudOp
 
     fun json(): JSONObject = when (this) {
         is MakeFolder -> JSONObject().put("op", "mkdir").put("id", id).put("parent", parent).put("name", name).put("enc", encrypted)
@@ -49,10 +61,13 @@ sealed interface CloudOp {
                 if (height > 0) put("h", height)
                 if (durationMs > 0) put("dur", durationMs)
                 source?.let { put("src", it) }
+                if (thumbLength > 0) { put("ta", thumbAt); put("tl", thumbLength) }
             }
         is Rename -> JSONObject().put("op", "rename").put("id", id).put("name", name)
         is Move -> JSONObject().put("op", "move").put("id", id).put("parent", parent)
         is Remove -> JSONObject().put("op", "rm").put("id", id)
+        is SetThumbs -> JSONObject().put("op", "thumbs").put("id", id).put("pack", pack)
+            .put("items", JSONArray(items.map { (file, offset, length) -> JSONArray(listOf(file, offset, length)) }))
     }.put("at", at)
 
     companion object {
@@ -70,11 +85,14 @@ sealed interface CloudOp {
                     o.optString("key").takeIf { it.isNotEmpty() }?.let(CloudCrypto::unb64),
                     o.getJSONArray("parts").let { a -> (0 until a.length()).map { a.getLong(it) } },
                     if (o.has("thumb")) o.getLong("thumb") else null, o.optInt("w"), o.optInt("h"), o.optLong("dur"),
-                    o.optString("src").takeIf { it.isNotEmpty() }, at,
+                    o.optString("src").takeIf { it.isNotEmpty() }, at, o.optLong("ta", -1), o.optLong("tl"),
                 )
                 "rename" -> Rename(id, cleanName(o.getString("name")), at)
                 "move" -> Move(id, o.getString("parent"), at)
                 "rm" -> Remove(id, at)
+                "thumbs" -> SetThumbs(id, o.getJSONArray("items").let { a ->
+                    (0 until minOf(a.length(), 200)).map { a.getJSONArray(it).let { t -> Triple(t.getString(0), t.getLong(1), t.getLong(2)) } }
+                }, o.optLong("pack"), at)
                 else -> throw IllegalArgumentException("Unknown operation.")
             }
         }
@@ -122,6 +140,8 @@ data class CloudNode(
     val key: ByteArray? = null, val parts: List<Long> = emptyList(), val thumb: Long? = null,
     val width: Int = 0, val height: Int = 0, val durationMs: Long = 0, val source: String? = null,
     val at: Long = 0, val message: Long = 0,
+    /** Where this file's preview sits inside the [thumb] message when that's a pack (beta14); -1 for the whole message. */
+    val thumbAt: Long = -1, val thumbLength: Long = 0,
 ) {
     val kind: Kind get() = when {
         folder -> Kind.Folder
@@ -133,7 +153,8 @@ data class CloudNode(
     enum class Kind { Folder, Image, Video, Audio, File }
 
     override fun equals(other: Any?) = other is CloudNode && id == other.id && parent == other.parent && name == other.name &&
-        folder == other.folder && encrypted == other.encrypted && parts == other.parts && thumb == other.thumb && message == other.message
+        folder == other.folder && encrypted == other.encrypted && parts == other.parts && thumb == other.thumb && message == other.message &&
+        thumbAt == other.thumbAt
     override fun hashCode() = id.hashCode()
 }
 
@@ -162,8 +183,10 @@ class CloudIndex {
             is CloudOp.AddFile -> {
                 if (nodes.containsKey(op.id) || !exists(op.parent)) false
                 else {
+                    // A 0 part is the message this entry rides in (beta14).
                     nodes[op.id] = CloudNode(op.id, op.parent, op.name, false, op.encrypted, op.size, op.mime, op.modified, op.sha256,
-                        op.key, op.parts, op.thumb, op.width, op.height, op.durationMs, op.source, op.at, message)
+                        op.key, op.parts.map { if (it == 0L) message else it }, op.thumb, op.width, op.height, op.durationMs, op.source,
+                        op.at, message, op.thumbAt, op.thumbLength)
                     true
                 }
             }
@@ -176,6 +199,16 @@ class CloudIndex {
             is CloudOp.Remove -> {
                 if (!nodes.containsKey(op.id)) false
                 else { (descendants(op.id) + op.id).forEach { nodes.remove(it) }; true }
+            }
+            is CloudOp.SetThumbs -> {
+                val pack = if (op.pack != 0L) op.pack else message
+                var changed = false
+                for ((file, offset, length) in op.items) {
+                    val node = nodes[file]?.takeIf { !it.folder && offset >= 0 && length > 0 } ?: continue
+                    nodes[file] = node.copy(thumb = pack, thumbAt = offset, thumbLength = length)
+                    changed = true
+                }
+                changed
             }
         }
     }
@@ -242,7 +275,7 @@ class CloudIndex {
     fun json(): JSONObject = JSONObject().put("last", last).put("nodes", JSONArray(nodes.values.map { n ->
         JSONObject().put("message", n.message).put("op", (if (n.folder) CloudOp.MakeFolder(n.id, n.parent, n.name, n.encrypted, n.at)
             else CloudOp.AddFile(n.id, n.parent, n.name, n.size, n.mime, n.modified, n.sha256, n.encrypted, n.key, n.parts, n.thumb,
-                n.width, n.height, n.durationMs, n.source, n.at)).json())
+                n.width, n.height, n.durationMs, n.source, n.at, n.thumbAt, n.thumbLength)).json())
     }))
 
     companion object {

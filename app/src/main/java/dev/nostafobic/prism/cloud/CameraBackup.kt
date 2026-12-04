@@ -237,6 +237,8 @@ object CameraBackup {
             report(context, Status(System.currentTimeMillis(), uploaded, pending.size - i - 1, "Backing up…", running = true))
         }
         if (folderFiles.isNotEmpty() && !stopped()) uploaded += runFolders(context, cloud, engine, settings, folderFiles, stopped, progress)
+        // The last few photos' previews go out together now, not after the quiet wait (beta14).
+        cloud.sendPreviews()
         val left = (pending.size + folderFiles.size - uploaded).coerceAtLeast(0)
         report(context, Status(System.currentTimeMillis(), uploaded, left, when {
             left == 0 -> "Everything is backed up."
@@ -260,6 +262,7 @@ object CameraBackup {
             if (cloud.uploadSources(listOf(cloud.fileSource(file, folderKey(folder, file))), parent) == 1) uploaded++
             report(context, Status(System.currentTimeMillis(), uploaded, files.size - i - 1, "Backing up folders…", running = true))
         }
+        cloud.sendPreviews()
         if (files.isNotEmpty()) report(context, Status(System.currentTimeMillis(), uploaded, (files.size - uploaded).coerceAtLeast(0),
             if (uploaded == files.size) "Everything is backed up." else "Paused. PRISM continues when the conditions allow."))
         return uploaded

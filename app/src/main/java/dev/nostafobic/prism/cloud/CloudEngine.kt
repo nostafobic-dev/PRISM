@@ -26,13 +26,18 @@ interface CloudBackend {
     /** Largest file one message may carry (2000 MiB on a normal account, 4000 MiB with Premium). */
     val maxPart: Long
     suspend fun sendText(text: String): Long
-    /** Uploads [file] as a document (Telegram shows the file's own name). [progress] gets bytes sent so far. */
-    suspend fun sendFile(file: File, progress: (Long) -> Unit): Long
+    /**
+     * Uploads [file] as a document (Telegram shows the file's own name), with [caption] under it when given (a log
+     * entry riding with its file, beta14). [progress] gets bytes sent so far.
+     */
+    suspend fun sendFile(file: File, caption: String? = null, progress: (Long) -> Unit): Long
+    /** The longest caption a document may carry; 0 when log entries always go as their own messages. */
+    suspend fun captionLimit(): Int = 0
     /** Downloads the document in message [id]; the copy is removed again with [release]. */
     suspend fun fetch(id: Long, progress: (Long) -> Unit): File
     suspend fun release(id: Long)
     suspend fun delete(ids: List<Long>)
-    /** Text messages after [after], oldest first. */
+    /** Text messages and document captions after [after], oldest first. */
     suspend fun texts(after: Long): List<Pair<Long, String>>
     suspend fun pinned(): Pair<Long, String>?
     suspend fun pin(id: Long)
@@ -71,6 +76,14 @@ class CloudEngine(
     /** Bumped whenever the tree changes, for the UI. */
     @Volatile var version = 0L
         private set
+    /** Previews of finished uploads waiting to go out together in one pack (beta14): (file id, stored bytes). */
+    private val pendingPreviews = mutableListOf<Pair<String, ByteArray>>()
+    private val previewLock = Mutex()
+    /** The last few preview packs read, so a folder's previews don't download the same pack again and again. */
+    private val packs = object : LinkedHashMap<Long, ByteArray>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, ByteArray>?) = size > 4
+    }
+
     /** Sees channel texts that aren't this space's log entries (the Safe's keychain, for one). */
     @Volatile var onOtherText: ((Long, String) -> Unit)? = null
 
@@ -119,7 +132,10 @@ class CloudEngine(
         val node = index.get(id) ?: return
         val gone = (index.descendants(id) + id).mapNotNull { index.get(it) }
         commit(CloudOp.Remove(id))
-        val messages = gone.flatMap { it.parts + listOfNotNull(it.thumb) + it.message }.filter { it != 0L }
+        // A preview pack is shared by up to ten files: it goes only with the last file that uses it.
+        val packsInUse = index.all().filter { it.thumbLength > 0 }.mapNotNullTo(HashSet()) { it.thumb }
+        val previews = gone.mapNotNull { node -> node.thumb?.takeIf { node.thumbLength <= 0 || it !in packsInUse } }
+        val messages = (gone.flatMap { it.parts + it.message } + previews).filter { it != 0L }
         if (messages.isNotEmpty() && node.id.isNotEmpty()) runCatching { backend.delete(messages) }
     }
 
@@ -135,10 +151,18 @@ class CloudEngine(
         val work = File(temp, "up-" + CloudOp.newId()).apply { mkdirs() }
         val name = index.freeName(parent, CloudOp.cleanName(source.name))
         val digest = CloudCrypto.sha256()
-        val parts = Channel<File>(Channel.RENDEZVOUS)
+        val parts = Channel<Part>(Channel.RENDEZVOUS)
         var plainBytes = 0L
         val sent = mutableListOf<Long>()
         var writer: kotlinx.coroutines.Deferred<Unit>? = null
+        val captions = backend.captionLimit()
+        val id = CloudOp.newId()
+        // digest() resets the digest, so it's read once, after the whole file went through it.
+        var sha: String? = null
+        fun sha() = sha ?: digest.digest().joinToString("") { "%02x".format(it) }.also { sha = it }
+        fun entry(partIds: List<Long>) = CloudOp.AddFile(id, parent, name, plainBytes, source.mime, source.modified,
+            sha(), encrypted, key, partIds, null, source.width, source.height, source.durationMs, source.source)
+        var recorded: CloudOp.AddFile? = null
         try {
             writer = async(Dispatchers.IO) {
                 try {
@@ -146,7 +170,8 @@ class CloudEngine(
                         if (encrypted) CloudCrypto.b64(CloudCrypto.randomBytes(9)).replace('-', 'x').replace('_', 'y') + ".prsm"
                         else if (total in 0..limit) sanitize(name) else sanitize(name) + ".%03d".format(i + 1)
                     }
-                    PartWriter(work, limit, partName) { file -> if (parts.trySendBlocking(file).isFailure) throw CancellationException("Upload stopped.") }.use { out ->
+                    val out = PartWriter(work, limit, partName) { part -> if (parts.trySendBlocking(part).isFailure) throw CancellationException("Upload stopped.") }
+                    try {
                         source.open().use { input ->
                             if (key != null) CloudCrypto.encrypt(key, input, out) { b, n -> digest.update(b, 0, n); plainBytes += n }
                             else {
@@ -159,32 +184,51 @@ class CloudEngine(
                                 }
                             }
                         }
+                    } catch (e: Throwable) {
+                        // Never hand over a half-read file's last part as if it were complete.
+                        out.abort(); throw e
                     }
+                    out.close()
                 } finally { parts.close() }
             }
             var done = 0L
             for (part in parts) {
                 ensureActive()
                 val base = done
-                val length = part.length()
-                sent += backend.sendFile(part) { progress(base + it, total) }
+                val length = part.file.length()
+                // The last part is handed over only once the whole file was read, so its entry is complete: it rides
+                // in that part's caption instead of being a message of its own (beta14).
+                val caption = if (part.last && captions > 0) {
+                    if (source.size >= 0 && plainBytes != source.size) throw CloudTransferException("The file changed while it was being uploaded.")
+                    entry(sent + 0L).let { op -> CloudMessages.op(masterKey, op, safe).takeIf { it.length <= captions }?.let { op to it } }
+                } else null
+                val message = backend.sendFile(part.file, caption?.second) { progress(base + it, total) }
+                sent += message
+                if (caption != null) {
+                    recorded = caption.first
+                    lock.withLock { if (index.apply(caption.first, message)) version++ }
+                }
                 done += length
-                part.delete()
+                part.file.delete()
             }
             writer.await()
             if (source.size >= 0 && plainBytes != source.size) throw CloudTransferException("The file changed while it was being uploaded.")
-            val thumb = source.thumbnail?.let { make -> runCatching { make() }.getOrNull() }?.let { bytes ->
-                val file = File(work, if (encrypted) CloudCrypto.b64(CloudCrypto.randomBytes(9)).replace('-', 'x').replace('_', 'y') + ".prsm" else "thumb-${sanitize(name)}.jpg")
-                if (key != null) file.outputStream().use { out -> CloudCrypto.encrypt(key, bytes.inputStream(), out) } else file.writeBytes(bytes)
-                runCatching { backend.sendFile(file) {} }.getOrNull().also { file.delete() }
+            // An entry too long for a caption (a very long name), or a backend without captions: its own message, as before.
+            if (recorded == null) { val op = entry(sent.toList()); commit(op); recorded = op }
+            val node = index.get(id) ?: throw CloudTransferException("The upload couldn't be recorded.")
+            // The preview waits for the next pack, encrypted with the file's own key when the file is. A preview that
+            // can't be made never undoes the upload.
+            runCatching {
+                source.thumbnail?.let { make -> runCatching { make() }.getOrNull() }?.let { bytes ->
+                    val stored = if (key != null) java.io.ByteArrayOutputStream().also { out -> CloudCrypto.encrypt(key, bytes.inputStream(), out) }.toByteArray() else bytes
+                    val full = previewLock.withLock { pendingPreviews += id to stored; pendingPreviews.size >= PACK_FILES || pendingPreviews.sumOf { it.second.size } >= PACK_BYTES }
+                    if (full) flushPreviews()
+                }
             }
-            val op = CloudOp.AddFile(CloudOp.newId(), parent, name, plainBytes, source.mime, source.modified,
-                digest.digest().joinToString("") { "%02x".format(it) }, encrypted, key, sent.toList(), thumb,
-                source.width, source.height, source.durationMs, source.source)
-            commit(op)
-            index.get(op.id) ?: throw CloudTransferException("The upload couldn't be recorded.")
+            node
         } catch (e: Throwable) {
-            // Don't leave orphaned parts in the channel.
+            // Don't leave orphaned parts in the channel, nor an entry pointing at them.
+            if (recorded != null) withContext(kotlinx.coroutines.NonCancellable) { runCatching { commit(CloudOp.Remove(id)) } }
             if (sent.isNotEmpty()) withContext(kotlinx.coroutines.NonCancellable) { runCatching { backend.delete(sent) } }
             throw if (e is CancellationException || e is CloudTransferException) e else CloudTransferException(e.message ?: "The upload failed.", e)
         } finally {
@@ -229,30 +273,79 @@ class CloudEngine(
         }
     }
 
-    /** The small preview stored with [node], or null. */
+    /** The small preview stored with [node] (a message of its own, or its slice of a pack), or null. */
     suspend fun thumbnail(node: CloudNode): ByteArray? {
         val id = node.thumb ?: return null
-        val file = backend.fetch(id) {}
-        try {
-            return withContext(Dispatchers.IO) {
-                if (node.encrypted) node.key?.let { key -> java.io.ByteArrayOutputStream().also { out -> file.inputStream().use { CloudCrypto.decrypt(key, it, out) } }.toByteArray() }
-                else file.readBytes()
-            }
-        } finally { runCatching { backend.release(id) } }
+        val stored = if (node.thumbLength > 0) {
+            val pack = previewLock.withLock { packs[id] } ?: readWhole(id).also { bytes -> previewLock.withLock { packs[id] = bytes } }
+            val end = node.thumbAt + node.thumbLength
+            if (node.thumbAt < 0 || end > pack.size) return null
+            pack.copyOfRange(node.thumbAt.toInt(), end.toInt())
+        } else readWhole(id)
+        return withContext(Dispatchers.IO) {
+            if (node.encrypted) node.key?.let { key -> java.io.ByteArrayOutputStream().also { out -> CloudCrypto.decrypt(key, stored.inputStream(), out) }.toByteArray() }
+            else stored
+        }
     }
 
+    private suspend fun readWhole(id: Long): ByteArray {
+        val file = backend.fetch(id) {}
+        try { return withContext(Dispatchers.IO) { file.readBytes() } } finally { runCatching { backend.release(id) } }
+    }
+
+    /**
+     * Sends the waiting previews as one pack (beta14): one document holding them one after another, its caption the
+     * entry that says which bytes belong to which file. Called when ten are waiting, when a batch or backup run ends,
+     * and after a quiet minute. If sending fails, they wait for the next try.
+     */
+    suspend fun flushPreviews() {
+        val batch = previewLock.withLock { pendingPreviews.toList().also { pendingPreviews.clear() } }
+        if (batch.isEmpty()) return
+        val file = File(temp, "pack-" + CloudCrypto.b64(CloudCrypto.randomBytes(9)).replace('-', 'x').replace('_', 'y') + ".prsm")
+        try {
+            var offset = 0L
+            val items = ArrayList<Triple<String, Long, Long>>()
+            withContext(Dispatchers.IO) {
+                file.outputStream().buffered().use { out -> for ((fileId, bytes) in batch) { out.write(bytes); items += Triple(fileId, offset, bytes.size.toLong()); offset += bytes.size } }
+            }
+            val op = CloudOp.SetThumbs(CloudOp.newId(), items)
+            val caption = CloudMessages.op(masterKey, op, safe).takeIf { backend.captionLimit().let { limit -> limit > 0 && it.length <= limit } }
+            val message = backend.sendFile(file, caption) {}
+            if (caption != null) lock.withLock { if (index.apply(op, message)) version++ }
+            else commit(op.copy(pack = message))
+        } catch (e: Throwable) {
+            previewLock.withLock { if (pendingPreviews.size < 200) pendingPreviews.addAll(0, batch) }
+            throw e
+        } finally { file.delete() }
+    }
+
+    /** Whether previews are waiting for a pack. */
+    suspend fun previewsWaiting(): Boolean = previewLock.withLock { pendingPreviews.isNotEmpty() }
+
     companion object {
+        /** A pack goes out once this many previews, or this many bytes of them, are waiting. */
+        const val PACK_FILES = 10
+        const val PACK_BYTES = 1 shl 20
+
         fun sanitize(name: String) = name.replace(Regex("[\\u0000-\\u001f/\\\\:*?\"<>|]"), "_").take(120).ifBlank { "file" }
     }
 }
 
-/** Cuts a stream into numbered files of at most [limit] bytes and hands each one over when it's complete. */
-private class PartWriter(private val dir: File, private val limit: Long, private val name: (Int) -> String, private val ready: (File) -> Unit) : OutputStream() {
+/** One finished part of an upload; [last] once the whole source has been read. */
+private class Part(val file: File, val last: Boolean)
+
+/**
+ * Cuts a stream into numbered files of at most [limit] bytes and hands each one over when it's complete. A full
+ * part is handed over only when more bytes follow (or at [close], as the last), so the last part is known as such.
+ */
+private class PartWriter(private val dir: File, private val limit: Long, private val name: (Int) -> String, private val ready: (Part) -> Unit) : OutputStream() {
     private var index = 0
     private var out: OutputStream? = null
     private var file: File? = null
     private var written = 0L
     private var wroteAny = false
+    /** A full part not yet handed over: more bytes may follow, or it's the last. */
+    private var full: File? = null
 
     override fun write(b: Int) = write(byteArrayOf(b.toByte()), 0, 1)
 
@@ -260,6 +353,7 @@ private class PartWriter(private val dir: File, private val limit: Long, private
         var o = off
         var l = len
         while (l > 0) {
+            full?.let { ready(Part(it, last = false)); full = null }
             if (out == null) open()
             val n = minOf(l.toLong(), limit - written).toInt()
             out!!.write(b, o, n); written += n; o += n; l -= n; wroteAny = true
@@ -275,13 +369,19 @@ private class PartWriter(private val dir: File, private val limit: Long, private
 
     private fun finishPart() {
         out?.close(); out = null
-        file?.let(ready); file = null
+        full = file; file = null
     }
 
     override fun close() {
         // An empty plain file still becomes one (empty) part.
-        if (!wroteAny && out == null) open()
+        if (!wroteAny && out == null && full == null) open()
         if (out != null) finishPart()
+        full?.let { ready(Part(it, last = true)); full = null }
+    }
+
+    /** Stops after a failure: closes the open part and hands nothing more over. */
+    fun abort() {
+        runCatching { out?.close() }; out = null; file = null; full = null
     }
 }
 

@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2.0.0-beta14 · 2026-12-04
+
+Backups send about a third as many messages to Telegram, so they finish faster and hit Telegram's "wait" far less. Not checked on a phone yet.
+
+**Changed**
+- **One message per file** (N-49). PRISM's encrypted note about each upload (name, folder, key) now rides in the caption of the file's own message instead of being a message of its own. Very long names that don't fit in a caption still get their own message.
+- **Previews go out ten at a time.** A photo's or video's encrypted preview waits for the next nine and they go out together as one pack. In a backup they're sent with every tenth file, when the run ends, or after 45 quiet seconds. Until then a new file shows its icon instead of its preview.
+- **The gap between messages adjusts itself.** It starts at 1.5 s (was a fixed 2.5 s). If Telegram asks PRISM to wait, the gap doubles (up to 10 s) for the rest of the session, and shrinks again after a long calm run. Big files were never slowed by it.
+- In numbers: a photo used to cost 3 messages, so at least 7.5 s each; now about 1.1 messages, so about 1.7 s. For 500 photos that's about 14 minutes of gaps instead of at least 62, plus the upload time itself.
+- Files uploaded by beta14 can only be read by beta14 or later. **Update every phone that uses the same cloud.** Files you already have open as before.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta14 (224)`.
+- [ ] Back up or upload a few hundred photos: they finish noticeably faster than before, and a "Telegram asked PRISM to wait" countdown appears rarely or never.
+- [ ] Previews: right after a batch finishes, every photo has its preview (a new photo may show its icon for a few seconds first).
+- [ ] Open the cloud on a second phone with beta14: the same files, previews and contents.
+- [ ] Delete one photo from a batch: the others keep their previews.
+- [ ] Upload a large video (over 1 GB): it uploads and plays as before.
+
 ## 2.0.0-beta13 · 2026-12-03
 
 Fixes "Cloud is unavailable · PRISM couldn't read your cloud's key" on every other start.

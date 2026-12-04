@@ -24,8 +24,31 @@ import kotlin.coroutines.resumeWithException
  */
 object TelegramLimits {
     val until = MutableStateFlow(0L)
-    /** At least this long between two messages PRISM sends to its channel, so bursts don't trigger the limit. */
-    const val GAP_MS = 2_500L
+    /** The gap PRISM starts with between two messages it sends to its channel (beta14; was a fixed 2.5 s). */
+    const val START_GAP_MS = 1_500L
+    /** The gap after Telegram asked PRISM to wait: at least this, doubling each time up to [MAX_GAP_MS]. */
+    const val SLOW_GAP_MS = 2_500L
+    const val MAX_GAP_MS = 10_000L
+    /** After this many messages in a row without a wait, the gap shrinks a little again. */
+    const val CALM_RUN = 40
+
+    /** The current gap between messages: short at first, longer once Telegram asks PRISM to slow down. */
+    @Volatile var gapMs = START_GAP_MS
+        private set
+    private var calm = 0
+
+    /** Telegram said "retry after N": send more slowly from now on. */
+    @Synchronized fun slowDown() { gapMs = minOf(MAX_GAP_MS, maxOf(SLOW_GAP_MS, gapMs * 2)); calm = 0 }
+
+    /** A message went through: after a long calm run, speed up a little (never below the start). */
+    @Synchronized fun sent() {
+        if (++calm < CALM_RUN) return
+        calm = 0
+        gapMs = maxOf(START_GAP_MS, gapMs * 4 / 5)
+    }
+
+    /** Back to the start (tests). */
+    @Synchronized fun reset() { gapMs = START_GAP_MS; calm = 0 }
     /** The longest PRISM waits out a single limit before reporting the upload as failed. */
     const val PATIENCE_S = 1_800
     /** While opening the cloud, a limit is waited out this long before PRISM says what's wrong (beta13). */
@@ -107,6 +130,7 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
         while (true) {
             try { return block() } catch (e: TelegramException) {
                 val wait = e.retryAfter ?: throw e
+                TelegramLimits.slowDown()
                 if (waited + wait > patience) throw e
                 waited += wait
                 TelegramLimits.until.value = System.currentTimeMillis() + wait * 1000L
@@ -117,8 +141,9 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
 }
 
 /**
- * The cloud's bytes in the user's private "PRISM Cloud" channel: every log entry is a text message and every
- * file part a document. Telegram only ever receives ciphertext for encrypted folders.
+ * The cloud's bytes in the user's private "PRISM Cloud" channel: log entries are text messages or the captions of
+ * documents (beta14), and every file part and preview pack is a document. Telegram only ever receives ciphertext for
+ * encrypted folders.
  */
 internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, premium: Boolean) : CloudBackend {
     override val maxPart: Long = if (premium) 3_990L shl 20 else 1_990L shl 20
@@ -127,19 +152,28 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
     private val gate = kotlinx.coroutines.sync.Mutex()
     private var lastSend = 0L
 
-    /** Keeps messages at least [TelegramLimits.GAP_MS] apart, so a batch of uploads doesn't hit Telegram's limit. */
+    /** Keeps messages at least [TelegramLimits.gapMs] apart, so a batch of uploads doesn't hit Telegram's limit. */
     private suspend fun pace() = gate.withLock {
-        val wait = lastSend + TelegramLimits.GAP_MS - System.currentTimeMillis()
+        val wait = lastSend + TelegramLimits.gapMs - System.currentTimeMillis()
         if (wait > 0) kotlinx.coroutines.delay(wait)
         lastSend = System.currentTimeMillis()
     }
 
     override suspend fun sendText(text: String): Long = telegram.patiently {
         pace(); awaitSent(TdApi.InputMessageText(TdApi.FormattedText(text, emptyArray()), TdApi.LinkPreviewOptions().apply { isDisabled = true }, false)) {}
-    }
+    }.also { TelegramLimits.sent() }
 
-    override suspend fun sendFile(file: File, progress: (Long) -> Unit): Long = telegram.patiently {
-        pace(); awaitSent(TdApi.InputMessageDocument(TdApi.InputFileLocal(file.absolutePath), null, true, TdApi.FormattedText("", emptyArray())), progress)
+    override suspend fun sendFile(file: File, caption: String?, progress: (Long) -> Unit): Long = telegram.patiently {
+        pace(); awaitSent(TdApi.InputMessageDocument(TdApi.InputFileLocal(file.absolutePath), null, true, TdApi.FormattedText(caption.orEmpty(), emptyArray())), progress)
+    }.also { TelegramLimits.sent() }
+
+    @Volatile private var captionMax = 0
+
+    /** Telegram's caption limit for this account (1024 characters, more with Premium), asked once. */
+    override suspend fun captionLimit(): Int {
+        if (captionMax > 0) return captionMax
+        val value = runCatching { (telegram.send(TdApi.GetOption("message_caption_length_max")) as? TdApi.OptionValueInteger)?.value?.toInt() }.getOrNull()
+        return (value?.takeIf { it > 0 } ?: 1024).also { captionMax = it }
     }
 
     /** Sends [content] and waits until Telegram has stored it (uploads finish first). Cancelling stops the upload. */
@@ -226,7 +260,11 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
             var reached = false
             for (m in batch) {
                 if (m.id <= after) { reached = true; break }
-                (m.content as? TdApi.MessageText)?.let { out += m.id to it.text.text }
+                when (val content = m.content) {
+                    is TdApi.MessageText -> out += m.id to content.text.text
+                    // An upload's log entry rides in its file's caption, and a preview pack's in its own (beta14).
+                    is TdApi.MessageDocument -> content.caption?.text?.takeIf { it.isNotEmpty() }?.let { out += m.id to it }
+                }
             }
             if (reached) break
             from = batch.last().id
