@@ -66,6 +66,8 @@ class MainActivity : ComponentActivity() {
             val request = incoming
             LaunchedEffect(request.event) { if (request.utility || request.link != null) introActive = false }
             var agreed by remember { mutableStateOf(PrivacyPolicy.accepted(this)) }
+            // beta21: with the app lock on, the opening waits behind the lock cover and plays once you're in.
+            val locked by AppLock.locked.collectAsState()
             val touring = !preferences.toured && !incoming.utility
             Box(Modifier.fillMaxSize()) {
                 if (!introActive || prepared) PrismApp(store, request, ::requestNotifications)
@@ -74,7 +76,7 @@ class MainActivity : ComponentActivity() {
                 if (touring && (!introActive || prepared)) PrismTheme(spectrum = preferences.rgb, dark = preferences.dark) {
                     WelcomeTour { store.setPreferences { it.copy(toured = true) } }
                 }
-                if (introActive) PrismIntro(preferences.dark, onPrepare = { prepared = true }, onFinish = { introActive = false })
+                if (introActive && !locked) PrismIntro(preferences.dark, onPrepare = { prepared = true }, onFinish = { introActive = false })
             }
             if (!touring && !agreed && !introActive) PrismTheme(spectrum = preferences.rgb, dark = preferences.dark) {
                 PrivacyAgreement(onAgree = { PrivacyPolicy.accept(this); agreed = true }, onDecline = { finish() })

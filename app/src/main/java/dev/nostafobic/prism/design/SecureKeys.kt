@@ -105,29 +105,45 @@ private val padLetters = mapOf('2' to "ABC", '3' to "DEF", '4' to "GHI", '5' to 
  * delete. Holding delete keeps deleting.
  */
 @Composable
-fun NumberPad(onDigit: (Char) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier, corner: (@Composable () -> Unit)? = null) {
-    Column(modifier.widthIn(max = 320.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+fun NumberPad(onDigit: (Char) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier, corner: (@Composable () -> Unit)? = null,
+    keySize: Dp = PAD_KEY) {
+    val gap = (keySize * 0.16f).coerceAtLeast(8.dp)
+    Column(modifier.widthIn(max = keySize * 4.2f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(gap)) {
         for (row in listOf("123", "456", "789")) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { row.forEach { d -> DigitKey(d, onDigit) } }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) { row.forEach { d -> DigitKey(d, keySize, onDigit) } }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(PAD_KEY), contentAlignment = Alignment.Center) { corner?.invoke() }
-            DigitKey('0', onDigit)
-            Key("Delete", Modifier.size(PAD_KEY), CircleShape, Color.Transparent, onDelete, repeat = true) {
+            Box(Modifier.size(keySize), contentAlignment = Alignment.Center) { corner?.invoke() }
+            DigitKey('0', keySize, onDigit)
+            Key("Delete", Modifier.size(keySize), CircleShape, Color.Transparent, onDelete, repeat = true) {
                 PrismIcon(R.drawable.ic_backspace, null, size = 26.dp, tint = PrismColors.White)
             }
         }
     }
 }
 
-private val PAD_KEY: Dp = 76.dp
+/** The pad's largest key; [padKeyFor] makes them smaller on short screens so a page with the pad needs no scrolling. */
+val PAD_KEY: Dp = 76.dp
+
+/** The pad's height with keys of [keySize]: four rows and the gaps between them. */
+fun padHeight(keySize: Dp): Dp = keySize * 4 + (keySize * 0.16f).coerceAtLeast(8.dp) * 3
+
+/**
+ * The key size that lets a page show everything else ([reserved]) and the pad within [screen] (beta21: the Safe's
+ * pages no longer scroll to reach the pad). Between 52 and 76 dp.
+ */
+fun padKeyFor(screen: Dp, reserved: Dp): Dp {
+    val room = screen - reserved
+    // 4 keys and 3 gaps of 0.16 key each.
+    return (room / 4.48f).coerceIn(52.dp, PAD_KEY)
+}
 
 @Composable
-private fun DigitKey(digit: Char, onDigit: (Char) -> Unit) {
-    Key(digit.toString(), Modifier.size(PAD_KEY), CircleShape, PrismColors.Well, { onDigit(digit) }) {
+private fun DigitKey(digit: Char, size: Dp, onDigit: (Char) -> Unit) {
+    Key(digit.toString(), Modifier.size(size), CircleShape, PrismColors.Well, { onDigit(digit) }) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             PrismText(digit.toString(), style = Prism.type.title)
-            padLetters[digit]?.let { PrismText(it, style = Prism.type.caption, color = PrismColors.Muted) }
+            if (size >= 64.dp) padLetters[digit]?.let { PrismText(it, style = Prism.type.caption, color = PrismColors.Muted) }
         }
     }
 }

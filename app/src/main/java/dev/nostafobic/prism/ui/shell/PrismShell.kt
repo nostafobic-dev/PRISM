@@ -61,6 +61,8 @@ import kotlin.math.sign
 
 private val TopBarHeight = 56.dp
 private val TabBarClearance = 66.dp + PrismSpace.l + PrismSpace.s
+/** The mini player's height and the gap above it. */
+private val MiniRoom = 64.dp + PrismSpace.s
 
 /** How far the page's large title has scrolled away (0 in view, 1 gone): the top bar then names the page. */
 class TitleCollapse { var progress by mutableFloatStateOf(0f) }
@@ -82,12 +84,15 @@ fun PrismScaffold(
     collapse: TitleCollapse,
     topStart: @Composable () -> Unit,
     topEnd: @Composable () -> Unit,
+    mini: (@Composable (Modifier) -> Unit)? = null,
     content: @Composable (Destination) -> Unit,
 ) {
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val contentTop = top + TopBarHeight + PrismSpace.l + PrismSpace.s
-    val padding = PaddingValues(start = PrismSpace.l, end = PrismSpace.l, top = contentTop, bottom = bottom + TabBarClearance + PrismSpace.l)
+    // beta21: the mini player sits above the tab bar, so pages end above it too.
+    val miniRoom = if (mini != null) MiniRoom else 0.dp
+    val padding = PaddingValues(start = PrismSpace.l, end = PrismSpace.l, top = contentTop, bottom = bottom + TabBarClearance + PrismSpace.l + miniRoom)
     // Each tab keeps its saved state (scroll position, filters, search) while another one is shown.
     val pages = rememberSaveableStateHolder()
     val reduced = rememberReducedMotion()
@@ -99,7 +104,7 @@ fun PrismScaffold(
         turn.lastTab = selected
     }
     CompositionLocalProvider(LocalToast provides toast, LocalPagePadding provides padding, LocalPullInset provides contentTop,
-        dev.nostafobic.prism.design.LocalPullBottomInset provides bottom + TabBarClearance + PrismSpace.l,
+        dev.nostafobic.prism.design.LocalPullBottomInset provides bottom + TabBarClearance + PrismSpace.l + miniRoom,
         LocalTitleCollapse provides collapse) {
         BackdropHost(
             Modifier.fillMaxSize(),
@@ -139,7 +144,7 @@ fun PrismScaffold(
                     }
                 }
             },
-            chrome = { Chrome(tabs, selected.route, onSelect, toast, topStart, topEnd) },
+            chrome = { Chrome(tabs, selected.route, onSelect, toast, topStart, topEnd, mini) },
         )
     }
 }
@@ -165,12 +170,15 @@ private fun TabPage(page: Destination, direction: Float, reduced: Boolean, conte
 @Composable
 private fun BoxScope.Chrome(
     tabs: List<GlassTab>, selected: String, onSelect: (String) -> Unit, toast: ToastState,
-    topStart: @Composable () -> Unit, topEnd: @Composable () -> Unit,
+    topStart: @Composable () -> Unit, topEnd: @Composable () -> Unit, mini: (@Composable (Modifier) -> Unit)?,
 ) {
+    val miniRoom = if (mini != null) MiniRoom else 0.dp
     val background = PrismColors.Background
     // Content scrolls under the top bar and tab bar; the page colour fades in behind them so text never clashes.
-    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().height(TopBarHeight + PrismSpace.l)
-        .background(Brush.verticalGradient(listOf(background, background, background.copy(alpha = 0f)))))
+    // beta21: solid behind the whole top bar, fading only below it, so a page scrolled under it never shows through the
+    // logo and the side's name.
+    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().height(TopBarHeight + PrismSpace.s + PrismSpace.xl)
+        .background(Brush.verticalGradient(0f to background, 0.76f to background, 1f to background.copy(alpha = 0f))))
     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()).background(background))
     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)
         .background(Brush.verticalGradient(listOf(background.copy(alpha = 0f), background.copy(alpha = 0.92f), background))))
@@ -186,8 +194,10 @@ private fun BoxScope.Chrome(
     GlassToastHost(
         toast,
         Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-            .padding(start = PrismSpace.l, end = PrismSpace.l, bottom = TabBarClearance + PrismSpace.s),
+            .padding(start = PrismSpace.l, end = PrismSpace.l, bottom = TabBarClearance + PrismSpace.s + miniRoom),
     )
+    mini?.invoke(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+        .padding(start = PrismSpace.l, end = PrismSpace.l, bottom = TabBarClearance - PrismSpace.s).widthIn(max = 560.dp))
     GlassTabBar(
         tabs = tabs,
         selected = selected,

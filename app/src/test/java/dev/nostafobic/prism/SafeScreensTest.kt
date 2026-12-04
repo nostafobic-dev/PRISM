@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import dev.nostafobic.prism.cloud.Cloud
 import dev.nostafobic.prism.cloud.SafePhase
 import dev.nostafobic.prism.design.PrismTheme
@@ -30,6 +32,14 @@ class SafeScreensTest {
     @Test fun setup() = shoot("safe-setup", SafePhase.NotSetUp)
     @Test fun locked() = shoot("safe-locked", SafePhase.Locked("That passphrase doesn't open the Safe."))
     @Test fun recovery() = shoot("safe-recovery", SafePhase.Recovery("K7QM-3FDA-9XWE-2BNR-H4TC-8PZV-6MJS-1QAD"))
+
+    /** Telegram sign-in's phone step with the country button, and the country list (beta21). */
+    @Test fun phoneStep() {
+        compose.setContent { PrismTheme { Box(Modifier.fillMaxSize().prismField(true)) { PrismPage { PhoneStep(Cloud.get(compose.activity), "") } } } }
+        capture("sign-in-phone")
+        compose.onNodeWithContentDescription("Country:", substring = true).performClick()
+        capture("sign-in-countries")
+    }
 
     /** The Cloud home's hero and Safe cards (beta08), light and dark. */
     @Test fun cloudHome() = home("cloud-home", dark = false)

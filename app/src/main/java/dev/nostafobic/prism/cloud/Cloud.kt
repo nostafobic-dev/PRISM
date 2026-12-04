@@ -689,7 +689,7 @@ class Cloud private constructor(private val context: Context) {
         safeKeychain = null
         watcher?.invoke(); watcher = null
         secrets.clear(CONNECTED, MASTER, INDEX, KEYCHAIN_SEEN, KEYCHAIN_AT, CHANNEL, DB_KEY, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_RESETS,
-            SAFE_KEY, PROFILE_NAME, PROFILE_USER)
+            SAFE_KEY, SAFE_FINGER_OFF, PROFILE_NAME, PROFILE_USER)
         photoFile.delete()
         runCatching { SafeLock.forget() }
         thumbs.evictAll()
@@ -735,16 +735,38 @@ class Cloud private constructor(private val context: Context) {
     /** Whether this phone keeps the Safe's key (sealed by the Keystore), so the passphrase is asked only once per phone. */
     val safeRemembered get() = secrets.plain(SAFE_KEY) != null && !strict
 
-    /** Opens the Safe with the key this phone keeps, after the fingerprint, face or screen lock. */
+    /**
+     * Opens the Safe with the key this phone keeps, after a fingerprint (beta21: never the phone's screen lock; the
+     * Safe's own PIN or password is the other way in).
+     */
     fun openRememberedSafe(context: Context) {
         val key = secrets.get(SAFE_KEY) ?: run { safeState.value = SafePhase.Locked(); return }
-        SafeLock.confirm(context) { ok, error ->
+        if (!SafeLock.available(context)) { safeState.value = SafePhase.Locked(); return }
+        SafeLock.confirm(context, "Open the Safe", fingerprintOnly = true, other = if (safeUsesPin) "Use PIN" else "Use password") { ok, error ->
             if (ok) scope.launch { openSafe(key) } else safeState.value = SafePhase.Locked(error.orEmpty())
         }
     }
 
     /** Stops keeping the Safe's key on this phone: the passphrase is asked next time. */
     fun forgetSafeKey() = secrets.clear(SAFE_KEY)
+
+    /** Whether the user turned fingerprint unlock off (beta21): then the Safe's key isn't kept after an unlock. */
+    private val fingerOff get() = secrets.plain(SAFE_FINGER_OFF) == "1"
+
+    /** Keeps the Safe's key after an unlock, unless fingerprint unlock is off. */
+    private fun keepSafeKey(key: ByteArray) { if (!fingerOff && !strict) secrets.put(SAFE_KEY, key) }
+
+    /** Whether the Safe opens with a fingerprint on this phone, either way (the kept key or the fingerprint key). */
+    val safeFingerprint get() = !fingerOff && (secrets.plain(SAFE_KEY) != null || fingerprintOn)
+
+    /**
+     * Fingerprint unlock on or off (beta21: one switch). On keeps the open Safe's key, opened by a fingerprint; off
+     * forgets every key on this phone, so the PIN or password is asked each time.
+     */
+    fun setSafeFingerprint(on: Boolean) {
+        if (on) { secrets.putPlain(SAFE_FINGER_OFF, null); safeKey?.let { secrets.put(SAFE_KEY, it) } }
+        else { secrets.putPlain(SAFE_FINGER_OFF, "1"); secrets.clear(SAFE_KEY, SAFE_BIO, SAFE_STRICT); SafeLock.forget() }
+    }
 
     /** Stops keeping the cloud's key on this phone: the passphrase or recovery key is asked at the next start. */
     fun forgetCloudKey() = secrets.clear(MASTER, KEYCHAIN_SEEN)
@@ -775,7 +797,7 @@ class Cloud private constructor(private val context: Context) {
     fun safeRecoverySaved() {
         val key = pendingSafe ?: return
         pendingSafe = null
-        secrets.put(SAFE_KEY, key)
+        keepSafeKey(key)
         scope.launch { openSafe(key) }
     }
 
@@ -797,7 +819,7 @@ class Cloud private constructor(private val context: Context) {
                         else safeState.value = SafePhase.Locked(error ?: "The Safe asks for your fingerprint too.")
                     }
                 }
-                else -> { secrets.put(SAFE_KEY, key); openSafe(key) }
+                else -> { keepSafeKey(key); openSafe(key) }
             }
         }
     }
@@ -807,7 +829,7 @@ class Cloud private constructor(private val context: Context) {
         val secret = RecoveryKey.parse(code) ?: run { safeState.value = SafePhase.Locked("That recovery key has a typo. It's 32 letters and digits."); return }
         scope.launch {
             val key = runCatching { keys.unlockWithRecovery(secret) }.getOrNull()
-            if (key == null) safeState.value = SafePhase.Locked("That recovery key doesn't open the Safe.") else { secrets.put(SAFE_KEY, key); openSafe(key) }
+            if (key == null) safeState.value = SafePhase.Locked("That recovery key doesn't open the Safe.") else { keepSafeKey(key); openSafe(key) }
         }
     }
 
@@ -855,7 +877,7 @@ class Cloud private constructor(private val context: Context) {
 
     fun setStrict(on: Boolean) {
         secrets.putPlain(SAFE_STRICT, if (on) "1" else null)
-        if (on) secrets.clear(SAFE_KEY)
+        if (on) secrets.clear(SAFE_KEY) else safeKey?.let(::keepSafeKey)
     }
 
     private suspend fun openSafe(key: ByteArray) {
@@ -891,7 +913,7 @@ class Cloud private constructor(private val context: Context) {
         safeKey?.fill(0); safeKey = null
         pendingSafe?.fill(0); pendingSafe = null
         safeKeychain = null
-        secrets.clear(SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_KEY, SAFE_TYPE)
+        secrets.clear(SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_KEY, SAFE_TYPE, SAFE_FINGER_OFF)
         runCatching { SafeLock.forget() }
         safeThumbs.evictAll()
         File(context.cacheDir, "safe-open").deleteRecursively()
@@ -1324,6 +1346,7 @@ class Cloud private constructor(private val context: Context) {
         /** Ids of "Safe deleted" entries this phone has acted on (beta19). */
         private const val SAFE_RESETS = "safeResets"
         private const val SAFE_TYPE = "safeType"
+        private const val SAFE_FINGER_OFF = "safeFingerOff"
         private const val PROFILE_NAME = "profileName"
         private const val PROFILE_USER = "profileUser"
         private const val SAFE_INDEX_PURPOSE = "prism-safe-index-v1"

@@ -16,6 +16,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 
 /**
@@ -34,6 +36,12 @@ object PrismMark {
         "M60.7,71.4Q60.7,54.3 60.8,53.6Q61,52.9 61.3,52.3Q61.6,51.7 61.8,51.4Q62.1,51.1 62.8,50.5Q63.5,49.9 64.1,49.5Q64.7,49.2 77.8,44.7Q90.9,40.2 91.2,40.2Q91.5,40.1 92.3,40.1Q93.2,40.1 93.7,40.2Q94.3,40.4 94.6,40.6Q94.9,40.7 95.1,40.9Q95.4,41 95.9,41.6Q96.4,42.1 96.8,43Q97.2,43.8 97.2,45Q97.2,46.1 97.1,46.4Q97.1,46.8 96.4,48.2Q95.7,49.7 95.3,50.3Q94.9,50.9 87.8,60.8Q80.8,70.6 74.1,79.8Q67.3,89 66.7,89.7Q66.1,90.4 65.9,90.6Q65.6,90.7 65.2,90.9Q64.7,91 63.9,91Q63.2,91 62.6,90.8Q62.1,90.6 61.6,90.1Q61.1,89.6 60.9,89.1Q60.7,88.5 60.7,71.4Z",
         "M10.8,73.5Q10.8,72.8 11.2,72.1Q11.5,71.4 11.7,71Q11.9,70.7 12.4,70.4Q12.8,70.1 22.1,66.6Q31.3,63 40.1,59.7Q48.9,56.4 49.2,56.3Q49.5,56.2 50.4,56.2Q51.2,56.2 51.8,56.3Q52.3,56.5 52.8,56.7Q53.2,57 53.8,57.5Q54.3,58 54.5,58.3Q54.6,58.5 54.9,59.1Q55.1,59.8 55.2,60.1Q55.3,60.5 55.3,78.2Q55.3,95.8 55.2,96.2Q55.1,96.6 54.9,97.1Q54.6,97.7 54.5,97.9Q54.3,98.1 53.8,98.7Q53.2,99.2 52.6,99.5Q52,99.8 51.7,99.9Q51.4,100 50.5,100Q49.7,100 49,99.8Q48.3,99.5 30.3,88.2Q12.4,76.8 11.9,76.3Q11.5,75.8 11.2,75.4Q11,74.9 10.9,74.6Q10.8,74.3 10.8,73.5Z"
     )
+
+    /**
+     * The pieces in clockwise order from the top (top, right, bottom, left), one per side of PRISM (beta21): Media,
+     * Hub, Cloud and Files. The side you're on is the lit piece.
+     */
+    val clockwise: List<Int> = listOf(0, 2, 3, 1)
 
     /** Where each piece's weight sits, so motion can push it out from the centre and back. */
     val centroids: List<Offset> = listOf(Offset(62.4f, 23.7f), Offset(24.6f, 40.3f), Offset(75.0f, 61.8f), Offset(38.8f, 76.8f))
@@ -83,6 +91,54 @@ fun PrismMarkTile(modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center
         ) {
             PrismGlyph(glyph, Modifier.fillMaxSize(PrismMark.GLYPH))
+        }
+    }
+}
+
+/**
+ * How lit side [c] (clockwise order) is when the mark stands at [position]: 1 on its own piece, fading to 0 one
+ * piece away. [position] counts sides and keeps growing while the mark turns (5.0 is side 1 again).
+ */
+fun sideLight(position: Float, c: Int): Float {
+    val p = ((position % 4f) + 4f) % 4f
+    var d = kotlin.math.abs(p - c)
+    if (d > 2f) d = 4f - d
+    return (1f - d).coerceIn(0f, 1f)
+}
+
+/**
+ * The glyph with one piece lit for the current side (beta21). [burst] (0…1) pushes the pieces out from the centre
+ * and gives the glyph a little twist while it turns to another side. [dim] is how much the other pieces show.
+ */
+fun DrawScope.drawSideGlyph(color: Color, side: Float, origin: Offset, position: Float, burst: Float, dim: Float = 0.34f,
+    spread: Float = 0f, pop: (Int) -> Float = { 0f }) {
+    val unit = side / 100f
+    translate(origin.x, origin.y) {
+        rotate(burst * 26f, pivot = Offset(side / 2f, side / 2f)) {
+            PrismMark.clockwise.forEachIndexed { c, piece ->
+                val light = sideLight(position, c)
+                val centroid = PrismMark.centroids[piece]
+                val away = (centroid - Offset(50f, 50f)) * (burst * 0.2f + light * burst * 0.12f + spread)
+                val grow = 1f + 0.1f * light * burst + pop(c)
+                withTransform({
+                    translate(away.x * unit, away.y * unit)
+                    scale(unit, unit, pivot = Offset.Zero)
+                    scale(grow, grow, pivot = centroid)
+                }) { drawPath(PrismMark.paths[piece], color, alpha = dim + (1f - dim) * light) }
+            }
+        }
+    }
+}
+
+/** The logo tile with the current side's piece lit ([position] and [burst] are read while drawing). */
+@Composable
+fun PrismSideMark(position: () -> Float, burst: () -> Float, modifier: Modifier = Modifier) {
+    val (tile, glyph) = PrismMark.colors()
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val side = minOf(maxWidth, maxHeight)
+        Canvas(Modifier.fillMaxSize().clip(RoundedCornerShape(side * PrismMark.CORNER)).background(tile)) {
+            val g = size.minDimension * PrismMark.GLYPH
+            drawSideGlyph(glyph, g, Offset((size.width - g) / 2f, (size.height - g) / 2f), position(), burst())
         }
     }
 }

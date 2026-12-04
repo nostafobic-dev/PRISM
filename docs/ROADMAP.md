@@ -2,6 +2,18 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta21: the owner's beta20 notes
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Safe setup and unlock fit without scrolling: explanations behind (i), pad keys sized to the screen, compact locked page | ✅ code + screenshots (`safe-setup`, `safe-locked`) · *Test this* on a phone (N-57) |
+| 2 | Safe settings behind a gear in the open Safe; removed from Cloud → Settings; no second "Safe" | ✅ code · *Test this* on a phone |
+| 3 | Safe opens with a fingerprint only (or its PIN/password); one fingerprint switch | ✅ code · *Test this* on a phone (N-58) |
+| 4 | Logo pieces are the sides: lit piece, tap animation, hold zooms into a four-piece side picker; new refresh beat; title hand-over without overlap | ✅ code + test (`Beta21Test`) + screenshots (`sides-*`) · *Test this* on a phone (N-59) |
+| 5 | App lock: lock after leaving / 1 / 2 / 5 / 10 min; opening plays after unlock | ✅ code + test · *Test this* on a phone |
+| 6 | Telegram sign-in: country list with flags, SIM country first, pasted numbers split; no "Send it another way" | ✅ code + test + screenshot (`sign-in-phone`) · *Test this* on a phone |
+| 7 | Players: video in its own shape with a turn-and-grow animation, options in ⋮, no song list, swipe for next/previous, mini player; Library video and audio only | ✅ code + screenshots (`player-*`) · *Test this* on a phone (N-60) |
+
 ## 2.0.0-beta20: the Safe's own keys (owner's request)
 
 | # | Item | Status |

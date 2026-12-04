@@ -2,16 +2,9 @@ package dev.nostafobic.prism
 
 import android.net.Uri
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -46,6 +39,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -65,7 +64,6 @@ import dev.nostafobic.prism.design.Note
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismIcon
-import dev.nostafobic.prism.design.PrismMotion
 import dev.nostafobic.prism.design.PrismRadius
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
@@ -74,6 +72,7 @@ import dev.nostafobic.prism.design.SectionTitle
 import dev.nostafobic.prism.design.ToastState
 import dev.nostafobic.prism.design.ToggleRow
 import dev.nostafobic.prism.design.glass
+import dev.nostafobic.prism.design.drawSideGlyph
 import dev.nostafobic.prism.design.prismClickable
 import dev.nostafobic.prism.design.liquidPress
 import dev.nostafobic.prism.design.rememberGlassQuality
@@ -106,6 +105,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     var link by rememberSaveable { mutableStateOf("") }
     var focus by remember { mutableStateOf<Pair<String, Long>?>(null) }
     var switching by rememberSaveable { mutableStateOf(false) }
+    // Where the logo is on screen, so the sides menu zooms out of it and back into it (beta21).
+    val logo = remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var you by rememberSaveable { mutableStateOf(false) }
     var tour by rememberSaveable { mutableStateOf(false) }
     val toast = remember { ToastState() }
@@ -146,6 +147,9 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     LaunchedEffect(route) { FrameStats.section(route) }
     val play: (Uri, String) -> Unit = { uri, name -> PlayerActivity.open(context, listOf(uri), listOf(name)) }
 
+    // beta21: something playing outside the player shows in the mini player above the tab bar (never a Safe file).
+    val playing by PlaybackService.active.collectAsState()
+    val safePlaying by PlaybackService.secure.collectAsState()
     PrismTheme(spectrum = prefs.rgb, glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), dark = prefs.dark) {
         dev.nostafobic.prism.design.PrismSystemBars()
         val tabs = remember(side, active) { side.tabs.map { GlassTab(it.route, it.label, it.icon, if (it == Destination.Queue) active else 0) } }
@@ -158,9 +162,10 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                 toast = toast,
                 collapse = collapse,
                 // Tap the logo: the next side. Hold it: all sides (beta11).
-                topStart = { SideButton(side, page, next = { turn(Side.entries[(side.ordinal + 1) % Side.entries.size]) }, menu = { switching = true }) },
+                topStart = { SideButton(side, page, logo, next = { turn(Side.entries[(side.ordinal + 1) % Side.entries.size]) }, menu = { switching = true }) },
                 // The Telegram account belongs to the Cloud side; elsewhere a small round button opens the app's settings.
                 topEnd = { if (side == Side.Cloud) ProfileButton(profile) { you = true } else YouButton(profile) { you = true } },
+                mini = if (playing && !safePlaying) ({ modifier -> MiniPlayer(modifier) }) else null,
             ) { current ->
                 when (current) {
                     Destination.Download -> DownloadScreen(link, { link = it }, prefs, requestNotifications) { go(Destination.Queue) }
@@ -178,7 +183,7 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                         FilesScreen(store, prefs, current, ::go)
                 }
             }
-            SideSwitcher(switching, side, { switching = false }, ::turn)
+            SideSwitcher(switching, side, logo.value, { switching = false }, ::turn)
             // First run: show once how turning sides works.
             if (!prefs.sideHint && prefs.toured) SideHint { store.setPreferences { it.copy(sideHint = true) } }
         }
@@ -197,14 +202,42 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
 /**
  * The side button (beta11): only the PRISM logo is tappable. A tap turns to the next side; holding it shows every
  * side. Next to it, the side's name, which hands over to the page's name as its title scrolls away.
+ *
+ * beta21: the logo's four pieces are the four sides, and the side you're on is the lit piece. Turning sends the light
+ * round to the next piece, clockwise, while the pieces burst out a little and settle back with a twist.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SideButton(side: Side, page: Destination, next: () -> Unit, menu: () -> Unit) {
+private fun SideButton(side: Side, page: Destination, logo: androidx.compose.runtime.MutableState<androidx.compose.ui.geometry.Rect?>,
+    next: () -> Unit, menu: () -> Unit) {
     val collapse = LocalTitleCollapse.current
     val view = androidx.compose.ui.platform.LocalView.current
     val tile = RoundedCornerShape(34.dp * dev.nostafobic.prism.design.PrismMark.CORNER)
     val source = remember { MutableInteractionSource() }
+    val reduced = dev.nostafobic.prism.design.rememberReducedMotion()
+    val position = remember { androidx.compose.animation.core.Animatable(side.ordinal.toFloat()) }
+    val burst = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(side) {
+        val now = kotlin.math.round(position.value).toInt()
+        val steps = Math.floorMod(side.ordinal - now, 4)
+        if (steps == 0) return@LaunchedEffect
+        if (reduced) { position.snapTo((now + steps).toFloat()); return@LaunchedEffect }
+        launch {
+            burst.animateTo(1f, tween(130, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            burst.animateTo(0f, spring(dampingRatio = 0.42f, stiffness = 320f))
+        }
+        position.animateTo((now + steps).toFloat(), spring(dampingRatio = 0.72f, stiffness = 240f))
+    }
+    // beta21: the page's name takes over only once the large title has scrolled well away, and gives back only once
+    // it's well in view, with a short fade between: no half-way mix of the two names when the page stops.
+    var collapsed by remember { mutableStateOf(collapse.progress >= 0.9f) }
+    LaunchedEffect(collapse) {
+        androidx.compose.runtime.snapshotFlow { collapse.progress }.collect { p ->
+            if (!collapsed && p >= 0.9f) collapsed = true else if (collapsed && p <= 0.35f) collapsed = false
+        }
+    }
+    val swap = androidx.compose.animation.core.animateFloatAsState(if (collapsed) 1f else 0f,
+        if (reduced) androidx.compose.animation.core.snap() else tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "Title")
     Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s + 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(48.dp).liquidPress(source, 0.88f).combinedClickable(
@@ -214,18 +247,21 @@ private fun SideButton(side: Side, page: Destination, next: () -> Unit, menu: ()
                 onClick = { dev.nostafobic.prism.design.PrismHaptics.select(view); next() },
             ).semantics { contentDescription = "PRISM, ${side.title} side. Tap for the next side, hold for all sides." },
             contentAlignment = Alignment.Center,
-        ) { PrismLogo(Modifier.size(34.dp)) }
+        ) {
+            dev.nostafobic.prism.design.PrismSideMark({ position.value }, { burst.value },
+                Modifier.size(34.dp).onGloballyPositioned { logo.value = it.boundsInRoot() })
+        }
         Box(contentAlignment = Alignment.CenterStart) {
             Column(Modifier.graphicsLayer {
-                val p = collapse.progress
-                alpha = 1f - p; translationY = -8.dp.toPx() * p
+                val p = swap.value
+                alpha = (1f - p * 2f).coerceIn(0f, 1f); translationY = -8.dp.toPx() * p
             }) {
                 PrismWordmark(fontSize = 11.sp, color = PrismColors.Muted)
                 PrismText(side.title, style = Prism.type.headline, maxLines = 1)
             }
             PrismText(page.label, style = Prism.type.headline, maxLines = 1, modifier = Modifier.graphicsLayer {
-                val p = collapse.progress
-                alpha = p; translationY = 8.dp.toPx() * (1f - p)
+                val p = swap.value
+                alpha = (p * 2f - 1f).coerceIn(0f, 1f); translationY = 8.dp.toPx() * (1f - p)
             })
         }
     }
@@ -297,58 +333,110 @@ internal fun Avatar(profile: CloudProfile?, size: Dp) {
 // Sides
 // -------------------------------------------------------------------------------------------------
 
-/** PRISM's sides, dropped down from the top bar. Picking one turns the pages to it. */
+/**
+ * PRISM's sides (beta21): holding the logo zooms it out of the top bar into the middle of the screen, its four pieces
+ * parting so each one is a side to tap (named beside it). The lit piece is the side you're on. Tapping a piece sends
+ * the light round to it, then the logo zooms back into the top bar as the pages turn. Tapping outside closes it.
+ */
 @Composable
-private fun SideSwitcher(open: Boolean, current: Side, dismiss: () -> Unit, pick: (Side) -> Unit) {
-    BackHandler(open, dismiss)
-    AnimatedVisibility(open, enter = fadeIn(tween(160)), exit = fadeOut(tween(160))) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.32f))
-            .clickable(remember { MutableInteractionSource() }, null, onClick = dismiss))
+private fun SideSwitcher(open: Boolean, current: Side, anchor: androidx.compose.ui.geometry.Rect?, dismiss: () -> Unit, pick: (Side) -> Unit) {
+    val zoom = remember { androidx.compose.animation.core.Animatable(0f) }
+    val travel = remember { androidx.compose.animation.core.Animatable(0f) }
+    val reduced = dev.nostafobic.prism.design.rememberReducedMotion()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val view = androidx.compose.ui.platform.LocalView.current
+    var from by remember { mutableStateOf(current.ordinal) }
+    var chosen by remember { mutableStateOf<Side?>(null) }
+    LaunchedEffect(open) {
+        if (open) {
+            from = current.ordinal; chosen = null; travel.snapTo(0f)
+            zoom.animateTo(1f, if (reduced) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.8f, stiffness = 240f))
+        } else zoom.animateTo(0f, if (reduced) androidx.compose.animation.core.snap() else spring(dampingRatio = 1f, stiffness = 380f))
     }
-    AnimatedVisibility(
-        open,
-        enter = fadeIn(tween(160)) + slideInVertically(tween(200)) { -it / 12 },
-        exit = fadeOut(tween(130)) + slideOutVertically(tween(150)) { -it / 16 },
-    ) {
-        Column(
-            Modifier.statusBarsPadding().padding(PrismSpace.l).widthIn(max = 560.dp).fillMaxWidth()
-                .glass(RoundedCornerShape(PrismRadius.sheet), Prism.glass).padding(PrismSpace.l),
-            verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                PrismLogo(Modifier.size(28.dp))
-                PrismText("Sides of PRISM", style = Prism.type.title, modifier = Modifier.weight(1f))
-            }
-            Side.entries.chunked(2).forEachIndexed { row, pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
-                    pair.forEachIndexed { column, side -> SideCard(side, side == current, row * 2 + column, Modifier.weight(1f)) { pick(side) } }
-                }
-            }
+    BackHandler(open, dismiss)
+    val visible by remember { androidx.compose.runtime.derivedStateOf { open || zoom.value > 0.002f } }
+    if (!visible) return
+    fun choose(side: Side) {
+        if (chosen != null || !open) return
+        chosen = side
+        dev.nostafobic.prism.design.PrismHaptics.select(view)
+        scope.launch {
+            if (side.ordinal != from && !reduced) travel.animateTo(1f, tween(110 * Math.floorMod(side.ordinal - from, 4) + 60, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            pick(side)
+            dismiss()
         }
     }
-}
-
-@Composable
-private fun SideCard(side: Side, current: Boolean, order: Int, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(PrismRadius.tile)
-    // Every card, the first included, fades and rises a little, one shortly after another (beta11: simple).
-    val arrive = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(60L + 35L * order); arrive.animateTo(1f, tween(200, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
-    Column(
-        modifier.graphicsLayer {
-            val t = arrive.value
-            alpha = t.coerceIn(0f, 1f); translationY = (1f - t) * 10.dp.toPx()
-        }.heightIn(min = 118.dp)
-            .prismClickable(label = "${side.title}: ${side.tagline}", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
-            .clip(shape).background(if (current) PrismColors.Accent else PrismColors.Well, shape).padding(PrismSpace.l)
-            .semantics { contentDescription = side.title + if (current) ", current side" else "" },
-        verticalArrangement = Arrangement.spacedBy(PrismSpace.s),
-    ) {
-        val ink = if (current) PrismColors.OnAccent else PrismColors.White
-        Box(Modifier.size(40.dp).clip(CircleShape).background(if (current) PrismColors.OnAccent.copy(alpha = 0.14f) else PrismColors.Surface),
-            contentAlignment = Alignment.Center) { PrismIcon(side.icon, null, size = 20.dp, tint = ink) }
-        PrismText(side.title, style = Prism.type.headline, color = ink)
-        PrismText(side.tagline, style = Prism.type.caption, color = if (current) PrismColors.OnAccent.copy(alpha = 0.72f) else PrismColors.Muted)
+    val (tileColor, glyphColor) = dev.nostafobic.prism.design.PrismMark.colors()
+    val ink = PrismColors.White
+    val background = PrismColors.Background
+    var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
+        val w = constraints.maxWidth.toFloat()
+        val h = constraints.maxHeight.toFloat()
+        val big = minOf(w, h) * 0.56f
+        val middle = androidx.compose.ui.geometry.Offset(w / 2f, h * 0.44f)
+        val glyph = dev.nostafobic.prism.design.PrismMark.GLYPH
+        fun side(): Float = androidx.compose.ui.util.lerp((anchor?.width ?: 0f) * glyph, big, zoom.value)
+        fun centre(): androidx.compose.ui.geometry.Offset =
+            androidx.compose.ui.geometry.lerp(anchor?.center?.minus(origin) ?: androidx.compose.ui.geometry.Offset(w * 0.1f, h * 0.06f), middle, zoom.value)
+        fun light(): Float = chosen?.let { from + Math.floorMod(it.ordinal - from, 4) * travel.value } ?: from.toFloat()
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = zoom.value.coerceIn(0f, 1f) }.background(background)
+            .pointerInput(Unit) {
+                detectTapGestures { tap ->
+                    val v = tap - centre()
+                    if (v.getDistance() > side() * 0.62f) { dismiss(); return@detectTapGestures }
+                    val angle = kotlin.math.atan2(v.y, v.x)
+                    val c = dev.nostafobic.prism.design.PrismMark.clockwise.indices.minBy { c ->
+                        val d = dev.nostafobic.prism.design.PrismMark.centroids[dev.nostafobic.prism.design.PrismMark.clockwise[c]] - androidx.compose.ui.geometry.Offset(50f, 50f)
+                        val diff = kotlin.math.abs(kotlin.math.atan2(d.y, d.x) - angle)
+                        minOf(diff, (2 * Math.PI).toFloat() - diff)
+                    }
+                    choose(Side.entries[c])
+                }
+            })
+        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+            val z = zoom.value
+            val g = side()
+            val c = centre()
+            val tile = g / glyph
+            // The tile fades as the logo leaves the top bar, so it starts exactly as the logo looks there.
+            drawRoundRect(tileColor, c - androidx.compose.ui.geometry.Offset(tile / 2f, tile / 2f), androidx.compose.ui.geometry.Size(tile, tile),
+                androidx.compose.ui.geometry.CornerRadius(tile * dev.nostafobic.prism.design.PrismMark.CORNER), alpha = (1f - z * 1.8f).coerceIn(0f, 1f))
+            drawSideGlyph(androidx.compose.ui.graphics.lerp(glyphColor, ink, (z * 1.8f).coerceIn(0f, 1f)), g, c - androidx.compose.ui.geometry.Offset(g / 2f, g / 2f),
+                light(), burst = 0f, dim = 0.34f + 0.08f * z, spread = 0.16f * z,
+                pop = { piece -> if (chosen?.ordinal == piece) 0.08f * travel.value else 0f })
+        }
+        dev.nostafobic.prism.design.PrismMark.clockwise.forEachIndexed { c, piece ->
+            val target = Side.entries[c]
+            val d = dev.nostafobic.prism.design.PrismMark.centroids[piece] - androidx.compose.ui.geometry.Offset(50f, 50f)
+            val dir = d / d.getDistance()
+            Column(
+                Modifier.layout { measurable, constraints ->
+                    val label = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    layout(label.width, label.height) {
+                        val at = centre() + dir * (side() * 0.5f + 46.dp.toPx())
+                        label.place((at.x - label.width / 2f).toInt(), (at.y - label.height / 2f).toInt())
+                    }
+                }.graphicsLayer { alpha = ((zoom.value - 0.45f - c * 0.08f) / 0.35f).coerceIn(0f, 1f) }
+                    .prismClickable(label = "${target.title}: ${target.tagline}", shape = RoundedCornerShape(PrismRadius.tile)) { choose(target) }
+                    .padding(PrismSpace.s)
+                    .semantics { contentDescription = target.title + if (target == current) ", current side" else "" },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs),
+            ) {
+                val lit = target == (chosen ?: current)
+                Box(Modifier.size(40.dp).clip(CircleShape).background(if (lit) PrismColors.Accent else PrismColors.Well), contentAlignment = Alignment.Center) {
+                    PrismIcon(target.icon, null, size = 20.dp, tint = if (lit) PrismColors.OnAccent else PrismColors.White)
+                }
+                PrismText(target.title, style = Prism.type.label, color = if (lit) PrismColors.White else PrismColors.Muted)
+            }
+        }
+        PrismText("Tap a side", style = Prism.type.caption, color = PrismColors.Muted, modifier = Modifier.layout { measurable, constraints ->
+            val text = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+            layout(text.width, text.height) {
+                text.place((middle.x - text.width / 2f).toInt(), (middle.y + big / 2f + 96.dp.toPx()).toInt())
+            }
+        }.graphicsLayer { alpha = ((zoom.value - 0.7f) / 0.3f).coerceIn(0f, 1f) })
     }
 }
 
@@ -357,6 +445,7 @@ private fun SideCard(side: Side, current: Boolean, order: Int, modifier: Modifie
 // -------------------------------------------------------------------------------------------------
 
 /** You: the Telegram account, and the settings that belong to all of PRISM (look, privacy, about). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile?, dismiss: () -> Unit,
     cloudSettings: () -> Unit, connect: () -> Unit, showTour: () -> Unit) {
@@ -392,6 +481,18 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
                 if (!on) { AppLock.set(lockContext, false); lockOn = false }
                 else if (secure) dev.nostafobic.prism.cloud.SafeLock.confirm(lockContext) { ok, _ -> if (ok) { AppLock.set(lockContext, true); lockOn = true } }
             })
+        // beta21: how long PRISM may stay in the background before it locks again.
+        if (lockOn) {
+            var after by remember { mutableStateOf(AppLock.after(lockContext)) }
+            PrismText("Lock after", style = Prism.type.label, color = PrismColors.Muted)
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                AppLock.delays.forEach { (millis, label) ->
+                    dev.nostafobic.prism.design.GlassChoiceChip(label, after == millis, { after = millis; AppLock.setAfter(lockContext, millis) })
+                }
+            }
+            Note(if (after == 0L) "PRISM locks as soon as you leave it. Starting it afresh always asks." else
+                "PRISM locks once it has been in the background this long. Starting it afresh always asks.")
+        }
         GlassDivider()
         SectionTitle("PRISM", "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {

@@ -39,6 +39,10 @@ class PlaybackService : MediaSessionService() {
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED && sleepState.value.endOfItem) clearSleep()
             }
+            override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
+                activeState.value = player.mediaItemCount > 0
+                if (player.mediaItemCount == 0) secureState.value = false
+            }
         })
         session = MediaSession.Builder(this, player).build()
         instance = this
@@ -54,6 +58,8 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         instance = null
+        activeState.value = false
+        secureState.value = false
         fade?.let(main::removeCallbacks)
         session?.run { player.release(); release() }
         session = null
@@ -91,6 +97,15 @@ class PlaybackService : MediaSessionService() {
         private var instance: PlaybackService? = null
         private val sleepState = MutableStateFlow(Sleep())
         val sleep: StateFlow<Sleep> = sleepState.asStateFlow()
+
+        private val activeState = MutableStateFlow(false)
+        /** Whether something is loaded to play (playing or paused): the mini player shows then (beta21). */
+        val active: StateFlow<Boolean> = activeState.asStateFlow()
+
+        private val secureState = MutableStateFlow(false)
+        /** Whether what's loaded comes from the Safe: it never shows in the mini player, outside the Safe. */
+        val secure: StateFlow<Boolean> = secureState.asStateFlow()
+        fun markSecure(on: Boolean) { secureState.value = on }
 
         /** Sets the sleep timer: minutes > 0, 0 = off, -1 = at the end of the current item. */
         fun setSleep(minutes: Int) {

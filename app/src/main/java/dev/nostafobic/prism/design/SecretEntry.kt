@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
@@ -44,6 +45,7 @@ class SecretSlot(val label: String, val value: String, val onValue: (String) -> 
 fun SecretEntry(
     slots: List<SecretSlot>, doneLabel: String, ready: Boolean, onDone: () -> Unit,
     accept: (Char) -> Char? = { it }, maxLength: Int = 256, upper: Boolean = false, monospace: Boolean = false,
+    doneButton: Boolean = true,
 ) {
     val context = LocalContext.current
     var phone by remember { mutableStateOf(PhoneKeyboard.preferred(context)) }
@@ -52,8 +54,11 @@ fun SecretEntry(
     if (active > slots.lastIndex) active = slots.lastIndex
     Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
         if (!phone) {
-            slots.forEachIndexed { i, slot -> SecretBox(slot, focused = i == active, shown = shown || !slot.hidden, monospace = monospace) { active = i } }
-            if (slots.any { it.hidden }) GlassButton(if (shown) "Hide" else "Show", { shown = !shown }, icon = R.drawable.ic_eye, kind = ButtonKind.Quiet)
+            // beta21: Show/Hide sits inside the box, and no extra button below: the keyboard's own key finishes.
+            slots.forEachIndexed { i, slot ->
+                SecretBox(slot, focused = i == active, shown = shown || !slot.hidden, monospace = monospace,
+                    toggle = if (slot.hidden) ({ shown = !shown }) else null, revealed = shown) { active = i }
+            }
             val slot = slots[active]
             val last = active == slots.lastIndex
             SecureKeyboard(
@@ -65,7 +70,8 @@ fun SecretEntry(
                 upper = upper,
             )
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                Note("PRISM's keyboard: no keyboard app sees what you type.", modifier = Modifier.weight(1f))
+                PrismIcon(R.drawable.ic_lock, null, size = 14.dp, tint = PrismColors.Success)
+                Note("No keyboard app sees this.", modifier = Modifier.weight(1f))
                 GlassButton("Phone keyboard", { phone = true; PhoneKeyboard.prefer(context, true) }, kind = ButtonKind.Quiet)
             }
         } else {
@@ -80,15 +86,17 @@ fun SecretEntry(
             if (keyboard?.thirdParty == true) Note(
                 "Your keyboard, ${keyboard.name}, comes from another company. Keyboard apps can see everything you type, " +
                     "including this. For the Safe, PRISM's own keyboard is safer.", PrismColors.Caution)
+            if (doneButton) GlassButton(doneLabel, onDone, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = ready)
             GlassButton("Use PRISM's secure keyboard", { phone = false; PhoneKeyboard.prefer(context, false) }, Modifier.fillMaxWidth(),
-                icon = R.drawable.ic_lock, kind = if (keyboard?.thirdParty == true) ButtonKind.Primary else ButtonKind.Quiet)
+                icon = R.drawable.ic_lock, kind = if (keyboard?.thirdParty == true) ButtonKind.Secondary else ButtonKind.Quiet)
         }
     }
 }
 
 /** A secret shown on screen while it's typed on PRISM's keyboard: dots (or the text), a caret when it's the one being typed. */
 @Composable
-private fun SecretBox(slot: SecretSlot, focused: Boolean, shown: Boolean, monospace: Boolean, onFocus: () -> Unit) {
+private fun SecretBox(slot: SecretSlot, focused: Boolean, shown: Boolean, monospace: Boolean, toggle: (() -> Unit)?, revealed: Boolean,
+    onFocus: () -> Unit) {
     val shape = RoundedCornerShape(PrismRadius.control)
     Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
         PrismText(slot.label, style = Prism.type.caption, color = PrismColors.Muted)
@@ -97,12 +105,17 @@ private fun SecretBox(slot: SecretSlot, focused: Boolean, shown: Boolean, monosp
                 .background(PrismColors.Well, shape)
                 .border(if (focused) 2.dp else 1.dp, if (focused) PrismColors.White else PrismColors.Line, shape)
                 .prismClickable(label = "Type ${slot.label}", shape = shape, onClick = onFocus)
-                .padding(horizontal = PrismSpace.m)
+                .padding(start = PrismSpace.m, end = PrismSpace.xs)
                 .semantics { contentDescription = "${slot.label}, ${slot.value.length} characters" },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val text = if (shown) slot.value else "•".repeat(slot.value.length)
-            PrismText(text + if (focused) "│" else "", style = if (monospace) Prism.type.body.copy(fontFamily = FontFamily.Monospace) else Prism.type.body, maxLines = 2)
+            PrismText(text + if (focused) "│" else "", style = if (monospace) Prism.type.body.copy(fontFamily = FontFamily.Monospace) else Prism.type.body,
+                maxLines = 2, modifier = Modifier.weight(1f))
+            if (toggle != null) androidx.compose.foundation.layout.Box(
+                Modifier.size(44.dp).prismClickable(label = if (revealed) "Hide" else "Show", shape = androidx.compose.foundation.shape.CircleShape, onClick = toggle),
+                contentAlignment = Alignment.Center,
+            ) { PrismIcon(R.drawable.ic_eye, null, size = 22.dp, tint = if (revealed) PrismColors.White else PrismColors.Muted) }
         }
     }
 }

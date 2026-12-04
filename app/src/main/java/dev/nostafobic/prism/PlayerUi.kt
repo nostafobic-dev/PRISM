@@ -17,6 +17,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -68,6 +69,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -138,6 +140,9 @@ internal data class PlayerView(
     val speed: Float = 1f,
     val sleep: PlaybackService.Sleep = PlaybackService.Sleep(),
     val error: String = "",
+    /** Whether there's an item after or before this one (shuffle and repeat included), for swiping between them. */
+    val hasNext: Boolean = false,
+    val hasPrevious: Boolean = false,
 ) {
     val position get() = if (queue.size > 1) "${index + 1} of ${queue.size}" else ""
     val kind get() = queue.getOrNull(index)?.type.orEmpty().let { t -> listOf(t, if (video) "Video" else "Audio").filter { it.isNotBlank() }.joinToString(" · ") }
@@ -166,6 +171,12 @@ internal interface PlayerActions {
     fun pip()
     fun close()
     fun fullscreen(on: Boolean)
+    /** The item before this one, even late in it (a swipe means the other song, not "start again"). */
+    fun previousItem() = previous()
+    /** Shrinks the player to the mini player above the tab bar, still playing (beta21). */
+    fun minimize() = close()
+    /** Stops playback and closes the player. */
+    fun stop() = close()
     fun brightness(): Float = 0.5f
     fun setBrightness(level: Float) {}
     fun volume(): Float = 0.5f
@@ -198,18 +209,41 @@ internal fun PlayerUi(
     tint: Color?,
     fullscreen: Boolean,
     thumbnail: suspend (QueueEntry) -> ImageBitmap?,
+    rotation: Int = 0,
     surface: @Composable (Modifier) -> Unit,
 ) {
     var options by remember { mutableStateOf(false) }
     var tracks by remember { mutableStateOf(false) }
+    // beta21: swiping down shrinks the player towards the bottom, where the mini player takes over.
+    val drop = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val minimize: (Float) -> Unit = { height -> scope.launch { drop.animateTo(height, tween(200)); actions.minimize() } }
+    val drag = Modifier.pointerInput(Unit) {
+        detectVerticalDragGestures(
+            onDragEnd = { if (drop.value > size.height * 0.16f) minimize(size.height.toFloat()) else scope.launch { drop.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) } },
+            onDragCancel = { scope.launch { drop.animateTo(0f) } },
+        ) { change, dy ->
+            if (dy > 0 || drop.value > 0) { change.consume(); scope.launch { drop.snapTo((drop.value + dy).coerceAtLeast(0f)) } }
+        }
+    }
     androidx.compose.runtime.CompositionLocalProvider(LocalOpenTracks provides { tracks = true }) {
-    Box(Modifier.fillMaxSize().background(if (view.video && fullscreen) Color.Black else PrismColors.Background)) {
-        if (view.video && fullscreen) {
-            VideoStage(view, clock, actions, surface, fullscreen = true, openOptions = { options = true }, modifier = Modifier.fillMaxSize())
-        } else {
-            Ambient(art, tint, view.video)
-            if (view.video) VideoLayout(view, clock, actions, tint, thumbnail, surface) { options = true }
-            else AudioLayout(view, clock, actions, art, thumbnail) { options = true }
+    Box(Modifier.fillMaxSize().background(if (view.video) Color.Black else PrismColors.Background)) {
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            val t = (drop.value / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
+            translationY = drop.value * 0.55f
+            val s = 1f - 0.45f * t
+            scaleX = s; scaleY = s
+            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+            alpha = 1f - 0.5f * t
+            shape = RoundedCornerShape(28.dp * t.coerceAtMost(0.3f) / 0.3f); clip = t > 0f
+        }) {
+            // beta21: video always fills the screen, upright or sideways as the video is; its options are in the menu.
+            if (view.video) VideoStage(view, clock, actions, surface, fullscreen = fullscreen, rotation = rotation, openOptions = { options = true },
+                minimizeDrag = if (fullscreen) Modifier else drag, modifier = Modifier.fillMaxSize())
+            else {
+                Ambient(art, tint, false)
+                AudioLayout(view, clock, actions, art, drag) { options = true }
+            }
         }
         if (options) PlaybackOptions(view, actions) { options = false }
         if (tracks) TracksSheet(view, actions) { tracks = false }
@@ -288,58 +322,95 @@ private fun Ambient(art: ImageBitmap?, tint: Color?, video: Boolean) {
 // Audio
 // -------------------------------------------------------------------------------------------------
 
+/**
+ * The song (beta21): the cover, title, seek bar and controls on one screen, no list below. Swipe the cover sideways
+ * for the next or previous song; swipe down anywhere to shrink the player into the mini player.
+ */
 @Composable
-private fun AudioLayout(view: PlayerView, clock: PlayerClock, actions: PlayerActions, art: ImageBitmap?,
-    thumbnail: suspend (QueueEntry) -> ImageBitmap?, openOptions: () -> Unit) {
-    LazyColumn(
-        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
-        contentPadding = PaddingValues(bottom = PrismSpace.xxl),
-    ) {
-        item(key = "hero") {
-            BoxWithConstraints(Modifier.fillParentMaxHeight().fillMaxWidth()) {
-                val artSize = minOf(maxWidth - PrismSpace.xxl * 2, maxHeight * 0.42f, 400.dp)
-                Column(Modifier.fillMaxSize().padding(horizontal = PrismSpace.xl), horizontalAlignment = Alignment.CenterHorizontally) {
-                    TopBar(view.position.ifBlank { "Now playing" }, actions::close, openOptions)
-                    Spacer(Modifier.weight(1f))
-                    ArtCard(art, view.playing, artSize)
-                    Spacer(Modifier.weight(1f))
-                    Column(Modifier.fillMaxWidth()) {
-                        PrismText(view.title.ifBlank { "Player" }, style = Prism.type.title, maxLines = 2,
-                            modifier = Modifier.semantics { heading() })
-                        PrismText(view.kind, style = Prism.type.callout, color = PrismColors.Muted, maxLines = 1)
-                    }
-                    Spacer(Modifier.height(PrismSpace.l))
-                    Seek(clock, actions, remaining = true)
-                    Spacer(Modifier.height(PrismSpace.s))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        MediaButton(R.drawable.ic_shuffle, "Shuffle", actions::toggleShuffle, active = view.shuffle)
-                        MediaButton(R.drawable.ic_skip_prev, "Previous", actions::previous, size = 60.dp, iconSize = 34.dp)
-                        TransportButton(view.playing, actions::playPause, size = 78.dp)
-                        MediaButton(R.drawable.ic_skip_next, "Next", actions::next, size = 60.dp, iconSize = 34.dp)
-                        MediaButton(if (view.repeat == Player.REPEAT_MODE_ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
-                            repeatLabel(view.repeat), actions::cycleRepeat, active = view.repeat != Player.REPEAT_MODE_OFF)
-                    }
-                    Spacer(Modifier.height(PrismSpace.m))
-                    Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                        PlayerChip(R.drawable.ic_speed, speedText(view.speed), view.speed != 1f, openOptions)
-                        PlayerChip(R.drawable.ic_moon, sleepText(view.sleep), view.sleep.active, openOptions)
-                        if (view.audioTracks.size > 1) PlayerChip(R.drawable.ic_sound, "Audio track", false, LocalOpenTracks.current)
-                    }
-                    if (view.error.isNotBlank()) Note(view.error, PrismColors.Fault, Modifier.padding(top = PrismSpace.m))
-                    Spacer(Modifier.height(PrismSpace.l))
-                    if (view.queue.size > 1) PrismText("Up next  ↓", style = Prism.type.caption, color = PrismColors.Faint)
-                    Spacer(Modifier.height(PrismSpace.s))
-                }
+private fun AudioLayout(view: PlayerView, clock: PlayerClock, actions: PlayerActions, art: ImageBitmap?, drag: Modifier, openOptions: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(drag).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        val artSize = minOf(maxWidth - PrismSpace.xxl * 2, maxHeight * 0.44f, 400.dp)
+        Column(Modifier.fillMaxSize().padding(horizontal = PrismSpace.xl), horizontalAlignment = Alignment.CenterHorizontally) {
+            TopBar(view.position.ifBlank { "Now playing" }, actions::minimize, openOptions)
+            Spacer(Modifier.weight(1f))
+            SwipeArt(view, actions) { ArtCard(art, view.playing, artSize) }
+            Spacer(Modifier.weight(1f))
+            Column(Modifier.fillMaxWidth()) {
+                PrismText(view.title.ifBlank { "Player" }, style = Prism.type.title, maxLines = 2,
+                    modifier = Modifier.semantics { heading() })
+                PrismText(view.kind, style = Prism.type.callout, color = PrismColors.Muted, maxLines = 1)
             }
+            Spacer(Modifier.height(PrismSpace.l))
+            Seek(clock, actions, remaining = true)
+            Spacer(Modifier.height(PrismSpace.s))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                MediaButton(R.drawable.ic_shuffle, "Shuffle", actions::toggleShuffle, active = view.shuffle)
+                MediaButton(R.drawable.ic_skip_prev, "Previous", actions::previous, size = 60.dp, iconSize = 34.dp)
+                TransportButton(view.playing, actions::playPause, size = 78.dp)
+                MediaButton(R.drawable.ic_skip_next, "Next", actions::next, size = 60.dp, iconSize = 34.dp)
+                MediaButton(if (view.repeat == Player.REPEAT_MODE_ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
+                    repeatLabel(view.repeat), actions::cycleRepeat, active = view.repeat != Player.REPEAT_MODE_OFF)
+            }
+            Spacer(Modifier.height(PrismSpace.m))
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                PlayerChip(R.drawable.ic_speed, speedText(view.speed), view.speed != 1f, openOptions)
+                PlayerChip(R.drawable.ic_moon, sleepText(view.sleep), view.sleep.active, openOptions)
+                if (view.audioTracks.size > 1) PlayerChip(R.drawable.ic_sound, "Audio track", false, LocalOpenTracks.current)
+            }
+            if (view.error.isNotBlank()) Note(view.error, PrismColors.Fault, Modifier.padding(top = PrismSpace.m))
+            Spacer(Modifier.height(PrismSpace.xl))
         }
-        queue(view, actions, thumbnail)
     }
+}
+
+/**
+ * Sideways swipes on [content] (beta21): it follows the finger, and past a third of its width it flies out and the
+ * next (left) or previous (right) item comes in from the other side. At either end it just gives a little.
+ */
+@Composable
+private fun SwipeArt(view: PlayerView, actions: PlayerActions, content: @Composable () -> Unit) {
+    val shift = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val haptics = LocalView.current
+    val next by androidx.compose.runtime.rememberUpdatedState(view.hasNext)
+    val previous by androidx.compose.runtime.rememberUpdatedState(view.hasPrevious)
+    Box(Modifier.pointerInput(Unit) {
+        val width = size.width.toFloat()
+        detectHorizontalDragGestures(
+            onDragEnd = {
+                val go = when {
+                    shift.value < -width / 3f && next -> -1
+                    shift.value > width / 3f && previous -> 1
+                    else -> 0
+                }
+                scope.launch {
+                    if (go == 0) { shift.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f)); return@launch }
+                    PrismHaptics.tick(haptics)
+                    shift.animateTo(go * width * 1.2f, tween(160))
+                    if (go < 0) actions.next() else actions.previousItem()
+                    shift.snapTo(-go * width * 1.2f)
+                    shift.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 380f))
+                }
+            },
+            onDragCancel = { scope.launch { shift.animateTo(0f) } },
+        ) { change, dx ->
+            change.consume()
+            // Past the first or last item it only gives a little.
+            val free = (shift.value + dx).let { if ((it < 0 && !next) || (it > 0 && !previous)) shift.value + dx * 0.25f else it }
+            scope.launch { shift.snapTo(free) }
+        }
+    }.graphicsLayer {
+        translationX = shift.value
+        val t = (kotlin.math.abs(shift.value) / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
+        rotationZ = shift.value / size.width.coerceAtLeast(1f) * 8f
+        alpha = 1f - 0.5f * t
+    }) { content() }
 }
 
 @Composable
 private fun TopBar(title: String, close: () -> Unit, more: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(top = PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
-        dev.nostafobic.prism.design.GlassIconButton(R.drawable.ic_chevron_back, "Close player", close)
+        dev.nostafobic.prism.design.GlassIconButton(R.drawable.ic_expand, "Minimize player", close)
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             PrismText("NOW PLAYING", style = Prism.type.caption.copy(letterSpacing = 1.6.sp), color = PrismColors.Muted)
             PrismText(title, style = Prism.type.label, color = PrismColors.White, maxLines = 1)
@@ -409,92 +480,8 @@ private fun PlayerChip(@DrawableRes icon: Int, text: String, active: Boolean, on
 }
 
 // -------------------------------------------------------------------------------------------------
-// Queue
-// -------------------------------------------------------------------------------------------------
-
-private fun androidx.compose.foundation.lazy.LazyListScope.queue(view: PlayerView, actions: PlayerActions, thumbnail: suspend (QueueEntry) -> ImageBitmap?) {
-    if (view.queue.size <= 1) return
-    item(key = "queue-title") {
-        Row(Modifier.fillMaxWidth().padding(horizontal = PrismSpace.xl, vertical = PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
-            PrismText("Up next", Modifier.weight(1f).semantics { heading() }, style = Prism.type.headline)
-            PrismText(view.position, style = Prism.type.caption, color = PrismColors.Muted)
-        }
-    }
-    itemsIndexed(view.queue, key = { i, e -> "$i:${e.uri}" }) { i, entry ->
-        QueueRow(entry, i, i == view.index, view.playing, thumbnail) { actions.jump(i) }
-    }
-}
-
-@Composable
-private fun QueueRow(entry: QueueEntry, index: Int, current: Boolean, playing: Boolean, thumbnail: suspend (QueueEntry) -> ImageBitmap?, onClick: () -> Unit) {
-    val picture by produceState<ImageBitmap?>(null, entry.uri) { value = runCatching { thumbnail(entry) }.getOrNull() }
-    val shape = RoundedCornerShape(PrismRadius.control)
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = PrismSpace.m, vertical = 2.dp)
-            .prismClickable(label = "Play ${entry.title}", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
-            .then(if (current) Modifier.glass(shape, GlassStyle.Tinted) else Modifier)
-            .padding(horizontal = PrismSpace.s, vertical = PrismSpace.s),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
-    ) {
-        Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(PrismColors.Well), contentAlignment = Alignment.Center) {
-            picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                ?: PrismIcon(if (entry.type in VideoTypes) R.drawable.ic_video else R.drawable.ic_music, null, size = 20.dp, tint = PrismColors.Muted)
-        }
-        Column(Modifier.weight(1f)) {
-            PrismText(entry.title.substringBeforeLast('.'), style = Prism.type.body.copy(fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal),
-                color = if (current) PrismColors.White else PrismColors.Silver, maxLines = 1)
-            PrismText(entry.type, style = Prism.type.caption, color = PrismColors.Faint, maxLines = 1)
-        }
-        Box(Modifier.width(28.dp), contentAlignment = Alignment.Center) {
-            if (current) NowPlayingBars(playing)
-            else PrismText("${index + 1}", style = Prism.type.caption, color = PrismColors.Faint)
-        }
-    }
-}
-
-private val VideoTypes = setOf("MP4", "M4V", "MKV", "WEBM", "MOV", "3GP", "AVI", "TS")
-
-// -------------------------------------------------------------------------------------------------
 // Video
 // -------------------------------------------------------------------------------------------------
-
-@Composable
-private fun VideoLayout(view: PlayerView, clock: PlayerClock, actions: PlayerActions, tint: Color?,
-    thumbnail: suspend (QueueEntry) -> ImageBitmap?, surface: @Composable (Modifier) -> Unit, openOptions: () -> Unit) {
-    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
-        VideoStage(view, clock, actions, surface, fullscreen = false, openOptions = openOptions,
-            modifier = Modifier.fillMaxWidth().aspectRatio(view.aspect.coerceIn(1f, 2.4f)))
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = PrismSpace.xxl)) {
-            item(key = "details") {
-                Column(Modifier.fillMaxWidth().padding(PrismSpace.xl), verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
-                    Column {
-                        PrismText(view.title.ifBlank { "Player" }, style = Prism.type.title, maxLines = 3, modifier = Modifier.semantics { heading() })
-                        PrismText(listOf(view.kind, view.position).filter { it.isNotBlank() }.joinToString(" · "),
-                            style = Prism.type.callout, color = PrismColors.Muted, maxLines = 1)
-                    }
-                    VideoOptions(view, actions, openOptions)
-                    if (view.error.isNotBlank()) Note(view.error, PrismColors.Fault)
-                }
-            }
-            queue(view, actions, thumbnail)
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun VideoOptions(view: PlayerView, actions: PlayerActions, openOptions: () -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-        PlayerChip(if (view.repeat == Player.REPEAT_MODE_ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
-            repeatLabel(view.repeat), view.repeat != Player.REPEAT_MODE_OFF, actions::cycleRepeat)
-        if (view.queue.size > 1) PlayerChip(R.drawable.ic_shuffle, "Shuffle", view.shuffle, actions::toggleShuffle)
-        PlayerChip(R.drawable.ic_speed, speedText(view.speed), view.speed != 1f, openOptions)
-        PlayerChip(R.drawable.ic_moon, sleepText(view.sleep), view.sleep.active, openOptions)
-        PlayerChip(R.drawable.ic_subtitles, "Audio & subtitles", view.textTracks.any { it.selected }, LocalOpenTracks.current)
-        PlayerChip(R.drawable.ic_pip, "Pop out", false, actions::pip)
-    }
-}
 
 /** The double-tap badge: three arrows lighting up one after another, and "10 seconds" (or more for repeated taps). */
 @Composable
@@ -534,12 +521,14 @@ private enum class Level { Brightness, Volume }
 
 /**
  * The video with its overlay controls. Tap shows or hides them (they hide on their own after 3 s of play),
- * double-tap the left or right third to skip 10 s, the middle to play/pause; swipe up or down on the left
- * for brightness and on the right for volume.
+ * double-tap the left or right third to skip 10 s, the middle to play/pause. Sideways (beta21), swipe up or down on
+ * the left for brightness and on the right for volume; upright, swiping down shrinks the player to the mini player.
+ * Swiping left or right goes to the next or previous video. Turning between upright and sideways, the picture turns
+ * and grows (or shrinks) into its new place instead of jumping.
  */
 @Composable
 private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActions, surface: @Composable (Modifier) -> Unit,
-    fullscreen: Boolean, openOptions: () -> Unit, modifier: Modifier) {
+    fullscreen: Boolean, rotation: Int, openOptions: () -> Unit, minimizeDrag: Modifier, modifier: Modifier) {
     var chrome by remember { mutableStateOf(true) }
     var poke by remember { mutableIntStateOf(0) }
     var scrubbing by remember { mutableStateOf(false) }
@@ -552,6 +541,15 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     var level by remember { mutableStateOf<Level?>(null) }
     val levelValue = remember { mutableFloatStateOf(0f) }
     val showChrome = chrome || !view.playing || scrubbing
+    val reduced = rememberReducedMotion()
+    val slide = remember { Animatable(0f) }
+    val turn = remember { Animatable(0f) }
+    val grow = remember { Animatable(1f) }
+    val lastWidth = remember { mutableIntStateOf(0) }
+    val turnedFrom = remember { mutableIntStateOf(rotation) }
+    val currentRotation by androidx.compose.runtime.rememberUpdatedState(rotation)
+    val hasNext by androidx.compose.runtime.rememberUpdatedState(view.hasNext)
+    val hasPrevious by androidx.compose.runtime.rememberUpdatedState(view.hasPrevious)
 
     fun skip(side: Int) {
         actions.skip(side * 10_000L)
@@ -571,7 +569,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     },
                 )
             }
-            .pointerInput(Unit) {
+            .then(if (fullscreen) Modifier.pointerInput(Unit) {
                 var kind = Level.Volume
                 detectVerticalDragGestures(
                     onDragStart = { o ->
@@ -587,11 +585,50 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     levelValue.floatValue = v
                     if (kind == Level.Brightness) actions.setBrightness(v) else actions.setVolume(v)
                 }
+            } else minimizeDrag)
+            .pointerInput(Unit) {
+                // Next or previous video with a sideways swipe; the picture follows the finger a little.
+                detectHorizontalDragGestures(
+                    onDragEnd = {
+                        val go = when {
+                            slide.value < -size.width * 0.22f && hasNext -> -1
+                            slide.value > size.width * 0.22f && hasPrevious -> 1
+                            else -> 0
+                        }
+                        scope.launch {
+                            if (go != 0) { PrismHaptics.tick(haptics); if (go < 0) actions.next() else actions.previousItem() }
+                            slide.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 420f))
+                        }
+                    },
+                    onDragCancel = { scope.launch { slide.animateTo(0f) } },
+                ) { change, dx ->
+                    change.consume()
+                    scope.launch { slide.snapTo((slide.value + dx * 0.5f).coerceIn(-size.width * 0.3f, size.width * 0.3f)) }
+                }
             },
         contentAlignment = Alignment.Center,
     ) {
         val wide = maxWidth / maxHeight > view.aspect
-        Box(Modifier.aspectRatio(view.aspect, matchHeightConstraintsFirst = wide)) {
+        Box(Modifier.aspectRatio(view.aspect, matchHeightConstraintsFirst = wide)
+            .onSizeChanged { now ->
+                // Turned between upright and sideways: start as the picture was on screen and turn into place.
+                val delta = Math.floorMod(currentRotation - turnedFrom.intValue, 360).let { if (it > 180) it - 360 else it }
+                if (lastWidth.intValue > 0 && kotlin.math.abs(delta) == 90 && !reduced) {
+                    val from = lastWidth.intValue.toFloat() / now.width.coerceAtLeast(1)
+                    scope.launch {
+                        turn.snapTo(-delta.toFloat()); grow.snapTo(from)
+                        launch { turn.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 190f)) }
+                        grow.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 190f))
+                    }
+                }
+                lastWidth.intValue = now.width
+                turnedFrom.intValue = currentRotation
+            }
+            .graphicsLayer {
+                rotationZ = turn.value
+                scaleX = grow.value; scaleY = grow.value
+                translationX = slide.value
+            }) {
             surface(Modifier.fillMaxSize())
             Cues(view.cue, fullscreen, Modifier.align(Alignment.BottomCenter))
         }
@@ -613,13 +650,15 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 Row(
                     Modifier.align(Alignment.TopCenter).fillMaxWidth()
                         .background(Brush.verticalGradient(listOf(Color(0xB3000000), Color.Transparent)))
-                        .then(if (fullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
                         .padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MediaButton(R.drawable.ic_chevron_back, if (fullscreen) "Exit full screen" else "Close player",
-                        { if (fullscreen) actions.fullscreen(false) else actions.close() }, iconSize = 22.dp, tint = Color.White)
-                    PrismText(if (fullscreen) view.title else "", Modifier.weight(1f), style = Prism.type.headline, color = Color.White, maxLines = 1)
+                    MediaButton(R.drawable.ic_expand, "Minimize player", actions::minimize, iconSize = 24.dp, tint = Color.White)
+                    Column(Modifier.weight(1f)) {
+                        PrismText(view.title, style = Prism.type.headline, color = Color.White, maxLines = 1)
+                        if (view.position.isNotBlank()) PrismText(view.position, style = Prism.type.caption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
+                    }
                     MediaButton(R.drawable.ic_pip, "Picture in picture", actions::pip, iconSize = 22.dp, tint = Color.White)
                     MediaButton(R.drawable.ic_more, "Playback options", openOptions, iconSize = 22.dp, tint = Color.White)
                 }
@@ -635,8 +674,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 Column(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xC7000000))))
-                        .then(if (fullscreen) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier)
-                        .padding(start = PrismSpace.l, end = PrismSpace.s, top = PrismSpace.xl),
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(start = PrismSpace.l, end = PrismSpace.s, top = PrismSpace.xl, bottom = if (fullscreen) 0.dp else PrismSpace.l),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         MediaTime({ clock.position }, ::mediaClock, color = Color.White)
@@ -650,8 +689,9 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         }
                         MediaButton(R.drawable.ic_subtitles, "Audio and subtitles", LocalOpenTracks.current, iconSize = 22.dp,
                             tint = if (view.textTracks.any { it.selected }) PrismColors.Cyan else Color.White)
-                        MediaButton(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
-                            if (fullscreen) "Exit full screen" else "Full screen", { actions.fullscreen(!fullscreen) }, iconSize = 22.dp, tint = Color.White)
+                        // Only a wide video can turn sideways; an upright one already fills the screen.
+                        if (view.aspect > 1.05f || fullscreen) MediaButton(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+                            if (fullscreen) "Upright" else "Full screen", { actions.fullscreen(!fullscreen) }, iconSize = 22.dp, tint = Color.White)
                     }
                     Box(Modifier.padding(end = PrismSpace.s)) {
                         GlassSeekBar({ clock.position }, { clock.duration }, { actions.seekTo(it); poke++ }, buffered = { clock.buffered },
@@ -670,7 +710,16 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, dismiss: () -> Unit) {
-    GlassDialog(dismiss, "Playback", actions = { GlassButton("Done", dismiss, kind = ButtonKind.Primary) }) {
+    val openTracks = LocalOpenTracks.current
+    GlassDialog(dismiss, "Playback", actions = {
+        GlassButton("Close player", { dismiss(); actions.stop() }, kind = ButtonKind.Quiet)
+        GlassButton("Done", dismiss, kind = ButtonKind.Primary)
+    }) {
+        // beta21: what used to sit under the video lives here, with speed, sleep and order.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            PlayerChip(R.drawable.ic_subtitles, if (view.video) "Audio & subtitles" else "Audio track", view.textTracks.any { it.selected }, { dismiss(); openTracks() })
+            if (view.video) PlayerChip(R.drawable.ic_pip, "Pop out", false, { dismiss(); actions.pip() })
+        }
         PrismText("Speed", style = Prism.type.caption, color = PrismColors.Muted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
             PlayerSpeeds.forEach { s -> GlassChoiceChip(if (s == 1f) "Normal" else speedText(s), view.speed == s, { actions.setSpeed(s) }) }

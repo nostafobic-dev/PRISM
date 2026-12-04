@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- After the player has shrunk towards the bottom, it fades into the mini player (beta21). -->
+<alpha xmlns:android="http://schemas.android.com/apk/res/android" android:interpolator="@android:interpolator/accelerate_quad" android:duration="160"
+    android:fromAlpha="1" android:toAlpha="0" />

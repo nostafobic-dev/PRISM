@@ -42,8 +42,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,6 +74,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.sp
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
@@ -315,19 +321,82 @@ private fun Step(number: Int, text: String) {
     }
 }
 
+/**
+ * The phone number (beta21): the country is picked from a list with flags (the phone's own country first), then just
+ * the number. A full number pasted with its + code picks its country by itself.
+ */
 @Composable
-private fun PhoneStep(cloud: Cloud, error: String) {
-    var phone by rememberSaveable { mutableStateOf("+") }
+internal fun PhoneStep(cloud: Cloud, error: String) {
+    val context = LocalContext.current
+    val guess = remember { dev.nostafobic.prism.cloud.Countries.guess(context) }
+    var iso by rememberSaveable { mutableStateOf(guess.iso) }
+    val country = dev.nostafobic.prism.cloud.Countries.byIso(iso) ?: guess
+    var number by rememberSaveable { mutableStateOf("") }
+    var picking by remember { mutableStateOf(false) }
+    // A trunk 0 typed before the number (01712… in Bangladesh, 07700… in the UK) isn't dialled from abroad.
+    val national = number.filter(Char::isDigit).let { if (country.iso == "IT") it else it.removePrefix("0") }
     GlassPanel {
         SectionTitle("Sign in to Telegram")
-        Note("Your phone number with the country code. Telegram sends a code to your Telegram app or by SMS.")
-        GlassField(phone, { phone = it.filter { c -> c.isDigit() || c == '+' || c == ' ' }.take(20) }, Modifier.fillMaxWidth(), placeholder = "+880 1…",
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+        Note("Pick your country and type your phone number. Telegram sends a code to your Telegram app or by SMS.")
+        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+            val shape = RoundedCornerShape(PrismRadius.control)
+            Row(
+                Modifier.heightIn(min = 52.dp).prismClickable(label = "Change the country", shape = shape) { picking = true }
+                    .semantics { contentDescription = "Country: ${country.name}, plus ${country.dial}" }
+                    .clip(shape).background(PrismColors.Surface).border(1.dp, PrismColors.Line, shape).padding(horizontal = PrismSpace.m),
+                horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PrismText(country.flag, style = Prism.type.title)
+                PrismText("+${country.dial}", style = Prism.type.body)
+                PrismIcon(R.drawable.ic_expand, null, size = 18.dp, tint = PrismColors.Muted)
+            }
+            GlassField(number, { typed ->
+                val split = dev.nostafobic.prism.cloud.Countries.split(typed, country)
+                if (split != null) { iso = split.first.iso; number = split.second.take(15) }
+                else number = typed.filter { it.isDigit() || it == ' ' || it == '-' }.take(18)
+            }, Modifier.weight(1f), placeholder = "Phone number", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
+        }
+        Note(country.name)
         if (error.isNotBlank()) Note(error, PrismColors.Fault)
         val busy by cloud.busy.collectAsState()
-        GlassButton(if (busy) "Sending…" else "Next", { cloud.phone(phone) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
-            enabled = !busy && phone.count(Char::isDigit) >= 6)
+        GlassButton(if (busy) "Sending…" else "Next", { cloud.phone("+" + country.dial + national) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
+            enabled = !busy && national.length >= 4)
         GlassButton("Sign in with a QR code instead", cloud::qr, Modifier.fillMaxWidth(), icon = R.drawable.ic_scan, kind = ButtonKind.Quiet)
+    }
+    if (picking) CountryPicker(country, { picking = false }) { iso = it.iso; picking = false }
+}
+
+/** Every country with its flag and calling code, searchable by name or code (beta21). */
+@Composable
+private fun CountryPicker(current: dev.nostafobic.prism.cloud.Country, dismiss: () -> Unit, pick: (dev.nostafobic.prism.cloud.Country) -> Unit) {
+    var query by remember { mutableStateOf("") }
+    val found = remember(query) { dev.nostafobic.prism.cloud.Countries.search(query) }
+    GlassDialog(dismiss, "Your country", actions = { GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet) }) {
+        GlassField(query, { query = it.take(40) }, Modifier.fillMaxWidth(), placeholder = "Search by name or code", leading = R.drawable.ic_search,
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false))
+        Box(Modifier.fillMaxWidth().height(380.dp)) {
+            if (found.isEmpty()) Note("No country matches \"$query\".")
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
+                items(found.size, key = { found[it].iso }) { i ->
+                    val c = found[i]
+                    val selected = c == current
+                    val shape = RoundedCornerShape(PrismRadius.chip)
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(shape)
+                            .then(if (selected) Modifier.background(PrismColors.Well) else Modifier)
+                            .prismClickable(label = "${c.name}, plus ${c.dial}", shape = shape) { pick(c) }
+                            .padding(horizontal = PrismSpace.s),
+                        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PrismText(c.flag, style = Prism.type.title)
+                        PrismText(c.name, style = Prism.type.body, maxLines = 1, modifier = Modifier.weight(1f))
+                        PrismText("+${c.dial}", style = Prism.type.callout, color = PrismColors.Muted)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -344,10 +413,7 @@ private fun CodeStep(cloud: Cloud, phase: CloudPhase.Code) {
         val busy by cloud.busy.collectAsState()
         GlassButton(if (busy) "Checking…" else "Sign in", { cloud.code(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
             enabled = !busy && code.length >= 4)
-        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-            GlassButton("Send it another way", cloud::resendCode, kind = ButtonKind.Quiet)
-            GlassButton("Change number", cloud::logout, kind = ButtonKind.Quiet)
-        }
+        GlassButton("Change number", cloud::logout, kind = ButtonKind.Quiet)
     }
 }
 
@@ -492,10 +558,17 @@ private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String) {
     LaunchedEffect(wanted) { wanted?.let { folderState.value = it; side = "cloud"; space = CloudSpace.Cloud; CloudNav.folder.value = null } }
     val safe by cloud.safe.collectAsState()
     BackHandler(space == CloudSpace.Safe) { space = CloudSpace.Cloud }
+    var info by remember { mutableStateOf(false) }
     val top: @Composable () -> Unit = {
-        if (space == CloudSpace.Safe) LargeTitle("Safe", "Private documents, audio and videos behind a second lock.", onBack = { space = CloudSpace.Cloud })
-        else LargeTitle("Cloud", account)
+        when {
+            space == CloudSpace.Cloud -> LargeTitle("Cloud", account)
+            safe == SafePhase.Open -> LargeTitle("Safe", "Private documents, audio and videos behind a second lock.", onBack = { space = CloudSpace.Cloud })
+            // beta21: the setup and unlock pages keep the title short, so the pad fits; the (i) explains the Safe.
+            else -> LargeTitle("Safe", onBack = { space = CloudSpace.Cloud },
+                trailing = { GlassIconButton(R.drawable.ic_info, "About the Safe", { info = true }, tint = PrismColors.Muted) })
+        }
     }
+    if (info) SafeInfoDialog { info = false }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val view = androidx.compose.ui.platform.LocalView.current
     // The Safe locks two minutes after PRISM goes to the background (not while PRISM's player shows one of its files),
@@ -546,7 +619,6 @@ private fun kotlinx.coroutines.CoroutineScope.cancel() = coroutineContext[kotlin
 
 @Composable
 internal fun SafeGate(cloud: Cloud, phase: SafePhase) {
-    val context = LocalContext.current
     when (phase) {
         SafePhase.Checking -> Working("Looking for your Safe…")
         is SafePhase.Working -> Working(phase.step + "…")
@@ -560,9 +632,29 @@ internal fun SafeGate(cloud: Cloud, phase: SafePhase) {
         }
         SafePhase.Open -> Unit
     }
-    LaunchedEffect(phase) {
-        // Ask for the fingerprint straight away when the Safe is locked and fingerprint unlock is on.
-        if (phase is SafePhase.Locked && phase.error.isEmpty() && cloud.fingerprintOn && !cloud.strict) cloud.unlockSafeWithFingerprint(context)
+}
+
+/**
+ * The pad's key size on the Safe's pages (beta21): everything else on the page ([reserved], not counting Android's
+ * bars) and the pad fit on the screen, so nobody scrolls (and taps a wrong digit) to reach it.
+ */
+@Composable
+private fun safePadKey(reserved: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
+    val bars = WindowInsets.systemBars.asPaddingValues()
+    val screen = with(density) { window.toDp() } - bars.calculateTopPadding() - bars.calculateBottomPadding()
+    return dev.nostafobic.prism.design.padKeyFor(screen, reserved)
+}
+
+/** What the Safe is, behind the (i) next to its title (beta21: it used to fill the setup page). */
+@Composable
+private fun SafeInfoDialog(close: () -> Unit) {
+    GlassDialog(close, "About the Safe", actions = { GlassButton("Got it", close, kind = ButtonKind.Primary) }) {
+        Feature(R.drawable.ic_key, "Its own PIN or password", "Different from your cloud's. Even someone who knows your cloud passphrase can't open the Safe.")
+        Feature(R.drawable.ic_fingerprint, "Fingerprint on this phone", "After the first unlock, this phone opens the Safe with your fingerprint. The PIN or password always works too.")
+        Feature(R.drawable.ic_lock, "Stays private on the phone", "No screenshots while it's open. Photos open inside PRISM only, and it locks when you leave.")
+        Note("A PIN is quick but easier to guess than a password for someone who gets into your Telegram. Nobody can reset either: after setting one up you get a recovery key to keep.")
     }
 }
 
@@ -574,31 +666,29 @@ private fun SafeSetup(cloud: Cloud) {
     var usePin by rememberSaveable { mutableStateOf(true) }
     var confirming by remember { mutableStateOf(false) }
     var shake by remember { mutableStateOf(0) }
-    GlassPanel(spacing = PrismSpace.l) {
-        PrismText("A second lock for private files", style = Prism.type.title)
-        Feature(R.drawable.ic_key, "Its own PIN or password", "Different from your cloud's. Even someone who knows your cloud passphrase can't open the Safe.")
-        Feature(R.drawable.ic_fingerprint, "Fingerprint on this phone", "After the first unlock, this phone opens the Safe with your fingerprint, face or screen lock.")
-        Feature(R.drawable.ic_lock, "Stays private on the phone", "No screenshots while it's open. Photos open inside PRISM only, and it locks when you leave.")
+    val key = safePadKey(452.dp)
+    // beta21: no explanations above the pad (they're behind the (i) by the title), so the pad needs no scrolling.
+    GlassPanel(spacing = PrismSpace.m) {
         GlassSegmented(listOf(true to "6-digit PIN", false to "Password"), usePin, { usePin = it; first = ""; second = ""; confirming = false }, Modifier.fillMaxWidth())
         if (usePin) {
-            Note(if (!confirming) "Choose a 6-digit PIN." else "Type the same PIN again.")
-            if (!confirming) PinField(first, { first = it }, onDone = { confirming = true })
-            else PinField(second, { second = it }, shake = shake, onDone = { again ->
+            PrismText(if (!confirming) "Choose a 6-digit PIN" else "Type the same PIN again", style = Prism.type.headline,
+                modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            if (!confirming) PinField(first, { first = it }, onDone = { confirming = true }, keySize = key)
+            else PinField(second, { second = it }, shake = shake, keySize = key, onDone = { again ->
                 if (again == first) { cloud.setupSafe(first.toCharArray(), pin = true); first = ""; second = "" }
                 else { second = ""; shake++ }
             })
-            Note("A PIN is quick but easier to guess than a password for someone who gets into your Telegram. You'll get a recovery key next.")
         } else {
             // beta20: typed on PRISM's own keyboard unless the user picks the phone's (with a warning for other companies' keyboards).
+            val ready = first.length >= 8 && first == second
             SecretEntry(listOf(SecretSlot("Safe password", first, { first = it }), SecretSlot("Type it again", second, { second = it })),
-                "Set up", ready = first.length >= 8 && first == second, onDone = { cloud.setupSafe(first.toCharArray()); first = ""; second = "" })
+                "Set up", ready = ready, onDone = { if (ready) { cloud.setupSafe(first.toCharArray()); first = ""; second = "" } })
+            val mismatch = second.length >= first.length && second.isNotEmpty() && second != first
             Note(when {
-                second.length >= first.length && second.isNotEmpty() && second != first -> "The two don't match."
-                first.length < 8 -> "At least 8 characters. Nobody can reset it; you'll get a recovery key next."
-                else -> "Nobody can reset it. You'll get a recovery key next."
-            }, if (second.length >= first.length && second.isNotEmpty() && second != first) PrismColors.Caution else PrismColors.Muted)
-            GlassButton("Set up the Safe", { cloud.setupSafe(first.toCharArray()); first = ""; second = "" }, Modifier.fillMaxWidth(),
-                icon = R.drawable.ic_lock, kind = ButtonKind.Primary, enabled = first.length >= 8 && first == second)
+                mismatch -> "The two don't match."
+                first.length < 8 -> "At least 8 characters."
+                else -> "You'll get a recovery key next."
+            }, if (mismatch) PrismColors.Caution else PrismColors.Muted)
         }
     }
 }
@@ -606,77 +696,69 @@ private fun SafeSetup(cloud: Cloud) {
 @Composable
 private fun SafeLocked(cloud: Cloud, error: String) {
     val context = LocalContext.current
-    var passphrase by remember { mutableStateOf("") }
+    var secret by remember { mutableStateOf("") }
     var recovery by rememberSaveable { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
-    val finger = cloud.fingerprintOn
-    val remembered = cloud.safeRemembered
-    var typing by rememberSaveable { mutableStateOf(false) }
-    // This phone already knows the Safe's key (N-40): ask "is it you?" once, straight away, instead of the passphrase.
-    LaunchedEffect(remembered) { if (remembered && error.isEmpty()) cloud.openRememberedSafe(context) }
-    if (remembered && !typing) {
-        GlassPanel {
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(52.dp).glass(RoundedCornerShape(16.dp), GlassStyle.Tinted), contentAlignment = Alignment.Center) {
-                    PrismIcon(R.drawable.ic_lock, null, size = 26.dp, tint = PrismColors.Silver)
-                }
-                Column(Modifier.weight(1f)) {
-                    PrismText("The Safe is locked", style = Prism.type.headline)
-                    Note("This phone remembers the Safe's key. Confirm it's you with your fingerprint, face or screen lock.")
-                }
-            }
-            if (error.isNotBlank()) Note(error, PrismColors.Fault)
-            GlassButton("Open the Safe", { cloud.openRememberedSafe(context) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_fingerprint, kind = ButtonKind.Primary)
-            GlassButton("Use the passphrase instead", { typing = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
-            ForgotSafe(cloud)
-        }
-        return
+    val canFinger = remember { SafeLock.available(context) }
+    // beta21: only a fingerprint (never the phone's screen lock) opens the Safe, or its own PIN or password. In
+    // "ask for both" mode the fingerprint comes after the PIN instead.
+    val finger: (() -> Unit)? = when {
+        !canFinger || cloud.strict -> null
+        cloud.safeRemembered -> ({ cloud.openRememberedSafe(context) })
+        cloud.fingerprintOn -> ({ cloud.unlockSafeWithFingerprint(context) })
+        else -> null
     }
-    GlassPanel {
-        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).glass(RoundedCornerShape(16.dp), GlassStyle.Tinted), contentAlignment = Alignment.Center) {
-                PrismIcon(R.drawable.ic_lock, null, size = 26.dp, tint = PrismColors.Silver)
-            }
+    // Ask for the fingerprint straight away, once, like a phone's lock screen.
+    LaunchedEffect(Unit) { if (error.isEmpty() && !recovery) finger?.invoke() }
+    val word = if (cloud.safeUsesPin) "PIN" else "password"
+    val fingerKey: @Composable () -> Unit = {
+        GlassIconButton(R.drawable.ic_fingerprint, "Unlock with fingerprint", { finger?.invoke() })
+    }
+    GlassPanel(spacing = PrismSpace.m) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            PrismIcon(R.drawable.ic_lock, null, size = 18.dp, tint = PrismColors.Muted)
             Column(Modifier.weight(1f)) {
-                PrismText("The Safe is locked", style = Prism.type.headline)
-                val secret = if (cloud.safeUsesPin) "PIN" else "password"
-                Note(if (finger && cloud.strict) "Enter the $secret, then confirm with your fingerprint." else if (finger) "Use your fingerprint or the $secret." else "Enter the Safe's $secret.")
+                PrismText(if (recovery) "Enter the Safe's recovery key" else "Enter the Safe's $word", style = Prism.type.headline)
+                if (cloud.strict && cloud.fingerprintOn && !recovery) Note("Then confirm with your fingerprint.")
             }
+            // With a password, the fingerprint button sits by the heading (with a PIN it's on the pad, left of 0).
+            if (finger != null && (recovery || !cloud.safeUsesPin)) fingerKey()
         }
-        if (finger && !cloud.strict && !recovery) GlassButton("Unlock with fingerprint", { cloud.unlockSafeWithFingerprint(context) }, Modifier.fillMaxWidth(),
-            icon = R.drawable.ic_fingerprint, kind = ButtonKind.Primary)
         if (!recovery && cloud.safeUsesPin) {
-            PinField(passphrase, { passphrase = it }, shake = error.hashCode().takeIf { error.isNotBlank() } ?: 0, onDone = { pin ->
-                cloud.unlockSafe(pin.toCharArray(), context); passphrase = ""
-            })
+            PinField(secret, { secret = it }, shake = error.hashCode().takeIf { error.isNotBlank() } ?: 0, keySize = safePadKey(472.dp),
+                corner = if (finger != null) fingerKey else null, onDone = { pin -> cloud.unlockSafe(pin.toCharArray(), context); secret = "" })
             if (error.isNotBlank()) Note(error.replace("passphrase", "PIN"), PrismColors.Fault)
-            GlassButton("Use the Safe's recovery key", { recovery = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Quiet)
         } else if (!recovery) {
-            SecretEntry(listOf(SecretSlot("Safe password", passphrase, { passphrase = it })), "Unlock", ready = passphrase.isNotEmpty(),
-                onDone = { cloud.unlockSafe(passphrase.toCharArray(), context); passphrase = "" })
-            if (error.isNotBlank()) Note(error, PrismColors.Fault)
-            GlassButton("Unlock", { cloud.unlockSafe(passphrase.toCharArray(), context); passphrase = "" }, Modifier.fillMaxWidth(),
-                kind = if (finger && !cloud.strict) ButtonKind.Secondary else ButtonKind.Primary, enabled = passphrase.isNotEmpty())
-            GlassButton("Use the Safe's recovery key", { recovery = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Quiet)
+            SecretEntry(listOf(SecretSlot("Safe password", secret, { secret = it })), "Unlock", ready = secret.isNotEmpty(),
+                onDone = { cloud.unlockSafe(secret.toCharArray(), context); secret = "" })
+            if (error.isNotBlank()) Note(error.replace("passphrase", "password"), PrismColors.Fault)
         } else {
             SecretEntry(listOf(SecretSlot("Recovery key", code, { code = it }, hidden = false)), "Unlock", ready = code.length >= 32,
                 onDone = { cloud.unlockSafeWithRecovery(code) }, accept = { c -> c.uppercaseChar().takeIf { it in 'A'..'Z' || it in '0'..'9' || it == '-' } },
                 maxLength = 48, upper = true, monospace = true)
             if (error.isNotBlank()) Note(error, PrismColors.Fault)
-            GlassButton("Unlock with recovery key", { cloud.unlockSafeWithRecovery(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = code.length >= 32)
-            GlassButton("Use the passphrase", { recovery = false }, Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
         }
-        ForgotSafe(cloud)
+        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+            GlassButton(if (recovery) "Use the $word" else "Recovery key", { recovery = !recovery }, icon = if (recovery) null else R.drawable.ic_key, kind = ButtonKind.Quiet)
+            Box(Modifier.weight(1f))
+            ForgotSafe(cloud, word)
+        }
     }
 }
 
 /** For a Safe whose PIN or password and recovery key are lost (beta19): the only way out is to delete it. */
 @Composable
-private fun ForgotSafe(cloud: Cloud) {
+private fun ForgotSafe(cloud: Cloud, word: String) {
+    var asking by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    GlassDivider()
-    Note("Lost the PIN or password and the recovery key? Nobody can open the Safe then, not even PRISM. You can delete it and set up a new one.")
-    GlassButton("Delete the Safe", { deleting = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Quiet)
+    GlassButton("Forgot it?", { asking = true }, kind = ButtonKind.Quiet)
+    if (asking) GlassDialog({ asking = false }, "Forgot the $word?", actions = {
+        GlassButton("Cancel", { asking = false }, kind = ButtonKind.Quiet)
+        GlassButton("Delete the Safe", { asking = false; deleting = true }, kind = ButtonKind.Danger)
+    }) {
+        Note("The recovery key you got when you set up the Safe opens it too: tap Recovery key.")
+        Note("Lost both? Then nobody can open the Safe, not even PRISM. You can delete it and set up a new one.")
+    }
     if (deleting) DeleteSafeDialog(cloud) { deleting = false }
 }
 
@@ -704,37 +786,39 @@ private fun DeleteSafeDialog(cloud: Cloud, close: () -> Unit) {
     }
 }
 
+/** The Safe's settings (beta21: behind the gear in the open Safe, no longer in the Cloud side's Settings). */
 @Composable
-private fun SafeSettings(cloud: Cloud) {
+private fun SafeSettingsDialog(cloud: Cloud, close: () -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
-    var finger by remember { mutableStateOf(cloud.fingerprintOn) }
+    var finger by remember { mutableStateOf(cloud.safeFingerprint) }
     var strict by remember { mutableStateOf(cloud.strict) }
     val canUse = remember { SafeLock.available(context) }
-    GlassPanel {
-        SectionTitle("Safe settings")
-        if (canUse) ToggleRow("Unlock with fingerprint", "On this phone only. The passphrase always works too.", finger, { on ->
-            cloud.setFingerprint(context, on) { error ->
-                finger = cloud.fingerprintOn; strict = cloud.strict
-                if (error != null) toast.show(error, error = true) else if (on) toast.show("Fingerprint unlock is on")
-            }
-        }) else Note("Fingerprint unlock needs a fingerprint (or a strong face unlock) set up in Android's settings.")
-        if (finger) ToggleRow("Ask for both", "Passphrase and fingerprint every time, for extra caution. This phone then stops remembering the Safe's key.",
-            strict, { strict = it; cloud.setStrict(it) })
-        if (cloud.safeRemembered) {
-            Note("This phone remembers the Safe's key (sealed by Android's Keystore), so it opens with your fingerprint, face or screen lock instead of the passphrase. A new phone, or PRISM after reinstalling, asks for the passphrase once.")
-            GlassButton("Forget the key on this phone", { cloud.forgetSafeKey(); toast.show("The Safe asks for the passphrase next time") },
-                Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
-        }
-        var changing by remember { mutableStateOf<Boolean?>(null) }
+    var changing by remember { mutableStateOf<Boolean?>(null) }
+    var deleting by remember { mutableStateOf(false) }
+    val word = if (cloud.safeUsesPin) "PIN" else "password"
+    GlassDialog(close, "Safe settings", actions = { GlassButton("Done", close, kind = ButtonKind.Primary) }) {
+        if (canUse) {
+            ToggleRow("Unlock with fingerprint", "On this phone only. The $word always works too.", finger, { on ->
+                cloud.setSafeFingerprint(on); finger = cloud.safeFingerprint; strict = cloud.strict
+                toast.show(if (on) "The Safe opens with your fingerprint on this phone" else "The Safe asks for the $word every time")
+            })
+            if (finger) ToggleRow("Ask for both", "The $word and then your fingerprint, every time, for extra caution.", strict, { on ->
+                if (!on) { cloud.setStrict(false); strict = false }
+                else cloud.setFingerprint(context, true) { error ->
+                    if (error != null) toast.show(error, error = true) else { cloud.setStrict(true); strict = true }
+                }
+            })
+            Note("The Safe's key is kept sealed by Android's Keystore and opens only with a fingerprint, never the phone's screen lock. A new phone, or PRISM after reinstalling, asks for the $word once.")
+        } else Note("Fingerprint unlock needs a fingerprint set up in Android's settings. Until then the Safe asks for its $word.")
+        GlassDivider()
         GlassButton(if (cloud.safeUsesPin) "Switch to a password" else "Switch to a 6-digit PIN", { changing = !cloud.safeUsesPin },
             Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Quiet)
-        changing?.let { toPin -> ChangeSafeSecret(cloud, toPin) { changing = null } }
-        GlassButton("Lock now", cloud::lockSafe, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock)
-        var deleting by remember { mutableStateOf(false) }
+        GlassButton("Lock now", { close(); cloud.lockSafe() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock)
         GlassButton("Delete the Safe", { deleting = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
-        if (deleting) DeleteSafeDialog(cloud) { deleting = false }
     }
+    changing?.let { toPin -> ChangeSafeSecret(cloud, toPin) { changing = null } }
+    if (deleting) DeleteSafeDialog(cloud) { deleting = false; close() }
 }
 
 @Composable
@@ -760,6 +844,7 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
     val usage = remember(version, space) { index?.usage() ?: (0L to 0) }
     val encrypted = safe || (index?.encrypts(folder) ?: true)
     var newFolder by remember { mutableStateOf(false) }
+    var safeSettings by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf<CloudNode?>(null) }
     var picked by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var viewing by remember { mutableStateOf<CloudNode?>(null) }
@@ -839,14 +924,16 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
             item(key = "summary") {
                 Note("${usage.second} files · ${Formatter.formatShortFileSize(context, usage.first)}" + if (safe) " in the Safe" else "")
             }
-            item(key = "crumbs") { Crumbs(path, if (safe) "Safe" else "Cloud") { go(it) } }
+            // At the Safe's top the title already says "Safe" (beta21).
+            if (path.isNotEmpty()) item(key = "crumbs") { Crumbs(path, if (safe) "Safe" else "Cloud") { go(it) } }
         }
         if (!home) item(key = "actions") {
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
                 GlassButton(if (safe) "Add files" else "Upload", { pick.launch(arrayOf("*/*")) }, icon = R.drawable.ic_cloud_upload, kind = ButtonKind.Primary)
                 GlassButton("New folder", { newFolder = true }, icon = R.drawable.ic_folder_add)
                 Box(Modifier.weight(1f))
-                GlassIconButton(R.drawable.ic_history, "Refresh", cloud::refresh, tint = PrismColors.Muted)
+                if (safe) GlassIconButton(R.drawable.ic_settings, "Safe settings", { safeSettings = true }, tint = PrismColors.Muted)
+                else GlassIconButton(R.drawable.ic_history, "Refresh", cloud::refresh, tint = PrismColors.Muted)
             }
         }
         if (!safe && !home) item(key = "lock") {
@@ -864,7 +951,6 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
         } else items(items, key = { it.id }) { node -> CloudRow(cloud, node, space, { open(node) }, { menu = node }) }
         if (home) item(key = "folder-backup") { FolderBackupPanel() }
         }
-        if (safe) item(key = "safe-settings") { SafeSettings(cloud) }
     }
     }
 
@@ -874,6 +960,7 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
     }
     menu?.let { node -> ItemDialog(cloud, node, prefs, space, { menu = null }, onOpen = { menu = null; open(node) }) }
     viewing?.let { node -> SafeImageDialog(cloud, node) { viewing = null } }
+    if (safeSettings) SafeSettingsDialog(cloud) { safeSettings = false }
     external?.let { node ->
         GlassDialog({ external = null }, "Open in another app?", actions = {
             GlassButton("Cancel", { external = null }, kind = ButtonKind.Quiet)
@@ -1396,11 +1483,10 @@ private fun CloudSettingsPage(cloud: Cloud) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val profile by cloud.profile.collectAsState()
-    val safe by cloud.safe.collectAsState()
     var logout by remember { mutableStateOf(false) }
     var forget by remember { mutableStateOf(false) }
     PrismPage {
-        LargeTitle("Settings", "Your account, keys and the Safe.")
+        LargeTitle("Settings", "Your account, keys and this phone. The Safe's settings are in the Safe.")
         GlassPanel {
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(profile, 60.dp)
@@ -1416,13 +1502,6 @@ private fun CloudSettingsPage(cloud: Cloud) {
             SectionTitle("Unlocking", "This phone remembers the cloud's key")
             Note("You type the passphrase once per phone. The key is kept encrypted by Android's Keystore on this phone only, and is gone if PRISM is uninstalled, its data is cleared, or you sign out. Another phone asks for the passphrase or recovery key once.")
             GlassButton("Forget the key on this phone", { forget = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Quiet)
-        }
-        when (safe) {
-            SafePhase.NotSetUp, SafePhase.Checking -> GlassPanel {
-                SectionTitle("Safe")
-                Note("Set up the Safe from the Files tab: a second lock for private documents, audio and videos.")
-            }
-            else -> SafeSettings(cloud)
         }
         GlassPanel {
             SectionTitle("This phone")

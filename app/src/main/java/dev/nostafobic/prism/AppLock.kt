@@ -5,6 +5,7 @@ import android.app.Application
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -44,14 +45,29 @@ import kotlinx.coroutines.flow.asStateFlow
  * App lock (beta11): when it's on, PRISM is covered whenever it starts or comes back from the background, until the
  * fingerprint, face or screen lock confirms it's you. The cover is opaque and takes every touch, and the recent-apps
  * preview is blanked, so nothing of PRISM can be seen or used before that.
+ *
+ * beta21: it can wait before locking ([after]): right away when you leave PRISM, or after 1, 2, 5 or 10 minutes away.
+ * Starting PRISM afresh always asks.
  */
 object AppLock {
     private val lockedState = MutableStateFlow(false)
     val locked: StateFlow<Boolean> = lockedState.asStateFlow()
     private var started = 0
+    /** When the last PRISM screen went to the background (elapsed real time), or 0 while one is showing. */
+    private var leftAt = 0L
+
+    /** The choices for [after]: 0 is right away. */
+    val delays: List<Pair<Long, String>> = listOf(0L to "When I leave", 60_000L to "1 min", 120_000L to "2 min", 300_000L to "5 min", 600_000L to "10 min")
 
     private fun prefs(context: Context) = context.getSharedPreferences("prism.lock", Context.MODE_PRIVATE)
     fun enabled(context: Context) = prefs(context).getBoolean("on", false)
+
+    /** How long PRISM may stay in the background before it locks. */
+    fun after(context: Context): Long = prefs(context).getLong("after", 0L)
+    fun setAfter(context: Context, millis: Long) = prefs(context).edit().putLong("after", millis).apply()
+
+    /** Whether time away [away] (ms) is long enough to lock, for a delay of [after] ms. */
+    fun due(away: Long, after: Long): Boolean = away >= after
 
     fun set(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean("on", on).apply()
@@ -65,10 +81,18 @@ object AppLock {
         lockedState.value = enabled(app)
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) = protect(activity)
-            override fun onActivityStarted(activity: Activity) { started++; protect(activity) }
+            override fun onActivityStarted(activity: Activity) {
+                if (started == 0 && leftAt != 0L && enabled(app) && due(SystemClock.elapsedRealtime() - leftAt, after(app))) lockedState.value = true
+                if (started == 0) leftAt = 0L
+                started++
+                protect(activity)
+            }
             override fun onActivityStopped(activity: Activity) {
                 started = (started - 1).coerceAtLeast(0)
-                if (started == 0 && enabled(app) && !activity.isChangingConfigurations) lockedState.value = true
+                if (started == 0 && enabled(app) && !activity.isChangingConfigurations) {
+                    leftAt = SystemClock.elapsedRealtime()
+                    if (after(app) == 0L) lockedState.value = true
+                }
             }
             override fun onActivityResumed(activity: Activity) = Unit
             override fun onActivityPaused(activity: Activity) = Unit

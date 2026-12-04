@@ -69,10 +69,13 @@ fun PrismLazyPage(modifier: Modifier = Modifier, state: LazyListState = remember
     )
 }
 
+/** How far a page scrolls before its title counts as gone (beta21: a little further, so small scrolls don't swap names). */
+private val CollapseSpan = 80.dp
+
 @Composable
 private fun ReportCollapse(scroll: ScrollState) {
     val collapse = LocalTitleCollapse.current
-    val span = with(LocalDensity.current) { 64.dp.toPx() }
+    val span = with(LocalDensity.current) { CollapseSpan.toPx() }
     LaunchedEffect(scroll, collapse) {
         snapshotFlow { (scroll.value / span).coerceIn(0f, 1f) }.collect { collapse.progress = it }
     }
@@ -81,7 +84,7 @@ private fun ReportCollapse(scroll: ScrollState) {
 @Composable
 private fun ReportCollapse(state: LazyListState) {
     val collapse = LocalTitleCollapse.current
-    val span = with(LocalDensity.current) { 64.dp.toPx() }
+    val span = with(LocalDensity.current) { CollapseSpan.toPx() }
     LaunchedEffect(state, collapse) {
         snapshotFlow { if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / span).coerceIn(0f, 1f) }
             .collect { collapse.progress = it }
@@ -90,11 +93,12 @@ private fun ReportCollapse(state: LazyListState) {
 
 /** Large title at the top of a page, with an optional back button for nested pages and the tab's header below it. */
 @Composable
-fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = null) {
+fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) GlassIconButton(R.drawable.ic_chevron_back, "Back", onBack)
-            PrismText(title, style = Prism.type.largeTitle, modifier = Modifier.semantics { heading() })
+            PrismText(title, style = Prism.type.largeTitle, modifier = Modifier.weight(1f).semantics { heading() })
+            trailing?.invoke()
         }
         if (!summary.isNullOrBlank()) PrismText(summary, style = Prism.type.callout, color = PrismColors.Muted)
         LocalPageHeader.current?.let { header ->

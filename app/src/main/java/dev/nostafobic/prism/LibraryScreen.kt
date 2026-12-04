@@ -81,7 +81,7 @@ data class LibraryItem(val uri: Uri, val name: String, val mime: String, val siz
     val playable get() = kind == LibraryKind.Video || kind == LibraryKind.Audio
 }
 
-enum class LibraryKind(val label: String) { All("All"), Video("Video"), Audio("Audio"), Images("Images"), Other("Other") }
+enum class LibraryKind(val label: String) { Video("Video"), Audio("Audio"), Images("Images"), Other("Other") }
 
 /** Lists what PRISM saved in its current save location, newest first. */
 object MediaLibrary {
@@ -231,22 +231,24 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
     val context = LocalContext.current
     val model: LibraryModel = viewModel()
     val items = model.items
-    var kindName by rememberSaveable { mutableStateOf(LibraryKind.All.name) }
-    val kind = LibraryKind.valueOf(kindName)
+    // beta21: only videos and songs; every other file is in the Files side's file manager.
+    var kindName by rememberSaveable { mutableStateOf(LibraryKind.Video.name) }
+    val kind = LibraryKind.entries.firstOrNull { it.name == kindName }?.takeIf { it == LibraryKind.Video || it == LibraryKind.Audio } ?: LibraryKind.Video
     var query by rememberSaveable { mutableStateOf("") }
     LifecycleResumeEffect(prefs.destination) { model.refresh(prefs.destination); onPauseOrDispose { } }
-    val shown = remember(items, kind, query) {
-        items.orEmpty().filter { (kind == LibraryKind.All || it.kind == kind) && (query.isBlank() || it.name.contains(query, true)) }
+    val media = remember(items) { items?.filter { it.playable } }
+    val shown = remember(media, kind, query) {
+        media.orEmpty().filter { it.kind == kind && (query.isBlank() || it.name.contains(query, true)) }
     }
     val playable = remember(shown) { shown.filter { it.playable } }
     // Pull down to look for new files (beta11).
     dev.nostafobic.prism.design.PullToRefresh({ model.rescan(prefs.destination) }) {
     PrismLazyPage {
             item(key = "title", contentType = "title") {
-                LargeTitle("Library", "Everything PRISM saved in ${prefs.destination.label}. Tap to play.")
+                LargeTitle("Library", "Videos and songs PRISM downloaded to ${prefs.destination.label}. Tap to play.")
             }
             item(key = "kind", contentType = "kind") {
-                GlassSegmented(LibraryKind.entries.map { it to it.label }, kind, { kindName = it.name }, Modifier.fillMaxWidth())
+                GlassSegmented(listOf(LibraryKind.Video to "Videos", LibraryKind.Audio to "Audio"), kind, { kindName = it.name }, Modifier.fillMaxWidth())
             }
             item(key = "search", contentType = "search") {
                 Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
@@ -255,10 +257,12 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                 }
             }
             when {
-                items == null -> item(key = "loading", contentType = "loading") { GlassProgress(null) }
+                media == null -> item(key = "loading", contentType = "loading") { GlassProgress(null) }
                 shown.isEmpty() -> item(key = "empty", contentType = "empty") {
-                    EmptyState(R.drawable.ic_library, if (items.isEmpty()) "Nothing saved yet" else "No matches",
-                        if (items.isEmpty()) "Downloads and received files appear here." else "Try another filter or search.")
+                    val none = media.none { it.kind == kind }
+                    EmptyState(if (kind == LibraryKind.Audio) R.drawable.ic_music else R.drawable.ic_video,
+                        if (none) (if (kind == LibraryKind.Audio) "No songs yet" else "No videos yet") else "No matches",
+                        if (none) "Videos and audio you download appear here." else "Try another search.")
                 }
                 else -> items(shown, key = { it.uri.toString() }, contentType = { "file" }) { item ->
                     LibraryRow(item, onOpen = {
@@ -267,8 +271,9 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                     }, onShare = { runCatching { GrabFiles.open(context, item.uri, item.name, true) } })
                 }
             }
-            if (items != null) item(key = "count", contentType = "count") {
-                Note("${items.size} files. Files saved outside PRISM's folder are not listed.")
+            if (media != null) item(key = "count", contentType = "count") {
+                val videos = media.count { it.kind == LibraryKind.Video }
+                Note("$videos video${if (videos == 1) "" else "s"} and ${media.size - videos} song${if (media.size - videos == 1) "" else "s"}. Other files are in Files.")
             }
         }
     }

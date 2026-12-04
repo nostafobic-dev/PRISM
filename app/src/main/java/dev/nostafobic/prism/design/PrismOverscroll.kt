@@ -39,7 +39,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.exp
-import kotlin.math.sin
 
 /** Where page content starts below the floating top bar, so the pull mark appears just above it. */
 val LocalPullInset = compositionLocalOf<Dp> { 0.dp }
@@ -78,7 +77,7 @@ fun PullToRefresh(onRefresh: suspend () -> Unit, content: @Composable () -> Unit
 /**
  * PRISM's edge behaviour for every scrolling page, instead of Android's stretch. At the top, the page gives a
  * little with growing resistance and the PRISM mark assembles in the gap (a tick when complete); where the page can
- * refresh, letting go then refreshes while the mark's pieces spin. At the bottom, three dots rise one after another
+ * refresh, letting go then refreshes while the mark turns, its pieces parting and gathering in time. At the bottom, three dots rise one after another
  * (a soft tick). Flings never bounce. Horizontal lists just stop.
  */
 object PrismOverscrollFactory : OverscrollFactory {
@@ -86,6 +85,9 @@ object PrismOverscrollFactory : OverscrollFactory {
     override fun hashCode(): Int = 0x5052
     override fun equals(other: Any?): Boolean = other === this
 }
+
+/** One beat of the refreshing mark: the pieces part and gather once per turn. */
+private const val CYCLE_NANOS = 1_150_000_000f
 
 private class PrismOverscroll : OverscrollEffect {
     /** Finger travel past the top (positive) or the bottom (negative), in px; what's shown has resistance. */
@@ -139,9 +141,12 @@ private class PrismOverscroll : OverscrollEffect {
             refresh.start()
             withTimeoutOrNull(20_000) {
                 kotlinx.coroutines.coroutineScope {
-                    val spinner = launch { var last = 0L; while (true) withFrameNanos { t -> if (last != 0L) spin = (spin + (t - last) / 900_000_000f) % 1f; last = t } }
+                    val spinner = launch { var last = 0L; while (true) withFrameNanos { t -> if (last != 0L) spin = (spin + (t - last) / CYCLE_NANOS) % 1f; last = t } }
                     delay(50)
                     snapshotFlow { refresh.busy }.first { !it }
+                    // Finish the beat: stop when the pieces have gathered and the mark stands upright again.
+                    var previous = spin
+                    withTimeoutOrNull(CYCLE_NANOS.toLong() / 1_000_000 + 100) { snapshotFlow { spin }.first { now -> val wrapped = now < previous; previous = now; wrapped } }
                     spinner.cancel()
                 }
             }
@@ -185,19 +190,28 @@ private class PrismOverscroll : OverscrollEffect {
             val origin = Offset((size.width - side) / 2f, currentValueOf(LocalPullInset).toPx() + (gap - side) / 2f)
             val unit = side / 100f
             val center = Offset(side / 2f, side / 2f)
+            // beta21, while refreshing: one beat per turn. The pieces part and fly out as the mark speeds round, then
+            // gather and lock together as it slows upright again, one shortly after another.
+            val turn = if (refreshing) easeInOut(spin) * 360f else 0f
             PrismMark.paths.forEachIndexed { i, path ->
-                // Each piece flies in from its own direction as the pull grows; while refreshing, they circle the centre
-                // and breathe apart and back, the logo turning as one.
+                // Each piece flies in from its own direction as the pull grows.
                 val p = if (refreshing) 1f else ((progress - i * 0.08f) / 0.76f).coerceIn(0f, 1f)
-                val breathe = if (refreshing) 0.18f * sin((spin * 2f + i * 0.25f) * Math.PI.toFloat() * 2f).coerceAtLeast(0f) else 0f
-                val away = (PrismMark.centroids[i] - Offset(50f, 50f)) * ((1f - p) * 1.4f + breathe)
+                val beat = if (refreshing) (((spin - i * 0.05f) % 1f) + 1f) % 1f else 0f
+                val apart = if (refreshing) (1f - kotlin.math.cos(beat * 2f * Math.PI.toFloat())) / 2f else 0f
+                val centroid = PrismMark.centroids[i]
+                val away = (centroid - Offset(50f, 50f)) * ((1f - p) * 1.4f + apart * 0.75f)
+                val shrink = 1f - 0.18f * apart
                 withTransform({
+                    rotate(turn, pivot = origin + center)
                     translate(origin.x + away.x * unit, origin.y + away.y * unit)
-                    rotate(if (refreshing) spin * 360f else -70f * (1f - p), pivot = center)
+                    rotate(if (refreshing) 0f else -70f * (1f - p), pivot = center)
                     scale(unit, unit, pivot = Offset.Zero)
-                }) { drawPath(path, ink, alpha = p) }
+                    scale(shrink, shrink, pivot = centroid)
+                }) { drawPath(path, ink, alpha = p * (1f - 0.3f * apart)) }
             }
         }
+
+        private fun easeInOut(t: Float): Float = if (t < 0.5f) 4f * t * t * t else 1f - (-2f * t + 2f).let { it * it * it } / 2f
 
         private fun DrawScope.bottom(gap: Float, ink: androidx.compose.ui.graphics.Color) {
             val progress = (gap / (limit * 0.45f * 0.78f)).coerceIn(0f, 1f)

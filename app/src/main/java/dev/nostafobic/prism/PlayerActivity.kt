@@ -72,6 +72,10 @@ class PlayerActivity : ComponentActivity() {
     private val clock = PlayerClock()
     private var orientationWatch: OrientationEventListener? = null
     private var secure = false
+    /** The screen's turn in degrees, so the video can turn into place when it changes (beta21). */
+    private var rotation by mutableStateOf(0)
+    /** The item whose own shape (wide or upright) the screen was last turned to. */
+    private var fitted: String? = null
 
     override fun onStart() { super.onStart(); if (secure) secureShowing = true }
     override fun onStop() { if (secure) secureShowing = false; super.onStop() }
@@ -82,6 +86,13 @@ class PlayerActivity : ComponentActivity() {
         secure = intent.getBooleanExtra("secure", false)
         // Safe files: no screenshots, screen recordings or app-switcher previews.
         if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // The video turns into place itself (beta21), so Android's own rotation fade is skipped.
+        window.attributes = window.attributes.apply { rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT }
+        rotation = degrees()
+        // Back shrinks the player into the mini player; it keeps playing.
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = actions.minimize()
+        })
         val uris = IntentCompat.getParcelableArrayListExtra(intent, "uris", Uri::class.java).orEmpty()
         val names = intent.getStringArrayListExtra("names").orEmpty()
         val subtitles = intent.getStringArrayListExtra("subtitles").orEmpty()
@@ -92,6 +103,7 @@ class PlayerActivity : ComponentActivity() {
             val c = runCatching { future.get() }.getOrNull() ?: return@addListener
             controller = c
             if (savedInstanceState == null && uris.isNotEmpty()) {
+                PlaybackService.markSecure(secure)
                 c.setMediaItems(uris.mapIndexed { i, uri ->
                     MediaItem.Builder().setUri(uri).setMediaId(uri.toString())
                         .setSubtitleConfigurations(subtitles.getOrNull(i)?.takeIf { it.isNotBlank() }?.let {
@@ -126,7 +138,7 @@ class PlayerActivity : ComponentActivity() {
                 when {
                     c == null -> Box(Modifier.fillMaxSize().background(Color.Black))
                     pip -> PlayerSurface(c, Modifier.fillMaxSize().background(Color.Black), surfaceType = SURFACE_TYPE_SURFACE_VIEW)
-                    else -> PlayerUi(view, clock, actions, art, tint, fullscreen, ::thumbnail) { modifier ->
+                    else -> PlayerUi(view, clock, actions, art, tint, fullscreen, ::thumbnail, rotation = rotation) { modifier ->
                         PlayerSurface(c, modifier, surfaceType = SURFACE_TYPE_SURFACE_VIEW)
                     }
                 }
@@ -153,7 +165,15 @@ class PlayerActivity : ComponentActivity() {
             repeat = p.repeatMode, shuffle = p.shuffleModeEnabled, speed = p.playbackParameters.speed,
             error = p.playerError?.let { "This file can't be played here. It may be damaged or use an unsupported codec." }.orEmpty(),
             audioTracks = tracks(p, C.TRACK_TYPE_AUDIO), textTracks = tracks(p, C.TRACK_TYPE_TEXT),
+            hasNext = p.hasNextMediaItem(), hasPrevious = p.hasPreviousMediaItem(),
         )
+        // beta21: each video plays in its own shape: wide ones sideways and full screen, upright ones upright.
+        val id = p.currentMediaItem?.mediaId
+        if (video && size.width > 0 && id != null && id != fitted && !pip) {
+            fitted = id
+            if (aspect > 1.05f) lockOrientation(true)
+            else if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) lockOrientation(false)
+        }
         if (video && p.isPlaying) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         updatePip()
@@ -211,6 +231,18 @@ class PlayerActivity : ComponentActivity() {
         }
         override fun next() { c?.seekToNext() }
         override fun previous() { c?.seekToPrevious() }
+        override fun previousItem() { c?.run { if (hasPreviousMediaItem()) seekToPreviousMediaItem() else seekTo(0) } }
+        override fun minimize() {
+            // Safe files never play outside the Safe: shrinking the player closes them instead.
+            if (secure) { controller?.run { stop(); clearMediaItems() } }
+            finish()
+            leave(R.anim.player_minimize)
+        }
+        override fun stop() {
+            controller?.run { stop(); clearMediaItems() }
+            finish()
+            leave(R.anim.player_minimize)
+        }
         override fun jump(index: Int) { c?.run { seekTo(index, 0); play() } }
         override fun cycleRepeat() { c?.run { repeatMode = (repeatMode + 1) % 3 } }
         override fun toggleShuffle() { c?.run { shuffleModeEnabled = !shuffleModeEnabled } }
@@ -308,6 +340,24 @@ class PlayerActivity : ComponentActivity() {
         }.also { if (it.canDetectOrientation()) it.enable() }
     }
 
+    /** The finishing animation, on every Android version PRISM runs on. */
+    private fun leave(anim: Int) {
+        if (Build.VERSION.SDK_INT >= 34) overrideActivityTransition(OVERRIDE_TRANSITION_CLOSE, 0, anim)
+        else @Suppress("DEPRECATION") overridePendingTransition(0, anim)
+    }
+
+    private fun degrees(): Int = when (runCatching { display?.rotation }.getOrNull()) {
+        android.view.Surface.ROTATION_90 -> 90
+        android.view.Surface.ROTATION_180 -> 180
+        android.view.Surface.ROTATION_270 -> 270
+        else -> 0
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        rotation = degrees()
+    }
+
     private fun autoRotate() = runCatching { Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION) == 1 }.getOrDefault(false)
 
     private fun immersive(on: Boolean) {
@@ -365,8 +415,16 @@ class PlayerActivity : ComponentActivity() {
                 .putStringArrayListExtra("subtitles", ArrayList(subtitles))
                 .putExtra("start", start)
                 .putExtra("secure", secure)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), rise(context))
         }
+
+        /** Opens the player for what's already playing (from the mini player), rising out of it (beta21). */
+        fun expand(context: Context) {
+            context.startActivity(Intent(context, PlayerActivity::class.java), rise(context))
+        }
+
+        private fun rise(context: Context): Bundle? =
+            runCatching { android.app.ActivityOptions.makeCustomAnimation(context, R.anim.player_open, R.anim.player_stay).toBundle() }.getOrNull()
 
         /** True while the player shows a file from the Safe, so the Safe doesn't lock (and delete it) underneath. */
         @Volatile var secureShowing = false

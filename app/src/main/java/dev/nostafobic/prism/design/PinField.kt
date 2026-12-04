@@ -29,13 +29,13 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun PinField(pin: String, onPin: (String) -> Unit, modifier: Modifier = Modifier, length: Int = 6, shake: Int = 0,
-    onDone: (String) -> Unit = {}, corner: (@Composable () -> Unit)? = null) {
+    onDone: (String) -> Unit = {}, corner: (@Composable () -> Unit)? = null, keySize: androidx.compose.ui.unit.Dp = PAD_KEY) {
     val wobble = remember { Animatable(0f) }
     LaunchedEffect(shake) {
         if (shake == 0) return@LaunchedEffect
         for (x in listOf(14f, -12f, 9f, -6f, 3f, 0f)) wobble.animateTo(x, spring(dampingRatio = 0.4f, stiffness = 2400f))
     }
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PrismSpace.l)) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
         Row(
             Modifier.graphicsLayer { translationX = wobble.value * density }
                 .semantics { contentDescription = "PIN, ${pin.length} of $length digits entered" },
@@ -64,6 +64,7 @@ fun PinField(pin: String, onPin: (String) -> Unit, modifier: Modifier = Modifier
             },
             onDelete = { if (pin.isNotEmpty()) onPin(pin.dropLast(1)) },
             corner = corner,
+            keySize = keySize,
         )
     }
 }

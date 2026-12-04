@@ -73,19 +73,29 @@ internal object SafeLock {
     }
 
     /**
-     * "Is it you?" with the fingerprint, face or the phone's screen lock (N-40), for a Safe whose key this phone
-     * remembers. A phone without a screen lock has nothing to ask, so it simply opens.
+     * "Is it you?" with the fingerprint, face or the phone's screen lock (N-40): the app lock, and deleting a Safe whose
+     * code is lost. A phone without a screen lock has nothing to ask, so it simply opens.
+     *
+     * With [fingerprintOnly] (beta21, opening the Safe) only a strong fingerprint or face counts, never the screen
+     * lock: the Safe's own PIN or password is the other way in, and [other] names it on the prompt's button (which
+     * answers false with no message). Callers check [available] first.
      */
-    fun confirm(context: Context, title: String = "Open the Safe", done: (Boolean, String?) -> Unit) {
+    fun confirm(context: Context, title: String = "Open the Safe", fingerprintOnly: Boolean = false, other: String = "Cancel",
+        done: (Boolean, String?) -> Unit) {
         val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
-        if (keyguard?.isDeviceSecure != true) { done(true, null); return }
+        if (!fingerprintOnly && keyguard?.isDeviceSecure != true) { done(true, null); return }
         val executor = context.mainExecutor
         try {
             BiometricPrompt.Builder(context)
                 .setTitle(title)
-                .setSubtitle("Confirm it's you")
-                .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
-                    android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                .setSubtitle(if (fingerprintOnly) "Use your fingerprint" else "Confirm it's you")
+                .apply {
+                    if (fingerprintOnly) {
+                        setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                        setNegativeButton(other, executor) { _, _ -> done(false, null) }
+                        setConfirmationRequired(false)
+                    } else setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.DEVICE_CREDENTIAL)
+                }
                 .build()
                 .authenticate(CancellationSignal(), executor, object : BiometricPrompt.AuthenticationCallback() {
                     override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) = done(true, null)

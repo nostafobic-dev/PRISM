@@ -2,6 +2,57 @@
 
 Newest first.
 
+## 2.0.0-beta21 · 2026-12-04
+
+The owner's beta20 notes: the Safe's pages fit without scrolling, its settings moved into the Safe, the logo became the side switcher's motion, the app lock got a timer, sign-in got a country list, and the players got a mini player. Not checked on a phone yet.
+
+**Safe**
+- **No scrolling to reach the pad or keyboard** (N-57). The setup page's three explanations moved behind an **(i)** next to the title; the PIN pad's keys size themselves to the screen; Show/Hide sits inside the password box; the extra button under PRISM's keyboard is gone (its own key finishes). The locked page is one heading, the pad or keyboard, and two small buttons: **Recovery key** and **Forgot it?** (which explains, then offers Delete the Safe).
+- **Safe settings are behind a gear** in the open Safe, next to Add files and New folder. They're no longer in the Cloud side's Settings.
+- **"Safe" isn't written twice** any more: the "Safe" chip under the title is gone at the Safe's top (it still shows inside folders, as the way back).
+- **Fingerprint only** (N-58): the Safe opens with a fingerprint (or a strong face unlock) or its own PIN or password, never the phone's screen lock. The fingerprint button sits on the pad, left of 0, like a lock screen, and is asked for once when the page opens. Phones without a fingerprint ask for the PIN or password.
+- **Unlock with fingerprint is one switch** that matches what happens: on, the phone keeps the Safe's key and opens it with a fingerprint; off, the PIN or password every time. **Ask for both** stays.
+
+**Sides and the logo** (N-59)
+- **The logo's four pieces are the four sides**: Media (top), Hub (right), Cloud (bottom), Files (left). The side you're on is the lit piece. Tapping the logo sends the light round to the next piece, clockwise, while the pieces burst out a little and settle back with a twist.
+- **Holding the logo zooms it** out of the top bar into the middle of the screen; its pieces part, each named with its icon. Tap a piece (or its name): the light travels to it, then the logo zooms back into the top bar as the pages turn. Tap outside to close.
+- **Pull to refresh**: while it refreshes, the mark turns once per beat, its pieces flying apart as it speeds up and gathering as it slows upright again, one shortly after another. It finishes the beat before stopping.
+- **Top bar names no longer overlap** when a page stops half scrolled: the page's name takes over only once its title has scrolled well away, and gives back only once it's well in view, with a short fade between (less sensitive than before). The top bar's background is solid behind the logo, so the page never shows through it.
+
+**App lock**
+- **Lock after**: when you leave PRISM, or after 1, 2, 5 or 10 minutes away (You → App lock). Starting PRISM afresh always asks.
+- **The opening animation plays after you unlock**, instead of running unseen behind the lock.
+
+**Telegram sign-in**
+- **Country list with flags**: tap the flag and code next to the number to search every country by name or code. Your SIM's country is picked to start with. A full number pasted with its + code picks its country by itself; a leading 0 is dropped.
+- **"Send it another way"** is gone from the code step.
+
+**Players and Library** (N-60)
+- **Video plays in its own shape**: wide videos open sideways and full screen, upright ones fill the screen upright. Going full screen (or back), the picture turns and grows into its new place instead of jumping.
+- **The video's options moved into ⋮** (audio & subtitles, pop out, speed, sleep, order, Close player); nothing sits under the video any more.
+- **The song screen has no list below it.** Swipe the cover left for the next song, right for the previous one. Videos change the same way with a sideways swipe.
+- **Mini player**: swipe the player down (or press Back, or tap ⌄) and it shrinks into a mini player above the tab bar, still playing, with the video itself or the song's cover, play/pause and ✕ (stop). Tap it or swipe it up to open the player again; swipe it sideways for the next or previous item. Files from the Safe never go to the mini player: shrinking closes them.
+- Sideways in full screen, swiping up or down still sets brightness (left) and volume (right). Upright, swiping down shrinks the player instead.
+- **Library shows only videos and audio** (Videos | Audio). Other files are in the Files side.
+
+**Changed**
+- Privacy policy 2026-12-04.3: the sign-in screen reads your SIM's country to preselect it (it stays on the phone); the Safe opens with a fingerprint only; the app lock's delay. You're asked to agree once.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta21 (231)`; agree to the updated privacy policy.
+- [ ] Set up a Safe with a PIN and with a password: the pad or keyboard is fully visible without scrolling; **(i)** explains the Safe.
+- [ ] Locked Safe: your fingerprint is asked for straight away; the fingerprint key left of 0 asks again; the phone's screen lock is never offered. **Forgot it?** explains and offers Delete.
+- [ ] Open Safe: the gear next to New folder opens Safe settings; Cloud → Settings has no Safe section; "Safe" appears once at the top.
+- [ ] Tap the logo several times: the lit piece moves round with each side. Hold it: the logo zooms open; pick a side; it zooms back.
+- [ ] Pull to refresh on Cloud or Library: the pieces part and gather as the mark turns.
+- [ ] Scroll a page slowly and stop half way: the top bar shows one name, never both.
+- [ ] App lock → Lock after **1 min**: leave PRISM for 30 s and come back (no lock), then for over a minute (lock). Start PRISM afresh: it locks, and the opening plays after you unlock.
+- [ ] Telegram sign-in (sign out first, or on another phone): your country is preselected; the flag opens the list; search works; the code step has no "Send it another way".
+- [ ] Play a wide video: it opens sideways. Tap full screen off and on: the picture turns into place. An upright video fills the screen upright.
+- [ ] Swipe a video or a song down: the mini player appears above the tab bar and keeps playing; tap it to open the player; ✕ stops.
+- [ ] On the song screen, swipe the cover left and right for the next and previous song.
+- [ ] Library shows only Videos and Audio.
+
 ## 2.0.0-beta20 · 2026-12-04
 
 The Safe gets its own number pad and keyboard, so no keyboard app sees its PIN, password or recovery key. Not checked on a phone yet.

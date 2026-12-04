@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-04.2 · applies to PRISM 2.0.0-beta20 and later
+Version 2026-12-04.3 · applies to PRISM 2.0.0-beta21 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -44,18 +44,18 @@ Test builds of PRISM, like the ones shared for testing, keep a detailed log on t
 
 ## Cloud and the Safe
 
-- **Sign-in.** PRISM signs in to your Telegram account like any Telegram app. It appears in Telegram → Settings → Devices, and you can end it there or in PRISM at any time. Your phone number and sign-in codes go only to Telegram.
+- **Sign-in.** PRISM signs in to your Telegram account like any Telegram app. It appears in Telegram → Settings → Devices, and you can end it there or in PRISM at any time. Your phone number and sign-in codes go only to Telegram. To preselect your country on the sign-in screen, PRISM reads the country of your SIM card (or your network or language setting); that stays on the phone.
 - **What PRISM touches.** PRISM creates one private channel called "PRISM Cloud" in your account and reads and writes messages only there. To find that channel again on another phone, it looks through your chat list for a channel with that name and checks its description; it doesn't open messages in your other chats and doesn't read your contacts. It reads your name (to show who is signed in) and whether you have Telegram Premium (which allows bigger files).
 - **Encrypted folders and the Safe.** Files, file names and folder names are encrypted on your phone (AES-256-GCM, with keys made from your passphrase using Argon2id). Telegram, anyone who gets into your Telegram account, and the PRISM authors can't read them. Without your passphrase or recovery key, nobody can open them, including you; there is no reset. Telegram can still see how many files there are, their sizes and when they were uploaded, and anyone with access to your account can delete them.
 - **Unencrypted folders** (only if you choose this for a folder) are stored as they are, so Telegram and anyone with access to your account can see their contents. Folder names stay encrypted.
 - **Safe PIN or password.** You open the Safe with a 6-digit PIN or a password; either is turned into a key on the phone with Argon2id, like the passphrase. A PIN is quicker but much easier to guess than a password for someone who gets into your Telegram account, because the Safe's locked keys are stored there.
 - **PRISM's own keypad and keyboard.** The Safe's PIN, password and recovery key are typed on PRISM's own number pad and keyboard, so no keyboard app sees them. If you switch to your phone's keyboard, PRISM checks which keyboard app is in use, only to warn you when it's from another company; that check stays on the phone.
-- **Fingerprint unlock** for the Safe uses Android's biometric system (or your screen lock). PRISM never sees your fingerprint, face or screen-lock PIN; Android only tells PRISM that it matched.
+- **Fingerprint unlock** for the Safe uses Android's biometric system: only a strong fingerprint (or face) opens it, never the phone's screen lock; otherwise the Safe's own PIN or password. Deleting a Safe whose code is lost asks for your screen lock. PRISM never sees your fingerprint, face or screen-lock PIN; Android only tells PRISM that it matched.
 - **Telegram's own terms and privacy policy** apply to everything stored in your Telegram account. PRISM isn't made by or affiliated with Telegram.
 
 ## App lock
 
-Off unless you turn it on (You → App lock). PRISM then asks for your fingerprint, face or screen lock each time it opens, and shows only a cover until you unlock. The recent-apps view shows the cover instead of PRISM's screen. Android does the check; PRISM only learns that it matched.
+Off unless you turn it on (You → App lock). PRISM then asks for your fingerprint, face or screen lock each time it opens (or comes back after the time you choose: right away, or after 1, 2, 5 or 10 minutes away), and shows only a cover until you unlock. The recent-apps view shows the cover instead of PRISM's screen. Android does the check; PRISM only learns that it matched.
 
 ## Camera-roll backup
 
