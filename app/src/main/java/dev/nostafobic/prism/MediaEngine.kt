@@ -71,7 +71,7 @@ object MediaEngine {
      * The analysis JSON of the last few links (beta36), so a download right after Analyze starts from it
      * (`--load-info-json`) instead of reading the page again. Only a few are kept: each is a few hundred kB.
      */
-    private data class Info(val json: String, val at: Long)
+    private data class Info(val json: String, val at: Long, val ipVersion: Int = 0)
     private val infoJson = object : LinkedHashMap<String, Info>(4, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Info>?) = size > 3
     }
@@ -142,6 +142,22 @@ object MediaEngine {
     }
 
     private fun analyzeNow(context: Context, url: String, useCookies: Boolean, cacheKey: String): MediaDetails {
+        // beta37: YouTube videos are read in PRISM's own process first (FastYouTube); yt-dlp if that can't.
+        val target = normalizedLink(url) ?: url
+        if (FastYouTube.handles(target)) {
+            val started = System.currentTimeMillis()
+            try {
+                val fast = FastYouTube.analyze(target)
+                synchronized(infoJson) { infoJson[cacheKey] = Info(fast.infoJson, System.currentTimeMillis(), fast.ipVersion) }
+                val result = fast.media.copy(url = url)
+                infoCache[cacheKey] = Cached(result, System.currentTimeMillis())
+                PrismLog.i("analyze", "YouTube link read in-process in ${System.currentTimeMillis() - started} ms")
+                return result
+            } catch (e: Throwable) {
+                if (e is InterruptedException) throw e
+                PrismLog.w("analyze", "In-process YouTube reader couldn't (${e.javaClass.simpleName}: ${e.message?.take(160)}); using yt-dlp")
+            }
+        }
         init(context)
         val task = request(context, url, useCookies).apply {
             addOption("--dump-single-json")
@@ -243,8 +259,12 @@ object MediaEngine {
             var fromInfo = infoFile != null
             /** [thumbnail] false drops yt-dlp's cover steps, for a retry when they broke before the download began. */
             fun request(thumbnail: Boolean) = request(context, plan.url, plan.useCookies, info = if (fromInfo) infoFile else null).apply {
+                // beta37: links read in PRISM's own process are tied to an IPv4 or IPv6 address; download over the same kind.
+                if (fromInfo) when (analysis?.ipVersion) { 4 -> addOption("--force-ipv4"); 6 -> addOption("--force-ipv6") }
                 addOption("--newline")
                 addOption("--no-simulate")
+                // beta37: sites that send videos as many small pieces (HLS/DASH) download four pieces at a time.
+                addOption("--concurrent-fragments", 4)
                 addOption("--windows-filenames")
                 addOption("--output", File(work, "media.%(ext)s").absolutePath)
                 addOption("--embed-metadata")

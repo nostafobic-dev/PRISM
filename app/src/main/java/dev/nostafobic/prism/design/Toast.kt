@@ -1,8 +1,6 @@
 package dev.nostafobic.prism.design
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
@@ -58,12 +56,14 @@ fun GlassToastHost(state: ToastState, modifier: Modifier = Modifier) {
     LaunchedEffect(message?.id) {
         if (message != null) { delay(if (message.action != null) 6_000 else 3_500); if (state.current?.id == message.id) state.dismiss() }
     }
-    AnimatedVisibility(message != null, modifier, enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
+    // beta37: faded per drawing (shadowSafeFade), so the shadow isn't squared off while it comes and goes.
+    AnimatedVisibility(message != null, modifier, enter = slideInVertically { it / 2 }, exit = slideOutVertically { it / 2 }) {
         val shown = message ?: return@AnimatedVisibility
         val shape = RoundedCornerShape(50)
         val p = Prism.palette
         Row(
             Modifier.widthIn(max = 520.dp).heightIn(min = 52.dp)
+                .shadowSafeFade(this)
                 .shadow(16.dp, shape, clip = false)
                 .background(p.hero, shape)
                 .semantics { liveRegion = LiveRegionMode.Polite }

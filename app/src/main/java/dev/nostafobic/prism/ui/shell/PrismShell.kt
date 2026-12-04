@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.prism.design.BackdropHost
+import dev.nostafobic.prism.design.shadowSafeFade
 import dev.nostafobic.prism.design.GlassTab
 import dev.nostafobic.prism.design.GlassTabBar
 import dev.nostafobic.prism.design.GlassToastHost
@@ -200,14 +201,15 @@ private fun BoxScope.Chrome(
         targetState = bars.top,
         modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = PrismSpace.l, vertical = PrismSpace.s)
             .widthIn(max = 640.dp).fillMaxWidth().height(TopBarHeight),
+        // beta37: no clipping and a per-drawing fade (shadowSafeFade), so shadows stay whole while bars swap.
         transitionSpec = {
-            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) + androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.8f, stiffness = 500f)) { -it / 2 }) togetherWith
-                (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) + androidx.compose.animation.slideOutVertically { -it / 3 })
+            androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.8f, stiffness = 500f)) { -it / 2 } togetherWith
+                androidx.compose.animation.slideOutVertically { -it / 3 } using androidx.compose.animation.SizeTransform(clip = false)
         },
         label = "Top bar",
     ) { custom ->
-        if (custom != null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) { custom() }
-        else Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(PrismSpace.s + 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (custom != null) Box(Modifier.fillMaxSize().shadowSafeFade(this), contentAlignment = Alignment.CenterStart) { custom() }
+        else Row(Modifier.fillMaxSize().shadowSafeFade(this), horizontalArrangement = Arrangement.spacedBy(PrismSpace.s + 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { topStart() }
             topEnd()
         }
@@ -232,11 +234,13 @@ private fun BoxScope.Chrome(
         modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
             .padding(horizontal = PrismSpace.l, vertical = PrismSpace.m).widthIn(max = 560.dp).fillMaxWidth(),
         transitionSpec = {
-            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)) + androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.74f, stiffness = 420f)) { it }) togetherWith
-                (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) + androidx.compose.animation.slideOutVertically { it })
+            androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.74f, stiffness = 420f)) { it } togetherWith
+                androidx.compose.animation.slideOutVertically { it } using androidx.compose.animation.SizeTransform(clip = false)
         },
         label = "Bottom bar",
     ) { custom ->
-        if (custom != null) custom() else GlassTabBar(tabs = tabs, selected = selected, onSelect = onSelect, modifier = Modifier.fillMaxWidth())
+        Box(Modifier.shadowSafeFade(this)) {
+            if (custom != null) custom() else GlassTabBar(tabs = tabs, selected = selected, onSelect = onSelect, modifier = Modifier.fillMaxWidth())
+        }
     }
 }

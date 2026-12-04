@@ -17,10 +17,14 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // Only TDLib comes from JitPack; nothing else may resolve there.
+        // Only TDLib and NewPipe Extractor (with its JSON parser) come from JitPack; nothing else may resolve there.
         exclusiveContent {
             forRepository { maven("https://jitpack.io") { name = "JitPack" } }
-            filter { includeModule("com.github.tdlibx", "td") }
+            filter {
+                includeModule("com.github.tdlibx", "td")
+                includeModule("com.github.TeamNewPipe", "NewPipeExtractor")
+                includeModule("com.github.TeamNewPipe", "nanojson")
+            }
         }
     }
 }

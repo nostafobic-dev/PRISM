@@ -420,6 +420,8 @@ private fun SwipeArt(view: PlayerView, actions: PlayerActions, content: @Composa
         val t = (kotlin.math.abs(shift.value) / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
         rotationZ = shift.value / size.width.coerceAtLeast(1f) * 8f
         alpha = 1f - 0.5f * t
+        // beta37: fade each drawing instead of an offscreen layer cut to the card, which squared off its shadow.
+        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
     }) { content() }
 }
 

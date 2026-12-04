@@ -6,6 +6,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -157,4 +158,14 @@ private fun DrawScope.effect(fx: PrismFx, p: PrismPalette, blend: BlendMode, spe
                 )
             }
         }
+}
+
+/**
+ * A fade for AnimatedVisibility / AnimatedContent content that keeps shadows whole (beta37). Their own fadeIn and
+ * fadeOut draw into an offscreen layer cut to the content's bounds, which squares off a shadow that reaches outside
+ * it (dialogs, the toast, the tab bar). This applies the alpha to each drawing instead.
+ */
+fun Modifier.shadowSafeFade(scope: androidx.compose.animation.AnimatedVisibilityScope): Modifier = composed {
+    val shown by scope.transition.animateFloat(label = "Fade") { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
+    graphicsLayer { alpha = shown; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }
 }

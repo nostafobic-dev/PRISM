@@ -148,7 +148,12 @@ class PlayerActivity : ComponentActivity() {
                 QueueEntry(Uri.parse(item.mediaId), item.mediaMetadata.title?.toString().orEmpty())
             } else view.queue
         val size = p.videoSize
-        val video = size.width > 0 || p.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+        // beta37: until the player has read the file, its name says whether it's a video, so a video opens on the
+        // video screen instead of showing the music screen first (most noticeable for cloud videos).
+        val named = p.currentMediaItem?.let { item -> item.mediaMetadata.title?.toString()?.takeIf { '.' in it } ?: Uri.parse(item.mediaId).lastPathSegment }.orEmpty()
+        val looksLikeVideo = GrabFiles.mimeType(named).startsWith("video/")
+        val video = size.width > 0 || p.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected } ||
+            (looksLikeVideo && p.currentTracks.isEmpty)
         val aspect = if (size.width > 0 && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 16f / 9
         view = view.copy(
             title = p.mediaMetadata.title?.toString().orEmpty().substringBeforeLast('.'),

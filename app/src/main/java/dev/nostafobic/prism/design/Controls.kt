@@ -441,6 +441,7 @@ fun GlassSelect(
                             val t = appear.value
                             alpha = t.coerceIn(0f, 1f); scaleX = 0.9f + 0.1f * t; scaleY = 0.86f + 0.14f * t
                             transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
+                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha // beta37: keeps the shadow whole while it fades in
                         }
                         .shadow(12.dp, RoundedCornerShape(22.dp), clip = false)
                         .glass(RoundedCornerShape(22.dp), Prism.glass)
@@ -589,6 +590,7 @@ fun GlassDialog(
                     val t = appear.value
                     alpha = t.coerceIn(0f, 1f); val s = 0.92f + 0.08f * t; scaleX = s; scaleY = s
                     translationY = (1f - t) * 24.dp.toPx()
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha // beta37: keeps the shadow whole while it fades in
                 }
                 .shadow(24.dp, RoundedCornerShape(PrismRadius.sheet), clip = false)
                 .glass(RoundedCornerShape(PrismRadius.sheet), Prism.glass)
@@ -726,6 +728,7 @@ fun GlassMenu(items: List<MenuItem>, onDismiss: () -> Unit, alignment: Alignment
                     val t = appear.value
                     alpha = t.coerceIn(0f, 1f); val s = 0.7f + 0.3f * t; scaleX = s; scaleY = s
                     transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (alignment == Alignment.BottomStart) 0f else 1f, 1f)
+                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha // beta37: keeps the shadow whole while it fades in
                 }
                 .shadow(20.dp, shape, clip = false)
                 .glass(shape, Prism.glass)

@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-04.5 · applies to PRISM 2.0.0-beta28 and later
+Version 2026-12-05.1 · applies to PRISM 2.0.0-beta37 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -14,7 +14,7 @@ PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in
 
 ## What PRISM connects to, and when
 
-- **Download.** When you analyze or download a link, PRISM (through yt-dlp) contacts that website and the servers it uses for the video, audio, thumbnail and subtitles. Those sites see your IP address and the request, as they would in a browser. If you import cookies, they are kept only on your phone and sent only to the sites they belong to.
+- **Download.** When you analyze or download a link, PRISM contacts that website and the servers it uses for the video, audio, thumbnail and subtitles: through yt-dlp, or for YouTube videos through its built-in reader (NewPipe Extractor), which talks only to YouTube, without cookies or an account. Those sites see your IP address and the request, as they would in a browser. If you import cookies, they are kept only on your phone and sent only to the sites they belong to.
 - **Cloud (Telegram).** Only after you tap **Connect Telegram** and agree, PRISM signs in to your Telegram account with Telegram's official library (TDLib) and talks to Telegram's servers. Once connected, PRISM reconnects each time it opens, to check that the session is still there and show any problem on your account photo. See "Cloud and the Safe" below.
 - **Local hub.** The hub runs on your phone and is reached by devices on the same Wi-Fi or hotspot. It doesn't contact the internet.
 - **Sending to another phone.** PRISM connects only to the address you scan or type, and sends the files you pick. As when watching a broadcast, it accepts that phone's certificate only when its fingerprint matches the one in the QR code or the one you confirmed.

@@ -49,8 +49,8 @@ android {
         // Android 11 and newer; built and tuned for Android 16.
         minSdk = 30
         targetSdk = 36
-        versionCode = 246
-        versionName = "2.0.0-beta36"
+        versionCode = 247
+        versionName = "2.0.0-beta37"
         // PRISM Cloud (N-31): an optional Telegram app ID baked into the build, from local.properties
         // (prism.telegramApiId / prism.telegramApiHash) or the environment. Never committed. Without one, the app
         // asks the user for their own from my.telegram.org.
@@ -170,6 +170,9 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.androidx.jankstats)
     implementation(libs.youtubedl.library)
+    // beta37: NewPipe Extractor reads YouTube links in-process (no Python start); yt-dlp stays for everything else
+    // and as the fallback. GPL-3.0, like PRISM. Its JitPack jars' checksums are pinned below.
+    implementation(libs.newpipe.extractor)
     add(upstreamFfmpeg.name, "${libs.youtubedl.ffmpeg.get()}@aar")
     implementation(files(ffmpegArchive).builtBy(prepareFfmpeg))
     implementation(libs.nanohttpd)
@@ -201,3 +204,24 @@ val verifyTdlib = tasks.register("verifyTdlib") {
     }
 }
 tasks.named("preBuild") { dependsOn(verifyTdlib) }
+
+// beta37: NewPipe Extractor and its JSON parser are built by JitPack from source; pin their exact bytes the same way.
+val newpipeSha256 = mapOf(
+    "NewPipeExtractor-v0.27.1.jar" to "154fd5efc333d8fdc9cc60abac12d42cd6bf49c8df2f93c5a850fd60c8d7534a",
+    "nanojson-e9d656ddb49a412a5a0a5d5ef20ca7ef09549996.jar" to "d495881a322b3c72e5d43284afd7d7021520028ca8b7c6ba861e3fd8d90614d5",
+)
+val newpipeJars: Configuration by configurations.creating { isTransitive = true }
+dependencies { add(newpipeJars.name, libs.newpipe.extractor.get().toString()) }
+val verifyNewPipe = tasks.register("verifyNewPipe") {
+    val jars: FileCollection = newpipeJars.filter { it.name in newpipeSha256.keys }
+    inputs.files(jars)
+    doLast {
+        val found = jars.files.associateBy { it.name }
+        newpipeSha256.forEach { (name, expected) ->
+            val file = found[name] ?: throw GradleException("$name wasn't resolved")
+            val digest = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+            if (digest != expected) throw GradleException("$name checksum mismatch: $digest")
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(verifyNewPipe) }

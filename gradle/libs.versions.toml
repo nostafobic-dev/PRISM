@@ -14,6 +14,7 @@ documentFile = "1.1.0"
 coroutines = "1.10.2"
 coil = "2.7.0"
 youtubedl = "0.18.1"
+newpipe = "v0.27.1"
 nanohttpd = "2.3.1"
 bouncycastle = "1.83"
 zxing = "3.5.3"
@@ -40,6 +41,7 @@ androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", versi
 androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentFile" }
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
+newpipe-extractor = { module = "com.github.TeamNewPipe:NewPipeExtractor", version.ref = "newpipe" }
 youtubedl-library = { module = "io.github.junkfood02.youtubedl-android:library", version.ref = "youtubedl" }
 youtubedl-ffmpeg = { module = "io.github.junkfood02.youtubedl-android:ffmpeg", version.ref = "youtubedl" }
 nanohttpd = { module = "org.nanohttpd:nanohttpd", version.ref = "nanohttpd" }

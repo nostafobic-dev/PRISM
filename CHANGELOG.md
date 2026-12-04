@@ -2,6 +2,31 @@
 
 Newest first.
 
+## 2.0.0-beta37 · 2026-12-05
+
+The owner's report on beta36 (square shadow corners, the seek bar, a video opening the music screen first) and a faster YouTube reader (owner's call: the first two of three options; prefetching on paste was dropped for privacy).
+
+**Fixed**
+- **Square shadow corners** (N-85). The "square with sharp corners" was the edge of a shadow cut off by a fading layer: while something faded in or out (a song's cover being swiped, menus, dialogs, the toast, the pages and the tab bar switching), Android drew it into a rectangle the size of the card first, and the soft shadow around it was cut at that rectangle. These now fade each drawing on its own, so the shadow keeps its rounded shape the whole time. Every shadow in the app was checked; the ones not listed here never fade.
+- **The seek bar couldn't be dragged freely** (N-85). It had two touch handlers: the tap one ended the drag as soon as the finger moved, and a slightly slanted swipe went to the player's swipe-down instead. One handler now follows the finger from the moment it touches the bar, in any direction, and seeks when it's lifted. A tap still seeks.
+- **A video opened the music screen for a moment first** (N-85). The player showed its music layout until the video's tracks were known. Now a file named like a video gets the video layout from the start. (The fourth recording showed VLC playing the file, so PRISM's part was this flash.)
+
+**Changed**
+- **YouTube links are read inside PRISM** (N-86). YouTube videos, Shorts and youtu.be links are read by NewPipe Extractor (the reader of the NewPipe app) running in PRISM itself: about 1.5 s for the first link and under 1 s after, instead of starting Python and yt-dlp. The download then starts from what it found. If YouTube changes something NewPipe doesn't know yet, PRISM reads the link with yt-dlp as before, by itself. Other sites, playlists and channels use yt-dlp as before.
+- **Several pieces at once** (N-86). Sites that send a video as many small pieces (X, Instagram, Facebook, Vimeo and many others) now download four pieces at the same time instead of one after another. YouTube files come in 10 MB parts so YouTube doesn't slow them down.
+- **Privacy policy 2026-12-05.1**: the Download point names the YouTube reader. What PRISM contacts and when is unchanged: only the site you analyze, only when you ask, no cookies or account for this.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta37 (247)`; the privacy policy shows version 2026-12-05.1.
+- [ ] Analyze a YouTube video, then another: both should be quick (about 1–2 s), with qualities, audio languages and subtitles as before.
+- [ ] Download a YouTube video (one quality, one with subtitles, an audio-only one): each should finish and play. If one fails, send the beta log.
+- [ ] Download from X or Instagram: should be quicker than before on a good connection.
+- [ ] Analyze a YouTube playlist and another site: they still work (through yt-dlp).
+- [ ] Swipe a song's cover left and right, open menus and dialogs, switch tabs and pages: no square corners around the shadows.
+- [ ] In the music player, drag the seek bar slowly, fast and slanted: the dot follows your finger and the song jumps there when you let go. A tap on the bar jumps too.
+- [ ] Tap a video in Files or the Library: it opens straight in the video layout, without the music screen showing first.
+- [ ] Everything in beta36's and earlier **Test this** below.
+
 ## 2.0.0-beta36 · 2026-12-04
 
 Analyze and download start sooner (owner's request). Everything in beta35 and earlier is still to be tested.

@@ -2,6 +2,16 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta37: the owner's beta36 report and a faster YouTube reader
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Shadow-safe fades (`ModulateAlpha`, `Modifier.shadowSafeFade`, `SizeTransform(clip = false)`) for the swiped cover, menus, dialogs, toast and shell bars | ✅ code · *Test this* on a phone (Robolectric draws no shadows) (N-85) |
+| 2 | Seek bar: one touch handler that follows the finger in any direction and seeks on release | ✅ code + test (`Beta37Test`, fails on the old version) (N-85) |
+| 3 | Video layout from the start for files named like videos | ✅ code · *Test this* on a phone (N-85) |
+| 4 | YouTube read in-process by NewPipe Extractor v0.27.1 (checksum-pinned), yt-dlp downloads from its info JSON, falls back to yt-dlp | ✅ code + tests (`FastYouTubeTest`; live check gated by `PRISM_LIVE_YOUTUBE`) · *Test this* on a phone (N-86) |
+| 5 | `--concurrent-fragments 4`; IPv4/IPv6 matched to YouTube's links | ✅ code · *Test this* on a phone (N-86) |
+
 ## 2.0.0-beta36: faster Analyze and download (owner's request)
 
 | # | Item | Status |

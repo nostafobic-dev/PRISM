@@ -14,8 +14,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,6 +43,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -101,25 +102,29 @@ fun GlassSeekBar(
                     setProgress { onSeek((it.coerceIn(0f, 1f) * d).toLong()); true }
                 }
             }
+            // beta37: one handler from press to release. There used to be a tap handler and a drag handler; once the
+            // finger moved, the drag took over, the tap gave up and ended the scrub, and the drag then ignored every
+            // move, so the thumb stopped following the finger. Every change is consumed, so the swipe-down that
+            // shrinks the player (or a sideways swipe) can't take the gesture over either.
             .pointerInput(Unit) {
-                detectTapGestures(onPress = {
-                    if (duration() <= 0) return@detectTapGestures
-                    scrub = (it.x / size.width).coerceIn(0f, 1f); onScrubbing(true)
-                    tryAwaitRelease()
-                    finish()
-                })
-            }
-            .pointerInput(Unit) {
-                var last = -1f
-                detectHorizontalDragGestures(
-                    onDragStart = { if (duration() > 0) { scrub = (it.x / size.width).coerceIn(0f, 1f); onScrubbing(true) } },
-                    onDragEnd = { finish() },
-                    onDragCancel = { finish() },
-                ) { change, _ ->
-                    if (scrub == null) return@detectHorizontalDragGestures
-                    val v = (change.position.x / size.width).coerceIn(0f, 1f)
-                    if ((v == 0f || v == 1f) && v != last) PrismHaptics.tick(view)
-                    last = v; scrub = v
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (duration() <= 0) return@awaitEachGesture
+                    down.consume()
+                    scrub = (down.position.x / size.width).coerceIn(0f, 1f); onScrubbing(true)
+                    var last = -1f
+                    try {
+                        while (true) {
+                            val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) { change.consume(); break }
+                            if (change.positionChanged()) {
+                                change.consume()
+                                val v = (change.position.x / size.width).coerceIn(0f, 1f)
+                                if ((v == 0f || v == 1f) && v != last) PrismHaptics.tick(view)
+                                last = v; scrub = v
+                            }
+                        }
+                    } finally { finish() }
                 }
             },
         contentAlignment = Alignment.CenterStart,
