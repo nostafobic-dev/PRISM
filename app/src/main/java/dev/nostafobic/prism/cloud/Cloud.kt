@@ -12,6 +12,7 @@ import android.util.LruCache
 import android.util.Size
 import dev.nostafobic.prism.BuildConfig
 import dev.nostafobic.prism.CrashLog
+import dev.nostafobic.prism.PrismLog
 import kotlinx.coroutines.CancellationException
 import dev.nostafobic.prism.GrabFiles
 import kotlinx.coroutines.CoroutineScope
@@ -129,6 +130,35 @@ class Cloud private constructor(private val context: Context) {
     private val safeThumbs = LruCache<String, Bitmap>(6 * 1024 * 1024)
     private val safeState = MutableStateFlow<SafePhase>(SafePhase.Checking)
     val safe: StateFlow<SafePhase> = safeState.asStateFlow()
+
+    init {
+        // The beta log follows the screens: their names, progress and errors only. Never the recovery key, the phone
+        // number or the QR sign-in link that some screens carry.
+        scope.launch {
+            phaseState.collect { p ->
+                val detail = when (p) {
+                    is CloudPhase.Preparing -> p.step
+                    is CloudPhase.Failed -> p.message
+                    is CloudPhase.AppId -> p.error
+                    is CloudPhase.Phone -> p.error
+                    is CloudPhase.Code -> p.error
+                    is CloudPhase.Password -> p.error
+                    is CloudPhase.Email -> p.error
+                    is CloudPhase.EmailCode -> p.error
+                    is CloudPhase.NewPassphrase -> p.error
+                    is CloudPhase.Unlock -> p.error
+                    else -> ""
+                }
+                PrismLog.i("cloud", "screen: ${p.javaClass.simpleName}" + if (detail.isNotEmpty()) " · $detail" else "")
+            }
+        }
+        scope.launch {
+            safeState.collect { p ->
+                val detail = when (p) { is SafePhase.Working -> p.step; is SafePhase.Failed -> p.message; is SafePhase.Locked -> p.error; else -> "" }
+                PrismLog.i("safe", "screen: ${p.javaClass.simpleName}" + if (detail.isNotEmpty()) " · $detail" else "")
+            }
+        }
+    }
     @Volatile var safeEngine: CloudEngine? = null
         private set
     private var safeKeychain: Keychain? = null
@@ -308,21 +338,39 @@ class Cloud private constructor(private val context: Context) {
         try {
             // The channel this phone used last time: the saved cloud key belongs to it.
             val previousChannel = secrets.plain(CHANNEL)?.toLongOrNull()
+            val stored = secrets.get(MASTER)
+            PrismLog.i("cloud", "Opening the cloud · channel known: ${previousChannel != null} · key saved: ${stored != null}")
+            // Root of "couldn't read your cloud's key" (beta15): right after it starts, Telegram's library is still
+            // connecting and, keeping no messages on the phone, knows nothing about the channel yet, so early answers
+            // are errors or empty. Wait until it's connected and caught up; offline, go on after 20 s.
+            phaseState.value = CloudPhase.Preparing("Connecting to Telegram")
+            val connected = kotlinx.coroutines.withTimeoutOrNull(20_000) { client.connection.first { it is TdApi.ConnectionStateReady } } != null
+            PrismLog.i("cloud", if (connected) "Telegram is connected" else "Telegram isn't connected after 20 s (${client.connection.value?.javaClass?.simpleName}); going on")
             phaseState.value = CloudPhase.Preparing("Finding your PRISM Cloud")
             val me = client.send(TdApi.GetMe())
             account = listOf(me.firstName, me.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "your account" }
             loadProfile(client, me)
             var createdNow = false
-            val chat = findChannel(client) ?: run {
-                phaseState.value = CloudPhase.Preparing("Creating your private PRISM Cloud channel")
-                createdNow = true
-                createChannel(client)
+            val search = findChannel(client, previousChannel, connected)
+            PrismLog.i("cloud", "Channel search: $search")
+            val chat = when (val choice = channelChoice(search, previousChannel, stored != null)) {
+                is ChannelChoice.Use -> choice.chat
+                ChannelChoice.CantReach -> {
+                    phaseState.value = CloudPhase.Failed("PRISM couldn't reach your PRISM Cloud channel just now. Your files are safe. Check your connection and tap Try again.")
+                    return
+                }
+                ChannelChoice.Create -> {
+                    phaseState.value = CloudPhase.Preparing("Creating your private PRISM Cloud channel")
+                    createdNow = true
+                    createChannel(client).also { PrismLog.i("cloud", "Created a new PRISM Cloud channel") }
+                }
             }
             secrets.putPlain(CHANNEL, chat.toString())
+            // Keep the channel open: in channels, Telegram sends updates (other phones' uploads) only for open chats.
+            runCatching { client.send(TdApi.OpenChat(chat)) }
             backend = TelegramCloud(client, chat, me.isPremium)
             var found: Keychain? = null
             var problem: Exception? = null
-            val stored = secrets.get(MASTER)
             // With this channel's key already on the phone, one short look is enough (offline, Telegram holds requests
             // until it's back); otherwise look a few times, as Telegram can answer slowly or partly right after it starts.
             val fallback = stored != null && previousChannel == chat
@@ -333,8 +381,14 @@ class Cloud private constructor(private val context: Context) {
                 if (found != null) break
             }
             keychain = found
-            val emptyChannel = createdNow || runCatching { client.send(TdApi.GetChat(chat)).lastMessage == null }.getOrDefault(false)
-            when (keyStep(found, seenKeychain(), stored != null, previousChannel == chat, emptyChannel)) {
+            PrismLog.i("cloud", if (found != null) "Key message read" else "Key message not read: ${problem?.let { it.javaClass.simpleName + " " + it.message } ?: "none in the channel"}")
+            // Empty only when just made, or when nothing about it is known here and Telegram, connected, confirms it has
+            // no messages. An unloaded chat's "last message" is empty too, which once offered a new passphrase.
+            val known = previousChannel == chat && (stored != null || secrets.text(KEYCHAIN_SEEN) != null || secrets.plain(KEYCHAIN_AT) != null)
+            val emptyChannel = createdNow || (found == null && !known && connected && channelIsEmpty(client, chat))
+            val step = keyStep(found, seenKeychain(), stored != null, previousChannel == chat, emptyChannel)
+            PrismLog.i("cloud", "Decision: $step (empty: $emptyChannel, known: $known)")
+            when (step) {
                 KeyStep.Open -> {
                     if (found == null) {
                         // Telegram didn't hand over the key message, but this phone already holds this cloud's key (beta13).
@@ -356,8 +410,21 @@ class Cloud private constructor(private val context: Context) {
                 }
             }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            PrismLog.e("cloud", "Opening the cloud failed", e)
             phaseState.value = CloudPhase.Failed("Couldn't open your PRISM Cloud: ${authError(e)}")
         }
+    }
+
+    /** Whether the channel has no messages at all, asked a few times (TDLib may answer before it has loaded any). */
+    private suspend fun channelIsEmpty(client: Telegram, chat: Long): Boolean {
+        repeat(3) { attempt ->
+            val count = runCatching { kotlinx.coroutines.withTimeoutOrNull(10_000) { client.send(TdApi.GetChatHistory(chat, 0, 0, 10, false)).totalCount } }.getOrNull()
+                ?: return false
+            if (count > 0) return false
+            delay(700L * (attempt + 1))
+        }
+        return runCatching { client.send(TdApi.GetChat(chat)).lastMessage == null }.getOrDefault(false)
     }
 
     /** The keychain this phone last unlocked; while it's unchanged, the saved key opens the cloud without asking. */
@@ -376,13 +443,16 @@ class Cloud private constructor(private val context: Context) {
 
     private suspend fun lookUpKeychain(backend: TelegramCloud): Keychain? {
         var failure: Exception? = null
-        suspend fun look(block: suspend () -> Pair<Long, String>?): Keychain? = try {
+        suspend fun look(way: String, block: suspend () -> Pair<Long, String>?): Keychain? = try {
             block()?.let { (id, text) -> CloudMessages.readKeychain(text)?.also { secrets.putPlain(KEYCHAIN_AT, "${backend.chatId}:$id") } }
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { failure = e; null }
+                .also { PrismLog.i("cloud", "Key by $way: ${if (it != null) "found" else "not there"}") }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            PrismLog.w("cloud", "Key by $way: ${e.javaClass.simpleName} ${e.message}"); failure = e; null
+        }
         val known = secrets.plain(KEYCHAIN_AT)?.split(':')?.takeIf { it.size == 2 && it[0] == backend.chatId.toString() }?.get(1)?.toLongOrNull()
-        if (known != null) look { backend.text(known) }?.let { return it }
-        look { backend.pinned() }?.let { return it }
-        look { backend.texts(0).lastOrNull { CloudMessages.readKeychain(it.second) != null } }?.let { return it }
+        if (known != null) look("its saved message id") { backend.text(known) }?.let { return it }
+        look("the pinned message") { backend.pinned() }?.let { return it }
+        look("reading the channel") { backend.texts(0).lastOrNull { CloudMessages.readKeychain(it.second) != null } }?.let { return it }
         failure?.let { throw it }
         return null
     }
@@ -398,35 +468,57 @@ class Cloud private constructor(private val context: Context) {
 
     /**
      * The channel PRISM made for this account, by the marker in its description. Quick paths first: the channel this
-     * phone used before, then chats titled "PRISM Cloud", then channels the user created (from the archive, where
-     * PRISM puts it, and the main list). Channels the user only follows are never looked into.
+     * phone used before (loaded from what TDLib keeps on the phone, so it's found before the chat list has loaded),
+     * then chats titled "PRISM Cloud", then channels the user created (from the archive, where PRISM puts it, and the
+     * main list). Channels the user only follows are never looked into.
      */
-    private suspend fun findChannel(client: Telegram): Long? {
+    private suspend fun findChannel(client: Telegram, saved: Long?, connected: Boolean): ChannelSearch {
         val checked = HashSet<Long>()
-        suspend fun check(id: Long): Boolean = checked.add(id) && isPrismChannel(client, id)
-        secrets.plain(CHANNEL)?.toLongOrNull()?.let { if (check(it)) return it }
+        var unsure = !connected
+        suspend fun look(id: Long): Boolean = when (kotlinx.coroutines.withTimeoutOrNull(15_000) { prismChannel(client, id) }) {
+            true -> true
+            false -> false
+            null -> { unsure = true; PrismLog.w("cloud", "Couldn't check channel $id"); false }
+        }
+        suspend fun check(id: Long): Boolean = checked.add(id) && look(id)
+        // The saved channel isn't marked as checked: if loading it from the phone wasn't enough, the searches below can
+        // still find it (with what Telegram needs to reach it), instead of skipping it and making a second channel.
+        if (saved != null) {
+            loadChannel(client, saved)
+            if (look(saved)) return ChannelSearch.Found(saved)
+        }
         val titled = LinkedHashSet<Long>()
         runCatching { titled += client.send(TdApi.SearchChats(CHANNEL_TITLE, 20)).chatIds.toList() }
-        runCatching { titled += client.send(TdApi.SearchChatsOnServer(CHANNEL_TITLE, 20)).chatIds.toList() }
-        titled.firstOrNull { check(it) }?.let { return it }
+        runCatching { titled += client.send(TdApi.SearchChatsOnServer(CHANNEL_TITLE, 20)).chatIds.toList() }.onFailure { unsure = true }
+        titled.firstOrNull { check(it) }?.let { return ChannelSearch.Found(it) }
         phaseState.value = CloudPhase.Preparing("Looking through your channels")
         for (list in listOf(TdApi.ChatListArchive(), TdApi.ChatListMain())) {
             runCatching { client.send(TdApi.LoadChats(list, 100)) }
-            val ids = runCatching { client.send(TdApi.GetChats(list, 300)).chatIds.toList() }.getOrDefault(emptyList())
+            val ids = runCatching { client.send(TdApi.GetChats(list, 300)).chatIds.toList() }.getOrElse { unsure = true; emptyList() }
             val own = ids.filter { id ->
                 val type = runCatching { client.send(TdApi.GetChat(id)) }.getOrNull()?.type as? TdApi.ChatTypeSupergroup ?: return@filter false
                 type.isChannel && runCatching { client.send(TdApi.GetSupergroup(type.supergroupId)).status is TdApi.ChatMemberStatusCreator }.getOrDefault(false)
             }
-            own.firstOrNull { check(it) }?.let { return it }
+            own.firstOrNull { check(it) }?.let { return ChannelSearch.Found(it) }
         }
-        return null
+        return if (unsure) ChannelSearch.Unsure else ChannelSearch.None
     }
 
-    private suspend fun isPrismChannel(client: Telegram, id: Long): Boolean {
-        val chat = runCatching { client.send(TdApi.GetChat(id)) }.getOrNull() ?: return false
+    /** Makes TDLib know the channel [chat] from the supergroup it keeps on the phone, before its chat list has loaded. */
+    private suspend fun loadChannel(client: Telegram, chat: Long) {
+        val supergroup = -1_000_000_000_000L - chat
+        if (supergroup <= 0) return
+        if (runCatching { client.send(TdApi.CreateSupergroupChat(supergroup, false)) }.isSuccess) return
+        runCatching { client.send(TdApi.CreateSupergroupChat(supergroup, true)) }
+    }
+
+    /** True when [id] is a PRISM Cloud channel, false when it certainly isn't (or is gone), null when Telegram didn't say. */
+    private suspend fun prismChannel(client: Telegram, id: Long): Boolean? {
+        val chat = try { client.send(TdApi.GetChat(id)) } catch (e: TelegramException) { return if (e.code == 400) false else null }
         val type = chat.type as? TdApi.ChatTypeSupergroup ?: return false
         if (!type.isChannel) return false
-        val info = runCatching { client.send(TdApi.GetSupergroupFullInfo(type.supergroupId)) }.getOrNull() ?: return false
+        val info = try { client.send(TdApi.GetSupergroupFullInfo(type.supergroupId)) }
+            catch (e: TelegramException) { return if (e.code == 400 && e.retryAfter == null) false else null }
         return MARKER in info.description.orEmpty()
     }
 
@@ -830,7 +922,10 @@ class Cloud private constructor(private val context: Context) {
                         set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }
                         changed(space)
                         if (removeOriginals && !removeOriginal(uri)) kept++
-                    }.onFailure { e -> set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(e)) } }
+                    }.onFailure { e ->
+                        PrismLog.w("cloud", "Upload failed (${transfer.total} bytes): ${authError(e)}", e)
+                        set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(e)) }
+                    }
                 }
             }
             sendPreviews()
@@ -860,7 +955,10 @@ class Cloud private constructor(private val context: Context) {
                 set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
                 val result = runCatching { engine.upload(fileSource(file), parent) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } } }
                 if (result.isSuccess) { set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed(space) }
-                else set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(result.exceptionOrNull()!!)) }
+                else {
+                    PrismLog.w("cloud", "Upload failed (${transfer.total} bytes): ${authError(result.exceptionOrNull()!!)}", result.exceptionOrNull())
+                    set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(result.exceptionOrNull()!!)) }
+                }
                 after(file, result.isSuccess)
             }
             sendPreviews()
@@ -914,7 +1012,10 @@ class Cloud private constructor(private val context: Context) {
                 set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
                 val result = runCatching { engine.upload(source, parent) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } } }
                 if (result.isSuccess) { ok++; set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed() }
-                else set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(result.exceptionOrNull()!!)) }
+                else {
+                    PrismLog.w("cloud", "Backup upload failed (${transfer.total} bytes): ${authError(result.exceptionOrNull()!!)}", result.exceptionOrNull())
+                    set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(result.exceptionOrNull()!!)) }
+                }
                 onEach(source, result.isSuccess)
             }
         }
@@ -937,7 +1038,9 @@ class Cloud private constructor(private val context: Context) {
         for ((space, engine) in listOf(CloudSpace.Cloud to engine, CloudSpace.Safe to safeEngine)) {
             val e = engine ?: continue
             if (!e.previewsWaiting()) continue
-            if (runCatching { e.flushPreviews() }.isSuccess) changed(space)
+            val sent = runCatching { e.flushPreviews() }
+            sent.exceptionOrNull()?.let { PrismLog.w("cloud", "A preview pack couldn't be sent; it waits for the next try", it) }
+            if (sent.isSuccess) { PrismLog.i("cloud", "Preview pack sent (${space.name})"); changed(space) }
         }
     }
 
@@ -1114,4 +1217,30 @@ internal fun keyStep(found: Keychain?, seen: Keychain?, hasStoredKey: Boolean, s
     found == null -> KeyStep.CantRead
     hasStoredKey && seen == found -> KeyStep.Open
     else -> KeyStep.Unlock
+}
+
+/** Where the search for the PRISM Cloud channel ended (beta15). */
+internal sealed interface ChannelSearch {
+    data class Found(val chat: Long) : ChannelSearch
+    /** Certainly none: Telegram answered every check. Only then may PRISM make a new channel. */
+    data object None : ChannelSearch
+    /** Some check got no answer (offline, slow, limited): a new channel would be a guess. */
+    data object Unsure : ChannelSearch
+}
+
+internal sealed interface ChannelChoice {
+    data class Use(val chat: Long) : ChannelChoice
+    data object Create : ChannelChoice
+    data object CantReach : ChannelChoice
+}
+
+/**
+ * Which channel to open. A found channel is used; when Telegram couldn't be asked, the channel this phone used
+ * before, if it holds that channel's key; a new channel is made only when there certainly is none. Never a second
+ * channel because the first was out of reach: that would hide every file.
+ */
+internal fun channelChoice(search: ChannelSearch, previous: Long?, hasKey: Boolean): ChannelChoice = when (search) {
+    is ChannelSearch.Found -> ChannelChoice.Use(search.chat)
+    ChannelSearch.Unsure -> if (previous != null && hasKey) ChannelChoice.Use(previous) else ChannelChoice.CantReach
+    ChannelSearch.None -> ChannelChoice.Create
 }

@@ -86,6 +86,8 @@ object CameraBackup {
     }
 
     private fun report(context: Context, status: Status) {
+        if (status.message != statusState.value.message || !status.running)
+            dev.nostafobic.prism.PrismLog.i("backup", "${status.message} · uploaded ${status.uploaded} · waiting ${status.waiting}")
         statusState.value = status
         if (!status.running) prefs(context).edit().putLong("lastRun", status.lastRun).putInt("uploaded", status.uploaded)
             .putInt("waiting", status.waiting).putString("message", status.message).apply()

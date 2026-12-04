@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-03.5 · applies to PRISM 2.0.0-beta12 and later
+Version 2026-12-04.1 · applies to PRISM 2.0.0-beta15 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -33,6 +33,14 @@ PRISM sends nothing anywhere else.
 - **Your Telegram name, @username and profile photo**, to show on the profile button. Kept in PRISM's private storage (name and username encrypted) and removed when you sign out.
 - **Last error report.** If PRISM closes unexpectedly, or a background job fails in a way it shouldn't, PRISM saves that error's technical details (which can include a file name), the PRISM and Android versions and the phone model in its private storage, so you can copy them into a bug report from You → Last error report. It's never sent anywhere; Clear removes it.
 - Android app backups are turned off for PRISM, so none of this goes into a phone or Google backup.
+
+## Beta log (test builds only)
+
+Test builds of PRISM, like the ones shared for testing, keep a detailed log on the phone so problems can be found. It's on by default; You → Beta log turns it off, clears it or shares it. Store releases don't have it.
+
+- **What it holds:** which screens and steps PRISM goes through, Telegram's connection state, transfers with their sizes and counts, the names of Telegram requests that failed with Telegram's answer, and every error with its technical details. It also keeps warnings from Telegram's library.
+- **What it never holds:** codes, passwords, passphrases, PINs, keys, cookies, phone numbers or message text. PRISM's own lines don't name files or folders; a warning from Telegram's library or a download error can include a file name or a web address.
+- **Where it stays:** in PRISM's private storage (a few megabytes at most, older lines dropped). It never leaves the phone unless you tap **Share log**. The shared file also includes Android's log of PRISM itself.
 
 ## Cloud and the Safe
 

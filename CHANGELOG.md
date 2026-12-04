@@ -2,6 +2,28 @@
 
 Newest first.
 
+## 2.0.0-beta15 · 2026-12-04
+
+Fixes "couldn't read your cloud's key" at its root, and adds a beta log for troubleshooting. Not checked on a phone yet.
+
+**Added**
+- **Beta log** (You → Beta log, test builds only). PRISM keeps a detailed log on the phone: which steps it goes through, Telegram's connection, transfers, every failed Telegram request with Telegram's answer, and every error. **Share log** sends it as one file, together with Android's log of PRISM and Telegram's library warnings; **Copy** copies its newest part; **Clear** deletes it; the switch turns it off. It never holds codes, passwords, passphrases, PINs, keys, phone numbers or message text (N-51).
+
+**Fixed**
+- **"Couldn't read your cloud's key"** at start, which "Try again" then fixed. Right after it starts, Telegram's library is still connecting and, keeping no messages on the phone, knows nothing about your channel yet, so PRISM's first questions got errors or empty answers. Now PRISM (N-50):
+  - waits until Telegram is connected and caught up ("Connecting to Telegram", up to 20 s; offline it goes on and opens with the key it saved);
+  - loads your channel from what Telegram keeps on the phone, so it's found before the chat list has loaded;
+  - keeps the channel open, so Telegram keeps it current (this is also what brings uploads from your other phones in live);
+  - no longer decides a channel is empty because its messages haven't loaded yet (that could offer "set up a passphrase" for an existing cloud);
+  - never creates a second PRISM Cloud channel because the first couldn't be reached; it says so and offers Try again.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta15 (225)`; you're asked to agree to the updated privacy policy (it describes the beta log).
+- [ ] Close PRISM from recent apps and open it 10 times, sometimes right after turning Wi-Fi on: Cloud opens every time (a few seconds of "Connecting to Telegram" is fine).
+- [ ] Upload a file on another phone: it appears on this one within a few seconds, without pulling to refresh.
+- [ ] **You → Beta log**: the size grows as you use PRISM; **Share log** opens the share sheet with one text file; **Clear** empties it.
+- [ ] If anything goes wrong: **You → Beta log → Share log** and send me the file.
+
 ## 2.0.0-beta14 · 2026-12-04
 
 Backups send about a third as many messages to Telegram, so they finish faster and hit Telegram's "wait" far less. Not checked on a phone yet.

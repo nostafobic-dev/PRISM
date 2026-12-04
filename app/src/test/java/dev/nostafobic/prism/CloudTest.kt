@@ -11,6 +11,9 @@ import dev.nostafobic.prism.cloud.CloudSource
 import dev.nostafobic.prism.cloud.CloudTransferException
 import dev.nostafobic.prism.cloud.Keychain
 import dev.nostafobic.prism.cloud.KeyStep
+import dev.nostafobic.prism.cloud.ChannelChoice
+import dev.nostafobic.prism.cloud.ChannelSearch
+import dev.nostafobic.prism.cloud.channelChoice
 import dev.nostafobic.prism.cloud.keyStep
 import dev.nostafobic.prism.cloud.RecoveryKey
 import dev.nostafobic.prism.cloud.TelegramLimits
@@ -442,5 +445,16 @@ class CloudTest {
             repeat(TelegramLimits.CALM_RUN * 30) { TelegramLimits.sent() }
             assertEquals("never below the start", 1_500L, TelegramLimits.gapMs)
         } finally { TelegramLimits.reset() }
+    }
+
+    /** Which channel opens at start (beta15): never a second channel because the first was out of reach. */
+    @Test fun aSecondChannelIsMadeOnlyWhenThereCertainlyIsNone() {
+        assertEquals(ChannelChoice.Use(-1001), channelChoice(ChannelSearch.Found(-1001), previous = -1002, hasKey = true))
+        // Telegram couldn't be asked (offline, still connecting): the channel this phone used, if it holds its key.
+        assertEquals(ChannelChoice.Use(-1002), channelChoice(ChannelSearch.Unsure, previous = -1002, hasKey = true))
+        assertEquals(ChannelChoice.CantReach, channelChoice(ChannelSearch.Unsure, previous = -1002, hasKey = false))
+        assertEquals(ChannelChoice.CantReach, channelChoice(ChannelSearch.Unsure, previous = null, hasKey = false))
+        // Only a certain "none" makes a new one.
+        assertEquals(ChannelChoice.Create, channelChoice(ChannelSearch.None, previous = null, hasKey = false))
     }
 }

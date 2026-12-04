@@ -10,6 +10,7 @@ import java.util.Date
 class PrismApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        PrismLog.init(this)
         CrashLog.install(this)
         AppLock.install(this)
     }
@@ -40,6 +41,8 @@ object CrashLog {
             append(error.stackTraceToString().take(16_000))
         }
         runCatching { File(context.applicationContext.filesDir, FILE).writeText(text) }
+        PrismLog.e("crash", if (fatal) "PRISM closed unexpectedly on thread $thread" else "Handled error on thread $thread", error)
+        if (fatal) PrismLog.flush()
     }
 
     fun read(context: Context): String? = File(context.filesDir, FILE).takeIf { it.isFile }?.readText()?.takeIf { it.isNotBlank() }

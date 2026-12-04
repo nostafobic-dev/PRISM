@@ -7,6 +7,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.longClick
 import dev.nostafobic.prism.design.PrismTheme
@@ -68,6 +70,25 @@ class SidesScreenshotTest {
         compose.onNodeWithText("Sign in").performClick()
         compose.mainClock.advanceTimeBy(800)
         capture("sides-you")
+    }
+
+    @Test fun betaLogInTheProfileSheet() {
+        app(Destination.Cloud)
+        compose.onNodeWithText("Sign in").performClick()
+        compose.mainClock.advanceTimeBy(800)
+        compose.onNodeWithText("Keep a detailed log").performScrollTo()
+        compose.mainClock.advanceTimeBy(400)
+        capture("sides-you-beta-log")
+    }
+
+    @Test fun betaLogPanel() {
+        compose.setContent {
+            PrismTheme(dark = false) {
+                androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.padding(dev.nostafobic.prism.design.PrismSpace.l)) { BetaLogPanel() }
+            }
+        }
+        compose.mainClock.advanceTimeBy(600)
+        capture("beta-log-panel")
     }
 
     @Test fun pullAtTheTop() {

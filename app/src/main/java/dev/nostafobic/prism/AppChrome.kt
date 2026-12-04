@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -410,9 +411,55 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
                 GlassButton("Clear", { CrashLog.clear(context); report = null }, kind = ButtonKind.Quiet)
             }
         }
+        if (PrismLog.available) BetaLogPanel()
     }
     if (privacy) PrivacyDialog { privacy = false }
     if (smoothness) GlassDialog({ smoothness = false }, "Smoothness", actions = { GlassButton("Done", { smoothness = false }, kind = ButtonKind.Primary) }) {
         SmoothnessPanel()
+    }
+}
+
+/**
+ * The beta log's controls (beta15, test builds only): keep it on or off, share it as one file (with Android's log of
+ * PRISM and Telegram's library warnings), copy its newest part, or clear it.
+ */
+@Composable
+internal fun BetaLogPanel() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val toast = dev.nostafobic.prism.design.LocalToast.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var on by remember { mutableStateOf(PrismLog.enabled) }
+    var size by remember { mutableStateOf(PrismLog.size()) }
+    var busy by remember { mutableStateOf(false) }
+    GlassDivider()
+    SectionTitle("Beta log", "Test builds only · ${android.text.format.Formatter.formatShortFileSize(context, size)} on this phone")
+    ToggleRow("Keep a detailed log", "What PRISM does and every error, to send with a bug report. Never codes, passwords, keys, phone numbers or file names.",
+        on, { value -> PrismLog.setEnabled(context, value); on = value })
+    Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+        GlassButton(if (busy) "Preparing…" else "Share log", {
+            busy = true
+            scope.launch {
+                val file = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { PrismLog.export(context) }.getOrNull() }
+                busy = false
+                size = PrismLog.size()
+                if (file == null) { toast.show("The log couldn't be prepared."); return@launch }
+                val uri = GrabFiles.uriFor(context, file)
+                val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"; putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    putExtra(android.content.Intent.EXTRA_SUBJECT, "PRISM beta log")
+                    clipData = android.content.ClipData.newRawUri("PRISM beta log", uri)
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                runCatching { context.startActivity(android.content.Intent.createChooser(send, "Share the beta log").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        }, icon = R.drawable.ic_share, enabled = !busy)
+        GlassButton("Copy", {
+            scope.launch {
+                val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PrismLog.tail(100_000) }
+                context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("PRISM beta log", text))
+                toast.show(if (text.isEmpty()) "The log is empty" else "Copied the newest part of the log")
+            }
+        }, kind = ButtonKind.Quiet)
+        GlassButton("Clear", { PrismLog.clear(); size = 0; toast.show("Log cleared") }, kind = ButtonKind.Quiet)
     }
 }

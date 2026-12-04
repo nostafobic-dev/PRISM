@@ -38,13 +38,18 @@ object TelegramLimits {
     private var calm = 0
 
     /** Telegram said "retry after N": send more slowly from now on. */
-    @Synchronized fun slowDown() { gapMs = minOf(MAX_GAP_MS, maxOf(SLOW_GAP_MS, gapMs * 2)); calm = 0 }
+    @Synchronized fun slowDown() {
+        gapMs = minOf(MAX_GAP_MS, maxOf(SLOW_GAP_MS, gapMs * 2)); calm = 0
+        dev.nostafobic.prism.PrismLog.w("limits", "Telegram asked PRISM to wait; gap between messages now ${gapMs} ms")
+    }
 
     /** A message went through: after a long calm run, speed up a little (never below the start). */
     @Synchronized fun sent() {
         if (++calm < CALM_RUN) return
         calm = 0
+        val before = gapMs
         gapMs = maxOf(START_GAP_MS, gapMs * 4 / 5)
+        if (gapMs != before) dev.nostafobic.prism.PrismLog.i("limits", "$CALM_RUN messages without a wait; gap now ${gapMs} ms")
     }
 
     /** Back to the start (tests). */
@@ -70,6 +75,9 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
     private val listeners = CopyOnWriteArrayList<(TdApi.Object) -> Unit>()
     private val authState = MutableStateFlow<TdApi.AuthorizationState?>(null)
     val auth: StateFlow<TdApi.AuthorizationState?> = authState.asStateFlow()
+    private val connectionState = MutableStateFlow<TdApi.ConnectionState?>(null)
+    /** Whether TDLib is connected and caught up (Ready), still connecting or updating, or waiting for a network. */
+    val connection: StateFlow<TdApi.ConnectionState?> = connectionState.asStateFlow()
     @Volatile var closed = false
         private set
 
@@ -78,8 +86,18 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
     private var parametersPending = false
 
     fun start() {
-        runCatching { Client.execute(TdApi.SetLogVerbosityLevel(0)) }
+        // TDLib's own log stays off, except its warnings (level 2: no message contents, codes or queries) into the
+        // beta log on test builds (beta15).
+        val betaLog = dev.nostafobic.prism.PrismLog.tdlibLog()
+        if (betaLog != null) runCatching {
+            Client.execute(TdApi.SetLogStream(TdApi.LogStreamFile(betaLog, 2L shl 20, false)))
+            Client.execute(TdApi.SetLogVerbosityLevel(2))
+        } else runCatching { Client.execute(TdApi.SetLogVerbosityLevel(0)) }
         val created = Client.create({ update ->
+            if (update is TdApi.UpdateConnectionState) {
+                connectionState.value = update.state
+                dev.nostafobic.prism.PrismLog.i("tdlib", "connection: ${update.state.javaClass.simpleName.removePrefix("ConnectionState")}")
+            }
             if (update is TdApi.UpdateAuthorizationState) {
                 val state = update.authorizationState
                 if (state is TdApi.AuthorizationStateWaitTdlibParameters) {
@@ -88,6 +106,7 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
                     ready?.send(parameters()) {}
                 }
                 if (state is TdApi.AuthorizationStateClosed) closed = true
+                dev.nostafobic.prism.PrismLog.i("tdlib", "auth: ${state.javaClass.simpleName.removePrefix("AuthorizationState")}")
                 authState.value = state
             }
             listeners.forEach { runCatching { it(update) } }
@@ -114,8 +133,11 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
         val client = ready.await()
         return suspendCancellableCoroutine { continuation ->
             client.send(function) { result ->
-                if (result is TdApi.Error) continuation.resumeWithException(TelegramException(result.code, result.message))
-                else continuation.resume(result as T)
+                if (result is TdApi.Error) {
+                    // The request's name and Telegram's answer only, never its parameters (codes, numbers, text).
+                    dev.nostafobic.prism.PrismLog.w("tdlib", "${function.javaClass.simpleName} failed: ${result.code} ${result.message}")
+                    continuation.resumeWithException(TelegramException(result.code, result.message))
+                } else continuation.resume(result as T)
             }
         }
     }
@@ -133,6 +155,7 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
                 TelegramLimits.slowDown()
                 if (waited + wait > patience) throw e
                 waited += wait
+                dev.nostafobic.prism.PrismLog.w("limits", "Waiting ${wait}s as Telegram asked (${waited}s of $patience waited so far)")
                 TelegramLimits.until.value = System.currentTimeMillis() + wait * 1000L
                 try { kotlinx.coroutines.delay(wait * 1000L + 500) } finally { TelegramLimits.until.value = 0 }
             }
@@ -189,6 +212,7 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
                 }
                 is TdApi.UpdateMessageSendFailed -> if (update.message.chatId == chatId) {
                     val error = TelegramException(update.error.code, update.error.message)
+                    dev.nostafobic.prism.PrismLog.w("tdlib", "Sending to the cloud channel failed: ${update.error.code} ${update.error.message}")
                     // Fire and forget: this runs on TDLib's own thread, which must never wait for an answer.
                     if (error.retryAfter != null) telegram.fire(TdApi.DeleteMessages(chatId, longArrayOf(update.message.id), true))
                     if (temp.get() == update.oldMessageId) done.completeExceptionally(error) else early[update.oldMessageId] = error

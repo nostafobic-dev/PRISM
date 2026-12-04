@@ -41,10 +41,11 @@ Read this first in a new session, then `docs/FUTURE.md` (the plan) and `CLAUDE.m
 | beta12 | The owner's first error report (You → Last error report) showed the Safe crash: `SecurityException` from `BiometricManager.canAuthenticate`, because `USE_BIOMETRIC` was never declared (Robolectric doesn't enforce permissions). Declared it, guarded every biometric call, added `ManifestPermissionsTest` |
 | beta13 | Owner: "Cloud is unavailable · couldn't read your cloud's key" on every other restart. TDLib runs without a message database, so the key message is fetched from Telegram at each start, and both lookups (pinned, then a history scan that could stop early) swallowed their errors. Now the saved key opens the cloud when it belongs to the same channel (`keyStep`), the key message id is remembered, short limits are waited out, failures are recorded |
 | beta14 | Owner asked about Telegram's waiting time, thought the sign-in method was the cause (it isn't), then sent Telefy Cloud's APK. Inspected with the SDK's `dexdump` (a downloaded decompiler was blocked): TDLib, unencrypted files one message each with Telegram previews, a channel per folder, flood waits handled quietly, an encrypted vault at 2 messages per file. Built N-49: entry in the file's caption, preview packs of ten, a self-adjusting gap; skipped Telegram previews and per-folder channels |
+| beta15 | Owner: "Try again works, but the error still shows; fix it from the root" and asked for a log for beta builds. Root: TDLib runs without a message database, so right after start it isn't connected and doesn't know the channel; PRISM asked too early. Now it waits for `ConnectionStateReady`, loads the saved channel with `CreateSupergroupChat`, `OpenChat`s it, never calls an unloaded channel empty and never creates a second channel when unsure (`channelChoice`). Beta log `PrismLog` (N-51) |
 
 ## 4. Current state (end of session)
 
-- **Version:** `2.0.0-beta14`, versionCode 224 (state below was written at beta04; see CHANGELOG for beta05–08), package `dev.nostafobic.prism` (debug: `.debug`), minSdk 30, targetSdk 36.
+- **Version:** `2.0.0-beta15`, versionCode 225 (state below was written at beta04; see CHANGELOG for beta05–08), package `dev.nostafobic.prism` (debug: `.debug`), minSdk 30, targetSdk 36.
 - **Tabs:** Download · Queue · Library · Tools · Hub; Settings via the top-bar gear.
 - **Tests:** 104 JVM/Robolectric tests, lint clean. Screenshots render to `app/build/screenshots/`.
 - **Owner testing beta04.** Reported so far:

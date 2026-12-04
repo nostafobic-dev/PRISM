@@ -301,6 +301,7 @@ object MediaEngine {
             if (job.id in cancelled || error is CancellationException) {
                 store.update(job.id) { it.copy(state = JobState.CANCELLED, status = "Download cancelled") }
             } else {
+                PrismLog.w("download", "Download ${job.id} failed: ${userError(error).take(300)}", error)
                 store.update(job.id) { it.copy(state = JobState.FAILED, status = userError(error)) }
             }
         } finally {

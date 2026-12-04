@@ -93,6 +93,20 @@ internal object PhoneSend {
 
     val sending get() = job?.isActive == true
 
+    init {
+        // The beta log: connection steps and errors, never the address's pairing code.
+        scope.launch {
+            stateFlow.collect { state ->
+                PrismLog.i("send", when (state) {
+                    is State.Failed -> "Sending to a phone: Failed · ${state.message}"
+                    is State.Connecting -> "Sending to a phone: connecting to ${state.link.hostPort}"
+                    is State.Connected -> "Sending to a phone: connected to ${state.link.hostPort}"
+                    else -> "Sending to a phone: ${state.javaClass.simpleName}"
+                })
+            }
+        }
+    }
+
     /** A file to send: its name, its size (-1 when unknown), its type, and a way to read it from the start. */
     class Source(val name: String, val size: Long, val mime: String, val open: () -> InputStream)
 
@@ -165,6 +179,7 @@ internal object PhoneSend {
                     itemsFlow.update { all -> all.map { if (it.status == Status.Waiting) it.copy(status = Status.Cancelled, message = "Stopped") else it } }
                     throw e
                 } catch (e: Exception) {
+                    PrismLog.w("send", "Sending a file (${item.size} bytes) failed: ${friendly(e)}", e)
                     withdraw(link)
                     mark(item.key) { it.copy(status = Status.Failed, message = friendly(e)) }
                     if (e is HttpFailure && e.status == 401) {
@@ -212,6 +227,7 @@ internal object PhoneSend {
         mark(item.key) { it.copy(status = Status.Checking) }
         call(link, "POST", "/api/action", JSONObject().put("op", "finish").put("id", id).put("sha256", hex(hash.digest())), readTimeout = 600_000)
         current = null
+        PrismLog.i("send", "Sent a file ($size bytes)")
         mark(item.key) { it.copy(status = Status.Done, sent = size) }
     }
 

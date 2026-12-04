@@ -5,8 +5,8 @@ Written 2026-12-03 at the end of a long session (beta05 → beta11). Read this f
 ## Where things are
 
 - **Repo:** `nostafobic-dev/PRISM` (private since 2026-12-03, owner's choice). Work happens on **`main`** (owner, 2026-12-03). The earlier work branch `ccr-2e701641-hxseha` was fast-forwarded into `main` and is no longer used.
-- **Last release:** `2.0.0-beta14`, versionCode **224**: about a third as many Telegram messages per upload (N-49). Before it: beta13 (cloud opens when Telegram doesn't hand over the key), beta12 (Safe crash, missing `USE_BIOMETRIC`), beta11 (the owner's 14-item bugs list). All pushed, APK sent.
-- **Next versionCode:** 225.
+- **Last release:** `2.0.0-beta15`, versionCode **225**: cloud start fixed at the root and a beta log (N-50, N-51). Before it: beta14 (about a third as many Telegram messages per upload, N-49), beta13 (cloud opens when Telegram doesn't hand over the key), beta12 (Safe crash, missing `USE_BIOMETRIC`), beta11 (the owner's 14-item bugs list). All pushed, APK sent.
+- **Next versionCode:** 226.
 - **Open question to the owner:** building PRISM with its own Telegram app ID so sign-in is just number and code (the owner registers it at my.telegram.org and adds `PRISM_TELEGRAM_API_ID` / `PRISM_TELEGRAM_API_HASH` as environment variables; never in chat or the repo). Not built until they say yes. The owner thought the sign-in method caused the limits; it doesn't (every Telegram app has an app ID; limits are per account). The owner's Telefy Cloud comparison: that app stores files unencrypted, one message each with Telegram-made previews, one channel per top-level folder; its encrypted vault costs 2 messages per file (inspected statically with `dexdump`; beta14 took the one-message idea, written independently). Bump it every build so it installs over the last one.
 - `reference/` (old V1.2.0 source) is **not** in the repo (`.gitignore`); it's only in the owner's zips.
 
@@ -17,6 +17,7 @@ Written 2026-12-03 at the end of a long session (beta05 → beta11). Read this f
 - Ask the owner before anything that changes privacy, security, licensing, package ID or signing. Bump `PrivacyPolicy.VERSION` and copy `PRIVACY.md` to `app/src/main/assets/privacy.md` when the policy changes (a test checks both).
 - The owner tests on a Xiaomi phone (HyperOS). It caches app icons per app; an old icon after an update is the phone's cache, not the APK.
 - The owner gives short, direct feedback with screenshots; answer plainly, say what wasn't tested.
+- **When something breaks, ask for the beta log** (You → Beta log → Share log, test builds only). It has every step, Telegram's connection state, failed Telegram requests and errors. Never log codes, passwords, passphrases, PINs, keys, phone numbers, message text or cloud file names (N-51).
 
 ## Build in the cloud container
 
