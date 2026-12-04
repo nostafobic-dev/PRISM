@@ -31,6 +31,8 @@ object PrismLog {
     private val queue = LinkedBlockingQueue<String>()
     private val lock = Any()
     @Volatile private var started = false
+    /** Lines handed over but not yet in the file, so reading waits for the writer. */
+    private val pending = java.util.concurrent.atomic.AtomicInteger()
 
     /** Starts the log on a test build (from [PrismApplication]). */
     fun init(context: Context) {
@@ -38,7 +40,10 @@ object PrismLog {
         dir = File(context.filesDir, "logs").apply { mkdirs() }
         enabled = prefs(context).getBoolean("on", true)
         if (!started) synchronized(lock) {
-            if (!started) { started = true; Thread({ while (true) { val line = queue.take(); write(listOf(line) + drain()) } }, "prism-log").apply { isDaemon = true; start() } }
+            if (!started) {
+                started = true
+                Thread({ while (true) { val batch = listOf(queue.take()) + drain(); write(batch); pending.addAndGet(-batch.size) } }, "prism-log").apply { isDaemon = true; start() }
+            }
         }
         i("app", "PRISM ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) started · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · " +
             "${Build.MANUFACTURER} ${Build.MODEL} · process ${Process.myPid()}")
@@ -68,14 +73,20 @@ object PrismLog {
             append(" [").append(Thread.currentThread().name.take(24)).append("] ").append(message.take(2_000))
             if (error != null) append('\n').append(error.stackTraceToString().take(6_000))
         }
+        pending.incrementAndGet()
         queue.offer(text)
         runCatching { android.util.Log.println(if (level == 'E') android.util.Log.ERROR else if (level == 'W') android.util.Log.WARN else android.util.Log.INFO, "PRISM/$tag", message.take(2_000)) }
     }
 
     private fun drain(): List<String> = ArrayList<String>().also { queue.drainTo(it) }
 
-    /** Writes what's queued now, on this thread (before PRISM closes after a crash). */
-    fun flush() { val lines = drain(); if (lines.isNotEmpty()) write(lines) }
+    /** Writes what's queued now, on this thread (before PRISM closes after a crash), and waits for the writer. */
+    fun flush() {
+        val lines = drain()
+        if (lines.isNotEmpty()) { write(lines); pending.addAndGet(-lines.size) }
+        var waited = 0
+        while (pending.get() > 0 && waited < 2_000) { Thread.sleep(5); waited += 5 }
+    }
 
     private fun write(lines: List<String>) = synchronized(lock) {
         val folder = dir ?: return@synchronized
@@ -92,7 +103,7 @@ object PrismLog {
     /** Bytes kept on the phone. */
     fun size(): Long = dir?.listFiles()?.sumOf { it.length() } ?: 0L
 
-    fun clear() = synchronized(lock) { queue.clear(); dir?.listFiles()?.forEach { it.delete() } }
+    fun clear() { flush(); synchronized(lock) { dir?.listFiles()?.forEach { it.delete() } } }
 
     /** The newest part of PRISM's own log, for copying. */
     fun tail(maxChars: Int = 200_000): String {

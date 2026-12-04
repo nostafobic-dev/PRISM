@@ -739,7 +739,7 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
 
     fun openExternally(node: CloudNode) = scope.launch {
         runCatching { GrabFiles.open(context, GrabFiles.uriFor(context, cloud.fetchToCache(node, space)), node.name) }
-            .onFailure { toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
+            .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
     }
 
     val install = rememberInstaller()
@@ -749,14 +749,14 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
             // Apps restored from the cloud install right here (N-43).
             dev.nostafobic.prism.files.ApkInstaller.installable(node.name) -> scope.launch {
                 runCatching { install(cloud.fetchToCache(node, space), node.name.substringBeforeLast('.')) }
-                    .onFailure { toast.show(it.message ?: "Couldn't download ${node.name}.", error = true) }
+                    .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't download ${node.name}.", error = true) }
             }
             safe && node.kind == CloudNode.Kind.Image -> viewing = node
             node.kind == CloudNode.Kind.Video || node.kind == CloudNode.Kind.Audio -> scope.launch {
                 runCatching {
                     val file = cloud.fetchToCache(node, space)
                     PlayerActivity.open(context, listOf(GrabFiles.uriFor(context, file)), listOf(node.name), secure = safe)
-                }.onFailure { toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
+                }.onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
             }
             safe -> external = node
             else -> openExternally(node)
@@ -991,7 +991,7 @@ private fun ItemDialog(cloud: Cloud, node: CloudNode, prefs: Preferences, space:
         scope.launch {
             runCatching { cloud.save(node, prefs.destination, space) }
                 .onSuccess { toast.show("Saved to ${prefs.destination.label} / Cloud") }
-                .onFailure { toast.show(it.message ?: "Couldn't save ${node.name}.", error = true) }
+                .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't save ${node.name}.", error = true) }
         }
     }
     when {
@@ -1247,7 +1247,7 @@ private fun CloudSearchPage(cloud: Cloud, openFolder: (String) -> Unit) {
                                 else if (node.kind == CloudNode.Kind.Video || node.kind == CloudNode.Kind.Audio)
                                     PlayerActivity.open(context, listOf(GrabFiles.uriFor(context, file)), listOf(node.name))
                                 else GrabFiles.open(context, GrabFiles.uriFor(context, file), node.name)
-                            }.onFailure { toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
+                            }.onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
                         }
                     }, onMore = { openFolder(node.parent) })
                     Note(cloud.location(CloudSpace.Cloud, node), modifier = Modifier.padding(start = PrismSpace.s))

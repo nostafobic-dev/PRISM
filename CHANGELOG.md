@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2.0.0-beta16 · 2026-12-04
+
+Downloads from your cloud keep going when you leave the screen, and a file whose data is gone says so plainly. Not checked on a phone yet.
+
+**Fixed**
+- **Downloads failed with "rememberCoroutineScope left the composition"** when you left the screen that started them (for example to watch progress on Backup). Downloads and **Save** now run in the background like uploads; only **Stop all** stops them. Tapping a file that's already downloading waits for the same download (N-52).
+- **"Telegram says: Not found"** when downloading a file whose data is no longer in your PRISM Cloud channel. PRISM now double-checks with Telegram before calling it missing, then says: "Part of this file is no longer in your PRISM Cloud channel … You can delete it from the list." (The beta log showed this for AdAway: its entry is there, its data isn't.)
+- **How such files came about:** an upload stopped at the wrong moment could leave its entry behind after its data was removed. PRISM now always takes the entry back too, so another phone never lists a file it can't download.
+- Previews load three at a time, so a folder full of them no longer makes Telegram slow PRISM down.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta16 (226)`.
+- [ ] Tap a large file in Cloud to download it, then switch to the **Backup** tab: the download continues there and finishes.
+- [ ] **Save** a file, then leave the screen: it still lands in Downloads / PRISM / Cloud.
+- [ ] Tap **AdAway**: it explains that its data is missing; delete it from the list.
+- [ ] Open a folder with many photos: the previews appear without a "Telegram asked PRISM to wait" countdown.
+- [ ] If something fails: **You → Beta log → Share log**.
+
 ## 2.0.0-beta15 · 2026-12-04
 
 Fixes "couldn't read your cloud's key" at its root, and adds a beta log for troubleshooting. Not checked on a phone yet.

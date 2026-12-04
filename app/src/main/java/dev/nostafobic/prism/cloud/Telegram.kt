@@ -242,7 +242,13 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
     }
 
     override suspend fun fetch(id: Long, progress: (Long) -> Unit): File {
-        val message = telegram.send(TdApi.GetMessage(chatId, id))
+        val message = try { telegram.send(TdApi.GetMessage(chatId, id)) } catch (e: TelegramException) {
+            if (e.code != 404) throw e
+            // TDLib can say "not found" before it has loaded that part of the channel: look around the message before
+            // calling it missing (beta16).
+            telegram.send(TdApi.GetChatHistory(chatId, id, -1, 3, false)).messages.firstOrNull { it.id == id }
+                ?: throw CloudPartMissingException(id).also { dev.nostafobic.prism.PrismLog.w("cloud", "Message $id isn't in the channel any more") }
+        }
         val document = (message.content as? TdApi.MessageDocument)?.document?.document ?: throw CloudTransferException("A part of this file is missing from the channel.")
         fetched[id] = document.id
         val stop = telegram.listen { if (it is TdApi.UpdateFile && it.file.id == document.id) progress(it.file.local.downloadedSize) }

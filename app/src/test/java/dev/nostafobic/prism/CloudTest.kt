@@ -53,6 +53,8 @@ class CloudTest {
         val captioned = sortedMapOf<Long, String>()
         var pinnedId: Long? = null
         var failAfterParts = Int.MAX_VALUE
+        /** The next captioned send reaches the channel, but the sender is told it failed (stopped, connection lost). */
+        var loseCaptionedReply = false
         var fetched = 0
         /** Every message sent, in order: what Telegram's limits count. */
         val sends get() = synchronized(this) { texts.size + documents.size }
@@ -64,7 +66,9 @@ class CloudTest {
             if (documents.size >= failAfterParts) throw java.io.IOException("Network went away.")
             if (caption != null) assertTrue("caption over Telegram's limit", caption.length <= captions)
             progress(file.length())
-            return ids.incrementAndGet().also { synchronized(this) { documents[it] = file.name to file.readBytes(); caption?.let { c -> captioned[it] = c } } }
+            val id = ids.incrementAndGet().also { synchronized(this) { documents[it] = file.name to file.readBytes(); caption?.let { c -> captioned[it] = c } } }
+            if (caption != null && loseCaptionedReply) { loseCaptionedReply = false; throw java.io.IOException("Connection lost after sending.") }
+            return id
         }
         override suspend fun captionLimit() = captions
         override suspend fun fetch(id: Long, progress: (Long) -> Unit): File {
@@ -456,5 +460,18 @@ class CloudTest {
         assertEquals(ChannelChoice.CantReach, channelChoice(ChannelSearch.Unsure, previous = null, hasKey = false))
         // Only a certain "none" makes a new one.
         assertEquals(ChannelChoice.Create, channelChoice(ChannelSearch.None, previous = null, hasKey = false))
+    }
+
+    /** beta16: a file listed on another phone always has its parts ("Telegram says: Not found" on download). */
+    @Test fun anUploadThatFailsAfterItsEntryWentOutIsTakenBack() = runBlocking {
+        val channel = FakeChannel().apply { loseCaptionedReply = true }
+        val master = CloudCrypto.randomKey()
+        val engine = CloudEngine(channel, master, temp.newFolder(), encryptedPart = 1L shl 20)
+        val error = runCatching { engine.upload(source("AdAway.apk", Random(8).nextBytes(2 * CloudCrypto.SEGMENT + 99)), "") }.exceptionOrNull()
+        assertTrue(error is CloudTransferException)
+        assertEquals("nothing listed here", 0, engine.index.size)
+        // The entry reached the channel with the last part, but its earlier parts were deleted: a Remove takes it back.
+        val other = CloudEngine(channel, master, temp.newFolder()).apply { sync() }
+        assertEquals("nothing listed on another phone either", 0, other.index.size)
     }
 }

@@ -54,7 +54,11 @@ class CloudSource(
 )
 
 /** The upload or download didn't complete; nothing half-done is left in the tree. */
-class CloudTransferException(message: String, cause: Throwable? = null) : Exception(message, cause)
+open class CloudTransferException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** A message holding part of a file is no longer in the channel (deleted in Telegram, or an upload stopped long ago). */
+class CloudPartMissingException(val id: Long) :
+    CloudTransferException("Part of this file is no longer in your PRISM Cloud channel (it may have been deleted in Telegram), so it can't be downloaded. You can delete it from the list.")
 
 /**
  * One space of the cloud (the main cloud, or the Safe) on top of a [CloudBackend]: its tree, and the operations
@@ -202,19 +206,19 @@ class CloudEngine(
                     if (source.size >= 0 && plainBytes != source.size) throw CloudTransferException("The file changed while it was being uploaded.")
                     entry(sent + 0L).let { op -> CloudMessages.op(masterKey, op, safe).takeIf { it.length <= captions }?.let { op to it } }
                 } else null
+                // Marked before sending: if the upload is stopped while this part goes out, the entry it may have carried is
+                // taken back with a Remove, so no other phone keeps a file whose parts were deleted (beta16).
+                if (caption != null) recorded = caption.first
                 val message = backend.sendFile(part.file, caption?.second) { progress(base + it, total) }
                 sent += message
-                if (caption != null) {
-                    recorded = caption.first
-                    lock.withLock { if (index.apply(caption.first, message)) version++ }
-                }
+                if (caption != null) lock.withLock { if (index.apply(caption.first, message)) version++ }
                 done += length
                 part.file.delete()
             }
             writer.await()
             if (source.size >= 0 && plainBytes != source.size) throw CloudTransferException("The file changed while it was being uploaded.")
             // An entry too long for a caption (a very long name), or a backend without captions: its own message, as before.
-            if (recorded == null) { val op = entry(sent.toList()); commit(op); recorded = op }
+            if (recorded == null) { val op = entry(sent.toList()); recorded = op; commit(op) }
             val node = index.get(id) ?: throw CloudTransferException("The upload couldn't be recorded.")
             // The preview waits for the next pack, encrypted with the file's own key when the file is. A preview that
             // can't be made never undoes the upload.

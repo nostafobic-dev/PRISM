@@ -14,6 +14,8 @@ import dev.nostafobic.prism.BuildConfig
 import dev.nostafobic.prism.CrashLog
 import dev.nostafobic.prism.PrismLog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.sync.withPermit
 import dev.nostafobic.prism.GrabFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -918,7 +920,8 @@ class Cloud private constructor(private val context: Context) {
                     set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
                     runCatching {
                         engine.upload(source(uri, transfer.name), parent) { done, total -> set(transfer.id) { it.copy(done = done, total = total) } }
-                    }.onSuccess {
+                    }.onSuccess { node ->
+                        PrismLog.i("cloud", "Uploaded ${node.id} (${node.size} bytes) · parts ${node.parts.joinToString()}")
                         set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }
                         changed(space)
                         if (removeOriginals && !removeOriginal(uri)) kept++
@@ -1045,7 +1048,27 @@ class Cloud private constructor(private val context: Context) {
     }
 
     /** Downloads [node] into PRISM's cache and returns the file (for opening), or throws. Safe files go to a folder wiped on lock. */
+    private val downloads = HashMap<String, kotlinx.coroutines.Deferred<File>>()
+
+    /**
+     * Downloads [node] into PRISM's cache and returns the file (for opening), or throws. The download runs in the
+     * cloud's own scope (beta16): leaving the screen that asked for it no longer cancels it (it once failed with
+     * "rememberCoroutineScope left the composition"); only Stop all does. Asking again while it runs waits for it.
+     */
     suspend fun fetchToCache(node: CloudNode, space: CloudSpace = CloudSpace.Cloud): File {
+        val key = "${space.name}:${node.id}"
+        val download = synchronized(downloads) {
+            downloads[key]?.takeIf { it.isActive } ?: scope.async(start = kotlinx.coroutines.CoroutineStart.LAZY) { fetchNow(node, space) }.also { d ->
+                downloads[key] = d
+                jobs += d
+                d.invokeOnCompletion { synchronized(downloads) { if (downloads[key] === d) downloads.remove(key) }; jobs.remove(d) }
+                d.start()
+            }
+        }
+        return download.await()
+    }
+
+    private suspend fun fetchNow(node: CloudNode, space: CloudSpace): File {
         val engine = engineFor(space) ?: throw CloudTransferException(if (space == CloudSpace.Safe) "The Safe is locked." else "The cloud is locked.")
         val folder = File(context.cacheDir, (if (space == CloudSpace.Safe) "safe-open/" else "cloud-open/") + node.id).apply { mkdirs() }
         val target = File(folder, CloudEngine.sanitize(node.name))
@@ -1061,9 +1084,14 @@ class Cloud private constructor(private val context: Context) {
                 partial.renameTo(target)
                 set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }
             }
+            PrismLog.i("cloud", "Downloaded ${node.id} (${node.size} bytes, ${node.parts.size} part(s))")
             return target
         } catch (e: Exception) {
-            set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(e)) }
+            val stopped = e is CancellationException
+            // Message ids are logged (never names); a * marks an id that isn't a sent message's, which would be a bug.
+            PrismLog.w("cloud", "Download of ${node.id} ${if (stopped) "stopped" else "failed"} · ${node.size} bytes · parts " +
+                node.parts.joinToString { "$it" + if (it and 0xFFFFFL != 0L) "*" else "" } + " · ${authError(e)}", if (stopped) null else e)
+            set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = if (stopped) "Stopped" else authError(e)) }
             throw e
         } finally { settle() }
     }
@@ -1082,10 +1110,12 @@ class Cloud private constructor(private val context: Context) {
     }
 
     /** Saves [node] to the phone (Downloads / PRISM / Cloud, or the chosen folder). */
-    suspend fun save(node: CloudNode, destination: dev.nostafobic.prism.Destination, space: CloudSpace = CloudSpace.Cloud): dev.nostafobic.prism.SavedFile {
-        val file = fetchToCache(node, space)
-        return withContext(Dispatchers.IO) { GrabFiles.publish(context, file, destination.copy(section = "Cloud"), node.name) }
-    }
+    /** Downloads [node] and saves it in the phone's Cloud folder; finishes even if the screen that asked is left. */
+    suspend fun save(node: CloudNode, destination: dev.nostafobic.prism.Destination, space: CloudSpace = CloudSpace.Cloud): dev.nostafobic.prism.SavedFile =
+        scope.async {
+            val file = fetchToCache(node, space)
+            withContext(Dispatchers.IO) { GrabFiles.publish(context, file, destination.copy(section = "Cloud"), node.name) }
+        }.also { d -> jobs += d; d.invokeOnCompletion { jobs.remove(d) } }.await()
 
     private val jobs = java.util.concurrent.CopyOnWriteArrayList<Job>()
 
@@ -1117,9 +1147,12 @@ class Cloud private constructor(private val context: Context) {
         val cache = if (space == CloudSpace.Safe) safeThumbs else thumbs
         cache.get(node.id)?.let { return it }
         val engine = engineFor(space) ?: return null
-        val bytes = runCatching { engine.thumbnail(node) }.getOrNull() ?: return null
+        // A few at a time: a folder of previews all at once made Telegram slow PRISM down (FLOOD_WAIT on small downloads).
+        val bytes = previewGate.withPermit { runCatching { engine.thumbnail(node) }.getOrNull() } ?: return null
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.also { cache.put(node.id, it) }
     }
+
+    private val previewGate = kotlinx.coroutines.sync.Semaphore(3)
 
     // ---------------------------------------------------------------------------------------------
     // Sources

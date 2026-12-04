@@ -2,6 +2,14 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta16: cloud downloads (owner's report with the beta log)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Downloads and saves run in the cloud's scope (shared per file; Stop all cancels); UI cancellations stay quiet | ✅ code · *Test this* on a phone (N-52) |
+| 2 | A 404 for a part is checked against the channel's history, then `CloudPartMissingException` with a clear message | ✅ code (N-52) |
+| 3 | Upload rollback always takes back an entry that may have gone out; previews three at a time | ✅ code + test (`anUploadThatFailsAfterItsEntryWentOutIsTakenBack`) |
+
 ## 2.0.0-beta15: cloud start at the root, beta log (owner's report)
 
 | # | Item | Status |
