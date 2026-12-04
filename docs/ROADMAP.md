@@ -2,6 +2,13 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta34: the Cloud Explorer is the Files explorer (owner's request)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Shared explorer kit (`Explorer.kt`): kind tiles, places, order chips, rows, selection bar, menus, dialogs, slide; the Files side uses it unchanged | ✅ code + tests (`FileSelectionTest` unchanged and passing) |
+| 2 | Cloud home with Kinds and Places like the Files home; Cloud Explorer, kinds, photo grid and the Safe as the same explorer; cloud-only Upload here, Save, Share, encryption marks | ✅ code + test + screenshots (`cloud-explorer*`, `files-explorer-compare`, `cloud-home*`, `cloudSortsLikeTheFilesSide`) · *Test this* on a phone (N-81) |
+
 ## 2.0.0-beta33: cloud videos stream (owner's request)
 
 | # | Item | Status |

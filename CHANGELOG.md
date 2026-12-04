@@ -2,6 +2,41 @@
 
 Newest first.
 
+## 2.0.0-beta34 · 2026-12-04
+
+The Cloud Explorer is the Files side's explorer, exploring the cloud (owner's request: "100% identical"). Everything in beta28, beta32 and beta33 is still to be tested.
+
+**Changed**
+- **One explorer for both sides** (N-81). The Cloud Explorer is now built from the very same pieces as the Files side's explorer (moved into one shared file, so the two can't drift apart):
+  - The big title with what's here ("6 items · 421 MB") and a back button, and the folder's path under it.
+  - The same **Name / Size / Date / Type** chips (tap again to reverse), **Select**, and the **New folder** button; folders stay on top whatever the order. A folder's size is how many things are in it, as on the Files side.
+  - The same rows: preview or icon, name, "37 items · Dec 4, 2026" or "29 MB · Dec 4, 2026".
+  - **Hold to select**, the top bar with how many and how big (folders with everything in them), Select all, and the action bar in the tab bar's place.
+  - The same **More** menu, **Details**, rename, delete confirmation, and the same **folder picker** for Move (go up, open folders, make a new one).
+  - The same slide when going into a folder and back, and pull to refresh.
+- **The Cloud home** is laid out like the Files home: the cloud's card (Upload, Folder, Sync), the Safe, then **Kinds** (Photos & videos, Audio, Documents, Backups, each with how many and how big) and **Places** (Cloud Explorer and the backup folders).
+- **Kinds** open the same explorer page; **Photos & videos** is the same photo grid as on the Files side, with the order chips.
+- **The Safe** is the same explorer behind its lock: its title, Add files and its settings sit with the chips.
+- **Search** results use the same rows, with where each file is as the second line and the number of matches.
+
+**Only in the cloud**
+- **Upload here** (the cloud-arrow button next to New folder).
+- The action bar: **Save** (to the phone), **Move**, **Share** (downloads first, then the share sheet), **Delete**, **More** (Open in another app, Rename, Details, Invert selection). In the Safe: Save copy, Move, Delete, More.
+- A small orange lock on files and folders that aren't encrypted, and a note at the top of such a folder. Details say whether a file is encrypted and when it was uploaded.
+- The Files side's Copy, Star, ZIP and Move to the Safe aren't in the cloud (nothing to copy without uploading again).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta34 (244)`.
+- [ ] Cloud home → Places → Cloud Explorer: it looks and feels like Files → Internal storage. Open a folder (slides in), go back (slides out), Back button and the ‹ button.
+- [ ] Tap Name / Size / Date / Type, and again to reverse.
+- [ ] Hold a file: select a few, check the count and size, Select all, More → Details, Rename, Invert selection; Move into another folder with the picker (make a new folder there too); Delete.
+- [ ] Save and Share a couple of files.
+- [ ] Upload here (cloud-arrow button) and New folder.
+- [ ] Kinds → Photos & videos (grid), Audio (songs stream, queue), Documents, Backups.
+- [ ] The Safe: same explorer; Add files and the settings gear next to the chips; Back leaves the Safe.
+- [ ] Search: rows with where each file is; holding one opens its folder.
+- [ ] Everything in beta33's, beta32's and beta28's **Test this** below.
+
 ## 2.0.0-beta33 · 2026-12-04
 
 Cloud videos stream too (owner's request). Everything in beta28 and beta32 is still to be tested.

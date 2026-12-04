@@ -1,0 +1,290 @@
+package dev.nostafobic.prism
+
+import android.graphics.Bitmap
+import android.text.format.Formatter
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import dev.nostafobic.prism.design.ButtonKind
+import dev.nostafobic.prism.design.GlassButton
+import dev.nostafobic.prism.design.GlassChoiceChip
+import dev.nostafobic.prism.design.GlassDialog
+import dev.nostafobic.prism.design.GlassField
+import dev.nostafobic.prism.design.GlassIconButton
+import dev.nostafobic.prism.design.Note
+import dev.nostafobic.prism.design.Prism
+import dev.nostafobic.prism.design.PrismColors
+import dev.nostafobic.prism.design.PrismIcon
+import dev.nostafobic.prism.design.PrismMotion
+import dev.nostafobic.prism.design.PrismRadius
+import dev.nostafobic.prism.design.PrismSpace
+import dev.nostafobic.prism.design.PrismText
+import dev.nostafobic.prism.design.entrance
+import dev.nostafobic.prism.design.glass
+import dev.nostafobic.prism.design.liquidPress
+import dev.nostafobic.prism.design.prismClickable
+import dev.nostafobic.prism.design.prismCombinedClickable
+import dev.nostafobic.prism.design.tapPop
+import dev.nostafobic.prism.design.tapPulse
+import dev.nostafobic.prism.files.FileKind
+import dev.nostafobic.prism.files.FileSort
+import java.text.DateFormat
+import java.util.Date
+
+/*
+ * The explorer kit (beta34): the pieces of the Files side's explorer, shared with the Cloud Explorer so the two are
+ * the same to look at and to use: kind tiles and places on the home, the order chips, rows, the selection's action
+ * bar, menus and dialogs, and the slide between folders. Moved here unchanged from FilesScreen.kt.
+ */
+
+/** An extra round button at the end of the order chips (the Cloud Explorer's Upload, the Safe's settings). */
+internal class ExplorerTool(@DrawableRes val icon: Int, val label: String, val onClick: () -> Unit)
+
+/** A key in the selection's action bar. */
+internal class SelectionKey(@DrawableRes val icon: Int, val label: String, val danger: Boolean = false, val onClick: () -> Unit)
+
+/** Going into a folder slides the page in from the right; going back, from the left. */
+internal fun <T> AnimatedContentTransitionScope<T>.explorerSlide(depth: (T) -> Int): ContentTransform {
+    val deeper = depth(targetState) >= depth(initialState)
+    return (slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 400f)) { if (deeper) it / 4 else -it / 4 } + fadeIn(tween(200))) togetherWith
+        (slideOutHorizontally(tween(180)) { if (deeper) -it / 6 else it / 6 } + fadeOut(tween(140)))
+}
+
+@DrawableRes internal fun fileKindIcon(kind: FileKind) = when (kind) {
+    FileKind.Folder -> R.drawable.ic_folder
+    FileKind.Image -> R.drawable.ic_image
+    FileKind.Video -> R.drawable.ic_video
+    FileKind.Audio -> R.drawable.ic_music
+    FileKind.Document -> R.drawable.ic_doc
+    FileKind.Archive -> R.drawable.ic_archive
+    FileKind.Apk -> R.drawable.ic_apps
+    FileKind.Other -> R.drawable.ic_file
+}
+
+/** A row's second line: "12 items · Dec 4, 2026" for a folder, "29 MB · Dec 4, 2026" for a file. */
+internal fun entryDetail(context: android.content.Context, folder: Boolean, sizeOrCount: Long, modified: Long): String {
+    val date = if (modified > 0) DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(modified)) else ""
+    val size = if (folder) "$sizeOrCount item${if (sizeOrCount == 1L) "" else "s"}" else Formatter.formatShortFileSize(context, sizeOrCount)
+    return listOf(size, date).filter { it.isNotBlank() }.joinToString(" · ")
+}
+
+/**
+ * One file or folder in an explorer: preview or icon, name with its marks, and [detail]. Hold to select; while
+ * selecting, a check pops in on the preview and the row sinks a touch. [thumb] loads a preview (keyed by [thumbKey]).
+ */
+@Composable
+internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, folder: Boolean, selecting: Boolean, selected: Boolean,
+    onClick: () -> Unit, onLongClick: (() -> Unit)? = null, thumbKey: Any? = null, thumb: (suspend () -> Bitmap?)? = null,
+    bounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, description: String = detail, marks: @Composable RowScope.() -> Unit = {}) {
+    val shape = RoundedCornerShape(PrismRadius.tile)
+    // beta22: a picked row sinks a touch and its check pops in on a spring.
+    val pick by androidx.compose.animation.core.animateFloatAsState(if (selecting && selected) 1f else 0f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 520f), label = "Pick")
+    val label = if (selecting) "$name, ${if (selected) "selected" else "not selected"}" else if (folder) "Open folder $name" else name
+    Row(
+        Modifier.entrance().fillMaxWidth()
+            .graphicsLayer { val s = 1f - 0.018f * pick; scaleX = s; scaleY = s }
+            .then(if (onLongClick != null) Modifier.prismCombinedClickable(label = label, longLabel = "Select", depth = PrismMotion.PressDepthLarge,
+                shape = shape, onLongClick = onLongClick, onClick = onClick)
+                else Modifier.prismClickable(label = label, depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick))
+            .clip(shape).background(if (selected) PrismColors.Well else PrismColors.Surface, shape).padding(PrismSpace.s),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        val preview by produceState<Bitmap?>(null, thumbKey) { if (thumb != null) value = thumb() }
+        Box(Modifier.size(48.dp).then(if (bounds != null) Modifier.onGloballyPositioned { bounds(it.boundsInRoot()) } else Modifier)
+            .clip(RoundedCornerShape(14.dp)).background(PrismColors.Well), contentAlignment = Alignment.Center) {
+            val image = preview
+            if (image != null) Image(remember(image) { image.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else PrismIcon(icon, null, size = 22.dp, tint = PrismColors.Silver)
+            if (selecting) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = pick.coerceIn(0f, 1f) }.background(PrismColors.Accent.copy(alpha = 0.35f)))
+                Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(18.dp).border(1.5.dp, Color.White.copy(alpha = 0.92f), CircleShape)
+                    .background(Color.Black.copy(alpha = 0.22f), CircleShape))
+                Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(18.dp).graphicsLayer { scaleX = pick; scaleY = pick }
+                    .background(PrismColors.Accent, CircleShape).border(1.5.dp, Color.White.copy(alpha = 0.92f), CircleShape), contentAlignment = Alignment.Center) {
+                    PrismIcon(R.drawable.ic_check, null, size = 12.dp, tint = PrismColors.OnAccent)
+                }
+            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+                PrismText(name, Modifier.weight(1f, fill = false), style = Prism.type.headline, maxLines = 1)
+                marks()
+            }
+            Note(detail, modifier = Modifier.semantics { contentDescription = description })
+        }
+    }
+}
+
+/** The selection's actions (beta22), in the tab bar's place and look. */
+@Composable
+internal fun SelectionBar(enabled: Boolean, keys: List<SelectionKey>) {
+    val pill = RoundedCornerShape(50)
+    Row(
+        Modifier.fillMaxWidth().height(68.dp)
+            .shadow(18.dp, pill, clip = false, ambientColor = Color(0x22000000), spotColor = Color(0x33000000))
+            .glass(pill, Prism.glass).padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        keys.forEach { ActionKey(it.icon, it.label, enabled, it.danger, it.onClick) }
+    }
+}
+
+@Composable
+internal fun GroupLabel(text: String) =
+    PrismText(text, Modifier.padding(start = PrismSpace.xs, top = PrismSpace.xs), style = Prism.type.label, color = PrismColors.Muted)
+
+@Composable
+internal fun KindTile(title: String, detail: String, @DrawableRes icon: Int, modifier: Modifier, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(PrismRadius.tile)
+    Column(
+        modifier.entrance().heightIn(min = 112.dp).prismClickable(label = "Open $title", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
+            .glass(shape, Prism.glass).padding(PrismSpace.l),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(PrismColors.Well), contentAlignment = Alignment.Center) {
+            PrismIcon(icon, null, size = 20.dp, tint = PrismColors.White)
+        }
+        Column {
+            PrismText(title, style = Prism.type.headline)
+            Note(detail)
+        }
+    }
+}
+
+@Composable
+internal fun PlaceRow(@DrawableRes icon: Int, title: String, detail: String, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(PrismRadius.tile - 6.dp)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 60.dp).prismClickable(label = "Open $title", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
+            .padding(horizontal = PrismSpace.s),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(PrismColors.Well), contentAlignment = Alignment.Center) {
+            PrismIcon(icon, null, size = 20.dp, tint = PrismColors.White)
+        }
+        Column(Modifier.weight(1f)) {
+            PrismText(title, style = Prism.type.headline)
+            Note(detail)
+        }
+        PrismIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = PrismColors.Muted)
+    }
+}
+
+
+@Composable
+internal fun androidx.compose.foundation.layout.RowScope.ActionKey(@DrawableRes icon: Int, label: String, enabled: Boolean, danger: Boolean = false, onClick: () -> Unit) {
+    val pill = RoundedCornerShape(50)
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (enabled) 1f else 0.35f, label = "Action")
+    // beta27: a tap ripples and pops the icon, so it's clear it landed.
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val view = androidx.compose.ui.platform.LocalView.current
+    Column(
+        Modifier.weight(1f).fillMaxHeight().tapPulse(source, pill).liquidPress(source, 0.88f)
+            .clickable(source, null, enabled = enabled, onClickLabel = label, role = androidx.compose.ui.semantics.Role.Button) { dev.nostafobic.prism.design.PrismHaptics.tick(view); onClick() }
+            .graphicsLayer { alpha = shown },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        PrismIcon(icon, null, size = 22.dp, tint = if (danger) PrismColors.Fault else PrismColors.White, modifier = Modifier.tapPop(source))
+        PrismText(label, style = Prism.type.caption, color = if (danger) PrismColors.Fault else PrismColors.Silver, maxLines = 1)
+    }
+}
+
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SortBar(sort: FileSort, onSort: (FileSort) -> Unit, selecting: Boolean, onSelecting: (Boolean) -> Unit, newFolder: (() -> Unit)?,
+    tools: List<ExplorerTool> = emptyList()) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s),
+        itemVerticalAlignment = Alignment.CenterVertically) {
+        listOf("name" to "Name", "size" to "Size", "date" to "Date", "type" to "Type").forEach { (key, label) ->
+            val active = sort.by == key
+            GlassChoiceChip(if (active) "$label ${if (sort.descending) "↓" else "↑"}" else label, active,
+                { onSort(if (active) sort.copy(descending = !sort.descending) else FileSort(key, key == "size" || key == "date")) })
+        }
+        GlassChoiceChip(if (selecting) "Done" else "Select", selecting, { onSelecting(!selecting) })
+        if (newFolder != null) GlassIconButton(R.drawable.ic_folder_add, "New folder", newFolder, tint = PrismColors.Muted)
+        tools.forEach { GlassIconButton(it.icon, it.label, it.onClick, tint = PrismColors.Muted) }
+    }
+}
+
+
+@Composable
+internal fun MenuRow(@DrawableRes icon: Int, text: String, onClick: () -> Unit) = MenuRow(icon, text, false, onClick)
+
+@Composable
+internal fun MenuRow(@DrawableRes icon: Int, text: String, danger: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(PrismRadius.control)
+    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).prismClickable(label = text, depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
+        .padding(horizontal = PrismSpace.s),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+        PrismIcon(icon, null, size = 20.dp, tint = if (danger) PrismColors.Fault else PrismColors.Silver)
+        PrismText(text, style = Prism.type.body, color = if (danger) PrismColors.Fault else PrismColors.White)
+    }
+}
+
+@Composable
+internal fun NameDialog(title: String, initial: String, action: String, dismiss: () -> Unit, done: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(initial) }
+    GlassDialog(dismiss, title, actions = {
+        GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet)
+        GlassButton(action, { done(name) }, kind = ButtonKind.Primary, enabled = name.isNotBlank() && '/' !in name)
+    }) { GlassField(name, { name = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "Name") }
+}
+
+@Composable
+internal fun ConfirmDelete(count: Int, dismiss: () -> Unit,
+    note: String = "They're removed from the phone for good. Folders are deleted with everything in them.", confirm: () -> Unit) {
+    GlassDialog(dismiss, if (count == 1) "Delete this?" else "Delete $count items?", actions = {
+        GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet)
+        GlassButton("Delete", confirm, kind = ButtonKind.Danger)
+    }) { Note(note) }
+}
+

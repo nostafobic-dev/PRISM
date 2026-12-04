@@ -67,13 +67,10 @@ class SafeScreensTest {
         compose.setContent {
             PrismTheme(dark = dark) {
                 Box(Modifier.fillMaxSize().prismField(true)) {
-                    PrismPage {
-                        dev.nostafobic.prism.ui.shell.LargeTitle("Cloud", "ISeeBlueZz")
-                        HeroCard(128, 6, "2.4 GB", {}, {}, {})
-                        SafeCard {}
-                        CloudPlaces(7, 170, emptyList()) {}
-                        dev.nostafobic.prism.design.EmptyState(R.drawable.ic_cloud, "This folder is empty", "Tap Upload to add files, or New folder to organise them.")
-                    }
+                    // beta34: the home like the Files side's: the cloud's card, the Safe, Kinds and Places.
+                    CloudHomeContent("ISeeBlueZz", 128, 6, "2.4 GB",
+                        mapOf("media" to (96 to (1_800L shl 20)), "audio" to (21 to (310L shl 20)), "docs" to (11 to (40L shl 20)), "backups" to (2 to -1L)),
+                        emptyList(), {}, {}, {}, {}, {})
                 }
             }
         }

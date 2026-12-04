@@ -219,11 +219,7 @@ private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: Stri
     BackHandler(place != "home") { place = parentOf(place) }
     AnimatedContent(
         targetState = place,
-        transitionSpec = {
-            val deeper = depth(targetState) >= depth(initialState)
-            (slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 400f)) { if (deeper) it / 4 else -it / 4 } + fadeIn(tween(200))) togetherWith
-                (slideOutHorizontally(tween(180)) { if (deeper) -it / 6 else it / 6 } + fadeOut(tween(140)))
-        },
+        transitionSpec = { explorerSlide(::depth) },
         label = "Files place",
     ) { current ->
         if (current == "home") BrowseHome(title, summary) { place = it }
@@ -275,16 +271,7 @@ private fun icon(category: Category) = when (category) {
     Category.Downloads -> R.drawable.ic_download
 }
 
-@DrawableRes private fun icon(kind: FileKind) = when (kind) {
-    FileKind.Folder -> R.drawable.ic_folder
-    FileKind.Image -> R.drawable.ic_image
-    FileKind.Video -> R.drawable.ic_video
-    FileKind.Audio -> R.drawable.ic_music
-    FileKind.Document -> R.drawable.ic_doc
-    FileKind.Archive -> R.drawable.ic_archive
-    FileKind.Apk -> R.drawable.ic_apps
-    FileKind.Other -> R.drawable.ic_file
-}
+@DrawableRes private fun icon(kind: FileKind) = fileKindIcon(kind)
 
 /** Used and free space, with the bar filling as the page opens. */
 @Composable
@@ -306,47 +293,6 @@ private fun StorageCard(used: Long, total: Long) {
         }
         PrismText("${Formatter.formatShortFileSize(context, (total - used).coerceAtLeast(0))} free of ${Formatter.formatShortFileSize(context, total)}",
             style = Prism.type.caption, color = p.onHero.copy(alpha = 0.7f))
-    }
-}
-
-@Composable
-private fun GroupLabel(text: String) =
-    PrismText(text, Modifier.padding(start = PrismSpace.xs, top = PrismSpace.xs), style = Prism.type.label, color = PrismColors.Muted)
-
-@Composable
-private fun KindTile(title: String, detail: String, @DrawableRes icon: Int, modifier: Modifier, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(PrismRadius.tile)
-    Column(
-        modifier.entrance().heightIn(min = 112.dp).prismClickable(label = "Open $title", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
-            .glass(shape, Prism.glass).padding(PrismSpace.l),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(PrismColors.Well), contentAlignment = Alignment.Center) {
-            PrismIcon(icon, null, size = 20.dp, tint = PrismColors.White)
-        }
-        Column {
-            PrismText(title, style = Prism.type.headline)
-            Note(detail)
-        }
-    }
-}
-
-@Composable
-private fun PlaceRow(@DrawableRes icon: Int, title: String, detail: String, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(PrismRadius.tile - 6.dp)
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 60.dp).prismClickable(label = "Open $title", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
-            .padding(horizontal = PrismSpace.s),
-        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(PrismColors.Well), contentAlignment = Alignment.Center) {
-            PrismIcon(icon, null, size = 20.dp, tint = PrismColors.White)
-        }
-        Column(Modifier.weight(1f)) {
-            PrismText(title, style = Prism.type.headline)
-            Note(detail)
-        }
-        PrismIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = PrismColors.Muted)
     }
 }
 
@@ -661,39 +607,13 @@ internal fun SelectionTop(count: Int, bytes: Long?, all: Boolean, close: () -> U
 /** The selection's actions (beta22), in the tab bar's place and look. */
 @Composable
 internal fun SelectionActions(enabled: Boolean, uploadLabel: String, onUpload: () -> Unit, onMove: () -> Unit, onCopy: () -> Unit,
-    onDelete: () -> Unit, onMore: () -> Unit) {
-    val pill = RoundedCornerShape(50)
-    Row(
-        Modifier.fillMaxWidth().height(68.dp)
-            .shadow(18.dp, pill, clip = false, ambientColor = Color(0x22000000), spotColor = Color(0x33000000))
-            .glass(pill, Prism.glass).padding(6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        ActionKey(R.drawable.ic_cloud_upload, uploadLabel, enabled, onClick = onUpload)
-        ActionKey(R.drawable.ic_move, "Move", enabled, onClick = onMove)
-        ActionKey(R.drawable.ic_copy, "Copy", enabled, onClick = onCopy)
-        ActionKey(R.drawable.ic_trash, "Delete", enabled, danger = true, onClick = onDelete)
-        ActionKey(R.drawable.ic_more, "More", enabled, onClick = onMore)
-    }
-}
-
-@Composable
-private fun androidx.compose.foundation.layout.RowScope.ActionKey(@DrawableRes icon: Int, label: String, enabled: Boolean, danger: Boolean = false, onClick: () -> Unit) {
-    val pill = RoundedCornerShape(50)
-    val shown by androidx.compose.animation.core.animateFloatAsState(if (enabled) 1f else 0.35f, label = "Action")
-    // beta27: a tap ripples and pops the icon, so it's clear it landed.
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-    val view = androidx.compose.ui.platform.LocalView.current
-    Column(
-        Modifier.weight(1f).fillMaxHeight().tapPulse(source, pill).liquidPress(source, 0.88f)
-            .clickable(source, null, enabled = enabled, onClickLabel = label, role = androidx.compose.ui.semantics.Role.Button) { dev.nostafobic.prism.design.PrismHaptics.tick(view); onClick() }
-            .graphicsLayer { alpha = shown },
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-    ) {
-        PrismIcon(icon, null, size = 22.dp, tint = if (danger) PrismColors.Fault else PrismColors.White, modifier = Modifier.tapPop(source))
-        PrismText(label, style = Prism.type.caption, color = if (danger) PrismColors.Fault else PrismColors.Silver, maxLines = 1)
-    }
-}
+    onDelete: () -> Unit, onMore: () -> Unit) = SelectionBar(enabled, listOf(
+    SelectionKey(R.drawable.ic_cloud_upload, uploadLabel, onClick = onUpload),
+    SelectionKey(R.drawable.ic_move, "Move", onClick = onMove),
+    SelectionKey(R.drawable.ic_copy, "Copy", onClick = onCopy),
+    SelectionKey(R.drawable.ic_trash, "Delete", danger = true, onClick = onDelete),
+    SelectionKey(R.drawable.ic_more, "More", onClick = onMore),
+))
 
 /** Picks a folder on the phone to move or copy into (beta22): open folders, go up, make a new one. */
 @Composable
@@ -760,21 +680,6 @@ private fun shareFiles(context: android.content.Context, files: List<File>) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SortBar(sort: FileSort, onSort: (FileSort) -> Unit, selecting: Boolean, onSelecting: (Boolean) -> Unit, newFolder: (() -> Unit)?) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s),
-        itemVerticalAlignment = Alignment.CenterVertically) {
-        listOf("name" to "Name", "size" to "Size", "date" to "Date", "type" to "Type").forEach { (key, label) ->
-            val active = sort.by == key
-            GlassChoiceChip(if (active) "$label ${if (sort.descending) "↓" else "↑"}" else label, active,
-                { onSort(if (active) sort.copy(descending = !sort.descending) else FileSort(key, key == "size" || key == "date")) })
-        }
-        GlassChoiceChip(if (selecting) "Done" else "Select", selecting, { onSelecting(!selecting) })
-        if (newFolder != null) GlassIconButton(R.drawable.ic_folder_add, "New folder", newFolder, tint = PrismColors.Muted)
-    }
-}
-
 /** Whether a phone file is already in PRISM Cloud (same name and size), for the cloud mark on rows (beta11). */
 internal val LocalBackedUp = androidx.compose.runtime.staticCompositionLocalOf<(PhoneFile) -> Boolean> { { false } }
 
@@ -792,91 +697,23 @@ internal fun BackupMarks(content: @Composable () -> Unit) {
     androidx.compose.runtime.CompositionLocalProvider(LocalBackedUp provides check, content = content)
 }
 
-/** One file or folder: preview or icon, name, size and date, star, cloud mark, and its menu. */
+/** One file or folder: preview or icon, name, size and date, star and cloud mark (the explorer kit's row, beta34). */
 @Composable
 internal fun FileRow(file: PhoneFile, starred: Boolean, selecting: Boolean, selected: Boolean, onClick: () -> Unit,
     detail: String? = null, backedUp: Boolean = LocalBackedUp.current(file), onLongClick: (() -> Unit)? = null,
     bounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null) {
     val context = LocalContext.current
-    val shape = RoundedCornerShape(PrismRadius.tile)
-    // beta22: a picked row sinks a touch and its check pops in on a spring.
-    val pick by androidx.compose.animation.core.animateFloatAsState(if (selecting && selected) 1f else 0f,
-        androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 520f), label = "Pick")
-    val label = if (selecting) "${file.name}, ${if (selected) "selected" else "not selected"}" else if (file.folder) "Open folder ${file.name}" else file.name
-    Row(
-        Modifier.entrance().fillMaxWidth()
-            .graphicsLayer { val s = 1f - 0.018f * pick; scaleX = s; scaleY = s }
-            .then(if (onLongClick != null) Modifier.prismCombinedClickable(label = label, longLabel = "Select", depth = PrismMotion.PressDepthLarge,
-                shape = shape, onLongClick = onLongClick, onClick = onClick)
-                else Modifier.prismClickable(label = label, depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick))
-            .clip(shape).background(if (selected) PrismColors.Well else PrismColors.Surface, shape).padding(PrismSpace.s),
-        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val thumb by produceState<Bitmap?>(null, file.path) {
-            if (file.kind == FileKind.Image || file.kind == FileKind.Video || file.kind == FileKind.Apk) value = PhoneFiles.thumbnail(context, file)
-        }
-        Box(Modifier.size(48.dp).then(if (bounds != null) Modifier.onGloballyPositioned { bounds(it.boundsInRoot()) } else Modifier)
-            .clip(RoundedCornerShape(14.dp)).background(PrismColors.Well), contentAlignment = Alignment.Center) {
-            val image = thumb
-            if (image != null) Image(remember(image) { image.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else PrismIcon(icon(file.kind), null, size = 22.dp, tint = PrismColors.Silver)
-            if (selecting) {
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = pick.coerceIn(0f, 1f) }.background(PrismColors.Accent.copy(alpha = 0.35f)))
-                Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(18.dp).border(1.5.dp, Color.White.copy(alpha = 0.92f), CircleShape)
-                    .background(Color.Black.copy(alpha = 0.22f), CircleShape))
-                Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(18.dp).graphicsLayer { scaleX = pick; scaleY = pick }
-                    .background(PrismColors.Accent, CircleShape).border(1.5.dp, Color.White.copy(alpha = 0.92f), CircleShape), contentAlignment = Alignment.Center) {
-                    PrismIcon(R.drawable.ic_check, null, size = 12.dp, tint = PrismColors.OnAccent)
-                }
-            }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs), verticalAlignment = Alignment.CenterVertically) {
-                PrismText(file.name, Modifier.weight(1f, fill = false), style = Prism.type.headline, maxLines = 1)
-                if (starred) PrismIcon(R.drawable.ic_star_filled, "Starred", size = 14.dp, tint = PrismColors.Caution)
-                if (backedUp) PrismIcon(R.drawable.ic_cloud, "Backed up", size = 14.dp, tint = PrismColors.Success)
-            }
-            Note(detail ?: describe(context, file), modifier = Modifier.semantics { contentDescription = describe(context, file) })
-        }
+    val described = describe(context, file)
+    ExplorerRow(file.name, detail ?: described, icon(file.kind), file.folder, selecting, selected, onClick, onLongClick,
+        thumbKey = file.path,
+        thumb = if (file.kind == FileKind.Image || file.kind == FileKind.Video || file.kind == FileKind.Apk) ({ PhoneFiles.thumbnail(context, file) }) else null,
+        bounds = bounds, description = described) {
+        if (starred) PrismIcon(R.drawable.ic_star_filled, "Starred", size = 14.dp, tint = PrismColors.Caution)
+        if (backedUp) PrismIcon(R.drawable.ic_cloud, "Backed up", size = 14.dp, tint = PrismColors.Success)
     }
 }
 
-private fun describe(context: android.content.Context, file: PhoneFile): String {
-    val date = if (file.modified > 0) DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(file.modified)) else ""
-    val size = if (file.folder) "${file.size} item${if (file.size == 1L) "" else "s"}" else Formatter.formatShortFileSize(context, file.size)
-    return listOf(size, date).filter { it.isNotBlank() }.joinToString(" · ")
-}
-
-@Composable
-private fun MenuRow(@DrawableRes icon: Int, text: String, onClick: () -> Unit) = MenuRow(icon, text, false, onClick)
-
-@Composable
-private fun MenuRow(@DrawableRes icon: Int, text: String, danger: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(PrismRadius.control)
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).prismClickable(label = text, depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
-        .padding(horizontal = PrismSpace.s),
-        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-        PrismIcon(icon, null, size = 20.dp, tint = if (danger) PrismColors.Fault else PrismColors.Silver)
-        PrismText(text, style = Prism.type.body, color = if (danger) PrismColors.Fault else PrismColors.White)
-    }
-}
-
-@Composable
-private fun NameDialog(title: String, initial: String, action: String, dismiss: () -> Unit, done: (String) -> Unit) {
-    var name by rememberSaveable { mutableStateOf(initial) }
-    GlassDialog(dismiss, title, actions = {
-        GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet)
-        GlassButton(action, { done(name) }, kind = ButtonKind.Primary, enabled = name.isNotBlank() && '/' !in name)
-    }) { GlassField(name, { name = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "Name") }
-}
-
-@Composable
-private fun ConfirmDelete(count: Int, dismiss: () -> Unit, confirm: () -> Unit) {
-    GlassDialog(dismiss, if (count == 1) "Delete this?" else "Delete $count items?", actions = {
-        GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet)
-        GlassButton("Delete", confirm, kind = ButtonKind.Danger)
-    }) { Note("They're removed from the phone for good. Folders are deleted with everything in them.") }
-}
+private fun describe(context: android.content.Context, file: PhoneFile) = entryDetail(context, file.folder, file.size, file.modified)
 
 // -------------------------------------------------------------------------------------------------
 // Search
