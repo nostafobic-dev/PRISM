@@ -352,9 +352,8 @@ object MediaEngine {
                 store.update(job.id) { it.copy(state = JobState.PROCESSING, status = "Adding an index for seeking") }
                 val indexed = File(work, "indexed.${source.extension}")
                 try {
-                    ffmpeg(context, job.id, MediaIndex.remuxArguments(source.absolutePath, indexed.absolutePath))
-                    if (MediaIndex.seekable(indexed) == true) { source.delete(); source = indexed }
-                    PrismLog.i("download", "Added an index to a ${source.extension} video that had none")
+                    index(context, job.id, source, indexed, 0) {}
+                    source.delete(); source = indexed
                 } catch (e: Exception) {
                     checkCancelled(job.id)
                     if (e is CancellationException) throw e
@@ -638,14 +637,38 @@ object MediaEngine {
      */
     fun addIndex(context: Context, input: File, output: File, jobId: String, durationMs: Long = 0, onProgress: (Float) -> Unit = {}) {
         init(context)
-        try {
-            ffmpeg(context, jobId, MediaIndex.remuxArguments(input.absolutePath, output.absolutePath), durationMs, onProgress)
-            if (output.length() == 0L) throw ConvertProblem.Failed("FFmpeg produced an empty file.")
-            if (MediaIndex.seekable(output) != true) throw ConvertProblem.Failed("The copy still couldn't be jumped in.")
-        } catch (e: Throwable) {
-            output.delete()
-            throw e
-        } finally { cancelled.remove(jobId) }
+        try { index(context, jobId, input, output, durationMs, onProgress) } finally { cancelled.remove(jobId) }
+    }
+
+    /**
+     * beta45: tries [MediaIndex.remuxAttempts] in turn until one makes a copy the player can jump in. Each failure
+     * goes to the beta log with FFmpeg's own reason, the file's paths and name taken out. A copy whose index can't
+     * be checked in time is kept (FFmpeg always writes one); only a copy known to lack it counts as a failure.
+     */
+    private fun index(context: Context, id: String, input: File, output: File, durationMs: Long, onProgress: (Float) -> Unit) {
+        val attempts = MediaIndex.remuxAttempts(input.absolutePath, output.absolutePath)
+        PrismLog.i("index", "Adding an index: ${input.extension.lowercase()}, ${input.length() shr 20} MB, ${durationMs / 60_000} min, " +
+            "${if (input.absolutePath.startsWith("/storage/emulated")) "phone storage" else if (input.absolutePath.startsWith("/storage/")) "memory card" else "app storage"}, " +
+            "writing ${if (output.parentFile == input.parentFile) "beside it" else "in PRISM's cache"}")
+        var last: Exception? = null
+        for ((i, arguments) in attempts.withIndex()) {
+            checkCancelled(id)
+            try {
+                ffmpeg(context, id, arguments, durationMs, onProgress)
+                if (output.length() == 0L) throw ConvertProblem.Failed("FFmpeg produced an empty file.")
+                if (MediaIndex.seekable(output) == false) throw ConvertProblem.Failed("The copy still had no index.")
+                PrismLog.i("index", "Index added (way ${i + 1} of ${attempts.size})")
+                return
+            } catch (e: CancellationException) {
+                output.delete(); throw e
+            } catch (e: Exception) {
+                checkCancelled(id)
+                output.delete()
+                last = e
+                PrismLog.w("index", "Way ${i + 1} of ${attempts.size} failed: ${MediaIndex.redact(e.message ?: e.javaClass.simpleName, input, output)}")
+            }
+        }
+        throw last ?: ConvertProblem.Failed("The index couldn't be added.")
     }
 
     /** Reads streams and duration with the bundled ffprobe. */

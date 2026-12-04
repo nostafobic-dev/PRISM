@@ -2,6 +2,13 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta45: MKVs without a usable index jump (owner's beta log)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `PrismExtractors` + `SeekingMatroskaExtractor`: Media3's MKV reader wrapped; with a length but no usable cues, Media3's `BinarySearchSeeker` over cluster timestamps; resync to the next cluster after a jump | ✅ code + tests (`Beta45Test`: Media3 alone can't jump in `nocues.mkv`, PRISM lands within a keyframe of 10/300/721/1100/1195 s; indexed MKVs unchanged; no-length MKVs unchanged; false cluster marks rejected) · *Test this* on a phone (N-97) |
+| 2 | Fix: three ways in turn, FFmpeg's reason in the beta log without paths or names | ✅ code + test (`remuxAttempts`, `redact`) (N-97) |
+
 ## 2.0.0-beta44: videos without an index (owner's report on long videos)
 
 | # | Item | Status |

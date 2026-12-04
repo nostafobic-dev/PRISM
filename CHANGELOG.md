@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2.0.0-beta45 · 2026-12-05
+
+The owner's beta log on beta44: the 156-minute MKV was a video the player couldn't jump in, as suspected, but **Fix** failed on the phone (twice).
+
+**Fixed**
+- **Jumping in MKV videos without a usable index** (N-97). The player's MKV reader only finds the index through a table at the start of the file; when the index is missing, or that table points to another table instead, it turns jumping off even though it knows the length. Now PRISM's player searches such a file by time instead, like VLC: it guesses a place, finds the next piece of video there, reads its time, and narrows down in a few steps. The 10-second buttons, the seek bar and swiping work right away, with nothing to fix and the file unchanged. Videos with a usable index are played exactly as before. Cloud MKVs get it too (each jump reads a little more from the cloud).
+- **Fix, when it's still needed** (videos without even a known length, or other kinds): it now tries two more careful ways if the first fails (only video, audio and subtitles; timestamps rebuilt), and the beta log says why each one failed (FFmpeg's own words, with the file's paths and name taken out).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta45 (255)`.
+- [ ] Open the 156-minute MKV: no note this time; the 10-second buttons, the seek bar and swiping jump within a second or two. Try the start, the middle and near the end.
+- [ ] Other long and short videos: as before.
+- [ ] If anything still can't jump, send the beta log: it says which kind of video and, if Fix was tried, why it failed.
+- [ ] Everything in beta44's and earlier **Test this** below.
+
 ## 2.0.0-beta44 · 2026-12-05
 
 The owner's report: in long videos (over an hour), the 10-second buttons and the seek bar didn't work.

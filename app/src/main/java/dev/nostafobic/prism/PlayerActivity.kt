@@ -251,8 +251,9 @@ class PlayerActivity : ComponentActivity() {
                 MediaEngine.cancel(jobId)
                 throw e
             } catch (e: Exception) {
+                // beta45: the reason is in the beta log (from MediaEngine, without paths or names); here a short line.
                 PrismLog.w("player", "Couldn't add an index: ${e.javaClass.simpleName}")
-                note("Couldn't fix this video: ${userError(e)}")
+                note("Couldn't fix this video: ${userError(e).lineSequence().lastOrNull { it.isNotBlank() }.orEmpty().take(160)}")
             }
         }
     }

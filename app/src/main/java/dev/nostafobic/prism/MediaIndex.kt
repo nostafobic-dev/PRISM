@@ -10,7 +10,6 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.FileDataSource
 import androidx.media3.extractor.DefaultExtractorInput
-import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorOutput
 import androidx.media3.extractor.PositionHolder
@@ -39,17 +38,42 @@ internal object MediaIndex {
     fun fixedExtension(name: String): String = name.substringAfterLast('.', "").lowercase().takeIf { it in SAME } ?: "mkv"
 
     /** FFmpeg arguments that copy every stream of [input] into [output] with an index; progress lines on stdout. */
-    fun remuxArguments(input: String, output: String): List<String> {
+    fun remuxArguments(input: String, output: String): List<String> = remuxAttempts(input, output).first()
+
+    /**
+     * beta45: the ways to try, in order, all copying without re-encoding. The first keeps every stream. The owner's
+     * 156-minute MKV failed with it on the phone (the reason wasn't logged), so the next ones keep only video,
+     * audio and subtitles and rebuild messy timestamps, then video and audio alone.
+     */
+    fun remuxAttempts(input: String, output: String): List<List<String>> {
         val mp4 = output.substringAfterLast('.').lowercase() in setOf("mp4", "m4v", "mov")
-        return listOf("-y", "-v", "error", "-nostdin", "-progress", "pipe:1", "-nostats", "-i", input,
-            "-map", "0", "-dn", "-ignore_unknown", "-c", "copy") +
-            (if (mp4) listOf("-movflags", "+faststart") else emptyList()) + output
+        val start = listOf("-y", "-v", "error", "-nostdin", "-progress", "pipe:1", "-nostats")
+        val end = (if (mp4) listOf("-movflags", "+faststart") else emptyList()) + output
+        val timestamps = listOf("-fflags", "+genpts+discardcorrupt", "-err_detect", "ignore_err")
+        return listOf(
+            start + listOf("-i", input, "-map", "0", "-dn", "-ignore_unknown", "-c", "copy") + end,
+            start + timestamps + listOf("-i", input, "-map", "0:v?", "-map", "0:a?", "-map", "0:s?", "-c", "copy",
+                "-avoid_negative_ts", "make_zero", "-max_muxing_queue_size", "9999") + end,
+            start + timestamps + listOf("-i", input, "-map", "0:v:0", "-map", "0:a?", "-c", "copy",
+                "-avoid_negative_ts", "make_zero", "-max_muxing_queue_size", "9999") + end,
+        )
+    }
+
+    /** beta45: [text] (an FFmpeg message) with the file's paths and name taken out, for the beta log. */
+    fun redact(text: String, vararg files: File): String {
+        var out = text
+        for (f in files) {
+            out = out.replace(f.absolutePath, "<file>").replace(f.name, "<name>")
+            f.nameWithoutExtension.takeIf { it.length >= 4 }?.let { out = out.replace(it, "<name>") }
+        }
+        return out.replace(Regex("(/storage|/sdcard|/data|/mnt)/[^\\s:'\"]*"), "<path>").take(600)
     }
 
     /** Reads [file] with the player's readers until one of them knows how (and whether) it can jump. */
     private fun seekMap(file: File): SeekMap? {
         val uri = Uri.fromFile(file)
-        val extractor = DefaultExtractorsFactory().createExtractors(uri, emptyMap()).firstOrNull { e ->
+        // beta45: the player's own readers (PrismExtractors), so MKVs it can search by time count as jumpable.
+        val extractor = PrismExtractors().createExtractors(uri, emptyMap()).firstOrNull { e ->
             val source = FileDataSource()
             try {
                 val length = source.open(DataSpec(uri))

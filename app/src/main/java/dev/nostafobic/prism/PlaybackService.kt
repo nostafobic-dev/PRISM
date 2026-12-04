@@ -32,8 +32,10 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
             // beta32: songs straight from the cloud (prism-cloud://), streamed as they play.
+            // beta45: PRISM's readers: MKVs whose index Media3 can't use are searched by time (PrismExtractors).
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
-                androidx.media3.datasource.DefaultDataSource.Factory(this, dev.nostafobic.prism.cloud.PrismNetworkDataSource.Factory(this))))
+                androidx.media3.datasource.DefaultDataSource.Factory(this, dev.nostafobic.prism.cloud.PrismNetworkDataSource.Factory(this)),
+                PrismExtractors()))
             .build()
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
