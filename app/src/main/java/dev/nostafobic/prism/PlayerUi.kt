@@ -293,12 +293,16 @@ private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit) {
 
 /** Subtitles drawn over the picture: white text with a soft dark box, readable on any frame. */
 @Composable
-private fun Cues(text: String, fullscreen: Boolean, modifier: Modifier) {
+private fun Cues(text: String, fullscreen: Boolean, lift: () -> androidx.compose.ui.unit.Dp, modifier: Modifier) {
     if (text.isBlank()) return
-    Box(modifier.fillMaxWidth().padding(horizontal = PrismSpace.l, vertical = if (fullscreen) 56.dp else PrismSpace.m), contentAlignment = Alignment.BottomCenter) {
-        PrismText(text, Modifier.background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp),
-            style = Prism.type.body.copy(fontSize = if (fullscreen) 20.sp else 16.sp, lineHeight = if (fullscreen) 26.sp else 21.sp,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center), color = Color.White)
+    // beta43 (owner): plain white text, no box, like VLC and MX Player; a soft shadow keeps it readable on bright
+    // scenes. It sits lower than before and moves up only while the controls cover it.
+    val d = androidx.compose.ui.platform.LocalDensity.current.density
+    Box(modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(0, -lift().roundToPx()) }
+        .padding(horizontal = PrismSpace.l, vertical = if (fullscreen) 20.dp else 6.dp), contentAlignment = Alignment.BottomCenter) {
+        PrismText(text, style = Prism.type.body.copy(fontSize = if (fullscreen) 20.sp else 16.sp, lineHeight = if (fullscreen) 26.sp else 21.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, d), blurRadius = 5f * d)), color = Color.White)
     }
 }
 
@@ -544,8 +548,9 @@ private enum class Level { Brightness, Volume }
  * The video with its overlay controls. Tap shows or hides them (they hide on their own after 3 s of play),
  * double-tap the left or right third to skip 10 s, the middle to play/pause. Sideways (beta21), swipe up or down on
  * the left for brightness and on the right for volume; upright, swiping down shrinks the player to the mini player.
- * Swiping left or right goes to the next or previous video. Turning between upright and sideways, the picture turns
- * and grows (or shrinks) into its new place instead of jumping.
+ * Swiping left or right moves through the video like VLC and MX Player (beta43; it used to change videos). The lock
+ * (beta43) ignores every touch until it's unlocked. Turning between upright and sideways, the picture turns and grows
+ * (or shrinks) into its new place instead of jumping.
  */
 @Composable
 private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActions, surface: @Composable (Modifier) -> Unit,
@@ -561,17 +566,21 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     val haptics = LocalView.current
     var level by remember { mutableStateOf<Level?>(null) }
     val levelValue = remember { mutableFloatStateOf(0f) }
-    val showChrome = chrome || !view.playing || scrubbing
+    // beta43: the lock (no touch does anything but show the unlock button) and the sideways seek's target.
+    var locked by remember { mutableStateOf(false) }
+    var unlockShown by remember { mutableStateOf(false) }
+    LaunchedEffect(locked, unlockShown, poke) { if (locked && unlockShown) { delay(3_000); unlockShown = false } }
+    androidx.activity.compose.BackHandler(enabled = locked) { unlockShown = true; poke++ }
+    var seeking by remember { mutableStateOf(false) }
+    val seekFrom = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    val seekTo = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    val showChrome = (chrome || !view.playing || scrubbing) && !locked
     val reduced = rememberReducedMotion()
-    val slide = remember { Animatable(0f) }
-    val swipeArmed = remember { booleanArrayOf(false) }
     val turn = remember { Animatable(0f) }
     val grow = remember { Animatable(1f) }
     val lastWidth = remember { mutableIntStateOf(0) }
     val turnedFrom = remember { mutableIntStateOf(rotation) }
     val currentRotation by androidx.compose.runtime.rememberUpdatedState(rotation)
-    val hasNext by androidx.compose.runtime.rememberUpdatedState(view.hasNext)
-    val hasPrevious by androidx.compose.runtime.rememberUpdatedState(view.hasPrevious)
 
     fun skip(side: Int) {
         actions.skip(side * 10_000L)
@@ -583,6 +592,10 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
 
     BoxWithConstraints(
         modifier.background(Color.Black)
+            .then(if (locked) Modifier.pointerInput("locked") {
+                // beta43: locked, a tap only brings up the unlock button.
+                detectTapGestures(onTap = { unlockShown = true; poke++ })
+            } else Modifier
             .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { chrome = !chrome; poke++ },
@@ -610,29 +623,24 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 }
             } else minimizeDrag)
             .pointerInput(Unit) {
-                // Next or previous video with a sideways swipe; the picture follows the finger a little.
+                // beta43 (owner): a sideways swipe moves through the video like VLC and MX Player: the whole width is
+                // 90 seconds (or the whole video when it's shorter); the time shows while dragging and the player
+                // jumps there when the finger lifts (one jump, which also suits videos streamed from the cloud).
                 detectHorizontalDragGestures(
-                    onDragEnd = {
-                        val go = when {
-                            slide.value < -size.width * 0.22f && hasNext -> -1
-                            slide.value > size.width * 0.22f && hasPrevious -> 1
-                            else -> 0
-                        }
-                        swipeArmed[0] = false
-                        scope.launch {
-                            if (go != 0) { if (go < 0) actions.next() else actions.previousItem() }
-                            slide.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 420f))
-                        }
+                    onDragStart = {
+                        seekFrom.longValue = clock.position; seekTo.longValue = clock.position
+                        seeking = clock.duration > 0
+                        if (seeking) PrismHaptics.tick(haptics)
                     },
-                    onDragCancel = { scope.launch { slide.animateTo(0f) } },
+                    onDragEnd = { if (seeking) { actions.seekTo(seekTo.longValue); poke++ }; seeking = false },
+                    onDragCancel = { seeking = false },
                 ) { change, dx ->
+                    if (!seeking) return@detectHorizontalDragGestures
                     change.consume()
-                    val next = (slide.value + dx * 0.5f).coerceIn(-size.width * 0.3f, size.width * 0.3f)
-                    val over = (next < -size.width * 0.22f && hasNext) || (next > size.width * 0.22f && hasPrevious)
-                    if (over != swipeArmed[0]) { swipeArmed[0] = over; PrismHaptics.threshold(haptics, over) }
-                    scope.launch { slide.snapTo(next) }
+                    val span = minOf(clock.duration, SWIPE_SEEK_SPAN_MS).toFloat()
+                    seekTo.longValue = (seekTo.longValue + dx / size.width * span).toLong().coerceIn(0L, clock.duration)
                 }
-            },
+            }),
         contentAlignment = Alignment.Center,
     ) {
         val wide = maxWidth / maxHeight > view.aspect
@@ -654,10 +662,12 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
             .graphicsLayer {
                 rotationZ = turn.value
                 scaleX = grow.value; scaleY = grow.value
-                translationX = slide.value
             }) {
             surface(Modifier.fillMaxSize())
-            Cues(view.cue, fullscreen, Modifier.align(Alignment.BottomCenter))
+            // beta43: the subtitles move up out of the way only when the controls cover the bottom of the picture.
+            val lift by androidx.compose.animation.core.animateDpAsState(
+                if (showChrome && (fullscreen || view.aspect < 1f)) 76.dp else 0.dp, tween(220), label = "Cue lift")
+            Cues(view.cue, fullscreen, { lift }, Modifier.align(Alignment.BottomCenter))
         }
 
         // Double tap: a small badge on that side, three arrows running and the seconds (YouTube-like, beta11; no wash).
@@ -693,11 +703,14 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         PrismText(view.title, style = Prism.type.headline, color = Color.White, maxLines = 1)
                         if (view.position.isNotBlank()) PrismText(view.position, style = Prism.type.caption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
                     }
+                    // beta43: lock the screen against stray touches (VLC, MX Player).
+                    MediaButton(R.drawable.ic_lock_line, "Lock screen", { locked = true; unlockShown = true; poke++ }, iconSize = 22.dp, tint = Color.White)
                     MediaButton(R.drawable.ic_pip, "Picture in picture", actions::pip, iconSize = 22.dp, tint = Color.White)
                     MediaButton(R.drawable.ic_more, "Playback options", openOptions, iconSize = 22.dp, tint = Color.White)
                 }
                 // Middle: skip back, play/pause, skip ahead.
-                Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 44.dp else PrismSpace.xxl),
+                Row(Modifier.align(Alignment.Center).graphicsLayer { alpha = if (seeking) 0f else 1f },
+                    horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 44.dp else PrismSpace.xxl),
                     verticalAlignment = Alignment.CenterVertically) {
                     MediaButton(R.drawable.ic_back10, "Back 10 seconds", { skip(-1); poke++ }, Modifier.underBadge(-1), size = 56.dp, iconSize = 32.dp, scrim = true, tint = Color.White)
                     if (!view.buffering) TransportButton(view.playing, { actions.playPause(); poke++ }, size = if (fullscreen) 60.dp else 54.dp, glass = true)
@@ -734,6 +747,34 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 }
             }
         }
+
+        // beta43: while swiping sideways, how far and where to, in place of the middle buttons.
+        if (seeking) SeekReadout({ seekTo.longValue - seekFrom.longValue }, { seekTo.longValue }, clock.duration, Modifier.align(Alignment.Center))
+
+        // beta43: locked, a tap shows this for a few seconds; only it can unlock.
+        AnimatedVisibility(locked && unlockShown, Modifier.align(Alignment.BottomCenter), enter = fadeIn(tween(160)), exit = fadeOut(tween(260))) {
+            Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (fullscreen) PrismSpace.xl else 56.dp),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                MediaButton(R.drawable.ic_lock_line, "Unlock screen", { locked = false; unlockShown = false; chrome = true; poke++ },
+                    size = 56.dp, iconSize = 26.dp, scrim = true, tint = Color.White)
+                PrismText("Screen locked · tap the lock to unlock", Modifier.background(Color(0x80000000), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 4.dp), style = Prism.type.caption, color = Color.White)
+            }
+        }
+    }
+}
+
+/** The whole screen's width of sideways swipe, in milliseconds of video (beta43). */
+private const val SWIPE_SEEK_SPAN_MS = 90_000L
+
+/** The sideways seek's readout (beta43): "+0:32" and where that lands. Reads its numbers here, so only this redraws. */
+@Composable
+private fun SeekReadout(delta: () -> Long, target: () -> Long, duration: Long, modifier: Modifier) {
+    Column(modifier.background(Color(0xB3000000), RoundedCornerShape(20.dp)).padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally) {
+        val d = delta()
+        PrismText((if (d < 0) "−" else "+") + mediaClock(kotlin.math.abs(d)), style = Prism.type.title, color = Color.White)
+        PrismText("${mediaClock(target())} / ${mediaClock(duration)}", style = Prism.type.caption, color = Color.White.copy(alpha = 0.75f))
     }
 }
 

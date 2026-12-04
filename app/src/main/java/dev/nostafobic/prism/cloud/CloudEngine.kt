@@ -504,6 +504,24 @@ class CloudEngine(
         } finally { file.delete() }
     }
 
+    /**
+     * beta43: attaches [bytes] as the preview of [node], already in the cloud (a song's cover found after it was
+     * uploaded). Encrypted with the file's own key like any preview, it goes out with the next pack.
+     */
+    suspend fun addPreview(node: CloudNode, bytes: ByteArray) {
+        if (node.thumb != null || node.folder) return
+        val key = if (node.encrypted) node.key ?: return else null
+        val stored = if (key != null) withContext(Dispatchers.IO) {
+            java.io.ByteArrayOutputStream().also { out -> CloudCrypto.encrypt(key, bytes.inputStream(), out) }.toByteArray()
+        } else bytes
+        val full = previewLock.withLock {
+            if (pendingPreviews.any { it.first == node.id }) return
+            pendingPreviews += node.id to stored
+            pendingPreviews.size >= PACK_FILES || pendingPreviews.sumOf { it.second.size } >= PACK_BYTES
+        }
+        if (full) flushPreviews()
+    }
+
     /** Whether previews are waiting for a pack. */
     suspend fun previewsWaiting(): Boolean = previewLock.withLock { pendingPreviews.isNotEmpty() }
 

@@ -2,6 +2,14 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta43: player like VLC/MX, folder backup at the top, song covers (owner's list)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Subtitles without a box (white, soft shadow), lower, lifted over the controls; sideways swipe seeks (90 s per width, jump on release); lock (all touch and back ignored, tap shows unlock) | ✅ code + tests + screenshots (`Beta43Test`; `player-video-{cues,cues-full,locked}`) · *Test this* on a phone (N-93) |
+| 2 | Folder backup to the top of the cloud; `flattenOldFolderBackups` moves old ones, merging same-named folders, never replacing files | ✅ code + test (`CloudTest.oldFolderBackupsMoveToTheTopWithoutLosingAnything`) (N-94) |
+| 3 | Song covers: previews for new uploads; older songs' covers read once through the streaming reader (`CloudMediaSource`, `songCover`) and attached with `addPreview`; explorer rows, mini player, Up next | ✅ code + tests (`CloudTest` cover preview + media source) · *Test this* on a phone (Robolectric can't read real tags) (N-95) |
+
 ## 2.0.0-beta42: names keep their extension; transfer shutdown race
 
 | # | Item | Status |

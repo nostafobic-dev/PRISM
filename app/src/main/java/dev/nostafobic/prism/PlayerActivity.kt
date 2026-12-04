@@ -248,7 +248,8 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private suspend fun thumbnail(entry: QueueEntry): ImageBitmap? =
-        if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(entry.uri)) null
+        // beta43: cloud songs in the queue show their covers too.
+        if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(entry.uri)) dev.nostafobic.prism.cloud.Cloud.get(this).coverFor(entry.uri)?.asImageBitmap()
         else Thumbnails.load(this, LibraryItem(entry.uri, entry.title, GrabFiles.mimeType(entry.title), 0, 0, ""))
 
     private val actions = object : PlayerActions {

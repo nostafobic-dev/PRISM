@@ -1584,6 +1584,53 @@ class Cloud private constructor(private val context: Context) {
 
     private val previewGate = kotlinx.coroutines.sync.Semaphore(3)
 
+    /**
+     * beta43: a song's cover, for lists, the mini player and the queue. Songs uploaded since beta43 carry it as their
+     * preview. For older ones the picture in the song's tags is read from the cloud once (only the parts of the file
+     * the tags are in, through the streaming reader), shown, and attached as the file's preview, encrypted like any
+     * other, so it isn't read again here or on another phone. Songs without a picture are remembered on this phone
+     * (their ids only), so they aren't read again either.
+     */
+    suspend fun cover(node: CloudNode, space: CloudSpace = CloudSpace.Cloud): Bitmap? {
+        if (node.thumb != null) return thumbnail(node, space)
+        if (node.folder || node.kind != CloudNode.Kind.Audio || node.size <= 0) return null
+        val cache = if (space == CloudSpace.Safe) safeThumbs else thumbs
+        cache.get(node.id)?.let { return it }
+        if (node.id in coverPrefs.getStringSet(NO_COVER, emptySet()).orEmpty()) return null
+        val engine = engineFor(space) ?: return null
+        val found = coverGate.withPermit {
+            cache.get(node.id)?.let { return it }
+            withContext(Dispatchers.IO) { runCatching { songCover(engine.reader(node, ahead = 0)) } }
+        }
+        // TDLib's copy of the parts read isn't kept, unless the song is being played.
+        val playing = synchronized(readers) { "${space.name}:${node.id}" in readers }
+        if (!playing) backend?.let { b -> scope.launch { node.parts.forEach { runCatching { b.release(it) } } } }
+        val bytes = found.getOrNull()
+        if (found.isSuccess && bytes == null) {
+            val none = coverPrefs.getStringSet(NO_COVER, emptySet()).orEmpty()
+            coverPrefs.edit().putStringSet(NO_COVER, (none + node.id).toList().takeLast(5_000).toSet()).apply()
+        }
+        found.exceptionOrNull()?.let { PrismLog.w("cloud", "A song's cover couldn't be read (${node.id}): ${it.javaClass.simpleName}") }
+        bytes ?: return null
+        val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        cache.put(node.id, bitmap)
+        runCatching { engine.addPreview(node, bytes) }
+        coverFlush?.cancel()
+        coverFlush = scope.launch { delay(8_000); sendPreviews() }
+        return bitmap
+    }
+
+    /** The cover of the cloud song at a `prism-cloud://` [uri] (beta43), or null. */
+    suspend fun coverFor(uri: Uri): Bitmap? {
+        val (space, id) = CloudStreams.parse(uri) ?: return null
+        val node = engineFor(space)?.index?.get(id) ?: return null
+        return cover(node, space)
+    }
+
+    private val coverGate = kotlinx.coroutines.sync.Semaphore(2)
+    private var coverFlush: Job? = null
+    private val coverPrefs get() = context.getSharedPreferences("prism.cloud.covers", Context.MODE_PRIVATE)
+
     // ---------------------------------------------------------------------------------------------
     // Sources
     // ---------------------------------------------------------------------------------------------
@@ -1600,7 +1647,10 @@ class Cloud private constructor(private val context: Context) {
         return CloudSource(
             name, size(uri) ?: -1, mime, modified,
             open = { context.contentResolver.openInputStream(uri) ?: throw CloudTransferException("PRISM can't read $name.") },
-            thumbnail = if (visual) ({ preview(uri, mime) }) else null,
+            // beta43: a song's preview is the cover in its tags.
+            thumbnail = if (visual) ({ preview(uri, mime) }) else if (mime.startsWith("audio/")) ({
+                runCatching { MediaMetadataRetriever().use { r -> r.setDataSource(context, uri); r.embeddedPicture } }.getOrNull()?.let(::coverPreview)
+            }) else null,
             width = w, height = h, durationMs = duration, source = sourceId,
         )
     }
@@ -1636,6 +1686,7 @@ class Cloud private constructor(private val context: Context) {
     }
 
     companion object {
+        private const val NO_COVER = "none"
         private const val CONNECTED = "connected"
         private const val API_ID = "apiId"
         private const val API_HASH = "apiHash"
@@ -1720,4 +1771,52 @@ internal fun channelChoice(search: ChannelSearch, previous: Long?, hasKey: Boole
     is ChannelSearch.Found -> ChannelChoice.Use(search.chat)
     ChannelSearch.Unsure -> if (previous != null && hasKey) ChannelChoice.Use(previous) else ChannelChoice.CantReach
     ChannelSearch.None -> ChannelChoice.Create
+}
+
+/** beta43: a song's embedded picture as a preview like the others: a JPEG whose longest side is about 320 px. */
+internal fun coverPreview(picture: ByteArray): ByteArray? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(picture, 0, picture.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= 320 && bounds.outHeight / (sample * 2) >= 320) sample *= 2
+    val bitmap = BitmapFactory.decodeByteArray(picture, 0, picture.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
+    return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 78, it) }.toByteArray()
+}
+
+/**
+ * beta43: the picture in a cloud song's tags, as a preview, or null when it has none. Android's tag reader asks for
+ * the parts of the file it needs and [reader] fetches just those. Throws when the cloud couldn't be read (so the song
+ * isn't taken for one without a cover).
+ */
+internal fun songCover(reader: CloudReader, timeLimitMs: Long = 25_000): ByteArray? {
+    val source = CloudMediaSource(reader, System.currentTimeMillis() + timeLimitMs)
+    val picture = try {
+        MediaMetadataRetriever().use { r -> r.setDataSource(source); r.embeddedPicture }
+    } catch (e: Exception) {
+        if (source.failed != null) throw java.io.IOException("The song couldn't be read from the cloud.", source.failed)
+        null
+    }
+    source.failed?.let { throw java.io.IOException("The song couldn't be read from the cloud.", it) }
+    return picture?.let(::coverPreview)
+}
+
+/** A cloud file as Android's media data source (beta43): reads go to the streaming reader; nothing after [deadline]. */
+internal class CloudMediaSource(private val reader: CloudReader, private val deadline: Long) : android.media.MediaDataSource() {
+    @Volatile var failed: Throwable? = null
+    override fun getSize() = reader.length
+    override fun close() {}
+    override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+        if (position >= reader.length || size <= 0) return -1
+        if (failed != null || System.currentTimeMillis() > deadline) { if (failed == null) failed = java.io.IOException("Too slow."); return -1 }
+        var done = 0
+        try {
+            while (done < size) {
+                val n = kotlinx.coroutines.runBlocking { reader.read(position + done, buffer, offset + done, size - done) }
+                if (n <= 0) break
+                done += n
+            }
+        } catch (e: Exception) { failed = e; return -1 }
+        return if (done == 0) -1 else done
+    }
 }

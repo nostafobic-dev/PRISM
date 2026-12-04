@@ -2,6 +2,27 @@
 
 Newest first.
 
+## 2.0.0-beta43 · 2026-12-05
+
+The owner's list: the player like VLC and MX Player, folder backup without the extra folder, and song covers in the cloud.
+
+**Changed**
+- **Subtitles are plain white text** (N-93): no black box. A soft shadow keeps them readable on bright scenes. They sit lower than before and move up only while the controls cover them.
+- **Swipe sideways to move through a video** (N-93), like VLC and MX Player. The whole width of the screen is 90 seconds (or the whole video if it's shorter). "+0:32" and where you'll land show while you drag, and the video jumps there when you lift your finger. This replaces swiping to the next or previous video; the Next button stays.
+- **Lock** (N-93): the lock in the player's top bar ignores every touch (taps, double taps, swipes, the back gesture) so nothing happens by accident. A tap shows the lock for a few seconds; tap it to unlock.
+- **Folder backup without the extra folder** (N-94): backed-up folders go straight to the top of your cloud under their own names, subfolders included. Folders backed up before are moved out of "Folder backups" once. Where a folder of that name already exists at the top, the contents join it. Nothing is replaced and nothing is uploaded again.
+- **Song covers in the cloud** (N-95): songs show their cover in the Cloud Explorer, the mini player and the player's Up next list, instead of a music note. New uploads carry it. For songs uploaded before, PRISM reads the cover from the song once (only the part of the file it's in), shows it, and keeps it with the song as an encrypted preview, so it's quick next time and on your other phones. Songs without a cover keep the music note.
+- **Privacy policy 2026-12-05.2**: the folder backup point says where folders go now.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta43 (253)`; the privacy policy shows 2026-12-05.2.
+- [ ] Play a video with subtitles: white text, no box, a little lower. Show the controls in full screen: the subtitles move up out of their way, and back down when they hide.
+- [ ] Swipe left and right on a video: the time shows while you drag and the video jumps when you let go. Upright and full screen.
+- [ ] Press the lock: tap, double-tap, swipe and back do nothing; a tap shows the lock; tap it to unlock.
+- [ ] Open the Cloud: the "Folder backups" folder is gone and your backed-up folders are at the top, with all their files. (If one stays, it holds only files whose names clashed.) Add a file to a backed-up folder: it goes to the folder at the top.
+- [ ] Open a cloud folder with songs: covers appear (the first time after a moment). Play one and minimize: the mini player shows the cover. Upload a new song: its cover shows right away.
+- [ ] Everything in beta42's and earlier **Test this** below.
+
 ## 2.0.0-beta42 · 2026-12-05
 
 The owner's report: Facebook videos saved without ".mp4"/".mkv" (the file itself fine), and the transfer shutdown problem found while building beta41.

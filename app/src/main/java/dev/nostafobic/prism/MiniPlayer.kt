@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -69,7 +70,7 @@ internal val MiniPlayerHeight = 64.dp
 /** What the mini player shows of the current item. */
 @Immutable
 private data class MiniState(val title: String = "", val playing: Boolean = false, val video: Boolean = false, val aspect: Float = 16f / 9,
-    val uri: Uri? = null, val hasNext: Boolean = false, val hasPrevious: Boolean = false) {
+    val uri: Uri? = null, val hasNext: Boolean = false, val hasPrevious: Boolean = false, val artwork: Int = 0) {
     companion object {
         fun of(p: Player): MiniState {
             val size = p.videoSize
@@ -80,6 +81,7 @@ private data class MiniState(val title: String = "", val playing: Boolean = fals
                 aspect = if (size.width > 0 && size.height > 0) (size.width * size.pixelWidthHeightRatio / size.height).coerceIn(0.5f, 2.4f) else 16f / 9,
                 uri = p.currentMediaItem?.mediaId?.let(Uri::parse),
                 hasNext = p.hasNextMediaItem(), hasPrevious = p.hasPreviousMediaItem(),
+                artwork = p.mediaMetadata.artworkData?.size ?: 0,
             )
         }
     }
@@ -117,10 +119,16 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
             delay(500)
         }
     }
-    val cover by produceState<ImageBitmap?>(null, state.uri, state.video) {
+    val cover by produceState<ImageBitmap?>(null, state.uri, state.video, state.artwork) {
         val uri = state.uri
         value = if (uri == null || state.video) null else runCatching {
-            Thumbnails.load(context, LibraryItem(uri, state.title, "audio/*", 0, 0, ""))
+            // beta43: a song streamed from the cloud shows the cover the player read from it, or its cloud preview.
+            if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(uri)) {
+                val embedded = controller?.mediaMetadata?.artworkData
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    embedded?.let(PlayerArt::fromBytes) ?: dev.nostafobic.prism.cloud.Cloud.get(context).coverFor(uri)
+                }?.asImageBitmap()
+            } else Thumbnails.load(context, LibraryItem(uri, state.title, "audio/*", 0, 0, ""))
         }.getOrNull()
     }
     val shift = remember { Animatable(0f) }

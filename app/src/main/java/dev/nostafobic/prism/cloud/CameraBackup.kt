@@ -59,6 +59,7 @@ object CameraBackup {
     val status: StateFlow<Status> = statusState.asStateFlow()
 
     const val FOLDER = "Camera roll"
+    /** Where folder backups went before beta43; only looked for to move them out (see [flattenOldFolderBackups]). */
     const val FOLDERS = "Folder backups"
     private const val PERIODIC = "prism-camera-periodic"
     private const val TRIGGER = "prism-camera-trigger"
@@ -243,6 +244,7 @@ object CameraBackup {
         if (!cloud.awaitReady(90_000)) { report(context, statusState.value.copy(message = "Waiting for PRISM Cloud to be signed in and unlocked.", running = false)); return 0 }
         val engine = cloud.engine ?: return 0
         runCatching { engine.sync() }
+        if (settings.folders.isNotEmpty()) runCatching { flattenOldFolderBackups(engine) }
         // Backed up by PRISM, or skipped because the same content was already in the cloud (beta18).
         val done = engine.index.sources() + cloud.knownSameContent()
         val pending = if (settings.on) scan(context, settings).filter { it.key !in done } else emptyList()
@@ -276,7 +278,32 @@ object CameraBackup {
         return uploaded
     }
 
-    /** Uploads files from the backed-up folders into "Folder backups / <folder> / …", keeping their subfolders. */
+    /**
+     * beta43 (owner): backed-up folders go straight to the top of the cloud, not under "Folder backups". Folders backed
+     * up before are moved out once: where the top already has a folder of that name, their contents join it, and a
+     * file whose name is already taken there stays where it was, so nothing is replaced or lost. Files already backed
+     * up aren't sent again (they're known by their phone path, not their place in the cloud).
+     */
+    internal suspend fun flattenOldFolderBackups(engine: CloudEngine) {
+        val old = engine.index.children(CloudIndex.ROOT).firstOrNull { it.folder && it.name == FOLDERS } ?: return
+        suspend fun merge(from: String, into: String) {
+            for (child in engine.index.children(from)) {
+                val same = engine.index.children(into).firstOrNull { it.name == child.name }
+                when {
+                    same == null -> engine.move(child.id, into)
+                    same.folder && child.folder -> {
+                        merge(child.id, same.id)
+                        if (engine.index.children(child.id).isEmpty()) engine.delete(child.id)
+                    }
+                    else -> Unit // that name is taken by a file there: this one stays where it was
+                }
+            }
+        }
+        merge(old.id, CloudIndex.ROOT)
+        if (engine.index.children(old.id).isEmpty()) engine.delete(old.id)
+    }
+
+    /** Uploads files from the backed-up folders into "<folder> / …" at the top of the cloud, keeping their subfolders (beta43). */
     private suspend fun runFolders(context: Context, cloud: Cloud, engine: CloudEngine, settings: Settings,
         files: List<Pair<File, File>>, stopped: () -> Boolean, progress: (Int, Int) -> Unit): Int {
         var uploaded = 0
@@ -285,7 +312,7 @@ object CameraBackup {
             val (folder, file) = pair
             if (folder.path !in settings(context).folders) continue
             progress(i, files.size)
-            val parents = listOf(FOLDERS, folder.name) + (file.parentFile?.relativeTo(folder)?.invariantSeparatorsPath?.split('/').orEmpty())
+            val parents = listOf(folder.name) + (file.parentFile?.relativeTo(folder)?.invariantSeparatorsPath?.split('/').orEmpty())
             val parent = runCatching { cloud.ensureFolder(parents, settings.encrypt) }.getOrNull() ?: continue
             if (cloud.uploadSources(listOf(cloud.fileSource(file, folderKey(folder, file))), parent) == 1) uploaded++
             report(context, Status(System.currentTimeMillis(), uploaded, files.size - i - 1, "Backing up folders…", running = true))

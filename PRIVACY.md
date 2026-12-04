@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-05.1 · applies to PRISM 2.0.0-beta37 and later
+Version 2026-12-05.2 · applies to PRISM 2.0.0-beta43 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -59,7 +59,7 @@ Off unless you turn it on (You → App lock). PRISM then asks for your fingerpri
 
 ## Folder backup
 
-Off unless you pick folders (Cloud → Settings → Folder backup). PRISM then reads the files in those folders, with their subfolders, and uploads new ones to your Cloud as they are, under Folder backups, encrypted. It needs Android's "All files access" for this. It checks when files change and every few hours, and uploads each file once. (It replaced the camera-roll backup in beta25; a camera-roll backup that was on became a backup of the Camera folder.)
+Off unless you pick folders (Cloud → Settings → Folder backup). PRISM then reads the files in those folders, with their subfolders, and uploads new ones to your Cloud as they are, each folder at the top of your Cloud under its own name, encrypted. (Before beta43 they went under a "Folder backups" folder; PRISM moves those to the top once, without replacing anything.) It needs Android's "All files access" for this. It checks when files change and every few hours, and uploads each file once. (It replaced the camera-roll backup in beta25; a camera-roll backup that was on became a backup of the Camera folder.)
 
 ## Files and app backup
 

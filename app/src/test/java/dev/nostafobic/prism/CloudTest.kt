@@ -255,6 +255,85 @@ class CloudTest {
         assertEquals(-1, reader.read(song.size.toLong(), buffer, 0, 10))
     }
 
+    @Test fun oldFolderBackupsMoveToTheTopWithoutLosingAnything() = runBlocking {
+        // beta43 (owner): no extra "Folder backups" folder. Old backups move to the top; a same-named folder there
+        // takes their contents; a file whose name is taken stays put (so the old folder stays, holding only it).
+        val channel = FakeChannel()
+        val engine = CloudEngine(channel, CloudCrypto.randomKey(), temp.newFolder())
+        val old = engine.makeFolder(CloudIndex.ROOT, dev.nostafobic.prism.cloud.CameraBackup.FOLDERS)
+        val screenshots = engine.makeFolder(old.id, "Screenshots")
+        engine.upload(source("a.png", byteArrayOf(1)), screenshots.id)
+        val documents = engine.makeFolder(old.id, "Documents")
+        engine.upload(source("cv.pdf", byteArrayOf(2)), documents.id)
+        engine.upload(source("notes.txt", byteArrayOf(3)), documents.id)
+        // The top already has a "Documents" folder (made by hand) with its own notes.txt.
+        val mine = engine.makeFolder(CloudIndex.ROOT, "Documents")
+        engine.upload(source("notes.txt", byteArrayOf(9)), mine.id)
+
+        dev.nostafobic.prism.cloud.CameraBackup.flattenOldFolderBackups(engine)
+
+        fun names(parent: String) = engine.index.children(parent).map { it.name }.sorted()
+        val top = engine.index.children(CloudIndex.ROOT)
+        assertEquals(listOf("Documents", "Folder backups", "Screenshots"), names(CloudIndex.ROOT))
+        assertEquals(listOf("a.png"), names(top.first { it.name == "Screenshots" }.id))
+        assertEquals(listOf("cv.pdf", "notes.txt"), names(mine.id))
+        assertEquals(9.toByte(), engine.index.children(mine.id).first { it.name == "notes.txt" }.let { n ->
+            ByteArray(1).also { engine.reader(n).read(0, it, 0, 1) } }[0])
+        // Only the clashing notes.txt is left behind, in the old place.
+        val left = engine.index.descendants(old.id).mapNotNull { engine.index.get(it) }.filter { !it.folder }.map { it.name }
+        assertEquals(listOf("notes.txt"), left)
+
+        // Without clashes the old folder goes entirely.
+        val clean = CloudEngine(FakeChannel(), CloudCrypto.randomKey(), temp.newFolder())
+        val gone = clean.makeFolder(CloudIndex.ROOT, dev.nostafobic.prism.cloud.CameraBackup.FOLDERS)
+        clean.upload(source("b.jpg", byteArrayOf(4)), clean.makeFolder(gone.id, "Camera").id)
+        dev.nostafobic.prism.cloud.CameraBackup.flattenOldFolderBackups(clean)
+        assertEquals(listOf("Camera"), clean.index.children(CloudIndex.ROOT).map { it.name })
+        assertNull(clean.index.get(gone.id))
+    }
+
+    @Test fun aSongsCoverIsAttachedLaterAsAnEncryptedPreview() = runBlocking {
+        // beta43: songs uploaded before PRISM made song previews get their cover attached afterwards.
+        val channel = FakeChannel()
+        val engine = CloudEngine(channel, CloudCrypto.randomKey(), temp.newFolder())
+        val music = engine.makeFolder(CloudIndex.ROOT, "Music")
+        val song = engine.upload(source("track.mp3", Random(5).nextBytes(5000), "audio/mpeg"), music.id)
+        assertNull(song.thumb)
+        val cover = "JPEG-COVER-BYTES".toByteArray()
+        engine.addPreview(song, cover)
+        engine.addPreview(song, cover) // asked twice (two rows at once): queued once
+        engine.flushPreviews()
+        val now = engine.index.get(song.id)!!
+        assertNotNull(now.thumb)
+        assertArrayEquals(cover, engine.thumbnail(now))
+        assertFalse("the cover is stored encrypted", channel.everything.contains("JPEG-COVER-BYTES"))
+        // A file that already has a preview keeps it.
+        engine.addPreview(now, "OTHER".toByteArray())
+        assertFalse(engine.previewsWaiting())
+    }
+
+    @Test fun androidsTagReaderGetsExactlyTheBytesItAsksFor() = runBlocking {
+        // beta43: the cover reader hands Android's tag reader the song through the streaming reader, any range.
+        val channel = FakeChannel()
+        val engine = CloudEngine(channel, CloudCrypto.randomKey(), temp.newFolder())
+        val bytes = Random(8).nextBytes(2 * CloudCrypto.SEGMENT + 999)
+        val node = engine.upload(source("long.flac", bytes, "audio/flac"), engine.makeFolder(CloudIndex.ROOT, "Music").id)
+        val media = dev.nostafobic.prism.cloud.CloudMediaSource(engine.reader(node, ahead = 0), System.currentTimeMillis() + 60_000)
+        assertEquals(bytes.size.toLong(), media.size)
+        for (at in listOf(0L, 10L, CloudCrypto.SEGMENT - 5L, 2L * CloudCrypto.SEGMENT + 900)) {
+            val want = minOf(4096, bytes.size - at.toInt())
+            val buffer = ByteArray(4096)
+            assertEquals("read at $at", want, media.readAt(at, buffer, 0, 4096))
+            assertArrayEquals(bytes.copyOfRange(at.toInt(), at.toInt() + want), buffer.copyOf(want))
+        }
+        assertEquals(-1, media.readAt(bytes.size.toLong(), ByteArray(10), 0, 10))
+        assertNull(media.failed)
+        // Past its time limit it stops and says so (the song isn't then taken for one without a cover).
+        val late = dev.nostafobic.prism.cloud.CloudMediaSource(engine.reader(node, ahead = 0), System.currentTimeMillis() - 1)
+        assertEquals(-1, late.readAt(0, ByteArray(10), 0, 10))
+        assertNotNull(late.failed)
+    }
+
     @Test fun streamingPlainFilesAndTinyOnes() = runBlocking {
         val channel = FakeChannel()
         val engine = CloudEngine(channel, CloudCrypto.randomKey(), temp.newFolder())

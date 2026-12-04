@@ -1289,7 +1289,8 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
                     CloudEntryRow(node, counts[node.id] ?: 0, space, selecting, node.id in selected,
                         onClick = { if (selecting) toggle(node.id) else openNode(node) },
                         onLongClick = { if (!selecting) { selecting = true; selected.add(node.id) } else toggle(node.id) },
-                        thumb = if (node.thumb != null) ({ cloud.thumbnail(node, space) }) else null,
+                        // beta43: songs show their cover too (read once from the song when it has no preview yet).
+                        thumb = if (node.thumb != null || node.kind == CloudNode.Kind.Audio) ({ cloud.cover(node, space) }) else null,
                         bounds = { bounds[node.id] = it })
                 }
             }
@@ -1592,7 +1593,7 @@ private fun CloudSearchPage(cloud: Cloud, openFolder: (String) -> Unit) {
                 // beta34: the explorer's row, with where it is as the second line (like the Files side's search).
                 // Holding a search result opens the folder it's in.
                 CloudEntryRow(node, 0, CloudSpace.Cloud, selecting = false, selected = false, detail = cloud.location(CloudSpace.Cloud, node),
-                    thumb = if (node.thumb != null) ({ cloud.thumbnail(node, CloudSpace.Cloud) }) else null, onClick = {
+                    thumb = if (node.thumb != null || node.kind == CloudNode.Kind.Audio) ({ cloud.cover(node, CloudSpace.Cloud) }) else null, onClick = {
                         if (node.folder) openFolder(node.id)
                         // beta32: a song found by search streams too (beta33: and a video).
                         else if (node.kind == CloudNode.Kind.Audio || node.kind == CloudNode.Kind.Video)
@@ -1644,7 +1645,7 @@ private fun BackupPage(cloud: Cloud) {
 
 /**
  * Folder backup (beta25: it replaces the camera-roll backup). Like Google Photos' device folders: pick folders on the
- * phone, suggested ones first, and PRISM keeps each in your cloud as it is, subfolders included, under Folder backups.
+ * phone, suggested ones first, and PRISM keeps each in your cloud as it is, subfolders included, at the top of the cloud (beta43).
  * New files go up by themselves (when files change, and every few hours), each only once.
  */
 @Composable
@@ -1664,7 +1665,7 @@ private fun FolderBackupPanel() {
     }
     GlassPanel {
         SectionTitle("Folder backup", if (settings.folders.isEmpty()) "Off" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}")
-        Note("Pick folders on this phone. PRISM keeps each one in your cloud as it is, with its subfolders, under Folder backups, encrypted. New files go up by themselves, each only once.")
+        Note("Pick folders on this phone. PRISM keeps each one in your cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once.")
         if (settings.folders.isNotEmpty()) {
             val line = when {
                 status.running -> "Backing up · ${status.waiting} left"
