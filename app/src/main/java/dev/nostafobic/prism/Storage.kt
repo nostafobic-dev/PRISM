@@ -175,8 +175,37 @@ object GrabFiles {
     }
 }
 
-fun sanitizeName(text: String): String = text.substringAfterLast('/').substringAfterLast('\\')
-    .replace(Regex("[\\x00-\\x1f<>:\"|?*]"), "_").trim().trim('.').take(170).ifBlank { "grab-file" }
+/**
+ * A file name safe to save: no folders, no characters Android or Windows refuse, and short enough.
+ *
+ * beta42: names used to be cut at 170 characters *including* the extension, and a download's name is cleaned twice
+ * (the title, then the title plus ".mp4"), so a long title lost its ".mp4" (Facebook uses the whole post as the
+ * title). 170 characters of Bengali or emoji are also over Android's limit of 255 bytes per name. Now only the part
+ * before the extension is shortened, by bytes and at whole characters, and the extension is always kept.
+ */
+fun sanitizeName(text: String): String {
+    val clean = text.substringAfterLast('/').substringAfterLast('\\')
+        .replace(Regex("[\\x00-\\x1f<>:\"|?*]"), "_").trim().trim('.')
+    val dot = clean.lastIndexOf('.')
+    val ext = if (dot > 0 && clean.length - dot - 1 in 1..8 && clean.substring(dot + 1).all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' })
+        clean.substring(dot) else ""
+    val stem = shortenName(clean.substring(0, clean.length - ext.length), NAME_CHARS, NAME_BYTES - ext.toByteArray().size).trim().trimEnd('.')
+    return stem.ifBlank { "grab-file" } + ext
+}
+
+/** At most [chars] characters and [bytes] UTF-8 bytes of [text], cut between whole characters (emoji, Bengali signs). */
+internal fun shortenName(text: String, chars: Int, bytes: Int): String {
+    if (text.length <= chars && text.toByteArray().size <= bytes) return text
+    val breaks = java.text.BreakIterator.getCharacterInstance().apply { setText(text) }
+    var end = 0
+    var next = breaks.next()
+    while (next != java.text.BreakIterator.DONE && next <= chars && text.substring(0, next).toByteArray().size <= bytes) { end = next; next = breaks.next() }
+    return text.substring(0, end)
+}
+
+/** Android allows 255 bytes per name; this leaves room for " (12)" when a name is taken. */
+private const val NAME_BYTES = 240
+private const val NAME_CHARS = 170
 
 private fun uniqueName(name: String, used: (String) -> Boolean): String {
     if (!used(name)) return name

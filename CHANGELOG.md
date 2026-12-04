@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2.0.0-beta42 · 2026-12-05
+
+The owner's report: Facebook videos saved without ".mp4"/".mkv" (the file itself fine), and the transfer shutdown problem found while building beta41.
+
+**Fixed**
+- **Downloads with long titles saved without an extension** (N-91). Facebook uses the whole post as a video's title. PRISM shortened names to 170 characters, but did it after adding ".mp4", so a long title pushed the extension off the end. Now only the title part is shortened and the extension is always kept. Names are also kept under Android's limit of 255 bytes, which 170 characters of Bengali or emoji went over, and they're cut between whole characters (no half emoji).
+- **A rare crash when phone-to-phone Send or Receive stops** (N-92). If a connection ended at the very moment the transfer server shut down, copying the list of open connections could fail. The same kind of copy is fixed in two more places (the receiver and the hub's shutdown).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta42 (252)`.
+- [ ] Download the same Facebook video again: the file ends in `.mp4` (or `.mkv` if you picked it), and its name starts with the post's text.
+- [ ] Download a YouTube video: its name is as before.
+- [ ] Send or Receive between two phones, and stop it while a file is still going: no crash.
+- [ ] Everything in beta41's and earlier **Test this** below.
+
 ## 2.0.0-beta41 · 2026-12-05
 
 The owner didn't like the label under the button (beta40) and asked for it to take the button's place instead.

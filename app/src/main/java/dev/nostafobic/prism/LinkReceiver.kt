@@ -315,7 +315,7 @@ internal class LinkReceiver(private val context: Context, private val store: Gra
     fun forget(message: String = "") {
         jobs.values.forEach { it.cancel() }; jobs.clear()
         connections.values.forEach { runCatching { it.close() } }; connections.clear()
-        sources.keys.toList().forEach(::release)
+        sources.keys.snapshot().forEach(::release) // beta42: safe while transfers end meanwhile
         watcher?.cancel()
         peer = null
         flow.value = LinkUi(message = message)

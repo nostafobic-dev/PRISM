@@ -371,10 +371,17 @@ internal class LinkServer(
     override fun close() {
         closed = true
         runCatching { server.close() }
-        open.keys.toList().forEach { runCatching { it.close() } }
+        open.keys.snapshot().forEach { runCatching { it.close() } } // beta42: see snapshot()
         open.clear()
     }
 }
+
+/**
+ * beta42: a copy of a collection other threads change (a live map's keys or values) that can't fail. Kotlin's
+ * toList() counts first and then reads, so a connection that ended in between made it throw NoSuchElementException
+ * (seen when the link shut down as an upload finished); ArrayList copies through toArray, which allows for that.
+ */
+internal fun <T> Collection<T>.snapshot(): List<T> = ArrayList(this)
 
 /** A sending phone this phone has paired with: where it is, the session token, and its pinned authority. */
 internal class LinkPeer(val address: String, val port: Int, val token: String, val ca: X509Certificate) {

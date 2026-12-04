@@ -2,6 +2,13 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta42: names keep their extension; transfer shutdown race
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `sanitizeName` shortens only the part before the extension, by UTF-8 bytes (240) and characters (170), at grapheme boundaries | ✅ code + tests (`Beta42Test`; the long-title case fails on the old code) (N-91) |
+| 2 | `snapshot()` (an `ArrayList` copy) instead of `toList()` for live maps in `LinkServer.close`, `LinkReceiver.forget`, `HubRuntime` shutdown | ✅ code + test (`copyingConnectionsThatEndMeanwhileNeverThrows`, deterministic) (N-92) |
+
 ## 2.0.0-beta41: the skip label in the button's place (owner's choice)
 
 | # | Item | Status |

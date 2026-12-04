@@ -117,7 +117,7 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
             servers.values.forEach { it.stop() }; servers.clear()
             links.values.forEach { it.close() }; links.clear(); linkTls = null
             urls = emptyList(); tls = null; onRevoke = null
-            running.values.toList()
+            running.values.snapshot() // beta42: safe while tasks end meanwhile
         }
         handles.forEach { runCatching(it) }
         receiver.close()
