@@ -50,8 +50,6 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import androidx.media3.ui.compose.PlayerSurface
-import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
 import dev.nostafobic.prism.design.GlassIconButton
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
@@ -172,7 +170,8 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
             val picture = RoundedCornerShape(10.dp)
             Box(Modifier.height(48.dp).width(if (state.video) 48.dp * state.aspect.coerceIn(0.6f, 1.78f) else 48.dp).clip(picture).background(Color.Black),
                 contentAlignment = Alignment.Center) {
-                if (state.video && c != null) PlayerSurface(c, Modifier.fillMaxSize(), surfaceType = SURFACE_TYPE_SURFACE_VIEW)
+                // beta39: only while this screen is in front, so it can't take the picture from the full player.
+                if (state.video && c != null) VideoSurface(c, Modifier.fillMaxSize(), MINI, androidx.lifecycle.Lifecycle.State.RESUMED)
                 else cover?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                     ?: PrismIcon(if (state.video) R.drawable.ic_video else R.drawable.ic_music, null, size = 22.dp, tint = Color.White.copy(alpha = 0.8f))
             }

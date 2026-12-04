@@ -48,8 +48,6 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
-import androidx.media3.ui.compose.PlayerSurface
-import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
 import com.google.common.util.concurrent.MoreExecutors
 import dev.nostafobic.prism.design.GlassStyle
 import dev.nostafobic.prism.design.PrismTheme
@@ -137,9 +135,10 @@ class PlayerActivity : ComponentActivity() {
                 val c = controller
                 when {
                     c == null -> Box(Modifier.fillMaxSize().background(Color.Black))
-                    pip -> PlayerSurface(c, Modifier.fillMaxSize().background(Color.Black), surfaceType = SURFACE_TYPE_SURFACE_VIEW)
+                    // beta39: the full player's picture wins over the mini player's while this screen is started (PiP too).
+                    pip -> VideoSurface(c, Modifier.fillMaxSize().background(Color.Black), FULL, androidx.lifecycle.Lifecycle.State.STARTED)
                     else -> PlayerUi(view, clock, actions, art, tint, fullscreen, ::thumbnail, rotation = rotation) { modifier ->
-                        PlayerSurface(c, modifier, surfaceType = SURFACE_TYPE_SURFACE_VIEW)
+                        VideoSurface(c, modifier, FULL, androidx.lifecycle.Lifecycle.State.STARTED)
                     }
                 }
             }

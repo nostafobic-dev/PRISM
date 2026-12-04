@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2.0.0-beta39 · 2026-12-05
+
+The owner's recording on beta38: the music screen no longer flashes, but a video's first play was black, and after opening the mini player full screen and minimizing again, the mini player was black. The owner tested the rest of beta37 and beta38: everything else looks right.
+
+**Fixed**
+- **Black video in the full player on first play, and black mini player after minimizing again** (N-88). The full player and the mini player share one connection to the player, and a player draws on one picture at a time. Each picture took the video when it appeared and never handed it back. Since beta38 the full player opens on its video screen at once, so the mini player (still active underneath for a moment) appeared after it and took the picture: the full player stayed black while the video played in the mini player. And when the full player closed, nobody asked for the picture back, so the mini player stayed black. Now the picture always goes to the player you can see: the full player while it's open (picture-in-picture too), the mini player only while its screen is in front, and it's handed back when one closes.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta39 (249)`.
+- [ ] Tap a video in the Library: it plays with picture in the full player from the start.
+- [ ] Minimize it: the mini player shows the picture. Tap the mini player: full screen with picture. Minimize again: the mini player shows the picture. Repeat a few times.
+- [ ] Close the mini player, then tap another video: picture from the start.
+- [ ] Picture-in-picture (the PiP button, or Home while a video plays) still shows the video.
+- [ ] Everything in beta38's and earlier **Test this** below.
+
 ## 2.0.0-beta38 · 2026-12-05
 
 The owner's real recording of a video opening the music screen first (the earlier file was VLC). Everything in beta37 is still to be tested.

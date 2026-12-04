@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta39: black video after beta38 (owner's recording)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `VideoSurface` + `SurfaceArbiter` replace Media3's `PlayerSurface`: the picture goes to the highest-ranked visible surface (full player while started, mini player while resumed) and is handed back when one goes | ✅ code + tests (`Beta39Test`, the composable test fails on Media3's `PlayerSurface` with the recorded first symptom) · *Test this* on a phone (N-88) |
+
 ## 2.0.0-beta38: a video opening on the music screen (owner's recording)
 
 | # | Item | Status |
