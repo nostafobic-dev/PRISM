@@ -2,6 +2,35 @@
 
 Newest first.
 
+## 2.0.0-beta25 · 2026-12-04
+
+The owner's list after beta24: folders on the Cloud home, no ⋯ anywhere, small menus, a Google Photos-style grid with tick selection, opening animations, dates first, folder backup instead of camera roll, borders on buttons, and a day/night switch in the top bar. Not checked on a phone yet.
+
+**Changed**
+- **Cloud home shows your folders** (N-66): under Browse by kind, the list is now **Folders** only; loose files are under the kinds. Inside a folder you see everything as before.
+- **No ⋯ on rows anywhere.** Hold a file or folder to select it (Files side and Cloud side); the bar at the bottom has the actions, and **More** opens a **small menu just above it** instead of a sheet that covered the screen.
+  - Cloud bar: **Save** (Save copy in the Safe), **Move** (several at once), **Delete**, **More** (Open in another app, Rename, Invert selection).
+  - Files bar: To cloud, Move, Copy, Delete, More (Share, Star, Compress to ZIP, Rename, Details, Move to the Safe, Invert).
+- **Photos and videos as a grid, like Google Photos' comfortable view** (N-67): the Files side's **Images** and **Videos** and the Cloud's **Photos & videos**. Rounded tiles in day groups (Today, Yesterday, "Thu, Dec 4"), videos marked with ▶ (and their length in the cloud).
+  - **Hold to select works like Google Photos**: every tile shows a circle; picked tiles shrink a little in a soft frame with a tick. Keep holding and **drag across tiles** to pick a whole range; near the top or bottom it scrolls by itself. The circle by a day picks that whole day.
+- **Opening a picture or file** in the phone's own viewer now **grows out of its tile** (or thumbnail), and when you come back, the tile settles back in with a little bounce.
+- **Newest first everywhere** by default: phone folders and kinds (your choice of sort still sticks once you change it), and the cloud's folders (folders first, each newest first).
+- **Folder backup replaces the camera-roll backup** (N-68), like Google Photos' device folders: Cloud → Settings → **Folder backup**. Suggested folders this phone has (Camera, Screenshots, Download, Pictures, WhatsApp Images…) each with a switch, plus **Add another folder**. Each is kept in your cloud as it is, subfolders included, under Folder backups, encrypted; new files go up by themselves. A camera-roll backup that was on became a backup of the Camera folder; what's already in "Camera roll" stays.
+- **Buttons with borders** on the light theme too (Lock now, Delete the Safe…), and **Switch to a password** has a border in both themes.
+- **Day / night switch in the top bar** (N-69): a round button at the top right with the current choice (sun, moon, or half-circle for "follow the phone"). Tap it and it opens into all three; it folds back on its own. Removed from You → Appearance.
+- Privacy policy 2026-12-04.4: the camera-roll section is now folder backup. You're asked to agree once.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta25 (235)`; agree to the updated privacy policy.
+- [ ] Cloud home: under Browse by kind, only folders. Open one: its files are there.
+- [ ] No ⋯ on any file row. Hold a cloud file: the bar shows Save, Move, Delete, More; More opens a small menu above it.
+- [ ] Files → Images (or Videos) and Cloud → Photos & videos: a grid by day. Hold a photo and drag across others: they get ticks; tap the circle by a day.
+- [ ] Tap a photo: it grows out of its tile into the phone's viewer; come back: the tile settles back.
+- [ ] Files lists are newest first.
+- [ ] Cloud → Settings → Folder backup: switch on Camera (allow all files access if asked); new photos go up by themselves into Folder backups / Camera.
+- [ ] Safe settings in light mode: Switch to a password, Lock now and Delete the Safe have borders.
+- [ ] The top-right switch: tap → sun, moon, half-circle; pick one; it folds back.
+
 ## 2.0.0-beta24 · 2026-12-04
 
 Hold-only sides, a precise sides menu, and a longer, quicker refresh beat (owner's beta23 notes). Not checked on a phone yet.

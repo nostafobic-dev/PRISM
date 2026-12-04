@@ -1,0 +1,282 @@
+package dev.nostafobic.prism
+
+import android.graphics.Bitmap
+import android.text.format.DateUtils
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
+import androidx.compose.foundation.lazy.grid.LazyGridState
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import dev.nostafobic.prism.design.Prism
+import dev.nostafobic.prism.design.PrismColors
+import dev.nostafobic.prism.design.PrismHaptics
+import dev.nostafobic.prism.design.PrismIcon
+import dev.nostafobic.prism.design.PrismSpace
+import dev.nostafobic.prism.design.PrismText
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+/** A photo or video in a [MediaGrid]: its key, when it was taken or saved, and how to get its picture. */
+@Immutable
+internal class GridTile(val key: String, val date: Long, val video: Boolean, val label: String, val badge: String = "",
+    val picture: suspend () -> Bitmap?)
+
+/** Day headers like Google Photos: Today, Yesterday, "Thu, Dec 4", and the year for older days. */
+internal fun dayTitle(time: Long, now: Long = System.currentTimeMillis()): String {
+    if (time <= 0) return "Undated"
+    if (DateUtils.isToday(time)) return "Today"
+    if (DateUtils.isToday(time + DateUtils.DAY_IN_MILLIS)) return "Yesterday"
+    val c = Calendar.getInstance().apply { timeInMillis = time }
+    val n = Calendar.getInstance().apply { timeInMillis = now }
+    val pattern = if (c.get(Calendar.YEAR) == n.get(Calendar.YEAR)) "EEE, MMM d" else "EEE, MMM d, yyyy"
+    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(time))
+}
+
+private fun dayKey(time: Long): Long {
+    if (time <= 0) return -1
+    val c = Calendar.getInstance().apply { timeInMillis = time; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+    return c.timeInMillis
+}
+
+/** Tiles grouped by day, newest day first, keeping each day's order. */
+internal fun groupByDay(tiles: List<GridTile>): List<Pair<Long, List<GridTile>>> =
+    tiles.groupBy { dayKey(it.date) }.toList().sortedByDescending { it.first }
+
+/**
+ * What a [MediaGrid] needs to answer touch (beta25): the grid's state and place on screen, the tiles in order, and
+ * the selection it shares with its page.
+ */
+internal class MediaGridTouch(val state: LazyGridState, val scope: CoroutineScope) {
+    var origin by mutableStateOf(Offset.Zero)
+    var tiles: List<GridTile> = emptyList()
+    var pressed by mutableStateOf<String?>(null)
+    var opened by mutableStateOf<String?>(null)
+    val landing = Animatable(1f)
+
+    /** The tile under [at] (grid coordinates), and its bounds on screen. */
+    fun tileAt(at: Offset): Pair<GridTile, Rect>? {
+        val item = state.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+            at.x >= info.offset.x && at.x < info.offset.x + info.size.width && at.y >= info.offset.y && at.y < info.offset.y + info.size.height
+        } ?: return null
+        val tile = tiles.firstOrNull { it.key == item.key } ?: return null
+        val bounds = Rect(origin.x + item.offset.x, origin.y + item.offset.y, origin.x + item.offset.x + item.size.width, origin.y + item.offset.y + item.size.height)
+        return tile to bounds
+    }
+}
+
+/**
+ * The touch layer for a photo grid, Google Photos style (beta25). A tap opens a tile (or picks it while selecting); a
+ * hold starts selecting it, and keeps going: drag across tiles to pick (or unpick) every one between, with a tick per
+ * change; near the top or bottom edge the grid scrolls by itself. Scrolling still works as usual.
+ */
+internal fun Modifier.mediaGridTouch(touch: MediaGridTouch, selected: SnapshotStateList<String>, selecting: () -> Boolean,
+    startSelecting: () -> Unit, open: (GridTile, Rect) -> Unit, edge: Float, view: android.view.View): Modifier =
+    this.onGloballyPositioned { touch.origin = it.positionInRoot() }.pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val start = touch.tileAt(down.position) ?: return@awaitEachGesture
+            touch.pressed = start.first.key
+            val long = awaitLongPressOrCancellation(down.id)
+            touch.pressed = null
+            if (long == null) {
+                val last = currentEvent.changes.firstOrNull { it.id == down.id }
+                val tapped = last != null && !last.pressed && !last.isConsumed && (last.position - down.position).getDistance() < viewConfiguration.touchSlop
+                if (tapped) {
+                    last!!.consume()
+                    val key = start.first.key
+                    if (selecting()) {
+                        if (key in selected) { selected.remove(key); PrismHaptics.tick(view) } else { selected.add(key); PrismHaptics.select(view) }
+                    } else { touch.opened = key; open(start.first, start.second) }
+                }
+                return@awaitEachGesture
+            }
+            // Hold: start selecting here, then drag to sweep a range.
+            PrismHaptics.longPress(view)
+            if (!selecting()) startSelecting()
+            val tiles = touch.tiles
+            val first = tiles.indexOfFirst { it.key == start.first.key }
+            val adding = start.first.key !in selected
+            val before = selected.toSet()
+            fun sweep(to: Int) {
+                if (first < 0 || to < 0) return
+                val range = (minOf(first, to)..maxOf(first, to)).map { tiles[it].key }.toSet()
+                val next = if (adding) before + range else before - range
+                if (next.size != selected.size || next != selected.toSet()) {
+                    selected.clear(); selected.addAll(tiles.map { it.key }.filter { it in next })
+                    PrismHaptics.tick(view)
+                }
+            }
+            sweep(first)
+            var pointer = down.position
+            var scroller: Job? = null
+            try {
+                scroller = touch.scope.launch {
+                    while (isActive) {
+                        val speed = when {
+                            pointer.y < edge -> -(edge - pointer.y) / edge * 28f
+                            pointer.y > size.height - edge -> (pointer.y - (size.height - edge)) / edge * 28f
+                            else -> 0f
+                        }
+                        if (speed != 0f) {
+                            touch.state.scrollBy(speed)
+                            touch.tileAt(pointer)?.let { (tile, _) -> sweep(tiles.indexOfFirst { it.key == tile.key }) }
+                        }
+                        delay(16)
+                    }
+                }
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed) { change.consume(); break }
+                    pointer = change.position
+                    change.consume()
+                    touch.tileAt(pointer)?.let { (tile, _) -> sweep(tiles.indexOfFirst { it.key == tile.key }) }
+                }
+            } finally { scroller?.cancel() }
+        }
+    }
+
+/**
+ * Photos and videos as rounded tiles in day groups (beta25, like Google Photos' comfortable view). While selecting,
+ * every tile shows a circle at its top left; a picked tile shrinks a little inside a soft frame and its circle fills
+ * with a tick, on a spring. In each day's header a circle picks the whole day. A tile just opened lands back with a
+ * small settle when PRISM returns.
+ */
+internal fun LazyGridScope.mediaTiles(tiles: List<GridTile>, grouped: Boolean, selecting: Boolean, selected: SnapshotStateList<String>, touch: MediaGridTouch,
+    tap: (GridTile) -> Unit, hold: (GridTile) -> Unit) {
+    touch.tiles = if (grouped) groupByDay(tiles).flatMap { it.second } else tiles
+    val groups = if (grouped) groupByDay(tiles) else listOf(-2L to tiles)
+    groups.forEach { (day, list) ->
+        if (grouped) item(key = "day:$day", span = { GridItemSpan(maxLineSpan) }) {
+            DayHeader(day, list, selecting, selected)
+        }
+        items(list, key = { it.key }) { tile -> MediaTile(tile, selecting, tile.key in selected, touch, { tap(tile) }, { hold(tile) }) }
+    }
+}
+
+@Composable
+private fun DayHeader(day: Long, list: List<GridTile>, selecting: Boolean, selected: SnapshotStateList<String>) {
+    val view = LocalView.current
+    val all = list.all { it.key in selected }
+    Row(Modifier.fillMaxWidth().padding(top = PrismSpace.m, bottom = PrismSpace.xs, start = PrismSpace.xxs), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+        if (selecting) Box(Modifier.size(22.dp).clip(CircleShape).background(if (all) PrismColors.Accent else Color.Transparent)
+            .border(1.5.dp, if (all) PrismColors.Accent else PrismColors.Muted, CircleShape)
+            .semantics { contentDescription = if (all) "Unselect this day" else "Select this day" }
+            .pointerInput(all) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                    up.consume()
+                    if (all) selected.removeAll(list.map { it.key }.toSet()) else selected.addAll(list.map { it.key }.filter { it !in selected })
+                    PrismHaptics.select(view)
+                }
+            }, contentAlignment = Alignment.Center) {
+            if (all) PrismIcon(R.drawable.ic_check, null, size = 13.dp, tint = PrismColors.OnAccent)
+        }
+        PrismText(if (day == -1L) "Undated" else dayTitle(day), style = Prism.type.label, color = PrismColors.White)
+    }
+}
+
+@Composable
+private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, touch: MediaGridTouch, tap: () -> Unit, hold: () -> Unit) {
+    val picture by produceState<Bitmap?>(null, tile.key) { value = runCatching { tile.picture() }.getOrNull() }
+    val pick by animateFloatAsState(if (selecting && selected) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 520f), label = "Pick")
+    val press by animateFloatAsState(if (touch.pressed == tile.key) 1f else 0f, spring(dampingRatio = 1f, stiffness = 900f), label = "Press")
+    val ring by animateFloatAsState(if (selecting) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "Ring")
+    Box(Modifier.aspectRatio(1f)
+        .semantics {
+            contentDescription = tile.label + if (selecting) (if (selected) ", selected" else ", not selected") else ""
+            // TalkBack: the grid's own touch layer handles fingers; these are its double-tap and hold.
+            onClick { tap(); true }
+            onLongClick { hold(); true }
+        }
+        .clip(RoundedCornerShape(12.dp)).background(if (pick > 0f) PrismColors.Accent.copy(alpha = 0.14f * pick) else Color.Transparent)) {
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            val landing = if (touch.opened == tile.key) touch.landing.value else 1f
+            val s = (1f - 0.14f * pick) * (1f - 0.04f * press) * landing
+            scaleX = s; scaleY = s
+            shape = RoundedCornerShape((12 + 6 * pick).dp); clip = true
+        }.background(PrismColors.Well)) {
+            val image = picture
+            if (image != null) Image(remember(image) { image.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else PrismIcon(if (tile.video) R.drawable.ic_video else R.drawable.ic_photo, null, size = 22.dp, tint = PrismColors.Faint,
+                modifier = Modifier.align(Alignment.Center))
+            if (tile.video) Row(Modifier.align(Alignment.BottomEnd).padding(5.dp).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(50))
+                .padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                PrismIcon(R.drawable.ic_play, null, size = 10.dp, tint = Color.White)
+                if (tile.badge.isNotBlank()) PrismText(tile.badge, style = Prism.type.caption, color = Color.White, maxLines = 1)
+            }
+        }
+        // The circle and tick, top left.
+        if (ring > 0.01f) Box(Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp).graphicsLayer { alpha = ring; scaleX = 0.6f + 0.4f * ring; scaleY = 0.6f + 0.4f * ring }
+            .border(1.5.dp, Color.White.copy(alpha = 0.95f), CircleShape).background(Color.Black.copy(alpha = 0.18f), CircleShape))
+        if (pick > 0.01f) Box(Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp).graphicsLayer { scaleX = pick; scaleY = pick }
+            .background(PrismColors.Accent, CircleShape).border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+            PrismIcon(R.drawable.ic_check, null, size = 13.dp, tint = PrismColors.OnAccent)
+        }
+    }
+}
+
+/** Opens [uri] in the phone's own viewer, growing out of [from] (a tile's bounds on screen) as it opens (beta25). */
+internal fun openGrowing(view: android.view.View, uri: android.net.Uri, name: String, from: Rect?) {
+    val options = from?.let {
+        runCatching {
+            android.app.ActivityOptions.makeScaleUpAnimation(view, it.left.toInt(), it.top.toInt(), it.width.toInt().coerceAtLeast(1), it.height.toInt().coerceAtLeast(1)).toBundle()
+        }.getOrNull()
+    }
+    GrabFiles.open(view.context, uri, name, options = options)
+}

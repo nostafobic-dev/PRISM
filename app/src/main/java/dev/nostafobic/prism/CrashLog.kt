@@ -13,6 +13,7 @@ class PrismApplication : Application() {
         PrismLog.init(this)
         CrashLog.install(this)
         AppLock.install(this)
+        runCatching { dev.nostafobic.prism.cloud.CameraBackup.migrate(this) }
         dev.nostafobic.prism.design.PrismHaptics.load(this)
     }
 }

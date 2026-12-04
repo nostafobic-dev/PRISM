@@ -232,8 +232,10 @@ class CloudIndex {
         return ancestor == ROOT
     }
 
+    /** A folder's contents: folders first, then files, each newest first (beta25: dates by default across PRISM). */
     fun children(parent: String): List<CloudNode> = nodes.values.filter { it.parent == parent }
-        .sortedWith(compareByDescending<CloudNode> { it.folder }.thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+        .sortedWith(compareByDescending<CloudNode> { it.folder }.thenByDescending { if (it.at > 0) it.at else it.modified }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name })
 
     fun descendants(id: String): List<String> {
         val out = mutableListOf<String>()

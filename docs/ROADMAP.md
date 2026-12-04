@@ -2,6 +2,19 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta25: the owner's list after beta24
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Cloud home: folders only | ✅ code · *Test this* on a phone (N-66) |
+| 2 | No ⋯ on rows; hold to select in Cloud too; small floating More menu (`GlassMenu`) | ✅ code · *Test this* on a phone (N-66) |
+| 3 | Google Photos-style grid for Images, Videos, Cloud Photos & videos; tick selection with drag-to-select and day select | ✅ code + screenshot (`files-grid`) · *Test this* on a phone (N-67) |
+| 4 | Opening grows out of the tile; tile settles back on return | ✅ code · *Test this* on a phone |
+| 5 | Newest first by default (phone and cloud) | ✅ code |
+| 6 | Folder backup replaces camera roll (suggested folders, switches, auto) | ✅ code · *Test this* on a phone (N-68) |
+| 7 | Borders on bordered buttons in light mode; Switch to a password bordered | ✅ code |
+| 8 | Day / night / follow-the-phone switch in the top bar | ✅ code + screenshot (`sides-*`) · *Test this* on a phone (N-69) |
+
 ## 2.0.0-beta24: hold-only sides (owner's beta23 notes)
 
 | # | Item | Status |

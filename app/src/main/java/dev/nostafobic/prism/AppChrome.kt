@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -172,7 +174,13 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                 // Hold the logo for all sides; a tap only reminds you to hold (beta23.1, owner's decision).
                 topStart = { SideButton(side, page, sides, quiet) },
                 // The Telegram account belongs to the Cloud side; elsewhere a small round button opens the app's settings.
-                topEnd = { if (side == Side.Cloud) ProfileButton(profile) { you = true } else YouButton(profile) { you = true } },
+                topEnd = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+                        // beta25: day, night or follow the phone, right in the top bar.
+                        ThemeSwitch(prefs.theme) { value -> store.setPreferences { it.copy(theme = value) } }
+                        if (side == Side.Cloud) ProfileButton(profile) { you = true } else YouButton(profile) { you = true }
+                    }
+                },
                 mini = if (playing && !safePlaying) ({ modifier -> MiniPlayer(modifier) }) else null,
             ) { current ->
                 when (current) {
@@ -344,6 +352,53 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quie
     }
 }
 
+/**
+ * Day, night or follow the phone (beta25, owner: a switch at the top right with three symbols, no words). Folded, it
+ * shows the current choice; a tap opens it into all three, the current one marked, and it folds again on its own.
+ */
+@Composable
+private fun ThemeSwitch(theme: String, set: (String) -> Unit) {
+    val view = androidx.compose.ui.platform.LocalView.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    val options = listOf("light" to R.drawable.ic_sun, "dark" to R.drawable.ic_moon, "system" to R.drawable.ic_theme_auto)
+    val labels = mapOf("light" to "Day", "dark" to "Night", "system" to "Follow the phone")
+    LaunchedEffect(open, theme) { if (open) { kotlinx.coroutines.delay(2_600); open = false } }
+    val pill = RoundedCornerShape(50)
+    Row(
+        Modifier.height(44.dp).glass(pill, Prism.glass)
+            .animateContentSize(spring(dampingRatio = 0.72f, stiffness = 520f)).padding(horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (!open) {
+            androidx.compose.animation.AnimatedContent(theme, transitionSpec = {
+                (androidx.compose.animation.scaleIn(spring(dampingRatio = 0.5f, stiffness = 500f), initialScale = 0.4f) + androidx.compose.animation.fadeIn()) togetherWith
+                    (androidx.compose.animation.scaleOut(targetScale = 0.4f) + androidx.compose.animation.fadeOut())
+            }, label = "Theme") { now ->
+                ThemeKey(options.first { it.first == now }.second, "Theme: ${labels[now]}. Change", selected = false) { open = true; dev.nostafobic.prism.design.PrismHaptics.pop(view) }
+            }
+        } else options.forEachIndexed { i, (key, icon) ->
+            val arrive = remember { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(Unit) { kotlinx.coroutines.delay(i * 40L); arrive.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 520f)) }
+            Box(Modifier.graphicsLayer { val t = arrive.value; alpha = t.coerceIn(0f, 1f); scaleX = 0.5f + 0.5f * t; scaleY = 0.5f + 0.5f * t }) {
+                ThemeKey(icon, labels.getValue(key), selected = key == theme) {
+                    if (key != theme) { set(key); dev.nostafobic.prism.design.PrismHaptics.select(view) }
+                    scope.launch { kotlinx.coroutines.delay(420); open = false }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeKey(@androidx.annotation.DrawableRes icon: Int, label: String, selected: Boolean, onClick: () -> Unit) {
+    val fill by androidx.compose.animation.animateColorAsState(if (selected) PrismColors.Accent else Color.Transparent, label = "Theme key")
+    Box(Modifier.size(40.dp).prismClickable(label = label, depth = 0.86f, shape = CircleShape, onClick = onClick).clip(CircleShape).background(fill),
+        contentAlignment = Alignment.Center) {
+        PrismIcon(icon, null, size = 20.dp, tint = if (selected) PrismColors.OnAccent else PrismColors.White)
+    }
+}
+
 /** A small round button on the Media, Hub and Files sides: the account photo if signed in, a plain icon otherwise. */
 @Composable
 private fun YouButton(profile: CloudProfile?, onClick: () -> Unit) {
@@ -439,9 +494,7 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
         else GlassButton("Account and cloud settings", cloudSettings, Modifier.fillMaxWidth(), icon = R.drawable.ic_settings)
         GlassDivider()
         SectionTitle("Appearance")
-        GlassSegmented(listOf("system" to "System", "light" to "Light", "dark" to "Dark"), prefs.theme,
-            { value -> store.setPreferences { it.copy(theme = value) } }, Modifier.fillMaxWidth())
-        Note("System follows your phone's dark mode. Video itself always plays on black.")
+        Note("Day, night or follow the phone: the switch at the top right. Video itself always plays on black.")
         ToggleRow("Spectrum light", "Colour in effects and the dark theme's background.", prefs.rgb, { value -> store.setPreferences { it.copy(rgb = value) } })
         // beta22: every buzz in PRISM goes through one switch.
         val vibrationContext = androidx.compose.ui.platform.LocalContext.current

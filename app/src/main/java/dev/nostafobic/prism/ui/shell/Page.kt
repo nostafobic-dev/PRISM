@@ -72,6 +72,30 @@ fun PrismLazyPage(modifier: Modifier = Modifier, state: LazyListState = remember
 /** How far a page scrolls before its title counts as gone (beta21: a little further, so small scrolls don't swap names). */
 private val CollapseSpan = 80.dp
 
+/**
+ * A page laid out as a grid (beta25: photos and videos, like Google Photos' comfortable view). [content] adds full-width
+ * items (title, tools, day headers) with `span = { GridItemSpan(maxLineSpan) }` and tiles between them.
+ */
+@Composable
+fun PrismLazyGridPage(modifier: Modifier = Modifier, state: androidx.compose.foundation.lazy.grid.LazyGridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState(),
+    columns: Int = 3, spacing: androidx.compose.ui.unit.Dp = 4.dp, content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit) {
+    val collapse = LocalTitleCollapse.current
+    val span = with(LocalDensity.current) { CollapseSpan.toPx() }
+    LaunchedEffect(state, collapse) {
+        snapshotFlow { if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / span).coerceIn(0f, 1f) }
+            .collect { collapse.progress = it }
+    }
+    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+        columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(columns),
+        modifier = modifier.fillMaxSize(),
+        state = state,
+        contentPadding = LocalPagePadding.current,
+        horizontalArrangement = Arrangement.spacedBy(spacing),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        content = content,
+    )
+}
+
 @Composable
 private fun ReportCollapse(scroll: ScrollState) {
     val collapse = LocalTitleCollapse.current

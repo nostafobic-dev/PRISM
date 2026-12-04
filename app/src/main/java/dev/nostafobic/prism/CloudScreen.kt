@@ -74,6 +74,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import dev.nostafobic.prism.design.prismCombinedClickable
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.sp
@@ -821,7 +827,7 @@ private fun SafeSettingsDialog(cloud: Cloud, close: () -> Unit) {
         } else Note("Fingerprint unlock needs a fingerprint set up in Android's settings. Until then the Safe asks for its $word.")
         GlassDivider()
         GlassButton(if (cloud.safeUsesPin) "Switch to a password" else "Switch to a 6-digit PIN", { changing = !cloud.safeUsesPin },
-            Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Quiet)
+            Modifier.fillMaxWidth(), icon = R.drawable.ic_key)
         GlassButton("Lock now", { close(); cloud.lockSafe() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock)
         GlassButton("Delete the Safe", { deleting = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
     }
@@ -853,12 +859,27 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
     val encrypted = safe || (index?.encrypts(folder) ?: true)
     var newFolder by remember { mutableStateOf(false) }
     var safeSettings by remember { mutableStateOf(false) }
-    var menu by remember { mutableStateOf<CloudNode?>(null) }
     var picked by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    // beta25: hold to select, then the bar (no ⋯ on rows any more).
+    var selecting by rememberSaveable(space) { mutableStateOf(false) }
+    val selected = remember(space) { androidx.compose.runtime.mutableStateListOf<String>() }
+    var more by remember { mutableStateOf(false) }
+    var moving by remember { mutableStateOf<List<String>>(emptyList()) }
+    var deleting by remember { mutableStateOf<List<String>>(emptyList()) }
+    var renaming by remember { mutableStateOf<CloudNode?>(null) }
+    var exporting by remember { mutableStateOf<List<CloudNode>>(emptyList()) }
+    val view = androidx.compose.ui.platform.LocalView.current
+    val bounds = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
+    fun stopSelecting() { selecting = false; selected.clear() }
+    fun toggle(id: String) {
+        if (id in selected) { selected.remove(id); dev.nostafobic.prism.design.PrismHaptics.tick(view) }
+        else { selected.add(id); dev.nostafobic.prism.design.PrismHaptics.select(view) }
+    }
+    BackHandler(selecting) { stopSelecting() }
     var viewing by remember { mutableStateOf<CloudNode?>(null) }
     var external by remember { mutableStateOf<CloudNode?>(null) }
-    BackHandler(folder != CloudIndex.ROOT && kind == null) { go(path.dropLast(1).lastOrNull()?.id ?: CloudIndex.ROOT) }
-    BackHandler(kind != null) { kind = null }
+    BackHandler(folder != CloudIndex.ROOT && kind == null && !selecting) { go(path.dropLast(1).lastOrNull()?.id ?: CloudIndex.ROOT) }
+    BackHandler(kind != null && !selecting) { kind = null }
     val kindNodes = remember(version, kind) {
         val k = kind ?: return@remember null
         val all = index?.all().orEmpty()
@@ -873,7 +894,7 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
     LaunchedEffect(Unit) { cloud.refresh() }
 
     fun openExternally(node: CloudNode) = scope.launch {
-        runCatching { GrabFiles.open(context, GrabFiles.uriFor(context, cloud.fetchToCache(node, space)), node.name) }
+        runCatching { openGrowing(view, GrabFiles.uriFor(context, cloud.fetchToCache(node, space)), node.name, bounds[node.id]) }
             .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
     }
 
@@ -898,8 +919,80 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
         }
     }
 
+    val shellBars = dev.nostafobic.prism.ui.shell.LocalShellBars.current
+    fun nodes(): List<CloudNode> = selected.mapNotNull { index?.get(it) }
+    androidx.compose.runtime.DisposableEffect(selecting) {
+        if (selecting) {
+            shellBars.top = {
+                val shown = (kindNodes ?: items).map { it.id }
+                SelectionTop(selected.size, nodes().filter { !it.folder }.sumOf { it.size }.takeIf { selected.isNotEmpty() },
+                    shown.isNotEmpty() && selected.size == shown.size, close = { stopSelecting() }, toggleAll = {
+                        if (selected.size == shown.size) selected.clear() else { selected.clear(); selected.addAll(shown) }
+                        dev.nostafobic.prism.design.PrismHaptics.select(view)
+                    })
+            }
+            shellBars.bottom = {
+                CloudSelectionActions(selected.isNotEmpty(), safe,
+                    onSave = {
+                        val files = nodes().filter { !it.folder }
+                        when {
+                            files.isEmpty() -> toast.show("Pick files to save; folders are saved file by file.")
+                            safe -> exporting = files
+                            else -> {
+                                stopSelecting()
+                                toast.show(if (files.size == 1) "Saving ${files[0].name}" else "Saving ${files.size} files")
+                                scope.launch {
+                                    val saved = files.count { node -> runCatching { cloud.save(node, prefs.destination, space) }.isSuccess }
+                                    if (saved == files.size) dev.nostafobic.prism.design.PrismHaptics.confirm(view)
+                                    toast.show(if (saved == files.size) "Saved to ${prefs.destination.label} / Cloud" else "Saved $saved of ${files.size}", error = saved < files.size)
+                                }
+                            }
+                        }
+                    },
+                    onMove = { moving = selected.toList() }, onDelete = { deleting = selected.toList() }, onMore = { more = true })
+            }
+        }
+        onDispose { shellBars.top = null; shellBars.bottom = null }
+    }
+    // beta25: photos and videos across the cloud as a Google Photos-style grid.
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val touch = remember { MediaGridTouch(gridState, scope) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        if (touch.opened != null) scope.launch { touch.landing.snapTo(1.08f); touch.landing.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 320f)) }
+        onPauseOrDispose { }
+    }
     dev.nostafobic.prism.design.PullToRefresh({ cloud.refresh(); kotlinx.coroutines.delay(900) }) {
-    PrismLazyPage {
+    if (kind == "media" && kindNodes != null) {
+        val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
+        dev.nostafobic.prism.ui.shell.PrismLazyGridPage(
+            Modifier.mediaGridTouch(touch, selected, { selecting }, { selecting = true },
+                open = { tile, from -> index?.get(tile.key)?.let { node -> bounds[node.id] = from; open(node) } }, edge = edge, view = view),
+            state = gridState,
+        ) {
+            item(key = "top", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { top() }
+            item(key = "kind-head", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                    GlassIconButton(R.drawable.ic_chevron_back, "Back", { kind = null; stopSelecting() })
+                    Column(Modifier.weight(1f)) {
+                        PrismText("Photos & videos", style = Prism.type.title)
+                        Note("${kindNodes.size} from every folder, newest first")
+                    }
+                }
+            }
+            if (kindNodes.isEmpty()) item(key = "kind-empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
+                EmptyState(R.drawable.ic_photo, "No photos or videos yet", "They appear here once they're in your cloud.")
+            }
+            else mediaTiles(
+                kindNodes.map { n ->
+                    GridTile(n.id, if (n.at > 0) n.at else n.modified, n.kind == CloudNode.Kind.Video, n.name,
+                        if (n.durationMs > 0) mediaClock(n.durationMs) else "") { if (n.thumb != null) cloud.thumbnail(n, space) else null }
+                },
+                grouped = true, selecting = selecting, selected = selected, touch = touch,
+                tap = { tile -> if (selecting) toggle(tile.key) else index?.get(tile.key)?.let(::open) },
+                hold = { tile -> if (!selecting) { selecting = true; selected.add(tile.key) } },
+            )
+        }
+    } else PrismLazyPage {
         item(key = "top") { top() }
         if (kindNodes != null) {
             item(key = "kind-head") {
@@ -914,7 +1007,9 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
             if (kindNodes.isEmpty()) item(key = "kind-empty") { EmptyState(R.drawable.ic_cloud, "Nothing here yet", "Files of this kind appear here once they're in your cloud.") }
             items(kindNodes, key = { "kind-" + it.id }) { node ->
                 Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
-                    CloudRow(cloud, node, space, { if (node.folder) { kind = null; go(node.id) } else open(node) }, { menu = node })
+                    CloudRow(cloud, node, space, selecting, node.id in selected,
+                        onOpen = { if (selecting) toggle(node.id) else if (node.folder) { kind = null; go(node.id) } else open(node) },
+                        onHold = { if (!selecting) { selecting = true; selected.add(node.id) } else toggle(node.id) }, bounds = { bounds[node.id] = it })
                     if (!node.folder) Note(cloud.location(space, node), modifier = Modifier.padding(start = PrismSpace.s))
                 }
             }
@@ -927,7 +1022,8 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
             }
             item(key = "safe-card") { SafeCard(openSafe) }
             item(key = "kinds") { CloudKinds { kind = it } }
-            if (items.isNotEmpty()) item(key = "files-title") { SectionLabel("Files") }
+            // beta25: the home shows your folders; loose files are under Browse by kind.
+            item(key = "files-title") { SectionLabel("Folders") }
         } else {
             item(key = "summary") {
                 Note("${usage.second} files · ${Formatter.formatShortFileSize(context, usage.first)}" + if (safe) " in the Safe" else "")
@@ -953,11 +1049,16 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
             }
         }
         if (transfers.isNotEmpty()) item(key = "transfers") { Transfers(transfers, cloud::clearFinished) }
-        if (items.isEmpty()) item(key = "empty") {
-            EmptyState(if (safe) R.drawable.ic_lock else R.drawable.ic_cloud, if (folder != CloudIndex.ROOT) "This folder is empty" else if (safe) "The Safe is empty" else "Your cloud is empty",
-                if (safe) "Tap Add files to move private documents, audio and videos in." else "Tap Upload to add files, or New folder to organise them.")
-        } else items(items, key = { it.id }) { node -> CloudRow(cloud, node, space, { open(node) }, { menu = node }) }
-        if (home) item(key = "folder-backup") { FolderBackupPanel() }
+        val shown = if (home) items.filter { it.folder } else items
+        if (shown.isEmpty()) item(key = "empty") {
+            EmptyState(if (safe) R.drawable.ic_lock else if (home) R.drawable.ic_folder else R.drawable.ic_cloud,
+                if (folder != CloudIndex.ROOT) "This folder is empty" else if (safe) "The Safe is empty" else "No folders yet",
+                if (safe) "Tap Add files to move private documents, audio and videos in." else if (home) "Back up a folder from the phone (Settings → Folder backup), or tap New folder." else "Tap Upload to add files, or New folder to organise them.")
+        } else items(shown, key = { it.id }) { node ->
+            CloudRow(cloud, node, space, selecting, node.id in selected,
+                onOpen = { if (selecting) toggle(node.id) else open(node) },
+                onHold = { if (!selecting) { selecting = true; selected.add(node.id) } else toggle(node.id) }, bounds = { bounds[node.id] = it })
+        }
         }
     }
     }
@@ -966,7 +1067,47 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
         newFolder = false
         cloud.makeFolder(folder, name, enc, space) { error -> if (error != null) toast.show(error, error = true) }
     }
-    menu?.let { node -> ItemDialog(cloud, node, prefs, space, { menu = null }, onOpen = { menu = null; open(node) }) }
+    if (more) {
+        val one = selected.singleOrNull()?.let { index?.get(it) }
+        dev.nostafobic.prism.design.GlassMenu(listOfNotNull(
+            one?.takeIf { !it.folder }?.let { node -> dev.nostafobic.prism.design.MenuItem(R.drawable.ic_eye, "Open in another app") { stopSelecting(); if (safe) external = node else openExternally(node) } },
+            one?.let { node -> dev.nostafobic.prism.design.MenuItem(R.drawable.ic_edit, "Rename") { renaming = node } },
+            dev.nostafobic.prism.design.MenuItem(R.drawable.ic_invert, "Invert selection") {
+                val all = (kindNodes ?: items).map { it.id }
+                val now = all.filter { it !in selected }
+                selected.clear(); selected.addAll(now); dev.nostafobic.prism.design.PrismHaptics.select(view)
+            },
+        ), onDismiss = { more = false })
+    }
+    renaming?.let { node ->
+        var name by remember(node.id) { mutableStateOf(node.name) }
+        GlassDialog({ renaming = null }, "Rename", actions = {
+            GlassButton("Cancel", { renaming = null }, kind = ButtonKind.Quiet)
+            GlassButton("Rename", { cloud.rename(node.id, name, space); renaming = null; stopSelecting() }, kind = ButtonKind.Primary, enabled = name.isNotBlank())
+        }) { GlassField(name, { name = it.take(200) }, Modifier.fillMaxWidth()) }
+    }
+    if (moving.isNotEmpty()) MoveDialog(cloud, moving, space, { moving = emptyList() }) { stopSelecting() }
+    if (deleting.isNotEmpty()) {
+        val list = deleting.mapNotNull { index?.get(it) }
+        GlassDialog({ deleting = emptyList() }, if (list.size == 1) "Delete ${list[0].name}?" else "Delete ${list.size} items?", actions = {
+            GlassButton("Cancel", { deleting = emptyList() }, kind = ButtonKind.Quiet)
+            GlassButton("Delete", {
+                list.forEach { cloud.delete(it.id, space) }
+                deleting = emptyList(); stopSelecting(); dev.nostafobic.prism.design.PrismHaptics.confirm(view)
+            }, kind = ButtonKind.Danger)
+        }) { Note(if (list.any { it.folder }) "Folders are deleted with everything in them, from your Telegram for good." else "Deleted from your Telegram for good.") }
+    }
+    if (exporting.isNotEmpty()) GlassDialog({ exporting = emptyList() }, "Save copies to the phone?", actions = {
+        GlassButton("Cancel", { exporting = emptyList() }, kind = ButtonKind.Quiet)
+        GlassButton("Save copies", {
+            val files = exporting
+            exporting = emptyList(); stopSelecting()
+            scope.launch {
+                val saved = files.count { node -> runCatching { cloud.save(node, prefs.destination, space) }.isSuccess }
+                toast.show(if (saved == files.size) "Saved to ${prefs.destination.label} / Cloud" else "Saved $saved of ${files.size}", error = saved < files.size)
+            }
+        }, kind = ButtonKind.Primary)
+    }) { Note("The copies are decrypted and saved in ${prefs.destination.label} / Cloud, where other apps can see them. The files stay in the Safe too.") }
     viewing?.let { node -> SafeImageDialog(cloud, node) { viewing = null } }
     if (safeSettings) SafeSettingsDialog(cloud) { safeSettings = false }
     external?.let { node ->
@@ -1061,18 +1202,24 @@ private fun Transfers(list: List<CloudTransfer>, clear: () -> Unit) {
     }
 }
 
+/** A cloud file or folder (beta25: hold to select; no ⋯, the bar below does the rest). */
 @Composable
-private fun CloudRow(cloud: Cloud, node: CloudNode, space: CloudSpace, onOpen: () -> Unit, onMore: () -> Unit) {
+private fun CloudRow(cloud: Cloud, node: CloudNode, space: CloudSpace, selecting: Boolean, selected: Boolean, onOpen: () -> Unit, onHold: () -> Unit,
+    bounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null) {
     val context = LocalContext.current
     val thumb by produceState<Bitmap?>(null, node.id, node.thumb) { if (node.thumb != null) value = cloud.thumbnail(node, space) }
     val shape = RoundedCornerShape(PrismRadius.tile)
+    val pick by androidx.compose.animation.core.animateFloatAsState(if (selecting && selected) 1f else 0f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 520f), label = "Pick")
     Row(
-        Modifier.entrance().fillMaxWidth().prismClickable(label = if (node.folder) "Open folder ${node.name}" else "Open ${node.name}",
-            depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onOpen)
-            .glass(shape, Prism.glass).padding(PrismSpace.m),
+        Modifier.entrance().fillMaxWidth()
+            .graphicsLayer { val s = 1f - 0.018f * pick; scaleX = s; scaleY = s }
+            .prismCombinedClickable(label = if (selecting) "${node.name}, ${if (selected) "selected" else "not selected"}" else if (node.folder) "Open folder ${node.name}" else "Open ${node.name}",
+                longLabel = "Select", depth = PrismMotion.PressDepthLarge, shape = shape, onLongClick = onHold, onClick = onOpen)
+            .then(if (selected) Modifier.clip(shape).background(PrismColors.Well, shape) else Modifier.glass(shape, Prism.glass)).padding(PrismSpace.m),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(56.dp)) {
+        Box(Modifier.size(56.dp).then(if (bounds != null) Modifier.onGloballyPositioned { bounds(it.boundsInRoot()) } else Modifier)) {
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp)).glass(RoundedCornerShape(14.dp), GlassStyle.Tinted), contentAlignment = Alignment.Center) {
                 PrismIcon(when (node.kind) {
                     CloudNode.Kind.Folder -> if (node.encrypted) R.drawable.ic_lock_folder else R.drawable.ic_folder
@@ -1083,8 +1230,16 @@ private fun CloudRow(cloud: Cloud, node: CloudNode, space: CloudSpace, onOpen: (
                 }, null, tint = PrismColors.Silver)
                 thumb?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
-            if (node.encrypted && !node.folder && space == CloudSpace.Cloud) Box(Modifier.align(Alignment.BottomEnd).size(20.dp).background(Color(0xE6101014), CircleShape),
+            if (node.encrypted && !node.folder && space == CloudSpace.Cloud && !selecting) Box(Modifier.align(Alignment.BottomEnd).size(20.dp).background(Color(0xE6101014), CircleShape),
                 contentAlignment = Alignment.Center) { PrismIcon(R.drawable.ic_lock, "Encrypted", size = 11.dp, tint = PrismColors.Success) }
+            if (selecting) {
+                Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(18.dp).border(1.5.dp, Color.White.copy(alpha = 0.92f), CircleShape)
+                    .background(Color.Black.copy(alpha = 0.22f), CircleShape))
+                Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(18.dp).graphicsLayer { scaleX = pick; scaleY = pick }
+                    .background(PrismColors.Accent, CircleShape).border(1.5.dp, Color.White.copy(alpha = 0.92f), CircleShape), contentAlignment = Alignment.Center) {
+                    PrismIcon(R.drawable.ic_check, null, size = 12.dp, tint = PrismColors.OnAccent)
+                }
+            }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
             PrismText(node.name, style = Prism.type.body.copy(fontWeight = if (node.folder) FontWeight.SemiBold else FontWeight.Normal), maxLines = 2)
@@ -1092,7 +1247,37 @@ private fun CloudRow(cloud: Cloud, node: CloudNode, space: CloudSpace, onOpen: (
                 else listOf(Formatter.formatShortFileSize(context, node.size),
                     DateUtils.getRelativeTimeSpanString(if (node.at > 0) node.at else node.modified).toString()).joinToString(" · "))
         }
-        GlassIconButton(R.drawable.ic_more, "More for ${node.name}", onMore, tint = PrismColors.Muted)
+    }
+}
+
+/** The cloud selection's actions (beta25), in the tab bar's place and look. */
+@Composable
+private fun CloudSelectionActions(enabled: Boolean, safe: Boolean, onSave: () -> Unit, onMove: () -> Unit, onDelete: () -> Unit, onMore: () -> Unit) {
+    val pill = RoundedCornerShape(50)
+    Row(
+        Modifier.fillMaxWidth().height(68.dp)
+            .shadow(18.dp, pill, clip = false, ambientColor = Color(0x22000000), spotColor = Color(0x33000000))
+            .glass(pill, Prism.glass).padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        CloudActionKey(R.drawable.ic_download, if (safe) "Save copy" else "Save", enabled, onClick = onSave)
+        CloudActionKey(R.drawable.ic_move, "Move", enabled, onClick = onMove)
+        CloudActionKey(R.drawable.ic_trash, "Delete", enabled, danger = true, onClick = onDelete)
+        CloudActionKey(R.drawable.ic_more, "More", enabled, onClick = onMore)
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.CloudActionKey(@DrawableRes icon: Int, label: String, enabled: Boolean, danger: Boolean = false, onClick: () -> Unit) {
+    val pill = RoundedCornerShape(50)
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (enabled) 1f else 0.35f, label = "Action")
+    Column(
+        Modifier.weight(1f).fillMaxHeight().prismClickable(enabled, label = label, depth = 0.88f, shape = pill, onClick = onClick)
+            .graphicsLayer { alpha = shown },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        PrismIcon(icon, null, size = 22.dp, tint = if (danger) PrismColors.Fault else PrismColors.White)
+        PrismText(label, style = Prism.type.caption, color = if (danger) PrismColors.Fault else PrismColors.Silver, maxLines = 1)
     }
 }
 
@@ -1114,52 +1299,6 @@ private fun NewFolderDialog(parentEncrypted: Boolean, safe: Boolean, dismiss: ()
 }
 
 @Composable
-private fun ItemDialog(cloud: Cloud, node: CloudNode, prefs: Preferences, space: CloudSpace, dismiss: () -> Unit, onOpen: () -> Unit) {
-    val toast = LocalToast.current
-    val scope = rememberCoroutineScope()
-    val safe = space == CloudSpace.Safe
-    var renaming by remember { mutableStateOf(false) }
-    var moving by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
-    var exporting by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf(node.name) }
-    fun save() {
-        dismiss()
-        scope.launch {
-            runCatching { cloud.save(node, prefs.destination, space) }
-                .onSuccess { toast.show("Saved to ${prefs.destination.label} / Cloud") }
-                .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't save ${node.name}.", error = true) }
-        }
-    }
-    when {
-        renaming -> GlassDialog(dismiss, "Rename", actions = {
-            GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet)
-            GlassButton("Rename", { cloud.rename(node.id, name, space); dismiss() }, kind = ButtonKind.Primary, enabled = name.isNotBlank())
-        }) { GlassField(name, { name = it.take(200) }, Modifier.fillMaxWidth()) }
-        moving -> MoveDialog(cloud, node, space, dismiss)
-        exporting -> GlassDialog(dismiss, "Save a copy to the phone?", actions = {
-            GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet)
-            GlassButton("Save copy", ::save, kind = ButtonKind.Primary)
-        }) { Note("The copy is decrypted and saved in ${prefs.destination.label} / Cloud, where other apps can see it. The file stays in the Safe too.") }
-        deleting -> GlassDialog(dismiss, "Delete ${node.name}?", actions = {
-            GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet)
-            GlassButton("Delete", { cloud.delete(node.id, space); dismiss() }, kind = ButtonKind.Danger)
-        }) {
-            Note(if (node.folder) "The folder and everything in it is deleted from your Telegram for good." else "The file is deleted from your Telegram for good.")
-        }
-        else -> GlassDialog(dismiss, node.name, actions = { GlassButton("Close", dismiss, kind = ButtonKind.Quiet) }) {
-            if (!node.folder) Note(listOf(node.mime.ifBlank { "File" }, if (node.encrypted) "Encrypted" else "Not encrypted",
-                node.parts.size.let { if (it > 1) "$it parts" else "" }).filter { it.isNotBlank() }.joinToString(" · "))
-            ActionRow(R.drawable.ic_play, if (node.folder) "Open" else if (safe) "Open" else "Open on this phone", onClick = onOpen)
-            if (!node.folder) ActionRow(R.drawable.ic_download, if (safe) "Save a copy to the phone" else "Save to phone") { if (safe) exporting = true else save() }
-            ActionRow(R.drawable.ic_edit, "Rename") { renaming = true }
-            ActionRow(R.drawable.ic_folder, "Move to…") { moving = true }
-            ActionRow(R.drawable.ic_trash, "Delete", danger = true) { deleting = true }
-        }
-    }
-}
-
-@Composable
 private fun ActionRow(@DrawableRes icon: Int, text: String, danger: Boolean = false, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(PrismRadius.control))
         .prismClickable(label = text, depth = PrismMotion.PressDepthLarge, shape = RoundedCornerShape(PrismRadius.control), onClick = onClick).padding(horizontal = PrismSpace.s),
@@ -1170,108 +1309,22 @@ private fun ActionRow(@DrawableRes icon: Int, text: String, danger: Boolean = fa
 }
 
 @Composable
-private fun MoveDialog(cloud: Cloud, node: CloudNode, space: CloudSpace, dismiss: () -> Unit) {
+private fun MoveDialog(cloud: Cloud, ids: List<String>, space: CloudSpace, dismiss: () -> Unit, moved: () -> Unit = {}) {
     val index = cloud.engineFor(space)?.index ?: return
+    val nodes = remember(ids) { ids.mapNotNull { index.get(it) } }
     var target by remember { mutableStateOf(CloudIndex.ROOT) }
-    val folders = remember(target) { index.children(target).filter { it.folder && it.id != node.id } }
+    val folders = remember(target) { index.children(target).filter { it.folder && it.id !in ids } }
     val path = remember(target) { index.path(target) }
-    GlassDialog(dismiss, "Move ${node.name}", actions = {
+    val blocked = nodes.any { it.parent == target || (it.folder && index.isInside(target, it.id)) }
+    GlassDialog(dismiss, if (nodes.size == 1) "Move ${nodes[0].name}" else "Move ${nodes.size} items", actions = {
         GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet)
-        GlassButton("Move here", { cloud.move(node.id, target, space); dismiss() }, kind = ButtonKind.Primary,
-            enabled = target != node.parent && !(node.folder && index.isInside(target, node.id)))
+        GlassButton("Move here", { nodes.forEach { cloud.move(it.id, target, space) }; dismiss(); moved() }, kind = ButtonKind.Primary, enabled = !blocked)
     }) {
         Crumbs(path, if (space == CloudSpace.Safe) "Safe" else "Cloud") { target = it }
         if (folders.isEmpty()) Note("No folders here.")
         folders.forEach { f -> ActionRow(if (f.encrypted) R.drawable.ic_lock_folder else R.drawable.ic_folder, f.name) { target = f.id } }
-        if (space == CloudSpace.Cloud && !node.folder && index.encrypts(target) != node.encrypted) Note(
-            if (node.encrypted) "This file stays encrypted even in an unencrypted folder." else "This file stays unencrypted. Upload it again to encrypt it.",
-            PrismColors.Caution)
-    }
-}
-
-@Composable
-private fun CameraPanel(cloud: Cloud) {
-    val context = LocalContext.current
-    val toast = LocalToast.current
-    val scope = rememberCoroutineScope()
-    var settings by remember { mutableStateOf(CameraBackup.settings(context)) }
-    val status by CameraBackup.status.collectAsState()
-    LaunchedEffect(Unit) { CameraBackup.loadStatus(context) }
-    var setup by remember { mutableStateOf(false) }
-    var freeing by remember { mutableStateOf<List<Uri>>(emptyList()) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (CameraBackup.hasAccess(context)) setup = true
-        else toast.show("PRISM needs access to your photos and videos to back them up.", error = true)
-    }
-    val delete = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) toast.show("Space freed on this phone")
-    }
-    fun update(next: CameraBackup.Settings) { settings = next; CameraBackup.save(context, next) }
-
-    GlassPanel {
-        SectionTitle("Camera-roll backup", if (settings.on) "On" else "Off")
-        if (!settings.on) {
-            Note("Back up new photos and videos to Camera roll in your cloud automatically, encrypted, on Wi-Fi.")
-            GlassButton("Turn on", { if (CameraBackup.hasAccess(context)) setup = true else ask.launch(CameraBackup.permissions()) },
-                icon = R.drawable.ic_photo, kind = ButtonKind.Primary)
-        } else {
-            val line = when {
-                status.running -> "Backing up · ${status.waiting} left"
-                status.lastRun > 0 -> listOf(status.message, "Checked ${DateUtils.getRelativeTimeSpanString(status.lastRun)}").filter { it.isNotBlank() }.joinToString(" · ")
-                else -> status.message.ifBlank { "Waiting for the first check." }
-            }
-            Note(line, if (status.running) PrismColors.Cyan else PrismColors.Muted)
-            if (status.running) GlassProgress(null)
-            if (CameraBackup.partialAccess(context)) Note("PRISM can only see the photos you picked. To back up everything, allow all photos and videos for PRISM in Android's settings.", PrismColors.Caution)
-            ToggleRow("Photos", null, settings.photos, { update(settings.copy(photos = it)) })
-            ToggleRow("Videos", null, settings.videos, { update(settings.copy(videos = it)) })
-            ToggleRow("Wi-Fi only", "Don't use mobile data.", settings.wifiOnly, { update(settings.copy(wifiOnly = it)) })
-            ToggleRow("Only while charging", null, settings.charging, { update(settings.copy(charging = it)) })
-            GlassSelect("What to back up", settings.scope.name, CameraBackup.Scope.entries.map { it.name to it.label },
-                { update(settings.copy(scope = CameraBackup.Scope.valueOf(it))) }, Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                GlassButton("Back up now", { CameraBackup.runNow(context) }, icon = R.drawable.ic_cloud_upload)
-                GlassButton("Free up space", {
-                    scope.launch {
-                        val uris = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { cloud.engine?.let { CameraBackup.backedUp(context, it) }.orEmpty() }
-                        if (uris.isEmpty()) toast.show("Nothing backed up yet that could be removed.") else freeing = uris
-                    }
-                }, kind = ButtonKind.Quiet)
-            }
-            GlassButton("Turn off", { update(settings.copy(on = false)) }, kind = ButtonKind.Quiet)
-        }
-    }
-    if (setup) {
-        var encrypt by remember { mutableStateOf(true) }
-        var wifi by remember { mutableStateOf(settings.wifiOnly) }
-        var what by remember { mutableStateOf(settings.scope) }
-        GlassDialog({ setup = false }, "Back up your camera roll", actions = {
-            GlassButton("Cancel", { setup = false }, kind = ButtonKind.Quiet)
-            GlassButton("Start", {
-                setup = false
-                update(settings.copy(on = true, encrypt = encrypt, wifiOnly = wifi, scope = what))
-                CameraBackup.runNow(context)
-            }, kind = ButtonKind.Primary)
-        }) {
-            Note("New photos and videos go to Camera roll in your cloud, sorted by month. PRISM checks when new ones appear and every few hours, and never uploads the same one twice.")
-            GlassSelect("What to back up", what.name, CameraBackup.Scope.entries.map { it.name to it.label }, { what = CameraBackup.Scope.valueOf(it) }, Modifier.fillMaxWidth())
-            ToggleRow("Wi-Fi only", "Recommended. Videos can be large.", wifi, { wifi = it })
-            ToggleRow("Encrypt the Camera roll folder", "Recommended. Can't be changed later.", encrypt, { encrypt = it })
-            if (!encrypt) Note("Photos are stored as they are, so anyone who gets into your Telegram account, and Telegram itself, can see them.", PrismColors.Caution)
-        }
-    }
-    if (freeing.isNotEmpty()) GlassDialog({ freeing = emptyList() }, "Free up space?", actions = {
-        GlassButton("Cancel", { freeing = emptyList() }, kind = ButtonKind.Quiet)
-        GlassButton("Continue", {
-            val uris = freeing
-            freeing = emptyList()
-            runCatching {
-                val request = android.provider.MediaStore.createDeleteRequest(context.contentResolver, uris)
-                delete.launch(androidx.activity.result.IntentSenderRequest.Builder(request.intentSender).build())
-            }.onFailure { toast.show("Android didn't allow removing them.", error = true) }
-        }, kind = ButtonKind.Primary)
-    }) {
-        Note("${freeing.size} photos and videos are safely in your cloud. Android asks you to confirm before they're deleted from this phone. Encrypted ones can then only be opened in PRISM.")
+        if (space == CloudSpace.Cloud && nodes.any { !it.folder && index.encrypts(target) != it.encrypted }) Note(
+            "Files keep how they were uploaded: encrypted ones stay encrypted, others stay as they are. Upload again to change that.", PrismColors.Caution)
     }
 }
 
@@ -1375,7 +1428,8 @@ private fun CloudSearchPage(cloud: Cloud, openFolder: (String) -> Unit) {
             results.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_search, "No matches", "Nothing in your cloud is called anything like \"$text\".") }
             else -> items(results, key = { it.id }) { node ->
                 Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
-                    CloudRow(cloud, node, CloudSpace.Cloud, onOpen = {
+                    // Holding a search result opens the folder it's in.
+                    CloudRow(cloud, node, CloudSpace.Cloud, selecting = false, selected = false, onOpen = {
                         if (node.folder) openFolder(node.id)
                         else scope.launch {
                             runCatching {
@@ -1386,7 +1440,7 @@ private fun CloudSearchPage(cloud: Cloud, openFolder: (String) -> Unit) {
                                 else GrabFiles.open(context, GrabFiles.uriFor(context, file), node.name)
                             }.onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
                         }
-                    }, onMore = { openFolder(node.parent) })
+                    }, onHold = { openFolder(node.parent) })
                     Note(cloud.location(CloudSpace.Cloud, node), modifier = Modifier.padding(start = PrismSpace.s))
                 }
             }
@@ -1394,7 +1448,7 @@ private fun CloudSearchPage(cloud: Cloud, openFolder: (String) -> Unit) {
     }
 }
 
-/** The Backup tab (beta11): live progress only. Camera roll settings are in Settings; folder backup is on Files. */
+/** The Backup tab (beta11): live progress only. Folder backup's settings are in Settings (beta25). */
 @Composable
 private fun BackupPage(cloud: Cloud) {
     val context = LocalContext.current
@@ -1423,40 +1477,74 @@ private fun BackupPage(cloud: Cloud) {
     }
 }
 
+/**
+ * Folder backup (beta25: it replaces the camera-roll backup). Like Google Photos' device folders: pick folders on the
+ * phone, suggested ones first, and PRISM keeps each in your cloud as it is, subfolders included, under Folder backups.
+ * New files go up by themselves (when files change, and every few hours), each only once.
+ */
 @Composable
 private fun FolderBackupPanel() {
     val context = LocalContext.current
     val toast = LocalToast.current
     var settings by remember { mutableStateOf(CameraBackup.settings(context)) }
+    val status by CameraBackup.status.collectAsState()
+    LaunchedEffect(Unit) { CameraBackup.loadStatus(context) }
     var picking by remember { mutableStateOf(false) }
     val granted = dev.nostafobic.prism.files.PhoneFiles.granted
+    val suggestions = remember { CameraBackup.suggestions() }
+    fun update(next: CameraBackup.Settings) { settings = next; CameraBackup.save(context, next) }
+    fun toggle(path: String, on: Boolean) {
+        update(settings.copy(folders = if (on) (settings.folders + path).distinct() else settings.folders - path))
+        if (on) { CameraBackup.runNow(context); toast.show("${java.io.File(path).name} will be backed up") }
+    }
     GlassPanel {
-        SectionTitle("Folders", if (settings.folders.isEmpty()) "Back up any folder on the phone, with its subfolders" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}")
-        settings.folders.forEach { path ->
+        SectionTitle("Folder backup", if (settings.folders.isEmpty()) "Off" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}")
+        Note("Pick folders on this phone. PRISM keeps each one in your cloud as it is, with its subfolders, under Folder backups, encrypted. New files go up by themselves, each only once.")
+        if (settings.folders.isNotEmpty()) {
+            val line = when {
+                status.running -> "Backing up · ${status.waiting} left"
+                status.lastRun > 0 -> listOf(status.message, "Checked ${DateUtils.getRelativeTimeSpanString(status.lastRun)}").filter { it.isNotBlank() }.joinToString(" · ")
+                else -> status.message.ifBlank { "Waiting for the first check." }
+            }
+            Note(line, if (status.running) PrismColors.Cyan else PrismColors.Muted)
+            if (status.running) GlassProgress(null)
+        }
+        if (!granted) {
+            Note("Folder backup needs \"All files access\" for PRISM.", PrismColors.Caution)
+            GlassButton("Allow all files access", {
+                runCatching {
+                    context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }, icon = R.drawable.ic_shield, kind = ButtonKind.Primary)
+        }
+        // Suggested folders first, then any others already chosen.
+        val shown = (suggestions.map { it.path } + settings.folders).distinct()
+        shown.forEach { path ->
+            val file = java.io.File(path)
+            val on = path in settings.folders
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
-                    PrismIcon(R.drawable.ic_folder, null, size = 20.dp, tint = PrismColors.Silver)
+                    PrismIcon(if (path.contains("DCIM")) R.drawable.ic_photo else R.drawable.ic_folder, null, size = 20.dp, tint = PrismColors.Silver)
                 }
                 Column(Modifier.weight(1f)) {
-                    PrismText(java.io.File(path).name, style = Prism.type.headline, maxLines = 1)
+                    PrismText(file.name, style = Prism.type.headline, maxLines = 1)
                     Note(path.removePrefix(dev.nostafobic.prism.files.PhoneFiles.root.path).trimStart('/').ifBlank { "Internal storage" })
                 }
-                GlassIconButton(R.drawable.ic_close, "Stop backing up ${java.io.File(path).name}", {
-                    settings = settings.copy(folders = settings.folders - path); CameraBackup.save(context, settings)
-                }, tint = PrismColors.Muted)
+                if (granted) dev.nostafobic.prism.design.GlassToggle(on, { toggle(path, it) })
             }
         }
-        if (!granted) Note("Folder backup needs \"All files access\" (Files → Settings).", PrismColors.Caution)
-        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-            GlassButton("Add folder", { picking = true }, icon = R.drawable.ic_folder_add, kind = ButtonKind.Primary, enabled = granted)
-            if (settings.folders.isNotEmpty()) GlassButton("Back up now", { CameraBackup.runNow(context); toast.show("Backing up your folders") })
+        GlassButton("Add another folder", { picking = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder_add, enabled = granted)
+        if (settings.folders.isNotEmpty()) {
+            GlassDivider()
+            ToggleRow("Wi-Fi only", "Don't use mobile data.", settings.wifiOnly, { update(settings.copy(wifiOnly = it)) })
+            ToggleRow("Only while charging", null, settings.charging, { update(settings.copy(charging = it)) })
+            GlassButton("Back up now", { CameraBackup.runNow(context); toast.show("Backing up your folders") }, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud_upload)
         }
-        Note("Files go to Folder backups / <folder> in your cloud, encrypted like the camera roll, and each file is uploaded once. Wi-Fi and charging choices above apply.")
     }
     if (picking) FolderPicker({ picking = false }) { folder ->
         picking = false
-        if (folder.path !in settings.folders) { settings = settings.copy(folders = settings.folders + folder.path); CameraBackup.save(context, settings) }
-        toast.show("${folder.name} will be backed up")
+        toggle(folder.path, true)
     }
 }
 
@@ -1505,7 +1593,7 @@ private fun CloudSettingsPage(cloud: Cloud) {
             }
             Note("PRISM is signed in as one of your Telegram devices (Telegram → Settings → Devices). Your files live in the private \"PRISM Cloud\" channel.")
         }
-        CameraPanel(cloud)
+        FolderBackupPanel()
         GlassPanel {
             SectionTitle("Unlocking", "This phone remembers the cloud's key")
             Note("You type the passphrase once per phone. The key is kept encrypted by Android's Keystore on this phone only, and is gone if PRISM is uninstalled, its data is cleared, or you sign out. Another phone asks for the passphrase or recovery key once.")

@@ -49,9 +49,9 @@ class FileSelectionTest {
                 Box(Modifier.fillMaxSize().prismField(true)) {
                     Column(Modifier.padding(PrismSpace.l), verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
                         Box(Modifier.fillMaxWidth().height(56.dp)) { SelectionTop(2, 5_400_000, all = false, close = {}, toggleAll = {}) }
-                        FileRow(PhoneFile("/x/Grab", "Grab", 12, 0, folder = true), false, true, false, {}, {})
-                        FileRow(PhoneFile("/x/report.pdf", "report.pdf", 293_000, 0, folder = false), false, true, true, {}, {})
-                        FileRow(PhoneFile("/x/song.mp3", "song.mp3", 4_200_000, 0, folder = false), true, true, true, {}, {})
+                        FileRow(PhoneFile("/x/Grab", "Grab", 12, 0, folder = true), false, true, false, {})
+                        FileRow(PhoneFile("/x/report.pdf", "report.pdf", 293_000, 0, folder = false), false, true, true, {})
+                        FileRow(PhoneFile("/x/song.mp3", "song.mp3", 4_200_000, 0, folder = false), true, true, true, {})
                         SelectionActions(true, "To cloud", {}, {}, {}, {}, {})
                     }
                 }
@@ -64,6 +64,41 @@ class FileSelectionTest {
         compose.runOnIdle { root.draw(Canvas(bitmap)) }
         val folder = File(System.getProperty("prism.screenshots") ?: "build/screenshots").apply { mkdirs() }
         File(folder, "files-selection.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** The Google Photos-style grid (beta25): day headers, rounded tiles, ticks while selecting. */
+    @Test fun photoGrid() {
+        val day = 86_400_000L
+        val now = System.currentTimeMillis()
+        val colors = listOf(0xFF7C9CBF, 0xFFBF8F7C, 0xFF8FBF7C, 0xFFB57CBF, 0xFFBFB47C, 0xFF7CBFB8).map { it.toInt() }
+        val tiles = (0 until 11).map { i ->
+            GridTile("t$i", now - (if (i < 4) 0 else if (i < 8) day else 9 * day) - i * 60_000L, video = i % 4 == 1, label = "Photo $i",
+                badge = if (i % 4 == 1) "0:42" else "") {
+                android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(colors[i % colors.size]) }
+            }
+        }
+        compose.setContent {
+            PrismTheme(dark = false) {
+                Box(Modifier.fillMaxSize().prismField(true)) {
+                    val selected = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateListOf("t1", "t2", "t5") }
+                    val state = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+                    val scope = androidx.compose.runtime.rememberCoroutineScope()
+                    val touch = androidx.compose.runtime.remember { MediaGridTouch(state, scope) }
+                    androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.prism.ui.shell.LocalPagePadding provides androidx.compose.foundation.layout.PaddingValues(PrismSpace.l)) {
+                        dev.nostafobic.prism.ui.shell.PrismLazyGridPage(state = state) {
+                            mediaTiles(tiles, grouped = true, selecting = true, selected = selected, touch = touch, tap = {}, hold = {})
+                        }
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.waitForIdle()
+        val root = compose.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        compose.runOnIdle { root.draw(Canvas(bitmap)) }
+        val folder = File(System.getProperty("prism.screenshots") ?: "build/screenshots").apply { mkdirs() }
+        File(folder, "files-grid.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
     @Test fun takenNamesGetANumber() {

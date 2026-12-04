@@ -164,13 +164,14 @@ object GrabFiles {
             ?: "application/octet-stream"
     }
 
-    fun open(context: Context, uri: Uri, name: String, share: Boolean = false) {
+    /** Opens (or shares) [uri] in another app. [options] can carry an opening animation (beta25: growing out of a tile). */
+    fun open(context: Context, uri: Uri, name: String, share: Boolean = false, options: android.os.Bundle? = null) {
         val intent = if (share) Intent(Intent.ACTION_SEND).apply {
             type = mimeType(name)
             putExtra(Intent.EXTRA_STREAM, uri)
         } else Intent(Intent.ACTION_VIEW).setDataAndType(uri, mimeType(name))
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        if (share) context.startActivity(Intent.createChooser(intent, "Share file")) else context.startActivity(intent)
+        if (share) context.startActivity(Intent.createChooser(intent, "Share file")) else context.startActivity(intent, options)
     }
 }
 

@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -160,10 +161,12 @@ fun GlassButton(
         kind == ButtonKind.Danger -> PrismColors.Fault
         else -> PrismColors.White
     }
+    // beta25: bordered buttons show their edge on the light theme too (on a white sheet they used to vanish).
+    val palette = Prism.palette
     val surface = when (kind) {
         ButtonKind.Primary -> Modifier.clip(shape).background(if (enabled) PrismColors.Accent else PrismColors.Well, shape)
         ButtonKind.Quiet -> Modifier.clip(shape)
-        else -> Modifier.glass(shape, Prism.glass)
+        else -> Modifier.glass(shape, Prism.glass).then(if (!palette.dark) Modifier.border(1.dp, palette.line, shape) else Modifier)
     }
     Row(
         modifier
@@ -684,3 +687,63 @@ fun ValueSlider(label: String, value: Float, range: ClosedFloatingPointRange<Flo
 /** The toggle knob when off: white on light, a light grey on dark. */
 @Composable
 private fun knobColor() = if (Prism.palette.dark) PrismColors.Silver else PrismColors.Surface
+
+
+// ---------------------------------------------------------------------------------------------
+// Compact menu (beta25)
+// ---------------------------------------------------------------------------------------------
+
+/** One line of a [GlassMenu]. */
+class MenuItem(@DrawableRes val icon: Int, val label: String, val danger: Boolean = false, val onClick: () -> Unit)
+
+/**
+ * A small floating menu (beta25: the owner wanted menus that don't cover the screen). It opens out of its corner,
+ * [alignment] of the screen, just above the bottom bar, as a narrow glass card with one row per item. Tapping
+ * outside or Back closes it.
+ */
+@Composable
+fun GlassMenu(items: List<MenuItem>, onDismiss: () -> Unit, alignment: Alignment = Alignment.BottomEnd, bottom: Dp = 96.dp) {
+    val view = LocalView.current
+    val appear = remember { androidx.compose.animation.core.Animatable(0f) }
+    val reduced = rememberReducedMotion()
+    LaunchedEffect(Unit) {
+        PrismHaptics.pop(view)
+        if (reduced) appear.snapTo(1f) else appear.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 520f))
+    }
+    androidx.compose.ui.window.Popup(
+        alignment = alignment,
+        onDismissRequest = onDismiss,
+        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
+    ) {
+        val shape = RoundedCornerShape(PrismRadius.card)
+        Column(
+            Modifier.navigationBarsPadding().padding(end = PrismSpace.l, start = PrismSpace.l, bottom = bottom).widthIn(min = 200.dp, max = 260.dp)
+                .graphicsLayer {
+                    val t = appear.value
+                    alpha = t.coerceIn(0f, 1f); val s = 0.7f + 0.3f * t; scaleX = s; scaleY = s
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (alignment == Alignment.BottomStart) 0f else 1f, 1f)
+                }
+                .shadow(20.dp, shape, clip = false)
+                .glass(shape, Prism.glass)
+                .padding(vertical = PrismSpace.xs),
+        ) {
+            items.forEachIndexed { i, item ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 46.dp)
+                        .graphicsLayer {
+                            // Rows follow the card in, one after another.
+                            val t = ((appear.value - i * 0.06f) / 0.7f).coerceIn(0f, 1f)
+                            alpha = t; translationY = (1f - t) * 8.dp.toPx()
+                        }
+                        .prismClickable(label = item.label, depth = PrismMotion.PressDepthLarge) { onDismiss(); item.onClick() }
+                        .padding(horizontal = PrismSpace.l),
+                    horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    PrismIcon(item.icon, null, size = 19.dp, tint = if (item.danger) PrismColors.Fault else PrismColors.Silver)
+                    PrismText(item.label, style = Prism.type.body, color = if (item.danger) PrismColors.Fault else PrismColors.White, maxLines = 1)
+                }
+            }
+        }
+    }
+}

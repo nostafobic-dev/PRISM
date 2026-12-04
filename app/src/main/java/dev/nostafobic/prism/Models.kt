@@ -124,7 +124,8 @@ data class Preferences(
     /** Files side: show files and folders whose names start with a dot. */
     val showHidden: Boolean = false,
     /** Files side: default order, "name", "size", "date" or "type", with "-" in front for descending. */
-    val fileSort: String = "name",
+    /** beta25: newest first unless the user picks another order. */
+    val fileSort: String = "-date",
     /** Files side: what counts as a large file, in MB. */
     val largeMb: Int = 100,
     /** The welcome tour was shown (or skipped). */
@@ -154,7 +155,7 @@ class GrabStore private constructor(context: Context) {
         prefs.getBoolean("liveBlur", true),
         prefs.getString("theme", "system") ?: "system",
         prefs.getInt("hubPort", Preferences.HUB_PORT), prefs.getBoolean("showHidden", false),
-        prefs.getString("fileSort", "name") ?: "name", prefs.getInt("largeMb", 100), prefs.getBoolean("toured", false),
+        prefs.getString("fileOrder", "-date") ?: "-date", prefs.getInt("largeMb", 100), prefs.getBoolean("toured", false),
         prefs.getBoolean("sideHoldHint", false),
     ))
     val settings = config.asStateFlow()
@@ -172,7 +173,7 @@ class GrabStore private constructor(context: Context) {
             .putFloat("glassIntensity", next.glassIntensity).putBoolean("offerClipboard", next.offerClipboard)
             .putBoolean("nativeTransfer", next.nativeTransfer)
             .putBoolean("liveBlur", next.liveBlur).putString("theme", next.theme)
-            .putInt("hubPort", next.hubPort).putBoolean("showHidden", next.showHidden).putString("fileSort", next.fileSort)
+            .putInt("hubPort", next.hubPort).putBoolean("showHidden", next.showHidden).putString("fileOrder", next.fileSort)
             .putInt("largeMb", next.largeMb).putBoolean("toured", next.toured).putBoolean("sideHoldHint", next.sideHint).apply()
         config.value = next
     }

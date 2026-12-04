@@ -80,6 +80,29 @@ object CameraBackup {
         schedule(context)
     }
 
+    /**
+     * beta25: folder backup replaces the camera-roll backup (owner: "it does the job anyway"). A camera-roll backup
+     * that was on becomes a backup of the Camera folder, once; what's already in "Camera roll" stays there.
+     */
+    fun migrate(context: Context) {
+        val p = prefs(context)
+        if (p.getBoolean("migrated25", false)) return
+        val now = settings(context)
+        if (now.on) {
+            val camera = File(dev.nostafobic.prism.files.PhoneFiles.root, "DCIM/Camera").takeIf { it.isDirectory }?.path
+            save(context, now.copy(on = false, folders = (now.folders + listOfNotNull(camera)).distinct()))
+        }
+        p.edit().putBoolean("migrated25", true).apply()
+    }
+
+    /** Folders worth suggesting, like Google Photos' device folders: the ones this phone has. */
+    fun suggestions(): List<File> {
+        val root = dev.nostafobic.prism.files.PhoneFiles.root
+        return listOf("DCIM/Camera", "Pictures/Screenshots", "DCIM/Screenshots", "Download", "Pictures", "Movies", "Documents", "Music",
+            "Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images", "Pictures/Telegram")
+            .map { File(root, it) }.filter { it.isDirectory }
+    }
+
     fun loadStatus(context: Context) {
         if (statusState.value.lastRun != 0L || statusState.value.running) return
         prefs(context).run { statusState.value = Status(getLong("lastRun", 0), getInt("uploaded", 0), getInt("waiting", -1), getString("message", "") ?: "") }
@@ -131,6 +154,8 @@ object CameraBackup {
         val trigger = constraints(settings)
             .addContentUriTrigger(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true)
             .addContentUriTrigger(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true)
+            // New files of any kind in a backed-up folder wake it too (beta25).
+            .addContentUriTrigger(MediaStore.Files.getContentUri("external"), true)
             .setTriggerContentUpdateDelay(30, TimeUnit.SECONDS)
             .setTriggerContentMaxDelay(10, TimeUnit.MINUTES)
             .build()
@@ -273,9 +298,9 @@ object CameraBackup {
 
     internal fun notification(context: Context, text: String): Notification {
         val manager = context.getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel("prism_camera", "Camera-roll backup", NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel("prism_camera", "Folder backup", NotificationManager.IMPORTANCE_LOW))
         return Notification.Builder(context, "prism_camera").setSmallIcon(R.drawable.ic_cloud_upload)
-            .setContentTitle("Camera-roll backup").setContentText(text).setOngoing(true).setOnlyAlertOnce(true).build()
+            .setContentTitle("Folder backup").setContentText(text).setOngoing(true).setOnlyAlertOnce(true).build()
     }
 
     internal fun rearm(context: Context) { if (settings(context).active) armTrigger(context, settings(context)) }
@@ -305,7 +330,7 @@ class CameraBackupWorker(context: Context, params: WorkerParameters) : Coroutine
         return Result.success()
     }
 
-    override suspend fun getForegroundInfo() = info("Looking for new photos and videos")
+    override suspend fun getForegroundInfo() = info("Looking for new files in your folders")
 
     private fun info(text: String) = ForegroundInfo(793, CameraBackup.notification(applicationContext, text), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
 }
