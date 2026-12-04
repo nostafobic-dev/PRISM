@@ -35,6 +35,10 @@ Details: `CHANGELOG.md` (user-facing, with a **Test this** list per version) and
 2. **Release signing** with the owner's own key (never in the repo), then the **open-source release** (phase 5), then **desktop** (deferred). See `docs/FUTURE.md`.
 3. Optional: SSH reverse tunnel; streaming large encrypted cloud videos without a full download; hiding Safe file names in the media notification; compacting the cloud log.
 
+## Confirmed on the owner's phone
+
+- **beta15:** the cloud opens on every start ("couldn't read your cloud's key" is gone), 2026-12-04.
+
 ## Not yet tested on a real phone
 
 Everything below was built and tested on the JVM/Robolectric and, for the web pages, in headless Chromium. None of it has run on a phone yet:

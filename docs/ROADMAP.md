@@ -6,7 +6,7 @@
 
 | # | Item | Status |
 |---|---|---|
-| 1 | Wait for Telegram's connection; load the saved channel from TDLib's local data and open it; no false "empty"; no second channel when the first is unreachable | ✅ code + tests (`channelChoice`, `keyStep`) · *Test this* on a phone (N-50) |
+| 1 | Wait for Telegram's connection; load the saved channel from TDLib's local data and open it; no false "empty"; no second channel when the first is unreachable | ✅ code + tests (`channelChoice`, `keyStep`) · **confirmed on the owner's phone** (N-50) |
 | 2 | Beta log on test builds: steps, connection, failed requests, errors; share with Android's log and TDLib warnings | ✅ code + tests (`BetaLogTest`, N-51) |
 
 ## 2.0.0-beta14: fewer Telegram messages per upload (owner: waiting time; Telefy Cloud comparison)
