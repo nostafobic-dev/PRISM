@@ -1069,6 +1069,9 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
     val summary = if (entries.isEmpty()) "Empty"
         else "${entries.size} item${if (entries.size == 1) "" else "s"} · ${Formatter.formatShortFileSize(context, entries.filter { !it.folder }.sumOf { it.size })}"
     val encrypted = safe || folderId == null || (index?.encrypts(folderId) ?: true)
+    // beta35: a list with songs or videos opens the connection to Telegram's file servers, so the first one starts sooner.
+    val firstMedia = entries.firstOrNull { it.kind == CloudNode.Kind.Audio || it.kind == CloudNode.Kind.Video }
+    LaunchedEffect(firstMedia?.id) { firstMedia?.let { cloud.warmConnection(space, it) } }
 
     var selecting by rememberSaveable(place) { mutableStateOf(false) }
     val selected = remember(place) { androidx.compose.runtime.mutableStateListOf<String>() }

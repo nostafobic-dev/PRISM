@@ -2,6 +2,31 @@
 
 Newest first.
 
+## 2.0.0-beta35 · 2026-12-04
+
+Cloud videos play, songs start sooner, and the Analyze light stays inside its card (owner's report on beta34).
+
+**Fixed**
+- **Cloud videos opened the music player with "Couldn't reach your cloud"** (N-82). With two big videos in a folder, readying the next one pushed the kept copies over 1.5 GB, and PRISM dropped the copy of the video that was playing, cancelling its download. A song or video being played (and the next one) is never dropped now. If a stream still fails, the beta log says why.
+- **Tapping Analyze lit up a square past the card's rounded corners** (N-83). The light is now clipped to the card's shape everywhere it's used (Download, Hub, Broadcast, sharing, buttons, switches, codes), and it glides: slower, easing in and out, softer edges, rising and fading instead of flashing.
+
+**Changed**
+- **Songs start sooner** (N-82):
+  - The first piece of a song is asked for alone; the read-ahead starts only once it's here, so nothing competes with it.
+  - The file's header and first megabyte come in one request instead of two.
+  - PRISM reacts the moment Telegram reports progress instead of checking every few milliseconds.
+  - The next song is readied only once the current one plays, so it no longer slows the start.
+  - Opening a list with songs or videos opens the connection to Telegram's file servers ahead of time (a few kilobytes, at most every five minutes), so the first song tapped doesn't wait for it.
+  - Still limited by the file format: a song can't start before its first megabyte has arrived (each megabyte is checked before it's played). A big WAV also needs its own bandwidth.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta35 (245)`.
+- [ ] Cloud → a folder with videos → tap one: it plays as a video (not the music screen). Next to the other video; back.
+- [ ] Tap a random song in a long list: compare how quickly it starts with beta34. Next is still instant.
+- [ ] Media → Download → paste a link → Analyze: the light crosses the card inside its rounded corners, smoothly.
+- [ ] If a cloud song or video fails, send the beta log (You → Beta log → Share log).
+- [ ] Everything in beta34's, beta33's, beta32's and beta28's **Test this** below.
+
 ## 2.0.0-beta34 · 2026-12-04
 
 The Cloud Explorer is the Files side's explorer, exploring the cloud (owner's request: "100% identical"). Everything in beta28, beta32 and beta33 is still to be tested.

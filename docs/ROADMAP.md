@@ -2,6 +2,14 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta35: videos play, songs start sooner, the Analyze light (owner's report)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | A playing (or next) stream is never dropped from TDLib's copy; stream errors in the beta log | ✅ code · *Test this* on a phone (N-82) |
+| 2 | Faster first start: the needed range alone first, header with the first segment, wake on progress, next song readied after the current plays, connection warmed by lists with media | ✅ code + tests (`CloudTest` streaming) · *Test this* on a phone (N-82) |
+| 3 | Effect light clipped to its card's shape and smoother | ✅ code + test (`analyzeLightStaysInsideTheCard`, fails on the old version) (N-83) |
+
 ## 2.0.0-beta34: the Cloud Explorer is the Files explorer (owner's request)
 
 | # | Item | Status |

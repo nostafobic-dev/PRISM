@@ -54,6 +54,7 @@ class CloudDataSource(context: Context) : BaseDataSource(true) {
         transferInitializing(dataSpec)
         val (space, id) = CloudStreams.parse(dataSpec.uri) ?: throw IOException("Not a PRISM Cloud address.")
         val stream = blocking { cloud.streamReader(space, id) }
+        stream.users.incrementAndGet()
         reader = stream
         position = dataSpec.position
         if (position > stream.length) throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
@@ -80,6 +81,7 @@ class CloudDataSource(context: Context) : BaseDataSource(true) {
 
     override fun close() {
         uri = null
+        reader?.users?.decrementAndGet()
         reader = null
         if (opened) { opened = false; transferEnded() }
     }
@@ -93,8 +95,11 @@ class CloudDataSource(context: Context) : BaseDataSource(true) {
     } catch (e: kotlinx.coroutines.CancellationException) {
         throw InterruptedIOException("Stopped.")
     } catch (e: IOException) {
+        dev.nostafobic.prism.PrismLog.w("cloud", "Stream read failed: ${e.javaClass.simpleName}: ${e.message}")
         throw e
     } catch (e: Exception) {
+        // beta35: the beta log says why a song or video couldn't be fetched (ids and Telegram's answer, never names).
+        dev.nostafobic.prism.PrismLog.w("cloud", "Stream read failed: ${e.javaClass.simpleName}: ${e.message}")
         throw IOException(e.message ?: "Couldn't read from your cloud.", e)
     }
 }

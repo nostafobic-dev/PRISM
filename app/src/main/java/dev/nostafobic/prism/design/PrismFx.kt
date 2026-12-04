@@ -15,7 +15,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -45,8 +51,9 @@ class PrismFx internal constructor(
     internal var kind by mutableStateOf(FxKind.Sweep)
 
     fun bloom() = play(FxKind.Bloom, 300, null)
-    fun start() = play(FxKind.Sweep, 450, null)
-    fun success() = play(FxKind.Success, 450, HapticFeedbackConstants.CONFIRM)
+    // beta35: the sweep is slower and eases in and out, so it glides across instead of flashing.
+    fun start() = play(FxKind.Sweep, 750, null)
+    fun success() = play(FxKind.Success, 650, HapticFeedbackConstants.CONFIRM)
     fun failure() {
         play(FxKind.Failure, 400, HapticFeedbackConstants.REJECT)
         if (!reduced) scope.launch {
@@ -63,7 +70,7 @@ class PrismFx internal constructor(
         feedback?.let(haptic)
         scope.launch {
             progress.snapTo(0f)
-            progress.animateTo(1f, tween(if (reduced) 180 else millis, easing = if (next == FxKind.Bloom) FastOutSlowInEasing else LinearEasing))
+            progress.animateTo(1f, tween(if (reduced) 180 else millis, easing = if (next == FxKind.Failure) LinearEasing else FastOutSlowInEasing))
         }
     }
 
@@ -78,26 +85,37 @@ fun rememberPrismFx(): PrismFx {
     return remember(scope, reduced, view) { PrismFx(scope, reduced) { if (PrismHaptics.enabled) view.performHapticFeedback(it) } }
 }
 
-/** Draws [fx] over this element. Animated values are read in draw/layer lambdas only. */
-fun Modifier.prismFx(fx: PrismFx): Modifier = composed {
+/**
+ * Draws [fx] over this element, inside [shape] (beta35: it was drawn as a rectangle, so its corners showed past a
+ * rounded card). Animated values are read in draw/layer lambdas only.
+ */
+fun Modifier.prismFx(fx: PrismFx, shape: Shape = RectangleShape): Modifier = composed {
     val p = LocalPalette.current
     // Screen lightens; on the light theme effects are painted over instead, more softly.
     val blend = if (p.dark) BlendMode.Screen else BlendMode.SrcOver
     val spectrum = listOf(p.rose, p.violet, p.blue, p.green)
-    Modifier.prismFxDraw(fx, p, blend, spectrum)
+    Modifier.prismFxDraw(fx, p, blend, spectrum, shape)
 }
 
-private fun Modifier.prismFxDraw(fx: PrismFx, p: PrismPalette, blend: BlendMode, spectrum: List<Color>): Modifier = this
+private fun Modifier.prismFxDraw(fx: PrismFx, p: PrismPalette, blend: BlendMode, spectrum: List<Color>, shape: Shape): Modifier = this
     .graphicsLayer { translationX = fx.shake.value * density }
-    .drawWithContent {
-        drawContent()
+    .drawWithCache {
+        val clip = if (shape === RectangleShape) null else Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+        onDrawWithContent {
+            drawContent()
+            if (fx.progress.value >= 1f) return@onDrawWithContent
+            if (clip != null) clipPath(clip) { effect(fx, p, blend, spectrum) } else effect(fx, p, blend, spectrum)
+        }
+    }
+
+private fun DrawScope.effect(fx: PrismFx, p: PrismPalette, blend: BlendMode, spectrum: List<Color>) {
         val t = fx.progress.value
-        if (t >= 1f) return@drawWithContent
-        val fade = 1f - t
+        // Light rises and falls away again instead of starting at full strength (beta35).
+        val fade = if (fx.kind == FxKind.Failure) 1f - t else kotlin.math.sin(Math.PI * t).toFloat()
         if (fx.isReduced) {
             val tint = if (fx.kind == FxKind.Failure) p.fault else p.ink
-            drawRect(tint.copy(alpha = 0.10f * fade))
-            return@drawWithContent
+            drawRect(tint.copy(alpha = 0.10f * (1f - t)))
+            return
         }
         val w = size.width
         val h = size.height
@@ -116,9 +134,12 @@ private fun Modifier.prismFxDraw(fx: PrismFx, p: PrismPalette, blend: BlendMode,
                 val band = max(w, h) * 0.45f
                 val x = -band + (w + band * 2) * t
                 val colors = if (fx.kind == FxKind.Success) spectrum else listOf(p.ink, p.secondary)
+                val peak = if (fx.kind == FxKind.Success) (if (p.dark) 0.34f else 0.14f) else (if (p.dark) 0.22f else 0.10f)
+                // Soft edges: the band fades in from clear and back out on both sides.
                 drawRect(
                     Brush.linearGradient(
-                        listOf(Color.Transparent) + colors.map { it.copy(alpha = (if (p.dark) 0.38f else 0.14f) * fade) } + Color.Transparent,
+                        listOf(Color.Transparent, colors.first().copy(alpha = peak * fade * 0.4f)) + colors.map { it.copy(alpha = peak * fade) } +
+                            listOf(colors.last().copy(alpha = peak * fade * 0.4f), Color.Transparent),
                         start = Offset(x - band, 0f), end = Offset(x + band, h),
                     ),
                     blendMode = blend,
@@ -136,4 +157,4 @@ private fun Modifier.prismFxDraw(fx: PrismFx, p: PrismPalette, blend: BlendMode,
                 )
             }
         }
-    }
+}

@@ -234,7 +234,7 @@ private fun HubHome(snapshot: HubSnapshot, model: HubViewModel, onPage: (HubPage
     dev.nostafobic.prism.design.PullToRefresh({ kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { HubService.current.value?.refresh() } } }) {
     PrismPage {
         LargeTitle("Hub", "Your phone as a private local server for nearby devices.")
-        GlassPanel(Modifier.prismFx(fx)) {
+        GlassPanel(Modifier.prismFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.card))) {
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
                     PrismText(when {
@@ -806,7 +806,7 @@ private fun TicketSheet(ticket: TicketUi, model: HubViewModel) {
         GlassButton("Done", model::hideTicket, kind = ButtonKind.Primary)
     }) {
         if (ticket.scope.startsWith("file:")) PrismText(ticket.label, style = Prism.type.callout, color = PrismColors.Muted)
-        dev.nostafobic.prism.design.CodeBoxes(ticket.code, Modifier.prismFx(fx), dim = status != CodeStatus.Active)
+        dev.nostafobic.prism.design.CodeBoxes(ticket.code, Modifier.prismFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.control)), dim = status != CodeStatus.Active)
         if (status == CodeStatus.Active) dev.nostafobic.prism.design.CopyButton(ticket.code, Modifier.fillMaxWidth(), label = "Copy code")
         val text = when (status) {
             CodeStatus.Active -> "One use · ${left}s left" + if (ticket.rotate) " · a fresh code appears when it runs out" else ""

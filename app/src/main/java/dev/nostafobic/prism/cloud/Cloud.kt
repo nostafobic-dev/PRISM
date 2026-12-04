@@ -1458,9 +1458,11 @@ class Cloud private constructor(private val context: Context) {
             readers[key]?.let { return it }
             readers[key] = reader
             val old = ArrayList<CloudReader>()
-            // At most six files, and (videos being big) at most 1.5 GB of them, always keeping the newest.
-            while (readers.size > 1 && (readers.size > STREAMS_KEPT || readers.values.sumOf { it.length } > STREAMS_BYTES)) {
-                val first = readers.keys.first(); old += readers.remove(first)!!
+            // At most six files, and (videos being big) at most 1.5 GB of them. Never one being played or the two
+            // newest (playing and next): beta33 dropped a playing video's copy when the next one was readied (beta35).
+            while (readers.size > 2 && (readers.size > STREAMS_KEPT || readers.values.sumOf { it.length } > STREAMS_BYTES)) {
+                val spare = readers.entries.toList().dropLast(2).firstOrNull { it.value.users.get() == 0 } ?: break
+                readers.remove(spare.key); old += spare.value
             }
             old
         }
@@ -1474,7 +1476,27 @@ class Cloud private constructor(private val context: Context) {
     fun warmStream(uri: android.net.Uri) {
         val (space, id) = CloudStreams.parse(uri) ?: return
         warming?.cancel()
-        warming = scope.launch { runCatching { streamReader(space, id).warm(0) } }
+        warming = scope.launch {
+            runCatching {
+                val reader = streamReader(space, id)
+                reader.users.incrementAndGet()
+                try { reader.warm(0) } finally { reader.users.decrementAndGet() }
+            }
+        }
+    }
+
+    @Volatile private var connectionWarmed = 0L
+
+    /**
+     * Opens the connection to where Telegram keeps the cloud's files (beta35), by reading [node]'s first bytes, when a
+     * list of songs or videos is shown: the first song tapped then doesn't wait for that connection. At most every
+     * five minutes, and only a few kilobytes.
+     */
+    fun warmConnection(space: CloudSpace, node: CloudNode) {
+        val now = System.currentTimeMillis()
+        if (now - connectionWarmed < 300_000) return
+        connectionWarmed = now
+        scope.launch { runCatching { streamReader(space, node.id).warmHeader() }.onFailure { connectionWarmed = 0 } }
     }
 
     /** The cloud file a `prism-cloud://` address points at, if the cloud is open. */

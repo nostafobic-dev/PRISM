@@ -70,6 +70,8 @@ interface CloudBackend {
 class CloudReader internal constructor(private val backend: CloudBackend, val node: CloudNode, private val ahead: Long) {
     /** The plaintext's length. */
     val length: Long get() = node.size
+    /** How many players are reading this now (beta35): a file being played is never dropped from TDLib's copy. */
+    internal val users = java.util.concurrent.atomic.AtomicInteger(0)
     private val lock = Mutex()
     private var header: ByteArray? = null
     private var sizes: LongArray? = null
@@ -92,14 +94,28 @@ class CloudReader internal constructor(private val backend: CloudBackend, val no
     /** Fetches the segment at [position] ahead of time (the start of the next song). */
     suspend fun warm(position: Long = 0) { if (position < length || length == 0L) segment(position / CloudCrypto.SEGMENT) }
 
+    /** Reads just the file's first bytes (beta35): opens the connection to where Telegram keeps the files, ahead of a first play. */
+    suspend fun warmHeader() {
+        if (header != null || node.size == 0L) return
+        lock.withLock { if (header == null) { val head = stored(0, if (node.encrypted) CloudCrypto.HEADER_BYTES else 1, quick = true); if (node.encrypted) header = head } }
+    }
+
     private suspend fun segment(index: Long): ByteArray = lock.withLock {
         cache[index]?.let { return@withLock it }
         val plain = if (node.encrypted) {
             val key = node.key ?: throw CloudLockedException("This file has no key.")
-            val head = header ?: stored(0, CloudCrypto.HEADER_BYTES).also { header = it }
             val start = CloudCrypto.HEADER_BYTES + index * (CloudCrypto.SEGMENT + CloudCrypto.TAG_BYTES)
             val end = minOf(start + CloudCrypto.SEGMENT + CloudCrypto.TAG_BYTES, stored)
-            CloudCrypto.decryptSegment(key, head, index, index == segments - 1, stored(start, (end - start).toInt()))
+            val known = header
+            if (known == null && index == 0L) {
+                // beta35: the header and the first segment in one request, so a song starts after one round trip.
+                val both = stored(0, end.toInt())
+                header = both.copyOfRange(0, CloudCrypto.HEADER_BYTES)
+                CloudCrypto.decryptSegment(key, header!!, 0, segments == 1L, both.copyOfRange(CloudCrypto.HEADER_BYTES, both.size))
+            } else {
+                val head = known ?: stored(0, CloudCrypto.HEADER_BYTES).also { header = it }
+                CloudCrypto.decryptSegment(key, head, index, index == segments - 1, stored(start, (end - start).toInt()))
+            }
         } else {
             val start = index * CloudCrypto.SEGMENT
             stored(start, minOf(CloudCrypto.SEGMENT.toLong(), node.size - start).toInt())
@@ -109,8 +125,8 @@ class CloudReader internal constructor(private val backend: CloudBackend, val no
         plain
     }
 
-    /** [count] bytes at [offset] of the file as stored (ciphertext for encrypted files), across its parts. */
-    private suspend fun stored(offset: Long, count: Int): ByteArray {
+    /** [count] bytes at [offset] of the file as stored (ciphertext for encrypted files), across its parts. [quick]: no read-ahead. */
+    private suspend fun stored(offset: Long, count: Int, quick: Boolean = false): ByteArray {
         val sizes = sizes ?: (if (node.parts.size == 1) longArrayOf(stored) else LongArray(node.parts.size) { 0 }.also { s ->
             node.parts.forEachIndexed { i, id -> s[i] = backend.partSize(id) }
         }).also { sizes = it }
@@ -123,7 +139,7 @@ class CloudReader internal constructor(private val backend: CloudBackend, val no
             if (filled < count && at < base + size) {
                 val local = at - base
                 val take = minOf(size - local, (count - filled).toLong()).toInt()
-                val got = backend.readRange(id, local, take, ahead)
+                val got = backend.readRange(id, local, take, if (quick) 0 else ahead)
                 if (got.size < take) throw CloudTransferException("Telegram sent less of this file than asked.")
                 System.arraycopy(got, 0, out, filled, take)
                 filled += take

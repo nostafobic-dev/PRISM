@@ -174,7 +174,7 @@ fun GlassButton(
             .tapPulse(source, shape)
             .liquidPress(source)
             .then(surface)
-            .then(if (fx != null) Modifier.prismFx(fx) else Modifier)
+            .then(if (fx != null) Modifier.prismFx(fx, shape) else Modifier)
             .clickable(interactionSource = source, indication = PressIndication, enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = PrismSpace.l, vertical = PrismSpace.s + 2.dp),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.s, Alignment.CenterHorizontally),
@@ -236,7 +236,7 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
             .alpha(if (enabled) 1f else 0.45f)
             .clip(shape)
             .background(if (checked) PrismColors.Accent else PrismColors.Well, shape)
-            .prismFx(fx)
+            .prismFx(fx, shape)
             .toggleable(checked, enabled = enabled, role = Role.Switch, interactionSource = source, indication = null) {
                 if (it) fx.bloom()
                 PrismHaptics.toggle(view, it)

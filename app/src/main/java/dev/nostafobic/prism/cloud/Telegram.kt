@@ -298,9 +298,11 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
     override suspend fun partSize(id: Long): Long = document(id).let { if (it.size > 0) it.size else it.expectedSize }
 
     /**
-     * Downloads only [offset]..[offset]+[length] of the document (and up to [ahead] more in the background), then
-     * reads those bytes from TDLib's copy (beta32). One request at a time per document: TDLib keeps one download
-     * range per file. If nothing arrives for a while the request is sent again; after two minutes it gives up.
+     * Downloads only [offset]..[offset]+[length] of the document, then reads those bytes from TDLib's copy (beta32).
+     * beta35: what the player waits for is asked for alone (nothing else competes for the connection), and only once
+     * it's here are the next [ahead] bytes asked for, in the background. It wakes as soon as TDLib reports progress
+     * instead of checking on a timer. One request at a time per document: TDLib keeps one download range per file.
+     * If nothing arrives for a while the request is sent again; after two minutes it gives up.
      */
     override suspend fun readRange(id: Long, offset: Long, length: Int, ahead: Long): ByteArray {
         val file = document(id)
@@ -309,22 +311,30 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
             suspend fun have() = runCatching { telegram.send(TdApi.GetFileDownloadedPrefixSize(file.id, offset)).size }.getOrDefault(0L)
             var got = have()
             if (got < length) {
-                telegram.send(TdApi.DownloadFile(file.id, 32, offset, length + ahead, false))
-                val started = System.currentTimeMillis()
-                var moved = started
-                while (got < length) {
-                    kotlinx.coroutines.delay(30)
-                    val now = have()
-                    val time = System.currentTimeMillis()
-                    if (now > got) moved = time
-                    got = now
-                    if (got >= length) break
-                    if (time - started > 120_000) throw CloudTransferException("Telegram didn't send this part of the file in time.")
-                    // Stalled (another range took over, or the connection dropped): ask again.
-                    if (time - moved > 4_000) { moved = time; runCatching { telegram.send(TdApi.DownloadFile(file.id, 32, offset, length + ahead, false)) } }
-                }
+                val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+                val stop = telegram.listen { if (it is TdApi.UpdateFile && it.file.id == file.id) wake.trySend(Unit) }
+                try {
+                    telegram.send(TdApi.DownloadFile(file.id, 32, offset, length.toLong(), false))
+                    val started = System.currentTimeMillis()
+                    var moved = started
+                    while (got < length) {
+                        kotlinx.coroutines.withTimeoutOrNull(250) { wake.receive() }
+                        val now = have()
+                        val time = System.currentTimeMillis()
+                        if (now > got) moved = time
+                        got = now
+                        if (got >= length) break
+                        if (time - started > 120_000) throw CloudTransferException("Telegram didn't send this part of the file in time.")
+                        // Stalled (another range took over, or the connection dropped): ask again.
+                        if (time - moved > 4_000) { moved = time; runCatching { telegram.send(TdApi.DownloadFile(file.id, 32, offset, length.toLong(), false)) } }
+                    }
+                } finally { stop() }
             }
-            telegram.send(TdApi.ReadFilePart(file.id, offset, length.toLong())).data
+            val data = telegram.send(TdApi.ReadFilePart(file.id, offset, length.toLong())).data
+            // Keep what comes next arriving while this is played.
+            if (ahead > 0 && offset + length < file.size.coerceAtLeast(file.expectedSize))
+                runCatching { telegram.send(TdApi.DownloadFile(file.id, 16, offset + length, ahead, false)) }
+            data
         }
     }
 

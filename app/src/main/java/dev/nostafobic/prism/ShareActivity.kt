@@ -72,7 +72,7 @@ class ShareActivity : ComponentActivity() {
             val fx = rememberPrismFx()
             PrismTheme(glass = GlassStyle(prefs.glassIntensity), dark = prefs.dark) {
                 Column(
-                    Modifier.fillMaxWidth().glass(RoundedCornerShape(PrismRadius.sheet), GlassStyle.Tinted).prismFx(fx).padding(PrismSpace.xl),
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(PrismRadius.sheet), GlassStyle.Tinted).prismFx(fx, RoundedCornerShape(PrismRadius.sheet)).padding(PrismSpace.xl),
                     verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s + 2.dp), verticalAlignment = Alignment.CenterVertically) {

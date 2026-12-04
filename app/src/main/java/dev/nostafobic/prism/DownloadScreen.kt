@@ -154,7 +154,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
 
     PrismPage {
         LargeTitle("Download", "Paste a link, choose the quality and PRISM saves it on this phone.")
-        GlassPanel(Modifier.prismFx(fx)) {
+        GlassPanel(Modifier.prismFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.card))) {
             GlassSegmented(MediaTab.entries.map { it to it.label }, tab, { tabName = it.name; info = null; list = null },
                 Modifier.fillMaxWidth(), enabled = !inspecting)
             GlassField(

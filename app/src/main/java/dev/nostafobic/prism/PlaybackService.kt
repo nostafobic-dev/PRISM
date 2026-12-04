@@ -39,15 +39,16 @@ class PlaybackService : MediaSessionService() {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 // "End of item" sleep: stop when the item that was playing finishes.
                 if (sleepState.value.endOfItem && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) { player.pause(); clearSleep() }
-                warmNext(player)
+                if (player.playbackState == Player.STATE_READY) warmNext(player)
             }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED && sleepState.value.endOfItem) clearSleep()
+                // beta35: the next song is readied only once this one plays, so it never slows this one's start.
+                if (state == Player.STATE_READY) warmNext(player)
             }
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
                 activeState.value = player.mediaItemCount > 0
                 if (player.mediaItemCount == 0) secureState.value = false
-                warmNext(player)
             }
         })
         session = MediaSession.Builder(this, player).build()

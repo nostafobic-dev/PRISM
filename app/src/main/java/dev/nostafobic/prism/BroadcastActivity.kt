@@ -201,7 +201,7 @@ private fun BroadcastStudio(onClose: () -> Unit) {
             runtime == null -> EmptyState(R.drawable.ic_hub, "Start the hub", "Broadcasting runs on the local hub.") {
                 GlassButton("Start hub", { HubService.start(context) }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
             }
-            broadcast == null -> GlassPanel(Modifier.prismFx(fx)) {
+            broadcast == null -> GlassPanel(Modifier.prismFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.card))) {
                 SectionTitle("New broadcast")
                 GlassSegmented(listOf(MODE_FILES to "Files", MODE_SCREEN to "Screen"), mode, { mode = it }, Modifier.fillMaxWidth())
                 GlassField(title, { title = it.take(80) }, label = "Title", placeholder = if (mode == MODE_SCREEN) "My screen" else "Movie night")
@@ -229,7 +229,7 @@ private fun BroadcastStudio(onClose: () -> Unit) {
                 }
             }
             else -> {
-                GlassPanel(Modifier.prismFx(fx)) {
+                GlassPanel(Modifier.prismFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.card))) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                         if (broadcast.live) LiveBadge() else StatusDot(PrismColors.Mint)
                         PrismText(broadcast.title, Modifier.weight(1f), style = Prism.type.title, maxLines = 2)
@@ -309,7 +309,7 @@ private fun PartyPanel(hub: BroadcastHub, broadcast: Broadcast, tick: Int) {
     val party = remember(tick, hub.party) { hub.party }
     var choice by remember(broadcast.id) { mutableStateOf(broadcast.items.firstOrNull { !it.audio }?.id ?: broadcast.items.first().id) }
     val fx = rememberPrismFx()
-    GlassPanel(Modifier.prismFx(fx)) {
+    GlassPanel(Modifier.prismFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.card))) {
         SectionTitle("Watch party", "Everyone plays the same file at the same moment. You control it from here.")
         if (party == null) {
             GlassSelect("File", choice, broadcast.items.take(500).map { it.id to (if (it.folder.isBlank()) it.name else "${it.folder}/${it.name}") }, { choice = it })
@@ -372,7 +372,7 @@ private fun ViewerCodeSheet(hub: BroadcastHub, access: HubAccess, broadcast: Bro
         if (current == null) Note("Code cancelled. Close and reopen to make a new one.", PrismColors.Caution)
         else {
             val left = kotlin.math.ceil(current.remaining(now) / 1000.0).toLong()
-            CodeBoxes(current.code, Modifier.prismFx(fx))
+            CodeBoxes(current.code, Modifier.prismFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.control)))
             CopyButton(current.code, Modifier.fillMaxWidth(), label = "Copy code")
             GlassProgress((current.remaining(now).toFloat() / current.ttlMs).coerceIn(0f, 1f))
             Note("${left}s left" + if (joined > 0) " · $joined joined while open" else "", PrismColors.Mint)
