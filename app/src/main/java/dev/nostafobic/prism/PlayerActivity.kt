@@ -76,6 +76,10 @@ class PlayerActivity : ComponentActivity() {
     private var rotation by mutableStateOf(0)
     /** The item whose own shape (wide or upright) the screen was last turned to. */
     private var fitted: String? = null
+    /** beta38: music or video screen, from what the player has reported for the current item only. */
+    private val kind = ScreenKind()
+    /** beta38: the type Android gives content addresses whose name says nothing, asked once per item. */
+    private val types = HashMap<String, String>()
 
     override fun onStart() { super.onStart(); if (secure) secureShowing = true }
     override fun onStop() { if (secure) secureShowing = false; super.onStop() }
@@ -114,6 +118,8 @@ class PlayerActivity : ComponentActivity() {
                 c.prepare(); c.play()
             }
             c.addListener(listener)
+            // beta38: joining a player that's already playing (mini player, turned screen): what it reports is real.
+            if (savedInstanceState != null || uris.isEmpty()) kind.trustAll(c.currentMediaItem?.mediaId)
             refresh(c, null)
             tick(c)
         }
@@ -148,15 +154,18 @@ class PlayerActivity : ComponentActivity() {
                 QueueEntry(Uri.parse(item.mediaId), item.mediaMetadata.title?.toString().orEmpty())
             } else view.queue
         val size = p.videoSize
-        // beta37: until the player has read the file, its name says whether it's a video, so a video opens on the
-        // video screen instead of showing the music screen first (most noticeable for cloud videos).
-        val named = p.currentMediaItem?.let { item -> item.mediaMetadata.title?.toString()?.takeIf { '.' in it } ?: Uri.parse(item.mediaId).lastPathSegment }.orEmpty()
-        val looksLikeVideo = GrabFiles.mimeType(named).startsWith("video/")
-        val video = size.width > 0 || p.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected } ||
-            (looksLikeVideo && p.currentTracks.isEmpty)
-        val aspect = if (size.width > 0 && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 16f / 9
+        val id = p.currentMediaItem?.mediaId
+        // beta38: a player handed new files keeps the last file's tracks and picture size until it has read the new one
+        // (Media3 does this on purpose), so after a song, a video opened on the music screen for a moment. Those count
+        // only once reported for this file; until then its name (or Android's type for it) decides.
+        val video = kind.video(id, events?.contains(Player.EVENT_TRACKS_CHANGED) == true,
+            events?.let { it.contains(Player.EVENT_VIDEO_SIZE_CHANGED) || it.contains(Player.EVENT_RENDERED_FIRST_FRAME) } == true,
+            p.currentTracks, size, looksLikeVideo(p.currentMediaItem))
+        val shaped = kind.sizeKnown(id, size)
+        val aspect = if (shaped && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 16f / 9
         view = view.copy(
-            title = p.mediaMetadata.title?.toString().orEmpty().substringBeforeLast('.'),
+            // beta38: the current file's own name first; the player's merged details can still be the last file's.
+            title = (p.currentMediaItem?.mediaMetadata?.title ?: p.mediaMetadata.title)?.toString().orEmpty().substringBeforeLast('.'),
             playing = p.isPlaying,
             buffering = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady,
             video = video, aspect = aspect.coerceIn(0.4f, 2.4f),
@@ -172,8 +181,8 @@ class PlayerActivity : ComponentActivity() {
             hasNext = p.hasNextMediaItem(), hasPrevious = p.hasPreviousMediaItem(),
         )
         // beta21: each video plays in its own shape: wide ones sideways and full screen, upright ones upright.
-        val id = p.currentMediaItem?.mediaId
-        if (video && size.width > 0 && id != null && id != fitted && !pip) {
+        // beta38: only by its own size, not the one the last video left behind.
+        if (video && shaped && id != null && id != fitted && !pip) {
             fitted = id
             if (aspect > 1.05f) lockOrientation(true)
             else if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) lockOrientation(false)
@@ -184,6 +193,18 @@ class PlayerActivity : ComponentActivity() {
         if (video && p.isPlaying) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         updatePip()
+    }
+
+    /** beta37/38: whether [item]'s name, or Android's type for its address, says it's a video. */
+    private fun looksLikeVideo(item: MediaItem?): Boolean {
+        item ?: return false
+        val named = item.mediaMetadata.title?.toString()?.takeIf { '.' in it } ?: Uri.parse(item.mediaId).lastPathSegment.orEmpty()
+        val type = GrabFiles.mimeType(named).takeIf { it.startsWith("video/") || it.startsWith("audio/") }
+            ?: types.getOrPut(item.mediaId) {
+                val uri = Uri.parse(item.mediaId)
+                if (uri.scheme == "content") runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty() else ""
+            }
+        return type.startsWith("video/")
     }
 
     /** The tracks of [type] the player can play, named by language, label and channels. */
@@ -504,4 +525,30 @@ internal object PlayerArt {
         while (bounds.outWidth / (sample * 2) >= COVER_PX && bounds.outHeight / (sample * 2) >= COVER_PX) sample *= 2
         return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
     }
+}
+
+/**
+ * beta38: decides between the music and the video screen. A MediaController handed new items keeps the last item's
+ * tracks and picture size until the session reports the new ones (Media3's masking), so they count only once they
+ * were reported while this item was current. Until then [video]'s `named` hint (the file's name) decides.
+ */
+internal class ScreenKind {
+    private var tracksFor: String? = null
+    private var sizeFor: String? = null
+
+    /** The player's state is real for [id] (joined while it plays, nothing new handed over). */
+    fun trustAll(id: String?) { tracksFor = id; sizeFor = id }
+
+    fun video(id: String?, tracksChanged: Boolean, sizeChanged: Boolean, tracks: androidx.media3.common.Tracks,
+              size: androidx.media3.common.VideoSize, named: Boolean): Boolean {
+        if (tracksChanged) tracksFor = id
+        if (sizeChanged) sizeFor = id
+        val shaped = sizeKnown(id, size)
+        return if (id != null && id == tracksFor && !tracks.isEmpty)
+            shaped || tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+        else shaped || named
+    }
+
+    /** Whether [size] is [id]'s own picture size. */
+    fun sizeKnown(id: String?, size: androidx.media3.common.VideoSize) = id != null && id == sizeFor && size.width > 0
 }

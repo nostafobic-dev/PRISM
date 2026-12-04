@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2.0.0-beta38 · 2026-12-05
+
+The owner's real recording of a video opening the music screen first (the earlier file was VLC). Everything in beta37 is still to be tested.
+
+**Fixed**
+- **A video showed the music screen for a moment** (N-87). The recording was made on beta36: close the mini player, tap a video, and the music screen ("MP4 · Audio", a note icon, "Player") shows before the video. beta37 already fixes that case. The deeper cause, found in Media3's own code: when the player is handed new files, it keeps reporting the last file's tracks and picture size until it has read the new one. So with a song playing in the mini player, tapping a video still showed the music screen first (and a song tapped while a video played showed a black video screen first). PRISM now counts tracks and picture size only once they're reported for the file that's actually playing; until then the file's name decides (or Android's type for it, when the name has no extension).
+- The player shows the new file's name at once, not "Player" or the last file's name.
+- A video no longer turns the screen to the last video's shape (wide or upright) before its own size is known.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta38 (248)`.
+- [ ] Close the mini player, then tap a video in the Library: it opens straight on the video screen, with its name at the top.
+- [ ] Play a song, then tap a video (with the song still in the mini player): straight to the video screen.
+- [ ] Play a video, then tap a song: straight to the music screen.
+- [ ] Play an upright video, then a wide one (and the other way round): each turns to its own shape.
+- [ ] Everything in beta37's and earlier **Test this** below.
+
 ## 2.0.0-beta37 · 2026-12-05
 
 The owner's report on beta36 (square shadow corners, the seek bar, a video opening the music screen first) and a faster YouTube reader (owner's call: the first two of three options; prefetching on paste was dropped for privacy).

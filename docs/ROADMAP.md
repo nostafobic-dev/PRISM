@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta38: a video opening on the music screen (owner's recording)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `ScreenKind`: tracks and picture size count only once reported for the current item (MediaController keeps the last item's while masking); name or Android's type decides until then; title from the current item; orientation only by its own size | ✅ code + test (`Beta38Test`, fails on beta37's logic in the two stale cases) · *Test this* on a phone (N-87) |
+
 ## 2.0.0-beta37: the owner's beta36 report and a faster YouTube reader
 
 | # | Item | Status |
