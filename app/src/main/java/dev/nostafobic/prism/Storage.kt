@@ -147,6 +147,28 @@ object GrabFiles {
     fun uriFor(context: Context, file: File): Uri =
         FileProvider.getUriForFile(context, "${context.packageName}.files", file)
 
+    /**
+     * beta44: the file on the phone's storage behind [uri] (a file address, PRISM's own file links, or a media store
+     * entry), when PRISM can read it there; null otherwise (a cloud stream, another app's document).
+     */
+    fun localFile(context: Context, uri: Uri): File? = runCatching {
+        when {
+            uri.scheme == "file" -> uri.path?.let(::File)
+            uri.authority == "${context.packageName}.files" -> {
+                val parts = uri.pathSegments
+                val rest = parts.drop(1).joinToString("/")
+                when (parts.firstOrNull()) {
+                    "shared" -> File(Environment.getExternalStorageDirectory(), rest)
+                    "volumes" -> File("/storage", rest)
+                    else -> null
+                }
+            }
+            uri.authority == MediaStore.AUTHORITY -> context.contentResolver.query(uri, arrayOf(MediaStore.MediaColumns.DATA), null, null, null)
+                ?.use { if (it.moveToFirst() && !it.isNull(0)) File(it.getString(0)) else null }
+            else -> null
+        }?.takeIf { it.isFile && it.canRead() }
+    }.getOrNull()
+
     fun mimeType(name: String): String = when (name.substringAfterLast('.').lowercase()) {
         "mp4", "m4v" -> "video/mp4"
         "mkv" -> "video/x-matroska"

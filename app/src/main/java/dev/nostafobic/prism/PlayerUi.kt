@@ -144,6 +144,11 @@ internal data class PlayerView(
     /** Whether there's an item after or before this one (shuffle and repeat included), for swiping between them. */
     val hasNext: Boolean = false,
     val hasPrevious: Boolean = false,
+    /** beta44: the player can't jump in this video (saved without an index); [fixing] is the fix's progress, or null. */
+    val unseekable: Boolean = false,
+    val fixing: Float? = null,
+    /** beta44: how the fix went, shown for a few seconds. */
+    val fixNote: String = "",
 ) {
     val position get() = if (queue.size > 1) "${index + 1} of ${queue.size}" else ""
     val kind get() = queue.getOrNull(index)?.type.orEmpty().let { t -> listOf(t, if (video) "Video" else "Audio").filter { it.isNotBlank() }.joinToString(" · ") }
@@ -189,6 +194,8 @@ internal interface PlayerActions {
     fun selectSubtitle(id: String?) {}
     /** Picks a subtitle file (SRT, VTT, ASS) from the phone and shows it with this video. */
     fun loadSubtitle() {}
+    /** beta44: gives the current video an index so it can be jumped in; null when it can't be fixed here (cloud). */
+    val fixSeeking: (() -> Unit)? get() = null
 }
 
 /** Opens the audio and subtitles sheet from anywhere in the player. */
@@ -583,6 +590,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     val currentRotation by androidx.compose.runtime.rememberUpdatedState(rotation)
 
     fun skip(side: Int) {
+        // beta44: in a video without an index nothing would happen; the controls come up with the note and the fix.
+        if (view.unseekable) { chrome = true; poke++; return }
         actions.skip(side * 10_000L)
         wash.hit(side)
         PrismHaptics.tick(haptics)
@@ -629,8 +638,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 detectHorizontalDragGestures(
                     onDragStart = {
                         seekFrom.longValue = clock.position; seekTo.longValue = clock.position
-                        seeking = clock.duration > 0
-                        if (seeking) PrismHaptics.tick(haptics)
+                        seeking = clock.duration > 0 && !view.unseekable
+                        if (seeking) PrismHaptics.tick(haptics) else if (view.unseekable) { chrome = true; poke++ }
                     },
                     onDragEnd = { if (seeking) { actions.seekTo(seekTo.longValue); poke++ }; seeking = false },
                     onDragCancel = { seeking = false },
@@ -748,6 +757,12 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
             }
         }
 
+        // beta44: this video can't be jumped in: say why, and offer the fix.
+        AnimatedVisibility(!locked && (view.fixing != null || view.fixNote.isNotBlank() || (view.unseekable && showChrome)),
+            Modifier.align(Alignment.TopCenter), enter = fadeIn(tween(180)), exit = fadeOut(tween(320))) {
+            SeekNotice(view, actions.fixSeeking, Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 64.dp, start = PrismSpace.l, end = PrismSpace.l))
+        }
+
         // beta43: while swiping sideways, how far and where to, in place of the middle buttons.
         if (seeking) SeekReadout({ seekTo.longValue - seekFrom.longValue }, { seekTo.longValue }, clock.duration, Modifier.align(Alignment.Center))
 
@@ -761,6 +776,23 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     .padding(horizontal = 10.dp, vertical = 4.dp), style = Prism.type.caption, color = Color.White)
             }
         }
+    }
+}
+
+/** beta44: why the 10-second buttons, the seek bar and swiping do nothing in this video, and the way out. */
+@Composable
+private fun SeekNotice(view: PlayerView, fix: (() -> Unit)?, modifier: Modifier) {
+    Row(modifier.background(Color(0xCC000000), RoundedCornerShape(18.dp)).padding(start = PrismSpace.m, end = PrismSpace.xs, top = PrismSpace.xs, bottom = PrismSpace.xs),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+        val text = when {
+            view.fixing != null -> "Adding an index… ${(view.fixing * 100).toInt()}%"
+            view.fixNote.isNotBlank() -> view.fixNote
+            fix != null -> "This video was saved without an index, so it can't jump. Fixing it takes a moment and changes nothing else."
+            else -> "This video was saved without an index, so it can't jump."
+        }
+        PrismText(text, Modifier.weight(1f, fill = false).padding(vertical = PrismSpace.xs), style = Prism.type.caption, color = Color.White)
+        if (fix != null && view.fixing == null && view.fixNote.isBlank() && view.unseekable)
+            dev.nostafobic.prism.design.GlassButton("Fix", fix, kind = dev.nostafobic.prism.design.ButtonKind.Primary)
     }
 }
 

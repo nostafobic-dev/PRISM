@@ -2,6 +2,26 @@
 
 Newest first.
 
+## 2.0.0-beta44 · 2026-12-05
+
+The owner's report: in long videos (over an hour), the 10-second buttons and the seek bar didn't work.
+
+**Fixed**
+- **Videos the player couldn't jump in** (N-96). Length itself isn't the problem: hour-plus MP4, MKV and TS files made the usual way jump fine (checked at 55, 65 and 75 minutes). What can't be jumped in, at any length, is a video saved in pieces without an index (a live stream's replay, for example, which is why they're often long). The player plays it from the start but ignores every jump, so the buttons, the seek bar and swiping did nothing.
+  - **Downloads** are now saved with an index when they arrive without one ("Adding an index for seeking"). Nothing is re-encoded, so it's quick and the quality is the same.
+  - **Videos you already have:** the player says "This video was saved without an index, so it can't jump" and offers **Fix**. It writes the same video with an index next to the original, swaps it in, and carries on from where you were. The original isn't touched until the fixed one is complete and checked. Where PRISM can't change the file, it saves a fixed copy in Downloads / PRISM / Video.
+  - In such a video, the 10-second buttons and swiping bring up that note instead of pretending to work.
+  - The beta log notes each video that can't be jumped in (its kind and length, never its name), in case the cause is something else.
+  - Cloud videos can't be fixed in place; the player says why.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta44 (254)`.
+- [ ] Open one of the long videos where skipping didn't work. If the note appears, tap **Fix**, wait for 100%, then try the 10-second buttons, the seek bar and swiping. It should carry on from the same spot.
+- [ ] If no note appears and skipping still doesn't work, send the beta log (You → Beta log) right after trying.
+- [ ] Download a long live stream replay: the status shows "Adding an index for seeking" if it needs one, and the saved video jumps fine.
+- [ ] Short videos and cloud videos: unchanged.
+- [ ] Everything in beta43's and earlier **Test this** below.
+
 ## 2.0.0-beta43 · 2026-12-05
 
 The owner's list: the player like VLC and MX Player, folder backup without the extra folder, and song covers in the cloud.

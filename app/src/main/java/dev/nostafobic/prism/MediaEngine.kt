@@ -346,6 +346,22 @@ object MediaEngine {
             }
             checkCancelled(job.id)
             var source = output() ?: throw IOException("The download produced no ${plan.format.uppercase()} file.")
+            // beta44: a video that arrived in pieces without an index (often a live stream's replay) is saved with one,
+            // so the player can jump in it. Nothing is re-encoded; if this fails, the video is saved as it came.
+            if (!plan.audio && MediaIndex.seekable(source) == false) {
+                store.update(job.id) { it.copy(state = JobState.PROCESSING, status = "Adding an index for seeking") }
+                val indexed = File(work, "indexed.${source.extension}")
+                try {
+                    ffmpeg(context, job.id, MediaIndex.remuxArguments(source.absolutePath, indexed.absolutePath))
+                    if (MediaIndex.seekable(indexed) == true) { source.delete(); source = indexed }
+                    PrismLog.i("download", "Added an index to a ${source.extension} video that had none")
+                } catch (e: Exception) {
+                    checkCancelled(job.id)
+                    if (e is CancellationException) throw e
+                    PrismLog.w("download", "Couldn't add an index: ${e.javaClass.simpleName}")
+                    indexed.delete()
+                }
+            }
             var cover: File? = null
             var coverNote = ""
             if (plan.audio) {
@@ -614,6 +630,22 @@ object MediaEngine {
             folder.deleteRecursively()
             cancelled.remove(jobId)
         }
+    }
+
+    /**
+     * beta44: copies [input] into [output] with an index, so the player can jump in it (see [MediaIndex]). Every
+     * stream is copied as it is. Stopped with [cancel] using [jobId] (the FFmpeg process is destroyed).
+     */
+    fun addIndex(context: Context, input: File, output: File, jobId: String, durationMs: Long = 0, onProgress: (Float) -> Unit = {}) {
+        init(context)
+        try {
+            ffmpeg(context, jobId, MediaIndex.remuxArguments(input.absolutePath, output.absolutePath), durationMs, onProgress)
+            if (output.length() == 0L) throw ConvertProblem.Failed("FFmpeg produced an empty file.")
+            if (MediaIndex.seekable(output) != true) throw ConvertProblem.Failed("The copy still couldn't be jumped in.")
+        } catch (e: Throwable) {
+            output.delete()
+            throw e
+        } finally { cancelled.remove(jobId) }
     }
 
     /** Reads streams and duration with the bundled ffprobe. */

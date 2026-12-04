@@ -74,6 +74,9 @@ class PlayerActivity : ComponentActivity() {
     private var rotation by mutableStateOf(0)
     /** The item whose own shape (wide or upright) the screen was last turned to. */
     private var fitted: String? = null
+    /** beta44: items already logged as impossible to jump in, and the running fix. */
+    private val unseekableLogged = HashSet<String>()
+    private var fixJob: kotlinx.coroutines.Job? = null
     /** beta38: music or video screen, from what the player has reported for the current item only. */
     private val kind = ScreenKind()
     /** beta38: the type Android gives content addresses whose name says nothing, asked once per item. */
@@ -178,6 +181,7 @@ class PlayerActivity : ComponentActivity() {
             }.orEmpty(),
             audioTracks = tracks(p, C.TRACK_TYPE_AUDIO), textTracks = tracks(p, C.TRACK_TYPE_TEXT),
             hasNext = p.hasNextMediaItem(), hasPrevious = p.hasPreviousMediaItem(),
+            unseekable = unseekable(p),
         )
         // beta21: each video plays in its own shape: wide ones sideways and full screen, upright ones upright.
         // beta38: only by its own size, not the one the last video left behind.
@@ -204,6 +208,58 @@ class PlayerActivity : ComponentActivity() {
                 if (uri.scheme == "content") runCatching { contentResolver.getType(uri) }.getOrNull().orEmpty() else ""
             }
         return type.startsWith("video/")
+    }
+
+    /**
+     * beta44: the player has read the current item and can't jump in it (no index: the 10-second buttons, the seek
+     * bar and swiping would do nothing). Written to the beta log once per item: the kind of file, never its name.
+     */
+    private fun unseekable(p: Player): Boolean {
+        if (p.playbackState != Player.STATE_READY || p.isCurrentMediaItemSeekable || p.isCurrentMediaItemLive) return false
+        val item = p.currentMediaItem ?: return false
+        if (unseekableLogged.add(item.mediaId)) {
+            val container = p.currentTracks.groups.firstNotNullOfOrNull { g -> (0 until g.length).firstNotNullOfOrNull { g.getTrackFormat(it).containerMimeType } }
+            val where = if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(Uri.parse(item.mediaId))) "cloud" else "phone"
+            PrismLog.w("player", "Can't jump in this video: ${container ?: "unknown kind"}, length ${if (p.duration == C.TIME_UNSET) "unknown" else "${p.duration / 60_000} min"}, on the $where")
+        }
+        return true
+    }
+
+    /** beta44: "Fix" in the player: the video gets an index (see [SeekFix]) and carries on from where it was. */
+    private fun fixSeeking() {
+        val c = controller ?: return
+        if (fixJob?.isActive == true) return
+        val item = c.currentMediaItem ?: return
+        val uri = Uri.parse(item.mediaId)
+        val index = c.currentMediaItemIndex
+        val at = c.currentPosition.coerceAtLeast(0)
+        val length = c.duration.takeIf { it != C.TIME_UNSET } ?: 0L
+        val name = item.mediaMetadata.title?.toString().orEmpty()
+        val jobId = "index-${System.nanoTime()}"
+        fixJob = lifecycleScope.launch {
+            view = view.copy(fixing = 0f, fixNote = "")
+            try {
+                val fixed = withContext(Dispatchers.IO) {
+                    SeekFix.run(this@PlayerActivity, uri, name, jobId, length) { p -> runOnUiThread { if (view.fixing != null) view = view.copy(fixing = p) } }
+                }
+                c.stop()
+                c.replaceMediaItem(index, item.buildUpon().setUri(fixed).setMediaId(fixed.toString()).build())
+                c.seekTo(index, at)
+                c.prepare(); c.play()
+                note("Fixed. You can jump anywhere in this video now.")
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                MediaEngine.cancel(jobId)
+                throw e
+            } catch (e: Exception) {
+                PrismLog.w("player", "Couldn't add an index: ${e.javaClass.simpleName}")
+                note("Couldn't fix this video: ${userError(e)}")
+            }
+        }
+    }
+
+    private fun note(text: String) {
+        view = view.copy(fixing = null, fixNote = text)
+        lifecycleScope.launch { delay(6_000); if (view.fixNote == text) view = view.copy(fixNote = "") }
     }
 
     /** The tracks of [type] the player can play, named by language, label and channels. */
@@ -264,6 +320,10 @@ class PlayerActivity : ComponentActivity() {
         override fun next() { c?.seekToNext() }
         override fun previous() { c?.seekToPrevious() }
         override fun previousItem() { c?.run { if (hasPreviousMediaItem()) seekToPreviousMediaItem() else seekTo(0) } }
+        // beta44: only a video on the phone can be fixed here; one from the cloud would have to be uploaded again.
+        override val fixSeeking: (() -> Unit)? get() = controller?.currentMediaItem?.mediaId?.let(Uri::parse)
+            ?.takeIf { !dev.nostafobic.prism.cloud.CloudStreams.isCloud(it) && it.scheme != "https" && it.scheme != "http" && !secure }
+            ?.let { { fixSeeking() } }
         override val openElsewhere: (() -> Unit)? get() = if (secure) null else ({
             controller?.currentMediaItem?.let { item ->
                 val uri = android.net.Uri.parse(item.mediaId)

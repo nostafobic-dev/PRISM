@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta44: videos without an index (owner's report on long videos)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `MediaIndex.seekable` (Media3's own extractors), downloads remuxed with an index when they have none, player note + **Fix** (`SeekFix`: FFmpeg `-c copy`, written beside the original, atomic rename), skip/swipe show the note, beta log line | ✅ code + tests (`Beta44Test`: samples with and without an index, the fix with FFmpeg, the note and Fix) · *Test this* on a phone (N-96) |
+
 ## 2.0.0-beta43: player like VLC/MX, folder backup at the top, song covers (owner's list)
 
 | # | Item | Status |
