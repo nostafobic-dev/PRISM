@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta31: the Safe keeps its PIN (owner's report)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | PIN or password remembered per Safe keychain, kept through sign-out and a re-read log; learned from the code that opens it; old setting carried over | ✅ code + test (`SafeLockTypesTest`) · *Test this* on a phone (N-78) |
+
 ## 2.0.0-beta30: plainer password hint (owner's note after beta29)
 
 | # | Item | Status |

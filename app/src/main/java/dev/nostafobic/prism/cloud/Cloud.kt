@@ -933,6 +933,8 @@ class Cloud private constructor(private val context: Context) {
         val first = safeKeychain == null
         safeKeychain = found
         secrets.putText(SAFE_KEYCHAIN, found.json())
+        // Up to beta30 one "safeType" value said how the Safe opens: it belongs to the keychain this phone had.
+        secrets.plain(SAFE_TYPE)?.let { legacy -> rememberLock(found, legacy == "pin"); secrets.putPlain(SAFE_TYPE, null) }
         if (first && safeEngine == null && safeState.value !is SafePhase.Recovery) safeState.value = SafePhase.Locked()
     }
 
@@ -979,14 +981,27 @@ class Cloud private constructor(private val context: Context) {
     /** Stops keeping the cloud's key on this phone: the passphrase or recovery key is asked at the next start. */
     fun forgetCloudKey() = secrets.clear(MASTER, KEYCHAIN_SEEN)
 
-    /** Whether the Safe is opened with a 6-digit PIN on this phone (beta11) rather than a password. */
-    val safeUsesPin get() = secrets.plain(SAFE_TYPE) == "pin"
+    /**
+     * Whether the Safe is opened with a 6-digit PIN (beta11) rather than a password. Remembered per keychain on this
+     * phone (beta31, [SafeLockTypes]); a keychain this phone hasn't opened yet shows the keyboard, which takes both.
+     */
+    val safeUsesPin: Boolean get() {
+        val keys = safeKeychain ?: return false
+        return SafeLockTypes.read(secrets.plain(SAFE_LOCKS))[SafeLockTypes.id(keys)] == true
+    }
+
+    private fun rememberLock(keys: Keychain, pin: Boolean) {
+        val stored = secrets.plain(SAFE_LOCKS)
+        val id = SafeLockTypes.id(keys)
+        if (SafeLockTypes.read(stored)[id] == pin) return
+        secrets.putPlain(SAFE_LOCKS, SafeLockTypes.with(stored, id, pin))
+        PrismLog.i("safe", "Opens with a " + if (pin) "PIN" else "password")
+    }
 
     fun setupSafe(passphrase: CharArray, pin: Boolean = false) {
         val backend = backend ?: return
         val valid = if (pin) passphrase.size == 6 && passphrase.all(Char::isDigit) else passphrase.size >= 8
         if (!valid) { safeState.value = SafePhase.NotSetUp; passphrase.fill(' '); return }
-        secrets.putPlain(SAFE_TYPE, if (pin) "pin" else "password")
         safeState.value = SafePhase.Working("Making the Safe's keys")
         scope.launch {
             try {
@@ -995,6 +1010,7 @@ class Cloud private constructor(private val context: Context) {
                 backend.sendText(CloudMessages.keychain(created.keychain, safe = true))
                 safeKeychain = created.keychain
                 secrets.putText(SAFE_KEYCHAIN, created.keychain.json())
+                rememberLock(created.keychain, pin)
                 pendingSafe = created.masterKey
                 safeState.value = SafePhase.Recovery(RecoveryKey.format(created.recovery))
                 created.recovery.fill(0)
@@ -1016,6 +1032,8 @@ class Cloud private constructor(private val context: Context) {
         scope.launch {
             val attempt = runCatching { withContext(Dispatchers.Default) { keys.unlock(passphrase) } }
             val key = attempt.getOrNull()
+            // beta31: what opened it says how it opens, so a forgotten or unknown lock type mends itself.
+            if (key != null) rememberLock(keys, SafeLockTypes.looksLikePin(passphrase))
             passphrase.fill(' ')
             when {
                 attempt.exceptionOrNull() is OutOfMemoryError -> safeState.value = SafePhase.Locked(friendly(attempt.exceptionOrNull()!!))
@@ -1076,7 +1094,7 @@ class Cloud private constructor(private val context: Context) {
                 backend.sendText(CloudMessages.keychain(next, safe = true))
                 safeKeychain = next
                 secrets.putText(SAFE_KEYCHAIN, next.json())
-                secrets.putPlain(SAFE_TYPE, if (pin) "pin" else "password")
+                rememberLock(next, pin)
                 null
             } catch (e: Throwable) { if (e is kotlinx.coroutines.CancellationException) throw e; friendly(e) } finally { secret.fill(' ') }
             withContext(Dispatchers.Main) { done(error) }
@@ -1553,7 +1571,10 @@ class Cloud private constructor(private val context: Context) {
         private const val SAFE_KEY = "safeKey"
         /** Ids of "Safe deleted" entries this phone has acted on (beta19). */
         private const val SAFE_RESETS = "safeResets"
+        /** Up to beta30: "pin" or "password" for the Safe, moved into [SAFE_LOCKS] on the first keychain seen. */
         private const val SAFE_TYPE = "safeType"
+        /** How each Safe keychain opens (beta31, [SafeLockTypes]). Kept through sign-out and a re-read log. */
+        private const val SAFE_LOCKS = "safeLocks"
         private const val SAFE_FINGER_OFF = "safeFingerOff"
         private const val PROFILE_NAME = "profileName"
         private const val PROFILE_USER = "profileUser"

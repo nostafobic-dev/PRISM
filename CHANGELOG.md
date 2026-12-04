@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2.0.0-beta31 · 2026-12-04
+
+The Safe keeps its PIN (owner's report). Everything in beta28 is still to be tested.
+
+**Fixed**
+- **The Safe switched back to asking for a password, and the PIN had to be set again in Safe settings** (N-78). This phone kept one "PIN or password" note for the Safe, and it was lost in two ways. (1) After signing in again (or a session ended from Telegram, or cleared data), PRISM reads the whole cloud log again. An old "Safe deleted" entry (from deleting an earlier Safe) then wiped this phone's Safe settings, including that note, although you'd set up the Safe again since; the Safe itself was found again, but the note wasn't. (2) With no note, PRISM always guessed "password". Now:
+  - PRISM remembers PIN or password **for each Safe key separately**, and keeps it through sign-out, sessions ended elsewhere and re-reading the log.
+  - **Opening the Safe teaches it**: a 6-digit code that works is a PIN (passwords are 8 characters or more). So if PRISM ever doesn't know, it shows the keyboard (which takes a PIN too), and once you open it, the number pad is back. No trip to Safe settings.
+  - Your current setting carries over from the old note.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta31 (241)`.
+- [ ] With a PIN Safe: update to this build and lock the Safe: it asks for the **PIN** on the number pad.
+- [ ] If it shows the keyboard (it didn't know), type your PIN there once: next time it's the number pad again.
+- [ ] Sign out of Telegram in PRISM and back in (or end the session from Telegram), unlock the cloud, open the Safe: still the PIN pad.
+- [ ] Everything in beta28's **Test this** below.
+
 ## 2.0.0-beta30 · 2026-12-04
 
 The password hint, plainer (owner's note). Everything in beta28 is still to be tested.
