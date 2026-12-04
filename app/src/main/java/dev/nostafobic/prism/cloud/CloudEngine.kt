@@ -43,7 +43,7 @@ interface CloudBackend {
     suspend fun pin(id: Long)
 }
 
-/** Something to upload. [open] is called once. [size] may be -1 when unknown. */
+/** Something to upload. [open] is called once to upload, and once more to compare content when a file of the same size is already there. [size] may be -1 when unknown. */
 class CloudSource(
     val name: String, val size: Long, val mime: String, val modified: Long,
     val open: () -> InputStream,
@@ -104,6 +104,26 @@ class CloudEngine(
         }
         if (changed) version++
         changed
+    }
+
+    /**
+     * A file already in this space with exactly the same content as the [size] bytes [open] gives (beta18). Only files
+     * of the same size are candidates; only then is the local file read once to compare SHA-256, so most uploads never
+     * hash anything twice. Null when there's none.
+     */
+    suspend fun sameContent(size: Long, open: () -> InputStream): CloudNode? {
+        if (size < 0) return null
+        val candidates = index.all().filter { !it.folder && it.size == size && it.sha256.isNotEmpty() }
+        if (candidates.isEmpty()) return null
+        val sha = withContext(Dispatchers.IO) {
+            val digest = CloudCrypto.sha256()
+            open().use { input ->
+                val buffer = ByteArray(1 shl 16)
+                while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
+            }
+            digest.digest().joinToString("") { "%02x".format(it) }
+        }
+        return candidates.firstOrNull { it.sha256.equals(sha, ignoreCase = true) }
     }
 
     /** Forgets the tree and reads it again from the whole log (beta17: repairs ids saved by mistake). */

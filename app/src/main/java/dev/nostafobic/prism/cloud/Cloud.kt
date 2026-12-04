@@ -924,6 +924,12 @@ class Cloud private constructor(private val context: Context) {
             for ((transfer, uri) in items) {
                 queue.withLock {
                     set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
+                    // The same file (by content) anywhere in this space isn't uploaded again (beta18); the phone copy stays.
+                    alreadyThere(engine, space, transfer.total) { requireNotNull(context.contentResolver.openInputStream(uri)) { "File is unavailable." } }?.let { note ->
+                        set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total, error = note) }
+                        if (removeOriginals) kept++
+                        return@withLock
+                    }
                     runCatching {
                         engine.upload(source(uri, transfer.name), parent) { done, total -> set(transfer.id) { it.copy(done = done, total = total) } }
                     }.onSuccess { node ->
@@ -962,6 +968,11 @@ class Cloud private constructor(private val context: Context) {
         jobs += scope.launch {
             for ((transfer, file) in items) queue.withLock {
                 set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
+                alreadyThere(engine, space, transfer.total) { file.inputStream() }?.let { note ->
+                    set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total, error = note) }
+                    after(file, true)
+                    return@withLock
+                }
                 val result = runCatching { engine.upload(fileSource(file), parent) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } } }
                 if (result.isSuccess) { set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed(space) }
                 else {
@@ -1019,6 +1030,14 @@ class Cloud private constructor(private val context: Context) {
             transferState.update { it + transfer }
             queue.withLock {
                 set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
+                // A backed-up photo or file whose content is already in the cloud counts as backed up (beta18).
+                alreadyThere(engine, CloudSpace.Cloud, source.size, source.open)?.let { note ->
+                    ok++
+                    source.source?.let(::rememberSameContent)
+                    set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total, error = note) }
+                    onEach(source, true)
+                    return@withLock
+                }
                 val result = runCatching { engine.upload(source, parent) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } } }
                 if (result.isSuccess) { ok++; set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed() }
                 else {
@@ -1131,6 +1150,22 @@ class Cloud private constructor(private val context: Context) {
         }.also { d -> jobs += d; d.invokeOnCompletion { jobs.remove(d) } }.await()
 
     private val jobs = java.util.concurrent.CopyOnWriteArrayList<Job>()
+
+    /** A note for a file whose content is already in [space], or null (beta18). Never stops an upload if the check fails. */
+    private suspend fun alreadyThere(engine: CloudEngine, space: CloudSpace, size: Long, open: () -> java.io.InputStream): String? {
+        val twin = runCatching { engine.sameContent(size, open) }.getOrNull() ?: return null
+        PrismLog.i("cloud", "Skipped a file already in the cloud ($size bytes, same content as ${twin.id})")
+        return "Same file already in ${location(space, twin)} (${twin.name}), skipped"
+    }
+
+    private val sameContentPrefs get() = context.getSharedPreferences("prism.cloud.same", Context.MODE_PRIVATE)
+
+    /** Backup items skipped because their content was already in the cloud, so backups don't check them again. */
+    fun knownSameContent(): Set<String> = sameContentPrefs.getStringSet("keys", emptySet()).orEmpty()
+
+    private fun rememberSameContent(key: String) = synchronized(sameContentPrefs) {
+        sameContentPrefs.edit().putStringSet("keys", knownSameContent() + key).apply()
+    }
 
     private fun duplicate(engine: CloudEngine, parent: String, name: String, size: Long) =
         engine.index.children(parent).any { !it.folder && it.name == name && it.size == size }

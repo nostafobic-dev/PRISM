@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta18: duplicates by content (owner's request)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Skip an upload whose content is already anywhere in the space: same size first, then SHA-256; manual uploads, folder and camera backup; backups remember skipped items | ✅ code + test (`theSameFileIsFoundByItsContent`) · *Test this* on a phone (N-54) |
+
 ## 2.0.0-beta17: temporary message ids (owner's second beta log)
 
 | # | Item | Status |

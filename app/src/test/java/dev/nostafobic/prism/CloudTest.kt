@@ -502,4 +502,22 @@ class CloudTest {
         val out = ByteArrayOutputStream(); broken.download(broken.index.get(uploaded.id)!!, out)
         assertArrayEquals(bytes, out.toByteArray())
     }
+
+    /** beta18: the same file, by content, is found anywhere in the space; only same-size files are ever read again. */
+    @Test fun theSameFileIsFoundByItsContent() = runBlocking {
+        val channel = FakeChannel()
+        val engine = CloudEngine(channel, CloudCrypto.randomKey(), temp.newFolder())
+        val photos = engine.makeFolder("", "Photos")
+        val bytes = Random(12).nextBytes(5000)
+        val there = engine.upload(source("IMG_0001.jpg", bytes, "image/jpeg"), photos.id)
+        // Same content under another name, for another folder: found.
+        assertEquals(there.id, engine.sameContent(bytes.size.toLong()) { ByteArrayInputStream(bytes) }?.id)
+        // Same size, different content: not the same file.
+        assertNull(engine.sameContent(bytes.size.toLong()) { ByteArrayInputStream(Random(13).nextBytes(5000)) })
+        // No file of that size: the local file isn't read at all.
+        var opened = false
+        assertNull(engine.sameContent(1234) { opened = true; ByteArrayInputStream(ByteArray(1234)) })
+        assertFalse(opened)
+        assertNull("unknown size: no check", engine.sameContent(-1) { ByteArrayInputStream(bytes) })
+    }
 }

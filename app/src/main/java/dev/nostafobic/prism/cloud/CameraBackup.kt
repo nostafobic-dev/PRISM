@@ -218,7 +218,8 @@ object CameraBackup {
         if (!cloud.awaitReady(90_000)) { report(context, statusState.value.copy(message = "Waiting for PRISM Cloud to be signed in and unlocked.", running = false)); return 0 }
         val engine = cloud.engine ?: return 0
         runCatching { engine.sync() }
-        val done = engine.index.sources()
+        // Backed up by PRISM, or skipped because the same content was already in the cloud (beta18).
+        val done = engine.index.sources() + cloud.knownSameContent()
         val pending = if (settings.on) scan(context, settings).filter { it.key !in done } else emptyList()
         val folderFiles = if (settings.folders.isNotEmpty() && dev.nostafobic.prism.files.PhoneFiles.granted)
             settings.folders.map(::File).filter { it.isDirectory }.flatMap { folder -> walk(folder).map { folder to it } }

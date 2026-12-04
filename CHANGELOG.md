@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2.0.0-beta18 · 2026-12-04
+
+The same file is never uploaded twice, whatever its name or folder. Not checked on a phone yet.
+
+**Added**
+- **Duplicate check by content** (N-54). Before uploading, PRISM looks for a file of exactly the same size anywhere in your cloud (or, for the Safe, in the Safe). Only then does it read the file once to compare its SHA-256 fingerprint with the one stored for that file. If they match, the upload is skipped and Transfers says where the copy is: "Same file already in Cloud / Photos (IMG_0001.jpg), skipped". Files with a size nothing else has aren't read twice, so backups stay fast.
+- Works for uploads you pick, folder backup and camera backup. A backup remembers what it skipped, so it doesn't check it again.
+- With **Move to cloud**, a skipped file stays on the phone (counted as kept), to be safe.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta18 (228)`.
+- [ ] Upload a file you already uploaded, under another name or into another folder: Transfers says "Same file already in …, skipped".
+- [ ] Back up a folder where some files are already in the cloud: those are skipped; new ones upload.
+- [ ] A different file of the same size still uploads.
+
 ## 2.0.0-beta17 · 2026-12-04
 
 Files uploaded since beta14 download again. Nothing was lost. Not checked on a phone yet.
