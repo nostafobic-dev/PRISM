@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import dev.nostafobic.prism.design.PrismSpace
@@ -99,6 +102,33 @@ class FileSelectionTest {
         compose.runOnIdle { root.draw(Canvas(bitmap)) }
         val folder = File(System.getProperty("prism.screenshots") ?: "build/screenshots").apply { mkdirs() }
         File(folder, "files-grid.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** beta26: a tap picks the tile under the finger, even with the page's top padding (beta25 picked the one below). */
+    @Test fun tapPicksTheTileUnderTheFinger() {
+        val tiles = (0 until 9).map { i -> GridTile("t$i", System.currentTimeMillis() - i * 60_000L, video = false, label = "Photo $i") { null } }
+        val selected = androidx.compose.runtime.mutableStateListOf<String>()
+        compose.setContent {
+            PrismTheme(dark = false) {
+                val state = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                val touch = androidx.compose.runtime.remember { MediaGridTouch(state, scope) }
+                val view = androidx.compose.ui.platform.LocalView.current
+                androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.prism.ui.shell.LocalPagePadding provides
+                    androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 140.dp, bottom = 120.dp)) {
+                    dev.nostafobic.prism.ui.shell.PrismLazyGridPage(
+                        Modifier.mediaGridTouch(touch, selected, { true }, {}, open = { _, _ -> }, edge = 10f, view = view), state = state) {
+                        mediaTiles(tiles, grouped = false, selecting = true, selected = selected, touch = touch, tap = {}, hold = {})
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        for (name in listOf("Photo 0", "Photo 4", "Photo 8")) {
+            compose.onNodeWithContentDescription(name, substring = true).performTouchInput { click(center) }
+            compose.mainClock.advanceTimeBy(600)
+        }
+        assertEquals(listOf("t0", "t4", "t8"), selected.toList())
     }
 
     @Test fun takenNamesGetANumber() {

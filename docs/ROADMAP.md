@@ -2,6 +2,15 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta26: picture viewer, grid fix (owner's notes after beta25)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Grid picks the tile under the finger (top padding) | ✅ code + test (`tapPicksTheTileUnderTheFinger`) (N-71) |
+| 2 | Built-in picture viewer like Google Photos: grow from and back into the tile, swipe, zoom, swipe down, Share / Open in… / Delete or Save | ✅ code + test + screenshots (`viewer-*`) · *Test this* on a phone (N-70) |
+| 3 | Files videos and songs in PRISM's player; Open in another app in its ⋮ | ✅ code · *Test this* on a phone |
+| 4 | Spectrum switch removed (glow stays); Smoothness into the beta log; lighter pull; no @; account shortcut off the Cloud side | ✅ code (N-71) |
+
 ## 2.0.0-beta25: the owner's list after beta24
 
 | # | Item | Status |

@@ -61,7 +61,8 @@ sealed interface CloudPhase {
 /** The signed-in Telegram account, for the profile button. */
 data class CloudProfile(val name: String, val username: String, val photo: Bitmap? = null) {
     /** "@username", or the name when the account has no username. */
-    val handle get() = if (username.isNotBlank()) "@$username" else name
+    /** The username without "@" (beta26, owner), or the name. */
+    val handle get() = username.ifBlank { name }
 }
 
 /** The two spaces of PRISM Cloud: the main cloud, and the Safe behind its own lock. */

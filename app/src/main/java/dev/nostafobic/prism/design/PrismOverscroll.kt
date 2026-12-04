@@ -89,6 +89,9 @@ object PrismOverscrollFactory : OverscrollFactory {
 /** One beat of the refreshing mark: the pieces part and gather once per turn (beta23.1: quicker). */
 private const val CYCLE_NANOS = 800_000_000f
 
+/** The top edge's resistance (beta26: 1.3, was 1.6, so a refresh takes a lighter pull). */
+private const val TOP_RESISTANCE = 1.3f
+
 /** The refreshing mark always turns at least this many times, so a quick refresh still shows its whole rhythm. */
 private const val MIN_LOOPS = 3
 
@@ -104,8 +107,14 @@ private class PrismOverscroll : OverscrollEffect {
 
     private fun shown(value: Float = pull): Float {
         val cap = if (value >= 0) limit else limit * 0.45f
-        return kotlin.math.sign(value) * cap * (1f - exp((-abs(value) / (cap * 1.6f)).toDouble()).toFloat())
+        return kotlin.math.sign(value) * cap * (1f - exp((-abs(value) / (cap * resistance(value))).toDouble()).toFloat())
     }
+
+    /**
+     * How much the edge resists the finger. beta26: the top gives a little more easily (about a fifth less finger travel
+     * to refresh); the bottom stays as it was.
+     */
+    private fun resistance(value: Float) = if (value >= 0) TOP_RESISTANCE else 1.6f
 
     override val isInProgress: Boolean get() = pull != 0f || refreshing
 
@@ -173,7 +182,7 @@ private class PrismOverscroll : OverscrollEffect {
     }
 
     /** The finger travel that shows [target] px (the inverse of [shown]). */
-    private fun holdRaw(target: Float): Float = -limit * 1.6f * kotlin.math.ln(1f - target / limit)
+    private fun holdRaw(target: Float): Float = -limit * TOP_RESISTANCE * kotlin.math.ln(1f - target / limit)
 
     /** Moves the content by the pull and draws the mark (top) or the dots (bottom) in the space it opens. */
     private inner class PullNode : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {

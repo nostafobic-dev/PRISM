@@ -132,7 +132,7 @@ class PlayerActivity : ComponentActivity() {
             LaunchedEffect(fullscreen) { immersive(fullscreen) }
             LaunchedEffect(view.queue.getOrNull(view.index)?.uri, view.video) { loadArt() }
             // The player follows the app's theme; the video itself and the controls over it stay dark.
-            PrismTheme(spectrum = prefs.rgb, glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), dark = prefs.dark) {
+            PrismTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), dark = prefs.dark) {
                 if (!pip) dev.nostafobic.prism.design.PrismSystemBars()
                 val c = controller
                 when {
@@ -232,6 +232,13 @@ class PlayerActivity : ComponentActivity() {
         override fun next() { c?.seekToNext() }
         override fun previous() { c?.seekToPrevious() }
         override fun previousItem() { c?.run { if (hasPreviousMediaItem()) seekToPreviousMediaItem() else seekTo(0) } }
+        override val openElsewhere: (() -> Unit)? get() = if (secure) null else ({
+            controller?.currentMediaItem?.let { item ->
+                val uri = android.net.Uri.parse(item.mediaId)
+                controller?.pause()
+                openElsewhere(this@PlayerActivity, uri, item.mediaMetadata.title?.toString().orEmpty().ifBlank { GrabFiles.fileName(this@PlayerActivity, uri) })
+            }
+        })
         override fun minimize() {
             // Safe files never play outside the Safe: shrinking the player closes them instead.
             if (secure) { controller?.run { stop(); clearMediaItems() } }

@@ -177,6 +177,8 @@ internal interface PlayerActions {
     fun minimize() = close()
     /** Stops playback and closes the player. */
     fun stop() = close()
+    /** Hands the current item to another app of the user's choice (beta26); null when not allowed (Safe files). */
+    val openElsewhere: (() -> Unit)? get() = null
     fun brightness(): Float = 0.5f
     fun setBrightness(level: Float) {}
     fun volume(): Float = 0.5f
@@ -738,6 +740,7 @@ private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, dismiss: (
         FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
             PlayerChip(R.drawable.ic_subtitles, if (view.video) "Audio & subtitles" else "Audio track", view.textTracks.any { it.selected }, { dismiss(); openTracks() })
             if (view.video) PlayerChip(R.drawable.ic_pip, "Pop out", false, { dismiss(); actions.pip() })
+            actions.openElsewhere?.let { open -> PlayerChip(R.drawable.ic_link, "Open in another app", false, { dismiss(); open() }) }
         }
         PrismText("Speed", style = Prism.type.caption, color = PrismColors.Muted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {

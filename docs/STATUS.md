@@ -1,6 +1,6 @@
 # PRISM status: what's done, what's left, what's untested
 
-Written 2026-12-04, at `2.0.0-beta25` (versionCode 235). Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
+Written 2026-12-04, at `2.0.0-beta26` (versionCode 236). Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
 
 ## Done (by version)
 
@@ -12,6 +12,7 @@ Written 2026-12-04, at `2.0.0-beta25` (versionCode 235). Branch `main` on `nosta
 | beta08 | New look (warm paper, white cards, black pills, light/dark), motion, the owner's new 2D logo and app icon, press shade fix |
 | beta09 | Four sides (Media, Hub, Cloud, Files), profile button, welcome tour, Files side (categories, starred, search, large files, duplicates, app backup), folder backup, Telegram sign-in fixes, passphrase once per phone, PRISM pull instead of stretch |
 | beta10 | Watch a friend's broadcast in the app (files + live screen), installer for .apk/.apks/.xapk, audio and subtitle tracks, leaner web hub, transfer-code fix, 30 s codes, code boxes + copy buttons, no hold-to-copy |
+| beta26 | Built-in picture viewer (grow from tile, swipe, zoom, swipe down); grid hit-test fix; Files media in PRISM's player; spectrum switch and Smoothness removed; lighter pull; no @ |
 | beta25 | Cloud home = folders; no ⋯ (hold to select everywhere, small menus); Google Photos-style grid with drag-select; open-from-tile animation; newest first; folder backup replaces camera roll; button borders; top-bar theme switch |
 | beta24 | Hold-only sides (tap reminds to hold, always-Hub bug gone), precise piece hit test, three quicker refresh beats, guide updated |
 | beta23 | The sides menu as a live logo: curved unfold, slide-to-pick with the held finger, drift and lean, drag to zoom back in real time |

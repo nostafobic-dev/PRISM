@@ -126,6 +126,9 @@ object PrismLog {
             w.write("PRISM ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}\n")
             w.write("Exported ${LocalDateTime.now().format(stamp)}\n\n===== PRISM =====\n")
             if (folder != null) synchronized(lock) { for (name in listOf(OLD, FILE)) File(folder, name).takeIf { it.isFile }?.let { w.write(it.readText()) } }
+            // beta26: the frame-time numbers that used to be You → Smoothness.
+            w.write("\n===== Smoothness (frame times per section) =====\n")
+            runCatching { FrameStats.summaries().forEach { w.write(it.text() + "\n") } }
             w.write("\n===== Telegram library (warnings) =====\n")
             folder?.let { File(it, TDLIB_FILE) }?.takeIf { it.isFile }?.let { w.write(it.readText().takeLast(1_000_000)) }
             w.write("\n===== Android (this process) =====\n")

@@ -124,7 +124,7 @@ class WatchActivity : ComponentActivity() {
         val store = GrabStore.get(this)
         setContent { dev.nostafobic.prism.AppLockGate {
             val prefs by store.settings.collectAsState()
-            PrismTheme(spectrum = prefs.rgb, dark = prefs.dark) {
+            PrismTheme(dark = prefs.dark) {
                 PrismSystemBars()
                 Viewer(start) { client = it }
             }

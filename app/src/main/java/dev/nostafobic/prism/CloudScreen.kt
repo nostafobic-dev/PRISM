@@ -876,7 +876,6 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
         else { selected.add(id); dev.nostafobic.prism.design.PrismHaptics.select(view) }
     }
     BackHandler(selecting) { stopSelecting() }
-    var viewing by remember { mutableStateOf<CloudNode?>(null) }
     var external by remember { mutableStateOf<CloudNode?>(null) }
     BackHandler(folder != CloudIndex.ROOT && kind == null && !selecting) { go(path.dropLast(1).lastOrNull()?.id ?: CloudIndex.ROOT) }
     BackHandler(kind != null && !selecting) { kind = null }
@@ -899,15 +898,35 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
     }
 
     val install = rememberInstaller()
+    val viewer = rememberImageViewer()
+    var gridTouch: MediaGridTouch? = null
+    /** beta26: pictures open in PRISM's own viewer, swiping through the others in this view. */
+    fun showPictures(node: CloudNode) {
+        val pictures = (kindNodes ?: items).filter { it.kind == CloudNode.Kind.Image }
+        viewer.show(pictures.map { n ->
+            ViewerItem(n.id, n.name, if (n.at > 0) n.at else n.modified,
+                load = { max -> if (safe) cloud.safeImage(n) else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { decodePicture(cloud.fetchToCache(n, space), max) } },
+                openElsewhere = if (safe) null else ({ scope.launch { runCatching { openElsewhere(context, GrabFiles.uriFor(context, cloud.fetchToCache(n, space)), n.name) } } }),
+                save = if (safe) null else ({
+                    scope.launch {
+                        runCatching { cloud.save(n, prefs.destination, space) }
+                            .onSuccess { toast.show("Saved to ${prefs.destination.label} / Cloud") }
+                            .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't save ${n.name}.", error = true) }
+                    }
+                }),
+                delete = { cloud.delete(n.id, space); true },
+            )
+        }, pictures.indexOfFirst { it.id == node.id }.coerceAtLeast(0), boundsOf = { key -> gridTouch?.boundsOf(key) ?: bounds[key] })
+    }
     fun open(node: CloudNode) {
         if (node.folder) { go(node.id); return }
         when {
+            node.kind == CloudNode.Kind.Image -> showPictures(node)
             // Apps restored from the cloud install right here (N-43).
             dev.nostafobic.prism.files.ApkInstaller.installable(node.name) -> scope.launch {
                 runCatching { install(cloud.fetchToCache(node, space), node.name.substringBeforeLast('.')) }
                     .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't download ${node.name}.", error = true) }
             }
-            safe && node.kind == CloudNode.Kind.Image -> viewing = node
             node.kind == CloudNode.Kind.Video || node.kind == CloudNode.Kind.Audio -> scope.launch {
                 runCatching {
                     val file = cloud.fetchToCache(node, space)
@@ -957,6 +976,7 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
     // beta25: photos and videos across the cloud as a Google Photos-style grid.
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val touch = remember { MediaGridTouch(gridState, scope) }
+    gridTouch = touch
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
         if (touch.opened != null) scope.launch { touch.landing.snapTo(1.08f); touch.landing.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 320f)) }
         onPauseOrDispose { }
@@ -1108,7 +1128,6 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
             }
         }, kind = ButtonKind.Primary)
     }) { Note("The copies are decrypted and saved in ${prefs.destination.label} / Cloud, where other apps can see them. The files stay in the Safe too.") }
-    viewing?.let { node -> SafeImageDialog(cloud, node) { viewing = null } }
     if (safeSettings) SafeSettingsDialog(cloud) { safeSettings = false }
     external?.let { node ->
         GlassDialog({ external = null }, "Open in another app?", actions = {
@@ -1130,15 +1149,6 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
     }
 }
 
-@Composable
-private fun SafeImageDialog(cloud: Cloud, node: CloudNode, dismiss: () -> Unit) {
-    val image by produceState<Bitmap?>(null, node.id) { value = runCatching { cloud.safeImage(node) }.getOrNull() }
-    GlassDialog(dismiss, node.name, actions = { GlassButton("Close", dismiss, kind = ButtonKind.Primary) }) {
-        val bitmap = image
-        if (bitmap == null) GlassProgress(null)
-        else Image(bitmap.asImageBitmap(), node.name, Modifier.fillMaxWidth().clip(RoundedCornerShape(PrismRadius.control)), contentScale = ContentScale.Fit)
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -1588,7 +1598,7 @@ private fun CloudSettingsPage(cloud: Cloud) {
                 Avatar(profile, 60.dp)
                 Column(Modifier.weight(1f)) {
                     PrismText(profile?.name?.ifBlank { null } ?: "Telegram account", style = Prism.type.title)
-                    Note(profile?.username?.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "No username")
+                    Note(profile?.username?.takeIf { it.isNotBlank() }?: "No username")
                 }
             }
             Note("PRISM is signed in as one of your Telegram devices (Telegram → Settings → Devices). Your files live in the private \"PRISM Cloud\" channel.")

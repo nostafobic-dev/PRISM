@@ -2,6 +2,36 @@
 
 Newest first.
 
+## 2.0.0-beta26 · 2026-12-04
+
+PRISM's own picture viewer, the grid picking the right photo, and a few settings tidied (owner's notes after beta25). Not checked on a phone yet.
+
+**Fixed**
+- **The photo grid picked the photo below the one you touched** (N-71). The grid counted tile positions from below the page's top padding while the finger was counted from its top edge, about one row apart. A test now taps real tiles and checks the right ones get picked.
+
+**Added**
+- **PRISM's own picture viewer, like Google Photos** (N-70). Pictures in the Files side (Images, folders, search) and in the cloud (Photos & videos, folders, the Safe) open inside PRISM, black and full screen:
+  - The picture **grows out of its tile** (same crop, corners easing out) and **goes back into it** when you close. It waits a moment for a big photo to load, so it never pops in late.
+  - **Swipe sideways** for the next or previous picture; **pinch** or **double-tap** to zoom (double-tap zooms on that spot), drag to look around while zoomed; **swipe down** to close.
+  - **Tap** to show or hide the bars: back, the date and name at the top; **Share**, **Open in…** (another app of your choice), and **Delete** (phone) or **Save** (cloud) at the bottom. In the Safe: Delete only, nothing leaves PRISM.
+- **Videos and songs from the Files side play in PRISM's player** (no "choose an app" any more), with the others in that list queued. The player's **⋮** has **Open in another app** (not for Safe files).
+
+**Changed**
+- **Spectrum light switch removed**; the faint coloured glow on the dark theme stays on.
+- **Smoothness removed from You**: its frame-time numbers now go into the beta log's shared file.
+- **Pull to refresh is a little lighter** (about a fifth less pull). The bottom stays as it was.
+- **No "@" before your username** anywhere.
+- **You → "Account and cloud settings"** shows only on the Media, Hub and Files sides (the Cloud side has its own Settings tab).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta26 (236)`.
+- [ ] Files → Images (or Cloud → Photos & videos): hold a photo: the one under your finger gets the tick. Drag: the right range.
+- [ ] Tap a photo: it grows out of its tile; swipe sideways, pinch, double-tap; swipe down: it shrinks back into its tile.
+- [ ] In the viewer: Share, Open in… (pick another app), Delete (phone) / Save (cloud).
+- [ ] Tap a video in Files: PRISM's player opens; ⋮ → Open in another app.
+- [ ] You: no Spectrum light, no Smoothness; on the Cloud side no "Account and cloud settings".
+- [ ] Pull to refresh needs a little less pull.
+
 ## 2.0.0-beta25 · 2026-12-04
 
 The owner's list after beta24: folders on the Cloud home, no ⋯ anywhere, small menus, a Google Photos-style grid with tick selection, opening animations, dates first, folder backup instead of camera roll, borders on buttons, and a day/night switch in the top bar. Not checked on a phone yet.

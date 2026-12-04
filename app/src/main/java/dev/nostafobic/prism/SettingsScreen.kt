@@ -231,18 +231,3 @@ fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Dest
     }
 }
 
-/** Frame-time numbers per section since the app opened (see [FrameStats]); for testing smoothness. */
-@Composable
-internal fun SmoothnessPanel() {
-    var shown by remember { mutableStateOf(FrameStats.summaries()) }
-    GlassPanel {
-        SectionTitle("Smoothness", "Frame times per section since PRISM opened, including drawing on the GPU (Android 12+). " +
-            "A frame is janky when it misses the screen's deadline.")
-        if (shown.isEmpty()) Note("Switch between tabs and scroll, then tap Refresh.")
-        shown.forEach { Note(it.text(), if (it.jankPercent > 5f) PrismColors.Caution else PrismColors.Muted) }
-        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-            GlassButton("Refresh", { shown = FrameStats.summaries() }, kind = ButtonKind.Quiet)
-            GlassButton("Reset", { FrameStats.reset(); shown = emptyList() }, kind = ButtonKind.Quiet)
-        }
-    }
-}

@@ -106,13 +106,26 @@ internal class MediaGridTouch(val state: LazyGridState, val scope: CoroutineScop
     var opened by mutableStateOf<String?>(null)
     val landing = Animatable(1f)
 
+    /** Where tile [key] is on screen, if it's showing (for the viewer to grow out of it and back into it). */
+    fun boundsOf(key: String): Rect? {
+        val top = state.layoutInfo.beforeContentPadding
+        val item = state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return null
+        val y = origin.y + item.offset.y + top
+        return Rect(origin.x + item.offset.x, y, origin.x + item.offset.x + item.size.width, y + item.size.height)
+    }
+
     /** The tile under [at] (grid coordinates), and its bounds on screen. */
     fun tileAt(at: Offset): Pair<GridTile, Rect>? {
+        // beta26: item offsets are counted from below the grid's top padding, the finger from its top edge (beta25 picked
+        // the tile one row below). Cross-axis offsets already include the side padding.
+        val top = state.layoutInfo.beforeContentPadding
         val item = state.layoutInfo.visibleItemsInfo.firstOrNull { info ->
-            at.x >= info.offset.x && at.x < info.offset.x + info.size.width && at.y >= info.offset.y && at.y < info.offset.y + info.size.height
+            val y = info.offset.y + top
+            at.x >= info.offset.x && at.x < info.offset.x + info.size.width && at.y >= y && at.y < y + info.size.height
         } ?: return null
         val tile = tiles.firstOrNull { it.key == item.key } ?: return null
-        val bounds = Rect(origin.x + item.offset.x, origin.y + item.offset.y, origin.x + item.offset.x + item.size.width, origin.y + item.offset.y + item.size.height)
+        val y = origin.y + item.offset.y + top
+        val bounds = Rect(origin.x + item.offset.x, y, origin.x + item.offset.x + item.size.width, y + item.size.height)
         return tile to bounds
     }
 }

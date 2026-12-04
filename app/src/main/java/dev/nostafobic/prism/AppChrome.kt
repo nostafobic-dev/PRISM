@@ -160,7 +160,10 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     // beta21: something playing outside the player shows in the mini player above the tab bar (never a Safe file).
     val playing by PlaybackService.active.collectAsState()
     val safePlaying by PlaybackService.secure.collectAsState()
-    PrismTheme(spectrum = prefs.rgb, glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), dark = prefs.dark) {
+    // beta26: PRISM's own picture viewer, opened from any page.
+    val viewer = remember { ImageViewerState() }
+    PrismTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), dark = prefs.dark) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalImageViewer provides viewer) {
         dev.nostafobic.prism.design.PrismSystemBars()
         val tabs = remember(side, active) { side.tabs.map { GlassTab(it.route, it.label, it.icon, if (it == Destination.Queue) active else 0) } }
         Box(Modifier.fillMaxSize()) {
@@ -202,12 +205,14 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
             SidesMenu(sides, side) { quiet.set(true); turn(it) }
             // First run: show once how turning sides works.
             if (!prefs.sideHint && prefs.toured) SideHint { store.setPreferences { it.copy(sideHint = true) } }
+            ImageViewer(viewer)
         }
-        if (you) YouSheet(store, prefs, profile, { you = false },
+        if (you) YouSheet(store, prefs, profile, side, { you = false },
             cloudSettings = { you = false; go(Destination.CloudSettings) },
             connect = { you = false; go(Destination.Cloud) },
             showTour = { you = false; tour = true })
         if (tour) WelcomeTour { tour = false }
+        }
     }
 }
 
@@ -474,10 +479,9 @@ internal fun Avatar(profile: CloudProfile?, size: Dp) {
 /** You: the Telegram account, and the settings that belong to all of PRISM (look, privacy, about). */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile?, dismiss: () -> Unit,
+private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile?, side: Side, dismiss: () -> Unit,
     cloudSettings: () -> Unit, connect: () -> Unit, showTour: () -> Unit) {
     var privacy by remember { mutableStateOf(false) }
-    var smoothness by remember { mutableStateOf(false) }
     GlassDialog(dismiss, "You", actions = { GlassButton("Done", dismiss, kind = ButtonKind.Primary) }) {
         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
             Avatar(profile, 56.dp)
@@ -485,17 +489,19 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
                 PrismText(profile?.name?.ifBlank { null } ?: if (profile == null) "Not signed in" else "Telegram account", style = Prism.type.headline)
                 Note(when {
                     profile == null -> "Connect your Telegram to use PRISM Cloud."
-                    profile.username.isNotBlank() -> "@${profile.username} · PRISM Cloud"
+                    profile.username.isNotBlank() -> "${profile.username} · PRISM Cloud"
                     else -> "PRISM Cloud"
                 })
             }
         }
-        if (profile == null) GlassButton("Connect Telegram", connect, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
-        else GlassButton("Account and cloud settings", cloudSettings, Modifier.fillMaxWidth(), icon = R.drawable.ic_settings)
+        // beta26: on the Cloud side its own Settings tab has all of this, so the shortcut only shows on the other sides.
+        if (side != Side.Cloud) {
+            if (profile == null) GlassButton("Connect Telegram", connect, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
+            else GlassButton("Account and cloud settings", cloudSettings, Modifier.fillMaxWidth(), icon = R.drawable.ic_settings)
+        }
         GlassDivider()
         SectionTitle("Appearance")
         Note("Day, night or follow the phone: the switch at the top right. Video itself always plays on black.")
-        ToggleRow("Spectrum light", "Colour in effects and the dark theme's background.", prefs.rgb, { value -> store.setPreferences { it.copy(rgb = value) } })
         // beta22: every buzz in PRISM goes through one switch.
         val vibrationContext = androidx.compose.ui.platform.LocalContext.current
         var vibration by remember { mutableStateOf(dev.nostafobic.prism.design.PrismHaptics.enabled) }
@@ -528,7 +534,6 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
             GlassButton("Tour", showTour, icon = R.drawable.ic_sides)
             GlassButton("Privacy", { privacy = true }, icon = R.drawable.ic_shield)
-            GlassButton("Smoothness", { smoothness = true }, kind = ButtonKind.Quiet)
         }
         Note("By nostafobic-dev (AKA ISeeBlueZz). Free software under the GNU GPL v3.0.")
         // The last unexpected error, so a bug report can include it (stays on this phone until copied).
@@ -545,9 +550,6 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
         if (PrismLog.available) BetaLogPanel()
     }
     if (privacy) PrivacyDialog { privacy = false }
-    if (smoothness) GlassDialog({ smoothness = false }, "Smoothness", actions = { GlassButton("Done", { smoothness = false }, kind = ButtonKind.Primary) }) {
-        SmoothnessPanel()
-    }
 }
 
 /**
@@ -564,7 +566,7 @@ internal fun BetaLogPanel() {
     var busy by remember { mutableStateOf(false) }
     GlassDivider()
     SectionTitle("Beta log", "Test builds only · ${android.text.format.Formatter.formatShortFileSize(context, size)} on this phone")
-    ToggleRow("Keep a detailed log", "What PRISM does and every error, to send with a bug report. Never codes, passwords, keys, phone numbers or file names.",
+    ToggleRow("Keep a detailed log", "What PRISM does and every error, plus how smoothly screens draw, to send with a bug report. Never codes, passwords, keys, phone numbers or file names.",
         on, { value -> PrismLog.setEnabled(context, value); on = value })
     Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
         GlassButton(if (busy) "Preparing…" else "Share log", {

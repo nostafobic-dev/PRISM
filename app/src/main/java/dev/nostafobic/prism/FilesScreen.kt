@@ -394,11 +394,27 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
     fun chosen(): List<File> = selected.map(::File)
     BackHandler(selecting) { stop() }
     val install = rememberInstaller()
+    val viewer = rememberImageViewer()
+    var gridTouch: MediaGridTouch? = null
     fun openFile(file: PhoneFile) {
         if (file.folder) { open("dir:${file.path}"); return }
         if (file.kind == FileKind.Apk) { install(file.file, file.name.substringBeforeLast('.')); return }
-        runCatching { openGrowing(view, GrabFiles.uriFor(context, file.file), file.name, bounds[file.path]) }
-            .onFailure { toast.show("No app here opens ${file.name}.", error = true) }
+        val list = files.orEmpty()
+        when (file.kind) {
+            // beta26: pictures open in PRISM's own viewer, swiping through the others here.
+            FileKind.Image -> {
+                val pictures = list.filter { it.kind == FileKind.Image }
+                viewer.showPhone(context, pictures.map { it.file }, pictures.indexOfFirst { it.path == file.path },
+                    boundsOf = { key -> gridTouch?.boundsOf(key) ?: bounds[key] }, changed = { reload++ })
+            }
+            // Videos and songs play in PRISM's player (Open in another app is in its menu).
+            FileKind.Video, FileKind.Audio -> {
+                val media = list.filter { it.kind == file.kind }
+                PlayerActivity.open(context, media.map { GrabFiles.uriFor(context, it.file) }, media.map { it.name }, media.indexOfFirst { it.path == file.path }.coerceAtLeast(0))
+            }
+            else -> runCatching { openGrowing(view, GrabFiles.uriFor(context, file.file), file.name, bounds[file.path]) }
+                .onFailure { toast.show("No app here opens ${file.name}.", error = true) }
+        }
     }
     // How big the selection is, folders with everything in them.
     val picked = selected.toList()
@@ -436,6 +452,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
     val grid = place == "cat:Images" || place == "cat:Videos"
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val touch = remember { MediaGridTouch(gridState, scope) }
+    gridTouch = touch
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
         if (touch.opened != null) scope.launch { touch.landing.snapTo(1.08f); touch.landing.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 320f)) }
         onPauseOrDispose { }
@@ -452,7 +469,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
         val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
         dev.nostafobic.prism.ui.shell.PrismLazyGridPage(
             Modifier.mediaGridTouch(touch, selected, { selecting }, { selecting = true },
-                open = { tile, from -> files?.firstOrNull { it.path == tile.key }?.let { openGrowing(view, GrabFiles.uriFor(context, it.file), it.name, from) } },
+                open = { tile, _ -> files?.firstOrNull { it.path == tile.key }?.let { openFile(it) } },
                 edge = edge, view = view),
             state = gridState,
         ) {
@@ -851,6 +868,7 @@ private fun ConfirmDelete(count: Int, dismiss: () -> Unit, confirm: () -> Unit) 
 private fun FilesSearchPage(prefs: Preferences) {
     val context = LocalContext.current
     val toast = LocalToast.current
+    val searchViewer = rememberImageViewer()
     var text by rememberSaveable { mutableStateOf("") }
     val starred by Starred.paths.collectAsState()
     var reload by remember { mutableIntStateOf(0) }
@@ -876,9 +894,17 @@ private fun FilesSearchPage(prefs: Preferences) {
                 item(key = "count") { Note("${list.size} match${if (list.size == 1) "" else "es"}") }
                 items(list, key = { it.path }) { file ->
                     FileRow(file, file.path in starred, false, false, onClick = {
-                        if (file.kind == FileKind.Apk) install(file.file, file.name.substringBeforeLast('.'))
-                        else runCatching { GrabFiles.open(context, GrabFiles.uriFor(context, file.file), file.name) }
-                            .onFailure { toast.show("No app here opens ${file.name}.", error = true) }
+                        when {
+                            file.kind == FileKind.Apk -> install(file.file, file.name.substringBeforeLast('.'))
+                            file.kind == FileKind.Image -> {
+                                val pictures = list.filter { it.kind == FileKind.Image }
+                                searchViewer.showPhone(context, pictures.map { it.file }, pictures.indexOfFirst { it.path == file.path }, { null }) {}
+                            }
+                            file.kind == FileKind.Video || file.kind == FileKind.Audio ->
+                                PlayerActivity.open(context, listOf(GrabFiles.uriFor(context, file.file)), listOf(file.name))
+                            else -> runCatching { GrabFiles.open(context, GrabFiles.uriFor(context, file.file), file.name) }
+                                .onFailure { toast.show("No app here opens ${file.name}.", error = true) }
+                        }
                     }, detail = file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "Internal storage"))
                 }
             }
