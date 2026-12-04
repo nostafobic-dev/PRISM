@@ -571,6 +571,12 @@ private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String) {
     if (info) SafeInfoDialog { info = false }
     val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
     val view = androidx.compose.ui.platform.LocalView.current
+    // beta22: the Safe opening after an unlock answers with a confirm buzz.
+    val wasLocked = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    LaunchedEffect(safe) {
+        if (safe == SafePhase.Open && wasLocked.get()) dev.nostafobic.prism.design.PrismHaptics.confirm(view)
+        wasLocked.set(safe is SafePhase.Locked || safe is SafePhase.Working)
+    }
     // The Safe locks two minutes after PRISM goes to the background (not while PRISM's player shows one of its files),
     // and when you leave the Cloud tab.
     androidx.compose.runtime.DisposableEffect(lifecycle) {
@@ -711,8 +717,10 @@ private fun SafeLocked(cloud: Cloud, error: String) {
     // Ask for the fingerprint straight away, once, like a phone's lock screen.
     LaunchedEffect(Unit) { if (error.isEmpty() && !recovery) finger?.invoke() }
     val word = if (cloud.safeUsesPin) "PIN" else "password"
+    // beta22: the fingerprint as on a Pixel's lock screen: thin ridges on the pad, no button around them.
     val fingerKey: @Composable () -> Unit = {
-        GlassIconButton(R.drawable.ic_fingerprint, "Unlock with fingerprint", { finger?.invoke() })
+        Box(Modifier.size(56.dp).prismClickable(label = "Unlock with fingerprint", shape = CircleShape) { finger?.invoke() },
+            contentAlignment = Alignment.Center) { PrismIcon(R.drawable.ic_fingerprint, null, size = 38.dp, tint = PrismColors.White) }
     }
     GlassPanel(spacing = PrismSpace.m) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {

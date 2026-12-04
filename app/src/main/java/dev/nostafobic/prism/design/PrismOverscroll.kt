@@ -148,6 +148,7 @@ private class PrismOverscroll : OverscrollEffect {
                     var previous = spin
                     withTimeoutOrNull(CYCLE_NANOS.toLong() / 1_000_000 + 100) { snapshotFlow { spin }.first { now -> val wrapped = now < previous; previous = now; wrapped } }
                     spinner.cancel()
+                    drawNode.land()
                 }
             }
             refreshing = false
@@ -168,10 +169,13 @@ private class PrismOverscroll : OverscrollEffect {
     private inner class PullNode : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
         fun tick() {
             if (!isAttached) return
-            runCatching { currentValueOf(LocalView).performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }
+            PrismHaptics.threshold(currentValueOf(LocalView))
         }
 
         fun refresh(): PullRefresh? = if (isAttached) currentValueOf(LocalPullRefresh) else null
+
+        /** The refresh is done and the mark has gathered: one crisp tick (beta22). */
+        fun land() { if (isAttached) PrismHaptics.land(currentValueOf(LocalView)) }
 
         override fun ContentDrawScope.draw() {
             limit = 84.dp.toPx()

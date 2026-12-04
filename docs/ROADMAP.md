@@ -2,6 +2,15 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta22: the owner's beta21 notes
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Pixel-style fingerprint (thin ridges), plain key on the pad | ✅ code + screenshot (`safe-pin-pad`) · *Test this* on a phone |
+| 2 | Logo without tile: ink glyph, grey current side; menu grows from the glyph; icons inside pieces | ✅ code + screenshots (`sides-*`) · *Test this* on a phone (N-61) |
+| 3 | Livelier motion and vibration in time (sides, menu, refresh, PIN, Safe, swipes, tabs, mini player); You → Vibration | ✅ code · *Test this* on a phone (N-62) |
+| 4 | Hold to select files: top and bottom bars, Move/Copy with a folder picker, Delete, More (share, star, ZIP, rename, details, to the Safe, invert) | ✅ code + tests (`FileSelectionTest`) + screenshot (`files-selection`) · *Test this* on a phone (N-63) |
+
 ## 2.0.0-beta21: the owner's beta20 notes
 
 | # | Item | Status |

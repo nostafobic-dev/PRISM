@@ -101,6 +101,11 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import dev.nostafobic.prism.design.prismCombinedClickable
 import java.text.DateFormat
 import java.util.Date
 
@@ -339,12 +344,19 @@ private fun PlaceRow(@DrawableRes icon: Int, title: String, detail: String, onCl
     }
 }
 
-/** A folder, a kind of file or the starred files, as a sortable list with selection. */
+/**
+ * A folder, a kind of file or the starred files, as a sortable list with selection.
+ *
+ * beta22: hold a file or folder to start selecting (or tap Select). While selecting, the top bar shows how many are
+ * picked and how big they are, with Select all; the tab bar becomes the actions: To cloud, Move, Copy, Delete and More
+ * (share, star, ZIP, rename, details, move to the Safe, invert). Back or ✕ stops selecting.
+ */
 @Composable
 private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) -> Unit)?, uploadLabel: String, open: (String) -> Unit, up: () -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
+    val view = androidx.compose.ui.platform.LocalView.current
     var sortKey by rememberSaveable(place) { mutableStateOf(prefs.fileSort) }
     val sort = FileSort.of(sortKey)
     var reload by remember { mutableIntStateOf(0) }
@@ -354,6 +366,11 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
     var menu by remember { mutableStateOf<PhoneFile?>(null) }
     var deleting by remember { mutableStateOf<List<String>>(emptyList()) }
     var newFolder by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf<Boolean?>(null) } // true: move, false: copy
+    var zipping by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<File?>(null) }
+    var details by remember { mutableStateOf(false) }
     val folder = place.removePrefix("dir:").takeIf { place.startsWith("dir:") }?.let(::File)
     val files by produceState<List<PhoneFile>?>(null, place, sortKey, reload, prefs.showHidden) {
         value = when {
@@ -367,13 +384,51 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
         place == "starred" -> "Starred"
         else -> Category.valueOf(place.removePrefix("cat:")).label
     }
-    BackHandler(selecting) { selecting = false; selected.clear() }
+    fun stop() { selecting = false; selected.clear() }
+    fun toggle(file: PhoneFile) {
+        if (file.path in selected) { selected.remove(file.path); dev.nostafobic.prism.design.PrismHaptics.tick(view) }
+        else { selected.add(file.path); dev.nostafobic.prism.design.PrismHaptics.select(view) }
+    }
+    fun chosen(): List<File> = selected.map(::File)
+    BackHandler(selecting) { stop() }
     val install = rememberInstaller()
     fun openFile(file: PhoneFile) {
         if (file.folder) { open("dir:${file.path}"); return }
         if (file.kind == FileKind.Apk) { install(file.file, file.name.substringBeforeLast('.')); return }
         runCatching { GrabFiles.open(context, GrabFiles.uriFor(context, file.file), file.name) }
             .onFailure { toast.show("No app here opens ${file.name}.", error = true) }
+    }
+    // How big the selection is, folders with everything in them.
+    val picked = selected.toList()
+    val bytes by produceState<Long?>(null, picked) { value = if (picked.isEmpty()) null else PhoneFiles.sizeOf(picked.map(::File)) }
+    val canUpload = upload != null || cloudReady(context)
+
+    // The selection takes over the top bar and the tab bar.
+    val bars = dev.nostafobic.prism.ui.shell.LocalShellBars.current
+    androidx.compose.runtime.DisposableEffect(selecting) {
+        if (selecting) {
+            bars.top = {
+                val all = files.orEmpty()
+                SelectionTop(selected.size, bytes, all.isNotEmpty() && selected.size == all.size, close = { stop() }, toggleAll = {
+                    if (selected.size == all.size) selected.clear() else { selected.clear(); selected.addAll(all.map { it.path }) }
+                    dev.nostafobic.prism.design.PrismHaptics.select(view)
+                })
+            }
+            bars.bottom = {
+                SelectionActions(selected.isNotEmpty(), uploadLabel = if (upload != null) "Upload" else "To cloud",
+                    onUpload = {
+                        val list = chosen().filter { it.isFile }
+                        when {
+                            !canUpload -> toast.show("Connect PRISM Cloud first (the Cloud side).", error = true)
+                            list.isEmpty() -> toast.show("Pick files to upload; folders go file by file from Cloud → Phone.")
+                            else -> { sendToCloud(context, list, upload); stop(); toast.show(if (list.size == 1) "Uploading ${list[0].name}" else "Uploading ${list.size} files") }
+                        }
+                    },
+                    onMove = { picking = true }, onCopy = { picking = false },
+                    onDelete = { deleting = selected.toList() }, onMore = { more = true })
+            }
+        }
+        onDispose { bars.top = null; bars.bottom = null }
     }
     dev.nostafobic.prism.design.PullToRefresh({ reload++ }) {
     PrismLazyPage {
@@ -389,16 +444,8 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
             Note(folder.path.removePrefix(PhoneFiles.root.path).trimStart('/').replace("/", " / "))
         }
         item(key = "tools") {
-            SortBar(sort, { sortKey = it.key }, selecting, { selecting = it; if (!it) selected.clear() },
+            SortBar(sort, { sortKey = it.key }, selecting, { if (it) selecting = true else stop() },
                 if (folder != null) ({ newFolder = true }) else null)
-        }
-        if (selecting) item(key = "selection") {
-            SelectionBar(selected.size, upload != null || cloudReady(context), uploadLabel,
-                all = { files?.let { list -> selected.clear(); selected.addAll(list.filter { !it.folder }.map { it.path }) } },
-                star = { selected.forEach { Starred.toggle(context, it) }; toast.show("Updated stars") },
-                share = { shareFiles(context, selected.map(::File)) },
-                upload = { sendToCloud(context, selected.map(::File), upload); selected.clear(); selecting = false; toast.show("Uploading to PRISM Cloud") },
-                delete = { deleting = selected.toList() })
         }
         val list = files
         when {
@@ -410,16 +457,15 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
             }
             else -> items(list, key = { it.path }) { file ->
                 FileRow(file, file.path in starred, selecting, file.path in selected,
-                    onClick = {
-                        if (selecting && !file.folder) { if (file.path in selected) selected.remove(file.path) else selected.add(file.path) }
-                        else openFile(file)
-                    }, onMore = { menu = file })
+                    onClick = { if (selecting) toggle(file) else openFile(file) },
+                    onMore = { menu = file },
+                    onLongClick = { if (!selecting) { selecting = true; selected.add(file.path) } else toggle(file) })
             }
         }
     }
     }
     menu?.let { file ->
-        FileMenu(file, file.path in starred, upload != null || cloudReady(context), uploadLabel, dismiss = { menu = null },
+        FileMenu(file, file.path in starred, canUpload, uploadLabel, dismiss = { menu = null },
             open = { menu = null; openFile(file) },
             changed = { reload++ },
             upload = { sendToCloud(context, listOf(file.file), upload); toast.show("Uploading ${file.name}") },
@@ -434,9 +480,213 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
         deleting = emptyList()
         scope.launch {
             val removed = withContext(Dispatchers.IO) { targets.count { PhoneFiles.delete(context, File(it)) } }
-            selected.clear(); selecting = false; reload++
+            stop(); reload++
+            if (removed == targets.size) dev.nostafobic.prism.design.PrismHaptics.confirm(view)
             toast.show(if (removed == targets.size) "Deleted" else "Deleted $removed of ${targets.size}", error = removed < targets.size)
         }
+    }
+    if (more) SelectionMore(
+        count = selected.size,
+        allStarred = selected.isNotEmpty() && selected.all { it in starred },
+        single = selected.singleOrNull()?.let(::File),
+        dismiss = { more = false },
+        share = { more = false; shareFiles(context, chosen().filter { it.isFile }) },
+        star = {
+            more = false
+            val on = !selected.all { it in starred }
+            selected.forEach { path -> if ((path in starred) != on) Starred.toggle(context, path) }
+            toast.show(if (on) "Starred" else "Stars removed"); reload++
+        },
+        zip = { more = false; zipping = true },
+        rename = { more = false; renaming = selected.singleOrNull()?.let(::File) },
+        details = { more = false; details = true },
+        safe = {
+            more = false
+            val list = chosen().filter { it.isFile }
+            val cloud = Cloud.get(context)
+            when {
+                list.isEmpty() -> toast.show("Pick files to move to the Safe.")
+                cloud.engineFor(dev.nostafobic.prism.cloud.CloudSpace.Safe) == null -> toast.show("Open the Safe first: Cloud side → Safe.", error = true)
+                else -> {
+                    // Each original leaves the phone once it's safely in the Safe (or the Safe already has the same file).
+                    cloud.uploadFiles(list, dev.nostafobic.prism.cloud.CloudIndex.ROOT, dev.nostafobic.prism.cloud.CloudSpace.Safe) { file, ok ->
+                        if (ok) PhoneFiles.delete(context, file)
+                    }
+                    stop(); toast.show(if (list.size == 1) "Moving ${list[0].name} to the Safe" else "Moving ${list.size} files to the Safe")
+                }
+            }
+        },
+        invert = {
+            more = false
+            val all = files.orEmpty().map { it.path }
+            val now = all.filter { it !in selected }
+            selected.clear(); selected.addAll(now)
+            dev.nostafobic.prism.design.PrismHaptics.select(view)
+        },
+    )
+    picking?.let { moving ->
+        FolderPicker(if (moving) "Move to" else "Copy to", if (moving) "Move here" else "Copy here", folder ?: PhoneFiles.root, { picking = null }) { target ->
+            picking = null
+            val list = chosen()
+            stop()
+            toast.show(if (moving) "Moving ${list.size} item${if (list.size == 1) "" else "s"}…" else "Copying ${list.size} item${if (list.size == 1) "" else "s"}…")
+            scope.launch {
+                val done = list.count { (if (moving) PhoneFiles.moveInto(context, it, target) else PhoneFiles.copyInto(context, it, target)) != null }
+                reload++
+                if (done == list.size) dev.nostafobic.prism.design.PrismHaptics.confirm(view)
+                toast.show(if (done == list.size) "${if (moving) "Moved" else "Copied"} to ${target.name.ifBlank { "Internal storage" }}"
+                    else "${if (moving) "Moved" else "Copied"} $done of ${list.size}. Some couldn't be ${if (moving) "moved" else "copied"} there.", error = done < list.size)
+            }
+        }
+    }
+    if (zipping) {
+        val list = chosen()
+        NameDialog("Compress to ZIP", list.singleOrNull()?.name?.substringBeforeLast('.') ?: "Archive", "Compress", { zipping = false }) { name ->
+            zipping = false
+            val into = folder ?: list.firstOrNull()?.parentFile ?: PhoneFiles.root
+            stop()
+            toast.show("Compressing…")
+            scope.launch {
+                val zip = PhoneFiles.zip(context, list, into, name.trim())
+                reload++
+                if (zip != null) { dev.nostafobic.prism.design.PrismHaptics.confirm(view); toast.show("Saved ${zip.name}") }
+                else toast.show("Couldn't make the ZIP. There may not be enough space.", error = true)
+            }
+        }
+    }
+    renaming?.let { file ->
+        NameDialog("Rename", file.name, "Rename", { renaming = null }) { name ->
+            renaming = null
+            if (PhoneFiles.rename(context, file, name) == null) toast.show("Couldn't rename it. The name may already be used.", error = true)
+            else { stop(); reload++ }
+        }
+    }
+    if (details) {
+        val list = chosen()
+        GlassDialog({ details = false }, if (list.size == 1) "Details" else "${list.size} items", actions = { GlassButton("Done", { details = false }, kind = ButtonKind.Primary) }) {
+            val folders = list.count { it.isDirectory }
+            PrismText(listOfNotNull(
+                (list.size - folders).takeIf { it > 0 }?.let { "$it file${if (it == 1) "" else "s"}" },
+                folders.takeIf { it > 0 }?.let { "$it folder${if (it == 1) "" else "s"}" },
+                bytes?.let { Formatter.formatFileSize(context, it) },
+            ).joinToString(" · "))
+            list.singleOrNull()?.let { one ->
+                Note(one.path)
+                Note("Changed " + DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(one.lastModified())))
+                if (one.isFile) Note(PhoneFiles.mimeOf(one.name).ifBlank { "Unknown type" })
+            } ?: list.mapNotNull { it.parent }.distinct().let { places -> Note(if (places.size == 1) "In ${places[0]}" else "In ${places.size} places") }
+        }
+    }
+}
+
+/** The selection's top bar (beta22): stop, how many and how big, select all or none. The count rolls as it changes. */
+@Composable
+internal fun SelectionTop(count: Int, bytes: Long?, all: Boolean, close: () -> Unit, toggleAll: () -> Unit) {
+    val context = LocalContext.current
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+        GlassIconButton(R.drawable.ic_close, "Stop selecting", close)
+        Column(Modifier.weight(1f)) {
+            androidx.compose.animation.AnimatedContent(count, transitionSpec = {
+                val up = targetState > initialState
+                (androidx.compose.animation.slideInVertically { if (up) it else -it } + androidx.compose.animation.fadeIn()) togetherWith
+                    (androidx.compose.animation.slideOutVertically { if (up) -it else it } + androidx.compose.animation.fadeOut())
+            }, label = "Count") { n ->
+                PrismText(if (n == 0) "Select files" else "$n selected", style = Prism.type.headline, maxLines = 1)
+            }
+            Note(bytes?.let { Formatter.formatShortFileSize(context, it) } ?: "Tap files and folders")
+        }
+        GlassChoiceChip(if (all) "Select none" else "Select all", all, toggleAll)
+    }
+}
+
+/** The selection's actions (beta22), in the tab bar's place and look. */
+@Composable
+internal fun SelectionActions(enabled: Boolean, uploadLabel: String, onUpload: () -> Unit, onMove: () -> Unit, onCopy: () -> Unit,
+    onDelete: () -> Unit, onMore: () -> Unit) {
+    val pill = RoundedCornerShape(50)
+    Row(
+        Modifier.fillMaxWidth().height(68.dp)
+            .shadow(18.dp, pill, clip = false, ambientColor = Color(0x22000000), spotColor = Color(0x33000000))
+            .glass(pill, Prism.glass).padding(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ActionKey(R.drawable.ic_cloud_upload, uploadLabel, enabled, onClick = onUpload)
+        ActionKey(R.drawable.ic_move, "Move", enabled, onClick = onMove)
+        ActionKey(R.drawable.ic_copy, "Copy", enabled, onClick = onCopy)
+        ActionKey(R.drawable.ic_trash, "Delete", enabled, danger = true, onClick = onDelete)
+        ActionKey(R.drawable.ic_more, "More", enabled, onClick = onMore)
+    }
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.RowScope.ActionKey(@DrawableRes icon: Int, label: String, enabled: Boolean, danger: Boolean = false, onClick: () -> Unit) {
+    val pill = RoundedCornerShape(50)
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (enabled) 1f else 0.35f, label = "Action")
+    Column(
+        Modifier.weight(1f).fillMaxHeight().prismClickable(enabled, label = label, depth = 0.88f, shape = pill, onClick = onClick)
+            .graphicsLayer { alpha = shown },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+    ) {
+        PrismIcon(icon, null, size = 22.dp, tint = if (danger) PrismColors.Fault else PrismColors.White)
+        PrismText(label, style = Prism.type.caption, color = if (danger) PrismColors.Fault else PrismColors.Silver, maxLines = 1)
+    }
+}
+
+/** More for the selection (beta22). */
+@Composable
+private fun SelectionMore(count: Int, allStarred: Boolean, single: File?, dismiss: () -> Unit, share: () -> Unit, star: () -> Unit, zip: () -> Unit,
+    rename: () -> Unit, details: () -> Unit, safe: () -> Unit, invert: () -> Unit) {
+    GlassDialog(dismiss, if (count == 1) single?.name ?: "1 selected" else "$count selected", actions = { GlassButton("Close", dismiss, kind = ButtonKind.Quiet) }) {
+        MenuRow(R.drawable.ic_share, "Share", share)
+        MenuRow(if (allStarred) R.drawable.ic_star_filled else R.drawable.ic_star, if (allStarred) "Remove star" else "Star", star)
+        MenuRow(R.drawable.ic_archive, "Compress to ZIP", zip)
+        if (single != null) MenuRow(R.drawable.ic_edit, "Rename", rename)
+        MenuRow(R.drawable.ic_info, "Details", details)
+        MenuRow(R.drawable.ic_lock_folder, "Move to the Safe", safe)
+        MenuRow(R.drawable.ic_invert, "Invert selection", invert)
+    }
+}
+
+/** Picks a folder on the phone to move or copy into (beta22): open folders, go up, make a new one. */
+@Composable
+private fun FolderPicker(title: String, action: String, start: File, dismiss: () -> Unit, pick: (File) -> Unit) {
+    var at by remember { mutableStateOf(start.takeIf { it.isDirectory } ?: PhoneFiles.root) }
+    var reload by remember { mutableIntStateOf(0) }
+    var creating by remember { mutableStateOf(false) }
+    val toast = LocalToast.current
+    val folders by produceState<List<File>?>(null, at, reload) {
+        value = withContext(Dispatchers.IO) { at.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.sortedBy { it.name.lowercase() }.orEmpty() }
+    }
+    GlassDialog(dismiss, title, actions = {
+        GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet)
+        GlassButton(action, { pick(at) }, kind = ButtonKind.Primary)
+    }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            if (at.path != PhoneFiles.root.path) GlassIconButton(R.drawable.ic_chevron_back, "Up", { at = at.parentFile ?: PhoneFiles.root })
+            Column(Modifier.weight(1f)) {
+                PrismText(if (at.path == PhoneFiles.root.path) "Internal storage" else at.name, style = Prism.type.headline, maxLines = 1)
+                Note(at.path.removePrefix(PhoneFiles.root.path).trimStart('/').replace("/", " / ").ifBlank { "Top" })
+            }
+            GlassIconButton(R.drawable.ic_folder_add, "New folder", { creating = true }, tint = PrismColors.Muted)
+        }
+        Box(Modifier.fillMaxWidth().height(300.dp)) {
+            val list = folders
+            when {
+                list == null -> GlassProgress(null, Modifier.fillMaxWidth())
+                list.isEmpty() -> Note("No folders inside. Tap $action to put them here.")
+                else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
+                    items(list.size, key = { list[it].path }) { i ->
+                        val f = list[i]
+                        MenuRow(R.drawable.ic_folder, f.name) { at = f }
+                    }
+                }
+            }
+        }
+    }
+    if (creating) NameDialog("New folder", "", "Create", { creating = false }) { name ->
+        creating = false
+        val made = PhoneFiles.makeFolder(at, name)
+        if (made == null) toast.show("Couldn't create that folder.", error = true) else at = made
     }
 }
 
@@ -477,23 +727,6 @@ private fun SortBar(sort: FileSort, onSort: (FileSort) -> Unit, selecting: Boole
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SelectionBar(count: Int, canUpload: Boolean, uploadLabel: String, all: () -> Unit, star: () -> Unit, share: () -> Unit, upload: () -> Unit, delete: () -> Unit) {
-    GlassPanel(spacing = PrismSpace.s) {
-        PrismText(if (count == 0) "Tap files to select them" else "$count selected", style = Prism.type.headline)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-            GlassButton("All", all, kind = ButtonKind.Quiet)
-            if (count > 0) {
-                if (canUpload) GlassButton(uploadLabel, upload, icon = R.drawable.ic_cloud_upload, kind = ButtonKind.Primary)
-                GlassButton("Share", share, icon = R.drawable.ic_share)
-                GlassButton("Star", star, icon = R.drawable.ic_star)
-                GlassButton("Delete", delete, icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
-            }
-        }
-    }
-}
-
 /** Whether a phone file is already in PRISM Cloud (same name and size), for the cloud mark on rows (beta11). */
 internal val LocalBackedUp = androidx.compose.runtime.staticCompositionLocalOf<(PhoneFile) -> Boolean> { { false } }
 
@@ -514,12 +747,19 @@ internal fun BackupMarks(content: @Composable () -> Unit) {
 /** One file or folder: preview or icon, name, size and date, star, cloud mark, and its menu. */
 @Composable
 internal fun FileRow(file: PhoneFile, starred: Boolean, selecting: Boolean, selected: Boolean, onClick: () -> Unit, onMore: () -> Unit,
-    detail: String? = null, backedUp: Boolean = LocalBackedUp.current(file)) {
+    detail: String? = null, backedUp: Boolean = LocalBackedUp.current(file), onLongClick: (() -> Unit)? = null) {
     val context = LocalContext.current
     val shape = RoundedCornerShape(PrismRadius.tile)
+    // beta22: a picked row sinks a touch and its check pops in on a spring.
+    val pick by androidx.compose.animation.core.animateFloatAsState(if (selecting && selected) 1f else 0f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 520f), label = "Pick")
+    val label = if (selecting) "${file.name}, ${if (selected) "selected" else "not selected"}" else if (file.folder) "Open folder ${file.name}" else file.name
     Row(
-        Modifier.entrance().fillMaxWidth().prismClickable(label = if (file.folder) "Open folder ${file.name}" else file.name,
-            depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
+        Modifier.entrance().fillMaxWidth()
+            .graphicsLayer { val s = 1f - 0.018f * pick; scaleX = s; scaleY = s }
+            .then(if (onLongClick != null) Modifier.prismCombinedClickable(label = label, longLabel = "Select", depth = PrismMotion.PressDepthLarge,
+                shape = shape, onLongClick = onLongClick, onClick = onClick)
+                else Modifier.prismClickable(label = label, depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick))
             .clip(shape).background(if (selected) PrismColors.Well else PrismColors.Surface, shape).padding(PrismSpace.s),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -530,8 +770,14 @@ internal fun FileRow(file: PhoneFile, starred: Boolean, selecting: Boolean, sele
             val image = thumb
             if (image != null) Image(remember(image) { image.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else PrismIcon(icon(file.kind), null, size = 22.dp, tint = PrismColors.Silver)
-            if (selecting && selected) Box(Modifier.fillMaxSize().background(PrismColors.Accent.copy(alpha = 0.72f)), contentAlignment = Alignment.Center) {
-                PrismIcon(R.drawable.ic_check, null, size = 22.dp, tint = PrismColors.OnAccent)
+            if (selecting) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = pick.coerceIn(0f, 1f) }.background(PrismColors.Accent.copy(alpha = 0.35f)))
+                Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(18.dp).border(1.5.dp, Color.White.copy(alpha = 0.92f), CircleShape)
+                    .background(Color.Black.copy(alpha = 0.22f), CircleShape))
+                Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(18.dp).graphicsLayer { scaleX = pick; scaleY = pick }
+                    .background(PrismColors.Accent, CircleShape).border(1.5.dp, Color.White.copy(alpha = 0.92f), CircleShape), contentAlignment = Alignment.Center) {
+                    PrismIcon(R.drawable.ic_check, null, size = 12.dp, tint = PrismColors.OnAccent)
+                }
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {

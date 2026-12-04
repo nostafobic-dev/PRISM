@@ -27,6 +27,7 @@ import dev.nostafobic.prism.design.SecretSlot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.unit.dp
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -56,7 +57,10 @@ class SecureKeysTest {
             PrismTheme(dark = false) {
                 var pin by remember { mutableStateOf("") }
                 Column(Modifier.fillMaxSize().background(PrismColors.Background).padding(PrismSpace.l)) {
-                    GlassPanel { PinField(pin, { pin = it }, onDone = { done = it }) }
+                    GlassPanel { PinField(pin, { pin = it }, onDone = { done = it }, corner = {
+                        // The fingerprint key as the locked Safe shows it (beta22).
+                        dev.nostafobic.prism.design.PrismIcon(R.drawable.ic_fingerprint, "Fingerprint", size = 38.dp, tint = dev.nostafobic.prism.design.PrismColors.White)
+                    }) }
                 }
             }
         }

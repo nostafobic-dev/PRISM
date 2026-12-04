@@ -107,10 +107,12 @@ fun sideLight(position: Float, c: Int): Float {
 }
 
 /**
- * The glyph with one piece lit for the current side (beta21). [burst] (0…1) pushes the pieces out from the centre
- * and gives the glyph a little twist while it turns to another side. [dim] is how much the other pieces show.
+ * The glyph with the current side's piece marked (beta21; beta22: the marked piece is grey and the other three are
+ * full ink, as the owner asked). [burst] (0…1) pushes the pieces out from the centre and gives the glyph a little
+ * twist while it turns to another side. [lit] is the marked piece's strength; [spread] parts the pieces; [pop] grows
+ * one.
  */
-fun DrawScope.drawSideGlyph(color: Color, side: Float, origin: Offset, position: Float, burst: Float, dim: Float = 0.34f,
+fun DrawScope.drawSideGlyph(color: Color, side: Float, origin: Offset, position: Float, burst: Float, lit: Float = 0.42f,
     spread: Float = 0f, pop: (Int) -> Float = { 0f }) {
     val unit = side / 100f
     translate(origin.x, origin.y) {
@@ -124,9 +126,29 @@ fun DrawScope.drawSideGlyph(color: Color, side: Float, origin: Offset, position:
                     translate(away.x * unit, away.y * unit)
                     scale(unit, unit, pivot = Offset.Zero)
                     scale(grow, grow, pivot = centroid)
-                }) { drawPath(PrismMark.paths[piece], color, alpha = dim + (1f - dim) * light) }
+                }) { drawPath(PrismMark.paths[piece], color, alpha = 1f - (1f - lit) * light) }
             }
         }
+    }
+}
+
+/** Where piece [c]'s centre is drawn (clockwise order) by [drawSideGlyph] with no burst, in the same coordinates. */
+fun sidePieceCentre(c: Int, side: Float, origin: Offset, spread: Float): Offset {
+    val centroid = PrismMark.centroids[PrismMark.clockwise[c]]
+    val at = centroid + (centroid - Offset(50f, 50f)) * spread
+    return origin + at * (side / 100f)
+}
+
+/**
+ * The top bar's logo (beta22): the bare glyph, black on light pages and white on dark ones, no tile, with the side
+ * you're on in grey ([position] and [burst] are read while drawing).
+ */
+@Composable
+fun PrismSideGlyph(position: () -> Float, burst: () -> Float, modifier: Modifier = Modifier) {
+    val ink = Prism.palette.ink
+    Canvas(modifier) {
+        val g = size.minDimension
+        drawSideGlyph(ink, g, Offset((size.width - g) / 2f, (size.height - g) / 2f), position(), burst())
     }
 }
 

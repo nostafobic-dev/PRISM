@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -62,21 +63,54 @@ object PrismMotion {
 }
 
 /**
- * Haptics paired with motion. Light ticks for selection changes, a confirm for toggles turning on. Android 11+
- * constants only; Android 14+ gets the finer segment ticks.
+ * Haptics paired with motion (beta22: crisper and timed with the animation they belong to). Every buzz goes through
+ * here, so [enabled] (You → Vibration) turns them all off, and two never come closer than [GAP_MS] apart, so a fast
+ * gesture can't turn into a rattle. Android's own touch-feedback setting still applies on top. Android 14+ gets the
+ * finer segment and gesture-threshold effects; Android 11–13 the nearest older ones.
  */
 object PrismHaptics {
-    fun tick(view: View) {
-        view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.CLOCK_TICK)
+    @Volatile var enabled = true
+    private const val GAP_MS = 32L
+    private var last = 0L
+
+    private fun fire(view: View, constant: Int, gap: Long = GAP_MS) {
+        if (!enabled) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - last < gap) return
+        last = now
+        runCatching { view.performHapticFeedback(constant) }
     }
-    fun select(view: View) {
-        view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.VIRTUAL_KEY)
-    }
-    fun toggle(view: View, on: Boolean) {
-        view.performHapticFeedback(if (on) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CLOCK_TICK)
-    }
-    fun press(view: View) { view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
-    fun longPress(view: View) { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+
+    /** The lightest tick: a step passed (a list snapping, a light moving past a piece). */
+    fun tick(view: View) = fire(view, if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.CLOCK_TICK)
+    /** A choice made: a tab, a chip, a side. */
+    fun select(view: View) = fire(view, if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK)
+    /** An animation arriving where it was going: one crisp tick as it settles. */
+    fun land(view: View) = fire(view, if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK)
+    /** A swipe crossing the point where letting go acts, and coming back over it. */
+    fun threshold(view: View, armed: Boolean = true) = fire(view, when {
+        Build.VERSION.SDK_INT >= 34 -> if (armed) HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE else HapticFeedbackConstants.GESTURE_THRESHOLD_DEACTIVATE
+        else -> if (armed) HapticFeedbackConstants.CONTEXT_CLICK else HapticFeedbackConstants.CLOCK_TICK
+    })
+    fun toggle(view: View, on: Boolean) = fire(view, when {
+        Build.VERSION.SDK_INT >= 34 -> if (on) HapticFeedbackConstants.TOGGLE_ON else HapticFeedbackConstants.TOGGLE_OFF
+        else -> if (on) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.CLOCK_TICK
+    })
+    /** Something worked (the Safe opened, a selection was carried out). */
+    fun confirm(view: View) = fire(view, HapticFeedbackConstants.CONFIRM, 0)
+    /** Something was refused (a wrong PIN), with the shake. */
+    fun reject(view: View) = fire(view, HapticFeedbackConstants.REJECT, 0)
+    /** Something opening out of what was pressed (a menu, the sides). */
+    fun pop(view: View) = fire(view, HapticFeedbackConstants.CONTEXT_CLICK)
+    fun press(view: View) = fire(view, HapticFeedbackConstants.VIRTUAL_KEY)
+    fun longPress(view: View) = fire(view, HapticFeedbackConstants.LONG_PRESS, 0)
+    /** A key on PRISM's own keypad or keyboard. */
+    fun key(view: View) = fire(view, HapticFeedbackConstants.KEYBOARD_TAP, 0)
+
+    private fun prefs(context: android.content.Context) = context.getSharedPreferences("prism.haptics", android.content.Context.MODE_PRIVATE)
+    /** Reads the You → Vibration switch (from PrismApplication). */
+    fun load(context: android.content.Context) { enabled = prefs(context).getBoolean("on", true) }
+    fun set(context: android.content.Context, on: Boolean) { enabled = on; prefs(context).edit().putBoolean("on", on).apply() }
 }
 
 /**
@@ -148,6 +182,26 @@ fun Modifier.prismClickable(
         if (haptic) PrismHaptics.press(view)
         onClick()
     }
+}
+
+/**
+ * [prismClickable] with a long press as well (beta22: hold a file to select it). The long press buzzes with
+ * [PrismHaptics.longPress].
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+fun Modifier.prismCombinedClickable(
+    label: String? = null,
+    longLabel: String? = null,
+    depth: Float = PrismMotion.PressDepth,
+    shape: Shape = RectangleShape,
+    onLongClick: () -> Unit,
+    onClick: () -> Unit,
+): Modifier = composed {
+    val source = remember { MutableInteractionSource() }
+    val view = LocalView.current
+    val indication = remember(shape) { if (shape === RectangleShape) PressIndication else ShapedPressIndication(shape) }
+    this.liquidPress(source, depth).combinedClickable(source, indication, onClickLabel = label, onLongClickLabel = longLabel, role = Role.Button,
+        onLongClick = { PrismHaptics.longPress(view); onLongClick() }, onClick = onClick)
 }
 
 /** A "LIVE" pill with a softly pulsing light (still with reduced motion). */

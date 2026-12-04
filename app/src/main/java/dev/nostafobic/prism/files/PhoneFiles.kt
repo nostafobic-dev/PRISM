@@ -235,6 +235,100 @@ object PhoneFiles {
         return target
     }
 
+    /** [name] in [folder], or "name (2).ext", "name (3).ext"… if that's taken. */
+    fun freeName(folder: File, name: String): File {
+        var target = File(folder, name)
+        if (!target.exists()) return target
+        val base = name.substringBeforeLast('.', name)
+        val ext = name.substringAfterLast('.', "").let { if (it.isEmpty() || base == name) "" else ".$it" }
+        var n = 2
+        while (target.exists()) { target = File(folder, "$base ($n)$ext"); n++ }
+        return target
+    }
+
+    /**
+     * Copies [file] (a folder with everything in it) into [folder] under a free name (beta22). Cancellable between
+     * files; a half-copied file is removed. Returns the copy, or null.
+     */
+    suspend fun copyInto(context: Context, file: File, folder: File): File? = withContext(Dispatchers.IO) {
+        if (folder.canonicalPath.startsWith(file.canonicalPath + File.separator) || folder.canonicalPath == file.canonicalPath) return@withContext null
+        val target = freeName(folder, file.name)
+        val ok = runCatching { copy(file, target) }.getOrElse { e -> target.deleteRecursively(); if (e is kotlinx.coroutines.CancellationException) throw e; false }
+        if (ok) rescanTree(context, target)
+        target.takeIf { ok }
+    }
+
+    private suspend fun copy(from: File, to: File): Boolean {
+        coroutineContext.ensureActive()
+        if (from.isDirectory) {
+            if (!to.mkdirs()) return false
+            return from.listFiles().orEmpty().all { copy(it, File(to, it.name)) }
+        }
+        try {
+            from.inputStream().use { input -> to.outputStream().use { output ->
+                val buffer = ByteArray(256 * 1024)
+                while (true) { coroutineContext.ensureActive(); val n = input.read(buffer); if (n < 0) break; output.write(buffer, 0, n) }
+            } }
+        } catch (e: Exception) { to.delete(); throw e }
+        to.setLastModified(from.lastModified())
+        return true
+    }
+
+    /** Moves [file] into [folder] under a free name (beta22): a rename on the same storage, else a copy then delete. */
+    suspend fun moveInto(context: Context, file: File, folder: File): File? = withContext(Dispatchers.IO) {
+        if (file.parentFile?.canonicalPath == folder.canonicalPath) return@withContext file
+        if (folder.canonicalPath.startsWith(file.canonicalPath + File.separator) || folder.canonicalPath == file.canonicalPath) return@withContext null
+        val target = freeName(folder, file.name)
+        if (file.renameTo(target)) { forget(context, file); rescanTree(context, target); return@withContext target }
+        val copied = copyInto(context, file, folder) ?: return@withContext null
+        if (!delete(context, file)) return@withContext copied
+        copied
+    }
+
+    /**
+     * Packs [files] (folders with everything in them) into a ZIP named [name] in [folder] (beta22). Cancellable; a
+     * half-written archive is removed. Returns the archive, or null.
+     */
+    suspend fun zip(context: Context, files: List<File>, folder: File, name: String): File? = withContext(Dispatchers.IO) {
+        val target = freeName(folder, if (name.endsWith(".zip", true)) name else "$name.zip")
+        val running = coroutineContext
+        val ok = try {
+            java.util.zip.ZipOutputStream(target.outputStream().buffered()).use { zip ->
+                fun add(file: File, path: String) {
+                    running.ensureActive()
+                    if (file.canonicalPath == target.canonicalPath) return
+                    if (file.isDirectory) {
+                        zip.putNextEntry(java.util.zip.ZipEntry("$path/")); zip.closeEntry()
+                        file.listFiles().orEmpty().forEach { add(it, "$path/${it.name}") }
+                    } else {
+                        zip.putNextEntry(java.util.zip.ZipEntry(path).apply { time = file.lastModified() })
+                        file.inputStream().use { it.copyTo(zip, 256 * 1024) }
+                        zip.closeEntry()
+                    }
+                }
+                files.forEach { add(it, it.name) }
+            }
+            true
+        } catch (e: Exception) { target.delete(); if (e is kotlinx.coroutines.CancellationException) throw e; false }
+        if (ok) rescan(context, target.path)
+        target.takeIf { ok }
+    }
+
+    /** Total bytes of [files], folders counted with everything in them. */
+    suspend fun sizeOf(files: List<File>): Long = withContext(Dispatchers.IO) {
+        files.sumOf { f -> if (f.isDirectory) f.walkTopDown().filter { it.isFile }.sumOf { it.length() } else f.length() }
+    }
+
+    private fun forget(context: Context, file: File) {
+        @Suppress("DEPRECATION")
+        runCatching { context.contentResolver.delete(filesUri, "${MediaStore.MediaColumns.DATA} = ?", arrayOf(file.path)) }
+    }
+
+    private fun rescanTree(context: Context, root: File) {
+        val paths = if (root.isDirectory) root.walkTopDown().filter { it.isFile }.take(2000).map { it.path }.toList() else listOf(root.path)
+        if (paths.isNotEmpty()) rescan(context, *paths.toTypedArray())
+    }
+
     fun makeFolder(parent: File, name: String): File? {
         val clean = name.trim()
         if (clean.isEmpty() || '/' in clean) return null

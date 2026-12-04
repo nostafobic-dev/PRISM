@@ -64,6 +64,18 @@ private val TabBarClearance = 66.dp + PrismSpace.l + PrismSpace.s
 /** The mini player's height and the gap above it. */
 private val MiniRoom = 64.dp + PrismSpace.s
 
+/**
+ * A page's own top bar and bottom bar while it's in a mode of its own (beta22: selecting files). They take the place
+ * of the logo row and the tab bar until the page clears them (it must, when it leaves).
+ */
+@androidx.compose.runtime.Stable
+class ShellBars {
+    var top by androidx.compose.runtime.mutableStateOf<(@Composable () -> Unit)?>(null)
+    var bottom by androidx.compose.runtime.mutableStateOf<(@Composable () -> Unit)?>(null)
+}
+
+val LocalShellBars = staticCompositionLocalOf { ShellBars() }
+
 /** How far the page's large title has scrolled away (0 in view, 1 gone): the top bar then names the page. */
 class TitleCollapse { var progress by mutableFloatStateOf(0f) }
 
@@ -103,7 +115,8 @@ fun PrismScaffold(
         turn.tabDirection = if (turn.lastTab.side != selected.side) 0f else sign((selected.ordinal - turn.lastTab.ordinal).toFloat())
         turn.lastTab = selected
     }
-    CompositionLocalProvider(LocalToast provides toast, LocalPagePadding provides padding, LocalPullInset provides contentTop,
+    val bars = remember { ShellBars() }
+    CompositionLocalProvider(LocalToast provides toast, LocalPagePadding provides padding, LocalPullInset provides contentTop, LocalShellBars provides bars,
         dev.nostafobic.prism.design.LocalPullBottomInset provides bottom + TabBarClearance + PrismSpace.l + miniRoom,
         LocalTitleCollapse provides collapse) {
         BackdropHost(
@@ -144,7 +157,7 @@ fun PrismScaffold(
                     }
                 }
             },
-            chrome = { Chrome(tabs, selected.route, onSelect, toast, topStart, topEnd, mini) },
+            chrome = { Chrome(tabs, selected.route, onSelect, toast, topStart, topEnd, mini, bars) },
         )
     }
 }
@@ -170,7 +183,7 @@ private fun TabPage(page: Destination, direction: Float, reduced: Boolean, conte
 @Composable
 private fun BoxScope.Chrome(
     tabs: List<GlassTab>, selected: String, onSelect: (String) -> Unit, toast: ToastState,
-    topStart: @Composable () -> Unit, topEnd: @Composable () -> Unit, mini: (@Composable (Modifier) -> Unit)?,
+    topStart: @Composable () -> Unit, topEnd: @Composable () -> Unit, mini: (@Composable (Modifier) -> Unit)?, bars: ShellBars,
 ) {
     val miniRoom = if (mini != null) MiniRoom else 0.dp
     val background = PrismColors.Background
@@ -182,27 +195,48 @@ private fun BoxScope.Chrome(
     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()).background(background))
     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)
         .background(Brush.verticalGradient(listOf(background.copy(alpha = 0f), background.copy(alpha = 0.92f), background))))
-    Row(
-        Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = PrismSpace.l, vertical = PrismSpace.s)
+    // A page's own top bar (beta22) drops in over the logo row and lifts away again.
+    AnimatedContent(
+        targetState = bars.top,
+        modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = PrismSpace.l, vertical = PrismSpace.s)
             .widthIn(max = 640.dp).fillMaxWidth().height(TopBarHeight),
-        horizontalArrangement = Arrangement.spacedBy(PrismSpace.s + 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.weight(1f)) { topStart() }
-        topEnd()
+        transitionSpec = {
+            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) + androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.8f, stiffness = 500f)) { -it / 2 }) togetherWith
+                (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) + androidx.compose.animation.slideOutVertically { -it / 3 })
+        },
+        label = "Top bar",
+    ) { custom ->
+        if (custom != null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) { custom() }
+        else Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(PrismSpace.s + 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) { topStart() }
+            topEnd()
+        }
     }
     GlassToastHost(
         toast,
         Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
             .padding(start = PrismSpace.l, end = PrismSpace.l, bottom = TabBarClearance + PrismSpace.s + miniRoom),
     )
-    mini?.invoke(Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-        .padding(start = PrismSpace.l, end = PrismSpace.l, bottom = TabBarClearance - PrismSpace.s).widthIn(max = 560.dp))
-    GlassTabBar(
-        tabs = tabs,
-        selected = selected,
-        onSelect = onSelect,
+    // beta22: the mini player rises out of the tab bar and sinks back into it.
+    val shown = remember { androidx.compose.runtime.mutableStateOf<(@Composable (Modifier) -> Unit)?>(null) }
+    if (mini != null) shown.value = mini
+    androidx.compose.animation.AnimatedVisibility(mini != null,
+        Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+            .padding(start = PrismSpace.l, end = PrismSpace.l, bottom = TabBarClearance - PrismSpace.s).widthIn(max = 560.dp),
+        enter = androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { it } + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.slideOutVertically(spring(dampingRatio = 1f, stiffness = 500f)) { it } + androidx.compose.animation.fadeOut(),
+    ) { shown.value?.invoke(Modifier) }
+    // A page's own bottom bar (beta22) rises in place of the tab bar.
+    AnimatedContent(
+        targetState = bars.bottom,
         modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
             .padding(horizontal = PrismSpace.l, vertical = PrismSpace.m).widthIn(max = 560.dp).fillMaxWidth(),
-    )
+        transitionSpec = {
+            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)) + androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.74f, stiffness = 420f)) { it }) togetherWith
+                (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) + androidx.compose.animation.slideOutVertically { it })
+        },
+        label = "Bottom bar",
+    ) { custom ->
+        if (custom != null) custom() else GlassTabBar(tabs = tabs, selected = selected, onSelect = onSelect, modifier = Modifier.fillMaxWidth())
+    }
 }

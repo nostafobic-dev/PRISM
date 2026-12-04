@@ -132,15 +132,16 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
             .graphicsLayer { translationX = shift.value; alpha = 1f - (kotlin.math.abs(shift.value) / size.width.coerceAtLeast(1f)).coerceIn(0f, 0.6f) }
             .pointerInput(c) {
                 var total = Offset.Zero
+                var armed = false
                 detectDragGestures(
-                    onDragStart = { total = Offset.Zero },
+                    onDragStart = { total = Offset.Zero; armed = false },
                     onDragEnd = {
                         val player = c
                         scope.launch {
                             when {
                                 total.y < -40.dp.toPx() && kotlin.math.abs(total.y) > kotlin.math.abs(total.x) -> PlayerActivity.expand(context)
-                                total.x < -size.width * 0.25f && player?.hasNextMediaItem() == true -> { PrismHaptics.tick(haptics); player.seekToNextMediaItem() }
-                                total.x > size.width * 0.25f && player?.hasPreviousMediaItem() == true -> { PrismHaptics.tick(haptics); player.seekToPreviousMediaItem() }
+                                total.x < -size.width * 0.25f && player?.hasNextMediaItem() == true -> player.seekToNextMediaItem()
+                                total.x > size.width * 0.25f && player?.hasPreviousMediaItem() == true -> player.seekToPreviousMediaItem()
                             }
                             shift.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 420f))
                         }
@@ -149,6 +150,9 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
                 ) { change, drag ->
                     change.consume()
                     total += drag
+                    val over = (total.y < -40.dp.toPx() && kotlin.math.abs(total.y) > kotlin.math.abs(total.x)) ||
+                        (kotlin.math.abs(total.x) > size.width * 0.25f && kotlin.math.abs(total.x) > kotlin.math.abs(total.y))
+                    if (over != armed) { armed = over; PrismHaptics.threshold(haptics, over) }
                     if (kotlin.math.abs(total.x) > kotlin.math.abs(total.y)) scope.launch { shift.snapTo(total.x * 0.5f) }
                 }
             }

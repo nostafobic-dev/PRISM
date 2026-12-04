@@ -80,7 +80,7 @@ private fun Key(
                         val down = awaitFirstDown()
                         val interaction = PressInteraction.Press(down.position)
                         source.tryEmit(interaction)
-                        runCatching { view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
+                        PrismHaptics.key(view)
                         // Delete answers at once, then repeats while held: after a short pause, then quickly.
                         val repeater = if (repeat) launch { press(); delay(420); while (true) { press(); delay(55) } } else null
                         val up = waitForUpOrCancellation()

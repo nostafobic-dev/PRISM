@@ -93,7 +93,14 @@ fun GlassTabBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box {
+                // beta22: the chosen tab's icon dips and springs back as its pill grows.
+                val bounce = remember { androidx.compose.animation.core.Animatable(1f) }
+                val seen = remember { booleanArrayOf(false) }
+                androidx.compose.runtime.LaunchedEffect(active) {
+                    if (active && seen[0]) { bounce.snapTo(0.78f); bounce.animateTo(1f, spring(dampingRatio = 0.36f, stiffness = 460f)) }
+                    seen[0] = true
+                }
+                Box(Modifier.graphicsLayer { scaleX = bounce.value; scaleY = bounce.value; rotationZ = (1f - bounce.value) * -40f }) {
                     PrismIcon(tab.icon, contentDescription = null, size = 22.dp, tint = tint)
                     if (tab.badge > 0) Box(
                         Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp).heightIn(min = 16.dp).widthIn(min = 16.dp)

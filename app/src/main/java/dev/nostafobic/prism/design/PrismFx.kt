@@ -75,7 +75,7 @@ fun rememberPrismFx(): PrismFx {
     val scope = rememberCoroutineScope()
     val reduced = rememberReducedMotion()
     val view = LocalView.current
-    return remember(scope, reduced, view) { PrismFx(scope, reduced) { view.performHapticFeedback(it) } }
+    return remember(scope, reduced, view) { PrismFx(scope, reduced) { if (PrismHaptics.enabled) view.performHapticFeedback(it) } }
 }
 
 /** Draws [fx] over this element. Animated values are read in draw/layer lambdas only. */

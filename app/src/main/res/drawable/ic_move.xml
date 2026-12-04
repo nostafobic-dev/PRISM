@@ -1,0 +1,4 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <!-- A folder with an arrow going in (beta22: Move). -->
+  <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M2,5H10L12,7H22V20H2ZM11.2,10.2V12.4H7V14.6H11.2V16.8L15.8,13.5Z"/>
+</vector>

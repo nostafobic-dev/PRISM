@@ -2,6 +2,42 @@
 
 Newest first.
 
+## 2.0.0-beta22 · 2026-12-04
+
+The owner's beta21 notes: a classier fingerprint, a logo without its tile, livelier motion with vibration in time, and hold to select files. Not checked on a phone yet.
+
+**Changed**
+- **Fingerprint** drawn like the in-display fingerprint on Pixel phones: thin concentric ridges. On the Safe's pad it sits left of 0 with no button around it, like a lock screen. The same icon is used everywhere (app lock, Safe settings).
+- **The logo has no tile any more** (N-61): just the glyph, black on light pages and white on dark ones. The side you're on is its **grey** piece; the other three are full black or white.
+- **Holding the logo** now grows the glyph straight out of the top bar (nothing to fade, so it's seamless), and each side's **icon sits inside its piece**, with its name beside it.
+- **Livelier motion with vibration in time** (N-62), light and never a rattle (two buzzes are always at least 32 ms apart):
+  - Turning sides: a tick on tap and a crisp one as the grey piece lands. The sides menu ticks as its pieces lock open, as the mark passes each piece, and as the logo settles back.
+  - Pull to refresh: a tick when it's ready to let go, and one when the refresh is done and the pieces have gathered.
+  - A wrong PIN shakes with a refusal buzz; the Safe opening answers with a confirm.
+  - Swipes (shrink the player, next/previous song or video, the mini player) buzz at the point where letting go would act, and again if you go back over it. The new song's cover ticks as it lands.
+  - The tab bar's chosen icon dips and springs back; the mini player rises out of the tab bar.
+  - **You → Vibration** turns all of PRISM's vibration off. Android's own touch-feedback setting still applies too.
+
+**Added**
+- **Hold to select** in the Files side (N-63): hold a file or folder (or tap **Select**), then tap others. A picked row sinks a touch and its check pops in.
+  - **Top bar:** ✕, "3 selected" with the total size (folders included), **Select all** / **Select none**.
+  - **Bottom bar**, in place of the tabs: **To cloud** (Upload in Cloud → Phone), **Move**, **Copy**, **Delete**, **More**.
+  - **More:** Share, Star / Remove star, Compress to ZIP, Rename (one item), Details, Move to the Safe (the Safe must be open; originals leave the phone once they're in), Invert selection.
+  - **Move and Copy** open a folder picker: open folders, go up, make a new folder, then **Move here** / **Copy here**. A name that's taken gets " (2)". A folder can't go inside itself. Moving on the same storage is instant.
+  - Back or ✕ stops selecting.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta22 (232)`.
+- [ ] The locked Safe (PIN): the new fingerprint sits left of 0; tapping it asks for your fingerprint.
+- [ ] The top bar's logo: no tile; black in light mode, white in dark; the current side's piece is grey. Tap it: a tick, then a crisp tick as the grey piece lands.
+- [ ] Hold the logo: it grows out of the top bar without a jump; icons are inside the pieces; picking a side ticks as the mark moves.
+- [ ] Pull to refresh: a tick when ready, another when done. Type a wrong PIN: shake and buzz.
+- [ ] Swipe a song's cover: a buzz where letting go changes the song. Swipe the player down: a buzz where letting go shrinks it.
+- [ ] You → Vibration off: no vibration anywhere in PRISM (the keypad included).
+- [ ] Files → Browse a folder → hold a file: selection starts; top bar and bottom bar change; tap more files and a folder; the size adds up.
+- [ ] Move and Copy to another folder (try making a new folder in the picker); Delete; More → Compress to ZIP, Rename, Details, Invert, Share, Star.
+- [ ] More → Move to the Safe with the Safe open: files go to the Safe and leave the phone. With it locked: a message says to open it first.
+
 ## 2.0.0-beta21 · 2026-12-04
 
 The owner's beta20 notes: the Safe's pages fit without scrolling, its settings moved into the Safe, the logo became the side switcher's motion, the app lock got a timer, sign-in got a country list, and the players got a mini player. Not checked on a phone yet.

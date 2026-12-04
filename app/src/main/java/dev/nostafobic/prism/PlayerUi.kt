@@ -217,13 +217,21 @@ internal fun PlayerUi(
     // beta21: swiping down shrinks the player towards the bottom, where the mini player takes over.
     val drop = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
+    val haptics = LocalView.current
+    val armed = remember { booleanArrayOf(false) }
     val minimize: (Float) -> Unit = { height -> scope.launch { drop.animateTo(height, tween(200)); actions.minimize() } }
     val drag = Modifier.pointerInput(Unit) {
         detectVerticalDragGestures(
             onDragEnd = { if (drop.value > size.height * 0.16f) minimize(size.height.toFloat()) else scope.launch { drop.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) } },
             onDragCancel = { scope.launch { drop.animateTo(0f) } },
         ) { change, dy ->
-            if (dy > 0 || drop.value > 0) { change.consume(); scope.launch { drop.snapTo((drop.value + dy).coerceAtLeast(0f)) } }
+            if (dy > 0 || drop.value > 0) {
+                change.consume()
+                val next = (drop.value + dy).coerceAtLeast(0f)
+                val over = next > size.height * 0.16f
+                if (over != armed[0]) { armed[0] = over; PrismHaptics.threshold(haptics, over) }
+                scope.launch { drop.snapTo(next) }
+            }
         }
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalOpenTracks provides { tracks = true }) {
@@ -372,6 +380,7 @@ private fun SwipeArt(view: PlayerView, actions: PlayerActions, content: @Composa
     val shift = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val haptics = LocalView.current
+    val armed = remember { booleanArrayOf(false) }
     val next by androidx.compose.runtime.rememberUpdatedState(view.hasNext)
     val previous by androidx.compose.runtime.rememberUpdatedState(view.hasPrevious)
     Box(Modifier.pointerInput(Unit) {
@@ -384,12 +393,15 @@ private fun SwipeArt(view: PlayerView, actions: PlayerActions, content: @Composa
                     else -> 0
                 }
                 scope.launch {
-                    if (go == 0) { shift.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f)); return@launch }
-                    PrismHaptics.tick(haptics)
+                    if (go == 0) { armed[0] = false; shift.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f)); return@launch }
+                    armed[0] = false
                     shift.animateTo(go * width * 1.2f, tween(160))
                     if (go < 0) actions.next() else actions.previousItem()
                     shift.snapTo(-go * width * 1.2f)
-                    shift.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 380f))
+                    var landed = false
+                    shift.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 380f)) {
+                        if (!landed && kotlin.math.abs(value) < width * 0.04f) { landed = true; PrismHaptics.land(haptics) }
+                    }
                 }
             },
             onDragCancel = { scope.launch { shift.animateTo(0f) } },
@@ -397,6 +409,8 @@ private fun SwipeArt(view: PlayerView, actions: PlayerActions, content: @Composa
             change.consume()
             // Past the first or last item it only gives a little.
             val free = (shift.value + dx).let { if ((it < 0 && !next) || (it > 0 && !previous)) shift.value + dx * 0.25f else it }
+            val over = (free < -width / 3f && next) || (free > width / 3f && previous)
+            if (over != armed[0]) { armed[0] = over; PrismHaptics.threshold(haptics, over) }
             scope.launch { shift.snapTo(free) }
         }
     }.graphicsLayer {
@@ -543,6 +557,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     val showChrome = chrome || !view.playing || scrubbing
     val reduced = rememberReducedMotion()
     val slide = remember { Animatable(0f) }
+    val swipeArmed = remember { booleanArrayOf(false) }
     val turn = remember { Animatable(0f) }
     val grow = remember { Animatable(1f) }
     val lastWidth = remember { mutableIntStateOf(0) }
@@ -595,15 +610,19 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                             slide.value > size.width * 0.22f && hasPrevious -> 1
                             else -> 0
                         }
+                        swipeArmed[0] = false
                         scope.launch {
-                            if (go != 0) { PrismHaptics.tick(haptics); if (go < 0) actions.next() else actions.previousItem() }
+                            if (go != 0) { if (go < 0) actions.next() else actions.previousItem() }
                             slide.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 420f))
                         }
                     },
                     onDragCancel = { scope.launch { slide.animateTo(0f) } },
                 ) { change, dx ->
                     change.consume()
-                    scope.launch { slide.snapTo((slide.value + dx * 0.5f).coerceIn(-size.width * 0.3f, size.width * 0.3f)) }
+                    val next = (slide.value + dx * 0.5f).coerceIn(-size.width * 0.3f, size.width * 0.3f)
+                    val over = (next < -size.width * 0.22f && hasNext) || (next > size.width * 0.22f && hasPrevious)
+                    if (over != swipeArmed[0]) { swipeArmed[0] = over; PrismHaptics.threshold(haptics, over) }
+                    scope.launch { slide.snapTo(next) }
                 }
             },
         contentAlignment = Alignment.Center,
