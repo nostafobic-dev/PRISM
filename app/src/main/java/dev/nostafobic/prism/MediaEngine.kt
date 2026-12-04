@@ -49,13 +49,45 @@ object MediaEngine {
         FFmpeg.init(context.applicationContext)
     }
 
-    private fun request(context: Context, url: String, useCookies: Boolean, playlist: Boolean = false): YoutubeDLRequest {
+    @Volatile private var warmed = false
+
+    /**
+     * Gets the engine ready while the Download screen is open (beta36): unpacks it if needed and runs it once
+     * (`--version`, no network), so Python and yt-dlp are already in memory when Analyze is tapped. Once per launch.
+     */
+    fun warmUp(context: Context) {
+        if (warmed) return
+        warmed = true
+        thread(name = "engine-warm-up", isDaemon = true, priority = Thread.MIN_PRIORITY) {
+            runCatching { init(context); YoutubeDL.version(context.applicationContext) }
+                .onFailure { warmed = false }
+        }
+    }
+
+    /** yt-dlp's own cache (beta36): YouTube's player code and solved signature puzzles, kept between runs. */
+    private fun cacheDir(context: Context) = File(context.cacheDir, "yt-dlp").apply { mkdirs() }
+
+    /**
+     * The analysis JSON of the last few links (beta36), so a download right after Analyze starts from it
+     * (`--load-info-json`) instead of reading the page again. Only a few are kept: each is a few hundred kB.
+     */
+    private data class Info(val json: String, val at: Long)
+    private val infoJson = object : LinkedHashMap<String, Info>(4, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Info>?) = size > 3
+    }
+    private const val INFO_REUSE_MS = 20 * 60_000L
+
+    internal fun request(context: Context, url: String, useCookies: Boolean, playlist: Boolean = false, info: File? = null): YoutubeDLRequest {
         val normalized = normalizedLink(url) ?: error("Enter a valid video or audio link.")
-        return YoutubeDLRequest(normalized).apply {
+        // beta36: from a saved analysis, yt-dlp takes no link: it reads everything from the file.
+        val base = if (info != null) YoutubeDLRequest(emptyList<String>()).addOption("--load-info-json", info.absolutePath) else YoutubeDLRequest(normalized)
+        return base.apply {
             if (!playlist) addOption("--no-playlist")
             addOption("--socket-timeout", 18)
             addOption("--extractor-retries", 1)
             addOption("--no-colors")
+            // beta36: without this the library adds --no-cache-dir, so every run fetched YouTube's player code again.
+            addOption("--cache-dir", cacheDir(context).absolutePath)
             val cookies = context.filesDir.resolve("cookies.txt")
             if (!useCookies) addOption("--use-extractors", "default,-generic")
             if (useCookies && cookies.isFile) addOption("--cookies", cookies.absolutePath)
@@ -93,9 +125,23 @@ object MediaEngine {
         } finally { work.deleteRecursively() }
     }
 
+    /** Analyses running now, so asking again for the same link waits for it instead of starting another (beta36). */
+    private val running = ConcurrentHashMap<String, java.util.concurrent.CompletableFuture<MediaDetails>>()
+
     fun analyze(context: Context, url: String, fresh: Boolean = false, useCookies: Boolean = true): MediaDetails {
         val cacheKey = "$useCookies:$url"
         if (!fresh) infoCache[cacheKey]?.let { if (System.currentTimeMillis() - it.at < CACHE_MS) return it.media }
+        val mine = java.util.concurrent.CompletableFuture<MediaDetails>()
+        val other = running.putIfAbsent(cacheKey, mine)
+        if (other != null) return try { other.get() } catch (e: java.util.concurrent.ExecutionException) { throw e.cause ?: e }
+        try {
+            return analyzeNow(context, url, useCookies, cacheKey).also { mine.complete(it) }
+        } catch (e: Throwable) {
+            mine.completeExceptionally(e); throw e
+        } finally { running.remove(cacheKey, mine) }
+    }
+
+    private fun analyzeNow(context: Context, url: String, useCookies: Boolean, cacheKey: String): MediaDetails {
         init(context)
         val task = request(context, url, useCookies).apply {
             addOption("--dump-single-json")
@@ -106,6 +152,10 @@ object MediaEngine {
             ?: throw IOException("The site returned no media details."))
         if (j.optString("_type") == "playlist") {
             j = j.optJSONArray("entries")?.optJSONObject(0) ?: throw IOException("Paste a link to one video.")
+            synchronized(infoJson) { infoJson[cacheKey] = Info(j.toString(), System.currentTimeMillis()) }
+        } else {
+            val raw = text.lineSequence().last { it.trimStart().startsWith('{') }
+            synchronized(infoJson) { infoJson[cacheKey] = Info(raw, System.currentTimeMillis()) }
         }
         val formats = j.optJSONArray("formats")?.objects().orEmpty().ifEmpty { listOf(j) }
         val supportedVideo = setOf("mp4", "mkv", "webm", "mov", "m4v", "avi", "ts", "flv")
@@ -186,8 +236,13 @@ object MediaEngine {
             GrabFiles.validate(context, plan.destination)
             check(work.mkdirs() || work.isDirectory) { "Couldn't create space for the download." }
             init(context)
+            // beta36: start from the analysis made a moment ago instead of reading the page again; if its links have
+            // expired (or anything else goes wrong before the download begins), read the page as before.
+            val analysis = synchronized(infoJson) { infoJson["${plan.useCookies}:${plan.url}"] }?.takeIf { System.currentTimeMillis() - it.at < INFO_REUSE_MS }
+            val infoFile = analysis?.let { File(work, "info.json").apply { writeText(it.json) } }
+            var fromInfo = infoFile != null
             /** [thumbnail] false drops yt-dlp's cover steps, for a retry when they broke before the download began. */
-            fun request(thumbnail: Boolean) = request(context, plan.url, plan.useCookies).apply {
+            fun request(thumbnail: Boolean) = request(context, plan.url, plan.useCookies, info = if (fromInfo) infoFile else null).apply {
                 addOption("--newline")
                 addOption("--no-simulate")
                 addOption("--windows-filenames")
@@ -245,18 +300,29 @@ object MediaEngine {
             }
             fun output() = work.listFiles()?.filter { it.isFile && it.nameWithoutExtension == "media" }
                 ?.firstOrNull { it.extension.equals(plan.format, true) }
+            fun runAll() {
+                try {
+                    run(thumbnail = true)
+                } catch (error: YoutubeDLException) {
+                    checkCancelled(job.id)
+                    when {
+                        // The cover or tag step failed after the media was finished; those steps never touch the media
+                        // file until they succeed, so it is complete. The cover is checked again below.
+                        output() != null && phase in setOf(DownloadTracker.COVER, DownloadTracker.DETAILS) -> Unit
+                        // Converting the thumbnail runs before the download starts and stops it when it fails.
+                        !downloaded && phase == DownloadTracker.COVER -> run(thumbnail = false)
+                        else -> throw error
+                    }
+                }
+            }
             try {
-                run(thumbnail = true)
+                runAll()
             } catch (error: YoutubeDLException) {
                 checkCancelled(job.id)
-                when {
-                    // The cover or tag step failed after the media was finished; those steps never touch the media
-                    // file until they succeed, so it is complete. The cover is checked again below.
-                    output() != null && phase in setOf(DownloadTracker.COVER, DownloadTracker.DETAILS) -> Unit
-                    // Converting the thumbnail runs before the download starts and stops it when it fails.
-                    !downloaded && phase == DownloadTracker.COVER -> run(thumbnail = false)
-                    else -> throw error
-                }
+                if (!fromInfo || downloaded || output() != null) throw error
+                PrismLog.w("download", "Starting from the saved analysis failed; reading the page again")
+                fromInfo = false; phase = ""
+                runAll()
             }
             checkCancelled(job.id)
             var source = output() ?: throw IOException("The download produced no ${plan.format.uppercase()} file.")

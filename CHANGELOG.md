@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2.0.0-beta36 · 2026-12-04
+
+Analyze and download start sooner (owner's request). Everything in beta35 and earlier is still to be tested.
+
+**Changed**
+- **yt-dlp keeps its cache** (N-84). The library PRISM uses to run yt-dlp turns its cache off unless told where to keep it, so every Analyze downloaded YouTube's player code again (a few megabytes) and worked out its signature puzzle from scratch. It's kept in PRISM's cache folder now: the first link after YouTube updates its player is as before, the next ones skip that work.
+- **Downloads start from the analysis.** Tapping Download right after Analyze no longer reads the page a second time: yt-dlp starts from the details it just found (for up to 20 minutes). If those links have expired, or anything goes wrong before the download begins, it reads the page as before.
+- **The engine is ready before you tap.** Opening the Download screen gets yt-dlp ready in the background (no network), so Analyze doesn't wait for it to start.
+- **One analysis per link.** Tapping Analyze while the same link is already being read (or a shared link is being read for the queue) waits for that one instead of starting another.
+
+**Why apps like Snaptube are faster:** they use their own code written for each site (not yt-dlp, which runs Python on the phone and supports over a thousand sites), keep it running, and often let their own servers do part of the work. PRISM sends nothing to any server of its own, so the speed-ups above are the ones possible on the phone.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta36 (246)`.
+- [ ] Analyze a YouTube link, then another one: the second (and later ones) should be noticeably quicker than in beta35.
+- [ ] Analyze, then Download right away: the download should start without the long "Connecting to source" wait.
+- [ ] Analyze, wait more than 20 minutes, then Download: it still works (reads the page again).
+- [ ] Everything in beta35's and earlier **Test this** below.
+
 ## 2.0.0-beta35 · 2026-12-04
 
 Cloud videos play, songs start sooner, and the Analyze light stays inside its card (owner's report on beta34).

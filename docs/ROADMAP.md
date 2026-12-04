@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta36: faster Analyze and download (owner's request)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | yt-dlp cache kept (`--cache-dir`), downloads start from the analysis (`--load-info-json`, falls back), engine warmed on the Download screen, one analysis per link | ✅ code + test (`AnalyzeSpeedTest`) · *Test this* on a phone (N-84) |
+
 ## 2.0.0-beta35: videos play, songs start sooner, the Analyze light (owner's report)
 
 | # | Item | Status |

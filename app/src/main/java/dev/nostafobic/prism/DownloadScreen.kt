@@ -98,6 +98,8 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
     val normalized = normalizedLink(link)
     val validation = normalized?.let { tabError(it, tab) }
 
+    // beta36: the engine gets ready while this screen is open, so Analyze doesn't wait for it to start.
+    LaunchedEffect(Unit) { MediaEngine.warmUp(context) }
     LaunchedEffect(link, tab) {
         if (info?.url != normalized) info = null
         if (list?.url?.let { Playlists.normalize(normalized ?: "") != it } != false) list = null
