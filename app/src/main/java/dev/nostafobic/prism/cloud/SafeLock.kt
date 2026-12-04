@@ -76,13 +76,13 @@ internal object SafeLock {
      * "Is it you?" with the fingerprint, face or the phone's screen lock (N-40), for a Safe whose key this phone
      * remembers. A phone without a screen lock has nothing to ask, so it simply opens.
      */
-    fun confirm(context: Context, done: (Boolean, String?) -> Unit) {
+    fun confirm(context: Context, title: String = "Open the Safe", done: (Boolean, String?) -> Unit) {
         val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
         if (keyguard?.isDeviceSecure != true) { done(true, null); return }
         val executor = context.mainExecutor
         try {
             BiometricPrompt.Builder(context)
-                .setTitle("Open the Safe")
+                .setTitle(title)
                 .setSubtitle("Confirm it's you")
                 .setAllowedAuthenticators(android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or
                     android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL)

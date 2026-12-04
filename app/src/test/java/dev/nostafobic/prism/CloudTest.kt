@@ -52,6 +52,8 @@ class CloudTest {
         val texts = sortedMapOf<Long, String>()
         val documents = sortedMapOf<Long, Pair<String, ByteArray>>()
         val captioned = sortedMapOf<Long, String>()
+        /** When each message was sent, for the Safe's "older than ten minutes" rule. */
+        val times = sortedMapOf<Long, Long>()
         var pinnedId: Long? = null
         var failAfterParts = Int.MAX_VALUE
         /** The next captioned send reaches the channel, but the sender is told it failed (stopped, connection lost). */
@@ -62,16 +64,19 @@ class CloudTest {
         /** Everything Telegram could read: texts, captions, file names and contents. */
         val everything get() = synchronized(this) { texts.values.joinToString() + captioned.values.joinToString() +
             documents.values.joinToString { it.first + String(it.second, Charsets.ISO_8859_1) } }
-        override suspend fun sendText(text: String) = ids.incrementAndGet().also { synchronized(this) { texts[it] = text } }
+        override suspend fun sendText(text: String) = ids.incrementAndGet().also { synchronized(this) { texts[it] = text; times[it] = System.currentTimeMillis() } }
         override suspend fun sendFile(file: File, caption: String?, progress: (Long) -> Unit): Long {
             if (documents.size >= failAfterParts) throw java.io.IOException("Network went away.")
             if (caption != null) assertTrue("caption over Telegram's limit", caption.length <= captions)
             progress(file.length())
-            val id = ids.incrementAndGet().also { synchronized(this) { documents[it] = file.name to file.readBytes(); caption?.let { c -> captioned[it] = c } } }
+            val id = ids.incrementAndGet().also { synchronized(this) { documents[it] = file.name to file.readBytes(); caption?.let { c -> captioned[it] = c }; times[it] = System.currentTimeMillis() } }
             if (caption != null && loseCaptionedReply) { loseCaptionedReply = false; throw java.io.IOException("Connection lost after sending.") }
             return id
         }
         override suspend fun captionLimit() = captions
+        override suspend fun messages() = synchronized(this) {
+            (texts.keys + documents.keys).sorted().map { id -> dev.nostafobic.prism.cloud.ChannelMessage(id, texts[id] ?: captioned[id], id in documents, times[id] ?: 0) }
+        }
         override suspend fun fetch(id: Long, progress: (Long) -> Unit): File {
             val (name, bytes) = documents[id] ?: throw CloudTransferException("missing")
             fetched++
@@ -519,5 +524,70 @@ class CloudTest {
         assertNull(engine.sameContent(1234) { opened = true; ByteArrayInputStream(ByteArray(1234)) })
         assertFalse(opened)
         assertNull("unknown size: no check", engine.sameContent(-1) { ByteArrayInputStream(bytes) })
+    }
+
+    /** beta19: deleting a locked Safe removes the Safe's messages and nothing of the main cloud. */
+    @Test fun deletingTheSafeRemovesOnlyTheSafe() = runBlocking {
+        val channel = FakeChannel()
+        val cloudKey = CloudCrypto.randomKey()
+        val created = Keychain.create("123456".toCharArray(), quick, purpose = Keychain.SAFE_PURPOSE)
+        channel.sendText(CloudMessages.keychain(created.keychain, safe = true))
+        val cloud = CloudEngine(channel, cloudKey, temp.newFolder(), encryptedPart = 1L shl 20)
+        val safe = CloudEngine(channel, created.masterKey, temp.newFolder(), safe = true)
+        // The main cloud: a folder, a file with a preview, a file in parts, and a file saved the old way (three messages).
+        val docs = cloud.makeFolder("", "Docs")
+        val small = Random(1).nextBytes(3000)
+        val big = Random(2).nextBytes(2 * CloudCrypto.SEGMENT + 5)
+        val a = cloud.upload(source("a.pdf", small, thumb = "preview a".toByteArray()), docs.id)
+        val b = cloud.upload(source("b.mkv", big), docs.id)
+        cloud.flushPreviews()
+        val key = CloudCrypto.randomKey()
+        fun sealed(bytes: ByteArray) = ByteArrayOutputStream().also { CloudCrypto.encrypt(key, ByteArrayInputStream(bytes), it) }.toByteArray()
+        val oldPart = channel.sendFile(temp.newFile("o.prsm").apply { writeBytes(sealed("old main".toByteArray())) }) {}
+        val oldThumb = channel.sendFile(temp.newFile("t.prsm").apply { writeBytes(sealed("old thumb".toByteArray())) }) {}
+        val oldSha = java.security.MessageDigest.getInstance("SHA-256").digest("old main".toByteArray()).joinToString("") { "%02x".format(it) }
+        channel.sendText(CloudMessages.op(cloudKey, CloudOp.AddFile("old", docs.id, "old.txt", 8, "text/plain", 0, oldSha, true, key, listOf(oldPart), oldThumb)))
+        // The Safe: a file with a preview (new way), and one saved the old way (a part and a text entry).
+        safe.upload(source("passport.pdf", Random(3).nextBytes(4000), thumb = "safe preview".toByteArray()), "")
+        safe.flushPreviews()
+        val safeOldPart = channel.sendFile(temp.newFile("s.prsm").apply { writeBytes(Random(4).nextBytes(500)) }) {}
+        channel.sendText(CloudMessages.op(created.masterKey, CloudOp.AddFile("sold", "", "id.jpg", 500, "image/jpeg", 0, "", true, key, listOf(safeOldPart)), safe = true))
+
+        val later = System.currentTimeMillis() + 3_600_000
+        // Sent just now, an unlabelled file could be an upload still under way elsewhere: left alone.
+        assertFalse(safeOldPart in cloud.safeMessages(channel.messages(), System.currentTimeMillis()))
+        // A main entry that can't be read: only the certain Safe messages are chosen.
+        val junk = channel.sendText(CloudMessages.OP + "not-readable")
+        assertFalse(safeOldPart in cloud.safeMessages(channel.messages(), later))
+        channel.delete(listOf(junk))
+
+        channel.delete(cloud.safeMessages(channel.messages(), later))
+        // Nothing of the Safe is left: no keychain, no entries, no files.
+        assertNull(channel.texts.values.firstNotNullOfOrNull { CloudMessages.readKeychain(it, safe = true) })
+        assertTrue((channel.texts.values + channel.captioned.values).none { it.startsWith(CloudMessages.SAFE_OP) })
+        assertFalse(safeOldPart in channel.documents)
+        assertEquals(0, CloudEngine(channel, created.masterKey, temp.newFolder(), safe = true).apply { sync() }.index.size)
+        // The main cloud is whole: every file downloads, previews still open, on a fresh phone too.
+        val fresh = CloudEngine(channel, cloudKey, temp.newFolder()).apply { sync() }
+        assertEquals(setOf("Docs", "a.pdf", "b.mkv", "old.txt"), fresh.index.all().map { it.name }.toSet())
+        for ((node, bytes) in listOf(a to small, b to big, fresh.index.get("old")!! to "old main".toByteArray())) {
+            val out = ByteArrayOutputStream(); fresh.download(fresh.index.get(node.id)!!, out)
+            assertArrayEquals(bytes, out.toByteArray())
+        }
+        assertEquals("preview a", String(fresh.thumbnail(fresh.index.get(a.id)!!)!!))
+        assertEquals("old thumb", String(fresh.thumbnail(fresh.index.get("old")!!)!!))
+    }
+
+    /** beta19: other phones hear that the Safe was deleted, through the main log; older entries mean nothing to the tree. */
+    @Test fun otherPhonesHearThatTheSafeWasDeleted() = runBlocking {
+        val channel = FakeChannel()
+        val key = CloudCrypto.randomKey()
+        val phoneA = CloudEngine(channel, key, temp.newFolder())
+        val heard = mutableListOf<String>()
+        val phoneB = CloudEngine(channel, key, temp.newFolder()).apply { onSafeReset = { heard += it } }
+        phoneB.sync()
+        val id = phoneA.resetSafe()
+        assertFalse("the tree doesn't change", phoneB.sync())
+        assertEquals(listOf(id), heard)
     }
 }

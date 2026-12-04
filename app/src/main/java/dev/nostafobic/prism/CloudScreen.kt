@@ -86,6 +86,7 @@ import dev.nostafobic.prism.design.ButtonKind
 import dev.nostafobic.prism.design.EmptyState
 import dev.nostafobic.prism.design.GlassButton
 import dev.nostafobic.prism.design.GlassDialog
+import dev.nostafobic.prism.design.GlassDivider
 import dev.nostafobic.prism.design.GlassField
 import dev.nostafobic.prism.design.PinField
 import dev.nostafobic.prism.design.GlassSegmented
@@ -626,6 +627,7 @@ private fun SafeLocked(cloud: Cloud, error: String) {
             if (error.isNotBlank()) Note(error, PrismColors.Fault)
             GlassButton("Open the Safe", { cloud.openRememberedSafe(context) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_fingerprint, kind = ButtonKind.Primary)
             GlassButton("Use the passphrase instead", { typing = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
+            ForgotSafe(cloud)
         }
         return
     }
@@ -662,6 +664,41 @@ private fun SafeLocked(cloud: Cloud, error: String) {
             GlassButton("Unlock with recovery key", { cloud.unlockSafeWithRecovery(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = code.length >= 32)
             GlassButton("Use the passphrase", { recovery = false }, Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
         }
+        ForgotSafe(cloud)
+    }
+}
+
+/** For a Safe whose PIN or password and recovery key are lost (beta19): the only way out is to delete it. */
+@Composable
+private fun ForgotSafe(cloud: Cloud) {
+    var deleting by remember { mutableStateOf(false) }
+    GlassDivider()
+    Note("Lost the PIN or password and the recovery key? Nobody can open the Safe then, not even PRISM. You can delete it and set up a new one.")
+    GlassButton("Delete the Safe", { deleting = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Quiet)
+    if (deleting) DeleteSafeDialog(cloud) { deleting = false }
+}
+
+/** Deleting the Safe (beta19): a plain warning, typing DELETE, then the phone's screen lock when it has one. */
+@Composable
+private fun DeleteSafeDialog(cloud: Cloud, close: () -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    var typed by remember { mutableStateOf("") }
+    GlassDialog(onDismiss = close, title = "Delete the Safe?", actions = {
+        GlassButton("Cancel", close, kind = ButtonKind.Quiet)
+        GlassButton("Delete", {
+            SafeLock.confirm(context, "Delete the Safe") { ok, _ ->
+                if (ok) {
+                    close()
+                    cloud.deleteSafe { error -> toast.show(error ?: "The Safe was deleted. You can set up a new one.", error = error != null) }
+                }
+            }
+        }, kind = ButtonKind.Danger, enabled = typed.trim() == "DELETE")
+    }) {
+        Note("Every file in the Safe is deleted from your Telegram for good. Nobody can bring them back: not with the PIN, the password or the recovery key.", PrismColors.Fault)
+        Note("Your main cloud isn't touched. Afterwards you can set up a new Safe.")
+        GlassField(typed, { typed = it.take(12) }, Modifier.fillMaxWidth(), label = "Type DELETE to confirm",
+            keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters, autoCorrectEnabled = false))
     }
 }
 
@@ -692,6 +729,9 @@ private fun SafeSettings(cloud: Cloud) {
             Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Quiet)
         changing?.let { toPin -> ChangeSafeSecret(cloud, toPin) { changing = null } }
         GlassButton("Lock now", cloud::lockSafe, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock)
+        var deleting by remember { mutableStateOf(false) }
+        GlassButton("Delete the Safe", { deleting = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
+        if (deleting) DeleteSafeDialog(cloud) { deleting = false }
     }
 }
 

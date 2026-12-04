@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2.0.0-beta19 · 2026-12-04
+
+Delete the Safe, even when its PIN or password and recovery key are lost. Not checked on a phone yet.
+
+**Added**
+- **Delete the Safe** (N-55): on the locked Safe ("Lost the PIN or password and the recovery key?") and in Safe settings. A warning says plainly that every file in the Safe is deleted from your Telegram for good; you type **DELETE**, then confirm with your fingerprint, face or screen lock (if the phone has one). Afterwards you can set up a new Safe.
+  - It works while the Safe is locked: PRISM finds the Safe's messages without its key. The Safe's keys, entries and files are deleted; anything your main cloud's list mentions is never touched. Files without a label are only deleted if no main-cloud entry points to them and they're over ten minutes old, so an upload under way on another phone is left alone.
+  - Your other phones forget the old Safe the next time they read the cloud.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta19 (229)`.
+- [ ] Locked Safe → **Delete the Safe**: the button stays off until you type DELETE; your screen lock is asked; the Safe is gone and **Set up the Safe** appears.
+- [ ] Set up a new Safe with a new PIN: it works; your main cloud files are all still there and download.
+- [ ] On a second phone (if you have one): after the next start, the old Safe is gone there too.
+
 ## 2.0.0-beta18 · 2026-12-04
 
 The same file is never uploaded twice, whatever its name or folder. Not checked on a phone yet.

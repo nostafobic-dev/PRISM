@@ -313,6 +313,32 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
     }
 
     /** The pinned text message, or null when nothing is pinned. Limits are waited out briefly; other errors are thrown. */
+    override suspend fun messages(): List<ChannelMessage> {
+        val out = ArrayList<ChannelMessage>()
+        val seen = HashSet<Long>()
+        var from = 0L
+        var empty = 0
+        while (true) {
+            val raw = telegram.sendPatiently(TdApi.GetChatHistory(chatId, from, 0, 100, false)).messages
+            val batch = raw.filter { seen.add(it.id) }
+            if (batch.isEmpty()) {
+                if (raw.isEmpty() || ++empty > 3) break
+                kotlinx.coroutines.delay(400L * empty); continue
+            }
+            empty = 0
+            for (m in batch) {
+                if (m.sendingState != null || unsentMessageId(m.id)) continue
+                when (val content = m.content) {
+                    is TdApi.MessageText -> out += ChannelMessage(m.id, content.text.text, false, m.date * 1000L)
+                    is TdApi.MessageDocument -> out += ChannelMessage(m.id, content.caption?.text?.takeIf { it.isNotEmpty() }, true, m.date * 1000L)
+                    else -> out += ChannelMessage(m.id, null, false, m.date * 1000L)
+                }
+            }
+            from = batch.last().id
+        }
+        return out.asReversed()
+    }
+
     override suspend fun pinned(): Pair<Long, String>? = message(TdApi.GetChatPinnedMessage(chatId))
 
     /** Message [id] if it's text, or null when it's gone or isn't text. Other errors (limits, network) are thrown. */

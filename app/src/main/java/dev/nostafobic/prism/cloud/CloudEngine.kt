@@ -41,7 +41,12 @@ interface CloudBackend {
     suspend fun texts(after: Long): List<Pair<Long, String>>
     suspend fun pinned(): Pair<Long, String>?
     suspend fun pin(id: Long)
+    /** Every sent message in the channel, oldest first: its text or caption, whether it holds a file, and when it was sent. */
+    suspend fun messages(): List<ChannelMessage>
 }
+
+/** One message of the channel, for deleting the Safe without its key (beta19). [sent] is in milliseconds. */
+data class ChannelMessage(val id: Long, val text: String?, val file: Boolean, val sent: Long)
 
 /** Something to upload. [open] is called once to upload, and once more to compare content when a file of the same size is already there. [size] may be -1 when unknown. */
 class CloudSource(
@@ -88,6 +93,9 @@ class CloudEngine(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, ByteArray>?) = size > 4
     }
 
+    /** Told when the main log says the Safe was deleted on another phone (beta19). */
+    @Volatile var onSafeReset: ((String) -> Unit)? = null
+
     /** Sees channel texts that aren't this space's log entries (the Safe's keychain, for one). */
     @Volatile var onOtherText: ((Long, String) -> Unit)? = null
 
@@ -100,6 +108,7 @@ class CloudEngine(
         for ((id, text) in backend.texts(index.last)) {
             val op = CloudMessages.readOp(masterKey, text, safe)
             if (op == null) { onOtherText?.invoke(id, text); continue }
+            if (op is CloudOp.SafeReset) onSafeReset?.invoke(op.id)
             if (index.apply(op, id)) changed = true
         }
         if (changed) version++
@@ -125,6 +134,39 @@ class CloudEngine(
         }
         return candidates.firstOrNull { it.sha256.equals(sha, ignoreCase = true) }
     }
+
+    /**
+     * The messages that belong to the Safe, found without the Safe's key (beta19), from [all] the channel's messages.
+     * Certainly the Safe's: its log entries and keychains (texts or captions with the Safe's labels). Also files no
+     * entry of this (main) cloud has ever pointed to, if sent more than [settleMs] ago, so an upload still under way on
+     * another phone is left alone. Never in the list: anything an entry of the main log mentions, the entries
+     * themselves, the cloud's keychain, or any other message. If an entry of the main log can't be read, only the
+     * certain ones are listed.
+     */
+    fun safeMessages(all: List<ChannelMessage>, now: Long, settleMs: Long = 10 * 60_000L): List<Long> {
+        require(!safe) { "Only the main cloud can tell the Safe's messages apart." }
+        val keep = HashSet<Long>()
+        var unreadable = false
+        for (m in all) {
+            val text = m.text ?: continue
+            if (text.startsWith(CloudMessages.KEYCHAIN)) { keep += m.id; continue }
+            if (!text.startsWith(CloudMessages.OP)) continue
+            keep += m.id
+            when (val op = CloudMessages.readOp(masterKey, text)) {
+                null -> unreadable = true
+                is CloudOp.AddFile -> { op.parts.forEach { keep += if (it == 0L) m.id else it }; op.thumb?.let { keep += it } }
+                is CloudOp.SetThumbs -> keep += if (op.pack == 0L) m.id else op.pack
+                else -> Unit
+            }
+        }
+        val certain = all.filter { m -> m.text?.let { it.startsWith(CloudMessages.SAFE_OP) || it.startsWith(CloudMessages.SAFE_KEYCHAIN) } == true }.map { it.id }
+        if (unreadable) return certain
+        val likely = all.filter { m -> m.file && m.id !in keep && m.text?.startsWith(CloudMessages.OP) != true && now - m.sent >= settleMs }.map { it.id }
+        return (certain + likely).distinct()
+    }
+
+    /** Tells other phones, through this log, that the Safe was deleted (beta19). */
+    suspend fun resetSafe(): String = CloudOp.newId().also { commit(CloudOp.SafeReset(it)) }
 
     /** Forgets the tree and reads it again from the whole log (beta17: repairs ids saved by mistake). */
     suspend fun rebuild(): Boolean {

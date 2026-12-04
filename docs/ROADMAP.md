@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta19: delete the Safe (owner's request)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Delete the Safe while locked: Safe-labelled messages plus files no main entry ever mentioned (10 min settle); typed DELETE and screen lock; other phones told via the main log | ✅ code + tests (`deletingTheSafeRemovesOnlyTheSafe`, `otherPhonesHearThatTheSafeWasDeleted`) · *Test this* on a phone (N-55) |
+
 ## 2.0.0-beta18: duplicates by content (owner's request)
 
 | # | Item | Status |

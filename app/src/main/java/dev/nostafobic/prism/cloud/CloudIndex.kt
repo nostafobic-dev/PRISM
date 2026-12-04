@@ -50,6 +50,9 @@ sealed interface CloudOp {
     data class SetThumbs(override val id: String, val items: List<Triple<String, Long, Long>>, val pack: Long = 0,
         override val at: Long = System.currentTimeMillis()) : CloudOp
 
+    /** The Safe was deleted (beta19): other phones forget the Safe's keys they kept. Changes nothing in the tree. */
+    data class SafeReset(override val id: String, override val at: Long = System.currentTimeMillis()) : CloudOp
+
     fun json(): JSONObject = when (this) {
         is MakeFolder -> JSONObject().put("op", "mkdir").put("id", id).put("parent", parent).put("name", name).put("enc", encrypted)
         is AddFile -> JSONObject().put("op", "file").put("id", id).put("parent", parent).put("name", name).put("size", size)
@@ -66,6 +69,7 @@ sealed interface CloudOp {
         is Rename -> JSONObject().put("op", "rename").put("id", id).put("name", name)
         is Move -> JSONObject().put("op", "move").put("id", id).put("parent", parent)
         is Remove -> JSONObject().put("op", "rm").put("id", id)
+        is SafeReset -> JSONObject().put("op", "safereset").put("id", id)
         is SetThumbs -> JSONObject().put("op", "thumbs").put("id", id).put("pack", pack)
             .put("items", JSONArray(items.map { (file, offset, length) -> JSONArray(listOf(file, offset, length)) }))
     }.put("at", at)
@@ -90,6 +94,7 @@ sealed interface CloudOp {
                 "rename" -> Rename(id, cleanName(o.getString("name")), at)
                 "move" -> Move(id, o.getString("parent"), at)
                 "rm" -> Remove(id, at)
+                "safereset" -> SafeReset(id, at)
                 "thumbs" -> SetThumbs(id, o.getJSONArray("items").let { a ->
                     (0 until minOf(a.length(), 200)).map { a.getJSONArray(it).let { t -> Triple(t.getString(0), t.getLong(1), t.getLong(2)) } }
                 }, o.optLong("pack"), at)
@@ -200,6 +205,7 @@ class CloudIndex {
                 if (!nodes.containsKey(op.id)) false
                 else { (descendants(op.id) + op.id).forEach { nodes.remove(it) }; true }
             }
+            is CloudOp.SafeReset -> false
             is CloudOp.SetThumbs -> {
                 val pack = if (op.pack != 0L) op.pack else message
                 var changed = false

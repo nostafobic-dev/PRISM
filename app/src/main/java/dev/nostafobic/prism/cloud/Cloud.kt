@@ -600,6 +600,9 @@ class Cloud private constructor(private val context: Context) {
         val engine = CloudEngine(backend, master, tempDir, index = cached ?: CloudIndex())
         // The Safe's keychain is an ordinary message in the same channel; the main log's sync spots it.
         engine.onOtherText = { _, text -> CloudMessages.readKeychain(text, safe = true)?.let(::foundSafe) }
+        // Deleted on another phone (beta19): forget the old Safe here too; a newer keychain after it sets it up again.
+        // Each deletion is acted on once per phone: reading the log again later must not forget a newer Safe's key.
+        engine.onSafeReset = { id -> if (!resetSeen(id)) { markResetSeen(id); PrismLog.i("safe", "The Safe was deleted on another phone"); forgetSafe() } }
         this.engine = engine
         phaseState.value = CloudPhase.Ready(account)
         versionState.value = engine.version + 1
@@ -685,7 +688,7 @@ class Cloud private constructor(private val context: Context) {
         engine = null; keychain = null; backend = null; pendingMaster?.fill(0); pendingMaster = null
         safeKeychain = null
         watcher?.invoke(); watcher = null
-        secrets.clear(CONNECTED, MASTER, INDEX, KEYCHAIN_SEEN, KEYCHAIN_AT, CHANNEL, DB_KEY, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT,
+        secrets.clear(CONNECTED, MASTER, INDEX, KEYCHAIN_SEEN, KEYCHAIN_AT, CHANNEL, DB_KEY, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_RESETS,
             SAFE_KEY, PROFILE_NAME, PROFILE_USER)
         photoFile.delete()
         runCatching { SafeLock.forget() }
@@ -877,6 +880,55 @@ class Cloud private constructor(private val context: Context) {
         safeState.value = SafePhase.Open
         versionState.update { it + 1 }
         runCatching { if (safe.sync()) changed(CloudSpace.Safe) }
+    }
+
+    private fun resetSeen(id: String) = secrets.plain(SAFE_RESETS).orEmpty().split(',').contains(id)
+    private fun markResetSeen(id: String) = secrets.putPlain(SAFE_RESETS, (secrets.plain(SAFE_RESETS).orEmpty().split(',').filter { it.isNotBlank() } + id).takeLast(20).joinToString(","))
+
+    /** Forgets everything this phone keeps about the Safe: keys, fingerprint unlock, its list and previews (beta19). */
+    private fun forgetSafe() {
+        safeEngine = null
+        safeKey?.fill(0); safeKey = null
+        pendingSafe?.fill(0); pendingSafe = null
+        safeKeychain = null
+        secrets.clear(SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_KEY, SAFE_TYPE)
+        runCatching { SafeLock.forget() }
+        safeThumbs.evictAll()
+        File(context.cacheDir, "safe-open").deleteRecursively()
+        safeState.value = SafePhase.NotSetUp
+        versionState.update { it + 1 }
+    }
+
+    /**
+     * Deletes the Safe for good (beta19), even while it's locked and its PIN, password and recovery key are lost: its
+     * keychains first (so it's gone even if the rest is interrupted), then its entries and files, chosen by the main
+     * cloud without the Safe's key (`CloudEngine.safeMessages`; the main cloud's files are never touched). Then other
+     * phones are told through the main log, and this phone forgets the Safe. [done] gets null, or what went wrong.
+     */
+    fun deleteSafe(done: (String?) -> Unit) {
+        val backend = backend
+        val main = engine
+        if (backend == null || main == null) { done("Open your cloud first."); return }
+        val before = safeState.value
+        safeState.value = SafePhase.Working("Deleting the Safe")
+        scope.launch {
+            try {
+                val all = backend.messages()
+                val chosen = main.safeMessages(all, System.currentTimeMillis())
+                val keychains = all.filter { it.text?.startsWith(CloudMessages.SAFE_KEYCHAIN) == true }.map { it.id }
+                backend.delete(keychains)
+                backend.delete(chosen.filter { it !in keychains })
+                PrismLog.i("safe", "Deleted the Safe: ${keychains.size} keychain(s), ${chosen.size} message(s) in all")
+                runCatching { markResetSeen(main.resetSafe()) }
+                forgetSafe()
+                withContext(Dispatchers.Main) { done(null) }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                PrismLog.e("safe", "Deleting the Safe failed", e)
+                safeState.value = before
+                withContext(Dispatchers.Main) { done(friendly(e)) }
+            }
+        }
     }
 
     /** Locks the Safe: forgets its key, its previews and any file opened from it. */
@@ -1269,6 +1321,8 @@ class Cloud private constructor(private val context: Context) {
         private const val SAFE_BIO = "safeBiometric"
         private const val SAFE_STRICT = "safeStrict"
         private const val SAFE_KEY = "safeKey"
+        /** Ids of "Safe deleted" entries this phone has acted on (beta19). */
+        private const val SAFE_RESETS = "safeResets"
         private const val SAFE_TYPE = "safeType"
         private const val PROFILE_NAME = "profileName"
         private const val PROFILE_USER = "profileUser"
