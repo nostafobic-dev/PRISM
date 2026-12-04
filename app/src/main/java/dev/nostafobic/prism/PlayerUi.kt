@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -657,8 +658,12 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         }
 
         // Double tap: a small badge on that side, three arrows running and the seconds (YouTube-like, beta11; no wash).
+        // beta40: on the upright screen the side of the screen is where the skip buttons are, so the badge covered them;
+        // it goes just under its own button there. Full screen keeps it at the side, where there's room.
+        val middle = if (view.buffering) 66.dp else 54.dp
         for (side in listOf(-1, 1)) if (wash.side == side) SkipBadge(side, wash.count, { wash.alpha.value },
-            Modifier.align(if (side < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = if (fullscreen) 72.dp else 36.dp))
+            if (fullscreen) Modifier.align(if (side < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 72.dp)
+            else Modifier.align(Alignment.Center).offset(x = (middle / 2 + PrismSpace.xxl + 28.dp) * side, y = 28.dp + PrismSpace.m + 26.dp))
 
         if (view.buffering) PrismSpinner(Modifier.align(Alignment.Center), size = 52.dp)
 

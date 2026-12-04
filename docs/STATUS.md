@@ -1,6 +1,6 @@
 # PRISM status: what's done, what's left, what's untested
 
-Written 2026-12-05, at `2.0.0-beta39` (versionCode 249). The owner tested beta37 and beta38: all good except the black video fixed in beta39. Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
+Written 2026-12-05, at `2.0.0-beta40` (versionCode 250). The owner tested beta37 and beta38: all good except the black video fixed in beta39. Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
 
 ## Done (by version)
 
@@ -12,6 +12,7 @@ Written 2026-12-05, at `2.0.0-beta39` (versionCode 249). The owner tested beta37
 | beta08 | New look (warm paper, white cards, black pills, light/dark), motion, the owner's new 2D logo and app icon, press shade fix |
 | beta09 | Four sides (Media, Hub, Cloud, Files), profile button, welcome tour, Files side (categories, starred, search, large files, duplicates, app backup), folder backup, Telegram sign-in fixes, passphrase once per phone, PRISM pull instead of stretch |
 | beta10 | Watch a friend's broadcast in the app (files + live screen), installer for .apk/.apks/.xapk, audio and subtitle tracks, leaner web hub, transfer-code fix, 30 s codes, code boxes + copy buttons, no hold-to-copy |
+| beta40 | Portrait: "10 seconds" under the skip button, not over it |
 | beta39 | The video's picture always on the visible player (full or mini), handed back when one closes |
 | beta38 | A video opens on the video screen straight away, whatever played before (the player's stale tracks ignored) |
 | beta37 | Shadow corners kept round while fading; seek bar follows the finger; videos open in the video layout; YouTube read in-process (NewPipe Extractor, yt-dlp fallback); four pieces at once |

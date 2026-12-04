@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2.0.0-beta40 · 2026-12-05
+
+The owner's recording: in portrait, the "10 seconds" label covered the skip button. Cloud video streaming was reported broken, then confirmed working on beta39 by the owner, so it's unchanged.
+
+**Fixed**
+- **"10 seconds" on top of the skip button** (N-89). In portrait, the side of the screen is where the skip buttons are, so the label (shown at the side) covered them. It now appears just under the button you pressed. Full screen keeps it at the side, where there's room.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta40 (250)`.
+- [ ] Play a video upright, press +10 and −10: "10 seconds" shows under that button, not over it. Press again quickly: "20 seconds", same place.
+- [ ] Double-tap the right and left side: same label, same place.
+- [ ] Full screen: unchanged (at the side).
+- [ ] Everything in beta39's and earlier **Test this** below.
+
 ## 2.0.0-beta39 · 2026-12-05
 
 The owner's recording on beta38: the music screen no longer flashes, but a video's first play was black, and after opening the mini player full screen and minimizing again, the mini player was black. The owner tested the rest of beta37 and beta38: everything else looks right.
