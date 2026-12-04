@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta30: plainer password hint (owner's note after beta29)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Password hint without the key icon and green panel; the hint stays green | ✅ code + screenshot (`sign-in-password*`) · *Test this* on a phone |
+
 ## 2.0.0-beta29: password hint (owner's note after beta28)
 
 | # | Item | Status |

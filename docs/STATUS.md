@@ -1,6 +1,6 @@
 # PRISM status: what's done, what's left, what's untested
 
-Written 2026-12-04, at `2.0.0-beta29` (versionCode 239). Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
+Written 2026-12-04, at `2.0.0-beta30` (versionCode 240). Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
 
 ## Done (by version)
 
@@ -12,6 +12,7 @@ Written 2026-12-04, at `2.0.0-beta29` (versionCode 239). Branch `main` on `nosta
 | beta08 | New look (warm paper, white cards, black pills, light/dark), motion, the owner's new 2D logo and app icon, press shade fix |
 | beta09 | Four sides (Media, Hub, Cloud, Files), profile button, welcome tour, Files side (categories, starred, search, large files, duplicates, app backup), folder backup, Telegram sign-in fixes, passphrase once per phone, PRISM pull instead of stretch |
 | beta10 | Watch a friend's broadcast in the app (files + live screen), installer for .apk/.apks/.xapk, audio and subtitle tracks, leaner web hub, transfer-code fix, 30 s codes, code boxes + copy buttons, no hold-to-copy |
+| beta30 | Password hint plainer: no key icon or green panel, hint still green |
 | beta29 | Telegram password hint on its own green line |
 | beta28 | Phone sign-in works after the QR code; a session ended from Telegram is noticed (Signed out step with Log in and a 15 s ring); red mark with a short reason on the account photo; quiet cloud and phone check during the opening |
 | beta27 | Player black picture fixed (one shared connection); feedback for every action (rings, flying icons, toast marks, list animations); Cloud Explorer + Places; no Phone tab on Cloud; transfers only in Backup |

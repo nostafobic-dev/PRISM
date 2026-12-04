@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2.0.0-beta30 · 2026-12-04
+
+The password hint, plainer (owner's note). Everything in beta28 is still to be tested.
+
+**Changed**
+- **Two-step verification:** the hint line has no key icon and no green panel any more; just **Hint:** and the hint in green.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta30 (240)`.
+- [ ] Sign in to an account with a Telegram password that has a hint: "Hint:" and the hint in green on their own line, no icon or panel.
+- [ ] Everything in beta28's **Test this** below.
+
 ## 2.0.0-beta29 · 2026-12-04
 
 The Telegram password step shows your hint where you'll see it (owner's note). Everything in beta28 is still to be tested.

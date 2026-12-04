@@ -455,7 +455,7 @@ internal fun PasswordStep(cloud: Cloud, phase: CloudPhase.Password) {
     GlassPanel {
         SectionTitle("Two-step verification")
         Note("This account has a Telegram password. Enter it to finish signing in.")
-        // beta29: the hint on its own line, in green, so it's seen before typing.
+        // beta29: the hint on its own line, in green, so it's seen before typing (beta30: plain, no icon or panel).
         if (phase.hint.isNotBlank()) PasswordHint(phase.hint)
         GlassField(password, { password = it }, Modifier.fillMaxWidth(), placeholder = "Telegram password",
             visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
@@ -466,20 +466,12 @@ internal fun PasswordStep(cloud: Cloud, phase: CloudPhase.Password) {
     }
 }
 
-/** The hint the user set for their Telegram password: a green key, "Hint:" and the hint itself (beta29). */
+/** The hint the user set for their Telegram password: "Hint:" and the hint itself in green, no icon or panel (beta30). */
 @Composable
 internal fun PasswordHint(hint: String) {
-    val green = PrismColors.Success
-    val shape = RoundedCornerShape(PrismRadius.control)
-    Row(
-        Modifier.fillMaxWidth().clip(shape).background(green.copy(alpha = 0.12f), shape)
-            .padding(horizontal = PrismSpace.m, vertical = PrismSpace.s),
-        horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        PrismIcon(R.drawable.ic_key, null, size = 18.dp, tint = green)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
         PrismText("Hint:", style = Prism.type.label, color = PrismColors.Muted)
-        PrismText(hint, style = Prism.type.label, color = green, modifier = Modifier.weight(1f))
+        PrismText(hint, style = Prism.type.label, color = PrismColors.Success, modifier = Modifier.weight(1f))
     }
 }
 
