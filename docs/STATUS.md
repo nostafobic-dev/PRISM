@@ -1,6 +1,6 @@
 # PRISM status: what's done, what's left, what's untested
 
-Written 2026-12-04, at `2.0.0-beta22` (versionCode 232). Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
+Written 2026-12-04, at `2.0.0-beta23` (versionCode 233). Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
 
 ## Done (by version)
 
@@ -12,6 +12,7 @@ Written 2026-12-04, at `2.0.0-beta22` (versionCode 232). Branch `main` on `nosta
 | beta08 | New look (warm paper, white cards, black pills, light/dark), motion, the owner's new 2D logo and app icon, press shade fix |
 | beta09 | Four sides (Media, Hub, Cloud, Files), profile button, welcome tour, Files side (categories, starred, search, large files, duplicates, app backup), folder backup, Telegram sign-in fixes, passphrase once per phone, PRISM pull instead of stretch |
 | beta10 | Watch a friend's broadcast in the app (files + live screen), installer for .apk/.apks/.xapk, audio and subtitle tracks, leaner web hub, transfer-code fix, 30 s codes, code boxes + copy buttons, no hold-to-copy |
+| beta23 | The sides menu as a live logo: curved unfold, slide-to-pick with the held finger, drift and lean, drag to zoom back in real time |
 | beta22 | Pixel-style fingerprint; tile-less logo with a grey current side and icons inside the menu pieces; vibration in time with motion (You → Vibration); hold to select files with move, copy, ZIP, to the Safe |
 | beta21 | Safe fits without scrolling, settings behind a gear, fingerprint only; logo shows the side (tap, hold zoom, refresh beat); app lock timer; country list; mini player, video in its own shape, Library video/audio only |
 | beta20 | The Safe's own number pad and Gboard-style keyboard; warning for other companies' keyboards |

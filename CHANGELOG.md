@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2.0.0-beta23 · 2026-12-04
+
+The sides menu becomes a live, touchable logo (the owner's screen recording of beta22: a straight, even zoom, the logo left behind in the top bar, nothing to interact with). Not checked on a phone yet.
+
+**Changed**
+- **Holding the logo** (N-64): the top bar's logo hands itself over (it hides, so there's only ever one). The glyph swings out on a curve with a twirl and unfolds piece by piece; each piece twists into place and overshoots a little before it settles; icons pop in and names slide out.
+- **Slide to choose**: keep the finger down after holding and slide onto a side. The piece under the finger lifts out and grows, the others dim and make way, each new piece ticks, and letting go picks it. On the open logo, touch and slide the same way, or just tap a piece or its name.
+- **Alive while open**: the pieces drift gently, and the whole logo leans towards the finger.
+- **Zoom back in real time**: drag anywhere off the logo and it shrinks back towards the top bar under the finger. Let go early and it springs open again; drag far enough and it folds home with a tick as it lands. A tap outside or Back folds it home too.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta23 (233)`.
+- [ ] Hold the logo: it swings out with a twirl and unfolds; the logo isn't left behind in the top bar.
+- [ ] Without lifting, slide onto Hub: it lifts with a tick; let go: PRISM turns to Hub.
+- [ ] Open it again and drag down from an empty spot: the logo shrinks back towards the top bar as you drag; let go early (it springs open), then drag further (it closes).
+- [ ] Tap a piece, or tap outside, or press Back.
+
 ## 2.0.0-beta22 · 2026-12-04
 
 The owner's beta21 notes: a classier fingerprint, a logo without its tile, livelier motion with vibration in time, and hold to select files. Not checked on a phone yet.

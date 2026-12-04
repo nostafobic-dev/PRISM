@@ -39,6 +39,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.onLongClick
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
@@ -104,9 +110,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     var memory by rememberSaveable { mutableStateOf("") }
     var link by rememberSaveable { mutableStateOf("") }
     var focus by remember { mutableStateOf<Pair<String, Long>?>(null) }
-    var switching by rememberSaveable { mutableStateOf(false) }
-    // Where the logo is on screen, so the sides menu zooms out of it and back into it (beta21).
-    val logo = remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    // The sides menu (beta22.1: a live logo, see SidesMenu.kt).
+    val sides = remember { SidesMenuState() }
     // A side picked in the sides menu: the menu already showed the light travelling, so the top bar's logo just takes it.
     val quiet = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     var you by rememberSaveable { mutableStateOf(false) }
@@ -123,7 +128,7 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
         collapse.progress = 0f
         route = to.route
     }
-    fun turn(to: Side) { switching = false; if (to != side) go(recall(memory, to) ?: to.home) }
+    fun turn(to: Side) { if (to != side) go(recall(memory, to) ?: to.home) }
 
     LaunchedEffect(incoming.event) {
         if (incoming.hub) go(Destination.Hub)
@@ -164,7 +169,7 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                 toast = toast,
                 collapse = collapse,
                 // Tap the logo: the next side. Hold it: all sides (beta11).
-                topStart = { SideButton(side, page, logo, quiet, next = { turn(Side.entries[(side.ordinal + 1) % Side.entries.size]) }, menu = { switching = true }) },
+                topStart = { SideButton(side, page, sides, quiet, next = { turn(Side.entries[(side.ordinal + 1) % Side.entries.size]) }) },
                 // The Telegram account belongs to the Cloud side; elsewhere a small round button opens the app's settings.
                 topEnd = { if (side == Side.Cloud) ProfileButton(profile) { you = true } else YouButton(profile) { you = true } },
                 mini = if (playing && !safePlaying) ({ modifier -> MiniPlayer(modifier) }) else null,
@@ -185,7 +190,7 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                         FilesScreen(store, prefs, current, ::go)
                 }
             }
-            SideSwitcher(switching, side, logo.value, { switching = false }) { quiet.set(true); turn(it) }
+            SidesMenu(sides, side) { quiet.set(true); turn(it) }
             // First run: show once how turning sides works.
             if (!prefs.sideHint && prefs.toured) SideHint { store.setPreferences { it.copy(sideHint = true) } }
         }
@@ -211,8 +216,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SideButton(side: Side, page: Destination, logo: androidx.compose.runtime.MutableState<androidx.compose.ui.geometry.Rect?>,
-    quiet: java.util.concurrent.atomic.AtomicBoolean, next: () -> Unit, menu: () -> Unit) {
+private fun SideButton(side: Side, page: Destination, menu: SidesMenuState,
+    quiet: java.util.concurrent.atomic.AtomicBoolean, next: () -> Unit) {
     val collapse = LocalTitleCollapse.current
     val view = androidx.compose.ui.platform.LocalView.current
     val source = remember { MutableInteractionSource() }
@@ -245,17 +250,50 @@ private fun SideButton(side: Side, page: Destination, logo: androidx.compose.run
     val swap = androidx.compose.animation.core.animateFloatAsState(if (collapsed) 1f else 0f,
         if (reduced) androidx.compose.animation.core.snap() else tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "Title")
     Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+        // beta22.1: a tap turns to the next side. Holding opens the live sides menu, and the same finger keeps going:
+        // slide onto a side and let go to pick it. While the menu is on screen this logo hides, so there's only one.
+        var boxAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
         Box(
-            Modifier.size(48.dp).liquidPress(source, 0.86f).combinedClickable(
-                interactionSource = source, indication = remember { dev.nostafobic.prism.design.ShapedPressIndication(CircleShape) },
-                onClickLabel = "Next side", onLongClickLabel = "All sides",
-                onLongClick = { dev.nostafobic.prism.design.PrismHaptics.longPress(view); menu() },
-                onClick = { dev.nostafobic.prism.design.PrismHaptics.tick(view); next() },
-            ).semantics { contentDescription = "PRISM, ${side.title} side. Tap for the next side, hold for all sides." },
+            Modifier.size(48.dp).onGloballyPositioned { boxAt = it.positionInRoot() }
+                .graphicsLayer { alpha = if (menu.visible) 0f else 1f }
+                .liquidPress(source, 0.86f)
+                .indication(source, remember { dev.nostafobic.prism.design.ShapedPressIndication(CircleShape) })
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        val press = androidx.compose.foundation.interaction.PressInteraction.Press(down.position)
+                        source.tryEmit(press)
+                        var up: androidx.compose.ui.input.pointer.PointerInputChange? = null
+                        val early = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { up = waitForUpOrCancellation(); true }
+                        if (early == true) {
+                            val lifted = up
+                            source.tryEmit(if (lifted != null) androidx.compose.foundation.interaction.PressInteraction.Release(press) else androidx.compose.foundation.interaction.PressInteraction.Cancel(press))
+                            if (lifted != null) { lifted.consume(); dev.nostafobic.prism.design.PrismHaptics.tick(view); next() }
+                            return@awaitEachGesture
+                        }
+                        source.tryEmit(androidx.compose.foundation.interaction.PressInteraction.Release(press))
+                        dev.nostafobic.prism.design.PrismHaptics.longPress(view)
+                        menu.finger = boxAt + down.position
+                        menu.open = true
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            change.consume()
+                            if (!change.pressed) break
+                            menu.finger = boxAt + change.position
+                        }
+                        menu.lift()
+                    }
+                }
+                .semantics {
+                    contentDescription = "PRISM, ${side.title} side. Tap for the next side, hold for all sides."
+                    onClick("Next side") { next(); true }
+                    onLongClick("All sides") { menu.open = true; true }
+                },
             contentAlignment = Alignment.Center,
         ) {
             dev.nostafobic.prism.design.PrismSideGlyph({ position.value }, { burst.value },
-                Modifier.size(32.dp).onGloballyPositioned { logo.value = it.boundsInRoot() })
+                Modifier.size(32.dp).onGloballyPositioned { menu.anchor = it.boundsInRoot() })
         }
         Box(contentAlignment = Alignment.CenterStart) {
             Column(Modifier.graphicsLayer {
@@ -340,129 +378,6 @@ internal fun Avatar(profile: CloudProfile?, size: Dp) {
 // -------------------------------------------------------------------------------------------------
 // Sides
 // -------------------------------------------------------------------------------------------------
-
-/**
- * PRISM's sides (beta21): holding the logo zooms it out of the top bar into the middle of the screen, its four pieces
- * parting so each one is a side to tap. The grey piece is the side you're on. Tapping a piece sends the mark round to
- * it, then the logo zooms back into the top bar as the pages turn. Tapping outside closes it.
- *
- * beta22: it grows straight out of the bare glyph (no tile to fade), the sides' icons sit inside their pieces with
- * the names beside them, and light ticks follow the motion: the pieces locking open, the mark passing each piece, the
- * logo settling back.
- */
-@Composable
-private fun SideSwitcher(open: Boolean, current: Side, anchor: androidx.compose.ui.geometry.Rect?, dismiss: () -> Unit, pick: (Side) -> Unit) {
-    val zoom = remember { androidx.compose.animation.core.Animatable(0f) }
-    val travel = remember { androidx.compose.animation.core.Animatable(0f) }
-    val reduced = dev.nostafobic.prism.design.rememberReducedMotion()
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val view = androidx.compose.ui.platform.LocalView.current
-    var from by remember { mutableStateOf(current.ordinal) }
-    var chosen by remember { mutableStateOf<Side?>(null) }
-    LaunchedEffect(open) {
-        if (open) {
-            from = current.ordinal; chosen = null; travel.snapTo(0f)
-            var locked = false
-            zoom.animateTo(1f, if (reduced) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.74f, stiffness = 260f)) {
-                if (!locked && value > 0.92f) { locked = true; dev.nostafobic.prism.design.PrismHaptics.tick(view) }
-            }
-        } else {
-            var settled = false
-            zoom.animateTo(0f, if (reduced) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.92f, stiffness = 360f)) {
-                if (!settled && value < 0.06f) { settled = true; if (chosen != null) dev.nostafobic.prism.design.PrismHaptics.land(view) }
-            }
-        }
-    }
-    BackHandler(open, dismiss)
-    val visible by remember { androidx.compose.runtime.derivedStateOf { open || zoom.value > 0.002f } }
-    if (!visible) return
-    fun choose(side: Side) {
-        if (chosen != null || !open) return
-        chosen = side
-        dev.nostafobic.prism.design.PrismHaptics.select(view)
-        scope.launch {
-            val steps = Math.floorMod(side.ordinal - from, 4)
-            if (steps > 0 && !reduced) {
-                var passed = 0
-                travel.animateTo(1f, tween(120 * steps + 80, easing = androidx.compose.animation.core.FastOutSlowInEasing)) {
-                    // A light tick each time the mark reaches the next piece.
-                    val at = (value * steps + 0.08f).toInt()
-                    if (at > passed) { passed = at; dev.nostafobic.prism.design.PrismHaptics.tick(view) }
-                }
-            }
-            pick(side)
-            dismiss()
-        }
-    }
-    val ink = Prism.palette.ink
-    val background = PrismColors.Background
-    var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
-        val w = constraints.maxWidth.toFloat()
-        val h = constraints.maxHeight.toFloat()
-        val big = minOf(w, h) * 0.6f
-        val middle = androidx.compose.ui.geometry.Offset(w / 2f, h * 0.44f)
-        fun side(): Float = androidx.compose.ui.util.lerp(anchor?.width ?: 0f, big, zoom.value)
-        fun centre(): androidx.compose.ui.geometry.Offset =
-            androidx.compose.ui.geometry.lerp(anchor?.center?.minus(origin) ?: androidx.compose.ui.geometry.Offset(w * 0.1f, h * 0.06f), middle, zoom.value)
-        fun corner(): androidx.compose.ui.geometry.Offset = centre() - androidx.compose.ui.geometry.Offset(side() / 2f, side() / 2f)
-        fun spread(): Float = 0.18f * zoom.value
-        fun light(): Float = chosen?.let { from + Math.floorMod(it.ordinal - from, 4) * travel.value } ?: from.toFloat()
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = zoom.value.coerceIn(0f, 1f) }.background(background)
-            .pointerInput(Unit) {
-                detectTapGestures { tap ->
-                    val v = tap - centre()
-                    if (v.getDistance() > side() * 0.66f) { dismiss(); return@detectTapGestures }
-                    val angle = kotlin.math.atan2(v.y, v.x)
-                    val c = dev.nostafobic.prism.design.PrismMark.clockwise.indices.minBy { c ->
-                        val d = dev.nostafobic.prism.design.PrismMark.centroids[dev.nostafobic.prism.design.PrismMark.clockwise[c]] - androidx.compose.ui.geometry.Offset(50f, 50f)
-                        val diff = kotlin.math.abs(kotlin.math.atan2(d.y, d.x) - angle)
-                        minOf(diff, (2 * Math.PI).toFloat() - diff)
-                    }
-                    choose(Side.entries[c])
-                }
-            })
-        // The glyph itself: the same ink and size as in the top bar at first, so it simply grows out of it.
-        androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            drawSideGlyph(ink, side(), corner(), light(), burst = 0f, spread = spread(),
-                pop = { piece -> if (chosen?.ordinal == piece) 0.08f * travel.value else 0f })
-        }
-        dev.nostafobic.prism.design.PrismMark.clockwise.forEachIndexed { c, piece ->
-            val target = Side.entries[c]
-            val d = dev.nostafobic.prism.design.PrismMark.centroids[piece] - androidx.compose.ui.geometry.Offset(50f, 50f)
-            val dir = d / d.getDistance()
-            // The side's icon, cut out of its piece.
-            PrismIcon(target.icon, null, size = 26.dp, tint = background, modifier = Modifier.layout { measurable, constraints ->
-                val icon = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                layout(icon.width, icon.height) {
-                    val at = dev.nostafobic.prism.design.sidePieceCentre(c, side(), corner(), spread())
-                    icon.place((at.x - icon.width / 2f).toInt(), (at.y - icon.height / 2f).toInt())
-                }
-            }.graphicsLayer {
-                alpha = ((zoom.value - 0.4f - c * 0.07f) / 0.35f).coerceIn(0f, 1f)
-                val s = 0.6f + 0.4f * alpha; scaleX = s; scaleY = s
-            })
-            // Its name beside the piece.
-            PrismText(target.title, style = Prism.type.label, color = if (target == (chosen ?: current)) PrismColors.White else PrismColors.Muted,
-                modifier = Modifier.layout { measurable, constraints ->
-                    val label = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-                    layout(label.width, label.height) {
-                        val at = centre() + dir * (side() * 0.5f + 26.dp.toPx())
-                        label.place((at.x - label.width / 2f).toInt(), (at.y - label.height / 2f).toInt())
-                    }
-                }.graphicsLayer { alpha = ((zoom.value - 0.5f - c * 0.07f) / 0.35f).coerceIn(0f, 1f) }
-                    .prismClickable(label = "${target.title}: ${target.tagline}", shape = RoundedCornerShape(PrismRadius.chip)) { choose(target) }
-                    .padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs)
-                    .semantics { contentDescription = target.title + if (target == current) ", current side" else "" })
-        }
-        PrismText("Tap a side", style = Prism.type.caption, color = PrismColors.Muted, modifier = Modifier.layout { measurable, constraints ->
-            val text = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-            layout(text.width, text.height) {
-                text.place((middle.x - text.width / 2f).toInt(), (middle.y + big / 2f + 84.dp.toPx()).toInt())
-            }
-        }.graphicsLayer { alpha = ((zoom.value - 0.7f) / 0.3f).coerceIn(0f, 1f) })
-    }
-}
 
 // -------------------------------------------------------------------------------------------------
 // Profile and app settings

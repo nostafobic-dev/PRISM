@@ -7,6 +7,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.test.performTouchInput
@@ -43,6 +44,27 @@ class SidesScreenshotTest {
         holdLogo()
         compose.mainClock.advanceTimeBy(900)
         capture("sides-picker")
+    }
+
+    /** The live sides menu (beta22.1): frames of it opening, then the held finger sliding onto Hub. */
+    @Test fun sidesMenuMotion() {
+        app()
+        compose.mainClock.autoAdvance = false
+        val logo = compose.onNodeWithContentDescription("PRISM, Media side", substring = true)
+        val bounds = logo.fetchSemanticsNode().boundsInRoot
+        val root = compose.onRoot().fetchSemanticsNode().size
+        logo.performTouchInput { down(center) }
+        compose.mainClock.advanceTimeBy(560)
+        for ((i, t) in listOf(60L, 90L, 110L, 160L, 400L).withIndex()) { compose.mainClock.advanceTimeBy(t); capture("sides-open-$i") }
+        // Slide the same finger onto Hub (the right-hand piece).
+        val big = minOf(root.width, root.height) * 0.62f
+        val target = androidx.compose.ui.geometry.Offset(root.width / 2f + big * 0.3f, root.height * 0.45f + big * 0.15f)
+        logo.performTouchInput { moveTo(target - bounds.topLeft) }
+        compose.mainClock.advanceTimeBy(300)
+        capture("sides-hover")
+        logo.performTouchInput { up() }
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onNodeWithContentDescription("PRISM, Hub side", substring = true).assertExists()
     }
 
     @Test fun tappingTheLogoTurnsToTheNextSide() {

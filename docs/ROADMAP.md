@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta23: a live sides menu (owner's screen recording)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Hold → the glyph swings out on a curve and unfolds piece by piece; slide the held finger to a side (lift, tick), let go to pick; drift and lean while open; drag to zoom back in real time; the top bar's logo hides meanwhile | ✅ code + test (`sidesMenuMotion`, frames `sides-open-*`, `sides-hover`) · *Test this* on a phone (N-64) |
+
 ## 2.0.0-beta22: the owner's beta21 notes
 
 | # | Item | Status |
