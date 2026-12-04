@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2.0.0-beta41 · 2026-12-05
+
+The owner didn't like the label under the button (beta40) and asked for it to take the button's place instead.
+
+**Changed**
+- **"10 seconds" takes the skip button's place** (N-90). In portrait, pressing +10 or −10 fades that button out and shows the arrows and "10 seconds" exactly where it was; the button comes back when the label fades. Tapping the same spot again keeps skipping and adds up: 20, 30, 40 seconds and so on. Both sides work the same. Double-tapping the left or right of the video shows the label in the same place. Full screen is unchanged (the label at the side, buttons stay).
+- Quick taps no longer let an earlier tap's fade hide the label early.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta41 (251)`.
+- [ ] Play a video upright, press +10: the button turns into "10 seconds" and comes back after about a second. Tap the same spot quickly a few times: 20, 30, 40 seconds, and the video jumps that far.
+- [ ] The same with −10.
+- [ ] Double-tap the right and left side of the video: same label in the button's place.
+- [ ] Full screen: unchanged.
+- [ ] Everything in beta40's and earlier **Test this** below.
+
 ## 2.0.0-beta40 · 2026-12-05
 
 The owner's recording: in portrait, the "10 seconds" label covered the skip button. Cloud video streaming was reported broken, then confirmed working on beta39 by the owner, so it's unchanged.

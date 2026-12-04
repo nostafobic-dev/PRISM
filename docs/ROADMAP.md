@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta41: the skip label in the button's place (owner's choice)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Portrait: the skip badge stands in its button's place while the button fades out (still tappable, taps add up); one show-then-fade job per tap; full screen unchanged | ✅ code + tests + screenshots (`Beta41Test`, was `Beta40Test`; `player-video-skip-{back,forward,thrice}`) (N-90) |
+
 ## 2.0.0-beta40: the skip label over the skip button (owner's recording)
 
 | # | Item | Status |

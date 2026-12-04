@@ -528,6 +528,8 @@ private class SeekWash {
     var side by mutableIntStateOf(0)
     var count by mutableIntStateOf(0)
     val alpha = Animatable(0f)
+    /** beta41: the one running show-then-fade, so a quick second tap keeps the badge up instead of an older fade hiding it. */
+    var job: kotlinx.coroutines.Job? = null
     private var last = 0L
     fun hit(side: Int) {
         val now = SystemClock.uptimeMillis()
@@ -575,7 +577,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         actions.skip(side * 10_000L)
         wash.hit(side)
         PrismHaptics.tick(haptics)
-        scope.launch { wash.alpha.snapTo(1f); delay(450); wash.alpha.animateTo(0f, tween(380)) }
+        wash.job?.cancel()
+        wash.job = scope.launch { wash.alpha.snapTo(1f); delay(600); wash.alpha.animateTo(0f, tween(300)) }
     }
 
     BoxWithConstraints(
@@ -658,12 +661,15 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         }
 
         // Double tap: a small badge on that side, three arrows running and the seconds (YouTube-like, beta11; no wash).
-        // beta40: on the upright screen the side of the screen is where the skip buttons are, so the badge covered them;
-        // it goes just under its own button there. Full screen keeps it at the side, where there's room.
+        // beta41 (owner): on the upright screen the badge takes the place of its skip button, which steps aside while
+        // the badge shows and comes back after (taps on that spot still skip and add up). Full screen keeps the badge
+        // at the side, where there's room.
         val middle = if (view.buffering) 66.dp else 54.dp
         for (side in listOf(-1, 1)) if (wash.side == side) SkipBadge(side, wash.count, { wash.alpha.value },
             if (fullscreen) Modifier.align(if (side < 0) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 72.dp)
-            else Modifier.align(Alignment.Center).offset(x = (middle / 2 + PrismSpace.xxl + 28.dp) * side, y = 28.dp + PrismSpace.m + 26.dp))
+            else Modifier.align(Alignment.Center).offset(x = (middle / 2 + PrismSpace.xxl + 28.dp) * side))
+        /** beta41: a skip button fades out while its badge stands in its place (upright screen only). */
+        fun Modifier.underBadge(side: Int) = graphicsLayer { if (!fullscreen && wash.side == side) alpha = 1f - wash.alpha.value }
 
         if (view.buffering) PrismSpinner(Modifier.align(Alignment.Center), size = 52.dp)
 
@@ -693,10 +699,10 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 // Middle: skip back, play/pause, skip ahead.
                 Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 44.dp else PrismSpace.xxl),
                     verticalAlignment = Alignment.CenterVertically) {
-                    MediaButton(R.drawable.ic_back10, "Back 10 seconds", { skip(-1); poke++ }, size = 56.dp, iconSize = 32.dp, scrim = true, tint = Color.White)
+                    MediaButton(R.drawable.ic_back10, "Back 10 seconds", { skip(-1); poke++ }, Modifier.underBadge(-1), size = 56.dp, iconSize = 32.dp, scrim = true, tint = Color.White)
                     if (!view.buffering) TransportButton(view.playing, { actions.playPause(); poke++ }, size = if (fullscreen) 60.dp else 54.dp, glass = true)
                     else Spacer(Modifier.size(if (fullscreen) 76.dp else 66.dp))
-                    MediaButton(R.drawable.ic_fwd10, "Forward 10 seconds", { skip(1); poke++ }, size = 56.dp, iconSize = 32.dp, scrim = true, tint = Color.White)
+                    MediaButton(R.drawable.ic_fwd10, "Forward 10 seconds", { skip(1); poke++ }, Modifier.underBadge(1), size = 56.dp, iconSize = 32.dp, scrim = true, tint = Color.White)
                 }
                 // Bottom: time, seek, speed and full screen.
                 Column(
