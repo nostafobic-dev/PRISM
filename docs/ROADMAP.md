@@ -2,6 +2,15 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta24: hold-only sides (owner's beta23 notes)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Tap on the logo: wiggle, double tick, "Hold to switch sides"; no side change (fixes the always-Hub bug) | ✅ code + test (`tappingTheLogoAsksToHold`) · *Test this* on a phone (N-65) |
+| 2 | Sides menu picks only on the piece itself (region hit test, small margin, sticky when lifted) | ✅ code + test (`sidesMenuMotion`) · *Test this* on a phone (N-65) |
+| 3 | Refresh: at least three beats, 0.8 s each | ✅ code · *Test this* on a phone |
+| 4 | Tour and one-time hint say hold and slide; hint shows again once | ✅ code |
+
 ## 2.0.0-beta23: a live sides menu (owner's screen recording)
 
 | # | Item | Status |

@@ -86,8 +86,11 @@ object PrismOverscrollFactory : OverscrollFactory {
     override fun equals(other: Any?): Boolean = other === this
 }
 
-/** One beat of the refreshing mark: the pieces part and gather once per turn. */
-private const val CYCLE_NANOS = 1_150_000_000f
+/** One beat of the refreshing mark: the pieces part and gather once per turn (beta23.1: quicker). */
+private const val CYCLE_NANOS = 800_000_000f
+
+/** The refreshing mark always turns at least this many times, so a quick refresh still shows its whole rhythm. */
+private const val MIN_LOOPS = 3
 
 private class PrismOverscroll : OverscrollEffect {
     /** Finger travel past the top (positive) or the bottom (negative), in px; what's shown has resistance. */
@@ -141,12 +144,19 @@ private class PrismOverscroll : OverscrollEffect {
             refresh.start()
             withTimeoutOrNull(20_000) {
                 kotlinx.coroutines.coroutineScope {
-                    val spinner = launch { var last = 0L; while (true) withFrameNanos { t -> if (last != 0L) spin = (spin + (t - last) / CYCLE_NANOS) % 1f; last = t } }
+                    val loops = androidx.compose.runtime.mutableIntStateOf(0)
+                    val spinner = launch {
+                        var last = 0L
+                        while (true) withFrameNanos { t ->
+                            if (last != 0L) { val next = spin + (t - last) / CYCLE_NANOS; if (next >= 1f) loops.intValue++; spin = next % 1f }
+                            last = t
+                        }
+                    }
                     delay(50)
                     snapshotFlow { refresh.busy }.first { !it }
-                    // Finish the beat: stop when the pieces have gathered and the mark stands upright again.
-                    var previous = spin
-                    withTimeoutOrNull(CYCLE_NANOS.toLong() / 1_000_000 + 100) { snapshotFlow { spin }.first { now -> val wrapped = now < previous; previous = now; wrapped } }
+                    // At least three beats, then finish the one under way: the pieces gathered, the mark upright.
+                    val target = maxOf(MIN_LOOPS, loops.intValue + 1)
+                    snapshotFlow { loops.intValue }.first { it >= target }
                     spinner.cancel()
                     drawNode.land()
                 }

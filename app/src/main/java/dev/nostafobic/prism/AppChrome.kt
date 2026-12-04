@@ -5,6 +5,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -168,8 +169,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                 onSelect = { go(Destination.fromRoute(it)) },
                 toast = toast,
                 collapse = collapse,
-                // Tap the logo: the next side. Hold it: all sides (beta11).
-                topStart = { SideButton(side, page, sides, quiet, next = { turn(Side.entries[(side.ordinal + 1) % Side.entries.size]) }) },
+                // Hold the logo for all sides; a tap only reminds you to hold (beta23.1, owner's decision).
+                topStart = { SideButton(side, page, sides, quiet) },
                 // The Telegram account belongs to the Cloud side; elsewhere a small round button opens the app's settings.
                 topEnd = { if (side == Side.Cloud) ProfileButton(profile) { you = true } else YouButton(profile) { you = true } },
                 mini = if (playing && !safePlaying) ({ modifier -> MiniPlayer(modifier) }) else null,
@@ -216,14 +217,33 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SideButton(side: Side, page: Destination, menu: SidesMenuState,
-    quiet: java.util.concurrent.atomic.AtomicBoolean, next: () -> Unit) {
+private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quiet: java.util.concurrent.atomic.AtomicBoolean) {
     val collapse = LocalTitleCollapse.current
     val view = androidx.compose.ui.platform.LocalView.current
     val source = remember { MutableInteractionSource() }
     val reduced = dev.nostafobic.prism.design.rememberReducedMotion()
     val position = remember { androidx.compose.animation.core.Animatable(side.ordinal.toFloat()) }
     val burst = remember { androidx.compose.animation.core.Animatable(0f) }
+    // beta23.1: a tap doesn't turn sides any more. The logo wiggles with a double tick, as if asking to be held, and
+    // its label says so for a moment.
+    val nudge = remember { androidx.compose.animation.core.Animatable(0f) }
+    var hint by remember { mutableStateOf(false) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val remind: () -> Unit = {
+        scope.launch {
+            hint = true
+            launch {
+                dev.nostafobic.prism.design.PrismHaptics.tick(view)
+                kotlinx.coroutines.delay(150)
+                dev.nostafobic.prism.design.PrismHaptics.tick(view)
+            }
+            nudge.snapTo(0f)
+            nudge.animateTo(1f, tween(if (reduced) 0 else 560, easing = androidx.compose.animation.core.LinearEasing))
+            kotlinx.coroutines.delay(1_400)
+            hint = false
+        }
+    }
+    val remindNow by androidx.compose.runtime.rememberUpdatedState(remind)
     LaunchedEffect(side) {
         val now = kotlin.math.round(position.value).toInt()
         val steps = Math.floorMod(side.ordinal - now, 4)
@@ -250,8 +270,8 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState,
     val swap = androidx.compose.animation.core.animateFloatAsState(if (collapsed) 1f else 0f,
         if (reduced) androidx.compose.animation.core.snap() else tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "Title")
     Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
-        // beta22.1: a tap turns to the next side. Holding opens the live sides menu, and the same finger keeps going:
-        // slide onto a side and let go to pick it. While the menu is on screen this logo hides, so there's only one.
+        // Holding opens the live sides menu, and the same finger keeps going: slide onto a side and let go to pick it.
+        // A tap only reminds you to hold. While the menu is on screen this logo hides, so there's only one.
         var boxAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
         Box(
             Modifier.size(48.dp).onGloballyPositioned { boxAt = it.positionInRoot() }
@@ -268,7 +288,7 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState,
                         if (early == true) {
                             val lifted = up
                             source.tryEmit(if (lifted != null) androidx.compose.foundation.interaction.PressInteraction.Release(press) else androidx.compose.foundation.interaction.PressInteraction.Cancel(press))
-                            if (lifted != null) { lifted.consume(); dev.nostafobic.prism.design.PrismHaptics.tick(view); next() }
+                            if (lifted != null) { lifted.consume(); remindNow() }
                             return@awaitEachGesture
                         }
                         source.tryEmit(androidx.compose.foundation.interaction.PressInteraction.Release(press))
@@ -286,14 +306,20 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState,
                     }
                 }
                 .semantics {
-                    contentDescription = "PRISM, ${side.title} side. Tap for the next side, hold for all sides."
-                    onClick("Next side") { next(); true }
+                    contentDescription = "PRISM, ${side.title} side. Hold to switch sides."
+                    onClick("All sides") { menu.open = true; true }
                     onLongClick("All sides") { menu.open = true; true }
                 },
             contentAlignment = Alignment.Center,
         ) {
             dev.nostafobic.prism.design.PrismSideGlyph({ position.value }, { burst.value },
-                Modifier.size(32.dp).onGloballyPositioned { menu.anchor = it.boundsInRoot() })
+                Modifier.size(32.dp).onGloballyPositioned { menu.anchor = it.boundsInRoot() }.graphicsLayer {
+                    val t = nudge.value
+                    // Two quick swings that die away, and a little swell.
+                    rotationZ = kotlin.math.sin(t * 4f * Math.PI.toFloat()) * 14f * (1f - t)
+                    val s = 1f + 0.1f * kotlin.math.sin(t * Math.PI.toFloat())
+                    scaleX = s; scaleY = s
+                })
         }
         Box(contentAlignment = Alignment.CenterStart) {
             Column(Modifier.graphicsLayer {
@@ -301,7 +327,14 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState,
                 alpha = (1f - p * 2f).coerceIn(0f, 1f); translationY = -8.dp.toPx() * p
             }) {
                 PrismWordmark(fontSize = 11.sp, color = PrismColors.Muted)
-                PrismText(side.title, style = Prism.type.headline, maxLines = 1)
+                androidx.compose.animation.AnimatedContent(hint, transitionSpec = {
+                    (androidx.compose.animation.fadeIn(tween(160)) + androidx.compose.animation.slideInVertically { it / 2 }) togetherWith
+                        (androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.slideOutVertically { -it / 2 })
+                }, label = "Side name") { showing ->
+                    if (showing) PrismText("Hold to switch sides", style = Prism.type.label, color = PrismColors.White, maxLines = 1,
+                        modifier = Modifier.padding(vertical = 2.dp))
+                    else PrismText(side.title, style = Prism.type.headline, maxLines = 1)
+                }
             }
             PrismText(page.label, style = Prism.type.headline, maxLines = 1, modifier = Modifier.graphicsLayer {
                 val p = swap.value
@@ -339,7 +372,7 @@ private fun SideHint(done: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(PrismSpace.s),
         ) {
             PrismText("Turn PRISM's sides", style = Prism.type.headline)
-            Note("Tap the PRISM logo to go to the next side: Media, Hub, Cloud, Files. Hold it to see all sides and jump straight to one.")
+            Note("Hold the PRISM logo to see all four sides: Media, Hub, Cloud and Files. Keep your finger down, slide onto one and let go. A tap only reminds you to hold.")
             GlassButton("Got it", done, kind = ButtonKind.Primary)
         }
     }

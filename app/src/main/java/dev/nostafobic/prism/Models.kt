@@ -155,7 +155,7 @@ class GrabStore private constructor(context: Context) {
         prefs.getString("theme", "system") ?: "system",
         prefs.getInt("hubPort", Preferences.HUB_PORT), prefs.getBoolean("showHidden", false),
         prefs.getString("fileSort", "name") ?: "name", prefs.getInt("largeMb", 100), prefs.getBoolean("toured", false),
-        prefs.getBoolean("sideHint", false),
+        prefs.getBoolean("sideHoldHint", false),
     ))
     val settings = config.asStateFlow()
 
@@ -173,7 +173,7 @@ class GrabStore private constructor(context: Context) {
             .putBoolean("nativeTransfer", next.nativeTransfer)
             .putBoolean("liveBlur", next.liveBlur).putString("theme", next.theme)
             .putInt("hubPort", next.hubPort).putBoolean("showHidden", next.showHidden).putString("fileSort", next.fileSort)
-            .putInt("largeMb", next.largeMb).putBoolean("toured", next.toured).putBoolean("sideHint", next.sideHint).apply()
+            .putInt("largeMb", next.largeMb).putBoolean("toured", next.toured).putBoolean("sideHoldHint", next.sideHint).apply()
         config.value = next
     }
 

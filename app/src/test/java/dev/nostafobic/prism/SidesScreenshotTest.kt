@@ -67,12 +67,15 @@ class SidesScreenshotTest {
         compose.onNodeWithContentDescription("PRISM, Hub side", substring = true).assertExists()
     }
 
-    @Test fun tappingTheLogoTurnsToTheNextSide() {
+    /** beta23.1: a tap doesn't turn sides; the logo wiggles and asks to be held. */
+    @Test fun tappingTheLogoAsksToHold() {
         app()
         compose.onNodeWithContentDescription("PRISM, Media side", substring = true).performClick()
-        compose.mainClock.advanceTimeBy(1_500)
-        compose.onNodeWithContentDescription("PRISM, Hub side", substring = true).assertExists()
+        compose.mainClock.advanceTimeBy(300)
+        compose.onNodeWithText("Hold to switch sides").assertExists()
         capture("sides-next")
+        compose.mainClock.advanceTimeBy(2_500)
+        compose.onNodeWithContentDescription("PRISM, Media side", substring = true).assertExists()
     }
 
     @Test fun turningToTheCloudSide() {

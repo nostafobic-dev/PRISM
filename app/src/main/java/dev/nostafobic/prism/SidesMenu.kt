@@ -34,6 +34,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -81,6 +82,29 @@ internal class SidesMenuState {
     /** Counts each time that finger lifts. */
     var lifted by mutableIntStateOf(0)
     fun lift() { finger = null; lifted++ }
+}
+
+/**
+ * Each piece's outline as a region at 10× the glyph's 100-unit box, to tell exactly whether a finger is on a piece
+ * (beta23.1: the nearest piece used to win from anywhere around the logo, so stray touches picked sides).
+ */
+private val pieceRegions: List<android.graphics.Region> by lazy {
+    PrismMark.paths.map { path ->
+        val scaled = android.graphics.Path(path.asAndroidPath()).apply { transform(android.graphics.Matrix().apply { setScale(10f, 10f) }) }
+        android.graphics.Region().apply { setPath(scaled, android.graphics.Region(0, 0, 1000, 1000)) }
+    }
+}
+
+/** Whether [point] (100-unit box) is on piece [piece] or within [margin] units of it. */
+private fun onPiece(piece: Int, point: Offset, margin: Float): Boolean {
+    val region = pieceRegions[piece]
+    if (region.contains((point.x * 10).toInt(), (point.y * 10).toInt())) return true
+    if (margin <= 0f) return false
+    for (i in 0 until 8) {
+        val a = i * PI.toFloat() / 4f
+        if (region.contains(((point.x + cos(a) * margin) * 10).toInt(), ((point.y + sin(a) * margin) * 10).toInt())) return true
+    }
+    return false
 }
 
 private fun easeOutBack(t: Float): Float {
@@ -188,12 +212,34 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             val d = at - centre()
             return centre() + Offset(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a))
         }
-        /** The piece under [at] (overlay coordinates), or null away from the logo. */
+        /** Whether [at] (overlay coordinates) is over the logo at all, gaps included. */
+        fun overLogo(at: Offset): Boolean = (at - centre()).getDistance() < side() * 0.62f
+        /**
+         * The piece under [at], or null (beta23.1): only on the piece itself, give or take a few units, a little more for
+         * the piece already lifted so it doesn't flicker at its edge. Gaps and the space around pick nothing.
+         */
         fun pieceAt(at: Offset): Int? {
-            val d = at - centre()
-            val r = d.getDistance()
-            if (r > side() * 0.72f || r < side() * 0.06f) return null
-            return PrismMark.clockwise.indices.minBy { k -> (pieceCentre(k) - at).getDistance() }
+            if (!overLogo(at)) return null
+            val g = side(); val unit = g / 100f
+            val c = centre()
+            val a = -spin() * PI.toFloat() / 180f
+            val d = at - c
+            val upright = c + Offset(d.x * cos(a) - d.y * sin(a), d.x * sin(a) + d.y * cos(a))
+            val corner = c - Offset(g / 2f, g / 2f)
+            val order = PrismMark.clockwise.indices.sortedByDescending { if (it == hovered) 1 else 0 }
+            for (k in order) {
+                val piece = PrismMark.clockwise[k]
+                val centroid = PrismMark.centroids[piece]
+                val away = (centroid - Offset(50f, 50f)) * spreadOf(k)
+                var local = (upright - corner) / unit - away
+                val grow = 1f + 0.14f * lifts[k].value
+                local = centroid + (local - centroid) / grow
+                val t = -twistOf(k) * PI.toFloat() / 180f
+                val q = local - centroid
+                local = centroid + Offset(q.x * cos(t) - q.y * sin(t), q.x * sin(t) + q.y * cos(t))
+                if (onPiece(piece, local, if (k == hovered) 6f else 2.5f)) return k
+            }
+            return null
         }
         fun hover(k: Int?) {
             if (k == hovered) return
@@ -249,7 +295,8 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     if (chosen != null || !state.open) return@awaitEachGesture
-                    val onLogo = pieceAt(down.position) != null
+                    // On the logo (gaps included) a finger hovers and picks; elsewhere it closes or zooms back.
+                    val onLogo = overLogo(down.position)
                     var total = Offset.Zero
                     var moved = false
                     if (onLogo) { hover(pieceAt(down.position)); leanTo(down.position) }

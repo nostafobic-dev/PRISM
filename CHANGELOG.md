@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2.0.0-beta24 · 2026-12-04
+
+Hold-only sides, a precise sides menu, and a longer, quicker refresh beat (owner's beta23 notes). Not checked on a phone yet.
+
+**Changed**
+- **Tapping the logo no longer turns sides** (N-65, owner's decision). It wiggles twice with a double tick, as if asking to be held, and its label reads **Hold to switch sides** for a moment. Holding works as before: the live sides menu opens, slide onto a side and let go.
+- **The sides menu picks only what's under the finger** (N-65). A side is chosen only when the finger is on its piece (give or take a few millimetres; a little more for the piece already lifted, so it doesn't flicker at its edge). The gaps between pieces and the space around them pick nothing, so a stray touch no longer jumps to a side.
+- **Pull to refresh** turns at least three times now, each beat quicker (0.8 s instead of 1.15 s), then finishes the beat under way.
+- **First-launch guide**: the tour's first slide and the one-time hint now say to hold the logo and slide to a side. The hint shows once more for everyone, since the gesture changed.
+
+**Fixed**
+- Tapping the logo always went to **Hub**: the logo's touch handling kept the side it saw first (Media), so "next" was always Hub. Tap no longer turns sides at all.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta24 (234)`; the hold hint appears once.
+- [ ] Tap the logo: a wiggle, two light ticks, and "Hold to switch sides"; the side doesn't change.
+- [ ] Hold the logo, slide into the gap between two pieces and let go: nothing is picked (the menu stays open). Slide onto a piece: it lifts; let go: PRISM turns to it.
+- [ ] Pull to refresh: three quick beats, then it settles.
+
 ## 2.0.0-beta23 · 2026-12-04
 
 The sides menu becomes a live, touchable logo (the owner's screen recording of beta22: a straight, even zoom, the logo left behind in the top bar, nothing to interact with). Not checked on a phone yet.
