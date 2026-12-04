@@ -171,6 +171,7 @@ fun GlassButton(
     Row(
         modifier
             .heightIn(min = MinTouch)
+            .tapPulse(source, shape)
             .liquidPress(source)
             .then(surface)
             .then(if (fx != null) Modifier.prismFx(fx) else Modifier)
@@ -188,12 +189,15 @@ fun GlassButton(
 @Composable
 fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean = true, tint: Color = PrismColors.White) {
+    // beta27: a ring ripples out and the icon pops when it's tapped, so it's clear the tap did something.
+    val source = remember { MutableInteractionSource() }
     Box(
-        modifier.size(MinTouch).prismClickable(enabled, label = label, depth = 0.9f, shape = CircleShape, onClick = onClick)
+        modifier.size(MinTouch).tapPulse(source).liquidPress(source, 0.9f)
+            .clickable(source, remember { ShapedPressIndication(CircleShape) }, enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick)
             .clip(CircleShape).glass(CircleShape, Prism.glass)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { PrismIcon(icon, null, size = 20.dp, tint = if (enabled) tint else PrismColors.Faint) }
+    ) { PrismIcon(icon, null, size = 20.dp, tint = if (enabled) tint else PrismColors.Faint, modifier = Modifier.tapPop(source)) }
 }
 
 /**

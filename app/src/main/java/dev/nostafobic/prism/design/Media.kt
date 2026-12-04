@@ -30,6 +30,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.clickable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -224,14 +225,20 @@ fun MediaButton(
     val color by androidx.compose.animation.animateColorAsState(
         when { !enabled -> PrismColors.Faint; active == false -> PrismColors.Muted; on -> PrismColors.Cyan; else -> tint }, label = "Media tint",
     )
+    // beta27: the ring and pop on every player button, so each tap visibly lands.
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val view = androidx.compose.ui.platform.LocalView.current
     Box(
         modifier.size(size)
-            .prismClickable(enabled, label = label, depth = 0.86f, haptic = active != null, shape = CircleShape, onClick = onClick)
+            .tapPulse(source, color = if (tint == Color.White) Color.White else null)
+            .liquidPress(source, 0.86f)
+            .clickable(source, remember { ShapedPressIndication(CircleShape) }, enabled = enabled, onClickLabel = label,
+                role = androidx.compose.ui.semantics.Role.Button) { if (active != null) PrismHaptics.press(view) else PrismHaptics.tick(view); onClick() }
             .then(if (scrim) Modifier.background(Color(0x47000000), CircleShape) else Modifier)
             .semantics { contentDescription = label; if (active != null) stateDescription = if (on) "On" else "Off" },
         contentAlignment = Alignment.Center,
     ) {
-        PrismIcon(icon, null, size = iconSize, tint = color)
+        PrismIcon(icon, null, size = iconSize, tint = color, modifier = Modifier.tapPop(source))
         if (active != null) {
             val dot by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 700f), label = "Media dot")
             Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).size(4.dp)

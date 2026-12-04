@@ -6,10 +6,18 @@ import android.graphics.Paint
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import dev.nostafobic.prism.design.PrismTheme
+import dev.nostafobic.prism.design.arrivalsFor
+import dev.nostafobic.prism.design.hasTarget
+import dev.nostafobic.prism.design.flying
 import dev.nostafobic.prism.design.prismField
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -55,6 +63,33 @@ class ImageViewerTest {
         assertEquals(listOf("b"), state.items.map { it.key })
         state.drop("b")
         assertFalse(state.open)
+    }
+
+    /** beta27: an action's icon flies from the finger to its target, which bounces on landing. */
+    @Test fun flightLands() {
+        val fx = dev.nostafobic.prism.design.FlyFx()
+        compose.setContent {
+            PrismTheme(dark = false) {
+                Box(Modifier.fillMaxSize().prismField(true)) {
+                    Box(Modifier.align(androidx.compose.ui.Alignment.BottomEnd).padding(40.dp).size(56.dp)
+                        .then(dev.nostafobic.prism.design.FlyTargetForTest(fx, "tab:x")))
+                    dev.nostafobic.prism.design.FlyFxHost(fx)
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.mainClock.autoAdvance = false
+        org.junit.Assert.assertTrue("the target is registered", fx.hasTarget("tab:x"))
+        compose.runOnUiThread { fx.fly(R.drawable.ic_cloud_upload, "tab:x", from = androidx.compose.ui.geometry.Offset(200f, 700f)) }
+        org.junit.Assert.assertEquals(1, fx.flying())
+        // The test clock hands the new flight to composition a few frames late; wait for it, then catch it mid-air.
+        var waited = 0
+        while (compose.onAllNodesWithContentDescription("Sent").fetchSemanticsNodes().isEmpty() && waited < 1_000) { compose.mainClock.advanceTimeBy(16); waited += 16 }
+        compose.mainClock.advanceTimeBy(260)
+        capture("feedback-flight")
+        compose.mainClock.advanceTimeBy(900)
+        assertEquals("landed once", 1, fx.arrivalsFor("tab:x"))
+        assertEquals(0, fx.flying())
     }
 
     private fun capture(name: String) {

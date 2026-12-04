@@ -56,6 +56,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
+import dev.nostafobic.prism.design.liquidPress
+import dev.nostafobic.prism.design.tapPop
+import dev.nostafobic.prism.design.tapPulse
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.nostafobic.prism.cloud.Cloud
 import dev.nostafobic.prism.cloud.CloudPhase
@@ -420,6 +424,8 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
     val picked = selected.toList()
     val bytes by produceState<Long?>(null, picked) { value = if (picked.isEmpty()) null else PhoneFiles.sizeOf(picked.map(::File)) }
     val canUpload = upload != null || cloudReady(context)
+    // beta27: what an action did flies to where it shows: cloud uploads into the logo's Cloud piece.
+    val fly = dev.nostafobic.prism.design.LocalFlyFx.current
 
     // The selection takes over the top bar and the tab bar.
     val bars = dev.nostafobic.prism.ui.shell.LocalShellBars.current
@@ -439,7 +445,11 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
                         when {
                             !canUpload -> toast.show("Connect PRISM Cloud first (the Cloud side).", error = true)
                             list.isEmpty() -> toast.show("Pick files to upload; folders go file by file from Cloud → Phone.")
-                            else -> { sendToCloud(context, list, upload); stop(); toast.show(if (list.size == 1) "Uploading ${list[0].name}" else "Uploading ${list.size} files") }
+                            else -> {
+                                sendToCloud(context, list, upload); stop()
+                                fly.fly(R.drawable.ic_cloud_upload, if (upload != null) "tab:cloud-backup" else "logo")
+                                toast.show(if (list.size == 1) "Uploading ${list[0].name}" else "Uploading ${list.size} files")
+                            }
                         }
                     },
                     onMove = { picking = true }, onCopy = { picking = false },
@@ -511,10 +521,13 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
                     if (place == "starred") "Hold a file, then More → Star, to keep it close." else "This place has no files.")
             }
             else -> items(list, key = { it.path }) { file ->
-                FileRow(file, file.path in starred, selecting, file.path in selected,
-                    onClick = { if (selecting) toggle(file) else openFile(file) },
-                    onLongClick = { if (!selecting) { selecting = true; selected.add(file.path) } else toggle(file) },
-                    bounds = { bounds[file.path] = it })
+                // beta27: rows slide into place, and out when they're deleted or moved.
+                Box(Modifier.animateItem()) {
+                    FileRow(file, file.path in starred, selecting, file.path in selected,
+                        onClick = { if (selecting) toggle(file) else openFile(file) },
+                        onLongClick = { if (!selecting) { selecting = true; selected.add(file.path) } else toggle(file) },
+                        bounds = { bounds[file.path] = it })
+                }
             }
         }
     }
@@ -557,7 +570,8 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
                         cloud.uploadFiles(list, dev.nostafobic.prism.cloud.CloudIndex.ROOT, dev.nostafobic.prism.cloud.CloudSpace.Safe) { file, ok ->
                             if (ok) PhoneFiles.delete(context, file)
                         }
-                        stop(); toast.show(if (list.size == 1) "Moving ${list[0].name} to the Safe" else "Moving ${list.size} files to the Safe")
+                        stop(); fly.fly(R.drawable.ic_lock, "logo")
+                        toast.show(if (list.size == 1) "Moving ${list[0].name} to the Safe" else "Moving ${list.size} files to the Safe")
                     }
                 }
             },
@@ -667,12 +681,16 @@ internal fun SelectionActions(enabled: Boolean, uploadLabel: String, onUpload: (
 private fun androidx.compose.foundation.layout.RowScope.ActionKey(@DrawableRes icon: Int, label: String, enabled: Boolean, danger: Boolean = false, onClick: () -> Unit) {
     val pill = RoundedCornerShape(50)
     val shown by androidx.compose.animation.core.animateFloatAsState(if (enabled) 1f else 0.35f, label = "Action")
+    // beta27: a tap ripples and pops the icon, so it's clear it landed.
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val view = androidx.compose.ui.platform.LocalView.current
     Column(
-        Modifier.weight(1f).fillMaxHeight().prismClickable(enabled, label = label, depth = 0.88f, shape = pill, onClick = onClick)
+        Modifier.weight(1f).fillMaxHeight().tapPulse(source, pill).liquidPress(source, 0.88f)
+            .clickable(source, null, enabled = enabled, onClickLabel = label, role = androidx.compose.ui.semantics.Role.Button) { dev.nostafobic.prism.design.PrismHaptics.tick(view); onClick() }
             .graphicsLayer { alpha = shown },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        PrismIcon(icon, null, size = 22.dp, tint = if (danger) PrismColors.Fault else PrismColors.White)
+        PrismIcon(icon, null, size = 22.dp, tint = if (danger) PrismColors.Fault else PrismColors.White, modifier = Modifier.tapPop(source))
         PrismText(label, style = Prism.type.caption, color = if (danger) PrismColors.Fault else PrismColors.Silver, maxLines = 1)
     }
 }

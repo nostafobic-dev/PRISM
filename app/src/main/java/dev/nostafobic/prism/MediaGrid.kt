@@ -216,7 +216,10 @@ internal fun LazyGridScope.mediaTiles(tiles: List<GridTile>, grouped: Boolean, s
         if (grouped) item(key = "day:$day", span = { GridItemSpan(maxLineSpan) }) {
             DayHeader(day, list, selecting, selected)
         }
-        items(list, key = { it.key }) { tile -> MediaTile(tile, selecting, tile.key in selected, touch, { tap(tile) }, { hold(tile) }) }
+        items(list, key = { it.key }) { tile ->
+            // beta27: tiles slide into place, and out when they're deleted or moved.
+            Box(Modifier.animateItem()) { MediaTile(tile, selecting, tile.key in selected, touch, { tap(tile) }, { hold(tile) }) }
+        }
     }
 }
 

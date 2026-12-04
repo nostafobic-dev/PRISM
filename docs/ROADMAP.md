@@ -2,6 +2,14 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta27: feedback everywhere, Cloud Explorer (owner's notes after beta26)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Player black picture: one shared player connection (`PlayerLink`) | ✅ code · *Test this* on a phone (N-72) |
+| 2 | Tap rings and icon pops, flying icons to the Backup tab or the logo, toast tick/cross, rows and tiles animate away | ✅ code + test (`flightLands`, `feedback-flight`) · *Test this* on a phone (N-73) |
+| 3 | Cloud Explorer with Places on the Cloud home; no Phone tab; transfers only in Backup; "Hold to switch" | ✅ code + screenshot (`cloud-home`) · *Test this* on a phone (N-74) |
+
 ## 2.0.0-beta26: picture viewer, grid fix (owner's notes after beta25)
 
 | # | Item | Status |

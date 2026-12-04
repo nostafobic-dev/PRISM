@@ -97,10 +97,9 @@ class PlayerActivity : ComponentActivity() {
         val names = intent.getStringArrayListExtra("names").orEmpty()
         val subtitles = intent.getStringArrayListExtra("subtitles").orEmpty()
         val start = intent.getIntExtra("start", 0)
-        val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
-        val future = MediaController.Builder(this, token).buildAsync()
-        future.addListener({
-            val c = runCatching { future.get() }.getOrNull() ?: return@addListener
+        // beta27: the app's one shared connection (see PlayerLink), so the mini player can't blank this picture.
+        PlayerLink.acquire(this) { c ->
+            if (isDestroyed) return@acquire
             controller = c
             if (savedInstanceState == null && uris.isNotEmpty()) {
                 PlaybackService.markSecure(secure)
@@ -114,15 +113,10 @@ class PlayerActivity : ComponentActivity() {
                 }, start.coerceIn(0, uris.size - 1), 0)
                 c.prepare(); c.play()
             }
-            c.addListener(object : Player.Listener {
-                override fun onEvents(player: Player, events: Player.Events) = refresh(player, events)
-                override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
-                    view = view.copy(cue = cueGroup.cues.mapNotNull { it.text?.toString()?.trim() }.filter { it.isNotEmpty() }.joinToString("\n"))
-                }
-            })
+            c.addListener(listener)
             refresh(c, null)
             tick(c)
-        }, MoreExecutors.directExecutor())
+        }
         val store = GrabStore.get(this)
         lifecycleScope.launch { PlaybackService.sleep.collect { view = view.copy(sleep = it) } }
         setContent { dev.nostafobic.prism.AppLockGate {
@@ -408,8 +402,17 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onDestroy() {
         orientationWatch?.disable()
-        controller?.release()
+        controller?.removeListener(listener)
+        controller = null
+        PlayerLink.release()
         super.onDestroy()
+    }
+
+    private val listener = object : Player.Listener {
+        override fun onEvents(player: Player, events: Player.Events) = refresh(player, events)
+        override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+            view = view.copy(cue = cueGroup.cues.mapNotNull { it.text?.toString()?.trim() }.filter { it.isNotEmpty() }.joinToString("\n"))
+        }
     }
 
     companion object {

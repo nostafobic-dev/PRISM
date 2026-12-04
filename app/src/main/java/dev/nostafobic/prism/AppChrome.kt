@@ -82,6 +82,9 @@ import dev.nostafobic.prism.design.ToastState
 import dev.nostafobic.prism.design.ToggleRow
 import dev.nostafobic.prism.design.glass
 import dev.nostafobic.prism.design.drawSideGlyph
+import dev.nostafobic.prism.design.watchTouches
+import dev.nostafobic.prism.design.flyTarget
+import dev.nostafobic.prism.design.landingBounce
 import dev.nostafobic.prism.design.prismClickable
 import dev.nostafobic.prism.design.liquidPress
 import dev.nostafobic.prism.design.rememberGlassQuality
@@ -162,11 +165,13 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     val safePlaying by PlaybackService.secure.collectAsState()
     // beta26: PRISM's own picture viewer, opened from any page.
     val viewer = remember { ImageViewerState() }
+    // beta27: icons that fly to where an action's result went.
+    val fly = remember { dev.nostafobic.prism.design.FlyFx() }
     PrismTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), dark = prefs.dark) {
-        androidx.compose.runtime.CompositionLocalProvider(LocalImageViewer provides viewer) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalImageViewer provides viewer, dev.nostafobic.prism.design.LocalFlyFx provides fly) {
         dev.nostafobic.prism.design.PrismSystemBars()
         val tabs = remember(side, active) { side.tabs.map { GlassTab(it.route, it.label, it.icon, if (it == Destination.Queue) active else 0) } }
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().watchTouches(fly)) {
             PrismScaffold(
                 side = side,
                 selected = page,
@@ -206,6 +211,7 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
             // First run: show once how turning sides works.
             if (!prefs.sideHint && prefs.toured) SideHint { store.setPreferences { it.copy(sideHint = true) } }
             ImageViewer(viewer)
+            dev.nostafobic.prism.design.FlyFxHost(fly)
         }
         if (you) YouSheet(store, prefs, profile, side, { you = false },
             cloudSettings = { you = false; go(Destination.CloudSettings) },
@@ -325,8 +331,10 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quie
                 },
             contentAlignment = Alignment.Center,
         ) {
+            val fly = dev.nostafobic.prism.design.LocalFlyFx.current
             dev.nostafobic.prism.design.PrismSideGlyph({ position.value }, { burst.value },
-                Modifier.size(32.dp).onGloballyPositioned { menu.anchor = it.boundsInRoot() }.graphicsLayer {
+                Modifier.size(32.dp).onGloballyPositioned { menu.anchor = it.boundsInRoot() }
+                    .flyTarget(fly, "logo").landingBounce(fly, "logo").graphicsLayer {
                     val t = nudge.value
                     // Two quick swings that die away, and a little swell.
                     rotationZ = kotlin.math.sin(t * 4f * Math.PI.toFloat()) * 14f * (1f - t)
@@ -344,7 +352,7 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quie
                     (androidx.compose.animation.fadeIn(tween(160)) + androidx.compose.animation.slideInVertically { it / 2 }) togetherWith
                         (androidx.compose.animation.fadeOut(tween(120)) + androidx.compose.animation.slideOutVertically { -it / 2 })
                 }, label = "Side name") { showing ->
-                    if (showing) PrismText("Hold to switch sides", style = Prism.type.label, color = PrismColors.White, maxLines = 1,
+                    if (showing) PrismText("Hold to switch", style = Prism.type.label, color = PrismColors.White, maxLines = 1,
                         modifier = Modifier.padding(vertical = 2.dp))
                     else PrismText(side.title, style = Prism.type.headline, maxLines = 1)
                 }

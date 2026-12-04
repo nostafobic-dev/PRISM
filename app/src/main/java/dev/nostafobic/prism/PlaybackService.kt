@@ -121,3 +121,28 @@ class PlaybackService : MediaSessionService() {
         private fun clearSleep() { sleepState.value = Sleep() }
     }
 }
+
+/**
+ * One connection to PRISM's player for the whole app (beta27). The full player and the mini player used to have one
+ * each; when the mini player's picture went away its connection switched the video output off for both, so the full
+ * player showed black (with sound) until the file was opened again. Sharing one connection means a screen only ever
+ * removes its own picture. Counted: released when no screen uses it.
+ */
+internal object PlayerLink {
+    private var future: com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.MediaController>? = null
+    private var users = 0
+
+    fun acquire(context: android.content.Context, ready: (androidx.media3.session.MediaController) -> Unit) {
+        val app = context.applicationContext
+        users++
+        val current = future?.takeIf { f -> !f.isCancelled && (!f.isDone || runCatching { f.get().isConnected }.getOrDefault(false)) }
+            ?: androidx.media3.session.MediaController.Builder(app, androidx.media3.session.SessionToken(app, android.content.ComponentName(app, PlaybackService::class.java)))
+                .buildAsync().also { future = it }
+        current.addListener({ runCatching { current.get() }.getOrNull()?.let(ready) }, androidx.core.content.ContextCompat.getMainExecutor(app))
+    }
+
+    fun release() {
+        users = (users - 1).coerceAtLeast(0)
+        if (users == 0) { future?.let { androidx.media3.session.MediaController.releaseFuture(it) }; future = null }
+    }
+}

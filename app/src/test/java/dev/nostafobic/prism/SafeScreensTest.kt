@@ -53,6 +53,7 @@ class SafeScreensTest {
                         dev.nostafobic.prism.ui.shell.LargeTitle("Cloud", "ISeeBlueZz")
                         HeroCard(128, 6, "2.4 GB", {}, {}, {})
                         SafeCard {}
+                        CloudPlaces(7, 170, emptyList()) {}
                         dev.nostafobic.prism.design.EmptyState(R.drawable.ic_cloud, "This folder is empty", "Tap Upload to add files, or New folder to organise them.")
                     }
                 }

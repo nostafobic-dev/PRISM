@@ -72,7 +72,7 @@ class SidesScreenshotTest {
         app()
         compose.onNodeWithContentDescription("PRISM, Media side", substring = true).performClick()
         compose.mainClock.advanceTimeBy(300)
-        compose.onNodeWithText("Hold to switch sides").assertExists()
+        compose.onNodeWithText("Hold to switch").assertExists()
         capture("sides-next")
         compose.mainClock.advanceTimeBy(2_500)
         compose.onNodeWithContentDescription("PRISM, Media side", substring = true).assertExists()

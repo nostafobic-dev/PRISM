@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.shape.CircleShape
 import kotlinx.coroutines.delay
 
 data class ToastMessage(val text: String, val action: String? = null, val onAction: (() -> Unit)? = null,
@@ -65,10 +67,20 @@ fun GlassToastHost(state: ToastState, modifier: Modifier = Modifier) {
                 .shadow(16.dp, shape, clip = false)
                 .background(p.hero, shape)
                 .semantics { liveRegion = LiveRegionMode.Polite }
-                .padding(start = PrismSpace.l, end = PrismSpace.xs),
+                .padding(start = PrismSpace.m, end = PrismSpace.xs),
             horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // beta27: a tick pops in when something worked; a cross shakes when it didn't.
+            val mark = androidx.compose.runtime.remember(shown.id) { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(shown.id) { mark.snapTo(0f); mark.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.42f, stiffness = 420f)) }
+            val shake = androidx.compose.runtime.remember(shown.id) { androidx.compose.animation.core.Animatable(0f) }
+            LaunchedEffect(shown.id) { if (shown.error) for (x in listOf(8f, -7f, 5f, -3f, 0f)) shake.animateTo(x, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 2200f)) }
+            Box(Modifier.size(26.dp).graphicsLayer { val m = mark.value; scaleX = m; scaleY = m; translationX = shake.value * density; rotationZ = (1f - m) * -90f }
+                .background(if (shown.error) Color(0xFFFF6B6B) else p.onHero.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
+                PrismIcon(if (shown.error) dev.nostafobic.prism.R.drawable.ic_close else dev.nostafobic.prism.R.drawable.ic_check, null, size = 15.dp,
+                    tint = if (shown.error) Color.White else p.onHero)
+            }
             PrismText(shown.text, Modifier.weight(1f, fill = false).padding(vertical = PrismSpace.m), style = Prism.type.callout,
                 color = if (shown.error) Color(0xFFFF9A9A) else p.onHero)
             if (shown.action != null) Box(Modifier.heightIn(min = 44.dp).clip(shape).prismClickable(label = shown.action, shape = shape) { shown.onAction?.invoke(); state.dismiss() }

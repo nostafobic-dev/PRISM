@@ -83,6 +83,10 @@ import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismSpinner
 import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.prismClickable
+import dev.nostafobic.prism.design.tapPulse
+import dev.nostafobic.prism.design.tapPop
+import dev.nostafobic.prism.design.liquidPress
+import androidx.compose.foundation.clickable
 import dev.nostafobic.prism.design.rememberReducedMotion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -287,10 +291,14 @@ private fun dateLine(time: Long): String {
 
 @Composable
 private fun ViewerKey(@DrawableRes icon: Int, label: String, caption: String?, onClick: () -> Unit) {
-    Column(Modifier.heightIn(min = 52.dp).prismClickable(label = label, depth = 0.88f, shape = RoundedCornerShape(50), onClick = onClick)
+    // beta27: each key ripples and its icon pops, so a tap visibly lands.
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val view = LocalView.current
+    Column(Modifier.heightIn(min = 52.dp).tapPulse(source, RoundedCornerShape(50), Color.White).liquidPress(source, 0.88f)
+        .clickable(source, null, onClickLabel = label, role = androidx.compose.ui.semantics.Role.Button) { PrismHaptics.tick(view); onClick() }
         .padding(horizontal = PrismSpace.m, vertical = PrismSpace.xs), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
-        PrismIcon(icon, null, size = 22.dp, tint = Color.White)
+        PrismIcon(icon, null, size = 22.dp, tint = Color.White, modifier = Modifier.tapPop(source))
         if (caption != null) PrismText(caption, style = Prism.type.caption, color = Color.White.copy(alpha = 0.85f), maxLines = 1)
     }
 }

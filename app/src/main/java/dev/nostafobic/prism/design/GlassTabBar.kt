@@ -59,6 +59,7 @@ fun GlassTabBar(
 ) {
     val pill = RoundedCornerShape(50)
     val view = LocalView.current
+    val fly = LocalFlyFx.current
     Row(
         modifier
             .height(68.dp)
@@ -78,6 +79,7 @@ fun GlassTabBar(
                 Modifier
                     .fillMaxHeight()
                     .semantics { contentDescription = if (tab.badge > 0) "${tab.label}, ${tab.badge} active" else tab.label }
+                    .flyTarget(fly, "tab:${tab.key}")
                     .liquidPress(source, 0.9f)
                     .clip(pill)
                     .background(fill, pill)
@@ -100,7 +102,7 @@ fun GlassTabBar(
                     if (active && seen[0]) { bounce.snapTo(0.78f); bounce.animateTo(1f, spring(dampingRatio = 0.36f, stiffness = 460f)) }
                     seen[0] = true
                 }
-                Box(Modifier.graphicsLayer { scaleX = bounce.value; scaleY = bounce.value; rotationZ = (1f - bounce.value) * -40f }) {
+                Box(Modifier.landingBounce(fly, "tab:${tab.key}").graphicsLayer { scaleX = bounce.value; scaleY = bounce.value; rotationZ = (1f - bounce.value) * -40f }) {
                     PrismIcon(tab.icon, contentDescription = null, size = 22.dp, tint = tint)
                     if (tab.badge > 0) Box(
                         Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp).heightIn(min = 16.dp).widthIn(min = 16.dp)

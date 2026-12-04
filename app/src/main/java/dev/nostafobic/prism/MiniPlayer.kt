@@ -100,14 +100,15 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
     var state by remember { mutableStateOf(MiniState()) }
     val progress = remember { mutableFloatStateOf(0f) }
     DisposableEffect(Unit) {
-        val future = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync()
+        // beta27: the same connection as the full player (PlayerLink), so neither can take the other's picture away.
         var connected: MediaController? = null
+        var gone = false
         val listener = object : Player.Listener { override fun onEvents(player: Player, events: Player.Events) { state = MiniState.of(player) } }
-        future.addListener({
-            connected = runCatching { future.get() }.getOrNull()
-            connected?.let { it.addListener(listener); state = MiniState.of(it); controller = it }
-        }, ContextCompat.getMainExecutor(context))
-        onDispose { connected?.removeListener(listener); controller = null; MediaController.releaseFuture(future) }
+        PlayerLink.acquire(context) { c ->
+            if (gone) return@acquire
+            connected = c; c.addListener(listener); state = MiniState.of(c); controller = c
+        }
+        onDispose { gone = true; connected?.removeListener(listener); controller = null; PlayerLink.release() }
     }
     val c = controller
     // The thin progress line moves only while this is on screen, read in the draw phase.

@@ -2,6 +2,35 @@
 
 Newest first.
 
+## 2.0.0-beta27 · 2026-12-04
+
+The player's black picture fixed, actions that show where they went, and the Cloud Explorer (owner's notes after beta26). Not checked on a phone yet.
+
+**Fixed**
+- **The video player sometimes showed only black (with sound) until the file was opened again** (N-72). The full player and the mini player each had their own connection to PRISM's player; when the mini player's picture went away, its connection switched the video output off for both. They now share one connection, so a screen only ever removes its own picture.
+
+**Added**
+- **Every action shows that it worked** (N-73):
+  - Buttons ripple a ring outwards and pop their icon when tapped (all round buttons, the player's buttons, the picture viewer's, the selection bars', bordered buttons).
+  - **An icon flies from your finger to where the result went** and that place bounces with a crisp tick: uploads and saves on the Cloud side fly to the **Backup** tab; To cloud and Move to the Safe on the Files side fly into the **logo**.
+  - Messages at the bottom pop a **tick** when something worked, or shake a **cross** when it didn't.
+  - Rows and tiles **slide away** when deleted or moved, and slide into place.
+- **Cloud Explorer** (N-74): the Cloud home's loose folders are replaced by **Places**, like the Files side: **Cloud Explorer** (all your folders and files) and the folders PRISM keeps things in (Folder backups, App backups, From phone). The explorer is a proper file explorer: the folder's name as the title with what's in it, the path (Cloud Explorer › Folder backups › Camera, each part tappable), Date / Name / Size order, Upload here and New folder, back goes up a level.
+
+**Changed**
+- **"Hold to switch"** (shorter, fits).
+- **Transfers show only in the Backup tab**, not in the folder you uploaded to.
+- **The Phone / Cloud switch is gone from the Cloud side**: the Files side handles the phone (its To cloud sends files up).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta27 (237)`.
+- [ ] Play a video, shrink it to the mini player, then open another video (or the same one): the picture shows, not black.
+- [ ] Cloud → Upload: a small cloud icon flies to the Backup tab, which bounces; the folder itself shows no transfers.
+- [ ] Hold cloud files → Save: the download icon flies to Backup. Files side → hold files → To cloud: it flies into the logo.
+- [ ] Tap round buttons and the player's buttons: a ring ripples out. A message pops a tick (or shakes a cross on an error).
+- [ ] Delete a few files: their rows slide away.
+- [ ] Cloud home → Places → Cloud Explorer: folders and files with the path above; open Folder backups → Camera; tap a part of the path; change the order; back goes up.
+
 ## 2.0.0-beta26 · 2026-12-04
 
 PRISM's own picture viewer, the grid picking the right photo, and a few settings tidied (owner's notes after beta25). Not checked on a phone yet.
