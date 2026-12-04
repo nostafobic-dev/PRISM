@@ -46,10 +46,11 @@ Read this first in a new session, then `docs/FUTURE.md` (the plan) and `CLAUDE.m
 | beta17 | Owner wiped the app and tested again: new uploads still "missing". The second beta log showed every failing part id was temporary (low 20 bits = 1). Cause: since beta14 the entry rides in the file's caption; TDLib announces the message (and lists it in the history) while it's still sending, the watcher synced, and the entry was applied under the temporary id; the real one was then ignored. beta16's "AdAway's data is gone" was wrong. Fixed by skipping unsent messages in `texts()` and the watcher, rebuilding saved lists with unsent ids, and repairing before downloads. Owner confirmed it works |
 | beta18 | Owner, about to back up files partly uploaded before, asked for a duplicate check by hash. Every entry already stored the plaintext SHA-256: uploads now skip a file when one of the same size anywhere in the space has the same SHA-256 (`CloudEngine.sameContent`); backups remember skipped keys locally. The owner also decided to keep asking for the Telegram app ID for now |
 | beta19 | Owner forgot the Safe's password and lost its recovery key; asked to delete it with a warning. Built a delete that works while locked: the main engine picks the Safe's messages from the whole channel (`safeMessages`: Safe labels, plus files no main entry ever mentioned, older than 10 minutes; nothing at all if a main entry can't be read), keychains go first, a `SafeReset` entry tells other phones (acted on once per phone) |
+| beta20 | Owner asked for a built-in rounded number pad for the PIN and a Gboard-like keyboard for the password, with a warning for third-party keyboards. `design/SecureKeys.kt` (NumberPad, SecureKeyboard, PhoneKeyboard), `design/SecretEntry.kt`; PinField uses the pad; Safe setup, unlock, recovery and change use them. Privacy policy 2026-12-04.2 |
 
 ## 4. Current state (end of session)
 
-- **Version:** `2.0.0-beta19`, versionCode 229 (state below was written at beta04; see CHANGELOG for beta05–08), package `dev.nostafobic.prism` (debug: `.debug`), minSdk 30, targetSdk 36.
+- **Version:** `2.0.0-beta20`, versionCode 230 (state below was written at beta04; see CHANGELOG for beta05–08), package `dev.nostafobic.prism` (debug: `.debug`), minSdk 30, targetSdk 36.
 - **Tabs:** Download · Queue · Library · Tools · Hub; Settings via the top-bar gear.
 - **Tests:** 104 JVM/Robolectric tests, lint clean. Screenshots render to `app/build/screenshots/`.
 - **Owner testing beta04.** Reported so far:

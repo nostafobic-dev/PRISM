@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-04.1 · applies to PRISM 2.0.0-beta15 and later
+Version 2026-12-04.2 · applies to PRISM 2.0.0-beta20 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -49,6 +49,7 @@ Test builds of PRISM, like the ones shared for testing, keep a detailed log on t
 - **Encrypted folders and the Safe.** Files, file names and folder names are encrypted on your phone (AES-256-GCM, with keys made from your passphrase using Argon2id). Telegram, anyone who gets into your Telegram account, and the PRISM authors can't read them. Without your passphrase or recovery key, nobody can open them, including you; there is no reset. Telegram can still see how many files there are, their sizes and when they were uploaded, and anyone with access to your account can delete them.
 - **Unencrypted folders** (only if you choose this for a folder) are stored as they are, so Telegram and anyone with access to your account can see their contents. Folder names stay encrypted.
 - **Safe PIN or password.** You open the Safe with a 6-digit PIN or a password; either is turned into a key on the phone with Argon2id, like the passphrase. A PIN is quicker but much easier to guess than a password for someone who gets into your Telegram account, because the Safe's locked keys are stored there.
+- **PRISM's own keypad and keyboard.** The Safe's PIN, password and recovery key are typed on PRISM's own number pad and keyboard, so no keyboard app sees them. If you switch to your phone's keyboard, PRISM checks which keyboard app is in use, only to warn you when it's from another company; that check stays on the phone.
 - **Fingerprint unlock** for the Safe uses Android's biometric system (or your screen lock). PRISM never sees your fingerprint, face or screen-lock PIN; Android only tells PRISM that it matched.
 - **Telegram's own terms and privacy policy** apply to everything stored in your Telegram account. PRISM isn't made by or affiliated with Telegram.
 

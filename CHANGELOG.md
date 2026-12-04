@@ -2,6 +2,26 @@
 
 Newest first.
 
+## 2.0.0-beta20 · 2026-12-04
+
+The Safe gets its own number pad and keyboard, so no keyboard app sees its PIN, password or recovery key. Not checked on a phone yet.
+
+**Added**
+- **Round number pad** for the Safe's 6-digit PIN, built into PRISM (like a phone's lock screen): 1–9 with letters, 0 and delete (hold to keep deleting). It replaces the phone's number keyboard for the PIN (N-56).
+- **PRISM's own keyboard** for the Safe's password and recovery key, laid out like Gboard: letters with shift (tap once for a capital, twice for caps lock), ?123 for digits and symbols, =\< for more, space, delete and Unlock / Next / Set up. It works in light and dark. Show / Hide reveals what you typed.
+- **The phone's keyboard is still there:** tap **Phone keyboard**. If your keyboard comes from another company (not the phone maker and not Gboard; SwiftKey or a downloaded keyboard, for example), PRISM warns that keyboard apps can see everything you type and offers **Use PRISM's secure keyboard**. Your choice is remembered.
+- You can still switch the Safe between a PIN and a password in Safe settings.
+
+**Changed**
+- Privacy policy 2026-12-04.2: mentions PRISM's own keypad and keyboard and the keyboard check (it stays on the phone). You're asked to agree once.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta20 (230)`; agree to the updated privacy policy.
+- [ ] Set up or open the Safe with a PIN: the round pad appears instead of the phone's keyboard; hold delete to clear.
+- [ ] Switch the Safe to a password (Safe settings), lock it, open it: PRISM's keyboard appears; shift, caps lock (double tap) and ?123 work; Show reveals the text.
+- [ ] Tap **Phone keyboard** with a non-Google keyboard set (SwiftKey, for example): the warning appears; **Use PRISM's secure keyboard** switches back.
+- [ ] The recovery key screen uses PRISM's keyboard too (capitals and digits).
+
 ## 2.0.0-beta19 · 2026-12-04
 
 Delete the Safe, even when its PIN or password and recovery key are lost. Not checked on a phone yet.

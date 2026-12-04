@@ -89,6 +89,8 @@ import dev.nostafobic.prism.design.GlassDialog
 import dev.nostafobic.prism.design.GlassDivider
 import dev.nostafobic.prism.design.GlassField
 import dev.nostafobic.prism.design.PinField
+import dev.nostafobic.prism.design.SecretEntry
+import dev.nostafobic.prism.design.SecretSlot
 import dev.nostafobic.prism.design.GlassSegmented
 import dev.nostafobic.prism.design.GlassIconButton
 import dev.nostafobic.prism.design.GlassPanel
@@ -587,10 +589,9 @@ private fun SafeSetup(cloud: Cloud) {
             })
             Note("A PIN is quick but easier to guess than a password for someone who gets into your Telegram. You'll get a recovery key next.")
         } else {
-            GlassField(first, { first = it.take(256) }, Modifier.fillMaxWidth(), label = "Safe password", visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
-            GlassField(second, { second = it.take(256) }, Modifier.fillMaxWidth(), label = "Type it again", visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), isError = second.length >= first.length && second.isNotEmpty() && second != first)
+            // beta20: typed on PRISM's own keyboard unless the user picks the phone's (with a warning for other companies' keyboards).
+            SecretEntry(listOf(SecretSlot("Safe password", first, { first = it }), SecretSlot("Type it again", second, { second = it })),
+                "Set up", ready = first.length >= 8 && first == second, onDone = { cloud.setupSafe(first.toCharArray()); first = ""; second = "" })
             Note(when {
                 second.length >= first.length && second.isNotEmpty() && second != first -> "The two don't match."
                 first.length < 8 -> "At least 8 characters. Nobody can reset it; you'll get a recovery key next."
@@ -651,15 +652,16 @@ private fun SafeLocked(cloud: Cloud, error: String) {
             if (error.isNotBlank()) Note(error.replace("passphrase", "PIN"), PrismColors.Fault)
             GlassButton("Use the Safe's recovery key", { recovery = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Quiet)
         } else if (!recovery) {
-            GlassField(passphrase, { passphrase = it }, Modifier.fillMaxWidth(), label = "Safe password", visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
+            SecretEntry(listOf(SecretSlot("Safe password", passphrase, { passphrase = it })), "Unlock", ready = passphrase.isNotEmpty(),
+                onDone = { cloud.unlockSafe(passphrase.toCharArray(), context); passphrase = "" })
             if (error.isNotBlank()) Note(error, PrismColors.Fault)
             GlassButton("Unlock", { cloud.unlockSafe(passphrase.toCharArray(), context); passphrase = "" }, Modifier.fillMaxWidth(),
                 kind = if (finger && !cloud.strict) ButtonKind.Secondary else ButtonKind.Primary, enabled = passphrase.isNotEmpty())
             GlassButton("Use the Safe's recovery key", { recovery = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Quiet)
         } else {
-            GlassField(code, { code = it.uppercase().take(48) }, Modifier.fillMaxWidth(), label = "Recovery key", placeholder = "XXXX-XXXX-XXXX-…",
-                keyboardOptions = KeyboardOptions(autoCorrectEnabled = false), textStyle = Prism.type.body.copy(fontFamily = FontFamily.Monospace))
+            SecretEntry(listOf(SecretSlot("Recovery key", code, { code = it }, hidden = false)), "Unlock", ready = code.length >= 32,
+                onDone = { cloud.unlockSafeWithRecovery(code) }, accept = { c -> c.uppercaseChar().takeIf { it in 'A'..'Z' || it in '0'..'9' || it == '-' } },
+                maxLength = 48, upper = true, monospace = true)
             if (error.isNotBlank()) Note(error, PrismColors.Fault)
             GlassButton("Unlock with recovery key", { cloud.unlockSafeWithRecovery(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = code.length >= 32)
             GlassButton("Use the passphrase", { recovery = false }, Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
@@ -1496,8 +1498,10 @@ private fun ChangeSafeSecret(cloud: Cloud, pin: Boolean, dismiss: () -> Unit) {
             busy = true
             cloud.changeSafeSecret(digits.toCharArray(), true) { error -> busy = false; if (error == null) { toast.show("The Safe now opens with the new PIN"); dismiss() } else toast.show(error, error = true) }
         })
-        else GlassField(value, { value = it.take(256) }, Modifier.fillMaxWidth(), label = "New password", visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
+        else SecretEntry(listOf(SecretSlot("New password", value, { value = it })), "Save", ready = value.length >= 8 && !busy, onDone = {
+            busy = true
+            cloud.changeSafeSecret(value.toCharArray(), false) { error -> busy = false; if (error == null) { toast.show("The Safe now opens with the new password"); dismiss() } else toast.show(error, error = true) }
+        })
         if (busy) GlassProgress(null)
         Note("The Safe's files stay as they are, and your recovery key keeps working.")
     }

@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta20: the Safe's own keys (owner's request)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Round number pad for the PIN; Gboard-style keyboard for the password and recovery key; phone keyboard on request, warned when from another company | ✅ code + tests + screenshots (`SecureKeysTest`) · *Test this* on a phone (N-56) |
+
 ## 2.0.0-beta19: delete the Safe (owner's request)
 
 | # | Item | Status |

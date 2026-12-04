@@ -30,7 +30,7 @@ import dev.nostafobic.prism.design.PrismText
 /** PRISM's privacy policy (assets/privacy.md, the same text as PRIVACY.md in the repository) and the agreement to it. */
 object PrivacyPolicy {
     /** Bump with the policy's "Version" line; a new version is shown once before PRISM continues. */
-    const val VERSION = "2026-12-04.1"
+    const val VERSION = "2026-12-04.2"
 
     fun text(context: Context): String = runCatching { context.assets.open("privacy.md").bufferedReader().use { it.readText() } }
         .getOrDefault("The privacy policy couldn't be loaded. It's in PRIVACY.md in PRISM's source code.")
