@@ -17,6 +17,7 @@ import dev.nostafobic.prism.cloud.channelChoice
 import dev.nostafobic.prism.cloud.keyStep
 import dev.nostafobic.prism.cloud.RecoveryKey
 import dev.nostafobic.prism.cloud.TelegramLimits
+import dev.nostafobic.prism.cloud.unsentMessageId
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
@@ -473,5 +474,32 @@ class CloudTest {
         // The entry reached the channel with the last part, but its earlier parts were deleted: a Remove takes it back.
         val other = CloudEngine(channel, master, temp.newFolder()).apply { sync() }
         assertEquals("nothing listed on another phone either", 0, other.index.size)
+    }
+
+    /** beta17: the ids from the owner's log were temporary ones, given while a message is still sending. */
+    @Test fun temporaryMessageIdsAreRecognised() {
+        for (id in listOf(217055233L, 219152385L, 220200961L)) assertTrue("$id is temporary", unsentMessageId(id))
+        assertFalse(unsentMessageId(208L shl 20))
+        assertFalse(unsentMessageId(0))
+    }
+
+    @Test fun aListSavedWithATemporaryIdIsReadAgainFromTheChannel() = runBlocking {
+        val channel = FakeChannel()
+        val master = CloudCrypto.randomKey()
+        val phone = CloudEngine(channel, master, temp.newFolder())
+        val bytes = Random(11).nextBytes(4000)
+        val uploaded = phone.upload(source("02-Door-Logo.jpg", bytes, "image/jpeg"), "")
+        // What beta14-16 did: read the entry from the message while it was still sending, under its temporary id.
+        val (sentId, caption) = channel.captioned.entries.single().toPair()
+        val wrong = CloudIndex().apply { apply(CloudMessages.readOp(master, caption)!!, sentId + 777) }
+        val broken = CloudEngine(channel, master, temp.newFolder(), index = wrong)
+        assertEquals(listOf(sentId + 777), broken.index.get(uploaded.id)!!.parts)
+        assertTrue(broken.index.hasUnsentIds { it == sentId + 777 })
+        assertFalse(phone.index.hasUnsentIds { it == sentId + 777 })
+        // Reading it again from the channel puts the file where it really is.
+        broken.rebuild()
+        assertEquals(listOf(sentId), broken.index.get(uploaded.id)!!.parts)
+        val out = ByteArrayOutputStream(); broken.download(broken.index.get(uploaded.id)!!, out)
+        assertArrayEquals(bytes, out.toByteArray())
     }
 }

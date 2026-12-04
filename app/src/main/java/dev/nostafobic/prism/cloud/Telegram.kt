@@ -60,6 +60,13 @@ object TelegramLimits {
     const val READ_PATIENCE_S = 20
 }
 
+/**
+ * Whether [id] belongs to a message that isn't on Telegram's servers yet (still sending, failed, or local). TDLib
+ * gives sent messages ids that are multiples of 2^20; a message still on its way has a temporary id with low bits set,
+ * and gets a new one once sent (beta17: PRISM once saved such temporary ids as files' locations).
+ */
+internal fun unsentMessageId(id: Long): Boolean = id and 0xFFFFFL != 0L
+
 /** An error Telegram returned. [retryAfter] is set for flood limits ("Too Many Requests: retry after N"). */
 class TelegramException(val code: Int, message: String) : Exception(message) {
     val retryAfter: Int? get() = Regex("retry after (\\d+)").find(message.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
@@ -290,6 +297,9 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
             var reached = false
             for (m in batch) {
                 if (m.id <= after) { reached = true; break }
+                // A message still sending (PRISM's own upload, with its entry in the caption) shows in the history under a
+                // temporary id; reading it then saved that id as the file's location. Only sent messages count (beta17).
+                if (m.sendingState != null || unsentMessageId(m.id)) continue
                 when (val content = m.content) {
                     is TdApi.MessageText -> out += m.id to content.text.text
                     // An upload's log entry rides in its file's caption, and a preview pack's in its own (beta14).

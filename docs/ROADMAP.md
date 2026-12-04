@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta17: temporary message ids (owner's second beta log)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Sync and the live watcher skip messages still sending; saved Cloud and Safe lists with temporary ids are read again; downloads repair first | ✅ code + tests (`aListSavedWithATemporaryIdIsReadAgainFromTheChannel`) · *Test this* on a phone (N-53) |
+
 ## 2.0.0-beta16: cloud downloads (owner's report with the beta log)
 
 | # | Item | Status |

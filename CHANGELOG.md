@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2.0.0-beta17 · 2026-12-04
+
+Files uploaded since beta14 download again. Nothing was lost. Not checked on a phone yet.
+
+**Fixed**
+- **"Part of this file is no longer in your PRISM Cloud channel"** for files uploaded since beta14 (and "Telegram says: Not found" for AdAway). The data was never missing: beta16's message was wrong. Since beta14 a file's entry rides in the caption of its own message. While that message was still sending, Telegram's library already showed it under a temporary number, PRISM read the entry right then, and kept that temporary number as the file's location. When the message got its real number a moment later, PRISM ignored it, because it already had the file. Older files had their entries in separate messages sent afterwards, so they were fine (N-53).
+  - PRISM now reads only messages that have been sent.
+  - A file list saved with a temporary number is read again from Telegram the first time the cloud (or the Safe) opens, so your existing files repair themselves.
+  - A download whose numbers look temporary reads the list again first, then downloads from the right place.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta17 (227)`.
+- [ ] Open Cloud: the files you uploaded on beta14–16 (02-Door-Logo.jpg, the DumpC2J zip, AdAway) download and open.
+- [ ] Upload a new file, then download it right away: it works.
+- [ ] Previews of new uploads appear (they come in packs of ten, or after the upload batch ends).
+- [ ] If something fails: **You → Beta log → Share log**.
+
 ## 2.0.0-beta16 · 2026-12-04
 
 Downloads from your cloud keep going when you leave the screen, and a file whose data is gone says so plainly. Not checked on a phone yet.

@@ -1,6 +1,6 @@
 # PRISM status: what's done, what's left, what's untested
 
-Written 2026-12-04, at `2.0.0-beta16` (versionCode 226). Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
+Written 2026-12-04, at `2.0.0-beta17` (versionCode 227). Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
 
 ## Done (by version)
 
@@ -12,6 +12,7 @@ Written 2026-12-04, at `2.0.0-beta16` (versionCode 226). Branch `main` on `nosta
 | beta08 | New look (warm paper, white cards, black pills, light/dark), motion, the owner's new 2D logo and app icon, press shade fix |
 | beta09 | Four sides (Media, Hub, Cloud, Files), profile button, welcome tour, Files side (categories, starred, search, large files, duplicates, app backup), folder backup, Telegram sign-in fixes, passphrase once per phone, PRISM pull instead of stretch |
 | beta10 | Watch a friend's broadcast in the app (files + live screen), installer for .apk/.apks/.xapk, audio and subtitle tracks, leaner web hub, transfer-code fix, 30 s codes, code boxes + copy buttons, no hold-to-copy |
+| beta17 | Downloads of files uploaded since beta14 fixed (temporary message ids saved as locations); saved lists repair themselves |
 | beta16 | Cloud downloads keep going when the screen is left; missing parts explained; no more half-taken-back uploads; previews three at a time |
 | beta15 | Cloud start fixed at the root (wait for Telegram's connection, load and open the channel, no false empty, no second channel); beta log for test builds |
 | beta14 | About a third as many Telegram messages per upload: entry in the file's caption, previews in packs of ten, self-adjusting gap (N-49) |
@@ -19,7 +20,7 @@ Written 2026-12-04, at `2.0.0-beta16` (versionCode 226). Branch `main` on `nosta
 | beta12 | The Safe and app-lock crash from the owner's error report: `USE_BIOMETRIC` was never declared |
 | beta11 | The owner's 14-item bugs list: Send/Receive phone to phone with QR codes (Nearby dropped), Clipboard tab, no-Wi-Fi card with a hotspot shortcut, Safe PIN or password, app lock, Safe/cloud crash fixes and a local error report, Telegram flood waits, stop and duplicate skipping, logo side switching, pull to refresh, Cloud kinds and backed-up marks, backup tab live only, player fixes |
 
-Details: `CHANGELOG.md` (user-facing, with a **Test this** list per version) and `docs/DECISIONS.md` (why, N-29 to N-52).
+Details: `CHANGELOG.md` (user-facing, with a **Test this** list per version) and `docs/DECISIONS.md` (why, N-29 to N-53).
 
 ## Left: limits in what's built
 

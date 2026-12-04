@@ -106,6 +106,13 @@ class CloudEngine(
         changed
     }
 
+    /** Forgets the tree and reads it again from the whole log (beta17: repairs ids saved by mistake). */
+    suspend fun rebuild(): Boolean {
+        lock.withLock { index = CloudIndex(); version++ }
+        sync()
+        return true
+    }
+
     private suspend fun commit(op: CloudOp): Long {
         val message = backend.sendText(CloudMessages.op(masterKey, op, safe))
         lock.withLock { if (index.apply(op, message)) version++ }

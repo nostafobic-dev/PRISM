@@ -593,7 +593,10 @@ class Cloud private constructor(private val context: Context) {
     private suspend fun open(master: ByteArray) {
         val backend = backend ?: return
         secrets.put(MASTER, master)
-        val cached = runCatching { secrets.get(INDEX)?.let { CloudIndex.read(JSONObject(String(it))) } }.getOrNull()
+        val saved = runCatching { secrets.get(INDEX)?.let { CloudIndex.read(JSONObject(String(it))) } }.getOrNull()
+        // A list saved by beta14–16 may hold temporary ids of messages that were still sending: read it again (beta17).
+        val cached = saved?.takeUnless { it.hasUnsentIds(::unsentMessageId) }
+        if (saved != null && cached == null) PrismLog.w("cloud", "The saved file list had ids of messages that were still sending; reading it again from Telegram")
         val engine = CloudEngine(backend, master, tempDir, index = cached ?: CloudIndex())
         // The Safe's keychain is an ordinary message in the same channel; the main log's sync spots it.
         engine.onOtherText = { _, text -> CloudMessages.readKeychain(text, safe = true)?.let(::foundSafe) }
@@ -613,7 +616,8 @@ class Cloud private constructor(private val context: Context) {
         watcher?.invoke()
         watcher = telegram?.listen { update ->
             // Log entries are texts, or captions of uploads and preview packs (beta14).
-            if (update is TdApi.UpdateNewMessage && update.message.chatId == backend.chatId) {
+            // PRISM's own messages still sending are skipped: their temporary ids aren't where the files end up (beta17).
+            if (update is TdApi.UpdateNewMessage && update.message.chatId == backend.chatId && update.message.sendingState == null) {
                 val content = update.message.content
                 if (content is TdApi.MessageText || (content is TdApi.MessageDocument && !content.caption?.text.isNullOrEmpty())) refresh()
             }
@@ -866,7 +870,9 @@ class Cloud private constructor(private val context: Context) {
             secrets.plain(SAFE_INDEX)?.let { CloudIndex.read(JSONObject(String(CloudCrypto.open(key, CloudCrypto.unb64(it), SAFE_INDEX_PURPOSE)))) }
         }.getOrNull()
         safeKey = key
-        val safe = CloudEngine(backend, key, tempDir, safe = true, index = cached ?: CloudIndex())
+        val usable = cached?.takeUnless { it.hasUnsentIds(::unsentMessageId) }
+        if (cached != null && usable == null) PrismLog.w("safe", "The Safe's saved list had ids of messages that were still sending; reading it again")
+        val safe = CloudEngine(backend, key, tempDir, safe = true, index = usable ?: CloudIndex())
         safeEngine = safe
         safeState.value = SafePhase.Open
         versionState.update { it + 1 }
@@ -1068,8 +1074,15 @@ class Cloud private constructor(private val context: Context) {
         return download.await()
     }
 
-    private suspend fun fetchNow(node: CloudNode, space: CloudSpace): File {
+    private suspend fun fetchNow(asked: CloudNode, space: CloudSpace): File {
         val engine = engineFor(space) ?: throw CloudTransferException(if (space == CloudSpace.Safe) "The Safe is locked." else "The cloud is locked.")
+        // A file listed with a temporary id (saved by beta14–16 while its message was still sending): read the list
+        // again from Telegram, then download from where the file really is (beta17).
+        val node = if (asked.parts.any(::unsentMessageId)) {
+            PrismLog.w("cloud", "File ${asked.id} was listed with a temporary id; reading the list again")
+            runCatching { engine.rebuild(); changed(space) }
+            engine.index.get(asked.id) ?: asked
+        } else asked
         val folder = File(context.cacheDir, (if (space == CloudSpace.Safe) "safe-open/" else "cloud-open/") + node.id).apply { mkdirs() }
         val target = File(folder, CloudEngine.sanitize(node.name))
         if (target.isFile && target.length() == node.size) return target

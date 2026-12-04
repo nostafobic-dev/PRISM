@@ -257,6 +257,10 @@ class CloudIndex {
         return files.sumOf { it.size } to files.size
     }
 
+    /** Whether any id in the tree is one [unsent] says isn't a sent message (a temporary id saved by mistake, beta17). */
+    fun hasUnsentIds(unsent: (Long) -> Boolean): Boolean = unsent(last) ||
+        nodes.values.any { n -> n.parts.any(unsent) || n.thumb?.let(unsent) == true || (n.message != 0L && unsent(n.message)) }
+
     /** Sources already backed up (camera roll). */
     fun sources(): Set<String> = nodes.values.mapNotNullTo(HashSet()) { it.source }
 
