@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2.0.0-beta33 · 2026-12-04
+
+Cloud videos stream too (owner's request). Everything in beta28 and beta32 is still to be tested.
+
+**Changed**
+- **Cloud videos stream like songs** (N-80): no whole download before playing. A video starts after its first megabyte or so, seeking jumps straight there, and PRISM keeps 16 MB coming ahead (songs: 4 MB) for higher bitrates.
+- **The list is the queue** for videos too: tapping one queues the other videos in that folder (or in Photos & videos), so Next and Previous work; the next video's start is fetched ahead.
+- What stays in Telegram's local copy for replaying: the last six songs or videos, and at most 1.5 GB of them.
+- A video found by search streams too. **Open in another app** still downloads it whole first.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta33 (243)`.
+- [ ] Cloud → a folder with videos (or Photos & videos) → tap a video: it starts within a few seconds, without a download in the Backup tab.
+- [ ] Drag the seek bar to the middle and near the end: it plays from there after a moment.
+- [ ] Next / Previous between videos; a wide video turns sideways as before.
+- [ ] A long, high-quality video: does it keep up without pausing on your connection?
+- [ ] Everything in beta32's and beta28's **Test this** below.
+
 ## 2.0.0-beta32 · 2026-12-04
 
 Songs play straight from the cloud, like a music app (owner's request). Everything in beta28 is still to be tested.

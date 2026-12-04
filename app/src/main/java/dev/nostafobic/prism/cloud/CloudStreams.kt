@@ -17,8 +17,8 @@ import java.io.IOException
 import java.io.InterruptedIOException
 
 /**
- * Songs played straight from the cloud (beta32). The player gets a `prism-cloud://cloud/<id>/<name>` address per
- * song (or `prism-cloud://safe/…`) and reads it through [CloudDataSource], which asks [Cloud] for a [CloudReader]:
+ * Songs (beta32) and videos (beta33) played straight from the cloud. The player gets a
+ * `prism-cloud://cloud/<id>/<name>` address per file (or `prism-cloud://safe/…`) and reads it through [CloudDataSource], which asks [Cloud] for a [CloudReader]:
  * only the part being played is downloaded and decrypted, in memory. The name at the end only tells the player the
  * file's type.
  */

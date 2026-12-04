@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta33: cloud videos stream (owner's request)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Videos stream like songs (16 MB ahead), queued with the list's other videos; kept copies capped at six files and 1.5 GB | ✅ code (same reader as beta32, tested there) · *Test this* on a phone (N-80) |
+
 ## 2.0.0-beta32: cloud songs stream like a music app (owner's request)
 
 | # | Item | Status |

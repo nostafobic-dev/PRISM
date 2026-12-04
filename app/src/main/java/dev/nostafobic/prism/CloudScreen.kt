@@ -977,16 +977,11 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, top:
                     .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't download ${node.name}.", error = true) }
             }
             // beta32: songs stream straight from the cloud, with the rest of the list as the queue, like a music app.
-            node.kind == CloudNode.Kind.Audio -> {
-                val songs = (kindNodes ?: items).filter { !it.folder && it.kind == CloudNode.Kind.Audio }.ifEmpty { listOf(node) }
-                val start = songs.indexOfFirst { it.id == node.id }.coerceAtLeast(0)
-                PlayerActivity.open(context, songs.map { dev.nostafobic.prism.cloud.CloudStreams.uri(space, it) }, songs.map { it.name }, start, secure = safe)
-            }
-            node.kind == CloudNode.Kind.Video -> scope.launch {
-                runCatching {
-                    val file = cloud.fetchToCache(node, space)
-                    PlayerActivity.open(context, listOf(GrabFiles.uriFor(context, file)), listOf(node.name), secure = safe)
-                }.onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
+            // beta33: videos too, queued with the other videos in the list.
+            node.kind == CloudNode.Kind.Audio || node.kind == CloudNode.Kind.Video -> {
+                val queue = (kindNodes ?: items).filter { !it.folder && it.kind == node.kind }.ifEmpty { listOf(node) }
+                val start = queue.indexOfFirst { it.id == node.id }.coerceAtLeast(0)
+                PlayerActivity.open(context, queue.map { dev.nostafobic.prism.cloud.CloudStreams.uri(space, it) }, queue.map { it.name }, start, secure = safe)
             }
             safe -> external = node
             else -> openExternally(node)
@@ -1584,8 +1579,8 @@ private fun CloudSearchPage(cloud: Cloud, openFolder: (String) -> Unit) {
                     // Holding a search result opens the folder it's in.
                     CloudRow(cloud, node, CloudSpace.Cloud, selecting = false, selected = false, onOpen = {
                         if (node.folder) openFolder(node.id)
-                        // beta32: a song found by search streams too.
-                        else if (node.kind == CloudNode.Kind.Audio)
+                        // beta32: a song found by search streams too (beta33: and a video).
+                        else if (node.kind == CloudNode.Kind.Audio || node.kind == CloudNode.Kind.Video)
                             PlayerActivity.open(context, listOf(dev.nostafobic.prism.cloud.CloudStreams.uri(CloudSpace.Cloud, node)), listOf(node.name))
                         else scope.launch {
                             runCatching {

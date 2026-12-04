@@ -158,9 +158,9 @@ class PlayerActivity : ComponentActivity() {
             index = p.currentMediaItemIndex, queue = queue,
             repeat = p.repeatMode, shuffle = p.shuffleModeEnabled, speed = p.playbackParameters.speed,
             error = p.playerError?.let { e ->
-                // beta32: a song from the cloud that can't be fetched says so, not "damaged".
+                // beta32: a song (beta33: or video) from the cloud that can't be fetched says so, not "damaged".
                 if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(p.currentMediaItem?.localConfiguration?.uri ?: p.currentMediaItem?.mediaId?.let(Uri::parse)) &&
-                    e.errorCode in 2000..2999) "Couldn't reach your cloud for this song. Check your connection; it tries again when you press play."
+                    e.errorCode in 2000..2999) "Couldn't reach your cloud. Check your connection; it tries again when you press play."
                 else "This file can't be played here. It may be damaged or use an unsupported codec."
             }.orEmpty(),
             audioTracks = tracks(p, C.TRACK_TYPE_AUDIO), textTracks = tracks(p, C.TRACK_TYPE_TEXT),
@@ -242,7 +242,7 @@ class PlayerActivity : ComponentActivity() {
             controller?.currentMediaItem?.let { item ->
                 val uri = android.net.Uri.parse(item.mediaId)
                 controller?.pause()
-                // beta32: a streamed cloud song is downloaded whole first, then handed over like any file.
+                // beta32: a streamed cloud song or video is downloaded whole first, then handed over like any file.
                 val cloud = dev.nostafobic.prism.cloud.Cloud.get(this@PlayerActivity)
                 val streamed = cloud.nodeFor(uri)
                 if (streamed != null) lifecycleScope.launch {

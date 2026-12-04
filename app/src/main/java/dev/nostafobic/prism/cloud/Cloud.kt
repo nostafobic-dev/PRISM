@@ -1434,7 +1434,7 @@ class Cloud private constructor(private val context: Context) {
     // Streaming (beta32)
     // ---------------------------------------------------------------------------------------------
 
-    /** Readers of the songs played lately, newest last; older ones' downloaded data is dropped from TDLib's copy. */
+    /** Readers of the songs and videos played lately, newest last; older ones' downloaded data is dropped from TDLib's copy. */
     private val readers = LinkedHashMap<String, CloudReader>(8, 0.75f, true)
     private var warming: Job? = null
 
@@ -1452,12 +1452,16 @@ class Cloud private constructor(private val context: Context) {
             engineFor(space) ?: throw CloudLockedException("Open your cloud first.")
         }
         val node = engine.index.get(id)?.takeIf { !it.folder } ?: throw CloudTransferException("This file isn't in your cloud any more.")
-        val reader = engine.reader(node)
+        // Videos need more coming ahead than songs (beta33): several MB a second at higher qualities.
+        val reader = engine.reader(node, ahead = if (node.kind == CloudNode.Kind.Video) VIDEO_AHEAD else SONG_AHEAD)
         val dropped = synchronized(readers) {
             readers[key]?.let { return it }
             readers[key] = reader
             val old = ArrayList<CloudReader>()
-            while (readers.size > STREAMS_KEPT) { val first = readers.keys.first(); old += readers.remove(first)!! }
+            // At most six files, and (videos being big) at most 1.5 GB of them, always keeping the newest.
+            while (readers.size > 1 && (readers.size > STREAMS_KEPT || readers.values.sumOf { it.length } > STREAMS_BYTES)) {
+                val first = readers.keys.first(); old += readers.remove(first)!!
+            }
             old
         }
         PrismLog.i("cloud", "Streaming ${node.id} (${node.size} bytes, ${node.parts.size} part(s))")
@@ -1639,6 +1643,10 @@ class Cloud private constructor(private val context: Context) {
         internal const val STUCK_MS = 20_000L
         /** How many songs' downloaded data stays in TDLib's copy for replaying (beta32). */
         private const val STREAMS_KEPT = 6
+        /** …and at most this much of them, since videos are big (beta33). */
+        private const val STREAMS_BYTES = 1536L shl 20
+        private const val SONG_AHEAD = 4L shl 20
+        private const val VIDEO_AHEAD = 16L shl 20
         const val CHANNEL_TITLE = "PRISM Cloud"
         const val SKIPPED = "Already in this folder, skipped"
         const val MARKER = "[prism-cloud:v1]"
