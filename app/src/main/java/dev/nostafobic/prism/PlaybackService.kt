@@ -23,6 +23,7 @@ class PlaybackService : MediaSessionService() {
     private val main = Handler(Looper.getMainLooper())
     private var fade: Runnable? = null
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         val player = ExoPlayer.Builder(this)
@@ -30,11 +31,15 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .setSeekBackIncrementMs(10_000).setSeekForwardIncrementMs(10_000)
+            // beta32: songs straight from the cloud (prism-cloud://), streamed as they play.
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
+                androidx.media3.datasource.DefaultDataSource.Factory(this, dev.nostafobic.prism.cloud.PrismNetworkDataSource.Factory(this))))
             .build()
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 // "End of item" sleep: stop when the item that was playing finishes.
                 if (sleepState.value.endOfItem && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) { player.pause(); clearSleep() }
+                warmNext(player)
             }
             override fun onPlaybackStateChanged(state: Int) {
                 if (state == Player.STATE_ENDED && sleepState.value.endOfItem) clearSleep()
@@ -42,10 +47,18 @@ class PlaybackService : MediaSessionService() {
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
                 activeState.value = player.mediaItemCount > 0
                 if (player.mediaItemCount == 0) secureState.value = false
+                warmNext(player)
             }
         })
         session = MediaSession.Builder(this, player).build()
         instance = this
+    }
+
+    /** beta32: the start of the next cloud song is fetched while this one plays, so Next starts at once. */
+    private fun warmNext(player: Player) {
+        val next = player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET } ?: return
+        val uri = player.getMediaItemAt(next).localConfiguration?.uri ?: return
+        if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(uri)) dev.nostafobic.prism.cloud.Cloud.get(this).warmStream(uri)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session

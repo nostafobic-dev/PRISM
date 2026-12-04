@@ -43,6 +43,96 @@ interface CloudBackend {
     suspend fun pin(id: Long)
     /** Every sent message in the channel, oldest first: its text or caption, whether it holds a file, and when it was sent. */
     suspend fun messages(): List<ChannelMessage>
+
+    /** The size in bytes of the document in message [id] (beta32, for streaming). */
+    suspend fun partSize(id: Long): Long = fetch(id) {}.length().also { release(id) }
+
+    /**
+     * [length] bytes at [offset] of the document in message [id], downloading only that range and asking for up to
+     * [ahead] more in the background (beta32, for streaming). This fallback downloads the whole document.
+     */
+    suspend fun readRange(id: Long, offset: Long, length: Int, ahead: Long = 0): ByteArray {
+        val file = fetch(id) {}
+        try {
+            return withContext(Dispatchers.IO) {
+                java.io.RandomAccessFile(file, "r").use { f -> ByteArray(length).also { f.seek(offset); f.readFully(it) } }
+            }
+        } finally { release(id) }
+    }
+}
+
+/**
+ * Random access to a file's plaintext without downloading all of it (beta32), for playing songs straight from the
+ * cloud. A read fetches only the 1 MiB segment it falls in (asking Telegram to keep [ahead] bytes coming after it),
+ * decrypts that segment on its own (the file format allows it, see [CloudCrypto]) and keeps the last few in memory.
+ * Nothing decrypted is written to storage.
+ */
+class CloudReader internal constructor(private val backend: CloudBackend, val node: CloudNode, private val ahead: Long) {
+    /** The plaintext's length. */
+    val length: Long get() = node.size
+    private val lock = Mutex()
+    private var header: ByteArray? = null
+    private var sizes: LongArray? = null
+    private val cache = LinkedHashMap<Long, ByteArray>(4, 0.75f, true)
+    private val stored = if (node.encrypted) CloudCrypto.encryptedSize(node.size) else node.size
+    private val segments = if (node.size == 0L) 1L else (node.size + CloudCrypto.SEGMENT - 1) / CloudCrypto.SEGMENT
+
+    /** Copies up to [count] bytes at [position] into [into]; -1 at the end. Waits for the network when it must. */
+    suspend fun read(position: Long, into: ByteArray, offset: Int, count: Int): Int {
+        if (position >= length || count <= 0) return if (count <= 0) 0 else -1
+        val index = position / CloudCrypto.SEGMENT
+        val plain = segment(index)
+        val at = (position - index * CloudCrypto.SEGMENT).toInt()
+        val n = minOf(count, plain.size - at)
+        if (n <= 0) return -1
+        System.arraycopy(plain, at, into, offset, n)
+        return n
+    }
+
+    /** Fetches the segment at [position] ahead of time (the start of the next song). */
+    suspend fun warm(position: Long = 0) { if (position < length || length == 0L) segment(position / CloudCrypto.SEGMENT) }
+
+    private suspend fun segment(index: Long): ByteArray = lock.withLock {
+        cache[index]?.let { return@withLock it }
+        val plain = if (node.encrypted) {
+            val key = node.key ?: throw CloudLockedException("This file has no key.")
+            val head = header ?: stored(0, CloudCrypto.HEADER_BYTES).also { header = it }
+            val start = CloudCrypto.HEADER_BYTES + index * (CloudCrypto.SEGMENT + CloudCrypto.TAG_BYTES)
+            val end = minOf(start + CloudCrypto.SEGMENT + CloudCrypto.TAG_BYTES, stored)
+            CloudCrypto.decryptSegment(key, head, index, index == segments - 1, stored(start, (end - start).toInt()))
+        } else {
+            val start = index * CloudCrypto.SEGMENT
+            stored(start, minOf(CloudCrypto.SEGMENT.toLong(), node.size - start).toInt())
+        }
+        cache[index] = plain
+        while (cache.size > 3) cache.remove(cache.keys.first())
+        plain
+    }
+
+    /** [count] bytes at [offset] of the file as stored (ciphertext for encrypted files), across its parts. */
+    private suspend fun stored(offset: Long, count: Int): ByteArray {
+        val sizes = sizes ?: (if (node.parts.size == 1) longArrayOf(stored) else LongArray(node.parts.size) { 0 }.also { s ->
+            node.parts.forEachIndexed { i, id -> s[i] = backend.partSize(id) }
+        }).also { sizes = it }
+        val out = ByteArray(count)
+        var filled = 0
+        var base = 0L
+        for ((i, id) in node.parts.withIndex()) {
+            val size = sizes[i]
+            val at = offset + filled
+            if (filled < count && at < base + size) {
+                val local = at - base
+                val take = minOf(size - local, (count - filled).toLong()).toInt()
+                val got = backend.readRange(id, local, take, ahead)
+                if (got.size < take) throw CloudTransferException("Telegram sent less of this file than asked.")
+                System.arraycopy(got, 0, out, filled, take)
+                filled += take
+            }
+            base += size
+        }
+        if (filled != count) throw CloudTransferException("A part of this file is missing from the channel.")
+        return out
+    }
 }
 
 /** One message of the channel, for deleting the Safe without its key (beta19). [sent] is in milliseconds. */
@@ -344,6 +434,12 @@ class CloudEngine(
         } finally {
             files.forEach { (id, _) -> runCatching { backend.release(id) } }
         }
+    }
+
+    /** Streams [node] (beta32): see [CloudReader]. */
+    fun reader(node: CloudNode, ahead: Long = 4L shl 20): CloudReader {
+        require(!node.folder) { "Folders can't be played." }
+        return CloudReader(backend, node, ahead)
     }
 
     /** The small preview stored with [node] (a message of its own, or its slice of a pack), or null. */

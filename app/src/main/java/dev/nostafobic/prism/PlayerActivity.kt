@@ -157,7 +157,12 @@ class PlayerActivity : ComponentActivity() {
             video = video, aspect = aspect.coerceIn(0.4f, 2.4f),
             index = p.currentMediaItemIndex, queue = queue,
             repeat = p.repeatMode, shuffle = p.shuffleModeEnabled, speed = p.playbackParameters.speed,
-            error = p.playerError?.let { "This file can't be played here. It may be damaged or use an unsupported codec." }.orEmpty(),
+            error = p.playerError?.let { e ->
+                // beta32: a song from the cloud that can't be fetched says so, not "damaged".
+                if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(p.currentMediaItem?.localConfiguration?.uri ?: p.currentMediaItem?.mediaId?.let(Uri::parse)) &&
+                    e.errorCode in 2000..2999) "Couldn't reach your cloud for this song. Check your connection; it tries again when you press play."
+                else "This file can't be played here. It may be damaged or use an unsupported codec."
+            }.orEmpty(),
             audioTracks = tracks(p, C.TRACK_TYPE_AUDIO), textTracks = tracks(p, C.TRACK_TYPE_TEXT),
             hasNext = p.hasNextMediaItem(), hasPrevious = p.hasPreviousMediaItem(),
         )
@@ -168,6 +173,9 @@ class PlayerActivity : ComponentActivity() {
             if (aspect > 1.05f) lockOrientation(true)
             else if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) lockOrientation(false)
         }
+        // beta32: a cloud song's cover comes from the song itself, once the player has read its tags.
+        if (events != null && events.contains(Player.EVENT_MEDIA_METADATA_CHANGED) && dev.nostafobic.prism.cloud.CloudStreams.isCloud(view.queue.getOrNull(view.index)?.uri))
+            lifecycleScope.launch { loadArt() }
         if (video && p.isPlaying) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         updatePip()
@@ -206,13 +214,17 @@ class PlayerActivity : ComponentActivity() {
     private suspend fun loadArt() {
         val entry = view.queue.getOrNull(view.index) ?: return
         val audio = !view.video
-        val bitmap = withContext(Dispatchers.IO) { PlayerArt.load(this@PlayerActivity, entry.uri, audio) }
+        val embedded = if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(entry.uri)) controller?.mediaMetadata?.artworkData else null
+        val bitmap = withContext(Dispatchers.IO) {
+            if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(entry.uri)) embedded?.let(PlayerArt::fromBytes) else PlayerArt.load(this@PlayerActivity, entry.uri, audio)
+        }
         art = if (audio) bitmap?.asImageBitmap() else null
         tint = bitmap?.let(PlayerArt::tint)
     }
 
     private suspend fun thumbnail(entry: QueueEntry): ImageBitmap? =
-        Thumbnails.load(this, LibraryItem(entry.uri, entry.title, GrabFiles.mimeType(entry.title), 0, 0, ""))
+        if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(entry.uri)) null
+        else Thumbnails.load(this, LibraryItem(entry.uri, entry.title, GrabFiles.mimeType(entry.title), 0, 0, ""))
 
     private val actions = object : PlayerActions {
         private val c get() = controller
@@ -230,7 +242,15 @@ class PlayerActivity : ComponentActivity() {
             controller?.currentMediaItem?.let { item ->
                 val uri = android.net.Uri.parse(item.mediaId)
                 controller?.pause()
-                openElsewhere(this@PlayerActivity, uri, item.mediaMetadata.title?.toString().orEmpty().ifBlank { GrabFiles.fileName(this@PlayerActivity, uri) })
+                // beta32: a streamed cloud song is downloaded whole first, then handed over like any file.
+                val cloud = dev.nostafobic.prism.cloud.Cloud.get(this@PlayerActivity)
+                val streamed = cloud.nodeFor(uri)
+                if (streamed != null) lifecycleScope.launch {
+                    runCatching { cloud.fetchToCache(streamed.second, streamed.first) }
+                        .onSuccess { openElsewhere(this@PlayerActivity, GrabFiles.uriFor(this@PlayerActivity, it), streamed.second.name) }
+                        .onFailure { e -> if (e !is kotlinx.coroutines.CancellationException) android.widget.Toast.makeText(this@PlayerActivity, e.message ?: "Couldn't download it.", android.widget.Toast.LENGTH_SHORT).show() }
+                }
+                else openElsewhere(this@PlayerActivity, uri, item.mediaMetadata.title?.toString().orEmpty().ifBlank { GrabFiles.fileName(this@PlayerActivity, uri) })
             }
         })
         override fun minimize() {
@@ -468,6 +488,9 @@ internal object PlayerArt {
     private fun <T> retrieve(context: Context, uri: Uri, read: (MediaMetadataRetriever) -> T?): T? = runCatching {
         MediaMetadataRetriever().use { r -> r.setDataSource(context, uri); read(r) }
     }.getOrNull()
+
+    /** A cover from a song's own tags (Media3's artwork data), for cloud songs (beta32). */
+    fun fromBytes(bytes: ByteArray): Bitmap? = runCatching { decode(bytes) }.getOrNull()
 
     private fun decode(bytes: ByteArray): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

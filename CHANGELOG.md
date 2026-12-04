@@ -2,6 +2,29 @@
 
 Newest first.
 
+## 2.0.0-beta32 · 2026-12-04
+
+Songs play straight from the cloud, like a music app (owner's request). Everything in beta28 is still to be tested.
+
+**Changed**
+- **Cloud songs stream** (N-79). Tapping a song no longer downloads the whole file first. PRISM fetches only the part being played, 1 MB at a time, decrypts it in memory and keeps a few MB coming ahead, so a song starts after about one megabyte, even a big WAV. Seeking jumps straight to that spot.
+- **The folder is the queue.** Tapping a song plays it with the other songs in the same list (the folder, or Audio on the Cloud home) as the queue: **Next** and **Previous** work, and so do the notification, the lock screen and headphone buttons.
+- **The next song is ready before you need it.** While one song plays, the start of the next one is fetched, so Next starts at once; the player also reads ahead into the next song once the current one is loaded.
+- **Covers** come from the song's own tags, as they're read.
+- The last six songs stay in Telegram's local copy for replaying; older ones are dropped. Songs from the Safe stream the same way and are never written to storage decrypted (before, they were saved decrypted until the Safe locked).
+- **Open in another app** (in the player's ⋮) still works for a streamed song: it's downloaded whole first.
+- A song that can't be fetched says "Couldn't reach your cloud for this song" instead of "damaged".
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta32 (242)`.
+- [ ] Cloud → a folder with several songs → tap one: it starts within a second or two, without a download in the Backup tab.
+- [ ] Press **Next** a few times, quickly too: each song starts promptly. Previous works.
+- [ ] A big WAV: starts after a moment; drag the seek bar to the middle and near the end: it plays from there.
+- [ ] Lock the phone: the notification's next/previous work; the cover shows if the song has one.
+- [ ] Airplane mode during a song: it plays what's already fetched, then says it couldn't reach the cloud; turn the network back on and press play.
+- [ ] A song in the Safe plays the same way.
+- [ ] Everything in beta28's **Test this** below.
+
 ## 2.0.0-beta31 · 2026-12-04
 
 The Safe keeps its PIN (owner's report). Everything in beta28 is still to be tested.

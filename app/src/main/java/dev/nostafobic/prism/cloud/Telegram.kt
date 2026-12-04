@@ -274,8 +274,58 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
     }
 
     override suspend fun release(id: Long) {
+        documents.remove(id)
         val file = fetched.remove(id) ?: return
         runCatching { telegram.send(TdApi.DeleteFile(file)) }
+    }
+
+    /** The document in message [id], looked up once (beta32, for streaming). */
+    private val documents = ConcurrentHashMap<Long, TdApi.File>()
+    private val gates = ConcurrentHashMap<Int, kotlinx.coroutines.sync.Mutex>()
+
+    private suspend fun document(id: Long): TdApi.File = documents[id] ?: run {
+        val message = try { telegram.send(TdApi.GetMessage(chatId, id)) } catch (e: TelegramException) {
+            if (e.code != 404) throw e
+            telegram.send(TdApi.GetChatHistory(chatId, id, -1, 3, false)).messages.firstOrNull { it.id == id }
+                ?: throw CloudPartMissingException(id)
+        }
+        val file = (message.content as? TdApi.MessageDocument)?.document?.document ?: throw CloudTransferException("A part of this file is missing from the channel.")
+        documents[id] = file
+        fetched[id] = file.id
+        file
+    }
+
+    override suspend fun partSize(id: Long): Long = document(id).let { if (it.size > 0) it.size else it.expectedSize }
+
+    /**
+     * Downloads only [offset]..[offset]+[length] of the document (and up to [ahead] more in the background), then
+     * reads those bytes from TDLib's copy (beta32). One request at a time per document: TDLib keeps one download
+     * range per file. If nothing arrives for a while the request is sent again; after two minutes it gives up.
+     */
+    override suspend fun readRange(id: Long, offset: Long, length: Int, ahead: Long): ByteArray {
+        val file = document(id)
+        val gate = gates.getOrPut(file.id) { kotlinx.coroutines.sync.Mutex() }
+        return gate.withLock {
+            suspend fun have() = runCatching { telegram.send(TdApi.GetFileDownloadedPrefixSize(file.id, offset)).size }.getOrDefault(0L)
+            var got = have()
+            if (got < length) {
+                telegram.send(TdApi.DownloadFile(file.id, 32, offset, length + ahead, false))
+                val started = System.currentTimeMillis()
+                var moved = started
+                while (got < length) {
+                    kotlinx.coroutines.delay(30)
+                    val now = have()
+                    val time = System.currentTimeMillis()
+                    if (now > got) moved = time
+                    got = now
+                    if (got >= length) break
+                    if (time - started > 120_000) throw CloudTransferException("Telegram didn't send this part of the file in time.")
+                    // Stalled (another range took over, or the connection dropped): ask again.
+                    if (time - moved > 4_000) { moved = time; runCatching { telegram.send(TdApi.DownloadFile(file.id, 32, offset, length + ahead, false)) } }
+                }
+            }
+            telegram.send(TdApi.ReadFilePart(file.id, offset, length.toLong())).data
+        }
     }
 
     override suspend fun delete(ids: List<Long>) {

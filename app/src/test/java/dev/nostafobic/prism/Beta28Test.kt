@@ -141,6 +141,17 @@ class Beta28Test {
         SystemCheck.read(compose.activity).line()
     }
 
+    /** beta32: a song's cloud address names its space and id, and ends in its file name for the player. */
+    @Test fun cloudSongAddresses() {
+        val node = dev.nostafobic.prism.cloud.CloudNode(id = "abc123", parent = "", name = "My song (live).wav", folder = false, encrypted = true)
+        val uri = dev.nostafobic.prism.cloud.CloudStreams.uri(dev.nostafobic.prism.cloud.CloudSpace.Safe, node)
+        assertEquals("prism-cloud", uri.scheme)
+        assertEquals(dev.nostafobic.prism.cloud.CloudSpace.Safe to "abc123", dev.nostafobic.prism.cloud.CloudStreams.parse(uri))
+        assertTrue(uri.lastPathSegment!!.endsWith(".wav"))
+        assertNull(dev.nostafobic.prism.cloud.CloudStreams.parse(android.net.Uri.parse("file:///sdcard/a.mp3")))
+        assertNull(dev.nostafobic.prism.cloud.CloudStreams.parse(android.net.Uri.parse("prism-cloud://elsewhere/abc")))
+    }
+
     private fun capture(name: String) {
         compose.waitForIdle()
         val root = compose.activity.window.decorView

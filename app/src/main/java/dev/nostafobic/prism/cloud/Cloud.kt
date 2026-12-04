@@ -893,6 +893,7 @@ class Cloud private constructor(private val context: Context) {
             if (telegram == null && fromOpening) phaseState.value = phase
         }
         pendingPhone = null; restarting = false
+        dropStreams()
         lockSafe()
         engine = null; keychain = null; backend = null; pendingMaster?.fill(0); pendingMaster = null
         safeKeychain = null
@@ -1181,6 +1182,7 @@ class Cloud private constructor(private val context: Context) {
 
     /** Locks the Safe: forgets its key, its previews and any file opened from it. */
     fun lockSafe() {
+        dropStreams(CloudSpace.Safe)
         val wasOpen = safeEngine != null
         safeEngine = null
         safeKey?.fill(0); safeKey = null
@@ -1428,6 +1430,60 @@ class Cloud private constructor(private val context: Context) {
         } finally { settle() }
     }
 
+    // ---------------------------------------------------------------------------------------------
+    // Streaming (beta32)
+    // ---------------------------------------------------------------------------------------------
+
+    /** Readers of the songs played lately, newest last; older ones' downloaded data is dropped from TDLib's copy. */
+    private val readers = LinkedHashMap<String, CloudReader>(8, 0.75f, true)
+    private var warming: Job? = null
+
+    /**
+     * A reader for streaming node [id] of [space] (see [CloudReader]). Waits up to 20 s for the cloud to open (a
+     * song resumed right after PRISM starts); the Safe must already be open.
+     */
+    suspend fun streamReader(space: CloudSpace, id: String): CloudReader {
+        val key = "${space.name}:$id"
+        synchronized(readers) { readers[key] }?.let { return it }
+        val engine = engineFor(space) ?: run {
+            if (space == CloudSpace.Safe) throw CloudLockedException("The Safe is locked.")
+            resume()
+            if (!awaitReady(20_000)) throw CloudLockedException("Open your cloud first.")
+            engineFor(space) ?: throw CloudLockedException("Open your cloud first.")
+        }
+        val node = engine.index.get(id)?.takeIf { !it.folder } ?: throw CloudTransferException("This file isn't in your cloud any more.")
+        val reader = engine.reader(node)
+        val dropped = synchronized(readers) {
+            readers[key]?.let { return it }
+            readers[key] = reader
+            val old = ArrayList<CloudReader>()
+            while (readers.size > STREAMS_KEPT) { val first = readers.keys.first(); old += readers.remove(first)!! }
+            old
+        }
+        PrismLog.i("cloud", "Streaming ${node.id} (${node.size} bytes, ${node.parts.size} part(s))")
+        val backend = backend
+        if (dropped.isNotEmpty() && backend != null) scope.launch { dropped.forEach { r -> r.node.parts.forEach { runCatching { backend.release(it) } } } }
+        return reader
+    }
+
+    /** Fetches the start of the song at [uri] ahead of time, so Next starts at once (beta32). Replaces the last one asked. */
+    fun warmStream(uri: android.net.Uri) {
+        val (space, id) = CloudStreams.parse(uri) ?: return
+        warming?.cancel()
+        warming = scope.launch { runCatching { streamReader(space, id).warm(0) } }
+    }
+
+    /** The cloud file a `prism-cloud://` address points at, if the cloud is open. */
+    fun nodeFor(uri: android.net.Uri): Pair<CloudSpace, CloudNode>? {
+        val (space, id) = CloudStreams.parse(uri) ?: return null
+        return engineFor(space)?.index?.get(id)?.let { space to it }
+    }
+
+    private fun dropStreams(space: CloudSpace? = null) {
+        warming?.cancel()
+        synchronized(readers) { if (space == null) readers.clear() else readers.keys.removeAll { it.startsWith(space.name + ":") } }
+    }
+
     /** A Safe image, decrypted into memory only (never written to storage). */
     suspend fun safeImage(node: CloudNode): Bitmap? {
         val engine = safeEngine ?: return null
@@ -1581,6 +1637,8 @@ class Cloud private constructor(private val context: Context) {
         private const val SAFE_INDEX_PURPOSE = "prism-safe-index-v1"
         /** How long TDLib may keep trying to connect before the account photo says "No connection" (beta28). */
         internal const val STUCK_MS = 20_000L
+        /** How many songs' downloaded data stays in TDLib's copy for replaying (beta32). */
+        private const val STREAMS_KEPT = 6
         const val CHANNEL_TITLE = "PRISM Cloud"
         const val SKIPPED = "Already in this folder, skipped"
         const val MARKER = "[prism-cloud:v1]"

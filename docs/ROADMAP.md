@@ -2,6 +2,13 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta32: cloud songs stream like a music app (owner's request)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Songs stream from the cloud (ranged TDLib downloads, per-segment decryption in memory, read-ahead) | ✅ code + test (`streamingReadsAnyRangeAcrossSegmentsAndParts`, `streamingPlainFilesAndTinyOnes`) · *Test this* on a phone (N-79) |
+| 2 | The list a song was tapped in is the queue; the next song's start is fetched ahead; covers from tags | ✅ code + test (`cloudSongAddresses`) · *Test this* on a phone (N-79) |
+
 ## 2.0.0-beta31: the Safe keeps its PIN (owner's report)
 
 | # | Item | Status |

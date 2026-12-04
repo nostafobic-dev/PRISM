@@ -225,6 +225,59 @@ class CloudTest {
         assertArrayEquals(bytes, out.toByteArray())
     }
 
+    /** beta32: songs stream: any byte range reads back right, across 1 MiB segments and across parts. */
+    @Test fun streamingReadsAnyRangeAcrossSegmentsAndParts() = runBlocking {
+        val channel = FakeChannel()
+        // Parts of 1.5 MiB, so parts and segments break in different places.
+        val engine = CloudEngine(channel, CloudCrypto.randomKey(), temp.newFolder(), encryptedPart = 3L shl 19)
+        val music = engine.makeFolder("", "Music", encrypted = true)
+        val song = Random(7).nextBytes(3 * CloudCrypto.SEGMENT + 12_345)
+        val node = engine.upload(source("take.wav", song, "audio/wav"), music.id)
+        assertTrue(node.parts.size >= 3)
+        val reader = engine.reader(node)
+        assertEquals(song.size.toLong(), reader.length)
+        // Read the whole song in odd-sized steps, like a player does.
+        val out = ByteArrayOutputStream()
+        val buffer = ByteArray(100_003)
+        var at = 0L
+        while (true) {
+            val n = reader.read(at, buffer, 0, buffer.size)
+            if (n < 0) break
+            out.write(buffer, 0, n); at += n
+        }
+        assertArrayEquals(song, out.toByteArray())
+        // Jump around (seeking), including the last bytes and just past a segment's end.
+        for (position in listOf(0L, CloudCrypto.SEGMENT - 5L, CloudCrypto.SEGMENT.toLong(), 2L * CloudCrypto.SEGMENT + 999, song.size - 10L)) {
+            val n = reader.read(position, buffer, 7, 64)
+            assertTrue(n > 0)
+            assertArrayEquals("at $position", song.copyOfRange(position.toInt(), position.toInt() + n), buffer.copyOfRange(7, 7 + n))
+        }
+        assertEquals(-1, reader.read(song.size.toLong(), buffer, 0, 10))
+    }
+
+    @Test fun streamingPlainFilesAndTinyOnes() = runBlocking {
+        val channel = FakeChannel()
+        val engine = CloudEngine(channel, CloudCrypto.randomKey(), temp.newFolder())
+        val open = engine.makeFolder("", "Shared", encrypted = false)
+        val song = Random(3).nextBytes(CloudCrypto.SEGMENT + 777)
+        val plain = engine.reader(engine.upload(source("a.mp3", song, "audio/mpeg"), open.id))
+        val buffer = ByteArray(200)
+        assertEquals(200, plain.read(CloudCrypto.SEGMENT - 100L, buffer, 0, 200).let { first ->
+            // A read stops at the segment's end; the rest comes with the next read.
+            first + plain.read(CloudCrypto.SEGMENT - 100L + first, buffer, first, 200 - first)
+        })
+        assertArrayEquals(song.copyOfRange(CloudCrypto.SEGMENT - 100, CloudCrypto.SEGMENT + 100), buffer)
+        val tiny = engine.reader(engine.upload(source("t.mp3", byteArrayOf(1, 2, 3), "audio/mpeg"), engine.makeFolder("", "Locked").id))
+        assertEquals(3, tiny.read(0, buffer, 0, 50))
+        assertArrayEquals(byteArrayOf(1, 2, 3), buffer.copyOfRange(0, 3))
+        // A changed byte in the channel is caught, not played.
+        val locked = engine.upload(source("x.mp3", song, "audio/mpeg"), engine.makeFolder("", "Locked 2").id)
+        val (name, bytes) = channel.documents[locked.parts.first()]!!
+        bytes[100] = (bytes[100] + 1).toByte()
+        channel.documents[locked.parts.first()] = name to bytes
+        assertTrue(runCatching { engine.reader(locked).read(0, buffer, 0, 10) }.exceptionOrNull() is CloudLockedException)
+    }
+
     @Test fun aSecondPhoneSeesTheSameTreeAndDeletesReachTelegram() = runBlocking {
         val channel = FakeChannel()
         val master = CloudCrypto.randomKey()

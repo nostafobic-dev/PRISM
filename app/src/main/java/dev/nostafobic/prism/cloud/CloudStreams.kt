@@ -1,0 +1,131 @@
+package dev.nostafobic.prism.cloud
+
+import android.content.Context
+import android.net.Uri
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.BaseDataSource
+import androidx.media3.datasource.DataSource
+import androidx.media3.datasource.DataSourceException
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.TransferListener
+import kotlinx.coroutines.runBlocking
+import java.io.IOException
+import java.io.InterruptedIOException
+
+/**
+ * Songs played straight from the cloud (beta32). The player gets a `prism-cloud://cloud/<id>/<name>` address per
+ * song (or `prism-cloud://safe/…`) and reads it through [CloudDataSource], which asks [Cloud] for a [CloudReader]:
+ * only the part being played is downloaded and decrypted, in memory. The name at the end only tells the player the
+ * file's type.
+ */
+object CloudStreams {
+    const val SCHEME = "prism-cloud"
+
+    fun uri(space: CloudSpace, node: CloudNode): Uri =
+        Uri.Builder().scheme(SCHEME).authority(space.name.lowercase()).appendPath(node.id).appendPath(node.name).build()
+
+    fun isCloud(uri: Uri?) = uri?.scheme == SCHEME
+
+    /** The space and node id in [uri], or null when it isn't a cloud address. */
+    fun parse(uri: Uri?): Pair<CloudSpace, String>? {
+        if (uri == null || !isCloud(uri)) return null
+        val space = CloudSpace.entries.firstOrNull { it.name.equals(uri.authority, ignoreCase = true) } ?: return null
+        val id = uri.pathSegments.firstOrNull()?.takeIf { it.isNotBlank() } ?: return null
+        return space to id
+    }
+}
+
+/** Reads a `prism-cloud://` address for the player (beta32). Blocking calls run on the player's loading thread. */
+@OptIn(UnstableApi::class)
+class CloudDataSource(context: Context) : BaseDataSource(true) {
+    private val cloud = Cloud.get(context)
+    private var uri: Uri? = null
+    private var reader: CloudReader? = null
+    private var position = 0L
+    private var remaining = 0L
+    private var opened = false
+
+    override fun open(dataSpec: DataSpec): Long {
+        uri = dataSpec.uri
+        transferInitializing(dataSpec)
+        val (space, id) = CloudStreams.parse(dataSpec.uri) ?: throw IOException("Not a PRISM Cloud address.")
+        val stream = blocking { cloud.streamReader(space, id) }
+        reader = stream
+        position = dataSpec.position
+        if (position > stream.length) throw DataSourceException(PlaybackException.ERROR_CODE_IO_READ_POSITION_OUT_OF_RANGE)
+        remaining = if (dataSpec.length != C.LENGTH_UNSET.toLong()) minOf(dataSpec.length, stream.length - position) else stream.length - position
+        opened = true
+        transferStarted(dataSpec)
+        return remaining
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+        if (length == 0) return 0
+        if (remaining <= 0) return C.RESULT_END_OF_INPUT
+        val stream = reader ?: throw IOException("Not open.")
+        val want = minOf(length.toLong(), remaining).toInt()
+        val n = blocking { stream.read(position, buffer, offset, want) }
+        if (n < 0) return C.RESULT_END_OF_INPUT
+        position += n
+        remaining -= n
+        bytesTransferred(n)
+        return n
+    }
+
+    override fun getUri(): Uri? = uri
+
+    override fun close() {
+        uri = null
+        reader = null
+        if (opened) { opened = false; transferEnded() }
+    }
+
+    /** Runs [block], turning the player's cancel (an interrupt) and any failure into the IOExceptions it expects. */
+    private fun <T> blocking(block: suspend () -> T): T = try {
+        runBlocking { block() }
+    } catch (e: InterruptedException) {
+        Thread.currentThread().interrupt()
+        throw InterruptedIOException("Stopped.")
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw InterruptedIOException("Stopped.")
+    } catch (e: IOException) {
+        throw e
+    } catch (e: Exception) {
+        throw IOException(e.message ?: "Couldn't read from your cloud.", e)
+    }
+}
+
+/**
+ * The player's network source (beta32): `prism-cloud://` addresses go to [CloudDataSource], everything else to
+ * Media3's HTTP source as before. Local files, content and assets never get here; Media3's DefaultDataSource
+ * handles those itself.
+ */
+@OptIn(UnstableApi::class)
+class PrismNetworkDataSource(private val cloud: DataSource, private val http: DataSource) : DataSource {
+    private var current: DataSource? = null
+
+    override fun addTransferListener(transferListener: TransferListener) {
+        cloud.addTransferListener(transferListener)
+        http.addTransferListener(transferListener)
+    }
+
+    override fun open(dataSpec: DataSpec): Long {
+        val source = if (CloudStreams.isCloud(dataSpec.uri)) cloud else http
+        current = source
+        return source.open(dataSpec)
+    }
+
+    override fun read(buffer: ByteArray, offset: Int, length: Int): Int = (current ?: throw IOException("Not open.")).read(buffer, offset, length)
+    override fun getUri(): Uri? = current?.uri
+    override fun getResponseHeaders(): Map<String, List<String>> = current?.responseHeaders ?: emptyMap()
+    override fun close() { current?.close(); current = null }
+
+    class Factory(private val context: Context) : DataSource.Factory {
+        private val http = DefaultHttpDataSource.Factory()
+        override fun createDataSource(): DataSource = PrismNetworkDataSource(CloudDataSource(context.applicationContext), http.createDataSource())
+    }
+}
