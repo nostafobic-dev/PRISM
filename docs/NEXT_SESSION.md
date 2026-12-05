@@ -4,7 +4,8 @@ Written 2026-12-05 at the end of a long session (beta37 → beta47), when the ch
 
 ## Where we stopped
 
-- **Last release:** `2.0.0-beta63`, versionCode **273**, commit `M63` on `main`: one page motion everywhere (`design/PageMotion.kt`: `PageSwitch`, `PageFrame`; N-139). The owner said everything before it was fixed.
+- **Last release:** `2.0.0-beta64`, versionCode **274**, commit `M64` on `main`: pages slide side by side on a no-bounce spring, titles and switches pinned in views (`design/PageMotion.kt`, `HeaderPin`; N-140), replacing beta63's circle.
+- **beta63:** `2.0.0-beta63`, versionCode **273**, commit `M63` on `main`: one page motion everywhere (`design/PageMotion.kt`: `PageSwitch`, `PageFrame`; N-139). The owner said everything before it was fixed.
 - **beta62:** `2.0.0-beta62`, versionCode **272**, commit `M62` on `main`: Copy code on the pairing code window (N-138).
 - **beta61:** `2.0.0-beta61`, versionCode **271**, commit `M61` on `main`: Remote access reads the phone's VPNs itself (`vpnLinks`, `vpnName`, `vpnNote`), so a connected Tailscale shows with the hub off (green, Start hub); tunnel notes for a hub that's off; bore uses the saved port (N-137).
 - **beta60:** `2.0.0-beta60`, versionCode **270**, commit `M60` on `main`: the player's full-screen button follows known shapes only (N-135); views (`SubTabs`) and tabs (`TabPage`) switch without reloading the page, only the highlight moves (N-136); the side turn and deeper-page slides stay (owner's answers).
@@ -23,7 +24,7 @@ Written 2026-12-05 at the end of a long session (beta37 → beta47), when the ch
 - **beta51:** `2.0.0-beta51`, versionCode **261**, commit `M51` on `main`: full-screen swipe zones (left brightness, right volume, middle swipe down minimizes; N-109), a cloud document's progress on its row while it opens (N-110), connection health on phones that cut PRISM's sockets (Phone paused, reconnect at once when unblocked, when stuck 20 s or back on screen; file traffic counts as connected) and a Reconnect button (N-107), a phone-maker background guide with settings intents only (N-108). The owner said this finishes the Cloud side.
 - **Offer the owner (needs their OK, privacy policy):** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` for a one-tap "let PRISM run in the background" dialog. Not added in beta51 (N-108).
 - **beta50:** `2.0.0-beta50`, versionCode **260**, commit `M50` on `main`: video cards two to a row in Files → Videos and Cloud → Videos (`VideoTile`, `videoRows`; N-105), cloud Kinds Photos/Videos/Audio/Documents (no Backups), songs stream right after upload (N-106), generic-type files sorted by extension. beta49 (`M49`) fixed the Library crash (ICU regex, N-104); beta48 the mini bar flash (N-103).
-- **Next:** versionCode **274**, versionName `2.0.0-beta64`, commit `M64: …`, decisions from **N-140**.
+- **Next:** versionCode **275**, versionName `2.0.0-beta65`, commit `M65: …`, decisions from **N-141**.
 - **Waiting for:** the owner's phone test of beta53 (Hub) and beta52/beta51 (and whether the drops in recents stop on HyperOS 4 with the guide's switches on). From beta50: Ask whether old songs show under Cloud → Audio now (if not, under Documents, and with what file ending); the "gone" report wasn't confirmed.
 - **beta47 delivered** (the owner's list, with VLC and YouTube recordings as examples; "don't copy, get the base idea"):
   1. Locked player: one tap shows the overlay (name, times, progress line, slider), the next tap hides it; a swipe only shows it; 5 s auto-hide. `SwipeToUnlock` (design/Media.kt) nudges on a tap, fills a trail, fades the label, glints at rest (N-99).
@@ -45,7 +46,7 @@ Written 2026-12-05 at the end of a long session (beta37 → beta47), when the ch
   - `app/build.gradle.kts`: bump `versionCode` and `versionName`.
   - `CHANGELOG.md`: new section at the top with **Changed** and **Test this** (first line: "**You → PRISM** reads `<version> (<code>)`").
   - `docs/ROADMAP.md`: a table for the beta (✅ code + tests, N-xx).
-  - `docs/DECISIONS.md`: a row per choice (next number **N-140**).
+  - `docs/DECISIONS.md`: a row per choice (next number **N-141**).
   - `docs/STATUS.md`: the "Written …" line and a row in Done.
   - `README.md`: the status line and the three APK names.
   - `RECALL.md`: a row (owner's words, what was built) and the **Version** line.
@@ -77,7 +78,7 @@ timeout 590 ./gradlew --init-script tools/cloud/mirror.gradle :app:testDebugUnit
 ```
 
 - APK: `app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`. Check it with `/root/android-sdk/build-tools/36.0.0/aapt2 dump badging <apk> | head -1`.
-- Test count: sum `tests/failures/errors` over `app/build/test-results/testDebugUnitTest/*.xml` (beta63: 373 tests, 2 skipped, 0 failed).
+- Test count: sum `tests/failures/errors` over `app/build/test-results/testDebugUnitTest/*.xml` (beta64: 373 tests, 2 skipped, 0 failed).
 - **Regexes:** Android runs ICU regex, stricter than the JVM tests (a bare `}` crashes on the phone only). Escape braces; `Beta49Test` scans every literal. To check a pattern for real: the build machine has `libicui18n.so.74` (declare `uregex_open_74` in a small C file and link it).
 - Screenshots: Robolectric draws the decorView into `app/build/screenshots/*.png`; look at them after UI changes. Dialog windows (GlassDialog) and video surfaces aren't captured.
 - Web pages: serve `app/src/main/assets/hub/` with `python3 -m http.server` and check with Playwright (preinstalled Chromium) in both colour schemes.

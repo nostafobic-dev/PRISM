@@ -24,6 +24,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -119,15 +120,19 @@ private fun ReportCollapse(state: LazyListState) {
 /** Large title at the top of a page, with an optional back button for nested pages and the tab's header below it. */
 @Composable
 fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
+    // beta64: in a tab with views, the title and the switch stay still while the view moves (the page motion's pin);
+    // the line under the title, which differs per view, moves with its view.
+    val pin = dev.nostafobic.prism.design.LocalHeaderPin.current
+    val pinned = if (pin == null) Modifier else Modifier.graphicsLayer { translationX = -pin.offset() }
     Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+        Row(pinned, horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) GlassIconButton(R.drawable.ic_chevron_back, "Back", onBack)
             PrismText(title, style = Prism.type.largeTitle, modifier = Modifier.weight(1f).semantics { heading() })
             trailing?.invoke()
         }
         if (!summary.isNullOrBlank()) PrismText(summary, style = Prism.type.callout, color = PrismColors.Muted)
         LocalPageHeader.current?.let { header ->
-            Column(Modifier.padding(top = PrismSpace.s)) { header() }
+            Column(Modifier.padding(top = PrismSpace.s).then(pinned)) { header() }
         }
     }
 }
@@ -136,7 +141,7 @@ fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = n
  * A tab with two or more views (Share: Send and Receive). The switch sits under the page title of whichever view is
  * showing, so the page keeps one heading and one place to change view. beta60 (owner's recordings): the title and the
  * switch stay where they are, without the whole page fading out and in; the highlight's travel lives here, so it slides
- * across even though each view draws its own switch. beta63: the view below opens with the page motion.
+ * across even though each view draws its own switch. beta64: the view below slides in from its side (the page motion).
  */
 @Composable
 fun <T> SubTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, content: @Composable (T) -> Unit) {
@@ -148,6 +153,8 @@ fun <T> SubTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Un
     }) {
         // beta63 (owner): the view opens with PRISM's page motion, from the switch you tapped; the title and switch,
         // the same on both views, stay still.
-        dev.nostafobic.prism.design.PageSwitch(selected, label = "Sub tab") { shown -> content(shown) }
+        val order = options.map { it.first }
+        dev.nostafobic.prism.design.PageSwitch(selected, label = "Sub tab", pinHeader = true,
+            forward = { from, to -> order.indexOf(to) >= order.indexOf(from) }) { shown -> content(shown) }
     }
 }

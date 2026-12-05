@@ -56,15 +56,17 @@ class Beta60Test {
 
     @Test fun switchingViewsKeepsTheTitleAndSwitchStill() {
         app(Destination.HubBroadcast)
-        val title = compose.onNode(hasText("Broadcast") and isHeading()).getBoundsInRoot()
-        val switch = compose.onNodeWithText("Go live").getBoundsInRoot()
+        val title = compose.onNode(hasText("Broadcast") and isHeading()).fetchSemanticsNode().boundsInRoot
+        val switch = compose.onNodeWithText("Go live").fetchSemanticsNode().boundsInRoot
         compose.onNodeWithText("Watch").performClick()
         compose.mainClock.advanceTimeBy(50)
-        // 50 ms later the other view is opening (beta63: from the switch, over the first one), and the title and
-        // switch haven't moved.
+        // 50 ms later the other view is on its way in (beta64: sliding from its side), and the title and switch
+        // haven't moved.
         compose.onNodeWithText("Watch a broadcast").assertExists()
-        assertEquals(title, compose.onAllNodes(hasText("Broadcast") and isHeading())[0].getBoundsInRoot())
-        assertEquals(switch, compose.onAllNodesWithText("Go live")[0].getBoundsInRoot())
+        val parts = compose.onAllNodes(hasText("Broadcast") and isHeading()).fetchSemanticsNodes().map { it.boundsInRoot }
+        assertEquals(title.left, parts.minOf { it.left }, 0.5f)
+        assertEquals(title.right, parts.maxOf { it.right }, 0.5f)
+        assertTrue(compose.onAllNodesWithText("Go live").fetchSemanticsNodes().any { it.boundsInRoot.top == switch.top })
         // Once the change is over, only the new view is left.
         compose.mainClock.advanceTimeBy(dev.nostafobic.prism.design.PageChangeMs + 200L)
         assertEquals(0, compose.onAllNodesWithText("Start the hub").fetchSemanticsNodes().size)

@@ -148,17 +148,17 @@ fun Modifier.prismField(spectrum: Boolean): Modifier = composed {
 private const val FIELD_SCALE = 8f
 
 /** The page background: flat paper (light) or near-black (dark), with a faint spectrum glow in dark when RGB is on. */
-internal fun DrawScope.paintField(spectrum: Boolean, p: PrismPalette = LightPalette, area: Size = size) {
-    val w = area.width
-    val h = area.height
-    drawRect(p.background, size = area)
+internal fun DrawScope.paintField(spectrum: Boolean, p: PrismPalette = LightPalette) {
+    val w = size.width
+    val h = size.height
+    drawRect(p.background)
     if (p.dark && spectrum) {
         listOf(
             Triple(p.violet, Offset(w * 0.92f, h * -0.04f), w * 0.95f),
             Triple(p.blue, Offset(w * -0.10f, h * 0.38f), w * 0.80f),
             Triple(p.rose, Offset(w * 1.05f, h * 0.78f), w * 0.70f),
         ).forEach { (color, center, radius) ->
-            drawRect(Brush.radialGradient(listOf(color.copy(alpha = 0.07f), Color.Transparent), center, radius), size = area)
+            drawRect(Brush.radialGradient(listOf(color.copy(alpha = 0.07f), Color.Transparent), center, radius))
         }
     }
 }

@@ -135,8 +135,8 @@ internal fun HubScreen(store: GrabStore, prefs: Preferences, tab: Destination, g
         Destination.HubSettings -> HubSettingsPage(store, prefs, snapshot)
         else -> {
             BackHandler(inner != HubInner.Home) { inner = HubInner.Home }
-            // beta63: Browser setup and Remote access open with PRISM's page motion and close back into the Hub tab.
-            dev.nostafobic.prism.design.PageSwitch(inner, label = "Hub page", back = { _, to -> to == HubInner.Home }) { page ->
+            // beta64: Browser setup and Remote access come in from the right; back to the Hub tab, from the left.
+            dev.nostafobic.prism.design.PageSwitch(inner, label = "Hub page", forward = { _, to -> to != HubInner.Home }) { page ->
                 when (page) {
                     HubInner.Home -> HubHome(snapshot, open = { inner = it }, notifications)
                     HubInner.Browsers -> if (snapshot.running) BrowserSetupPage(snapshot, model) { inner = HubInner.Home }

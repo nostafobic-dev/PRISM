@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2.0.0-beta64 · 2026-12-05
+
+The owner on beta63's circle: "not bad, but it feels a little bit laggy and choppy... it make me thinking, what just happened... replace the animation with something that I can really see it animate and doesn't feel laggy or choppy. Make it seamless, refined and fluid."
+
+**Changed**
+- **Pages slide side by side** (N-140), replacing beta63's circle. The new page slides in from the side it lies on while the old one slides out the other way, both solid, over a still backdrop: the tab to the right comes from the right, going deeper comes from the right, Back sends the page out to the right. In Share and Broadcast the title and the Send/Receive or Go live/Watch switch stay still (its highlight slides along) and only the view below moves.
+- **Smoother** (N-140). The circle redrew the whole page and its backdrop through a clip on every frame; the slide only moves each page's layer, on a spring that settles in about half a second without a bounce. The side's prism turn is unchanged.
+
+**Not changed yet**
+- The privacy policy text for beta59's joining and sharing still waits for the owner's OK (N-128).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta64 (274)`.
+- [ ] Download → Queue → Library: each page slides in from the right; back to Download: from the left. Smooth, no stutter, no bounce.
+- [ ] Hub › Share: Send ↔ Receive: the title and switch stay still, the view below slides. Same in Broadcast.
+- [ ] Files › a folder: slides in from the right; Back: slides out to the right. Same in Cloud and Hub › Remote access.
+- [ ] Everything in beta63's **Test this** below, except the circle.
+
 ## 2.0.0-beta63 · 2026-12-05
 
 The owner: "Everything fixed so far". Changing pages (Download → Queue, Hub → Share) only moved the tab bar's icon; the page itself jumped from one frame to the next. Asked for motion graphics on every page change, identical across the app.

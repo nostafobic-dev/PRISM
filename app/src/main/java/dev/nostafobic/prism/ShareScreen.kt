@@ -391,8 +391,8 @@ private fun shareFiles(context: android.content.Context, pick: Pick): List<Share
 private fun ReceivePage() {
     var adding by rememberSaveable { mutableStateOf(false) }
     BackHandler(adding) { adding = false }
-    // beta63: the explorer opens from the + with PRISM's page motion, and closes back into it.
-    dev.nostafobic.prism.design.PageSwitch(adding, label = "Send back", back = { _, to -> !to }) { picking ->
+    // beta64: the explorer comes in from the right; back, the received list comes back from the left.
+    dev.nostafobic.prism.design.PageSwitch(adding, label = "Send back", forward = { _, to -> to }) { picking ->
         // The + opens the same explorer as Send, over the received list, without Send and Receive's switch.
         if (picking) CompositionLocalProvider(LocalPageHeader provides null) { SendPage(onBack = { adding = false }) }
         else ReceivedList(onAdd = { adding = true })

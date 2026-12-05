@@ -3,6 +3,8 @@ package dev.nostafobic.prism
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -21,8 +23,8 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * beta63 (owner: page changes "just flicker"): every page change opens the new page as a circle from the tap, over the
- * old one, and going back closes it. Pictures mid-change: app/build/screenshots/beta63-*.png.
+ * beta63 → beta64 (owner: the circle felt choppy and confusing): pages slide side by side, the new one from its side.
+ * Pictures mid-change: app/build/screenshots/beta64-*.png.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -37,37 +39,52 @@ class Beta63Test {
         compose.waitForIdle()
     }
 
-    @Test fun aTabOpensFromTheTab() {
+    private fun leftOf(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().first().boundsInRoot.left
+
+    @Test fun aTabToTheRightComesFromTheRight() {
         app(Destination.Download)
+        val settled = leftOf("Paste a link, choose the quality and PRISM saves it on this phone.")
         compose.onNodeWithContentDescription("Queue").performClick()
-        compose.mainClock.advanceTimeBy(PageChangeMs / 3L)
-        // Both pages are there while it opens.
-        assertTrue(compose.onAllNodesWithText("Queue").fetchSemanticsNodes().isNotEmpty())
-        shoot("beta63-tab-opening")
-        compose.mainClock.advanceTimeBy(PageChangeMs.toLong())
-        shoot("beta63-tab-open")
+        compose.mainClock.advanceTimeBy(90)
+        shoot("beta64-tab-moving")
+        // Mid-way, Download is leaving to the left.
+        assertTrue(leftOf("Paste a link, choose the quality and PRISM saves it on this phone.") < settled)
+        compose.mainClock.advanceTimeBy(PageChangeMs.toLong() + 300)
+        assertEquals(0, compose.onAllNodesWithText("Paste a link, choose the quality and PRISM saves it on this phone.").fetchSemanticsNodes().size)
+        shoot("beta64-tab-settled")
     }
 
-    @Test fun aViewOpensFromTheSwitch() {
+    @Test fun aViewSlidesUnderAStillTitle() {
         app(Destination.HubBroadcast)
+        val title = compose.onNode(hasText("Broadcast") and isHeading()).fetchSemanticsNode().boundsInRoot
         compose.onNodeWithText("Watch").performClick()
-        compose.mainClock.advanceTimeBy(PageChangeMs / 2L)
-        shoot("beta63-view-opening")
-        compose.mainClock.advanceTimeBy(PageChangeMs.toLong())
+        compose.mainClock.advanceTimeBy(90)
+        shoot("beta64-view-moving")
+        // The new view's content is on its way in from the right; the title is exactly where it was (each view shows
+        // it on its side of the moving seam, so together they cover it whole).
+        val panel = compose.onNodeWithText("Watch a broadcast").fetchSemanticsNode().boundsInRoot
+        assertTrue("$panel", panel.left > title.left + 20)
+        val parts = compose.onAllNodes(hasText("Broadcast") and isHeading()).fetchSemanticsNodes().map { it.boundsInRoot }
+        assertEquals(title.left, parts.minOf { it.left }, 0.5f)
+        assertEquals(title.right, parts.maxOf { it.right }, 0.5f)
+        assertTrue("$parts", parts.all { it.top == title.top && it.bottom == title.bottom })
+        compose.mainClock.advanceTimeBy(PageChangeMs.toLong() + 300)
         compose.onNodeWithText("Watch a broadcast").assertExists()
     }
 
-    @Test fun aDeeperPageOpensAndClosesBack() {
+    @Test fun deeperComesFromTheRightAndGoesBackRight() {
         app(Destination.Hub)
         compose.onNodeWithText("Remote access").performClick()
-        compose.mainClock.advanceTimeBy(PageChangeMs / 2L)
-        shoot("beta63-deeper-opening")
-        compose.mainClock.advanceTimeBy(PageChangeMs.toLong())
+        compose.mainClock.advanceTimeBy(90)
+        shoot("beta64-deeper-moving")
+        compose.mainClock.advanceTimeBy(PageChangeMs.toLong() + 300)
         compose.onNodeWithText("Tailscale").assertExists()
+        val settled = leftOf("Tailscale")
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.mainClock.advanceTimeBy(PageChangeMs / 2L)
-        shoot("beta63-deeper-closing")
-        compose.mainClock.advanceTimeBy(PageChangeMs.toLong())
+        compose.mainClock.advanceTimeBy(90)
+        shoot("beta64-back-moving")
+        assertTrue(leftOf("Tailscale") > settled)
+        compose.mainClock.advanceTimeBy(PageChangeMs.toLong() + 300)
         assertEquals(0, compose.onAllNodesWithText("Tailscale").fetchSemanticsNodes().size)
     }
 

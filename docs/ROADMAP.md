@@ -2,6 +2,13 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta64: pages slide side by side, smoothly (owner)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `PageSwitch` / `PageFrame`: side-by-side slide of page layers on a no-bounce spring (no clip, no redraw); direction by tab order or depth | ✅ code (N-140) |
+| 2 | `HeaderPin`: in views (`SubTabs`) the title and switch stay still while the view slides | ✅ code (N-140) |
+
 ## 2.0.0-beta63: one page motion everywhere (owner)
 
 | # | Item | Status |
