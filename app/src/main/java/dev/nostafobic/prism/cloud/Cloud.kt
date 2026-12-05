@@ -1641,7 +1641,8 @@ class Cloud private constructor(private val context: Context) {
     }.getOrNull()
 
     internal fun source(uri: Uri, name: String = name(uri), sourceId: String? = null, modified: Long = System.currentTimeMillis()): CloudSource {
-        val mime = context.contentResolver.getType(uri) ?: GrabFiles.mimeType(name)
+        // beta50: a plain "binary file" type from the sending app says nothing; the name's own type is used then.
+        val mime = context.contentResolver.getType(uri)?.takeUnless { it.isBlank() || it == "application/octet-stream" } ?: GrabFiles.mimeType(name)
         val visual = mime.startsWith("image/") || mime.startsWith("video/")
         val (w, h, duration) = if (visual) dimensions(uri, mime) else Triple(0, 0, 0L)
         return CloudSource(

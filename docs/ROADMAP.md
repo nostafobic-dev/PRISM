@@ -2,6 +2,15 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta50: video cards in Files and Cloud, cloud kinds, songs right after upload (owner's list)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Shared `VideoTile` + `videoRows` (VideoCards.kt), with a selection ring; Library's `VideoCard` drawn by it; Files → Videos and Cloud → Videos two to a row | ✅ code + tests + screenshots (`beta50-video-cards*`, `beta47-library-grid`) · *Test this* on a phone (N-105) |
+| 2 | Cloud Kinds: Photos and Videos apart, Backups removed | ✅ code + screenshot (`cloud-home`) (N-105) |
+| 3 | Streaming right after an upload: a TDLib copy that's gone is forgotten (`missingCopy`), an unreadable part is fetched again once | ✅ code + test (`Beta50Test`) · *Test this* on a phone (N-106) |
+| 4 | Files sent as `application/octet-stream` (or with no type) sorted by extension (`CloudNode.byName`); uploads use the name's type then | ✅ code + test (N-106) |
+
 ## 2.0.0-beta49: the Library opens again (owner's beta log)
 
 | # | Item | Status |

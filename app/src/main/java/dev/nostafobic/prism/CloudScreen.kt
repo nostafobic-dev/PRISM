@@ -917,7 +917,7 @@ private fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, o
     val stats = remember(all) {
         val files = all.filter { !it.folder }
         fun of(key: String) = files.filter { kindOf(it) == key }.let { it.size to it.sumOf { n -> n.size } }
-        mapOf("media" to of("media"), "audio" to of("audio"), "docs" to of("docs"), "backups" to (special.size to -1L))
+        CLOUD_KINDS.associate { (key, _) -> key to of(key) }
     }
     var newFolder by remember { mutableStateOf(false) }
     val fly = dev.nostafobic.prism.design.LocalFlyFx.current
@@ -952,7 +952,7 @@ internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: 
             Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
                 pair.forEach { (key, label) ->
                     val (count, bytes) = stats[key] ?: (0 to 0L)
-                    KindTile(label, if (bytes < 0) "$count folder${if (count == 1) "" else "s"}" else "$count · ${Formatter.formatShortFileSize(context, bytes)}",
+                    KindTile(label, "$count · ${Formatter.formatShortFileSize(context, bytes)}",
                         cloudKindIcon(key), Modifier.weight(1f).fillMaxHeight()) { open("kind:$key") }
                 }
                 if (pair.size == 1) Box(Modifier.weight(1f))
@@ -981,10 +981,10 @@ internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: 
 }
 
 @DrawableRes private fun cloudKindIcon(key: String) = when (key) {
-    "media" -> R.drawable.ic_image
+    "photos" -> R.drawable.ic_image
+    "videos" -> R.drawable.ic_video
     "audio" -> R.drawable.ic_music
-    "docs" -> R.drawable.ic_doc
-    else -> R.drawable.ic_backup
+    else -> R.drawable.ic_doc
 }
 
 /** The date a cloud file shows and sorts by: when the file itself last changed, else when it was uploaded. */
@@ -1054,7 +1054,6 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         val raw = when {
             index == null -> emptyList()
             folderId != null -> index.children(folderId)
-            kind == "backups" -> index.children(CloudIndex.ROOT).filter { it.folder && it.name in BACKUP_FOLDERS }
             kind != null -> index.all().filter { !it.folder && kindOf(it) == kind }
             else -> emptyList()
         }
@@ -1218,8 +1217,10 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         }
         onDispose { bars.top = null; bars.bottom = null }
     }
-    // beta25: photos and videos as the Google Photos-style grid; a picture opens growing out of its tile and lands back.
-    val grid = kind == "media"
+    // beta25: photos as the Google Photos-style grid; a picture opens growing out of its tile and lands back.
+    // beta50 (owner): videos are their own kind, two to a row like the Library's.
+    val grid = kind == "photos"
+    val videos = kind == "videos"
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val touch = remember { MediaGridTouch(gridState, scope) }
     gridTouch = touch
@@ -1248,7 +1249,7 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
                 }
             }
             if (entries.isEmpty()) item(key = "empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                EmptyState(R.drawable.ic_photo, "Nothing here", "Photos and videos in your cloud appear here.")
+                EmptyState(R.drawable.ic_photo, "Nothing here", "Photos in your cloud appear here.")
             }
             else mediaTiles(
                 entries.map { n ->
@@ -1282,6 +1283,11 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
                     safe -> EmptyState(R.drawable.ic_lock, "The Safe is empty", "Tap the upload button above to move private files in.")
                     else -> EmptyState(R.drawable.ic_folder, "Your cloud is empty", "Tap the upload button above to add files, or make a folder.")
                 }
+            }
+            videos -> videoRows(entries, { it.id }) { node, modifier, _ ->
+                CloudVideoCard(cloud, node, space, modifier, if (selecting) node.id in selected else null,
+                    onClick = { if (selecting) toggle(node.id) else openNode(node) },
+                    onHold = { if (!selecting) { selecting = true; selected.add(node.id) } else toggle(node.id) })
             }
             else -> items(entries, key = { it.id }) { node ->
                 // beta27: rows slide into place, and out when they're deleted or moved.
@@ -1791,13 +1797,28 @@ private fun CloudSettingsPage(cloud: Cloud) {
 
 
 /** The Files tab's shortcuts across the whole cloud (beta11). */
-private val CLOUD_KINDS = listOf("media" to "Photos & videos", "audio" to "Audio", "docs" to "Documents", "backups" to "Backups")
+// beta50 (owner): photos and videos apart, no Backups tile (backed-up folders are under Places).
+private val CLOUD_KINDS = listOf("photos" to "Photos", "videos" to "Videos", "audio" to "Audio", "docs" to "Documents")
 private val BACKUP_FOLDERS = setOf(CameraBackup.FOLDER, CameraBackup.FOLDERS, "App backups", "From phone")
 
 private fun kindOf(node: CloudNode) = when (node.kind) {
-    CloudNode.Kind.Image, CloudNode.Kind.Video -> "media"
+    CloudNode.Kind.Image -> "photos"
+    CloudNode.Kind.Video -> "videos"
     CloudNode.Kind.Audio -> "audio"
     else -> "docs"
+}
+
+/** beta50: a cloud video as the Library's card: its preview, resolution and length from what was saved with it. */
+@Composable
+private fun CloudVideoCard(cloud: Cloud, node: CloudNode, space: CloudSpace, modifier: Modifier, selected: Boolean?, onClick: () -> Unit, onHold: () -> Unit) {
+    val context = LocalContext.current
+    val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, node.id, node.thumb) {
+        value = if (node.thumb == null) null else runCatching { cloud.thumbnail(node, space) }.getOrNull()?.asImageBitmap()
+    }
+    val title = node.name.substringBeforeLast('.')
+    VideoTile(title, listOf(Formatter.formatShortFileSize(context, node.size), android.text.format.DateUtils.getRelativeTimeSpanString(cloudDate(node)).toString()).joinToString(" · "),
+        thumb, modifier, resolution = resolutionLabel(node.width, node.height), corner = if (node.durationMs > 0) mediaClock(node.durationMs) else null,
+        selected = selected, longLabel = "Select", onClick = onClick, onHold = onHold)
 }
 
 

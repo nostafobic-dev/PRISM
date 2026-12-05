@@ -69,7 +69,7 @@ class SafeScreensTest {
                 Box(Modifier.fillMaxSize().prismField(true)) {
                     // beta34: the home like the Files side's: the cloud's card, the Safe, Kinds and Places.
                     CloudHomeContent("ISeeBlueZz", 128, 6, "2.4 GB",
-                        mapOf("media" to (96 to (1_800L shl 20)), "audio" to (21 to (310L shl 20)), "docs" to (11 to (40L shl 20)), "backups" to (2 to -1L)),
+                        mapOf("photos" to (74 to (420L shl 20)), "videos" to (22 to (1_380L shl 20)), "audio" to (21 to (310L shl 20)), "docs" to (11 to (40L shl 20))),
                         emptyList(), {}, {}, {}, {}, {})
                 }
             }

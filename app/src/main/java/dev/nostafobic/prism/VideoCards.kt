@@ -1,0 +1,113 @@
+package dev.nostafobic.prism
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
+import dev.nostafobic.prism.design.GlassStyle
+import dev.nostafobic.prism.design.Note
+import dev.nostafobic.prism.design.Prism
+import dev.nostafobic.prism.design.PrismColors
+import dev.nostafobic.prism.design.PrismIcon
+import dev.nostafobic.prism.design.PrismMotion
+import dev.nostafobic.prism.design.PrismRadius
+import dev.nostafobic.prism.design.PrismSpace
+import dev.nostafobic.prism.design.PrismText
+import dev.nostafobic.prism.design.entrance
+import dev.nostafobic.prism.design.glass
+import dev.nostafobic.prism.design.prismClickable
+import dev.nostafobic.prism.design.prismCombinedClickable
+
+/*
+ * beta50 (owner): the Library's two-to-a-row video cards (beta47) wherever videos are listed: the Library,
+ * Files → Videos and Cloud → Videos. [VideoTile] only draws; each side loads its own picture and details.
+ */
+
+/** [items] two to a row. [card] draws one with the modifier that gives it its half of the row, and its place in [items]. */
+internal fun <T> LazyListScope.videoRows(items: List<T>, key: (T) -> String, card: @Composable (item: T, modifier: Modifier, index: Int) -> Unit) {
+    val rows = items.chunked(2)
+    items(rows.size, key = { i -> "row:" + rows[i].joinToString("|") { key(it) } }, contentType = { "videos" }) { i ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
+            for (slot in 0 until 2) {
+                val item = rows[i].getOrNull(slot)
+                if (item == null) Spacer(Modifier.weight(1f)) else card(item, Modifier.weight(1f), i * 2 + slot)
+            }
+        }
+    }
+}
+
+/**
+ * A video as a card: the picture at 16:9 with its [resolution] (top left), [corner] text such as its length (bottom
+ * right) and a [number] (bottom left), the title and [note] below. [stacked] draws a group's edge behind it.
+ * [selected] is null when not selecting; otherwise a ring (top right) shows, filled with a tick when picked.
+ */
+@Composable
+internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifier: Modifier, resolution: String? = null, corner: String? = null,
+    number: Int = 0, stacked: Boolean = false, selected: Boolean? = null, label: String = "Play $title", longLabel: String = "Share",
+    onClick: () -> Unit, onHold: (() -> Unit)?) {
+    val shape = RoundedCornerShape(PrismRadius.media)
+    val pick by animateFloatAsState(if (selected == true) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 520f), label = "Pick")
+    val ring by animateFloatAsState(if (selected != null) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "Ring")
+    Column(modifier.entrance(), verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
+        Box {
+            // A group's stacked edge: two slimmer cards behind this one.
+            if (stacked) {
+                Box(Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(10.dp).clip(shape).background(PrismColors.Muted.copy(alpha = 0.18f)))
+                Box(Modifier.padding(horizontal = 7.dp, vertical = 5.dp).fillMaxWidth().height(10.dp).clip(shape).background(PrismColors.Muted.copy(alpha = 0.30f)))
+            }
+            // Every card leaves room for a group's stacked edge, so cards side by side line up.
+            Box(Modifier.padding(top = 10.dp).fillMaxWidth().aspectRatio(16f / 9)
+                .graphicsLayer { val s = 1f - 0.08f * pick; scaleX = s; scaleY = s }
+                .clip(shape)
+                .then(if (onHold != null) Modifier.prismCombinedClickable(label = label, longLabel = longLabel, depth = PrismMotion.PressDepthLarge,
+                    shape = shape, onLongClick = onHold, onClick = onClick)
+                    else Modifier.prismClickable(label = label, depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick))
+                .then(if (selected != null) Modifier.semantics { stateDescription = if (selected) "Selected" else "Not selected" } else Modifier)
+                .glass(shape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
+                PrismIcon(R.drawable.ic_video, null, tint = PrismColors.Muted)
+                thumb?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                val badge = Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
+                resolution?.let { PrismText(it, Modifier.align(Alignment.TopStart).padding(PrismSpace.xs).then(badge), style = Prism.type.caption, color = Color.White) }
+                corner?.let { PrismText(it, Modifier.align(Alignment.BottomEnd).padding(PrismSpace.xs).then(badge), style = Prism.type.caption, color = Color.White) }
+                if (number > 0) PrismText("$number", Modifier.align(Alignment.BottomStart).padding(PrismSpace.xs).then(badge), style = Prism.type.caption, color = Color.White)
+                // The circle and tick, as on the photo grid's tiles.
+                if (ring > 0.01f) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp)
+                    .graphicsLayer { alpha = ring; scaleX = 0.6f + 0.4f * ring; scaleY = 0.6f + 0.4f * ring }
+                    .border(1.5.dp, Color.White.copy(alpha = 0.95f), CircleShape).background(Color.Black.copy(alpha = 0.18f), CircleShape))
+                if (pick > 0.01f) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).graphicsLayer { scaleX = pick; scaleY = pick }
+                    .background(PrismColors.Accent, CircleShape).border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                    PrismIcon(R.drawable.ic_check, null, size = 13.dp, tint = PrismColors.OnAccent)
+                }
+            }
+        }
+        PrismText(title, style = Prism.type.label, maxLines = 1)
+        Note(note)
+    }
+}

@@ -342,24 +342,16 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
     }
 }
 
-/** beta47: [entries] two to a row. */
+/** beta47: [entries] two to a row (beta50: the rows shared with Files and Cloud, [videoRows]). */
 internal fun androidx.compose.foundation.lazy.LazyListScope.videoGrid(entries: List<VideoGroups.Entry<LibraryItem>>, onOpen: (LibraryItem) -> Unit,
-    onGroup: (VideoGroups.Entry.Group<LibraryItem>) -> Unit, onHold: (LibraryItem) -> Unit, numbered: Boolean = false) {
-    val rows = entries.chunked(2)
-    items(rows.size, key = { i -> "row:" + rows[i].joinToString("|") { e -> entryKey(e) } }, contentType = { "videos" }) { i ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
-            for (slot in 0 until 2) {
-                val e = rows[i].getOrNull(slot)
-                if (e == null) Spacer(Modifier.weight(1f))
-                else when (e) {
-                    is VideoGroups.Entry.Single -> VideoCard(e.item, Modifier.weight(1f), onClick = { onOpen(e.item) }, onHold = { onHold(e.item) },
-                        number = if (numbered) i * 2 + slot + 1 else 0)
-                    is VideoGroups.Entry.Group -> VideoCard(e.items.first(), Modifier.weight(1f), group = e, onClick = { onGroup(e) }, onHold = null)
-                }
-            }
+    onGroup: (VideoGroups.Entry.Group<LibraryItem>) -> Unit, onHold: (LibraryItem) -> Unit, numbered: Boolean = false) =
+    videoRows(entries, ::entryKey) { e, modifier, index ->
+        when (e) {
+            is VideoGroups.Entry.Single -> VideoCard(e.item, modifier, onClick = { onOpen(e.item) }, onHold = { onHold(e.item) },
+                number = if (numbered) index + 1 else 0)
+            is VideoGroups.Entry.Group -> VideoCard(e.items.first(), modifier, group = e, onClick = { onGroup(e) }, onHold = null)
         }
     }
-}
 
 private fun entryKey(e: VideoGroups.Entry<LibraryItem>) = when (e) {
     is VideoGroups.Entry.Single -> e.item.uri.toString()
@@ -383,50 +375,30 @@ internal fun resolutionLabel(width: Int, height: Int): String? {
 
 /**
  * beta47: a video (or a group) as a card: the picture at 16:9 with its resolution and length on it, the name below.
- * A group's card shows its first video, a stacked edge and how many videos it holds.
+ * A group's card shows its first video, a stacked edge and how many videos it holds. beta50: drawn by [VideoTile];
+ * Files → Videos uses it too (with [selected] while selecting, and [longLabel] for what holding does).
  */
 @Composable
-private fun VideoCard(item: LibraryItem, modifier: Modifier, group: VideoGroups.Entry.Group<LibraryItem>? = null, onClick: () -> Unit,
-    onHold: (() -> Unit)?, number: Int = 0) {
+internal fun VideoCard(item: LibraryItem, modifier: Modifier, group: VideoGroups.Entry.Group<LibraryItem>? = null, onClick: () -> Unit,
+    onHold: (() -> Unit)?, number: Int = 0, selected: Boolean? = null, longLabel: String = "Share") {
     val context = LocalContext.current
     var thumb by remember(item.uri, item.modified) { mutableStateOf(Thumbnails.peek(item, CARD_PX)) }
     if (thumb == null && !Thumbnails.known(item, CARD_PX)) LaunchedEffect(item.uri, item.modified) { thumb = Thumbnails.load(context, item, CARD_PX) }
     var info by remember(item.uri, item.modified) { mutableStateOf(Thumbnails.peekInfo(item)) }
     if (info == null) LaunchedEffect(item.uri, item.modified) { info = Thumbnails.info(context, item) }
-    val shape = RoundedCornerShape(PrismRadius.media)
     val title = group?.title ?: item.name.substringBeforeLast('.')
-    Column(modifier.entrance(), verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
-        Box {
-            // A group's stacked edge: two slimmer cards behind this one.
-            if (group != null) {
-                Box(Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(10.dp).clip(shape).background(PrismColors.Muted.copy(alpha = 0.18f)))
-                Box(Modifier.padding(horizontal = 7.dp, vertical = 5.dp).fillMaxWidth().height(10.dp).clip(shape).background(PrismColors.Muted.copy(alpha = 0.30f)))
-            }
-            // Every card leaves room for a group's stacked edge, so cards side by side line up.
-            Box(Modifier.padding(top = 10.dp).fillMaxWidth().aspectRatio(16f / 9).clip(shape)
-                .then(if (onHold != null) Modifier.prismCombinedClickable(label = "Play $title", longLabel = "Share", depth = PrismMotion.PressDepthLarge,
-                    shape = shape, onLongClick = onHold, onClick = onClick)
-                    else Modifier.prismClickable(label = "Open $title", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick))
-                .glass(shape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
-                PrismIcon(R.drawable.ic_video, null, tint = PrismColors.Muted)
-                thumb?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                val badge = Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
-                info?.let { resolutionLabel(it.width, it.height) }?.let {
-                    PrismText(it, badge.align(Alignment.TopStart).let { m -> Modifier.padding(PrismSpace.xs).then(m) }, style = Prism.type.caption, color = Color.White)
-                }
-                val corner = when {
-                    group != null -> "${group.items.size} videos"
-                    (info?.durationMs ?: 0) > 0 -> mediaClock(info!!.durationMs)
-                    else -> null
-                }
-                corner?.let { PrismText(it, Modifier.align(Alignment.BottomEnd).padding(PrismSpace.xs).then(badge), style = Prism.type.caption, color = Color.White) }
-                if (number > 0) PrismText("$number", Modifier.align(Alignment.BottomStart).padding(PrismSpace.xs).then(badge), style = Prism.type.caption, color = Color.White)
-            }
-        }
-        PrismText(title, style = Prism.type.label, maxLines = 1)
-        Note(if (group != null) Formatter.formatShortFileSize(context, group.items.sumOf { it.size })
-            else listOfNotNull(Formatter.formatShortFileSize(context, item.size), DateUtils.getRelativeTimeSpanString(item.modified).toString()).joinToString(" · "))
-    }
+    VideoTile(title,
+        note = if (group != null) Formatter.formatShortFileSize(context, group.items.sumOf { it.size })
+            else listOfNotNull(Formatter.formatShortFileSize(context, item.size), DateUtils.getRelativeTimeSpanString(item.modified).toString()).joinToString(" · "),
+        thumb = thumb, modifier = modifier,
+        resolution = info?.let { resolutionLabel(it.width, it.height) },
+        corner = when {
+            group != null -> "${group.items.size} videos"
+            (info?.durationMs ?: 0) > 0 -> mediaClock(info!!.durationMs)
+            else -> null
+        },
+        number = number, stacked = group != null, selected = selected,
+        label = if (onHold != null) "Play $title" else "Open $title", longLabel = longLabel, onClick = onClick, onHold = onHold)
 }
 
 private const val CARD_PX = 480

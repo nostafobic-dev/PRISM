@@ -4,9 +4,9 @@ Written 2026-12-05 at the end of a long session (beta37 → beta47), when the ch
 
 ## Where we stopped
 
-- **Last release:** `2.0.0-beta49`, versionCode **259**, commit `M49` on `main`: the Library crashed on the phone since beta47 (a bare `}` in a `VideoGroups` regex, refused by Android's ICU engine; N-104). beta48 (`M48`) fixed the old mini bar flashing when the video box closed (N-103), confirmed by the owner.
-- **Next:** versionCode **260**, versionName `2.0.0-beta50`, commit `M50: …`.
-- **Waiting for:** the owner's phone test of beta49, then beta47's Library items (grid, groups), which couldn't be tested before (checklist under **Test this** in `CHANGELOG.md`). Start by asking how it went if they haven't said.
+- **Last release:** `2.0.0-beta50`, versionCode **260**, commit `M50` on `main`: video cards two to a row in Files → Videos and Cloud → Videos (`VideoTile`, `videoRows`; N-105), cloud Kinds Photos/Videos/Audio/Documents (no Backups), songs stream right after upload (N-106), generic-type files sorted by extension. beta49 (`M49`) fixed the Library crash (ICU regex, N-104); beta48 the mini bar flash (N-103).
+- **Next:** versionCode **261**, versionName `2.0.0-beta51`, commit `M51: …`.
+- **Waiting for:** the owner's phone test of beta50. Ask whether old songs show under Cloud → Audio now (if not, under Documents, and with what file ending); the "gone" report wasn't confirmed.
 - **beta47 delivered** (the owner's list, with VLC and YouTube recordings as examples; "don't copy, get the base idea"):
   1. Locked player: one tap shows the overlay (name, times, progress line, slider), the next tap hides it; a swipe only shows it; 5 s auto-hide. `SwipeToUnlock` (design/Media.kt) nudges on a tap, fills a trail, fades the label, glints at rest (N-99).
   2. Minimized **video** floats in a rounded box of the video's own shape (`FloatingVideo`, `MiniBox` in MiniPlayer.kt): pause, close, progress line; drag sideways → other corner, drag down → close, tap or swipe up → open. **Songs keep the old mini bar** (the owner: "keep the audio player layout as it is") (N-100).
@@ -27,7 +27,7 @@ Written 2026-12-05 at the end of a long session (beta37 → beta47), when the ch
   - `app/build.gradle.kts`: bump `versionCode` and `versionName`.
   - `CHANGELOG.md`: new section at the top with **Changed** and **Test this** (first line: "**You → PRISM** reads `<version> (<code>)`").
   - `docs/ROADMAP.md`: a table for the beta (✅ code + tests, N-xx).
-  - `docs/DECISIONS.md`: a row per choice (next number **N-105**).
+  - `docs/DECISIONS.md`: a row per choice (next number **N-107**).
   - `docs/STATUS.md`: the "Written …" line and a row in Done.
   - `README.md`: the status line and the three APK names.
   - `RECALL.md`: a row (owner's words, what was built) and the **Version** line.
@@ -59,7 +59,7 @@ timeout 590 ./gradlew --init-script tools/cloud/mirror.gradle :app:testDebugUnit
 ```
 
 - APK: `app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`. Check it with `/root/android-sdk/build-tools/36.0.0/aapt2 dump badging <apk> | head -1`.
-- Test count: sum `tests/failures/errors` over `app/build/test-results/testDebugUnitTest/*.xml` (beta49: 319 tests, 2 skipped, 0 failed).
+- Test count: sum `tests/failures/errors` over `app/build/test-results/testDebugUnitTest/*.xml` (beta50: 323 tests, 2 skipped, 0 failed).
 - **Regexes:** Android runs ICU regex, stricter than the JVM tests (a bare `}` crashes on the phone only). Escape braces; `Beta49Test` scans every literal. To check a pattern for real: the build machine has `libicui18n.so.74` (declare `uregex_open_74` in a small C file and link it).
 - Screenshots: Robolectric draws the decorView into `app/build/screenshots/*.png`; look at them after UI changes. Dialog windows (GlassDialog) and video surfaces aren't captured.
 - Web pages: serve `app/src/main/assets/hub/` with `python3 -m http.server` and check with Playwright (preinstalled Chromium) in both colour schemes.

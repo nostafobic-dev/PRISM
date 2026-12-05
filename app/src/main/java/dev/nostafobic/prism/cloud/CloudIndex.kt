@@ -153,9 +153,26 @@ data class CloudNode(
         mime.startsWith("image/") -> Kind.Image
         mime.startsWith("video/") -> Kind.Video
         mime.startsWith("audio/") -> Kind.Audio
+        // beta50: some apps hand over a song as a plain "binary file", which put it under Documents instead of Audio.
+        mime.isBlank() || mime in GENERIC -> byName(name)
         else -> Kind.File
     }
     enum class Kind { Folder, Image, Video, Audio, File }
+
+    companion object {
+        private val GENERIC = setOf("application/octet-stream", "binary/octet-stream", "application/ogg", "application/x-ogg", "application/unknown")
+        private val AUDIO = setOf("mp3", "m4a", "aac", "flac", "wav", "ogg", "oga", "opus", "wma", "amr", "mka", "aif", "aiff", "alac", "m4b")
+        private val VIDEO = setOf("mp4", "m4v", "mkv", "webm", "mov", "avi", "3gp", "ts", "flv", "wmv", "mpg", "mpeg")
+        private val IMAGE = setOf("jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "bmp", "avif")
+
+        /** The kind a file's extension says, for files sent without a useful type (beta50). */
+        internal fun byName(name: String): Kind = when (name.substringAfterLast('.', "").lowercase(java.util.Locale.ROOT)) {
+            in AUDIO -> Kind.Audio
+            in VIDEO -> Kind.Video
+            in IMAGE -> Kind.Image
+            else -> Kind.File
+        }
+    }
 
     override fun equals(other: Any?) = other is CloudNode && id == other.id && parent == other.parent && name == other.name &&
         folder == other.folder && encrypted == other.encrypted && parts == other.parts && thumb == other.thumb && message == other.message &&

@@ -73,6 +73,13 @@ class TelegramException(val code: Int, message: String) : Exception(message) {
 }
 
 /**
+ * Whether TDLib lists a downloaded copy (all of it, or a start) at [path] that isn't on disk (beta50). An upload's
+ * message points at the temporary file PRISM sent, which is deleted once it's sent.
+ */
+internal fun missingCopy(path: String?, complete: Boolean, prefix: Long, exists: (String) -> Boolean): Boolean =
+    !path.isNullOrEmpty() && (complete || prefix > 0) && !exists(path)
+
+/**
  * A thin coroutine wrapper over TDLib, Telegram's official client library (decision N-31). It signs in with the
  * user's own account; PRISM has no server and no bot. TDLib's own log is turned off so nothing about the account
  * (codes, numbers, messages) is written to the phone's log.
@@ -308,34 +315,61 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
         val file = document(id)
         val gate = gates.getOrPut(file.id) { kotlinx.coroutines.sync.Mutex() }
         return gate.withLock {
-            suspend fun have() = runCatching { telegram.send(TdApi.GetFileDownloadedPrefixSize(file.id, offset)).size }.getOrDefault(0L)
-            var got = have()
-            if (got < length) {
-                val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
-                val stop = telegram.listen { if (it is TdApi.UpdateFile && it.file.id == file.id) wake.trySend(Unit) }
-                try {
-                    telegram.send(TdApi.DownloadFile(file.id, 32, offset, length.toLong(), false))
-                    val started = System.currentTimeMillis()
-                    var moved = started
-                    while (got < length) {
-                        kotlinx.coroutines.withTimeoutOrNull(250) { wake.receive() }
-                        val now = have()
-                        val time = System.currentTimeMillis()
-                        if (now > got) moved = time
-                        got = now
-                        if (got >= length) break
-                        if (time - started > 120_000) throw CloudTransferException("Telegram didn't send this part of the file in time.")
-                        // Stalled (another range took over, or the connection dropped): ask again.
-                        if (time - moved > 4_000) { moved = time; runCatching { telegram.send(TdApi.DownloadFile(file.id, 32, offset, length.toLong(), false)) } }
-                    }
-                } finally { stop() }
+            // beta50 (owner: a song couldn't be played right after its upload, later it could). An upload's message keeps
+            // PRISM's temporary copy as its downloaded file, and that copy is deleted once sent, so the check below said
+            // "all here" and reading failed until TDLib noticed. A copy that isn't on disk is forgotten first.
+            if (checked.add(file.id)) forgetMissingCopy(file.id)
+            try { range(file, offset, length, ahead) } catch (e: TelegramException) {
+                // Read failed though TDLib said the bytes were here: forget its copy and download this part again, once.
+                dev.nostafobic.prism.PrismLog.w("cloud", "Reading message $id from TDLib's copy failed (${e.code}); downloading it again")
+                runCatching { telegram.send(TdApi.DeleteFile(file.id)) }
+                range(file, offset, length, ahead)
             }
-            val data = telegram.send(TdApi.ReadFilePart(file.id, offset, length.toLong())).data
-            // Keep what comes next arriving while this is played.
-            if (ahead > 0 && offset + length < file.size.coerceAtLeast(file.expectedSize))
-                runCatching { telegram.send(TdApi.DownloadFile(file.id, 16, offset + length, ahead, false)) }
-            data
         }
+    }
+
+    /** Files whose local copy was checked this session (beta50). */
+    private val checked: MutableSet<Int> = ConcurrentHashMap.newKeySet()
+
+    /** Tells TDLib to forget its copy of [fileId] when [missingCopy] says it isn't really there (beta50). */
+    private suspend fun forgetMissingCopy(fileId: Int) {
+        val now = runCatching { telegram.send(TdApi.GetFile(fileId)) }.getOrNull() ?: return
+        val local = now.local ?: return
+        if (missingCopy(local.path, local.isDownloadingCompleted, local.downloadedPrefixSize) { File(it).exists() }) {
+            dev.nostafobic.prism.PrismLog.i("cloud", "TDLib listed a copy that's gone (file $fileId); fetching from Telegram")
+            runCatching { telegram.send(TdApi.DeleteFile(fileId)) }
+        }
+    }
+
+    /** [length] bytes at [offset], downloaded first when TDLib's copy doesn't have them yet. */
+    private suspend fun range(file: TdApi.File, offset: Long, length: Int, ahead: Long): ByteArray {
+        suspend fun have() = runCatching { telegram.send(TdApi.GetFileDownloadedPrefixSize(file.id, offset)).size }.getOrDefault(0L)
+        var got = have()
+        if (got < length) {
+            val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+            val stop = telegram.listen { if (it is TdApi.UpdateFile && it.file.id == file.id) wake.trySend(Unit) }
+            try {
+                telegram.send(TdApi.DownloadFile(file.id, 32, offset, length.toLong(), false))
+                val started = System.currentTimeMillis()
+                var moved = started
+                while (got < length) {
+                    kotlinx.coroutines.withTimeoutOrNull(250) { wake.receive() }
+                    val now = have()
+                    val time = System.currentTimeMillis()
+                    if (now > got) moved = time
+                    got = now
+                    if (got >= length) break
+                    if (time - started > 120_000) throw CloudTransferException("Telegram didn't send this part of the file in time.")
+                    // Stalled (another range took over, or the connection dropped): ask again.
+                    if (time - moved > 4_000) { moved = time; runCatching { telegram.send(TdApi.DownloadFile(file.id, 32, offset, length.toLong(), false)) } }
+                }
+            } finally { stop() }
+        }
+        val data = telegram.send(TdApi.ReadFilePart(file.id, offset, length.toLong())).data
+        // Keep what comes next arriving while this is played.
+        if (ahead > 0 && offset + length < file.size.coerceAtLeast(file.expectedSize))
+            runCatching { telegram.send(TdApi.DownloadFile(file.id, 16, offset + length, ahead, false)) }
+        return data
     }
 
     override suspend fun delete(ids: List<Long>) {

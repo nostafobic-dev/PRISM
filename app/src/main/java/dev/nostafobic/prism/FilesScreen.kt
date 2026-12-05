@@ -404,8 +404,10 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
         }
         onDispose { bars.top = null; bars.bottom = null }
     }
-    // beta25: photos and videos as a Google Photos-style grid; a picture opens growing out of its tile and lands back.
-    val grid = place == "cat:Images" || place == "cat:Videos"
+    // beta25: photos as a Google Photos-style grid; a picture opens growing out of its tile and lands back.
+    // beta50 (owner): videos two to a row, like the Library's.
+    val grid = place == "cat:Images"
+    val videos = place == "cat:Videos"
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val touch = remember { MediaGridTouch(gridState, scope) }
     gridTouch = touch
@@ -439,7 +441,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
             when {
                 list == null -> item(key = "loading", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { GlassProgress(null, Modifier.fillMaxWidth()) }
                 list.isEmpty() -> item(key = "empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                    EmptyState(R.drawable.ic_photo, "Nothing here", "Photos and videos on this phone appear here.")
+                    EmptyState(R.drawable.ic_photo, "Nothing here", "Photos on this phone appear here.")
                 }
                 else -> mediaTiles(
                     list.map { f -> GridTile(f.path, f.modified, f.kind == FileKind.Video, f.name) { PhoneFiles.thumbnail(context, f) } },
@@ -461,10 +463,16 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
         val list = files
         when {
             list == null -> item(key = "loading") { GlassProgress(null, Modifier.fillMaxWidth()) }
+            list.isEmpty() && videos -> item(key = "empty") { EmptyState(R.drawable.ic_video, "Nothing here", "Videos on this phone appear here.") }
             list.isEmpty() -> item(key = "empty") {
                 EmptyState(if (place == "starred") R.drawable.ic_star else R.drawable.ic_folder,
                     if (place == "starred") "Nothing starred yet" else "Nothing here",
                     if (place == "starred") "Hold a file, then More → Star, to keep it close." else "This place has no files.")
+            }
+            videos -> videoRows(list, { it.path }) { file, modifier, _ ->
+                VideoCard(file.asLibraryItem(), modifier, selected = if (selecting) file.path in selected else null, longLabel = "Select",
+                    onClick = { if (selecting) toggle(file) else openFile(file) },
+                    onHold = { if (!selecting) { selecting = true; selected.add(file.path) } else toggle(file) })
             }
             else -> items(list, key = { it.path }) { file ->
                 // beta27: rows slide into place, and out when they're deleted or moved.
@@ -1012,3 +1020,7 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
         }
     }
 }
+
+/** beta50: a phone video as a Library item, so its card shares the Library's thumbnails, details and their caches. */
+private fun PhoneFile.asLibraryItem() =
+    LibraryItem(android.net.Uri.fromFile(file), name, mime.takeIf { it.startsWith("video/") } ?: "video/*", size, modified, "")

@@ -2,6 +2,26 @@
 
 Newest first.
 
+## 2.0.0-beta50 · 2026-12-05
+
+The owner's list after beta49: the video cards everywhere, the cloud's kinds, and songs that wouldn't stream right after their upload.
+
+**Changed**
+- **Videos two to a row in Files and Cloud too** (N-105), like the Library's: picture, resolution, length, name, size and date. Files → Videos and Cloud → Videos. Hold a card to start selecting (a ring shows on each card, a tick on the picked ones); tap to pick more. Photos keep their grid.
+- **Cloud Kinds** (N-105): **Photos** and **Videos** are separate, and the **Backups** tile is gone (backed-up folders are still under Places).
+
+**Fixed**
+- **A song can be played right after its upload** (N-106). Telegram's library kept PRISM's temporary copy of the upload as if it were the downloaded file, and that copy is deleted once sent, so playing it straight away said "Couldn't reach your cloud" until Telegram's library noticed. PRISM now checks that copy first and fetches the song from Telegram when it isn't there, and a part that can't be read is fetched again once instead of stopping playback.
+- **Songs sent as a plain "file"** (N-106). Some apps hand a song to PRISM without saying it's audio; it went under Documents instead of Audio. Files with no useful type are now sorted by their name (.m4a, .mp3, .opus, .mkv, .jpg…), including ones already in the cloud, and new uploads of them get their song cover or video preview.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta50 (260)`.
+- [ ] Upload a song to the cloud and play it as soon as the upload finishes: it plays.
+- [ ] Cloud: Kinds shows Photos, Videos, Audio, Documents (no Backups). Videos: two to a row with resolution and length; tap plays; hold, then tap others, selects (Share, Delete, More work). Photos: the grid as before.
+- [ ] Files → Videos: two to a row; tap plays; hold selects. Files → Images: the grid as before.
+- [ ] Cloud → Audio: songs you uploaded before are there. If one is still missing, look in Documents and tell me its type (the ending of its name).
+- [ ] Everything in beta49's **Test this** below.
+
 ## 2.0.0-beta49 · 2026-12-05
 
 The owner confirmed beta48's fix (no bar flash when the video box closes), and sent a beta log: PRISM closed every time the Library opened.
