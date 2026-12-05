@@ -160,11 +160,6 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
     /** Closing the sheet only hides it; the code stays valid until it expires (F-02 §2.3). */
     fun hideTicket() { ticketFlow.value = null }
 
-    /** Explicit revoke from inside the sheet. */
-    fun cancelCode(ticket: TicketUi) {
-        runtime.value?.access?.cancel(ticket.scope)
-        ticketFlow.value = ticket.copy(rotate = false)
-    }
 
     fun picked(uri: Uri) {
         val request = picker ?: return

@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2.0.0-beta58 · 2026-12-05
+
+The owner: the Cancel button was still on the pairing code window for a new device; remove it from every code window.
+
+**Changed**
+- **Code windows have only Done** (N-127). Hub › Connect's pairing code and a private file's viewer code lost Cancel code, like the broadcast's viewer code in beta55. Codes still end on their own (and a used one is replaced).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta58 (268)`.
+- [ ] Hub › Connect › New pairing code: the window shows the code, Copy code and Done only.
+- [ ] Everything in beta57's **Test this** below.
+
 ## 2.0.0-beta57 · 2026-12-05
 
 The owner's beta log and two recordings: a video uploaded to the cloud wouldn't play until PRISM was restarted, and in full screen an upright video that came next was stretched to the wide screen.

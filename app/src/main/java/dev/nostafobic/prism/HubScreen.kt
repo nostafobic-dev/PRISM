@@ -833,7 +833,8 @@ private fun PhoneSendRow(item: PhoneSend.Item) {
 
 /**
  * Shows a code with a live countdown and server status. Done/back/outside tap only hide the sheet;
- * the code keeps working until it expires. "Cancel code" is the only revoke (audit F-02).
+ * the code keeps working until it expires (audit F-02). beta58 (owner): Done only, like the broadcast's code sheet
+ * (beta55); codes end on their own.
  */
 @Composable
 private fun TicketSheet(ticket: TicketUi, model: HubViewModel) {
@@ -851,7 +852,6 @@ private fun TicketSheet(ticket: TicketUi, model: HubViewModel) {
     val fx = rememberPrismFx()
     LaunchedEffect(status) { if (status == CodeStatus.Used) fx.success() }
     GlassDialog(onDismiss = model::hideTicket, title = if (ticket.scope.startsWith("file:")) "Viewer code" else ticket.label, actions = {
-        if (status == CodeStatus.Active) GlassButton("Cancel code", { model.cancelCode(ticket) }, kind = ButtonKind.Danger)
         GlassButton("Done", model::hideTicket, kind = ButtonKind.Primary)
     }) {
         if (ticket.scope.startsWith("file:")) PrismText(ticket.label, style = Prism.type.callout, color = PrismColors.Muted)

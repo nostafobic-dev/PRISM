@@ -176,7 +176,6 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
         return access.issue(scope(b.id), CodeLifetime.VIEWER, if (rotate) CodeLifetime.ROTATION_GRACE else 0)
     }
 
-    @Synchronized fun cancelCode() { current?.let { access.cancel(scope(it.id)) } }
 
     /** Joins broadcast [id]; returns the viewer's cookie token. */
     @Synchronized fun join(id: String, code: String, name: String, client: String): String {

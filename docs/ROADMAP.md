@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta58: code windows have only Done (owner)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `TicketSheet` (pairing and private viewer codes): Cancel code removed; unused cancel functions removed | ✅ code (N-127) |
+
 ## 2.0.0-beta57: new uploads play at once; upright after wide keeps its shape (owner's log and recordings)
 
 | # | Item | Status |
