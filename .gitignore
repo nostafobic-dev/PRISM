@@ -20,3 +20,6 @@ dist/
 
 # Old V1.2.0 source snapshot: kept out of the public repo (owner decision, Dec 2026)
 /reference/
+
+# Local build output
+build.log
