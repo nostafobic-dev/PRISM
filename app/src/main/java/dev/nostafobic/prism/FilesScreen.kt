@@ -387,14 +387,16 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
             bars.bottom = {
                 SelectionActions(selected.isNotEmpty(), uploadLabel = if (upload != null) "Upload" else "To cloud",
                     onUpload = {
+                        // beta56 (owner): folders go up whole too, with what's inside them.
                         val list = chosen().filter { it.isFile }
+                        val folders = chosen().filter { it.isDirectory }
                         when {
                             !canUpload -> toast.show("Connect PRISM Cloud first (the Cloud side).", error = true)
-                            list.isEmpty() -> toast.show("Pick files to upload; folders go file by file from Cloud → Phone.")
+                            list.isEmpty() && folders.isEmpty() -> toast.show("Pick files or folders to upload.")
                             else -> {
-                                sendToCloud(context, list, upload); stop()
+                                sendToCloud(context, list, upload, folders); stop()
                                 fly.fly(R.drawable.ic_cloud_upload, if (upload != null) "tab:cloud-backup" else "logo")
-                                toast.show(if (list.size == 1) "Uploading ${list[0].name}" else "Uploading ${list.size} files")
+                                toast.show(uploadMessage(list, folders))
                             }
                         }
                     },
@@ -669,13 +671,27 @@ private fun FolderPicker(title: String, action: String, start: File, dismiss: ()
 private fun cloudReady(context: android.content.Context) = Cloud.get(context).phase.value is CloudPhase.Ready
 
 /** Sends files to the cloud: to [upload]'s folder when given, otherwise to "From phone". */
-private fun sendToCloud(context: android.content.Context, files: List<File>, upload: ((List<File>) -> Unit)?) {
+private fun sendToCloud(context: android.content.Context, files: List<File>, upload: ((List<File>) -> Unit)?, folders: List<File> = emptyList()) {
     if (upload != null) { upload(files); return }
     val cloud = Cloud.get(context)
     kotlinx.coroutines.MainScope().launch {
-        val folder = runCatching { cloud.ensureFolder(listOf("From phone")) }.getOrNull() ?: return@launch
-        cloud.uploadFiles(files, folder)
+        val folder = runCatching { cloud.ensureFolder(listOf(FROM_PHONE)) }.getOrNull() ?: return@launch
+        if (files.isNotEmpty()) cloud.uploadFiles(files, folder)
+        // beta56: each folder as a folder under From phone, with its sub-folders.
+        folders.forEach { runCatching { cloud.uploadFolder(it, listOf(FROM_PHONE)) }.onFailure { e -> PrismLog.w("cloud", "Folder upload: ${e.javaClass.simpleName}") } }
     }
+}
+
+/** Where the Files side's uploads go in the cloud. */
+private const val FROM_PHONE = "From phone"
+
+/** "Uploading clip.mp4", "Uploading 3 files", "Uploading Holiday and 2 files" (beta56). */
+internal fun uploadMessage(files: List<File>, folders: List<File>): String {
+    val things = buildList {
+        when (folders.size) { 0 -> Unit; 1 -> add(folders[0].name); else -> add("${folders.size} folders") }
+        when (files.size) { 0 -> Unit; 1 -> add(if (folders.isEmpty()) files[0].name else "1 file"); else -> add("${files.size} files") }
+    }
+    return "Uploading " + things.joinToString(" and ")
 }
 
 private fun shareFiles(context: android.content.Context, files: List<File>) {

@@ -173,13 +173,24 @@ object CameraBackup {
         if (statusState.value.running) report(context, statusState.value.copy(running = false, message = "Stopped."))
     }
 
-    /** Backs up now (still honouring Wi-Fi only and charging). */
+    /**
+     * Backs up now (still honouring Wi-Fi only and charging). beta56 (owner's beta log): Android runs a job ahead of
+     * others ("expedited") only with network and storage conditions; with "Only while charging" on it refused the job
+     * and PRISM closed when a folder was added. Then it runs as ordinary work, which waits for the charger anyway.
+     */
     fun runNow(context: Context) {
         val settings = settings(context)
-        WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP,
-            OneTimeWorkRequestBuilder<CameraBackupWorker>().setConstraints(constraints(settings).setRequiresBatteryNotLow(false).build())
-                .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).addTag(TAG).build())
+        runCatching { WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, nowRequest(settings)) }
+            .onFailure { dev.nostafobic.prism.PrismLog.w("backup", "Backing up now couldn't be scheduled: ${it.javaClass.simpleName}") }
         statusState.value = statusState.value.copy(message = if (settings.wifiOnly) "Starting when Wi-Fi is available…" else "Starting…")
+    }
+
+    /** The "back up now" job for [settings]: ahead of other work unless it must wait for the charger (beta56). */
+    internal fun nowRequest(settings: Settings): androidx.work.OneTimeWorkRequest {
+        val request = OneTimeWorkRequestBuilder<CameraBackupWorker>().setConstraints(constraints(settings).setRequiresBatteryNotLow(false).build())
+            .addTag(TAG)
+        if (!settings.charging) request.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        return request.build()
     }
 
     /** The stable key an item is remembered by. */

@@ -1357,6 +1357,27 @@ class Cloud private constructor(private val context: Context) {
         }
     }
 
+    /**
+     * beta56 (owner): a folder from the Files side goes up whole, as the folder with its sub-folders under [under]
+     * (the cloud's "From phone"), each file into the matching cloud folder. Hidden files and folders are left out;
+     * a file already in its cloud folder (same name and size) is skipped, so sending a folder again adds only what's
+     * new. Returns how many files were queued.
+     */
+    suspend fun uploadFolder(folder: File, under: List<String>): Int {
+        val files = kotlinx.coroutines.withContext(Dispatchers.IO) {
+            folder.walkTopDown().onEnter { it == folder || !it.name.startsWith(".") }
+                .filter { it.isFile && !it.name.startsWith(".") }.toList()
+        }
+        if (files.isEmpty()) { ensureFolder(under + folder.name); return 0 }
+        val byFolder = files.groupBy { it.parentFile!!.relativeTo(folder).path }.toSortedMap()
+        for ((inside, list) in byFolder) {
+            val parent = ensureFolder(under + folder.name + inside.split(File.separatorChar).filter { it.isNotBlank() })
+            uploadFiles(list, parent)
+        }
+        PrismLog.i("cloud", "Folder queued for upload (${files.size} files in ${byFolder.size} folders)")
+        return files.size
+    }
+
     /** A file on the phone's storage as an upload, with its exact size. */
     internal fun fileSource(file: File, sourceId: String? = null): CloudSource {
         val uri = Uri.fromFile(file)

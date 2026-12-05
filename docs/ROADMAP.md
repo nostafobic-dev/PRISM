@@ -2,6 +2,13 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta56: folder backup crash, folders to the cloud from Files (owner's beta log)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Files › To cloud takes folders: `Cloud.uploadFolder` keeps sub-folders under From phone | ✅ code + test (N-123) |
+| 2 | "Back up now" isn't expedited when it needs the charger (`CameraBackup.nowRequest`) | ✅ code + test (`Beta56Test`) (N-124) |
+
 ## 2.0.0-beta55: ask before receiving, no transfer codes, even button rows (owner's list)
 
 | # | Item | Status |

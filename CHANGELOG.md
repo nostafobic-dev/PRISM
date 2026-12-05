@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2.0.0-beta56 · 2026-12-05
+
+The owner's beta log: PRISM closed when a folder was added to Folder backup, and the Files side wouldn't send a folder to the cloud.
+
+**Changed**
+- **Send whole folders to the cloud from Files** (N-123). Select folders (and files) and tap To cloud: each folder goes up as a folder under Cloud › From phone, with its sub-folders and everything in them (hidden files left out). Sending the same folder again adds only what's new.
+
+**Fixed**
+- **Adding a folder to Folder backup closed PRISM** (N-124). With "Only while charging" on, the "back up now" job asked Android to run it ahead of other work, which Android refuses for jobs that wait for the charger. It now runs as ordinary work in that case (it waits for the charger anyway).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta56 (266)`.
+- [ ] Cloud › Settings › Folder backup: add a folder (with "Only while charging" on, and off): no crash; it backs up (on the charger when that's on).
+- [ ] Files: select a folder, To cloud: Cloud › From phone has the folder with its sub-folders and files. Send it again: nothing is uploaded twice.
+- [ ] Everything in beta55's **Test this** below.
+
 ## 2.0.0-beta55 · 2026-12-05
 
 The owner's next Hub round (screenshots): the web Send page's transfer row spilled out of its card around the transfer code; files sent to the phone were taken on their own (or waited unseen on Receive); Receive's pairing code renewed forever; the broadcast's Cancel code left its sheet open; and rows of buttons wrapped untidily.
