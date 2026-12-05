@@ -599,7 +599,7 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
             else GlassButton("Account and cloud settings", cloudSettings, Modifier.fillMaxWidth(), icon = R.drawable.ic_settings)
         }
         GlassDivider()
-        SectionTitle("Themes", "Eleven looks: colours, type, surfaces and motion. Pick one for the day and one for the night.")
+        SectionTitle("Themes", "One for the day, one for the night.")
         // beta65 (owner): the theme presets.
         ThemeGallery(store, prefs)
         // beta22: every buzz in PRISM goes through one switch.

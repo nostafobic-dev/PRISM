@@ -25,6 +25,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -75,6 +76,12 @@ class MainActivity : ComponentActivity() {
             // beta21: with the app lock on, the opening waits behind the lock cover and plays once you're in.
             val locked by AppLock.locked.collectAsState()
             val touring = !preferences.toured && !incoming.utility
+            // beta66: the window and the next launch screen take the theme's colour, so nothing flashes paper or black.
+            val shownLook = dev.nostafobic.prism.design.rememberLook(preferences.dark, preferences.dayLook, preferences.nightLook)
+            LaunchedEffect(shownLook.key) { window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(shownLook.palette.background.toArgb())) }
+            LaunchedEffect(preferences.dark, preferences.dayLook, preferences.nightLook) {
+                SplashLooks.remember(this@MainActivity, preferences.dark, preferences.dayLook, preferences.nightLook)
+            }
             Box(Modifier.fillMaxSize()) {
                 if (!introActive || prepared) PrismApp(store, request, ::requestNotifications)
                 // First launch: the tour sits right under the opening, so the opening fades into the tour, never into
@@ -82,7 +89,7 @@ class MainActivity : ComponentActivity() {
                 if (touring && (!introActive || prepared)) PrismTheme(look = dev.nostafobic.prism.design.rememberLook(preferences.dark, preferences.dayLook, preferences.nightLook)) {
                     WelcomeTour { store.setPreferences { it.copy(toured = true) } }
                 }
-                if (introActive && !locked) PrismIntro(preferences.dark, onPrepare = { prepared = true }, onFinish = { introActive = false })
+                if (introActive && !locked) PrismIntro(shownLook, onPrepare = { prepared = true }, onFinish = { introActive = false })
             }
             if (!touring && !agreed && !introActive) PrismTheme(look = dev.nostafobic.prism.design.rememberLook(preferences.dark, preferences.dayLook, preferences.nightLook)) {
                 PrivacyAgreement(onAgree = { PrivacyPolicy.accept(this); agreed = true }, onDecline = { finish() })

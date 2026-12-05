@@ -16,10 +16,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.vector.PathParser
 
 /**
- * The PRISM mark (N-38): four rounded triangles turning around a centre, traced from the owner's 2D logo.
+ * The PRISM mark (N-38): four rounded triangles turning around a centre, fitted to the owner's 2D logo as clean geometry (beta66, tools/logo/geometry.py).
  * Paths sit in a 100 x 100 box. The launcher icon (res/drawable/ic_prism_launcher.xml), the monochrome icon
  * and the web brand.png use the same outlines (tools/logo/ regenerates all of them).
  */
@@ -31,6 +33,12 @@ object PrismMark {
     val pieces: List<String> = listOf(
 @@PATHS@@
     )
+
+    /**
+     * The pieces in clockwise order from the top (top, right, bottom, left), one per side of PRISM (beta21): Media,
+     * Hub, Cloud and Files. The side you're on is the lit piece.
+     */
+    val clockwise: List<Int> = listOf(0, 2, 3, 1)
 
     /** Where each piece's weight sits, so motion can push it out from the centre and back. */
     val centroids: List<Offset> = listOf(@@CENTROIDS@@)
@@ -80,6 +88,76 @@ fun PrismMarkTile(modifier: Modifier = Modifier) {
             contentAlignment = Alignment.Center
         ) {
             PrismGlyph(glyph, Modifier.fillMaxSize(PrismMark.GLYPH))
+        }
+    }
+}
+
+/**
+ * How lit side [c] (clockwise order) is when the mark stands at [position]: 1 on its own piece, fading to 0 one
+ * piece away. [position] counts sides and keeps growing while the mark turns (5.0 is side 1 again).
+ */
+fun sideLight(position: Float, c: Int): Float {
+    val p = ((position % 4f) + 4f) % 4f
+    var d = kotlin.math.abs(p - c)
+    if (d > 2f) d = 4f - d
+    return (1f - d).coerceIn(0f, 1f)
+}
+
+/**
+ * The glyph with the current side's piece marked (beta21; beta22: the marked piece is grey and the other three are
+ * full ink, as the owner asked). [burst] (0…1) pushes the pieces out from the centre and gives the glyph a little
+ * twist while it turns to another side. [lit] is the marked piece's strength; [spread] parts the pieces; [pop] grows
+ * one.
+ */
+fun DrawScope.drawSideGlyph(color: Color, side: Float, origin: Offset, position: Float, burst: Float, lit: Float = 0.42f,
+    spread: Float = 0f, pop: (Int) -> Float = { 0f }) {
+    val unit = side / 100f
+    translate(origin.x, origin.y) {
+        rotate(burst * 26f, pivot = Offset(side / 2f, side / 2f)) {
+            PrismMark.clockwise.forEachIndexed { c, piece ->
+                val light = sideLight(position, c)
+                val centroid = PrismMark.centroids[piece]
+                val away = (centroid - Offset(50f, 50f)) * (burst * 0.2f + light * burst * 0.12f + spread)
+                val grow = 1f + 0.1f * light * burst + pop(c)
+                withTransform({
+                    translate(away.x * unit, away.y * unit)
+                    scale(unit, unit, pivot = Offset.Zero)
+                    scale(grow, grow, pivot = centroid)
+                }) { drawPath(PrismMark.paths[piece], color, alpha = 1f - (1f - lit) * light) }
+            }
+        }
+    }
+}
+
+/** Where piece [c]'s centre is drawn (clockwise order) by [drawSideGlyph] with no burst, in the same coordinates. */
+fun sidePieceCentre(c: Int, side: Float, origin: Offset, spread: Float): Offset {
+    val centroid = PrismMark.centroids[PrismMark.clockwise[c]]
+    val at = centroid + (centroid - Offset(50f, 50f)) * spread
+    return origin + at * (side / 100f)
+}
+
+/**
+ * The top bar's logo (beta22): the bare glyph, black on light pages and white on dark ones, no tile, with the side
+ * you're on in grey ([position] and [burst] are read while drawing).
+ */
+@Composable
+fun PrismSideGlyph(position: () -> Float, burst: () -> Float, modifier: Modifier = Modifier) {
+    val ink = Prism.palette.ink
+    Canvas(modifier) {
+        val g = size.minDimension
+        drawSideGlyph(ink, g, Offset((size.width - g) / 2f, (size.height - g) / 2f), position(), burst())
+    }
+}
+
+/** The logo tile with the current side's piece lit ([position] and [burst] are read while drawing). */
+@Composable
+fun PrismSideMark(position: () -> Float, burst: () -> Float, modifier: Modifier = Modifier) {
+    val (tile, glyph) = PrismMark.colors()
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val side = minOf(maxWidth, maxHeight)
+        Canvas(Modifier.fillMaxSize().clip(RoundedCornerShape(side * PrismMark.CORNER)).background(tile)) {
+            val g = size.minDimension * PrismMark.GLYPH
+            drawSideGlyph(glyph, g, Offset((size.width - g) / 2f, (size.height - g) / 2f), position(), burst())
         }
     }
 }

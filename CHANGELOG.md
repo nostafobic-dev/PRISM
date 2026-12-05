@@ -2,6 +2,34 @@
 
 Newest first.
 
+## 2.0.0-beta66 · 2026-12-05
+
+The owner on beta65's gallery: "taking so much space and looks messy... add mini options to select. No need for big full preview and the explanation"; "make different intros for each theme that match the vibe... redesign the intro for every theme"; "the current intro animation logo doesn't look fully clear and sharp. Animation is fluid but what about quality?" The planned icon, tab bar and motion rounds move to beta67–69.
+
+**Changed**
+- **Compact theme picker** (N-147): each theme is a small chip (its colour, "Aa" in its own typeface, its accent as a pill) on one grid for day and night; the chosen theme's name stands beside the row. No big previews, no description under each theme. About a third of the space it took.
+- **An opening for every theme** (N-148), in its colours and typeface, matching its character:
+  - **Light**: the pieces swirl in and lock, the tile opens behind them, the name rises letter by letter. **Dark**: the pieces drift in out of the dark towards a soft light, the tile opens, the name closes up.
+  - **Sorbet**: a cherry tile pops like jelly, lemon pieces bounce in, sprinkles burst, the name drops and bounces.
+  - **Crema**: a cobalt drop falls into an empty cup that fills with espresso, the mark rising with it; the name slides up over a cobalt underline.
+  - **Linen**: the pieces are drawn in fine charcoal lines, then inked; one blue line runs under the name, which closes up gently.
+  - **Matcha**: a forest circle settles into the tile, cream pieces unfurl like leaves, pink fizz streams up around it.
+  - **Kiln**: the bone tile and clay pieces stamp down hard (the screen jolts), an acid spark strikes across, the name is wiped in behind a green edge.
+  - **Polar**: ice outlines snap in, a scan line freezes them solid, a coral pulse at the centre, the name types in with a coral cursor.
+  - **Afterhours**: the pieces flicker on like lilac neon, a lava light sweeps past, the name buzzes on letter by letter.
+  - **Signal**: rings pulse out, a blue tile locks in, white pieces lock on the beat, an orange badge pops.
+  - **Voltage**: a lime bolt strikes, the screen flashes, snow pieces jolt into place with sparks, the name slams down.
+- **A sharp logo** (N-149): the mark is rebuilt from clean geometry (truly straight sides, truly round corners) instead of outlines traced from the scanned artwork, which had lumpy corners and slightly bent edges. Same shape (within a quarter of a unit in a 100-unit box); used in the openings, the app, the launcher icon and the web hub. The openings draw every frame as vector shapes from one clock, nothing scaled from a picture.
+- **No colour flash before a themed opening** (N-150): the launch screen Android shows before PRISM's first frame takes the theme's colour (Android 13+; with Auto it follows the phone's dark mode).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta66 (276)`.
+- [ ] You → Themes: small chips in two rows, the chosen one ringed and named; tap one (the app changes, the name changes).
+- [ ] Pick each theme and reopen PRISM from the launcher (swipe it away from recents first): its own opening plays, in its colours; the logo is crisp; no paper or black flash before a coloured opening.
+- [ ] Auto with different day and night themes: switch the phone's dark mode, reopen: the right theme's opening and colour.
+- [ ] The launcher icon still looks right (the phone may cache the old one for a while).
+- [ ] Everything in beta65's and earlier **Test this** below.
+
 ## 2.0.0-beta65 · 2026-12-05
 
 The owner sent nine palette videos, a motion video and a tab bar video: "build a complete new themed ui/ux... use the exact colour plates... put them into light/dark mode theme preset by their colour... Do not change the default themes, keep them also." Their answers: all nine palettes, bold like the videos (main colour = page, second = titles and cards, accent = buttons), fonts and Phosphor icons per theme, a Meniscus tab bar, four motion characters, flat or glass surfaces per theme, a slowly moving backdrop, a gallery with a day theme and a night theme, and new names. This is round one of four: colours, type, surfaces, backdrop and the gallery.

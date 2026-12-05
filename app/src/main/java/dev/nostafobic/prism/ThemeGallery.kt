@@ -1,21 +1,21 @@
 package dev.nostafobic.prism
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -26,28 +26,29 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.nostafobic.prism.design.LocalToast
 import dev.nostafobic.prism.design.Note
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
-import dev.nostafobic.prism.design.PrismIcon
 import dev.nostafobic.prism.design.PrismLook
 import dev.nostafobic.prism.design.PrismLooks
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
-import dev.nostafobic.prism.design.paintSilk
 import dev.nostafobic.prism.design.prismClickable
 
 /*
- * The theme gallery (beta65, owner): a card per theme showing its three colours in their 60 / 30 / 10 share, its name,
- * its mood and a tiny page drawn in it. The top bar's Day / Night / Auto picks between a day theme and a night theme,
- * chosen here.
+ * The theme picker. beta65 showed a big card per theme; beta66 (owner: "taking so much space and looks messy... add
+ * mini options to select, no need for big full preview and the explanation") makes each theme a small chip: its main
+ * colour, "Aa" in its own display face and colour, and its accent as a pill. Both rows sit on one six-column grid so
+ * they line up; the chosen theme's name stands beside the row's label. The top bar's Day / Night / Auto picks between
+ * the day theme and the night theme chosen here.
  */
 
 @Composable
@@ -63,65 +64,62 @@ internal fun ThemeGallery(store: GrabStore, prefs: Preferences) {
         }
         if (prefs.theme == "system") toast.show("${look.name} is your ${if (look.dark) "night" else "day"} theme. It shows when the phone is in ${if (look.dark) "dark" else "light"} mode.")
     }
-    Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-        PrismText("By day", style = Prism.type.label, color = PrismColors.Muted)
-        ThemeRow(PrismLooks.light, prefs.dayLook, ::pick)
-        PrismText("By night", style = Prism.type.label, color = PrismColors.Muted)
-        ThemeRow(PrismLooks.dark, prefs.nightLook, ::pick)
-        Note("The switch at the top right picks Day, Night or Auto (follows the phone). Video always plays on black.")
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = maxOf(PrismLooks.light.size, PrismLooks.dark.size)
+        val gap = PrismSpace.s
+        val slot = minOf((maxWidth - gap * (columns - 1)) / columns, 56.dp)
+        Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
+            ThemeRow("By day", PrismLooks.light, prefs.dayLook, slot, gap, ::pick)
+            ThemeRow("By night", PrismLooks.dark, prefs.nightLook, slot, gap, ::pick)
+            Note("Day, Night or Auto: the switch at the top right. Video always plays on black.")
+        }
     }
 }
 
 @Composable
-private fun ThemeRow(looks: List<PrismLook>, chosen: String, pick: (PrismLook) -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = PrismSpace.xs),
-        horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-        looks.forEach { look -> ThemeCard(look, look.key == chosen) { pick(look) } }
+private fun ThemeRow(label: String, looks: List<PrismLook>, chosen: String, slot: Dp, gap: Dp, pick: (PrismLook) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            PrismText(label, style = Prism.type.label, color = PrismColors.Muted, modifier = Modifier.weight(1f))
+            // The chosen theme's name, crossfading when it changes.
+            Crossfade(looks.firstOrNull { it.key == chosen }?.name ?: "", animationSpec = tween(220), label = "Chosen theme") { name ->
+                PrismText(name, style = Prism.type.label)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+            looks.forEach { look -> ThemeChip(look, look.key == chosen, Modifier.size(slot)) { pick(look) } }
+        }
     }
 }
 
-/** One theme: a tiny page in it, its name and mood, and its three colours in their 60 / 30 / 10 share. */
+/** One theme as a small chip: its page colour, "Aa" in its display face and title colour, and its accent pill. */
 @Composable
-internal fun ThemeCard(look: PrismLook, chosen: Boolean, onClick: () -> Unit) {
+internal fun ThemeChip(look: PrismLook, chosen: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val p = look.palette
     val type = remember(look.type) { look.type.typography() }
-    val shape = RoundedCornerShape(20.dp)
-    val ring by animateFloatAsState(if (chosen) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 500f), label = "Chosen")
+    val ring by animateFloatAsState(if (chosen) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 600f), label = "Chosen")
+    val outer = RoundedCornerShape(30)
+    val inner = RoundedCornerShape(26)
     val edge = PrismColors.White
-    Column(
-        Modifier.width(132.dp)
-            .graphicsLayer { val s = 0.96f + 0.04f * ring; scaleX = s; scaleY = s }
-            .prismClickable(label = "Use ${look.name}", shape = shape, onClick = onClick)
+    val line = PrismColors.Line
+    Box(
+        modifier
+            .prismClickable(label = "Use ${look.name}", shape = outer, onClick = onClick)
             .semantics { selected = chosen; contentDescription = "${look.name}. ${look.mood}" }
-            .border((2.5f * ring).dp, edge.copy(alpha = ring), shape)
-            .padding(3.dp),
-        verticalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp),
+            // The chosen ring sits just outside the chip and springs in.
+            .drawBehind {
+                if (ring > 0.01f) drawRoundRect(edge.copy(alpha = ring.coerceIn(0f, 1f)), cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.minDimension * 0.30f),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx() * ring.coerceIn(0f, 1.2f)))
+            }
+            .padding(4.dp)
+            .graphicsLayer { val s = 0.94f + 0.06f * ring; scaleX = s; scaleY = s }
+            .clip(inner)
+            .background(p.background)
+            .border(1.dp, line.copy(alpha = 0.6f), inner),
     ) {
-        // The tiny page: its backdrop, a card with a title in its own face, a line of text and its accent button.
-        Box(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(17.dp)).drawBehind { paintSilk(0f, p.background, look.silk, p.dark) }) {
-            Column(Modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                PrismText(if (look.type.caps) "AA" else "Aa", style = type.largeTitle.copy(fontSize = 26.sp, lineHeight = 28.sp), color = p.title, maxLines = 1)
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(p.surface).padding(7.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(Modifier.fillMaxWidth(0.8f).height(5.dp).clip(CircleShape).background(p.ink.copy(alpha = 0.8f)))
-                    Box(Modifier.fillMaxWidth(0.55f).height(5.dp).clip(CircleShape).background(p.muted.copy(alpha = 0.7f)))
-                    Box(Modifier.width(38.dp).height(12.dp).clip(CircleShape).background(p.accent))
-                }
-            }
-            if (chosen) Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(20.dp).graphicsLayer { scaleX = ring; scaleY = ring }
-                .clip(CircleShape).background(p.accent), contentAlignment = Alignment.Center) {
-                PrismIcon(R.drawable.ic_check, null, size = 13.dp, tint = p.onAccent)
-            }
-        }
-        // 60 / 30 / 10.
-        Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape)) {
-            look.swatches.zip(listOf(0.6f, 0.3f, 0.1f)).forEach { (swatch, share) ->
-                Box(Modifier.weight(share).fillMaxSize().background(swatch.second))
-            }
-        }
-        Column(Modifier.padding(horizontal = 2.dp)) {
-            PrismText(look.name, style = Prism.type.headline)
-            PrismText(look.mood, style = Prism.type.caption, color = PrismColors.Muted)
-        }
+        PrismText(if (look.type.caps) "AA" else "Aa", style = type.largeTitle.copy(fontSize = 15.sp, lineHeight = 16.sp, letterSpacing = 0.sp),
+            color = p.title, maxLines = 1, modifier = Modifier.align(Alignment.TopStart).padding(start = 6.dp, top = 5.dp))
+        Box(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 7.dp).width(16.dp).height(5.dp).clip(CircleShape).background(p.accent)
+            .border(0.5.dp, p.ink.copy(alpha = if (p.accent.luminance() > 0.85f) 0.25f else 0f), CircleShape))
     }
 }

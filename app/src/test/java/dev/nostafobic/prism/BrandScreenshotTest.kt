@@ -43,7 +43,8 @@ class BrandScreenshotTest {
         assertEquals(4, PrismMark.paths.size)
         PrismMark.paths.forEachIndexed { i, path ->
             val bounds = path.getBounds()
-            assertTrue("piece $i: $bounds", bounds.left >= 0f && bounds.top >= 0f && bounds.right <= 100f && bounds.bottom <= 100f)
+            // beta66: the round corners' control points may stand up to 2 units past the box; the drawn curve doesn't.
+            assertTrue("piece $i: $bounds", bounds.left >= -2f && bounds.top >= -2f && bounds.right <= 102f && bounds.bottom <= 102f)
             assertTrue("piece $i is a real shape", bounds.width > 20f && bounds.height > 20f)
             assertTrue("centroid $i inside its piece", bounds.contains(PrismMark.centroids[i]))
         }
@@ -76,9 +77,9 @@ class BrandScreenshotTest {
         save("brand-launcher", bitmap)
     }
 
-    @Test fun openingLight() = opening("brand-intro-light", dark = false)
+    @Test fun openingLight() = opening("brand-intro-light", dev.nostafobic.prism.design.PrismLooks.Light)
 
-    @Test fun openingDark() = opening("brand-intro-dark", dark = true)
+    @Test fun openingDark() = opening("brand-intro-dark", dev.nostafobic.prism.design.PrismLooks.Dark)
 
     private fun tiles(name: String, dark: Boolean) {
         compose.setContent {
@@ -100,9 +101,9 @@ class BrandScreenshotTest {
         capture(name)
     }
 
-    private fun opening(name: String, dark: Boolean) {
+    private fun opening(name: String, look: dev.nostafobic.prism.design.PrismLook) {
         compose.mainClock.autoAdvance = false
-        compose.setContent { PrismIntro(dark, {}, {}) }
+        compose.setContent { PrismIntro(look, {}, {}) }
         // Pieces mid-flight, pieces home with the tile opening, the settled mark with its wordmark.
         listOf(320L to "a", 640L to "b", 1450L to "c").fold(0L) { at, (time, frame) ->
             compose.mainClock.advanceTimeBy(time - at)

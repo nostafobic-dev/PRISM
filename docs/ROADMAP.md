@@ -2,6 +2,16 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta66: compact theme picker, an opening per theme, sharp logo (owner)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Theme picker as small chips (`ThemeChip`), one grid, chosen name beside each row | ✅ code + test + screenshots (`Beta66Test`, `beta66-theme-picker*`) (N-147) |
+| 2 | An opening per theme (`IntroScenes.kt`: `IntroStyle`, `IntroKit`, one clock), intro takes the shown look | ✅ code + test + 33 frames (`beta66-intro-*`) · *Test this* on a phone (N-148) |
+| 3 | Logo rebuilt as clean geometry (`tools/logo/geometry.py`), PrismMark.kt, launcher vectors, brand.png regenerated | ✅ code + test (`BrandScreenshotTest`) (N-149) |
+| 4 | Launch screen in the theme's colour (`SplashLooks`, `splash_looks.xml` day/night) and window background | ✅ code + test (`Beta66Test`) · *Test this* on a phone (N-150) |
+| 5 | Phosphor icons, Meniscus tab bar, motion characters (planned rounds) | ⏭ moved to beta67–69 |
+
 ## 2.0.0-beta65: themes, round one of four (owner)
 
 | # | Item | Status |

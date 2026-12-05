@@ -56,6 +56,7 @@ def rdp(pts, eps):
     if best > eps: return rdp(pts[:idx+1], eps)[:-1] + rdp(pts[idx:], eps)
     return [pts[0], pts[-1]]
 shapes = []
+dense = []
 for p in pieces:
     # Pixel corners, so the outline sits on the edge of the white area rather than on pixel centres.
     edge = []
@@ -64,6 +65,7 @@ for p in pieces:
         if (x+1, y) not in s or (x-1, y) not in s or (x, y+1) not in s or (x, y-1) not in s:
             edge += [(x, y), (x+1, y), (x, y+1), (x+1, y+1)]
     h = hull(edge)
+    dense.append(h)
     # Split the closed outline at the point farthest from the first, then simplify both halves.
     far = max(range(len(h)), key=lambda i: (h[i][0]-h[0][0])**2 + (h[i][1]-h[0][1])**2)
     a = rdp(h[:far+1], EPS); b = rdp(h[far:] + [h[0]], EPS)
@@ -76,3 +78,5 @@ ox = minx - (side - (maxx-minx)) / 2; oy = miny - (side - (maxy-miny)) / 2
 norm = [[(round((x-ox)/side*100, 2), round((y-oy)/side*100, 2)) for x, y in s] for s in shapes]
 print('glyph box px', minx, miny, maxx, maxy, 'tile', W, H, 'points', [len(s) for s in norm])
 json.dump(norm, open('glyph.json', 'w'))
+# The full pixel outline of each piece in the same box, for geometry.py's fit (beta66).
+json.dump([[(round((x-ox)/side*100, 3), round((y-oy)/side*100, 3)) for x, y in h] for h in dense], open('outline.json', 'w'))

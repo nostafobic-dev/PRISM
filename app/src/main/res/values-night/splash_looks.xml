@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- beta66: the launch screen in each theme's colour, so a themed opening doesn't start from paper or black.
+     SplashLooks.kt picks one for the next launch (Android 13+). Pairs (day.night) follow the phone's dark mode:
+     this file has the day colour, values-night/splash_looks.xml the night one. Beta66Test checks they match Looks.kt. -->
+<resources>
+    <style name="Theme.Prism.Starting.LightKiln" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#C15334</item>
+    </style>
+    <style name="Theme.Prism.Starting.LightPolar" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#060D20</item>
+    </style>
+    <style name="Theme.Prism.Starting.LightAfterhours" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#0A0910</item>
+    </style>
+    <style name="Theme.Prism.Starting.LightSignal" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#090A10</item>
+    </style>
+    <style name="Theme.Prism.Starting.LightVoltage" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#2A3BF5</item>
+    </style>
+    <style name="Theme.Prism.Starting.SorbetDark" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#0B0B0D</item>
+    </style>
+    <style name="Theme.Prism.Starting.SorbetKiln" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#C15334</item>
+    </style>
+    <style name="Theme.Prism.Starting.SorbetPolar" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#060D20</item>
+    </style>
+    <style name="Theme.Prism.Starting.SorbetAfterhours" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#0A0910</item>
+    </style>
+    <style name="Theme.Prism.Starting.SorbetSignal" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#090A10</item>
+    </style>
+    <style name="Theme.Prism.Starting.SorbetVoltage" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#2A3BF5</item>
+    </style>
+    <style name="Theme.Prism.Starting.CremaDark" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#0B0B0D</item>
+    </style>
+    <style name="Theme.Prism.Starting.CremaKiln" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#C15334</item>
+    </style>
+    <style name="Theme.Prism.Starting.CremaPolar" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#060D20</item>
+    </style>
+    <style name="Theme.Prism.Starting.CremaAfterhours" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#0A0910</item>
+    </style>
+    <style name="Theme.Prism.Starting.CremaSignal" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#090A10</item>
+    </style>
+    <style name="Theme.Prism.Starting.CremaVoltage" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#2A3BF5</item>
+    </style>
+    <style name="Theme.Prism.Starting.LinenDark" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#0B0B0D</item>
+    </style>
+    <style name="Theme.Prism.Starting.LinenKiln" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#C15334</item>
+    </style>
+    <style name="Theme.Prism.Starting.LinenPolar" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#060D20</item>
+    </style>
+    <style name="Theme.Prism.Starting.LinenAfterhours" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#0A0910</item>
+    </style>
+    <style name="Theme.Prism.Starting.LinenSignal" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#090A10</item>
+    </style>
+    <style name="Theme.Prism.Starting.LinenVoltage" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#2A3BF5</item>
+    </style>
+    <style name="Theme.Prism.Starting.MatchaDark" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#0B0B0D</item>
+    </style>
+    <style name="Theme.Prism.Starting.MatchaKiln" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#C15334</item>
+    </style>
+    <style name="Theme.Prism.Starting.MatchaPolar" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#060D20</item>
+    </style>
+    <style name="Theme.Prism.Starting.MatchaAfterhours" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#0A0910</item>
+    </style>
+    <style name="Theme.Prism.Starting.MatchaSignal" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#090A10</item>
+    </style>
+    <style name="Theme.Prism.Starting.MatchaVoltage" parent="Theme.Prism.Starting">
+        <item name="windowSplashScreenBackground">#2A3BF5</item>
+    </style>
+</resources>
