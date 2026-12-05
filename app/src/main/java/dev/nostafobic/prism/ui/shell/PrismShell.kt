@@ -109,13 +109,9 @@ fun PrismScaffold(
     // Each tab keeps its saved state (scroll position, filters, search) while another one is shown.
     val pages = rememberSaveableStateHolder()
     val reduced = rememberReducedMotion()
-    val turn = remember { object { var last = side; var direction = 1f; var lastTab = selected; var tabDirection = 0f; val pages = HashMap<Side, Destination>() } }
+    val turn = remember { object { var last = side; var direction = 1f; val pages = HashMap<Side, Destination>() } }
     turn.pages[side] = selected
     if (turn.last != side) { turn.direction = sign((side.ordinal - turn.last.ordinal).toFloat()).takeIf { it != 0f } ?: 1f; turn.last = side }
-    if (turn.lastTab != selected) {
-        turn.tabDirection = if (turn.lastTab.side != selected.side) 0f else sign((selected.ordinal - turn.lastTab.ordinal).toFloat())
-        turn.lastTab = selected
-    }
     val bars = remember { ShellBars() }
     CompositionLocalProvider(LocalToast provides toast, LocalPagePadding provides padding, LocalPullInset provides contentTop, LocalShellBars provides bars,
         dev.nostafobic.prism.design.LocalPullBottomInset provides bottom + TabBarClearance + PrismSpace.l + miniRoom,
@@ -151,9 +147,7 @@ fun PrismScaffold(
                         }) {
                             // The side turning away keeps showing the tab it was on.
                             val page = if (face == side) selected else turn.pages[face] ?: face.home
-                            TabPage(page, if (face == side) turn.tabDirection else 0f, reduced) {
-                                pages.SaveableStateProvider(page.route) { content(page) }
-                            }
+                            SideFace(page, reduced) { shown -> pages.SaveableStateProvider(shown.route) { content(shown) } }
                         }
                     }
                 }
@@ -164,23 +158,22 @@ fun PrismScaffold(
 }
 
 /**
- * A tab's page. beta60 (owner's recordings: switching shouldn't load the whole screen again): another tab of the same
- * side is simply there, without sliding, fading or its rows easing in; only the tab bar's highlight moves. A side's
- * page still rises a little during the side's turn (the prism turn stays), read in the draw phase only.
+ * A side's pages. On the side's turn its first page rises a little and its rows ease in (the prism turn, kept on the
+ * owner's word in beta60). beta63 (owner: tab changes "just flicker"): moving to another tab uses PRISM's page motion
+ * ([PageSwitch]): the page opens as a circle from the tab you tapped. Its rows don't ease in on top of that.
  */
 @Composable
-private fun TabPage(page: Destination, direction: Float, reduced: Boolean, content: @Composable () -> Unit) {
-    key(page) {
-        val switched = remember { direction != 0f }
-        val arrive = remember { Animatable(if (reduced || switched) 1f else 0f) }
-        LaunchedEffect(Unit) { arrive.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 420f)) }
-        Box(Modifier.fillMaxSize().graphicsLayer {
-            val t = 1f - arrive.value
-            translationY = 18.dp.toPx() * t
-            alpha = 0.35f + 0.65f * arrive.value
-            compositingStrategy = CompositingStrategy.ModulateAlpha
-        }) {
-            CompositionLocalProvider(LocalEntrance provides if (switched) null else remember { Entrance() }) { content() }
+private fun SideFace(page: Destination, reduced: Boolean, content: @Composable (Destination) -> Unit) {
+    val arrive = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) { arrive.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 420f)) }
+    Box(Modifier.fillMaxSize().graphicsLayer {
+        val t = 1f - arrive.value
+        translationY = 18.dp.toPx() * t
+        alpha = 0.35f + 0.65f * arrive.value
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+    }) {
+        CompositionLocalProvider(LocalEntrance provides remember { Entrance() }) {
+            dev.nostafobic.prism.design.PageSwitch(page, label = "Tab") { shown -> content(shown) }
         }
     }
 }

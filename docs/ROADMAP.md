@@ -2,6 +2,13 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta63: one page motion everywhere (owner)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `PageSwitch` / `PageFrame` (design kit): the page opens as a circle from the tap, closes going back; backdrop inside the circle | ✅ code (N-139) |
+| 2 | Used for tabs (`SideFace`), views (`SubTabs`), explorers, Hub inner pages, Share › Receive › + | ✅ code (N-139) |
+
 ## 2.0.0-beta62: Copy code on the pairing code window (owner)
 
 | # | Item | Status |

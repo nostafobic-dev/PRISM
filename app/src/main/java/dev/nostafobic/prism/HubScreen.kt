@@ -135,15 +135,8 @@ internal fun HubScreen(store: GrabStore, prefs: Preferences, tab: Destination, g
         Destination.HubSettings -> HubSettingsPage(store, prefs, snapshot)
         else -> {
             BackHandler(inner != HubInner.Home) { inner = HubInner.Home }
-            AnimatedContent(
-                targetState = inner,
-                transitionSpec = {
-                    val deeper = targetState != HubInner.Home
-                    (slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 380f)) { if (deeper) it / 4 else -it / 4 } + fadeIn(tween(220))) togetherWith
-                        (slideOutHorizontally(tween(200)) { if (deeper) -it / 6 else it / 6 } + fadeOut(tween(160)))
-                },
-                label = "Hub page",
-            ) { page ->
+            // beta63: Browser setup and Remote access open with PRISM's page motion and close back into the Hub tab.
+            dev.nostafobic.prism.design.PageSwitch(inner, label = "Hub page", back = { _, to -> to == HubInner.Home }) { page ->
                 when (page) {
                     HubInner.Home -> HubHome(snapshot, open = { inner = it }, notifications)
                     HubInner.Browsers -> if (snapshot.running) BrowserSetupPage(snapshot, model) { inner = HubInner.Home }

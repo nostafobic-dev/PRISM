@@ -134,22 +134,20 @@ fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = n
 
 /**
  * A tab with two or more views (Share: Send and Receive). The switch sits under the page title of whichever view is
- * showing, so the page keeps one heading and one place to change view. beta60 (owner's recordings): switching moves
- * only the switch's highlight; the title and the switch stay where they are and the view below is simply there,
- * without the whole page fading out and in. The highlight's travel lives here, so it slides across even though each
- * view draws its own switch.
+ * showing, so the page keeps one heading and one place to change view. beta60 (owner's recordings): the title and the
+ * switch stay where they are, without the whole page fading out and in; the highlight's travel lives here, so it slides
+ * across even though each view draws its own switch. beta63: the view below opens with the page motion.
  */
 @Composable
 fun <T> SubTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, content: @Composable (T) -> Unit) {
     val index = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
     val lens = androidx.compose.animation.core.animateFloatAsState(index.toFloat(),
         androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow), label = "Sub tab")
-    // A view switched to is there at once: its rows don't ease in as on a page's first opening.
-    val first = androidx.compose.runtime.remember { selected }
-    val entrance = dev.nostafobic.prism.design.LocalEntrance.current
     CompositionLocalProvider(LocalPageHeader provides {
         GlassSegmented(options, selected, onSelect, Modifier.fillMaxWidth(), lens = { lens.value })
-    }, dev.nostafobic.prism.design.LocalEntrance provides if (selected == first) entrance else null) {
-        androidx.compose.runtime.key(selected) { content(selected) }
+    }) {
+        // beta63 (owner): the view opens with PRISM's page motion, from the switch you tapped; the title and switch,
+        // the same on both views, stay still.
+        dev.nostafobic.prism.design.PageSwitch(selected, label = "Sub tab") { shown -> content(shown) }
     }
 }

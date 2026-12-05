@@ -217,11 +217,8 @@ internal fun PhoneBrowser(prefs: Preferences, title: String, summary: String?, u
 private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: String?, upload: ((List<File>) -> Unit)?, uploadLabel: String) {
     var place by rememberSaveable { mutableStateOf("home") }
     BackHandler(place != "home") { place = parentOf(place) }
-    AnimatedContent(
-        targetState = place,
-        transitionSpec = { explorerSlide(::depth) },
-        label = "Files place",
-    ) { current ->
+    // beta63: into a folder the page opens from the row you tapped; back, it closes again (PRISM's page motion).
+    dev.nostafobic.prism.design.PageSwitch(place, label = "Files place", back = { from, to -> depth(to) < depth(from) }) { current ->
         if (current == "home") BrowseHome(title, summary) { place = it }
         else BrowseList(prefs, current, upload, uploadLabel, open = { place = it }, up = { place = parentOf(current) })
     }

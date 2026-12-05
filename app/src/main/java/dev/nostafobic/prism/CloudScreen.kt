@@ -898,7 +898,8 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, acco
     }
     fun up(p: String) { parentOf(p)?.let { place = it } ?: leave() }
     BackHandler(parentOf(place) != null) { up(place) }
-    AnimatedContent(place, transitionSpec = { explorerSlide(::depth) }, label = "Cloud place") { current ->
+    // beta63: into a folder the page opens from the row you tapped; back, it closes again (PRISM's page motion).
+    dev.nostafobic.prism.design.PageSwitch(place, label = "Cloud place", back = { from, to -> depth(to) < depth(from) }) { current ->
         if (current == HOME) CloudHomePage(cloud, account, openSafe) { place = it }
         else CloudBrowse(cloud, prefs, space, current, open = { place = it }, up = { up(current) })
     }

@@ -118,6 +118,8 @@ class FlyFx {
     internal val arrivals = mutableStateMapOf<String, Int>()
     /** Where the last finger went down, in root coordinates (the frame watches without taking touches). */
     var lastTouch: Offset = Offset.Zero
+    /** When it went down (uptime ms): page changes start from the finger only right after a tap (beta63). */
+    var touchedAt: Long = 0L
 
     /** Sends [icon] from [from] (or the last touch) to [target] ("tab:<route>" or "logo"); nothing if [target] isn't on screen. */
     fun fly(@DrawableRes icon: Int, target: String, from: Offset? = null) {
@@ -154,7 +156,7 @@ fun Modifier.watchTouches(fx: FlyFx): Modifier = this.pointerInput(fx) {
     awaitPointerEventScope {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Initial)
-            event.changes.firstOrNull { it.changedToDown() }?.let { fx.lastTouch = it.position }
+            event.changes.firstOrNull { it.changedToDown() }?.let { fx.lastTouch = it.position; fx.touchedAt = android.os.SystemClock.uptimeMillis() }
         }
     }
 }

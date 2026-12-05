@@ -60,11 +60,14 @@ class Beta60Test {
         val switch = compose.onNodeWithText("Go live").getBoundsInRoot()
         compose.onNodeWithText("Watch").performClick()
         compose.mainClock.advanceTimeBy(50)
-        // 50 ms later: the other view is there, the first one gone (no cross-fade of whole pages).
+        // 50 ms later the other view is opening (beta63: from the switch, over the first one), and the title and
+        // switch haven't moved.
         compose.onNodeWithText("Watch a broadcast").assertExists()
+        assertEquals(title, compose.onAllNodes(hasText("Broadcast") and isHeading())[0].getBoundsInRoot())
+        assertEquals(switch, compose.onAllNodesWithText("Go live")[0].getBoundsInRoot())
+        // Once the change is over, only the new view is left.
+        compose.mainClock.advanceTimeBy(dev.nostafobic.prism.design.PageChangeMs + 200L)
         assertEquals(0, compose.onAllNodesWithText("Start the hub").fetchSemanticsNodes().size)
-        assertEquals(title, compose.onNode(hasText("Broadcast") and isHeading()).getBoundsInRoot())
-        assertEquals(switch, compose.onNodeWithText("Go live").getBoundsInRoot())
         shoot("beta60-view-switch")
     }
 

@@ -90,13 +90,6 @@ internal class ExplorerTool(@DrawableRes val icon: Int, val label: String, val o
 /** A key in the selection's action bar. */
 internal class SelectionKey(@DrawableRes val icon: Int, val label: String, val danger: Boolean = false, val onClick: () -> Unit)
 
-/** Going into a folder slides the page in from the right; going back, from the left. */
-internal fun <T> AnimatedContentTransitionScope<T>.explorerSlide(depth: (T) -> Int): ContentTransform {
-    val deeper = depth(targetState) >= depth(initialState)
-    return (slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 400f)) { if (deeper) it / 4 else -it / 4 } + fadeIn(tween(200))) togetherWith
-        (slideOutHorizontally(tween(180)) { if (deeper) -it / 6 else it / 6 } + fadeOut(tween(140)))
-}
-
 @DrawableRes internal fun fileKindIcon(kind: FileKind) = when (kind) {
     FileKind.Folder -> R.drawable.ic_folder
     FileKind.Image -> R.drawable.ic_image

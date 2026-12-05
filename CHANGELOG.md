@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2.0.0-beta63 · 2026-12-05
+
+The owner: "Everything fixed so far". Changing pages (Download → Queue, Hub → Share) only moved the tab bar's icon; the page itself jumped from one frame to the next. Asked for motion graphics on every page change, identical across the app.
+
+**Changed**
+- **One page motion everywhere** (N-139). The new page opens as a circle from where you tapped (the tab, the Send/Receive or Go live/Watch switch, the folder or row) and spreads over the old one, with a thin ring at its edge; going back closes it into the spot it came from. Nothing fades out and in, and what both pages share (the top bar, a title, a switch) stays still, as asked in beta60. Used for the tab bar, views (Share, Broadcast, Files › Clean), the Files and Cloud explorers (into a folder and back), Hub › Browser setup and Remote access, and Share › Receive › +. Turning sides keeps its prism turn. With Android's animations off, pages change at once.
+
+**Not changed yet**
+- The privacy policy text for beta59's joining and sharing still waits for the owner's OK (N-128).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta63 (273)`.
+- [ ] Tap Download → Queue → Library: each page opens as a circle from the tab you tapped, in about half a second; the top bar doesn't move.
+- [ ] Hub › Share: Send ↔ Receive opens from the switch; the title and switch stay still. Same in Broadcast (Go live / Watch).
+- [ ] Files › a kind or folder: it opens from the row; Back (button or gesture) closes it again. Same in the Cloud explorer.
+- [ ] Hub › Remote access opens from its row; Back closes it.
+- [ ] Hold the logo and turn sides: still the prism turn.
+- [ ] Everything in beta62's **Test this** below.
+
 ## 2.0.0-beta62 · 2026-12-05
 
 The owner (screenshot of Hub › Pairing code): there is no copy button; add it.
