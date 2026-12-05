@@ -148,7 +148,7 @@ internal fun HubScreen(store: GrabStore, prefs: Preferences, tab: Destination, g
                     HubInner.Home -> HubHome(snapshot, open = { inner = it }, notifications)
                     HubInner.Browsers -> if (snapshot.running) BrowserSetupPage(snapshot, model) { inner = HubInner.Home }
                         else HubGate("Browsers", notifications) { inner = HubInner.Home }
-                    HubInner.Remote -> RemotePage(snapshot) { inner = HubInner.Home }
+                    HubInner.Remote -> RemotePage(snapshot, back = { inner = HubInner.Home })
                 }
             }
         }
@@ -736,7 +736,7 @@ private fun rememberOnWifi(): Boolean {
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?) {
+internal fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?, findVpns: () -> List<VpnLink> = ::vpnLinks) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val settings by RemoteAccess.settings.collectAsStateWithLifecycle()
@@ -746,18 +746,29 @@ private fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?) {
     var server by rememberSaveable(settings.boreServer) { mutableStateOf(settings.boreServer) }
     var secret by remember(settings.boreSecret) { mutableStateOf(settings.boreSecret) }
     var qr by remember { mutableStateOf("") }
-    val port = HubService.current.value?.port ?: 7743
-    val vpnUrls = remember(snapshot.urls, settings.vpn) { runCatching { vpnAddresses() }.getOrDefault(emptySet()).map { "https://$it:$port" }.filter { it in snapshot.urls } }
+    // beta60: with the hub off, the port it will use (Hub › Settings), not always the default.
+    val port = HubService.current.value?.port ?: remember { GrabStore.get(context).settings.value.hubPort }
+    // beta60 (owner): the phone's VPNs are read on their own, every two seconds while this page is open, so a
+    // connected Tailscale shows even with the hub off (it used to be looked for only among the hub's addresses).
+    var links by remember { mutableStateOf(emptyList<VpnLink>()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            links = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { findVpns() }.getOrDefault(emptyList()) }
+            delay(2_000)
+        }
+    }
+    val vpnUrls = links.map { "https://${it.address}:$port" }.filter { it in snapshot.urls }
     PrismPage {
         LargeTitle("Remote access", "Reach this hub away from home. Every device still needs the pairing code from this phone.", onBack = back)
         GlassPanel {
             SectionTitle("Tailscale", "Recommended")
             Note("Install Tailscale on this phone and on the device you'll use, sign in to both with the same account, then turn this on. Only devices in your own Tailscale network can reach the hub. ZeroTier and WireGuard work the same way.")
             ToggleRow("Listen on VPN networks", "Tailscale, ZeroTier or WireGuard on this phone", settings.vpn, { RemoteAccess.save(context, settings.copy(vpn = it)) })
-            if (settings.vpn) {
-                if (vpnUrls.isEmpty()) Note("No VPN address yet. Check that Tailscale is connected on this phone.", PrismColors.Caution)
-                else FlowRowSpaced { vpnUrls.forEach { url -> GlassButton(url, { qr = url }, icon = R.drawable.ic_scan) } }
+            vpnNote(links, settings.vpn, snapshot.running, vpnUrls.isNotEmpty())?.let { (text, tone) ->
+                Note(text, when (tone) { NoteTone.Good -> PrismColors.Success; NoteTone.Hint -> PrismColors.Muted; NoteTone.Problem -> PrismColors.Caution })
+                if (tone == NoteTone.Good && !snapshot.running) GlassButton("Start hub", { startHub(context) }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
             }
+            if (settings.vpn && vpnUrls.isNotEmpty()) FlowRowSpaced { vpnUrls.forEach { url -> GlassButton(url, { qr = url }, icon = R.drawable.ic_scan) } }
             GlassButton("Get Tailscale", {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://tailscale.com/download")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }, icon = R.drawable.ic_link, kind = ButtonKind.Quiet)
@@ -770,11 +781,16 @@ private fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?) {
             val valid = address.isBlank() || RemoteAccess.parse(address) != null
             if (!valid) Note("Enter a host name and an optional port, like example.com or x.playit.gg:12345.", PrismColors.Fault)
             dev.nostafobic.prism.design.ButtonRow {
-                GlassButton("Save", { RemoteAccess.save(context, settings.copy(publicAddress = address)); toast.show(if (address.isBlank()) "Public address removed" else "Saved. The hub accepts it in a moment.") },
-                    Modifier.weight(1f), kind = ButtonKind.Primary, enabled = valid && address.trim() != settings.publicAddress)
+                GlassButton("Save", { RemoteAccess.save(context, settings.copy(publicAddress = address)); toast.show(when {
+                    address.isBlank() -> "Public address removed"
+                    snapshot.running -> "Saved. The hub accepts it in a moment."
+                    else -> "Saved. The hub accepts it once it's on."
+                }) }, Modifier.weight(1f), kind = ButtonKind.Primary, enabled = valid && address.trim() != settings.publicAddress)
                 RemoteAccess.urls().firstOrNull { settings.publicAddress.isNotBlank() && it.contains(RemoteAccess.parse(settings.publicAddress)?.first ?: "-") }
                     ?.let { url -> GlassButton("Show link", { qr = url }, Modifier.weight(1f), icon = R.drawable.ic_scan) }
             }
+            // beta60: the tunnel forwards to the hub, so say when there's nothing to reach yet.
+            if (settings.publicAddress.isNotBlank() && !snapshot.running) Note("The hub is off, so your tunnel has nothing to reach yet. Start the hub (top of the Hub tab).", PrismColors.Caution)
         }
         GlassPanel {
             SectionTitle("Quick tunnel with bore", "Advanced")
@@ -786,7 +802,10 @@ private fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?) {
             when (val t = tunnel) {
                 RemoteAccess.Tunnel.Off -> Unit
                 is RemoteAccess.Tunnel.Connecting -> Note("Connecting to ${t.server}…", PrismColors.Muted)
-                is RemoteAccess.Tunnel.Open -> GlassButton(t.url, { qr = t.url }, icon = R.drawable.ic_scan)
+                is RemoteAccess.Tunnel.Open -> {
+                    GlassButton(t.url, { qr = t.url }, icon = R.drawable.ic_scan)
+                    if (!snapshot.running) Note("The tunnel is open, but the hub is off: start it so visitors reach it.", PrismColors.Caution)
+                }
                 is RemoteAccess.Tunnel.Failed -> Note(t.message, PrismColors.Fault)
             }
             if (tunnel is RemoteAccess.Tunnel.Off) GlassButton("Open tunnel", {

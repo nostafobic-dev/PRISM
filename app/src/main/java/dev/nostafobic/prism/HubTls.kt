@@ -100,9 +100,31 @@ internal fun vpnAddress(address: InetAddress): Boolean {
 }
 
 /** The phone's current VPN addresses (shown on the Remote access page). */
-internal fun vpnAddresses(): Set<String> = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+internal fun vpnAddresses(): Set<String> = vpnLinks().mapTo(linkedSetOf()) { it.address }
+
+/** A VPN this phone is connected to: which one, if its address or interface says so, and its address there. */
+internal data class VpnLink(val name: String, val address: String)
+
+/**
+ * The VPNs on this phone right now (beta60, owner: Remote access only saw them while the hub was on). Read straight
+ * from the phone's network interfaces, so it works with the hub off. Tailscale is known by its 100.64/10 address;
+ * ZeroTier (`zt`) and WireGuard (`wg`) by their interface where it's named; on Android most VPN apps share `tun`.
+ */
+internal fun vpnLinks(): List<VpnLink> = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
     .filter { vpnInterface(it.name, it.isUp, it.isLoopback) }
-    .flatMapTo(linkedSetOf()) { d -> d.inetAddresses.toList().filter(::vpnAddress).mapNotNull { it.hostAddress } }
+    .flatMap { d -> d.inetAddresses.toList().filter(::vpnAddress).mapNotNull { a -> a.hostAddress?.let { VpnLink(vpnName(d.name, a), it) } } }
+    .distinctBy { it.address }
+
+internal fun vpnName(interfaceName: String, address: InetAddress): String {
+    val b = address.address.map { it.toInt() and 0xFF }
+    return when {
+        address is Inet4Address && b[0] == 100 && (b[1] and 0xC0) == 64 -> "Tailscale"
+        interfaceName.startsWith("tailscale", ignoreCase = true) -> "Tailscale"
+        interfaceName.startsWith("zt", ignoreCase = true) -> "ZeroTier"
+        interfaceName.startsWith("wg", ignoreCase = true) -> "WireGuard"
+        else -> "A VPN"
+    }
+}
 
 internal fun lanAddresses(vpn: Boolean = false): Set<String> {
     val found = linkedSetOf("127.0.0.1")

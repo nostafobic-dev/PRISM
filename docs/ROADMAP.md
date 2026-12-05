@@ -2,6 +2,14 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta61: Remote access sees VPNs with the hub off (owner)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `vpnLinks` / `vpnName` read and name the phone's VPNs without the hub; `vpnNote` says what to do (green when connected) | ✅ code (N-137) |
+| 2 | Tunnels: hub-off notes; bore uses the saved hub port while the hub is off | ✅ code (N-137) |
+| 3 | Tests: VPN names and notes, your own tunnel's host names over the real HTTPS hub | ✅ |
+
 ## 2.0.0-beta60: steady player buttons; switching without reloading (owner's recordings)
 
 | # | Item | Status |

@@ -2,6 +2,28 @@
 
 Newest first.
 
+## 2.0.0-beta61 · 2026-12-05
+
+The owner (two screenshots): Remote access said "No VPN address yet" while Tailscale was connected, until the hub was turned on; other VPNs the same. Asked for a green line like "Tailscale VPN is connected. Turn on the Hub to connect WAN.", and for the other options to be tested.
+
+**Fixed**
+- **Remote access sees a connected VPN with the hub off** (N-137). It used to look for the VPN only among the hub's own addresses, which don't exist while the hub is off. It now reads the phone's VPNs itself, every two seconds while the page is open, and says (in green) "Tailscale is connected on this phone (100.x.x.x). Start the hub so devices in your Tailscale network can reach it.", with a **Start hub** button. ZeroTier and WireGuard are named when their interface says so; other VPNs read "A VPN". With the switch off, a hint says to turn it on.
+- **Your own tunnel and bore with the hub off** (N-137). Both say when the hub is off and the tunnel has nothing to reach yet; Save says the hub takes the address once it's on. bore now forwards to the port set in Hub › Settings even while the hub is off (it always used 7743).
+
+**Checked**
+- Your own tunnel: the address is added to the certificate, only its host name gets through the hub over HTTPS, others are refused (new test). bore: its end-to-end test (TLS through the tunnel, the server's secret, refused wrong secrets) still passes.
+
+**Not changed yet**
+- The privacy policy text for beta59's joining and sharing still waits for the owner's OK (N-128).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta61 (271)`.
+- [ ] Hub off, Tailscale connected, Hub › Remote access › Listen on VPN networks on: a green line names Tailscale and its 100.x address, with Start hub. Tap it: the line becomes the address button (https://100.x.x.x:7743).
+- [ ] Disconnect Tailscale while the page is open: within two seconds it says no VPN is connected.
+- [ ] Switch off with Tailscale connected: a grey hint says to turn it on.
+- [ ] Your own tunnel with the hub off: after Save, a note says the hub is off.
+- [ ] Everything in beta60's **Test this** below.
+
 ## 2.0.0-beta60 · 2026-12-05
 
 The owner's three recordings: after Next in the player, the 1x and Next buttons shifted left for a moment; switching views (Go live / Watch) faded the whole page out and in, which felt flashy; the way Files / Screen switches inside the broadcast panel (only the highlight moves, the fields change in place) is how every switch should feel. Answers: the tab bar too; keep the side turn; keep the slide into deeper pages.

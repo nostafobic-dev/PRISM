@@ -120,6 +120,29 @@ object RemoteAccess {
     }
 }
 
+/** How a line on the Remote access page reads: fine (green), a hint, or something to fix. */
+internal enum class NoteTone { Good, Hint, Problem }
+
+/**
+ * What Remote access says about VPNs (beta60, owner: it said "No VPN address yet" whenever the hub was off, though
+ * Tailscale was connected). [links] are the phone's VPNs now, [listening] the "Listen on VPN networks" switch,
+ * [hubOn] whether the hub runs and [hubHasThem] whether it already listens on them. Null: nothing to say (the hub's
+ * VPN addresses are shown as buttons instead).
+ */
+internal fun vpnNote(links: List<VpnLink>, listening: Boolean, hubOn: Boolean, hubHasThem: Boolean): Pair<String, NoteTone>? {
+    val first = links.firstOrNull()
+    val name = first?.name ?: ""
+    val where = if (name == "A VPN") "on that network" else "in your $name network"
+    val addresses = links.joinToString(", ") { it.address }
+    return when {
+        first == null -> if (listening) "No VPN is connected on this phone. Open Tailscale (or ZeroTier or WireGuard) and connect it." to NoteTone.Problem else null
+        !listening -> "$name is connected on this phone. Turn this on to reach the hub over it." to NoteTone.Hint
+        !hubOn -> "$name is connected on this phone ($addresses). Start the hub so devices $where can reach it." to NoteTone.Good
+        !hubHasThem -> "$name is connected. The hub adds its address there in a moment." to NoteTone.Good
+        else -> null
+    }
+}
+
 /**
  * A client for bore (github.com/ekzhang/bore): a control connection to the server's port 7835 asks for a public port;
  * for every visitor the server sends a connection id, and the client opens a second connection, accepts that id and
