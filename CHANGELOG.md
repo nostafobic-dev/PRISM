@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2.0.0-beta57 · 2026-12-05
+
+The owner's beta log and two recordings: a video uploaded to the cloud wouldn't play until PRISM was restarted, and in full screen an upright video that came next was stretched to the wide screen.
+
+**Fixed**
+- **Newly uploaded videos play straight away** (N-125). Telegram's library keeps the file an upload was sent from as its copy, and reads only copies inside its own folder; PRISM prepared uploads in a folder of its own, so every read of a new upload was refused ("File is not inside the cache") until the library checked again at the next start. Uploads are now prepared inside the library's folder, so a new upload streams like any other.
+- **An upright video after a wide one in full screen** (N-126). Moving to the next video, the player could miss the new picture size (it can arrive just before the move), so the upright video kept the wide one's shape: stretched, and the screen stayed sideways. Now the size counts once the new video plays its own picture, so the screen turns back upright with its turn animation, and for the moment the shape isn't known the picture waits unseen instead of showing stretched, then fades in.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta57 (267)`.
+- [ ] Upload a video to the cloud and play it right after: it plays without restarting PRISM.
+- [ ] Play a wide video full screen, then go to the next one that's upright: the screen turns upright and the picture keeps its shape (no stretching). Back to a wide one: full screen again.
+- [ ] Everything in beta56's **Test this** below.
+
 ## 2.0.0-beta56 · 2026-12-05
 
 The owner's beta log: PRISM closed when a folder was added to Folder backup, and the Files side wouldn't send a folder to the cloud.

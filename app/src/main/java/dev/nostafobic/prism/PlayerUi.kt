@@ -146,6 +146,8 @@ internal data class PlayerView(
     val buffering: Boolean = false,
     val video: Boolean = false,
     val aspect: Float = 16f / 9,
+    /** beta57: [aspect] is this file's own shape (else a 16:9 guess until the player reports it). */
+    val shaped: Boolean = true,
     val index: Int = 0,
     val queue: List<QueueEntry> = emptyList(),
     val repeat: Int = Player.REPEAT_MODE_OFF,
@@ -804,7 +806,16 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 rotationZ = turn.value
                 scaleX = grow.value; scaleY = grow.value
             }) {
-            surface(Modifier.fillMaxSize())
+            // beta57: while a new file's shape isn't known yet (a moment after moving on), its picture waits unseen
+            // instead of showing stretched to the last one's shape; it fades in once it fits (and the screen has turned).
+            val guessing = !view.shaped
+            var hidden by remember { mutableStateOf(false) }
+            LaunchedEffect(view.index, guessing) {
+                hidden = guessing
+                if (guessing) { delay(900); hidden = false }
+            }
+            val show = animateFloatAsState(if (hidden) 0f else 1f, tween(if (hidden) 0 else 220), label = "Picture shown")
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = show.value }) { surface(Modifier.fillMaxSize()) }
             // beta43: the subtitles move up out of the way only when the controls cover the bottom of the picture.
             val lift by androidx.compose.animation.core.animateDpAsState(
                 if (showChrome && (fullscreen || view.aspect < 1f)) 76.dp else 0.dp, tween(220), label = "Cue lift")

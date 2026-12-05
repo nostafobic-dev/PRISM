@@ -2,6 +2,13 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta57: new uploads play at once; upright after wide keeps its shape (owner's log and recordings)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Upload work files inside TDLib's documents folder, so ReadFilePart and DeleteFile accept them | ✅ code · *Test this* on a phone (N-125) |
+| 2 | `ScreenKind`: a size counts once the file's own picture track plays; picture hidden while its shape is a guess | ✅ code + test (`Beta57Test`) · *Test this* on a phone (N-126) |
+
 ## 2.0.0-beta56: folder backup crash, folders to the cloud from Files (owner's beta log)
 
 | # | Item | Status |

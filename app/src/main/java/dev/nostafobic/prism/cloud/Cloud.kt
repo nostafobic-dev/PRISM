@@ -234,7 +234,17 @@ class Cloud private constructor(private val context: Context) {
     private var safeKeychain: Keychain? = null
     private var safeKey: ByteArray? = null
     private var pendingSafe: ByteArray? = null
-    private val tempDir get() = File(context.cacheDir, "cloud-temp").apply { mkdirs() }
+    /**
+     * Where uploads are prepared. beta57 (owner: a video uploaded in this session wouldn't play until PRISM restarted):
+     * TDLib keeps the file an upload was sent from as the message's copy, and reads (ReadFilePart) only copies inside
+     * its own documents folder; DeleteFile likewise forgets only those. From cloud-temp, outside it, every read of a
+     * new upload failed ("File is not inside the cache") until TDLib rechecked at the next start. Inside it, a sent
+     * part that PRISM then deletes is forgotten by DeleteFile and fetched from Telegram (missingCopy, beta50).
+     */
+    private val tempDir get() = File(context.cacheDir, "tdlib/documents/prism-upload").apply {
+        mkdirs()
+        File(context.cacheDir, "cloud-temp").takeIf { it.exists() }?.deleteRecursively()
+    }
 
     /**
      * Keeps [problem] up to date from the screen, the account, the phone's network and TDLib's link (beta28).

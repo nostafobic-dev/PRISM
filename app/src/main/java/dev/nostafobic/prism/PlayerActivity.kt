@@ -172,7 +172,7 @@ class PlayerActivity : ComponentActivity() {
         // only once reported for this file; until then its name (or Android's type for it) decides.
         val video = kind.video(id, events?.contains(Player.EVENT_TRACKS_CHANGED) == true,
             events?.let { it.contains(Player.EVENT_VIDEO_SIZE_CHANGED) || it.contains(Player.EVENT_RENDERED_FIRST_FRAME) } == true,
-            p.currentTracks, size, looksLikeVideo(p.currentMediaItem))
+            p.currentTracks, size, looksLikeVideo(p.currentMediaItem), playing = p.isPlaying && p.playbackState == Player.STATE_READY)
         val shaped = kind.sizeKnown(id, size)
         val aspect = if (shaped && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 16f / 9
         view = view.copy(
@@ -180,7 +180,7 @@ class PlayerActivity : ComponentActivity() {
             title = (p.currentMediaItem?.mediaMetadata?.title ?: p.mediaMetadata.title)?.toString().orEmpty().substringBeforeLast('.'),
             playing = p.isPlaying,
             buffering = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady,
-            video = video, aspect = aspect.coerceIn(0.4f, 2.4f),
+            video = video, aspect = aspect.coerceIn(0.4f, 2.4f), shaped = shaped,
             index = p.currentMediaItemIndex, queue = queue,
             repeat = p.repeatMode, shuffle = p.shuffleModeEnabled, speed = p.playbackParameters.speed,
             error = p.playerError?.let { e ->
@@ -632,9 +632,14 @@ internal class ScreenKind {
     fun trustAll(id: String?) { tracksFor = id; sizeFor = id }
 
     fun video(id: String?, tracksChanged: Boolean, sizeChanged: Boolean, tracks: androidx.media3.common.Tracks,
-              size: androidx.media3.common.VideoSize, named: Boolean): Boolean {
+              size: androidx.media3.common.VideoSize, named: Boolean, playing: Boolean = false): Boolean {
         if (tracksChanged) tracksFor = id
         if (sizeChanged) sizeFor = id
+        // beta57 (owner: after a wide video in full screen, an upright one played stretched until reopened): the new
+        // size can be reported just before the player says it moved on, so it counted for the old file and the new
+        // one kept the 16:9 guess. Once this file's own picture track plays, the size reported is its own.
+        if (playing && id != null && id == tracksFor && size.width > 0 &&
+            tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }) sizeFor = id
         val shaped = sizeKnown(id, size)
         return if (id != null && id == tracksFor && !tracks.isEmpty)
             shaped || tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
