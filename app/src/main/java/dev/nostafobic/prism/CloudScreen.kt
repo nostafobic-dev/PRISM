@@ -910,6 +910,7 @@ private fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, o
     val context = LocalContext.current
     val toast = LocalToast.current
     val version by cloud.version.collectAsState()
+    val problem by cloud.problem.collectAsState()
     val index = cloud.engine?.index
     val all = remember(version) { index?.all()?.toList().orEmpty() }
     val usage = remember(version) { index?.usage() ?: (0L to 0) }
@@ -930,7 +931,8 @@ private fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, o
     dev.nostafobic.prism.design.PullToRefresh({ cloud.refresh(); kotlinx.coroutines.delay(900) }) {
         CloudHomeContent(account, usage.second.toLong(), all.count { it.folder }, Formatter.formatShortFileSize(context, usage.first), stats, special,
             onUpload = { pick.launch(arrayOf("*/*")) }, onFolder = { newFolder = true },
-            onSync = { cloud.refresh(); toast.show("Checking for changes") }, openSafe = openSafe, open = open)
+            onSync = { cloud.refresh(); toast.show("Checking for changes") }, openSafe = openSafe, open = open,
+            banner = { CloudConnectionCard(cloud, problem) })
     }
     if (newFolder) NewFolderDialog(true, false, { newFolder = false }) { name, encrypted ->
         newFolder = false
@@ -941,10 +943,12 @@ private fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, o
 /** What the Cloud home shows, for the screen and its screenshot test. [stats] is count and bytes per kind. */
 @Composable
 internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: String, stats: Map<String, Pair<Int, Long>>, special: List<CloudNode>,
-    onUpload: () -> Unit, onFolder: () -> Unit, onSync: () -> Unit, openSafe: () -> Unit, open: (String) -> Unit) {
+    onUpload: () -> Unit, onFolder: () -> Unit, onSync: () -> Unit, openSafe: () -> Unit, open: (String) -> Unit, banner: @Composable () -> Unit = {}) {
     val context = LocalContext.current
     PrismPage {
         LargeTitle("Cloud", account)
+        // beta51: a connection problem (with Reconnect) or the one-time background tip, above everything else.
+        banner()
         HeroCard(files, folders, size, onUpload, onFolder, onSync)
         SafeCard(openSafe)
         GroupLabel("Kinds")
@@ -1019,11 +1023,11 @@ private fun selectionBytes(index: CloudIndex?, ids: List<String>): Long {
 @Composable
 internal fun CloudEntryRow(node: CloudNode, items: Int, space: CloudSpace, selecting: Boolean, selected: Boolean, onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null, thumb: (suspend () -> Bitmap?)? = null, bounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null,
-    detail: String? = null) {
+    detail: String? = null, opening: Opening? = null) {
     val context = LocalContext.current
     val described = entryDetail(context, node.folder, if (node.folder) items.toLong() else node.size, cloudDate(node))
     ExplorerRow(node.name, detail ?: described, fileKindIcon(cloudKind(node)), node.folder, selecting, selected, onClick, onLongClick,
-        thumbKey = node.id to node.thumb, thumb = thumb, bounds = bounds, description = described) {
+        thumbKey = node.id to node.thumb, thumb = thumb, bounds = bounds, description = described, opening = opening) {
         if (space == CloudSpace.Cloud && !node.encrypted) PrismIcon(R.drawable.ic_lock_open_rot, "Not encrypted", size = 14.dp, tint = PrismColors.Caution)
     }
 }
@@ -1110,10 +1114,25 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         }
     }
 
-    fun openExternally(node: CloudNode) = scope.launch {
-        runCatching { openGrowing(view, GrabFiles.uriFor(context, cloud.fetchToCache(node, space)), node.name, bounds[node.id]) }
-            .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
+    // beta51 (owner): files being fetched to open (true once they're here), so their rows show it.
+    val opening = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    /** Fetches [node] (the row shows how far), then hands the file to [use]. A tap on a file already coming does nothing. */
+    fun fetching(node: CloudNode, use: suspend (java.io.File) -> Unit) {
+        if (node.id in opening) return
+        opening[node.id] = false
+        scope.launch {
+            try {
+                val started = android.os.SystemClock.uptimeMillis()
+                val file = cloud.fetchToCache(node, space)
+                // A file that had to come from the cloud shows its tick for a moment; one already here opens at once.
+                if (android.os.SystemClock.uptimeMillis() - started > 250) { opening[node.id] = true; kotlinx.coroutines.delay(420) }
+                use(file)
+            } catch (e: Exception) {
+                if (e !is kotlinx.coroutines.CancellationException) toast.show(e.message ?: "Couldn't open ${node.name}.", error = true)
+            } finally { opening.remove(node.id) }
+        }
     }
+    fun openExternally(node: CloudNode) = fetching(node) { file -> openGrowing(view, GrabFiles.uriFor(context, file), node.name, bounds[node.id]) }
     fun save(files: List<CloudNode>) {
         stop()
         fly.fly(R.drawable.ic_download, "tab:cloud-backup")
@@ -1168,10 +1187,7 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         when {
             node.kind == CloudNode.Kind.Image -> showPictures(node)
             // Apps restored from the cloud install right here (N-43).
-            dev.nostafobic.prism.files.ApkInstaller.installable(node.name) -> scope.launch {
-                runCatching { install(cloud.fetchToCache(node, space), node.name.substringBeforeLast('.')) }
-                    .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't download ${node.name}.", error = true) }
-            }
+            dev.nostafobic.prism.files.ApkInstaller.installable(node.name) -> fetching(node) { file -> install(file, node.name.substringBeforeLast('.')) }
             // beta32/33: songs and videos stream straight from the cloud, with the others in this list as the queue.
             node.kind == CloudNode.Kind.Audio || node.kind == CloudNode.Kind.Video -> {
                 val queue = entries.filter { !it.folder && it.kind == node.kind }.ifEmpty { listOf(node) }
@@ -1297,7 +1313,7 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
                         onLongClick = { if (!selecting) { selecting = true; selected.add(node.id) } else toggle(node.id) },
                         // beta43: songs show their cover too (read once from the song when it has no preview yet).
                         thumb = if (node.thumb != null || node.kind == CloudNode.Kind.Audio) ({ cloud.cover(node, space) }) else null,
-                        bounds = { bounds[node.id] = it })
+                        bounds = { bounds[node.id] = it }, opening = opening[node.id]?.let { done -> openingState(cloud, space, node.id, done) })
                 }
             }
         }
@@ -1755,6 +1771,7 @@ private fun CloudSettingsPage(cloud: Cloud) {
     val profile by cloud.profile.collectAsState()
     var logout by remember { mutableStateOf(false) }
     var forget by remember { mutableStateOf(false) }
+    var guide by remember { mutableStateOf(false) }
     PrismPage {
         LargeTitle("Settings", "Your account, keys and this phone. The Safe's settings are in the Safe.")
         GlassPanel {
@@ -1775,6 +1792,8 @@ private fun CloudSettingsPage(cloud: Cloud) {
         }
         GlassPanel {
             SectionTitle("This phone")
+            // beta51: the phone maker's background switches, so the cloud stays connected while PRISM is in recents.
+            GlassButton("Keep PRISM connected", { guide = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_battery, kind = ButtonKind.Quiet)
             GlassButton("Clear downloaded copies", {
                 java.io.File(context.cacheDir, "cloud-open").deleteRecursively()
                 toast.show("Copies of opened cloud files were removed from this phone")
@@ -1783,6 +1802,7 @@ private fun CloudSettingsPage(cloud: Cloud) {
             Note("Signing out forgets the Telegram session and the keys here. Your files stay in Telegram.")
         }
     }
+    if (guide) BackgroundGuide { guide = false }
     if (forget) GlassDialog({ forget = false }, "Forget the key?", actions = {
         GlassButton("Cancel", { forget = false }, kind = ButtonKind.Quiet)
         GlassButton("Forget", { forget = false; cloud.forgetCloudKey(); cloud.forgetSafeKey(); toast.show("PRISM asks for the passphrase next time it starts") }, kind = ButtonKind.Danger)

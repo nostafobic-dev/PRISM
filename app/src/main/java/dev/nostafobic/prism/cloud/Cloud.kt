@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -72,6 +73,8 @@ sealed interface CloudPhase {
 enum class CloudProblem(val label: String) {
     SignedOut("Signed out"),
     Offline("Offline"),
+    /** beta51: Android says PRISM's network is blocked (the phone's battery rules, usually in the background). */
+    Paused("Phone paused"),
     NoConnection("No connection"),
     Error("Cloud error"),
 }
@@ -83,14 +86,21 @@ internal enum class CloudLink { Fine, NoNetwork, Stuck }
  * The problem to show on the account photo, if any (beta28). A session that ended wins; the rest only matter while an
  * account is signed in on this phone.
  */
-internal fun cloudProblem(phase: CloudPhase, signedIn: Boolean, ended: Boolean, online: Boolean, link: CloudLink): CloudProblem? = when {
+internal fun cloudProblem(phase: CloudPhase, signedIn: Boolean, ended: Boolean, online: Boolean, link: CloudLink, blocked: Boolean = false): CloudProblem? = when {
     ended -> CloudProblem.SignedOut
     !signedIn -> null
     !online || link == CloudLink.NoNetwork -> CloudProblem.Offline
+    blocked -> CloudProblem.Paused
     link == CloudLink.Stuck -> CloudProblem.NoConnection
     phase is CloudPhase.Failed -> CloudProblem.Error
     else -> null
 }
+
+/**
+ * How much longer a link that's connecting can wait before it counts as stuck (beta51): [Cloud.STUCK_MS] from when
+ * it started connecting ([since]) or file data last moved ([heard]), whichever is later.
+ */
+internal fun linkQuiet(since: Long, heard: Long, now: Long): Long = Cloud.STUCK_MS - (now - maxOf(since, heard))
 
 /** The signed-in Telegram account, for the profile button. */
 data class CloudProfile(val name: String, val username: String, val photo: Bitmap? = null) {
@@ -117,6 +127,8 @@ sealed interface SafePhase {
 data class CloudTransfer(
     val id: String, val name: String, val upload: Boolean, val done: Long = 0, val total: Long = -1,
     val state: State = State.Waiting, val error: String = "",
+    /** beta51: the file a download to open is for ([Cloud.transferKey]), so its row can show the progress. */
+    val node: String = "",
 ) {
     enum class State { Waiting, Running, Done, Failed }
     val fraction: Float? get() = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
@@ -162,6 +174,9 @@ class Cloud private constructor(private val context: Context) {
     @Volatile private var restarting = false
     private val endedState = MutableStateFlow(false)
     private val onlineState = MutableStateFlow(true)
+    /** beta51: Android has blocked PRISM's network (onBlockedStatusChanged), e.g. the phone's background battery rules. */
+    private val blockedState = MutableStateFlow(false)
+    @Volatile private var lastNudge = 0L
     private val problemState = MutableStateFlow<CloudProblem?>(null)
     /** What's wrong between PRISM and Telegram right now, for the red mark on the account photo (beta28). */
     val problem: StateFlow<CloudProblem?> = problemState.asStateFlow()
@@ -221,36 +236,82 @@ class Cloud private constructor(private val context: Context) {
     private var pendingSafe: ByteArray? = null
     private val tempDir get() = File(context.cacheDir, "cloud-temp").apply { mkdirs() }
 
-    /** Keeps [problem] up to date from the screen, the account, the phone's network and TDLib's link (beta28). */
+    /**
+     * Keeps [problem] up to date from the screen, the account, the phone's network and TDLib's link (beta28).
+     * beta51: file data still moving counts as connected (the main connection can say Connecting while downloads go
+     * on), and a link stuck for [STUCK_MS] is asked to reconnect at once instead of waiting for TDLib's next try.
+     */
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private fun watchHealth() {
         val link = clientState
-            .flatMapLatest { client -> client?.connection ?: flowOf(null) }
-            .transformLatest { state ->
-                when (state) {
+            .flatMapLatest { client ->
+                client?.connection?.map { it to android.os.SystemClock.elapsedRealtime() }?.combine(client.traffic) { (state, since), heard -> Triple(state, since, heard) }
+                    ?: flowOf(null)
+            }
+            .transformLatest { now ->
+                when (now?.first) {
                     is TdApi.ConnectionStateWaitingForNetwork -> emit(CloudLink.NoNetwork)
                     is TdApi.ConnectionStateConnecting, is TdApi.ConnectionStateConnectingToProxy -> {
-                        emit(CloudLink.Fine)
-                        delay(STUCK_MS)
+                        val quiet = linkQuiet(now.second, now.third, android.os.SystemClock.elapsedRealtime())
+                        if (quiet > 0) { emit(CloudLink.Fine); delay(quiet) }
                         emit(CloudLink.Stuck)
+                        nudge("stuck for ${STUCK_MS / 1000} s")
                     }
                     else -> emit(CloudLink.Fine)
                 }
             }
         scope.launch {
-            combine(phaseState, profileState, endedState, onlineState, link) { phase, profile, ended, online, l ->
-                cloudProblem(phase, profile != null, ended, online, l)
-            }.distinctUntilChanged().collect { p ->
-                if (p != problemState.value) PrismLog.i("cloud", "health: ${p?.label ?: "fine"}")
-                problemState.value = p
-            }
+            combine(phaseState, profileState, endedState, onlineState, link) { phase, profile, ended, online, l -> listOf(phase, profile != null, ended, online, l) }
+                .combine(blockedState) { (phase, signedIn, ended, online, l), blocked ->
+                    cloudProblem(phase as CloudPhase, signedIn as Boolean, ended as Boolean, online as Boolean, l as CloudLink, blocked)
+                }.distinctUntilChanged().collect { p ->
+                    if (p != problemState.value) PrismLog.i("cloud", "health: ${p?.label ?: "fine"}")
+                    problemState.value = p
+                }
         }
+    }
+
+    /**
+     * Asks TDLib to reconnect now (beta51). Telling it the network again starts a new network generation, which drops
+     * its waiting time between tries. Not while it's connected, which would cut transfers that are working; at
+     * most every 15 s unless [force]d.
+     */
+    private fun nudge(reason: String, force: Boolean = false): Boolean {
+        val client = telegram ?: return false
+        val state = client.connection.value
+        if (state is TdApi.ConnectionStateReady || state is TdApi.ConnectionStateUpdating) return false
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!force && now - lastNudge < 15_000) return false
+        lastNudge = now
+        PrismLog.i("cloud", "Reconnecting to Telegram ($reason)")
+        client.fire(TdApi.SetNetworkType(networkType))
+        return true
+    }
+
+    /**
+     * The Reconnect button (beta51): reconnects to Telegram at once, and opens the cloud again when opening it had
+     * failed. False when PRISM is already connected (nothing to do).
+     */
+    fun reconnect(): Boolean {
+        if (telegram == null) { resume(); return telegram != null }
+        if (phaseState.value is CloudPhase.Failed) { retry(); return true }
+        return nudge("Reconnect pressed", force = true)
+    }
+
+    /**
+     * PRISM came back to the screen (beta51): a link shown as not connected tries again now. One that's only starting
+     * to connect is left alone (a nudge would restart it); the 20 s check still catches it.
+     */
+    fun onForeground() {
+        val shown = problemState.value
+        if (shown == CloudProblem.NoConnection || shown == CloudProblem.Paused) nudge("back in PRISM")
     }
 
     /** Follows the phone's network, for [problem] and so TDLib reconnects as soon as one comes back (beta28). */
     private fun watchNetwork() {
         val manager = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return
         fun update(online: Boolean, type: TdApi.NetworkType) {
+            if (online != onlineState.value) PrismLog.i("cloud", "network: ${if (online) "back" else "lost"}")
             onlineState.value = online
             if (type.javaClass != networkType.javaClass) {
                 networkType = type
@@ -267,6 +328,14 @@ class Cloud private constructor(private val context: Context) {
                 override fun onAvailable(network: android.net.Network) = update(true, typeOf(manager.getNetworkCapabilities(network)))
                 override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) = update(true, typeOf(caps))
                 override fun onLost(network: android.net.Network) = update(false, TdApi.NetworkTypeNone())
+                // beta51 (owner's log on HyperOS): the phone cuts PRISM's connections while it's in the background.
+                // Android says so here; once it lets PRISM back online, TDLib is asked to reconnect at once.
+                override fun onBlockedStatusChanged(network: android.net.Network, blocked: Boolean) {
+                    if (blocked == blockedState.value) return
+                    blockedState.value = blocked
+                    PrismLog.i("cloud", if (blocked) "network: blocked for PRISM by the phone" else "network: PRISM may use it again")
+                    if (!blocked) nudge("the phone let PRISM back online", force = true)
+                }
             })
         }.onFailure { PrismLog.w("cloud", "Can't follow the network: ${it.javaClass.simpleName}") }
     }
@@ -1383,7 +1452,7 @@ class Cloud private constructor(private val context: Context) {
      * "rememberCoroutineScope left the composition"); only Stop all does. Asking again while it runs waits for it.
      */
     suspend fun fetchToCache(node: CloudNode, space: CloudSpace = CloudSpace.Cloud): File {
-        val key = "${space.name}:${node.id}"
+        val key = transferKey(space, node.id)
         val download = synchronized(downloads) {
             downloads[key]?.takeIf { it.isActive } ?: scope.async(start = kotlinx.coroutines.CoroutineStart.LAZY) { fetchNow(node, space) }.also { d ->
                 downloads[key] = d
@@ -1407,7 +1476,7 @@ class Cloud private constructor(private val context: Context) {
         val folder = File(context.cacheDir, (if (space == CloudSpace.Safe) "safe-open/" else "cloud-open/") + node.id).apply { mkdirs() }
         val target = File(folder, CloudEngine.sanitize(node.name))
         if (target.isFile && target.length() == node.size) return target
-        val transfer = CloudTransfer(CloudOp.newId(), node.name, upload = false, total = node.size)
+        val transfer = CloudTransfer(CloudOp.newId(), node.name, upload = false, total = node.size, node = transferKey(space, asked.id))
         transferState.update { it + transfer }
         CloudService.start(context)
         try {
@@ -1722,6 +1791,8 @@ class Cloud private constructor(private val context: Context) {
         private const val SONG_AHEAD = 4L shl 20
         private const val VIDEO_AHEAD = 16L shl 20
         const val CHANNEL_TITLE = "PRISM Cloud"
+        /** Which file a download is for, as "<space>:<file id>" (beta51: its row shows the progress while it opens). */
+        fun transferKey(space: CloudSpace, id: String) = "${space.name}:$id"
         const val SKIPPED = "Already in this folder, skipped"
         const val MARKER = "[prism-cloud:v1]"
 

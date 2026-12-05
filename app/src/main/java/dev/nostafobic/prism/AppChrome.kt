@@ -130,6 +130,11 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     val profile by cloud.profile.collectAsState()
     // beta28: a red mark on the account photo when the session ended or Telegram can't be reached.
     val problem by cloud.problem.collectAsState()
+    // beta51: back on screen, a cloud link that isn't connected tries again at once (not at TDLib's next try).
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        cloud.onForeground()
+        onPauseOrDispose { }
+    }
     val page = Destination.fromRoute(route)
     val side = page.side
     fun go(to: Destination) {
@@ -480,6 +485,7 @@ internal fun ProfileButton(profile: CloudProfile?, problem: CloudProblem?, onCli
 internal fun CloudProblem.detail(): String = when (this) {
     CloudProblem.SignedOut -> "Signed out of Telegram. Log in again on the Cloud side."
     CloudProblem.Offline -> "This phone is offline. PRISM Cloud reconnects when it's back."
+    CloudProblem.Paused -> "Your phone paused PRISM's connection to save battery. Reconnect, or let PRISM run in the background."
     CloudProblem.NoConnection -> "PRISM can't reach Telegram right now. It keeps trying."
     CloudProblem.Error -> "PRISM Cloud ran into a problem. The Cloud side says what happened."
 }
@@ -520,6 +526,10 @@ internal fun Avatar(profile: CloudProfile?, size: Dp, problem: CloudProblem? = n
 private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile?, problem: CloudProblem?, side: Side, dismiss: () -> Unit,
     cloudSettings: () -> Unit, connect: () -> Unit, showTour: () -> Unit) {
     var privacy by remember { mutableStateOf(false) }
+    var guide by remember { mutableStateOf(false) }
+    val sheetContext = androidx.compose.ui.platform.LocalContext.current
+    val cloud = remember { Cloud.get(sheetContext) }
+    var reconnecting by rememberReconnecting(problem)
     GlassDialog(dismiss, "You", actions = { GlassButton("Done", dismiss, kind = ButtonKind.Primary) }) {
         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
             Avatar(profile, 56.dp, problem)
@@ -533,6 +543,15 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
                         else -> "PRISM Cloud"
                     })
                 }
+            }
+        }
+        // beta51 (owner): a connection problem can be fixed from here: reconnect now, or keep PRISM running in the background.
+        if (profile != null && problem?.reconnectable() == true) {
+            if (reconnecting) dev.nostafobic.prism.design.GlassProgress(null)
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                GlassButton(if (reconnecting) "Reconnecting…" else "Reconnect", { reconnecting = cloud.reconnect() }, icon = R.drawable.ic_history,
+                    kind = ButtonKind.Primary, enabled = !reconnecting)
+                GlassButton("Keep connected", { guide = true }, icon = R.drawable.ic_battery)
             }
         }
         // beta26: on the Cloud side its own Settings tab has all of this, so the shortcut only shows on the other sides.
@@ -592,6 +611,7 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
         if (PrismLog.available) BetaLogPanel()
     }
     if (privacy) PrivacyDialog { privacy = false }
+    if (guide) BackgroundGuide { guide = false }
 }
 
 /**

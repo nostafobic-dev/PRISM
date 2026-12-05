@@ -122,7 +122,8 @@ internal fun entryDetail(context: android.content.Context, folder: Boolean, size
 @Composable
 internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, folder: Boolean, selecting: Boolean, selected: Boolean,
     onClick: () -> Unit, onLongClick: (() -> Unit)? = null, thumbKey: Any? = null, thumb: (suspend () -> Bitmap?)? = null,
-    bounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, description: String = detail, marks: @Composable RowScope.() -> Unit = {}) {
+    bounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, description: String = detail, opening: Opening? = null,
+    marks: @Composable RowScope.() -> Unit = {}) {
     val shape = RoundedCornerShape(PrismRadius.tile)
     // beta22: a picked row sinks a touch and its check pops in on a spring.
     val pick by androidx.compose.animation.core.animateFloatAsState(if (selecting && selected) 1f else 0f,
@@ -142,7 +143,9 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
             .clip(RoundedCornerShape(14.dp)).background(PrismColors.Well), contentAlignment = Alignment.Center) {
             val image = preview
             if (image != null) Image(remember(image) { image.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else PrismIcon(icon, null, size = 22.dp, tint = PrismColors.Silver)
+            else if (opening == null) PrismIcon(icon, null, size = 22.dp, tint = PrismColors.Silver)
+            // beta51: a file being fetched to open shows it right on its icon.
+            if (opening != null) OpeningRing(opening)
             if (selecting) {
                 Box(Modifier.fillMaxSize().graphicsLayer { alpha = pick.coerceIn(0f, 1f) }.background(PrismColors.Accent.copy(alpha = 0.35f)))
                 Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(18.dp).border(1.5.dp, Color.White.copy(alpha = 0.92f), CircleShape)
@@ -158,7 +161,10 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
                 PrismText(name, Modifier.weight(1f, fill = false), style = Prism.type.headline, maxLines = 1)
                 marks()
             }
-            Note(detail, modifier = Modifier.semantics { contentDescription = description })
+            if (opening != null) {
+                Note(opening.label(), PrismColors.Accent)
+                OpeningBar(opening, Modifier.padding(top = 3.dp))
+            } else Note(detail, modifier = Modifier.semantics { contentDescription = description })
         }
     }
 }

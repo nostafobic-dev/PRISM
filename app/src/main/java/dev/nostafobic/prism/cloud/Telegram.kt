@@ -92,6 +92,13 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
     private val connectionState = MutableStateFlow<TdApi.ConnectionState?>(null)
     /** Whether TDLib is connected and caught up (Ready), still connecting or updating, or waiting for a network. */
     val connection: StateFlow<TdApi.ConnectionState?> = connectionState.asStateFlow()
+    private val trafficState = MutableStateFlow(0L)
+    /**
+     * When file data last moved to or from Telegram (beta51, elapsed realtime, at most every 2 s). Downloads can keep
+     * going while the main connection still says Connecting; the owner saw the cloud load under "No connection".
+     */
+    val traffic: StateFlow<Long> = trafficState.asStateFlow()
+    private val moved = ConcurrentHashMap<Int, Long>()
     @Volatile var closed = false
         private set
     /** Telegram signed this client out (beta28): the session was ended, from another device or by Telegram. */
@@ -111,6 +118,7 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
             Client.execute(TdApi.SetLogVerbosityLevel(2))
         } else runCatching { Client.execute(TdApi.SetLogVerbosityLevel(0)) }
         val created = Client.create({ update ->
+            if (update is TdApi.UpdateFile) heard(update.file)
             if (update is TdApi.UpdateConnectionState) {
                 connectionState.value = update.state
                 dev.nostafobic.prism.PrismLog.i("tdlib", "connection: ${update.state.javaClass.simpleName.removePrefix("ConnectionState")}")
@@ -135,6 +143,16 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
     }
 
     /** Calls [block] for every update until the returned function is called. */
+    /** Notes file bytes that came or went since the last update for [file] (beta51). */
+    private fun heard(file: TdApi.File) {
+        val bytes = file.local.downloadedSize + file.remote.uploadedSize
+        val before = moved.put(file.id, bytes)
+        if (!file.local.isDownloadingActive && !file.remote.isUploadingActive) moved.remove(file.id)
+        if (before == null || bytes <= before) return
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - trafficState.value >= 2_000) trafficState.value = now
+    }
+
     fun listen(block: (TdApi.Object) -> Unit): () -> Unit {
         listeners += block
         return { listeners -= block }

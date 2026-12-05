@@ -1,6 +1,6 @@
 # PRISM status: what's done, what's left, what's untested
 
-Written 2026-12-05, at `2.0.0-beta50` (versionCode 260). After beta49 the owner asked for the Library's video cards in Files and Cloud, and reported songs not streaming right after their upload (fixed in beta50). The owner confirmed beta48 (no bar flash when the video box closes); its beta log showed the Library crashing since beta47, fixed in beta49. The owner tested beta47: fine apart from the old mini bar flashing when the video box closed (fixed in beta48). The owner confirmed beta45's MKV jumping works. The owner tested beta37 and beta38: all good except the black video fixed in beta39. Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
+Written 2026-12-05, at `2.0.0-beta51` (versionCode 261). With a HyperOS 4 beta log the owner asked for full-screen swipe zones, progress while a cloud document opens, a Reconnect button, a phone-maker background guide and a status that notices the connection is back (beta51); the owner said that finishes the Cloud side. After beta49 the owner asked for the Library's video cards in Files and Cloud, and reported songs not streaming right after their upload (fixed in beta50). The owner confirmed beta48 (no bar flash when the video box closes); its beta log showed the Library crashing since beta47, fixed in beta49. The owner tested beta47: fine apart from the old mini bar flashing when the video box closed (fixed in beta48). The owner confirmed beta45's MKV jumping works. The owner tested beta37 and beta38: all good except the black video fixed in beta39. Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
 
 ## Done (by version)
 
@@ -12,6 +12,7 @@ Written 2026-12-05, at `2.0.0-beta50` (versionCode 260). After beta49 the owner 
 | beta08 | New look (warm paper, white cards, black pills, light/dark), motion, the owner's new 2D logo and app icon, press shade fix |
 | beta09 | Four sides (Media, Hub, Cloud, Files), profile button, welcome tour, Files side (categories, starred, search, large files, duplicates, app backup), folder backup, Telegram sign-in fixes, passphrase once per phone, PRISM pull instead of stretch |
 | beta10 | Watch a friend's broadcast in the app (files + live screen), installer for .apk/.apks/.xapk, audio and subtitle tracks, leaner web hub, transfer-code fix, 30 s codes, code boxes + copy buttons, no hold-to-copy |
+| beta51 | Full-screen swipe zones (left brightness, right volume, middle minimizes); a cloud document's progress on its row while it opens; Reconnect button; phone-maker background guide (no new permission); Phone paused status and faster reconnects |
 | beta50 | Video cards two to a row in Files and Cloud; cloud Photos and Videos apart, no Backups tile; songs stream right after upload; files with no useful type sorted by name |
 | beta49 | The Library opens again (a grouping pattern Android refused) |
 | beta48 | Closing the floating video box no longer flashes the old mini bar |

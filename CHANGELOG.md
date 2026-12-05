@@ -2,6 +2,29 @@
 
 Newest first.
 
+## 2.0.0-beta51 · 2026-12-05
+
+The owner's list for the Cloud side, with a beta log from HyperOS 4: swiping down a full-screen video changed brightness or volume instead of minimizing, opening a document showed nothing until the notification, and "PRISM can't reach Telegram right now" came and went while PRISM sat in recent apps.
+
+**Changed**
+- **Full-screen video has three swipe zones** (N-109). Left third: brightness. Right third: volume. Middle third: swipe down to minimize, as on the upright screen (the same thirds as the double tap). The first three times a video goes full screen the zones show for a moment; after that the zone you swipe in lights up softly.
+- **Opening a cloud document shows its progress** (N-110). The row reacts at once: a ring runs round the file's icon and fills with the download, a short bar with a moving shine sits under the name, with the percentage ("Downloading to open · 42%", or "Waiting for the transfer before it…" when another transfer goes first). A tick pops in when it's here, then the file opens. A second tap while it's coming does nothing. Apps (.apk) to install from the cloud show it too.
+- **Reconnect button** (N-107). When the cloud can't reach Telegram, the Cloud home shows a card with **Reconnect** and **Keep connected**, and the You sheet has the same buttons. Reconnect asks Telegram's library to connect right now (and opens the cloud again if opening it had failed).
+- **Keep PRISM connected: a guide for your phone's maker** (N-108). PRISM reads which company made the phone (Xiaomi/Redmi/POCO, OPPO, realme, OnePlus, vivo/iQOO, Huawei, Honor, Samsung, Tecno/Infinix/itel, ASUS) and lists what that phone needs, each step opening the right settings screen where there is one. Xiaomi: **Autostart** on, **Battery saver → No restrictions**, and **lock PRISM in recent apps** (that one is by hand: the guide says how). Plus Android's own battery optimization, with its state. On those phones the Cloud home suggests the guide once (**Set up** or **Later**); it's also in Cloud → Settings → This phone. No new permission: PRISM only opens the phone's own settings.
+
+**Fixed**
+- **The cloud reconnects on its own sooner** (N-107). The log showed the phone cutting PRISM's connections while it was in the background ("Software caused connection abort"), after which Telegram's library waited longer and longer between tries. Now, when Android says the phone has blocked PRISM's network, the account shows **Phone paused** instead of "No connection", and the moment it lets PRISM back online PRISM reconnects at once. A connection stuck for 20 s is also asked to reconnect right away, and so is one that isn't connected when you come back to PRISM.
+- **"No connection" while files were still loading** (N-107). The red mark only looked at Telegram's main connection, which can say "connecting" while downloads go on. File data moving now counts as connected, so the mark goes away as soon as anything comes through.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta51 (261)`.
+- [ ] Play a video full screen (sideways). The zones show for a moment. Swipe up or down on the left: brightness. On the right: volume. Swipe down in the middle: the video shrinks to the floating box. Swipe up in the middle: nothing.
+- [ ] Cloud → Documents (or a folder): tap a document that isn't on the phone yet. The row shows the ring, the bar and the percentage at once, a tick, then it opens. Tap one you opened before: it opens straight away.
+- [ ] Cloud home: the **Keep PRISM Cloud connected** card shows once. **Set up**: the steps for Xiaomi; each **Open** goes to the right screen (Autostart list, PRISM's battery page). Turn them on, lock PRISM in recents, come back: Android battery optimization says Off when you set it so. **Later** hides the card. The guide is also in Cloud → Settings.
+- [ ] Leave PRISM in recent apps for a while like before. If the mark shows, it should say **Phone paused** or **No connection**; tap **Reconnect** (Cloud home or You sheet): it connects within a few seconds. Opening PRISM again should also reconnect by itself. Send the beta log if it still stays stuck; it now notes when the phone blocks and unblocks PRISM's network.
+- [ ] While a cloud video or song is loading, the account photo shows no red mark.
+- [ ] Everything in beta50's **Test this** below.
+
 ## 2.0.0-beta50 · 2026-12-05
 
 The owner's list after beta49: the video cards everywhere, the cloud's kinds, and songs that wouldn't stream right after their upload.

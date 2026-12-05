@@ -2,6 +2,16 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta51: the Cloud side's connection, document progress, full-screen swipe zones (owner's list, HyperOS 4 log)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Full-screen swipe zones: left brightness, right volume, middle swipe down minimizes (`videoZone`, `VideoMinimizer`); `SwipeZones` shown the first 3 times and lit while swiping | ✅ code + tests + screenshot (`beta51-swipe-zones`) · *Test this* on a phone (N-109) |
+| 2 | A cloud file's progress while it opens: ring on the icon, compact bar with a shine, percentage, tick (`Opening`, `OpeningRing`, `OpeningBar`, `CloudTransfer.node`) | ✅ code + tests + screenshot (`beta51-opening-rows`) · *Test this* on a phone (N-110) |
+| 3 | Connection health: Android's blocked network → **Phone paused** and an immediate reconnect when unblocked; file data moving counts as connected (`Telegram.traffic`, `linkQuiet`); stuck 20 s or back on screen → reconnect now | ✅ code + tests (`Beta51Test`) · *Test this* on a phone (N-107) |
+| 4 | Reconnect button on the Cloud home card and in the You sheet (`Cloud.reconnect`) | ✅ code + screenshot (`beta51-connection-cards`) (N-107) |
+| 5 | Phone-maker background guide (`PhoneMaker`, `BackgroundSteps`, `BackgroundGuide`): Xiaomi, OPPO/realme/OnePlus, vivo, Huawei/Honor, Samsung, Transsion, ASUS; Android battery optimization state; no new permission | ✅ code + tests + screenshots (`beta51-guide-*`) · *Test this* on a phone (N-108) |
+
 ## 2.0.0-beta50: video cards in Files and Cloud, cloud kinds, songs right after upload (owner's list)
 
 | # | Item | Status |

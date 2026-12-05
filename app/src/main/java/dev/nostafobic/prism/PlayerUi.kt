@@ -277,20 +277,25 @@ internal fun PlayerUi(
             }
         }
     }
+    // beta51: the same swipe down is the whole screen upright and the middle third in full screen (VideoStage).
+    val minimizer = remember {
+        VideoMinimizer(
+            step = { change, dy, reach ->
+                if (dy > 0 || shrink.value > 0f) {
+                    change.consume()
+                    val next = (shrink.value + dy / reach).coerceIn(0f, 1f)
+                    val over = next > 0.2f
+                    if (over != armed[0]) { armed[0] = over; PrismHaptics.threshold(haptics, over) }
+                    scope.launch { shrink.snapTo(next) }
+                }
+            },
+            end = { if (shrink.value > 0.2f) minimizeVideo() else scope.launch { shrink.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) } },
+            cancel = { scope.launch { shrink.animateTo(0f) } },
+        )
+    }
     val videoDrag = Modifier.pointerInput(Unit) {
         val reach = size.height * 0.6f
-        detectVerticalDragGestures(
-            onDragEnd = { if (shrink.value > 0.2f) minimizeVideo() else scope.launch { shrink.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) } },
-            onDragCancel = { scope.launch { shrink.animateTo(0f) } },
-        ) { change, dy ->
-            if (dy > 0 || shrink.value > 0f) {
-                change.consume()
-                val next = (shrink.value + dy / reach).coerceIn(0f, 1f)
-                val over = next > 0.2f
-                if (over != armed[0]) { armed[0] = over; PrismHaptics.threshold(haptics, over) }
-                scope.launch { shrink.snapTo(next) }
-            }
-        }
+        detectVerticalDragGestures(onDragEnd = { minimizer.end() }, onDragCancel = { minimizer.cancel() }) { change, dy -> minimizer.step(change, dy, reach) }
     }
     androidx.activity.compose.BackHandler(enabled = view.video && !leaving) { minimizeVideo() }
     androidx.compose.runtime.CompositionLocalProvider(LocalOpenTracks provides { tracks = true }) {
@@ -306,7 +311,7 @@ internal fun PlayerUi(
         }) {
             // beta21: video always fills the screen, upright or sideways as the video is; its options are in the menu.
             if (view.video) VideoStage(view, clock, actions, surface, fullscreen = fullscreen, rotation = rotation, openOptions = { options = true },
-                minimizeDrag = if (fullscreen) Modifier else videoDrag, modifier = Modifier.fillMaxSize(),
+                minimizeDrag = if (fullscreen) Modifier else videoDrag, minimizer = minimizer, modifier = Modifier.fillMaxSize(),
                 shrink = { shrink.value }, fromMini = fromMini, onMinimize = minimizeVideo)
             else {
                 Ambient(art, tint, false)
@@ -612,17 +617,37 @@ private class SeekWash {
 
 private enum class Level { Brightness, Volume }
 
+/** The swipe down that shrinks a video onto the mini player: each move, the finger lifting, and a cancel (beta51). */
+private class VideoMinimizer(
+    val step: (change: androidx.compose.ui.input.pointer.PointerInputChange, dy: Float, reach: Float) -> Unit,
+    val end: () -> Unit,
+    val cancel: () -> Unit,
+)
+
+/**
+ * Where an up-or-down swipe starts on a full-screen video (beta51, owner): the left third is brightness, the right
+ * third volume, the middle minimizes (swipe down). The same thirds as the double tap's skip back, play/pause, skip.
+ */
+internal enum class VideoZone { Brightness, Minimize, Volume }
+
+internal fun videoZone(x: Float, width: Float): VideoZone = when {
+    x < width / 3f -> VideoZone.Brightness
+    x > width * 2f / 3f -> VideoZone.Volume
+    else -> VideoZone.Minimize
+}
+
 /**
  * The video with its overlay controls. Tap shows or hides them (they hide on their own after 3 s of play),
  * double-tap the left or right third to skip 10 s, the middle to play/pause. Sideways (beta21), swipe up or down on
  * the left for brightness and on the right for volume; upright, swiping down shrinks the player to the mini player.
+ * beta51: sideways, brightness and volume are the outer thirds and a swipe down the middle third minimizes.
  * Swiping left or right moves through the video like VLC and MX Player (beta43; it used to change videos). The lock
  * (beta43) ignores every touch until it's unlocked. Turning between upright and sideways, the picture turns and grows
  * (or shrinks) into its new place instead of jumping.
  */
 @Composable
 private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActions, surface: @Composable (Modifier) -> Unit,
-    fullscreen: Boolean, rotation: Int, openOptions: () -> Unit, minimizeDrag: Modifier, modifier: Modifier,
+    fullscreen: Boolean, rotation: Int, openOptions: () -> Unit, minimizeDrag: Modifier, modifier: Modifier, minimizer: VideoMinimizer? = null,
     shrink: () -> Float = { 0f }, fromMini: androidx.compose.ui.geometry.Rect? = null, onMinimize: () -> Unit = actions::minimize) {
     var chrome by remember { mutableStateOf(true) }
     var poke by remember { mutableIntStateOf(0) }
@@ -635,6 +660,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     val haptics = LocalView.current
     var level by remember { mutableStateOf<Level?>(null) }
     val levelValue = remember { mutableFloatStateOf(0f) }
+    // beta51: the full-screen zone a swipe started in, lit while the finger is down.
+    var activeZone by remember { mutableStateOf<VideoZone?>(null) }
     // beta43: the lock (no touch does anything but show the unlock button) and the sideways seek's target.
     var locked by remember { mutableStateOf(false) }
     var unlockShown by remember { mutableStateOf(false) }
@@ -690,21 +717,28 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     },
                 )
             }
-            .then(if (fullscreen) Modifier.pointerInput(Unit) {
-                var kind = Level.Volume
+            .then(if (fullscreen) Modifier.pointerInput(minimizer) {
+                // beta51 (owner): brightness on the left third, volume on the right third, and the middle third's swipe
+                // down minimizes, as upright (it used to be brightness or volume across the whole width).
+                var zone = VideoZone.Volume
                 detectVerticalDragGestures(
                     onDragStart = { o ->
-                        kind = if (o.x < size.width / 2f) Level.Brightness else Level.Volume
-                        levelValue.floatValue = if (kind == Level.Brightness) actions.brightness() else actions.volume()
-                        level = kind
+                        zone = videoZone(o.x, size.width.toFloat()).let { if (it == VideoZone.Minimize && minimizer == null) VideoZone.Volume else it }
+                        activeZone = zone
+                        if (zone != VideoZone.Minimize) {
+                            val kind = if (zone == VideoZone.Brightness) Level.Brightness else Level.Volume
+                            levelValue.floatValue = if (kind == Level.Brightness) actions.brightness() else actions.volume()
+                            level = kind
+                        }
                     },
-                    onDragEnd = { level = null },
-                    onDragCancel = { level = null },
+                    onDragEnd = { level = null; activeZone = null; if (zone == VideoZone.Minimize) minimizer?.end() },
+                    onDragCancel = { level = null; activeZone = null; if (zone == VideoZone.Minimize) minimizer?.cancel() },
                 ) { change, dy ->
+                    if (zone == VideoZone.Minimize) { minimizer?.step(change, dy, size.height * 0.6f); return@detectVerticalDragGestures }
                     change.consume()
                     val v = (levelValue.floatValue - dy / (size.height * 0.75f)).coerceIn(0f, 1f)
                     levelValue.floatValue = v
-                    if (kind == Level.Brightness) actions.setBrightness(v) else actions.setVolume(v)
+                    if (zone == VideoZone.Brightness) actions.setBrightness(v) else actions.setVolume(v)
                 }
             } else minimizeDrag)
             .pointerInput(Unit) {
@@ -792,6 +826,9 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         fun Modifier.underBadge(side: Int) = graphicsLayer { if (!fullscreen && wash.side == side) alpha = 1f - wash.alpha.value }
 
         if (view.buffering) PrismSpinner(Modifier.align(Alignment.Center), size = 52.dp)
+
+        // beta51: full screen shows its three swipe zones the first times, and lights the one a swipe is in.
+        if (fullscreen) SwipeZones(activeZone.takeUnless { locked }, Modifier.fillMaxSize())
 
         level?.let { kind ->
             LevelPill(if (kind == Level.Brightness) R.drawable.ic_brightness else R.drawable.ic_volume, { levelValue.floatValue },
