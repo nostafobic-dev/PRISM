@@ -124,7 +124,7 @@ private fun BannerCard(@DrawableRes icon: Int, title: String, detail: String, on
                     }
                 }
                 .shadow(22.dp, shape, clip = false, ambientColor = Color(0x33000000), spotColor = Color(0x44000000))
-                .glass(shape, Prism.glass)
+                .glass(shape, Prism.glass, solid = true)
                 .semantics {
                     paneTitle = title
                     liveRegion = LiveRegionMode.Polite

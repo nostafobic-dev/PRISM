@@ -143,7 +143,7 @@ class PlayerActivity : ComponentActivity() {
             LaunchedEffect(fullscreen) { immersive(fullscreen) }
             LaunchedEffect(view.queue.getOrNull(view.index)?.uri, view.video) { loadArt() }
             // The player follows the app's theme; the video itself and the controls over it stay dark.
-            PrismTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), dark = prefs.dark) {
+            PrismTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), look = dev.nostafobic.prism.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
                 if (!pip) dev.nostafobic.prism.design.PrismSystemBars()
                 val c = controller
                 when {

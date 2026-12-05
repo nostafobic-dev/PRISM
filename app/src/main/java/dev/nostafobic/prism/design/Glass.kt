@@ -79,11 +79,20 @@ object GlassMath {
  * (intensity 1) means a *well* (icon circles, tracks, selected states); anything else is a card. Dark theme adds a
  * hairline so cards don't melt into the background. The name stays `glass` so every screen picks the new look up.
  */
-fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default): Modifier = composed {
+fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: Boolean = false): Modifier = composed {
     val p = LocalPalette.current
     val well = style.intensity >= 0.99f
-    Modifier.clip(shape).background(if (well) p.well else p.surface, shape)
-        .then(if (p.dark && !well) Modifier.border(1.dp, p.line, shape) else Modifier)
+    val fill = if (well) p.well else p.surface
+    when (LocalLook.current.surface) {
+        SurfaceKind.Classic -> Modifier.clip(shape).background(fill, shape)
+            .then(if (p.dark && !well) Modifier.border(1.dp, p.line, shape) else Modifier)
+        // beta65: the bold themes' solid colour blocks, edge to edge, no outline.
+        SurfaceKind.Flat -> Modifier.clip(shape).background(fill, shape)
+        // beta65: tinted glass: the backdrop's glow shows through, with a thin light edge that fades downwards. Menus,
+        // dialogs and notices ([solid]) stay opaque so their text reads over anything.
+        SurfaceKind.Glass -> Modifier.clip(shape).background(if (solid) fill else fill.copy(alpha = if (p.dark) 0.62f else 0.68f), shape)
+            .border(1.dp, Brush.verticalGradient(listOf(p.ink.copy(alpha = if (p.dark) 0.18f else 0.12f), p.ink.copy(alpha = 0.03f))), shape)
+    }
 }
 
 /** A glass panel. Size it to its content; only primary layouts should fill the width. */

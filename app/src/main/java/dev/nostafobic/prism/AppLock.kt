@@ -115,7 +115,7 @@ fun AppLockGate(content: @Composable () -> Unit) {
     val locked by AppLock.locked.collectAsState()
     Box(Modifier.fillMaxSize()) {
         content()
-        if (locked) dev.nostafobic.prism.design.PrismTheme(dark = GrabStore.get(LocalContext.current).settings.value.dark) { LockCover() }
+        if (locked) { val prefs = GrabStore.get(LocalContext.current).settings.value; dev.nostafobic.prism.design.PrismTheme(look = dev.nostafobic.prism.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) { LockCover() } }
     }
 }
 

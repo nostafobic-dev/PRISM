@@ -2,6 +2,20 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta65: themes, round one of four (owner)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Theme engine: `PrismLook` (palette, type, surface, motion, icons, tab bar), `PrismLooks` registry, day and night pair (`rememberLook`) | ✅ code (N-141) |
+| 2 | Nine palettes from the owner's videos (exact colours, sorted by luminance), contrast rules tested | ✅ code (N-142) |
+| 3 | Fonts per theme (14 OFL families, `res/font/theme_*`) | ✅ code (N-143) |
+| 4 | Surfaces: flat or tinted glass per theme; menus, windows and notices solid | ✅ code (N-144) |
+| 5 | Slowly moving backdrop (`design/Silk.kt`) | ✅ code (N-145) |
+| 6 | Theme gallery in You, By day / By night | ✅ code (N-146) |
+| 7 | Phosphor icons per theme (beta66) | ⏳ |
+| 8 | Meniscus tab bar for the new themes (beta67) | ⏳ |
+| 9 | Motion characters per theme and the motion rules everywhere (beta68) | ⏳ |
+
 ## 2.0.0-beta64: pages slide side by side, smoothly (owner)
 
 | # | Item | Status |

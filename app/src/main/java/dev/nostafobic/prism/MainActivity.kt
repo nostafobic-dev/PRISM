@@ -79,12 +79,12 @@ class MainActivity : ComponentActivity() {
                 if (!introActive || prepared) PrismApp(store, request, ::requestNotifications)
                 // First launch: the tour sits right under the opening, so the opening fades into the tour, never into
                 // the home screen first (beta11). Then the privacy policy (once, and again when it changes).
-                if (touring && (!introActive || prepared)) PrismTheme(dark = preferences.dark) {
+                if (touring && (!introActive || prepared)) PrismTheme(look = dev.nostafobic.prism.design.rememberLook(preferences.dark, preferences.dayLook, preferences.nightLook)) {
                     WelcomeTour { store.setPreferences { it.copy(toured = true) } }
                 }
                 if (introActive && !locked) PrismIntro(preferences.dark, onPrepare = { prepared = true }, onFinish = { introActive = false })
             }
-            if (!touring && !agreed && !introActive) PrismTheme(dark = preferences.dark) {
+            if (!touring && !agreed && !introActive) PrismTheme(look = dev.nostafobic.prism.design.rememberLook(preferences.dark, preferences.dayLook, preferences.nightLook)) {
                 PrivacyAgreement(onAgree = { PrivacyPolicy.accept(this); agreed = true }, onDecline = { finish() })
             }
         } }

@@ -132,6 +132,9 @@ data class Preferences(
     val toured: Boolean = false,
     /** The first-run hint about tapping and holding the logo was shown. */
     val sideHint: Boolean = false,
+    /** beta65: the theme used by day and by night (the top bar's Day/Night/Auto picks between them). */
+    val dayLook: String = "light",
+    val nightLook: String = "dark",
 ) {
     companion object { const val HUB_PORT = 7743 }
 
@@ -157,6 +160,7 @@ class GrabStore private constructor(context: Context) {
         prefs.getInt("hubPort", Preferences.HUB_PORT), prefs.getBoolean("showHidden", false),
         prefs.getString("fileOrder", "-date") ?: "-date", prefs.getInt("largeMb", 100), prefs.getBoolean("toured", false),
         prefs.getBoolean("sideHoldHint", false),
+        prefs.getString("dayLook", "light") ?: "light", prefs.getString("nightLook", "dark") ?: "dark",
     ))
     val settings = config.asStateFlow()
 
@@ -174,7 +178,8 @@ class GrabStore private constructor(context: Context) {
             .putBoolean("nativeTransfer", next.nativeTransfer)
             .putBoolean("liveBlur", next.liveBlur).putString("theme", next.theme)
             .putInt("hubPort", next.hubPort).putBoolean("showHidden", next.showHidden).putString("fileOrder", next.fileSort)
-            .putInt("largeMb", next.largeMb).putBoolean("toured", next.toured).putBoolean("sideHoldHint", next.sideHint).apply()
+            .putInt("largeMb", next.largeMb).putBoolean("toured", next.toured).putBoolean("sideHoldHint", next.sideHint)
+            .putString("dayLook", next.dayLook).putString("nightLook", next.nightLook).apply()
         config.value = next
     }
 

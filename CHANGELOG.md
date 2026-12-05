@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 2.0.0-beta65 · 2026-12-05
+
+The owner sent nine palette videos, a motion video and a tab bar video: "build a complete new themed ui/ux... use the exact colour plates... put them into light/dark mode theme preset by their colour... Do not change the default themes, keep them also." Their answers: all nine palettes, bold like the videos (main colour = page, second = titles and cards, accent = buttons), fonts and Phosphor icons per theme, a Meniscus tab bar, four motion characters, flat or glass surfaces per theme, a slowly moving backdrop, a gallery with a day theme and a night theme, and new names. This is round one of four: colours, type, surfaces, backdrop and the gallery.
+
+**Added**
+- **Nine new themes beside Light and Dark** (N-141, N-142). By day: **Sorbet** (bubblegum pink, cherry red, lemon yellow), **Crema** (butter yellow, espresso brown, cobalt blue), **Linen** (warm cream, charcoal, electric blue), **Matcha** (butter cream, forest green, hot pink). By night: **Kiln** (clay red, bone white, acid green), **Polar** (midnight navy, ice blue, hot coral), **Afterhours** (ink black, soft lilac, lava orange), **Signal** (midnight black, electric blue, sunset orange), **Voltage** (cobalt blue, snow white, acid lime). The exact colours from the videos; each sorted into day or night by how light its main colour is (Kiln's clay red is dark, so it's a night theme).
+- **Type per theme** (N-143): Kiln Anton, Sorbet Bricolage Grotesque, Crema Archivo Black, Linen Instrument Serif, Matcha Fraunces, Polar Space Grotesk, Afterhours Unbounded, Signal Plus Jakarta Sans, Voltage Big Shoulders, each with a matching text face. Titles in capitals where the video's type was. All Google Fonts under the SIL Open Font License (`licenses/ThemeFonts-OFL.txt`).
+- **Surfaces per theme** (N-144): flat solid cards for Kiln, Sorbet, Crema and Voltage; tinted glass with a lit edge for Linen, Matcha, Polar, Afterhours and Signal. Menus, windows and notices stay solid so they read over anything.
+- **A slowly moving backdrop** (N-145): soft glows of the theme's colours drift on long loops with a faint sheen sliding across, like the silk in the palette video. It holds still with Android's animations off or in battery saver. Light and Dark keep their still backdrop.
+- **Theme gallery** (N-146): You → **Themes** shows a card per theme (a tiny page in it, its name and mood, its colours in their 60 / 30 / 10 share). Pick one **By day** and one **By night**; the top bar's switch (Day, Night, Auto) shows the day theme, the night theme, or follows the phone.
+
+**Not changed**
+- **Light and Dark** look exactly as before and stay the default pair.
+- Icons, the Meniscus tab bar and the motion characters come in beta66–68 (N-141).
+- The privacy policy text for beta59's joining and sharing still waits for the owner's OK (N-128).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta65 (275)`.
+- [ ] You → Themes: two rows, By day (Light, Sorbet, Crema, Linen, Matcha) and By night (Dark, Kiln, Polar, Afterhours, Signal, Voltage). Light and Dark are ticked.
+- [ ] Top bar switch on Day, pick Sorbet: the whole app turns pink with cherry titles and yellow buttons. Pick Linen: cream with a serif title and glass cards.
+- [ ] Switch on Night, pick Kiln, then Voltage, then Afterhours: each night theme shows at once. Back to Dark: exactly the old dark look.
+- [ ] Switch on Auto: the phone's dark mode picks the night theme, light mode the day theme.
+- [ ] Leave a themed page open: the backdrop glows drift slowly. Battery saver on (then reopen PRISM): it holds still.
+- [ ] Menus, windows and the notice at the top read clearly on every theme. Player, broadcast and Safe lock follow the theme too; video still plays on black.
+- [ ] Everything in beta64's **Test this** below, on Light and on one new theme.
+
 ## 2.0.0-beta64 · 2026-12-05
 
 The owner on beta63's circle: "not bad, but it feels a little bit laggy and choppy... it make me thinking, what just happened... replace the animation with something that I can really see it animate and doesn't feel laggy or choppy. Make it seamless, refined and fluid."

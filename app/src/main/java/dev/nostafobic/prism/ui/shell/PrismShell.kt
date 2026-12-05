@@ -48,6 +48,7 @@ import dev.nostafobic.prism.design.GlassTab
 import dev.nostafobic.prism.design.GlassTabBar
 import dev.nostafobic.prism.design.GlassToastHost
 import dev.nostafobic.prism.design.LocalEntrance
+import dev.nostafobic.prism.design.prismBackdrop
 import dev.nostafobic.prism.design.LocalPullInset
 import dev.nostafobic.prism.design.LocalToast
 import dev.nostafobic.prism.design.Entrance
@@ -119,7 +120,7 @@ fun PrismScaffold(
         BackdropHost(
             Modifier.fillMaxSize(),
             content = {
-                Box(Modifier.fillMaxSize().prismField(Prism.spectrum)) {
+                Box(Modifier.fillMaxSize().prismBackdrop()) {
                     AnimatedContent(
                         targetState = side,
                         transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },

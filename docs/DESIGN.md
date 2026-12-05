@@ -2,6 +2,10 @@
 
 Black, silver and light. PRISM looks like a glass prism on a dark desk: surfaces are translucent and lit at the edges, and color appears only as **refracted light**, never as flat fills.
 
+## Themes (beta65, N-141 … N-146)
+
+Light and Dark below stay the default pair. Nine more presets (`design/Looks.kt`, `PrismLooks`) each carry the owner's exact three colours (main = page, second = titles and hero, accent = buttons and active states), a type set, a surface kind (flat for Kiln, Sorbet, Crema, Voltage; tinted glass for Linen, Matcha, Polar, Afterhours, Signal) and a slowly moving backdrop (`design/Silk.kt`). Day themes: Sorbet, Crema, Linen, Matcha; night: Kiln, Polar, Afterhours, Signal, Voltage. Screens read colours only through `PrismColors` / `Prism.palette` (with `title` for large titles) and type through `Prism.type`, so every screen follows the theme with no per-screen code. Pop-ups pass `glass(…, solid = true)`. Icons, the Meniscus tab bar and motion characters follow in beta66–68.
+
 ## beta08 visual language (current, N-37)
 
 The Liquid Glass sections below describe the look before beta08 and are kept for history.

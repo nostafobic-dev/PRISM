@@ -178,7 +178,7 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     val viewer = remember { ImageViewerState() }
     // beta27: icons that fly to where an action's result went.
     val fly = remember { dev.nostafobic.prism.design.FlyFx() }
-    PrismTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), dark = prefs.dark) {
+    PrismTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), look = dev.nostafobic.prism.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
         androidx.compose.runtime.CompositionLocalProvider(LocalImageViewer provides viewer, dev.nostafobic.prism.design.LocalFlyFx provides fly) {
         dev.nostafobic.prism.design.PrismSystemBars()
         val tabs = remember(side, active) { side.tabs.map { GlassTab(it.route, it.label, it.icon, if (it == Destination.Queue) active else 0) } }
@@ -599,8 +599,9 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
             else GlassButton("Account and cloud settings", cloudSettings, Modifier.fillMaxWidth(), icon = R.drawable.ic_settings)
         }
         GlassDivider()
-        SectionTitle("Appearance")
-        Note("Day, night or follow the phone: the switch at the top right. Video itself always plays on black.")
+        SectionTitle("Themes", "Eleven looks: colours, type, surfaces and motion. Pick one for the day and one for the night.")
+        // beta65 (owner): the theme presets.
+        ThemeGallery(store, prefs)
         // beta22: every buzz in PRISM goes through one switch.
         val vibrationContext = androidx.compose.ui.platform.LocalContext.current
         var vibration by remember { mutableStateOf(dev.nostafobic.prism.design.PrismHaptics.enabled) }

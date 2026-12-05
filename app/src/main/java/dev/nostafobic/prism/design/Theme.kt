@@ -25,13 +25,17 @@ val LocalSpectrum = compositionLocalOf { true }
 fun PrismTheme(
     spectrum: Boolean = true,
     glass: GlassStyle = GlassStyle.Default,
-    /** Dark theme. Null follows the phone's setting. */
+    /** Dark theme. Null follows the phone's setting. Used when no [look] is given. */
     dark: Boolean? = null,
+    /** beta65: the theme to show (its colours, type, surfaces); null means Light or Dark by [dark]. */
+    look: PrismLook? = null,
     content: @Composable () -> Unit,
 ) {
-    val typography = remember { PrismTypography.default() }
-    val palette = if (dark ?: androidx.compose.foundation.isSystemInDarkTheme()) DarkPalette else LightPalette
+    val shown = look ?: if (dark ?: androidx.compose.foundation.isSystemInDarkTheme()) PrismLooks.Dark else PrismLooks.Light
+    val typography = remember(shown.type) { shown.type.typography() }
+    val palette = shown.palette
     CompositionLocalProvider(
+        LocalLook provides shown,
         LocalPalette provides palette,
         LocalPrismTypography provides typography,
         LocalTextStyle provides typography.body.copy(color = palette.ink),
@@ -57,6 +61,16 @@ object Prism {
         @Composable @ReadOnlyComposable get() = LocalContentColor.current
     val palette: PrismPalette
         @Composable @ReadOnlyComposable get() = LocalPalette.current
+}
+
+/**
+ * The theme the user chose for now (beta65): their day theme or night theme, by the top bar's Day / Night / Auto
+ * ([dark], null following the phone).
+ */
+@Composable
+fun rememberLook(dark: Boolean?, dayLook: String, nightLook: String): PrismLook {
+    val night = dark ?: androidx.compose.foundation.isSystemInDarkTheme()
+    return remember(night, dayLook, nightLook) { PrismLooks.of(if (night) nightLook else dayLook) }
 }
 
 /** Matches the status and navigation bar icons to the theme (dark icons on the light theme). */

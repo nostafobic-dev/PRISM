@@ -464,7 +464,7 @@ fun GlassSelect(
                             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha // beta37: keeps the shadow whole while it fades in
                         }
                         .shadow(12.dp, RoundedCornerShape(22.dp), clip = false)
-                        .glass(RoundedCornerShape(22.dp), Prism.glass)
+                        .glass(RoundedCornerShape(22.dp), Prism.glass, solid = true)
                         .verticalScroll(rememberScrollState()).padding(PrismSpace.xs),
                 ) {
                     items.forEach { (key, title) ->
@@ -613,7 +613,7 @@ fun GlassDialog(
                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha // beta37: keeps the shadow whole while it fades in
                 }
                 .shadow(24.dp, RoundedCornerShape(PrismRadius.sheet), clip = false)
-                .glass(RoundedCornerShape(PrismRadius.sheet), Prism.glass)
+                .glass(RoundedCornerShape(PrismRadius.sheet), Prism.glass, solid = true)
                 .padding(PrismSpace.xl),
             verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
         ) {
@@ -763,7 +763,7 @@ fun GlassMenu(items: List<MenuItem>, onDismiss: () -> Unit, alignment: Alignment
                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha // beta37: keeps the shadow whole while it fades in
                 }
                 .shadow(20.dp, shape, clip = false)
-                .glass(shape, Prism.glass)
+                .glass(shape, Prism.glass, solid = true)
                 .padding(vertical = PrismSpace.xs),
         ) {
             items.forEachIndexed { i, item ->

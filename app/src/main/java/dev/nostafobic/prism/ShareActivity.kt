@@ -70,7 +70,7 @@ class ShareActivity : ComponentActivity() {
             var audio by rememberSaveable { mutableStateOf(false) }
             var error by remember { mutableStateOf("") }
             val fx = rememberPrismFx()
-            PrismTheme(glass = GlassStyle(prefs.glassIntensity), dark = prefs.dark) {
+            PrismTheme(glass = GlassStyle(prefs.glassIntensity), look = dev.nostafobic.prism.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
                 Column(
                     Modifier.fillMaxWidth().glass(RoundedCornerShape(PrismRadius.sheet), GlassStyle.Tinted).prismFx(fx, RoundedCornerShape(PrismRadius.sheet)).padding(PrismSpace.xl),
                     verticalArrangement = Arrangement.spacedBy(PrismSpace.m),

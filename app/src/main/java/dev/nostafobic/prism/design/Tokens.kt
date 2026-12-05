@@ -45,6 +45,8 @@ data class PrismPalette(
     val rose: Color,
     /** A filled "something's wrong" mark (beta28): the same strong red in both themes, so white reads on it. */
     val critical: Color = Color(0xFFE5484D),
+    /** Page titles (beta65): the themes' second colour; Light and Dark keep the ink. */
+    val title: Color = ink,
 )
 
 val LightPalette = PrismPalette(

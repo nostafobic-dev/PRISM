@@ -1,0 +1,136 @@
+Picked up JAVA_TOOL_OPTIONS: -Djavax.net.ssl.trustStore=/etc/ssl/certs/java/cacerts -Djavax.net.ssl.trustStoreType=JKS -Dhttps.proxyHost=127.0.0.1 -Dhttps.proxyPort=43465 -Dhttp.nonProxyHosts=localhost|127.0.0.1|::1|127.*|0.*|::|169.254.*|api.anthropic.com|api-staging.anthropic.com|api-pr-preview.anthropic.com|mcp-proxy.anthropic.com|mcp-proxy-staging.anthropic.com|registry.npmjs.org|jsr.io|npm.jsr.io|pypi.org|files.pythonhosted.org|index.crates.io|proxy.golang.org|host.docker.internal|10.*|172.16.*|172.17.*|172.18.*|172.19.*|172.20.*|172.21.*|172.22.*|172.23.*|172.24.*|172.25.*|172.26.*|172.27.*|172.28.*|172.29.*|172.30.*|172.31.*|192.168.*|100.64.0.0/10|*.svc.cluster.local|*.svc.cluster.local -Djdk.http.auth.tunneling.disabledSchemes= -Djdk.http.auth.proxying.disabledSchemes=
+Picked up _JAVA_OPTIONS: -XX:+UnlockDiagnosticVMOptions -XX:DisableIntrinsic=_base64_encodeBlock,_base64_decodeBlock
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:verifyNewPipe
+> Task :app:verifyTdlib
+> Task :app:preBuild
+> Task :app:preDebugBuild
+> Task :app:generateDebugBuildConfig
+> Task :app:prepareFfmpeg
+> Task :app:checkDebugAarMetadata UP-TO-DATE
+> Task :app:processDebugNavigationResources UP-TO-DATE
+> Task :app:compileDebugNavigationResources UP-TO-DATE
+> Task :app:generateDebugResValues UP-TO-DATE
+> Task :app:mapDebugSourceSetPaths UP-TO-DATE
+> Task :app:generateDebugResources UP-TO-DATE
+> Task :app:mergeDebugResources UP-TO-DATE
+> Task :app:packageDebugResources UP-TO-DATE
+> Task :app:parseDebugLocalResources UP-TO-DATE
+> Task :app:createDebugCompatibleScreenManifests
+> Task :app:extractDeepLinksDebug UP-TO-DATE
+> Task :app:processDebugMainManifest
+> Task :app:processDebugManifest
+> Task :app:javaPreCompileDebug UP-TO-DATE
+> Task :app:preDebugAndroidTestBuild SKIPPED
+> Task :app:generateDebugAndroidTestResValues UP-TO-DATE
+> Task :app:processDebugManifestForPackage
+> Task :app:extractProguardFiles UP-TO-DATE
+> Task :app:preDebugUnitTestBuild
+> Task :app:preOptimizedBuild
+> Task :app:mergeOptimizedJniLibFolders UP-TO-DATE
+> Task :app:mergeOptimizedNativeLibs UP-TO-DATE
+> Task :app:stripOptimizedDebugSymbols UP-TO-DATE
+> Task :app:extractOptimizedNativeSymbolTables UP-TO-DATE
+> Task :app:mergeOptimizedNativeDebugMetadata NO-SOURCE
+> Task :app:checkOptimizedDuplicateClasses UP-TO-DATE
+> Task :app:buildKotlinToolingMetadata UP-TO-DATE
+> Task :app:generateOptimizedBuildConfig
+> Task :app:checkOptimizedAarMetadata UP-TO-DATE
+> Task :app:processOptimizedNavigationResources FROM-CACHE
+> Task :app:compileOptimizedNavigationResources UP-TO-DATE
+> Task :app:generateOptimizedResValues UP-TO-DATE
+> Task :app:mapOptimizedSourceSetPaths
+> Task :app:generateOptimizedResources FROM-CACHE
+> Task :app:packageOptimizedResources
+> Task :app:parseOptimizedLocalResources FROM-CACHE
+> Task :app:createOptimizedCompatibleScreenManifests
+> Task :app:extractDeepLinksOptimized UP-TO-DATE
+> Task :app:processOptimizedMainManifest
+> Task :app:mergeOptimizedResources
+> Task :app:processOptimizedManifest
+> Task :app:javaPreCompileOptimized UP-TO-DATE
+> Task :app:desugarOptimizedFileDependencies UP-TO-DATE
+> Task :app:mergeOptimizedStartupProfile UP-TO-DATE
+> Task :app:mergeExtDexOptimized UP-TO-DATE
+> Task :app:mergeOptimizedArtProfile UP-TO-DATE
+> Task :app:mergeOptimizedShaders UP-TO-DATE
+> Task :app:compileOptimizedShaders NO-SOURCE
+> Task :app:generateOptimizedAssets UP-TO-DATE
+> Task :app:mergeOptimizedAssets UP-TO-DATE
+> Task :app:compressOptimizedAssets UP-TO-DATE
+> Task :app:extractOptimizedVersionControlInfo
+> Task :app:collectOptimizedDependencies UP-TO-DATE
+> Task :app:sdkOptimizedDependencyData UP-TO-DATE
+> Task :app:validateSigningOptimized UP-TO-DATE
+> Task :app:writeOptimizedAppMetadata UP-TO-DATE
+> Task :app:writeOptimizedSigningConfigVersions UP-TO-DATE
+> Task :app:processOptimizedManifestForPackage
+> Task :app:processDebugResources
+> Task :app:processOptimizedResources
+> Task :app:optimizeOptimizedResources
+> Task :app:compileDebugKotlin
+> Task :app:compileDebugJavaWithJavac
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:generateDebugLintReportModel
+> Task :app:generateDebugAndroidTestLintModel
+> Task :app:generateDebugUnitTestLintModel
+> Task :app:lintAnalyzeDebugAndroidTest
+> Task :app:lintAnalyzeDebugUnitTest
+> Task :app:compileOptimizedKotlin
+> Task :app:lintAnalyzeDebug
+
+> Task :app:compileOptimizedKotlin
+w: file:///home/user/PRISM/app/src/main/java/dev/nostafobic/prism/design/Controls.kt:735:16 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/user/PRISM/app/src/main/java/dev/nostafobic/prism/DownloadScreen.kt:191:67 Condition is always 'true'.
+w: file:///home/user/PRISM/app/src/main/java/dev/nostafobic/prism/Explorer.kt:88:29 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/user/PRISM/app/src/main/java/dev/nostafobic/prism/Explorer.kt:91:29 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/user/PRISM/app/src/main/java/dev/nostafobic/prism/design/Controls.kt:735:16 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+w: file:///home/user/PRISM/app/src/main/java/dev/nostafobic/prism/design/Feedback.kt:109:37 This annotation is currently applied to the value parameter only, but in the future it will also be applied to field.
+- To opt in to applying to both value parameter and field, add '-Xannotation-default-target=param-property' to your compiler arguments.
+- To keep applying to the value parameter only, use the '@param:' annotation target.
+
+See https://youtrack.jetbrains.com/issue/KT-73255 for more details.
+
+> Task :app:compileOptimizedJavaWithJavac
+> Task :app:dexBuilderOptimized
+> Task :app:mergeOptimizedGlobalSynthetics UP-TO-DATE
+> Task :app:generateOptimizedLintVitalReportModel
+> Task :app:processOptimizedJavaRes
+> Task :app:lintVitalAnalyzeOptimized
+> Task :app:mergeOptimizedJavaResource
+> Task :app:lintVitalReportOptimized
+> Task :app:lintVitalOptimized
+> Task :app:mergeDexOptimized
+> Task :app:compileOptimizedArtProfile
+> Task :app:packageOptimized
+> Task :app:createOptimizedApkListingFileRedirect
+> Task :app:assembleOptimized
+> Task :app:lintReportDebug
+> Task :app:lintDebug
+
+[Incubating] Problems report is available at: file:///home/user/PRISM/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/8.14.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 2m 9s
+84 actionable tasks: 44 executed, 3 from cache, 37 up-to-date

@@ -127,7 +127,10 @@ fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = n
     Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp)) {
         Row(pinned, horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) GlassIconButton(R.drawable.ic_chevron_back, "Back", onBack)
-            PrismText(title, style = Prism.type.largeTitle, modifier = Modifier.weight(1f).semantics { heading() })
+            // beta65: the theme's title colour, and capitals where its display face is set that way.
+            val look = dev.nostafobic.prism.design.LocalLook.current
+            PrismText(if (look.type.caps) title.uppercase() else title, style = Prism.type.largeTitle, color = Prism.palette.title,
+                modifier = Modifier.weight(1f).semantics { heading() })
             trailing?.invoke()
         }
         if (!summary.isNullOrBlank()) PrismText(summary, style = Prism.type.callout, color = PrismColors.Muted)
