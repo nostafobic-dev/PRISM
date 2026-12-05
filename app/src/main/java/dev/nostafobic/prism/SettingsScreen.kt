@@ -107,13 +107,13 @@ fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
             Note("The converter uses the same bitrate and maximum resolution.")
             GlassDivider()
             SectionTitle("Site cookies", if (prefs.cookiesImported) "Cookies file imported" else "Import a Netscape cookies file for sites that need your sign-in.")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                GlassButton(if (prefs.cookiesImported) "Replace" else "Import cookies", { cookies.launch(arrayOf("text/*", "application/octet-stream")) })
+            dev.nostafobic.prism.design.ButtonRow {
+                GlassButton(if (prefs.cookiesImported) "Replace" else "Import cookies", { cookies.launch(arrayOf("text/*", "application/octet-stream")) }, Modifier.weight(1f))
                 if (prefs.cookiesImported) GlassButton("Remove", {
                     File(context.filesDir, "cookies.txt").delete()
                     store.setPreferences { it.copy(cookiesImported = false) }
                     toast.show("Cookies removed")
-                }, kind = ButtonKind.Danger)
+                }, Modifier.weight(1f), kind = ButtonKind.Danger)
             }
         }
         GlassPanel {

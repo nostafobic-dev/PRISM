@@ -173,17 +173,14 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
             val file = hub.selected(uri, request.private || request.send, if (request.send) "host" else null)
             if (!request.send) return@work "${file.name} is shared" + if (request.private) " privately. Show its code to let someone watch." else "."
             try {
-                val (offer, code) = hub.library.offer(hub.access.host, request.recipient, "", "", 0, "", null, file)
+                hub.library.offer(hub.access.host, request.recipient, "", "", 0, "", null, file)
                 val name = hub.access.peers().firstOrNull { it.id == request.recipient }?.name.orEmpty()
-                // The sheet reads this code's status by its real scope; "offer" alone matched nothing and showed Expired.
-                ticketFlow.value = TicketUi("offer:${offer.id}", "Transfer code for $name", code.code, code.ttlMs, System.currentTimeMillis())
-                "Offer sent. Give the transfer code to $name."
+                // beta55: no transfer code; the browser shows Accept.
+                "Sent to $name. It's theirs once they tap Accept in the browser."
             } catch (e: Exception) { hub.library.remove(file.id); throw e }
         }
     }
 
-    /** Receive screen open: take files from paired devices without a code (beta11). */
-    fun autoAccept(on: Boolean) { runtime.value?.library?.autoAccept(on) }
 
     fun stopSharing(item: HubItem) { runtime.value?.library?.remove(item.id); say("Stopped sharing ${item.name}.") }
     fun saveCopy(item: HubItem) = work { hub -> "Saved ${hub.saveCopy(item.id).name} in Received." }
@@ -192,8 +189,8 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
         "Saved ${GrabFiles.publish(getApplication(), f.file, destination.copy(section = "Received"), f.name).name} in Received."
     }
     fun decline(offer: OfferRow) { runCatching { runtime.value?.library?.decline(offer.id, "host") }.onFailure { say(userError(it)) } }
-    fun accept(offer: OfferRow, code: String): Boolean = runCatching { runtime.value?.library?.accept(offer.id, "host", code) }
-        .onSuccess { say("Transfer accepted.") }.onFailure { say(userError(it)) }.isSuccess
+    fun accept(offer: OfferRow): Boolean = runCatching { runtime.value?.library?.accept(offer.id, "host") }
+        .onSuccess { say("Receiving ${offer.name}. It's saved in Received when it arrives.") }.onFailure { say(userError(it)) }.isSuccess
     fun postClip(text: String): Boolean = runCatching { runtime.value?.board?.post(runtime.value!!.access.host, text) }
         .onFailure { say(userError(it)) }.isSuccess
     fun removeClip(id: String) { runCatching { runtime.value?.board?.remove(id, "host") } }

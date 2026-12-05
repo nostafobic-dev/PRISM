@@ -244,11 +244,12 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
         if (op == "revoke") insist(host, 403, "Only the host phone can do this.")
         when (op) {
             "offer" -> {
-                val (offer, t) = library.offer(peer, data.getString("to"), data.optString("name"), data.optString("mime"),
+                val offer = library.offer(peer, data.getString("to"), data.optString("name"), data.optString("mime"),
                     data.optLong("size", -1), data.optString("sha256"), data.optString("fileId").ifBlank { null })
-                return obj("id" to offer.id, "code" to t.code, "ttlMs" to t.ttlMs, "offset" to 0)
+                return obj("id" to offer.id, "ttlMs" to HubLibrary.OFFER_LIFETIME, "offset" to 0)
             }
-            "accept" -> library.accept(key, who, code)
+            // beta55: the recipient's yes; no transfer code.
+            "accept" -> library.accept(key, who)
             "decline" -> library.decline(key, who)
             "finish" -> {
                 library.finish(key, who, data.getString("sha256"))

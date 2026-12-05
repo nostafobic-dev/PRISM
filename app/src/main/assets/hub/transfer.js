@@ -48,12 +48,12 @@ export function createTransfers(api) {
       if (version !== generation) return;
       const result = await api.action("offer", {to, name:file.name, size:file.size, mime:file.type || "application/octet-stream", sha256:hash});
       if (version !== generation) return;
-      if (!result.id || !result.code) throw Error("The host could not create this offer.");
+      if (!result.id) throw Error("The host could not create this offer.");
       const id = String(result.id);
       if (file) sources.set(id, {file,hash});
-      codes.set(id, {code:result.code, expires:Date.now() + Number(result.ttlMs)});
       by("send-file").value = "";
-      message(by("offer-progress"), "Give the code below to " + recipient.name + ".");
+      // beta55 (owner): no transfer code; the recipient is asked and accepts.
+      message(by("offer-progress"), "Sent. Waiting for " + recipient.name + " to accept.");
       await api.refresh();
     }, error => message(by("offer-progress"), error.message, true));
   });
@@ -98,9 +98,9 @@ export function createTransfers(api) {
     sources.set(String(item.id), {file,hash}); paused.delete(String(item.id));
     await api.refresh();
   }
-  function statusText(item) {
+  function statusText(item, mine) {
     const status = statusOf(item);
-    if (waiting(status)) return "Waiting for recipient";
+    if (waiting(status)) return mine ? "Waiting for them to accept" : "Wants to send you this";
     if (done(status)) return "Verified by host";
     if (active(status)) return bytes(Number(item.offset || 0)) + " of " + bytes(Number(item.size));
     return ({declined:"Declined",expired:"Expired",failed:"Failed",cancelled:"Cancelled",canceled:"Cancelled"})[status] || status;
@@ -109,29 +109,14 @@ export function createTransfers(api) {
   function offerRow(item, state) {
     const id = String(item.id), mine = String(item.from) === String(state.self.id), status = statusOf(item);
     const party = mine ? "To " + (item.toName || (item.to === "host" ? "host phone" : "recipient")) : "From " + (item.fromName || (item.from === "host" ? "host phone" : "sender"));
-    const tile = row(item.name || "File", [party, bytes(Number(item.size)), statusText(item)].join(" · "), "send");
-    if (mine && waiting(status) && codes.has(id)) {
-      const field = node("div",null,"credential");
-      const offerCode = codes.get(id); credential(field, offerCode.code, "Recipient code", offerCode.expires - Date.now());
-      tile.body.append(field);
-    }
+    const tile = row(item.name || "File", [party, bytes(Number(item.size)), statusText(item, mine)].join(" · "), "send");
+    // beta55 (owner): no code to read out; the recipient simply accepts or declines.
     if (!mine && waiting(status)) {
-      const accept = node("form",null,"actions");
-      const code = node("input",null,"code-input row-code");
-      code.type = "text"; code.placeholder = "Offer code"; code.maxLength = 8; code.required = true;
-      code.setAttribute("aria-label", "Offer code for " + (item.name || "file"));
-      code.autocomplete = "one-time-code"; code.autocapitalize = "characters"; code.spellcheck = false;
-      wireCode(code);
-      const confirm = node("button","Accept","silver"); confirm.type = "submit";
-      accept.append(code,confirm); tile.body.append(accept);
-      accept.addEventListener("submit", e => {
-        e.preventDefault(); busy(confirm, async () => {
-          await api.action("accept", {id,code:readCode(code)}); code.value = ""; await api.refresh();
-        });
-      });
+      const accept = button("Accept", async () => { await api.action("accept", {id}); await api.refresh(); notify("Receiving " + (item.name || "the file") + "."); }, "silver");
+      tile.controls.append(accept);
     }
     if (waiting(status)) {
-      tile.controls.append(button(mine ? "Cancel offer" : "Decline", async () => {
+      tile.controls.append(button(mine ? "Cancel" : "Decline", async () => {
         await api.action("decline", {id}); await api.refresh();
       }));
     }
@@ -194,14 +179,15 @@ export function createTransfers(api) {
     rows(target, state.offers.filter(item => mine(item) && (waiting(statusOf(item)) || active(statusOf(item)))), signature, item => offerRow(item,state), "", "");
     const incoming = state.offers.filter(item => !mine(item));
     rows(inbox, incoming, signature, item => offerRow(item,state),
-      "Nothing received yet","Files sent to this device appear here. Accept one with the sender's code.");
+      "Nothing received yet","Files sent to this device appear here, for you to accept or decline.");
     // A badge on Receive while a file waits for its code there, and a nudge when a new one arrives elsewhere.
     const pending = incoming.filter(item => waiting(statusOf(item)));
+    // (beta55) Accept right on the row; no code.
     const badge = by("receive-badge");
     badge.hidden = pending.length === 0; badge.textContent = String(pending.length);
     for (const item of pending) if (!announced.has(String(item.id))) {
       announced.add(String(item.id));
-      if (api.view() !== "receive") notify("New file from " + (item.fromName || "a device") + " · open Receive to accept it.");
+      if (api.view() !== "receive") notify((item.fromName || "A device") + " wants to send you a file · open Receive to accept it.");
     }
     for (const item of state.offers) {
       const key = String(item.id);

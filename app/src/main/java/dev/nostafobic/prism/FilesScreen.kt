@@ -863,9 +863,9 @@ private fun Duplicates() {
                     GlassProgress(if (p.second > 0) p.first.toFloat() / p.second else null, Modifier.fillMaxWidth())
                     Note(if (p.second > 0) "Comparing ${p.first} of ${p.second} files of the same size…" else "Listing files…")
                     GlassButton("Stop", { job?.cancel(); progress = null }, kind = ButtonKind.Quiet)
-                } else Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                    GlassButton(if (groups == null) "Find duplicates" else "Look again", ::scan, icon = R.drawable.ic_duplicate, kind = ButtonKind.Primary)
-                    if (chosen.isNotEmpty()) GlassButton("Delete ${chosen.size}", { confirm = true }, icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
+                } else dev.nostafobic.prism.design.ButtonRow {
+                    GlassButton(if (groups == null) "Find duplicates" else "Look again", ::scan, Modifier.weight(1f), icon = R.drawable.ic_duplicate, kind = ButtonKind.Primary)
+                    if (chosen.isNotEmpty()) GlassButton("Delete ${chosen.size}", { confirm = true }, Modifier.weight(1f), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
                 }
                 Note("PRISM compares the files' contents, not just their names. The oldest copy of each is kept unless you change the selection.")
             }

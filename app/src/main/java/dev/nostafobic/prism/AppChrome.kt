@@ -227,6 +227,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
             connect = { you = false; go(Destination.Cloud) },
             showTour = { you = false; tour = true })
         if (tour) WelcomeTour { tour = false }
+        // beta55 (owner): files sent to this phone are put to you here, wherever you are.
+        androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.prism.design.LocalToast provides toast) { IncomingFiles() }
         }
     }
 }
@@ -548,10 +550,10 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
         // beta51 (owner): a connection problem can be fixed from here: reconnect now, or keep PRISM running in the background.
         if (profile != null && problem?.reconnectable() == true) {
             if (reconnecting) dev.nostafobic.prism.design.GlassProgress(null)
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                GlassButton(if (reconnecting) "Reconnecting…" else "Reconnect", { reconnecting = cloud.reconnect() }, icon = R.drawable.ic_history,
+            dev.nostafobic.prism.design.ButtonRow {
+                GlassButton(if (reconnecting) "Reconnecting…" else "Reconnect", { reconnecting = cloud.reconnect() }, Modifier.weight(1f), icon = R.drawable.ic_history,
                     kind = ButtonKind.Primary, enabled = !reconnecting)
-                GlassButton("Keep connected", { guide = true }, icon = R.drawable.ic_battery)
+                GlassButton("Background", { guide = true }, Modifier.weight(1f), icon = R.drawable.ic_battery)
             }
         }
         // beta26: on the Cloud side its own Settings tab has all of this, so the shortcut only shows on the other sides.
@@ -592,9 +594,9 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
         }
         GlassDivider()
         SectionTitle("PRISM", "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-            GlassButton("Tour", showTour, icon = R.drawable.ic_sides)
-            GlassButton("Privacy", { privacy = true }, icon = R.drawable.ic_shield)
+        dev.nostafobic.prism.design.ButtonRow {
+            GlassButton("Tour", showTour, Modifier.weight(1f), icon = R.drawable.ic_sides)
+            GlassButton("Privacy", { privacy = true }, Modifier.weight(1f), icon = R.drawable.ic_shield)
         }
         Note("By nostafobic-dev (AKA ISeeBlueZz). Free software under the GNU GPL v3.0.")
         // The last unexpected error, so a bug report can include it (stays on this phone until copied).
@@ -603,9 +605,9 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
         report?.let { text ->
             GlassDivider()
             SectionTitle("Last error report", text.lineSequence().drop(1).firstOrNull().orEmpty())
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                dev.nostafobic.prism.design.CopyButton(text, label = "Copy report")
-                GlassButton("Clear", { CrashLog.clear(context); report = null }, kind = ButtonKind.Quiet)
+            dev.nostafobic.prism.design.ButtonRow {
+                dev.nostafobic.prism.design.CopyButton(text, Modifier.weight(1f), label = "Copy report")
+                GlassButton("Clear", { CrashLog.clear(context); report = null }, Modifier.weight(1f), kind = ButtonKind.Quiet)
             }
         }
         if (PrismLog.available) BetaLogPanel()
@@ -630,7 +632,7 @@ internal fun BetaLogPanel() {
     SectionTitle("Beta log", "Test builds only · ${android.text.format.Formatter.formatShortFileSize(context, size)} on this phone")
     ToggleRow("Keep a detailed log", "What PRISM does and every error, plus how smoothly screens draw, to send with a bug report. Never codes, passwords, keys, phone numbers or file names.",
         on, { value -> PrismLog.setEnabled(context, value); on = value })
-    Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+    dev.nostafobic.prism.design.ButtonRow {
         GlassButton(if (busy) "Preparing…" else "Share log", {
             busy = true
             scope.launch {
@@ -647,14 +649,14 @@ internal fun BetaLogPanel() {
                 }
                 runCatching { context.startActivity(android.content.Intent.createChooser(send, "Share the beta log").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
-        }, icon = R.drawable.ic_share, enabled = !busy)
+        }, Modifier.weight(1.3f), icon = R.drawable.ic_share, enabled = !busy)
         GlassButton("Copy", {
             scope.launch {
                 val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PrismLog.tail(100_000) }
                 context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("PRISM beta log", text))
                 toast.show(if (text.isEmpty()) "The log is empty" else "Copied the newest part of the log")
             }
-        }, kind = ButtonKind.Quiet)
-        GlassButton("Clear", { PrismLog.clear(); size = 0; toast.show("Log cleared") }, kind = ButtonKind.Quiet)
+        }, Modifier.weight(1f), kind = ButtonKind.Quiet)
+        GlassButton("Clear", { PrismLog.clear(); size = 0; toast.show("Log cleared") }, Modifier.weight(1f), kind = ButtonKind.Quiet)
     }
 }

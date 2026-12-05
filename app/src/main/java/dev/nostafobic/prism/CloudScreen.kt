@@ -238,9 +238,9 @@ private fun SetupStep(cloud: Cloud, phase: CloudPhase, askConsent: () -> Unit) {
             is CloudPhase.Failed -> GlassPanel {
                 SectionTitle("Cloud is unavailable")
                 Note(phase.message, PrismColors.Fault)
-                Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                    GlassButton("Try again", cloud::retry, kind = ButtonKind.Primary)
-                    GlassButton("Sign out", cloud::logout, kind = ButtonKind.Quiet)
+                dev.nostafobic.prism.design.ButtonRow {
+                    GlassButton("Try again", cloud::retry, Modifier.weight(1f), kind = ButtonKind.Primary)
+                    GlassButton("Sign out", cloud::logout, Modifier.weight(1f), kind = ButtonKind.Quiet)
                 }
             }
             is CloudPhase.SignedOut -> SignedOutStep(phase.reason, cloud::connect)
@@ -543,20 +543,20 @@ private fun RecoveryStep(key: String, title: String = "Your recovery key", what:
         Note("If you forget $what, this key is the only way back in. Write it down or store it somewhere safe, away from this phone. It's shown only this once.")
         PrismText(key, Modifier.fillMaxWidth().glass(RoundedCornerShape(PrismRadius.control), GlassStyle.Tinted).padding(PrismSpace.l),
             style = Prism.type.headline.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.sp, lineHeight = 26.sp))
-        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+        dev.nostafobic.prism.design.ButtonRow {
             GlassButton("Copy", {
                 val clip = ClipData.newPlainText("PRISM recovery key", key)
                 // Android 13+: keep the key out of the clipboard preview.
                 if (Build.VERSION.SDK_INT >= 33) clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
                 context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
                 toast.show("Copied. Paste it somewhere safe, then clear your clipboard.")
-            }, icon = R.drawable.ic_copy)
+            }, Modifier.weight(1f), icon = R.drawable.ic_copy)
             GlassButton("Save as text", {
                 runCatching {
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_TEXT, "PRISM Cloud recovery key: $key"), "Save recovery key"))
                 }
-            }, icon = R.drawable.ic_link)
+            }, Modifier.weight(1f), icon = R.drawable.ic_link)
         }
         ToggleRow("I saved my recovery key", "You can't see it again later.", saved, { saved = it })
         GlassButton("Continue", onDone, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = saved)

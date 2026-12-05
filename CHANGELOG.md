@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 2.0.0-beta55 · 2026-12-05
+
+The owner's next Hub round (screenshots): the web Send page's transfer row spilled out of its card around the transfer code; files sent to the phone were taken on their own (or waited unseen on Receive); Receive's pairing code renewed forever; the broadcast's Cancel code left its sheet open; and rows of buttons wrapped untidily.
+
+**Changed**
+- **Files sent to PRISM ask first, wherever you are** (N-119). When a paired browser or phone sends you files, a pop-up shows who, which files and how big: **Accept** (they're saved in Received as they arrive), **Decline**, or **Later**. Several files from one sender come as one question. When PRISM isn't on screen, a notification says who wants to send you how many files (never their names) and opens PRISM. Hub › Receive no longer takes files on its own; a file still waiting shows Accept and Decline there too.
+- **No transfer code** (N-119, the owner's call). Devices pair with a code once; after that a transfer is just asked and answered. The web Send page shows "Waiting for them to accept", the web Receive page has a plain **Accept**, and a phone sending to PRISM says "Waiting for the other phone to accept it." An unanswered request ends after 5 minutes (it was 2).
+- **Receive: Stop the code** (N-120). The pairing code that renews itself every two minutes can be stopped (and shown again); devices already paired can still send.
+- **Broadcast: the viewer code sheet has only Done** (N-120). Cancel code is gone; codes end on their own after 30 seconds.
+- **Buttons share their row** (N-121). Rows of buttons now split the width equally instead of wrapping at different widths: the broadcast's QR · Copy · Share, Add videos · Add folder, Viewer code · Stop, the watch party's −10 · Play · +10 · End, Hub › Connect, Clipboard, Not on Wi-Fi, the You sheet (Reconnect · Background, Tour · Privacy, the error report and beta log), the cloud's recovery key and error, the background guide, Files › Duplicates and the cookie buttons.
+
+- **Privacy policy updated** (version 2026-12-05.3, shown once): it now says files are only received after you tap Accept, and that the notification names the sender, never the files.
+
+**Fixed**
+- **The web Send page's transfer row stays inside its card** (N-122): with no code boxes left in it, and long names wrap.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta55 (265)`.
+- [ ] From the web hub (or another phone), send a file to PRISM while you're on another tab of the app: the pop-up asks; Accept saves it in Received. Try Decline and Later too.
+- [ ] Send with PRISM in the background: a notification appears; tapping it opens PRISM with the question.
+- [ ] Web Send: no code; the row says "Waiting for them to accept" and fits the card. Web Receive: Accept takes a file the phone sends.
+- [ ] Hub › Receive: Stop the code, then Show a code again.
+- [ ] Broadcast › Viewer code: only Done.
+- [ ] Broadcast, Hub and You sheet: rows of buttons are even, one row each.
+- [ ] Everything in beta54's **Test this** below.
+
 ## 2.0.0-beta54 · 2026-12-05
 
 The owner's screenshot of the web hub on a phone: the tab names sat unevenly across the top.

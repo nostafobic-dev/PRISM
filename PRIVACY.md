@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-05.2 · applies to PRISM 2.0.0-beta43 and later
+Version 2026-12-05.3 · applies to PRISM 2.0.0-beta55 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -74,14 +74,14 @@ PRISM can install an app file (.apk, .apks or .xapk) that you tap in Files or in
 ## Screen sharing and broadcasts
 
 - **Screen sharing** shows your screen to viewers you allow, live, on your network (or through remote access if you turned it on). Android asks you each time. **Share sound** captures sound that other apps play (never the microphone); this is why PRISM asks for the "record audio" permission.
-- **Receiving files** (Hub → Share → Receive): while that screen is open, a device that paired with this phone's code can send you files without a code for each file. They are saved in Received. The QR code on that screen holds this phone's address, its certificate's fingerprint and the current pairing code, so show it only to people you want to send you files.
+- **Receiving files:** a device that paired with this phone's code can ask to send you files. PRISM shows who is asking, the files' names and sizes, and nothing is received until you tap Accept; then the files are saved in Received. When PRISM isn't on screen, a notification says who wants to send you how many files (never their names). The QR code on Hub → Share → Receive holds this phone's address, its certificate's fingerprint and the current pairing code, so show it only to people you want to pair with; you can stop that code there.
 - **Broadcasts** stream the files you choose to viewers who enter your code (or to everyone on your Wi-Fi if you choose that). Viewers enter a name, which you see on your phone; nothing is stored after the broadcast ends.
 - **Watching a friend's broadcast in PRISM** connects only to the address in the link you open, and sends the name you type and the code. PRISM accepts that phone's certificate only when its fingerprint matches the one in the link or the one you confirmed; the viewer session is kept in memory until you leave.
 
 ## Permissions and why
 
 - **Internet, network and Wi-Fi state:** downloads, the hub, Cloud and remote access.
-- **Notifications:** progress for downloads, transfers, backups, the hub and screen sharing.
+- **Notifications:** progress for downloads, transfers, backups, the hub and screen sharing, and requests to send you files.
 - **Foreground services** (data sync, connected device, media playback, media projection, microphone): keep downloads, transfers, the hub, playback and screen sharing running when PRISM is in the background.
 - **Photos and videos** (READ_MEDIA_IMAGES/VIDEO, or storage on Android 11–12): only for camera-roll backup, asked for when you turn it on.
 - **All files access** (for the Files side, folder backup, or a custom download folder that needs it): to see and manage files on the phone. Asked for only when you use these.

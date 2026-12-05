@@ -611,6 +611,16 @@ fun GlassDialog(
     }
 }
 
+/**
+ * Buttons side by side, sharing the width equally (beta55, owner: rows of buttons of different widths wrapped onto
+ * extra lines and looked untidy). Give each button `Modifier.weight(1f)`; keep labels short so they fit.
+ */
+@Composable
+fun ButtonRow(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically,
+        content = content)
+}
+
 /** Small spacer helper for readability in screens. */
 @Composable
 fun Gap(height: Dp) = Spacer(Modifier.height(height))

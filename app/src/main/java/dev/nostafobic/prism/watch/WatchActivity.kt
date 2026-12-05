@@ -261,8 +261,8 @@ class WatchActivity : ComponentActivity() {
             Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(PrismRadius.control)).padding(PrismSpace.m)) {
                 WatchTrust.pretty(step.ca).forEach { PrismText(it, style = Prism.type.callout.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                GlassButton("Cancel", cancel, kind = ButtonKind.Quiet)
+            dev.nostafobic.prism.design.ButtonRow {
+                GlassButton("Cancel", cancel, Modifier.weight(1f), kind = ButtonKind.Quiet)
                 GlassButton("They match", accept, Modifier.weight(1f), kind = ButtonKind.Primary)
             }
         }

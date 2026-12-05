@@ -25,14 +25,14 @@ class PrivateCodeTest {
         assertEquals(120_000L, access.issue("pair").ttlMs)
     }
 
-    @Test fun offerLifetimeIsIndependentOfCodeLifetime() {
+    @Test fun offerLifetimeIsFixed() {
         val library = HubLibrary(temp.newFolder(), access) { time }
         val sender = access.session(access.pair("A", access.issue("pair").code, "a"))
         val receiver = access.session(access.pair("B", access.issue("pair").code, "b"))
-        val (offer, code) = library.offer(sender, receiver.id, "f.txt", "text/plain", 1, "", null)
+        val offer = library.offer(sender, receiver.id, "f.txt", "text/plain", 1, "", null)
+        // beta55: five minutes for a person to answer the pop-up; no transfer code.
         assertEquals(time + HubLibrary.OFFER_LIFETIME, offer.expires)
-        assertEquals(120_000L, code.ttlMs)
-        assertEquals(120_000L, offer.json(time).getLong("ttlMs"))
+        assertEquals(300_000L, offer.json(time).getLong("ttlMs"))
     }
 
     @Test fun reopeningShowsTheSameCodeAndNewCodeReplacesIt() {

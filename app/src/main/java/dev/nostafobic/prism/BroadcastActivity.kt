@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import dev.nostafobic.prism.design.CodeBoxes
 import dev.nostafobic.prism.design.CopyButton
 import dev.nostafobic.prism.design.ButtonKind
+import dev.nostafobic.prism.design.ButtonRow
 import dev.nostafobic.prism.design.EmptyState
 import dev.nostafobic.prism.design.GlassButton
 import dev.nostafobic.prism.design.GlassChip
@@ -108,6 +109,7 @@ class BroadcastActivity : ComponentActivity() {
                     bottom = insets.calculateBottomPadding() + 96.dp)) {
                     Box(Modifier.fillMaxSize().prismField(true)) {
                         BroadcastStudio(onClose = ::finish)
+                        IncomingFiles()
                         GlassToastHost(toast, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(insets))
                     }
                 }
@@ -259,10 +261,11 @@ private fun BroadcastStudio(onClose: () -> Unit) {
                     Note("Android asks before sharing starts and shows a sharing indicator the whole time. Notifications and passwords may be visible to viewers.")
                 } else {
                     if (preparing) { GlassProgress(null); Note("Reading files…") }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                        GlassButton("Choose videos", { pickFiles.launch(arrayOf("video/*")) },
+                    // beta55 (owner): buttons share a row equally instead of wrapping at different widths.
+                    ButtonRow {
+                        GlassButton("Videos", { pickFiles.launch(arrayOf("video/*")) }, Modifier.weight(1f),
                             icon = R.drawable.ic_play, kind = ButtonKind.Primary, enabled = !preparing && runtime.tls != null)
-                        GlassButton("Choose a folder", { pickFolder.launch(null) }, icon = R.drawable.ic_folder, enabled = !preparing && runtime.tls != null)
+                        GlassButton("Folder", { pickFolder.launch(null) }, Modifier.weight(1f), icon = R.drawable.ic_folder, enabled = !preparing && runtime.tls != null)
                     }
                     Note("Videos stream straight from your storage; nothing is copied. Viewers can pick the audio language and subtitles inside a video, or a matching .srt next to it in a chosen folder.")
                 }
@@ -281,28 +284,27 @@ private fun BroadcastStudio(onClose: () -> Unit) {
                         // PRISM app on a friend's phone can check it is this phone without asking (N-44); browsers ignore it.
                         val link = "$base/b/${broadcast.id}" + (runtime.tls?.fingerprint?.let { "#ca=" + HubTrust.plainHex(it) } ?: "")
                         PrismText(link, style = Prism.type.callout, color = PrismColors.Silver)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                            GlassButton("QR", { qr = link }, icon = R.drawable.ic_scan)
-                            CopyButton(link, label = "Copy link")
-                            GlassButton("Share link", {
+                        ButtonRow {
+                            GlassButton("QR", { qr = link }, Modifier.weight(1f), icon = R.drawable.ic_scan)
+                            CopyButton(link, Modifier.weight(1f), label = "Copy")
+                            GlassButton("Share", {
                                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
                                     .putExtra(Intent.EXTRA_TEXT, link), "Share broadcast link"))
-                            }, icon = R.drawable.ic_link)
+                            }, Modifier.weight(1f), icon = R.drawable.ic_link)
                         }
                     }
                     if (runtime.urls.isEmpty()) Note("Connect to Wi-Fi or turn on this phone's hotspot so viewers can reach this phone.", PrismColors.Caution)
                     // beta53 (owner): more videos while it's on.
                     if (!broadcast.live) {
                         if (adding) { GlassProgress(null); Note("Adding videos…") }
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                            GlassButton("Add videos", { pickFiles.launch(arrayOf("video/*")) }, icon = R.drawable.ic_play, enabled = !adding)
-                            GlassButton("Add folder", { pickFolder.launch(null) }, icon = R.drawable.ic_folder, enabled = !adding)
+                        ButtonRow {
+                            GlassButton("Add videos", { pickFiles.launch(arrayOf("video/*")) }, Modifier.weight(1f), icon = R.drawable.ic_play, enabled = !adding)
+                            GlassButton("Add folder", { pickFolder.launch(null) }, Modifier.weight(1f), icon = R.drawable.ic_folder, enabled = !adding)
                         }
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                        if (broadcast.otpRequired) GlassButton("Show viewer code", { showCode = true }, icon = R.drawable.ic_shield, kind = ButtonKind.Primary)
-                        GlassButton(if (broadcast.live) "Stop sharing" else "Stop broadcast", { confirmStop = true }, kind = ButtonKind.Danger,
-                            icon = if (broadcast.live) R.drawable.ic_stop else null)
+                    ButtonRow {
+                        if (broadcast.otpRequired) GlassButton("Viewer code", { showCode = true }, Modifier.weight(1f), icon = R.drawable.ic_shield, kind = ButtonKind.Primary)
+                        GlassButton("Stop", { confirmStop = true }, Modifier.weight(1f), kind = ButtonKind.Danger, icon = R.drawable.ic_stop)
                     }
                 }
                 GlassPanel {
@@ -379,12 +381,12 @@ private fun PartyPanel(hub: BroadcastHub, broadcast: Broadcast, tick: Int) {
             if (duration > 0) GlassSlider(dragging ?: (position.toFloat() / duration).coerceIn(0f, 1f), { dragging = it }, "Party position",
                 onRelease = { dragging?.let { hub.controlParty(seekMs = (it * duration).toLong()) }; dragging = null })
             Note(clock(position) + if (duration > 0) " / ${clock(duration)}" else "")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                GlassButton("−10", { hub.controlParty(seekMs = (position - 10_000).coerceAtLeast(0)) }, kind = ButtonKind.Quiet)
-                GlassButton(if (party.playing) "Pause all" else "Play all", { hub.controlParty(playing = !party.playing) },
+            ButtonRow {
+                GlassButton("−10", { hub.controlParty(seekMs = (position - 10_000).coerceAtLeast(0)) }, Modifier.weight(1f), kind = ButtonKind.Quiet)
+                GlassButton(if (party.playing) "Pause" else "Play", { hub.controlParty(playing = !party.playing) }, Modifier.weight(1.4f),
                     icon = if (party.playing) null else R.drawable.ic_play, kind = ButtonKind.Primary)
-                GlassButton("+10", { hub.controlParty(seekMs = position + 10_000) }, kind = ButtonKind.Quiet)
-                GlassButton("End party", { hub.stopParty() }, kind = ButtonKind.Danger)
+                GlassButton("+10", { hub.controlParty(seekMs = position + 10_000) }, Modifier.weight(1f), kind = ButtonKind.Quiet)
+                GlassButton("End", { hub.stopParty() }, Modifier.weight(1f), kind = ButtonKind.Danger)
             }
             GlassSelect("Switch file", party.itemId, broadcast.items.take(500).map { it.id to it.name }, { hub.startParty(it) })
         }
@@ -414,12 +416,12 @@ private fun ViewerCodeSheet(hub: BroadcastHub, access: HubAccess, broadcast: Bro
         }
     }
     val current = ticket
+    // beta55 (owner): Done only. Cancel code left the sheet open on a dead code, and a code ends on its own anyway.
     GlassDialog(onDismiss = onClose, title = "Viewer code", actions = {
-        GlassButton("Cancel code", { hub.cancelCode(); ticket = null }, kind = ButtonKind.Danger)
         GlassButton("Done", onClose, kind = ButtonKind.Primary)
     }) {
         Note("Read this to one viewer. It works once and lasts 30 seconds; a new one appears automatically.")
-        if (current == null) Note("Code cancelled. Close and reopen to make a new one.", PrismColors.Caution)
+        if (current == null) Note("No code right now. Close this and open it again.", PrismColors.Caution)
         else {
             val left = kotlin.math.ceil(current.remaining(now) / 1000.0).toLong()
             CodeBoxes(current.code, Modifier.prismFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.control)))

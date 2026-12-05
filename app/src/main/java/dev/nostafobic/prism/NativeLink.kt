@@ -285,13 +285,13 @@ internal class LinkServer(
                 }
                 // Natively a phone only sends to the hosting phone itself; the host approves with the transfer code.
                 "offer" -> {
-                    val (offer, code) = library.offer(who, "host", message.optString("name"), message.optString("mime"),
+                    val offer = library.offer(who, "host", message.optString("name"), message.optString("mime"),
                         message.optLong("size", -1), "", null)
-                    LinkWire.write(out, obj("ok" to true, "id" to offer.id, "code" to code.code, "ttlMs" to code.ttlMs))
+                    LinkWire.write(out, obj("ok" to true, "id" to offer.id, "code" to "", "ttlMs" to HubLibrary.OFFER_LIFETIME))
                 }
                 "put" -> receive(raw, input, out, who, key)
                 "decline" -> { library.decline(key, who.id); LinkWire.write(out, obj("ok" to true)) }
-                "accept" -> { library.accept(key, who.id, LinkPake.normalize(message.optString("code"))); LinkWire.write(out, obj("ok" to true)) }
+                "accept" -> { library.accept(key, who.id); LinkWire.write(out, obj("ok" to true)) }
                 "unlock" -> { library.unlock(key, who.id, LinkPake.normalize(message.optString("code"))); LinkWire.write(out, obj("ok" to true)) }
                 "get" -> send(raw, out, who, message.optString("kind"), key, message.optLong("offset"))
                 else -> throw HubError(404, "Unknown request.")

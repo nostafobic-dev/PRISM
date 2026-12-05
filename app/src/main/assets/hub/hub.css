@@ -350,3 +350,10 @@ button:active:not(:disabled),a.button:active,.button:active,[role=button]:active
   .rail>button{padding:.45rem .3rem;font-size:.79rem}
   .nav-badge{min-width:7px;width:7px;height:7px;padding:0;font-size:0;margin-left:.25rem;align-self:flex-start;margin-top:.2rem}
 }
+
+/* beta55 (owner: a transfer row spilled past its card). Rows and their text always fit the card; long names wrap. */
+.row{min-width:0;max-width:100%;overflow:hidden}
+.row-text,.row-text h3,.row-text p{min-width:0;max-width:100%}
+.row-text h3{overflow-wrap:anywhere;word-break:break-word}
+.row .actions{display:flex;flex-wrap:wrap;gap:.45rem}
+.code-boxes{flex-wrap:wrap}

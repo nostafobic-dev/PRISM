@@ -98,10 +98,10 @@ class LinkReceiverTest {
         until("the offer") { target.states.value.transfers.values.any { it.outgoing && it.state == LinkTransfer.State.Waiting } }
         val waiting = target.states.value.transfers.values.single { it.outgoing }
         assertEquals("notes.bin", waiting.name)
-        assertEquals(8, waiting.code.length)
+        assertEquals("", waiting.code) // beta55: no transfer code; the host's user accepts
         val id = waiting.key.removePrefix("sent:")
         assertEquals("pending", library.offered("host").single { it.id == id }.status)
-        library.accept(id, "host", waiting.code) // the host's user enters the code
+        library.accept(id, "host") // the host's user says yes
         until("the upload") { target.states.value.transfers.getValue(waiting.key).state.let { it != LinkTransfer.State.Waiting && it != LinkTransfer.State.Running } }
         val sent = target.states.value.transfers.getValue(waiting.key)
         assertEquals(sent.message, LinkTransfer.State.Saved, sent.state)

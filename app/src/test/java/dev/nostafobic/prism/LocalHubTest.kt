@@ -55,11 +55,13 @@ class LocalHubTest {
         val sender = peer("Laptop"); val receiver = peer("Tablet"); val other = peer("Phone")
         val data = "transfer one, then two".toByteArray()
         val digest = hex(MessageDigest.getInstance("SHA-256").digest(data))
-        val (o, code) = library.offer(sender, receiver.id, "sample.txt","text/plain",data.size.toLong(),digest,null)
+        val o = library.offer(sender, receiver.id, "sample.txt","text/plain",data.size.toLong(),digest,null)
         codeError(403) { library.chunk(o.id,sender.id,0,data) }
-        codeError(403) { library.accept(o.id,other.id,code.code) }
-        library.accept(o.id,receiver.id,code.code)
-        codeError(403) { library.accept(o.id,receiver.id,code.code) }
+        // beta55: only the recipient can say yes, once; no transfer code.
+        codeError(403) { library.accept(o.id,other.id) }
+        codeError(403) { library.accept(o.id,sender.id) }
+        library.accept(o.id,receiver.id)
+        codeError(403) { library.accept(o.id,receiver.id) }
         assertEquals(4L,library.chunk(o.id,sender.id,0,data.copyOfRange(0,4)))
         codeError(409) { library.chunk(o.id,sender.id,0,data) }
         assertEquals(data.size.toLong(),library.chunk(o.id,sender.id,4,data.copyOfRange(4,data.size)))
@@ -69,8 +71,8 @@ class LocalHubTest {
         assertArrayEquals(data,library.received(o.id,receiver.id).file.readBytes())
         codeError(403) { library.received(o.id,other.id) }
         assertTrue(library.list(other.id).isEmpty())
-        val (damaged, retry) = library.offer(sender,receiver.id,"test.txt","text/plain",data.size.toLong(),digest,null)
-        library.accept(damaged.id,receiver.id,retry.code)
+        val damaged = library.offer(sender,receiver.id,"test.txt","text/plain",data.size.toLong(),digest,null)
+        library.accept(damaged.id,receiver.id)
         library.chunk(damaged.id,sender.id,0,ByteArray(data.size))
         codeError(409) { library.finish(damaged.id,sender.id,digest) }
         assertFalse(damaged.file.exists())

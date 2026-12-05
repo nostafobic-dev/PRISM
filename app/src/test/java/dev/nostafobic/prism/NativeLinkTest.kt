@@ -156,15 +156,14 @@ class NativeLinkTest {
         val who = access.session(peer.token)
         val bytes = content(3 * 1024 * 1024 + 123)
         val item = library.import("clip.mp4", "video/mp4", ByteArrayInputStream(bytes), bytes.size.toLong(), restricted = true, owner = "host")
-        val (offer, code) = library.offer(access.host, who.id, "", "", 0, "", null, item)
+        val offer = library.offer(access.host, who.id, "", "", 0, "", null, item)
 
         val pending = LinkClient.list(peer).single()
         assertEquals(LinkEntry("offer", offer.id, "clip.mp4", "video/mp4", bytes.size.toLong(), sha(bytes), "pending"), pending)
         val part = File(temp.root, "clip.part")
-        // Nothing flows before the recipient approves with the transfer code.
+        // Nothing flows before the recipient says yes (beta55: no transfer code).
         assertEquals(403, assertThrows(HubError::class.java) { LinkClient.download(peer, pending, part) }.status)
-        assertEquals(403, assertThrows(HubError::class.java) { LinkClient.accept(peer, offer.id, "WRONG234") }.status)
-        LinkClient.accept(peer, offer.id, code.code.lowercase())
+        LinkClient.accept(peer, offer.id, "")
         val ready = LinkClient.list(peer).single()
         assertEquals("ready", ready.state)
 
@@ -274,10 +273,10 @@ class NativeLinkTest {
         assertEquals("Pixel test", incoming.from.name)
         assertEquals(listOf(LinkSent(offer.id, "holiday.mp4", bytes.size.toLong(), "pending", 0)), LinkClient.listing(peer).outgoing)
 
-        // Nothing moves until the host's user enters the code.
+        // Nothing moves until the host's user says yes; the sender can't accept its own offer.
         assertEquals(409, assertThrows(HubError::class.java) { LinkClient.upload(peer, offer.id, bytes.size.toLong(), { ByteArrayInputStream(bytes) }) }.status)
-        assertEquals(403, assertThrows(HubError::class.java) { library.accept(offer.id, "host", "WRONG234") }.status)
-        library.accept(offer.id, "host", offer.code)
+        assertEquals(403, assertThrows(HubError::class.java) { LinkClient.accept(peer, offer.id, "") }.status)
+        library.accept(offer.id, "host")
 
         // The connection drops after 1.5 MiB: the host keeps the whole 1 MiB pieces it wrote.
         assertThrows(Exception::class.java) { LinkClient.upload(peer, offer.id, bytes.size.toLong(), { Cut(bytes, 3 * 512 * 1024) }) }
@@ -304,7 +303,7 @@ class NativeLinkTest {
         val first = content(2 * 1024 * 1024 + 5, 11)
         val other = content(first.size, 12)
         val offer = LinkClient.offer(peer, "a.bin", "application/octet-stream", first.size.toLong())
-        library.accept(offer.id, "host", offer.code)
+        library.accept(offer.id, "host")
         assertThrows(Exception::class.java) { LinkClient.upload(peer, offer.id, first.size.toLong(), { Cut(first, 1024 * 1024 + 10) }) }
         // The file changed on this phone before the resume: the host's SHA-256 over what it stored doesn't match.
         assertEquals(409, assertThrows(HubError::class.java) { LinkClient.upload(peer, offer.id, other.size.toLong(), { ByteArrayInputStream(other) }) }.status)
@@ -317,7 +316,7 @@ class NativeLinkTest {
         val peer = pairPeer(link)
         val bytes = content(2 * 1024 * 1024 + 1, 13)
         val offer = LinkClient.offer(peer, "b.bin", "application/octet-stream", bytes.size.toLong())
-        library.accept(offer.id, "host", offer.code)
+        library.accept(offer.id, "host")
         assertThrows(Exception::class.java) { LinkClient.upload(peer, offer.id, bytes.size.toLong(), { Cut(bytes, 1024 * 1024 + 10) }) }
         val staged = library.offered("host").single { it.id == offer.id }.file
         assertTrue(staged.exists())

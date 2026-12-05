@@ -5,6 +5,7 @@ import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
 import dev.nostafobic.prism.watch.WatchTrust
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
@@ -33,9 +34,9 @@ internal fun transferRoutes(access: HubAccess, library: HubLibrary, clock: () ->
         val id = data.optString("id")
         when (data.getString("op")) {
             "offer" -> {
-                val (offer, code) = library.offer(peer, data.getString("to"), data.optString("name"), data.optString("mime"),
+                val offer = library.offer(peer, data.getString("to"), data.optString("name"), data.optString("mime"),
                     data.optLong("size", -1), data.optString("sha256"), null)
-                return obj("id" to offer.id, "code" to code.code)
+                return obj("id" to offer.id)
             }
             "finish" -> library.finish(id, peer.id, data.getString("sha256"))
             "decline" -> library.decline(id, peer.id)
@@ -67,28 +68,36 @@ class ReceiveScreenTest {
         assertNull(PhoneLink.parse("192.168.1.5:7743/#ca=1234&pair=AB")!!.ca)
     }
 
-    @Test fun receiveScreenTakesOffersWithoutACode() {
+    @Test fun offersWaitForThePhonesYes() {
         val library = HubLibrary(temp.newFolder(), access) { time }
         access.pair("Pixel", access.issue("pair").code, "10.0.0.2")
         val phone = access.peers().first { it.id != "host" }
-        // Closed: an offer waits for its code.
-        val (waiting, _) = library.offer(phone, "host", "a.bin", "application/octet-stream", 4, "", null)
+        // beta55 (owner): nothing is taken on its own; the app asks (IncomingFiles) and the user says yes.
+        val waiting = library.offer(phone, "host", "a.bin", "application/octet-stream", 4, "", null)
+        val other = library.offer(phone, "host", "b.bin", "application/octet-stream", 4, "", null)
         assertEquals("pending", waiting.status)
-        // Opening the screen takes the waiting one, and new ones straight away.
-        library.autoAccept(true)
+        assertEquals(listOf(waiting.id, other.id), library.waitingFor("host").map { it.id })
+        assertEquals(1, incomingRequests(library.waitingFor("host")).size)
+        assertEquals(8L, incomingRequests(library.waitingFor("host")).single().bytes)
+        library.accept(waiting.id, "host")
         assertEquals("accepted", waiting.status)
         assertTrue(waiting.auto)
-        val (next, _) = library.offer(phone, "host", "b.bin", "application/octet-stream", 4, "", null)
-        assertEquals("accepted", next.status)
-        library.chunk(next.id, phone.id, 0, "abcd".toByteArray())
-        library.finish(next.id, phone.id, java.security.MessageDigest.getInstance("SHA-256").digest("abcd".toByteArray()).joinToString("") { "%02x".format(it) })
+        library.decline(other.id, "host")
+        assertTrue(library.waitingFor("host").isEmpty())
+        library.chunk(waiting.id, phone.id, 0, "abcd".toByteArray())
+        library.finish(waiting.id, phone.id, java.security.MessageDigest.getInstance("SHA-256").digest("abcd".toByteArray()).joinToString("") { "%02x".format(it) })
         // Saved once into Received, never twice.
-        assertNotNull(library.takeAutoSave(next.id))
-        assertNull(library.takeAutoSave(next.id))
-        // Closed again: back to codes.
-        library.autoAccept(false)
-        assertEquals("pending", library.offer(phone, "host", "c.bin", "application/octet-stream", 4, "", null).first.status)
+        assertNotNull(library.takeAutoSave(waiting.id))
+        assertNull(library.takeAutoSave(waiting.id))
+        // Unanswered for five minutes: it expires.
+        val late = library.offer(phone, "host", "c.bin", "application/octet-stream", 4, "", null)
+        time += HubLibrary.OFFER_LIFETIME + 1
+        assertTrue(library.waitingFor("host").isEmpty())
+        assertEquals("expired", late.status)
     }
+
+    /** What the pop-up does when the user taps Accept: every waiting file from that sender is taken. */
+    private fun acceptAll(library: HubLibrary) = library.waitingFor("host").forEach { runCatching { library.accept(it.id, "host") } }
 
     private fun source(name: String, bytes: ByteArray) = PhoneSend.Source(name, bytes.size.toLong(), "video/mp4") { bytes.inputStream() }
 
@@ -105,8 +114,9 @@ class ReceiveScreenTest {
     /** Sending to another phone end to end, over the hub's real HTTPS server with its own authority (chunks go over POST). */
     @Test fun sendsAFileToAnotherPhonesReceiveScreen() = runBlocking {
         val library = HubLibrary(temp.newFolder(), access) { time }
-        library.autoAccept(true)
         TestHub(transferRoutes(access, library) { time }).use { server ->
+            // The other phone's user taps Accept as soon as the pop-up shows.
+            val yes = launch(kotlinx.coroutines.Dispatchers.IO) { while (true) { acceptAll(library); kotlinx.coroutines.delay(50) } }
             WatchTrust.install()
             // What the receiving phone's QR code holds: its address, its authority and its pairing code.
             val ca = WatchTrust.fingerprint(PhoneLink.parse(server.origin)!!.watch)
@@ -124,10 +134,11 @@ class ReceiveScreenTest {
             assertEquals("holiday.mp4", offer.name)
             assertArrayEquals(bytes, offer.file.readBytes())
             assertNotNull(library.takeAutoSave(offer.id))
+            yes.cancel()
         }
     }
 
-    @Test fun aSenderWaitsUntilReceiveOpens() = runBlocking {
+    @Test fun aSenderWaitsForTheYes() = runBlocking {
         val library = HubLibrary(temp.newFolder(), access) { time }
         TestHub(transferRoutes(access, library) { time }).use { server ->
             WatchTrust.install()
@@ -135,8 +146,8 @@ class ReceiveScreenTest {
             PhoneSend.connect("Pixel", PhoneLink.parse(server.origin)!!.copy(ca = ca), access.issue("pair").code)
             assertTrue(connected() is PhoneSend.State.Connected)
             PhoneSend.send(listOf(source("a.mp4", "hello".toByteArray())))
-            withTimeout(10_000) { PhoneSend.items.first { list -> list.any { it.status == PhoneSend.Status.NeedsCode } } }
-            library.autoAccept(true)
+            withTimeout(10_000) { PhoneSend.items.first { list -> list.any { it.status == PhoneSend.Status.Asking } } }
+            acceptAll(library)
             assertEquals(PhoneSend.Status.Done, finished().single().status)
             assertEquals("hello", library.offered("host").single().file.readText())
         }

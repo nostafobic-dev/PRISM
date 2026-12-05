@@ -86,12 +86,12 @@ internal fun ConnectionCard(problem: CloudProblem?, maker: PhoneMaker, reconnect
             }
         }
         if (reconnecting) dev.nostafobic.prism.design.GlassProgress(null)
-        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-            if (problem != null) GlassButton(if (reconnecting) "Reconnecting…" else "Reconnect", onReconnect, icon = R.drawable.ic_history,
+        dev.nostafobic.prism.design.ButtonRow {
+            if (problem != null) GlassButton(if (reconnecting) "Reconnecting…" else "Reconnect", onReconnect, Modifier.weight(1f), icon = R.drawable.ic_history,
                 kind = ButtonKind.Primary, enabled = !reconnecting)
-            GlassButton(if (problem == null) "Set up" else "Keep connected", onGuide, icon = R.drawable.ic_battery,
+            GlassButton(if (problem == null) "Set up" else "Background", onGuide, Modifier.weight(1f), icon = R.drawable.ic_battery,
                 kind = if (problem == null) ButtonKind.Primary else ButtonKind.Secondary)
-            if (onLater != null) GlassButton("Later", onLater, kind = ButtonKind.Quiet)
+            if (onLater != null) GlassButton("Later", onLater, Modifier.weight(1f), kind = ButtonKind.Quiet)
         }
     }
 }
@@ -195,9 +195,9 @@ private fun GuideStep(number: Int, step: BackgroundStep, checked: Boolean, onOpe
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
             PrismText(step.title, style = Prism.type.label)
             Note(step.how)
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                if (onOpen != null) GlassButton("Open", onOpen, icon = R.drawable.ic_settings)
-                if (!checked) GlassButton(if (onOpen == null) "Done" else "Already on", onDone, kind = ButtonKind.Quiet)
+            dev.nostafobic.prism.design.ButtonRow {
+                if (onOpen != null) GlassButton("Open", onOpen, Modifier.weight(1f), icon = R.drawable.ic_settings)
+                if (!checked) GlassButton(if (onOpen == null) "Done" else "Already on", onDone, Modifier.weight(1f), kind = ButtonKind.Quiet)
             }
         }
     }

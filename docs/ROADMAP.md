@@ -2,6 +2,16 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta55: ask before receiving, no transfer codes, even button rows (owner's list)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Offers without codes; the recipient accepts (`HubLibrary.accept(id, who)`, `waitingFor`); 5-minute offers | ✅ code + tests (updated hub, link and transfer tests) (N-119) |
+| 2 | Pop-up in the app wherever you are (`IncomingFiles`, grouped by sender), notification in the background, no auto-accept on Receive | ✅ code + test + screenshot (`beta55-incoming`) · *Test this* on a phone (N-119) |
+| 3 | Receive: Stop the code / Show a code again; viewer code sheet: Done only | ✅ code (N-120) |
+| 4 | `ButtonRow`: equal-width button rows across the app | ✅ code + screenshot (`beta55-button-rows`) (N-121) |
+| 5 | Web Send row fits its card; web Accept without a code | ✅ code + browser check (N-122) |
+
 ## 2.0.0-beta54: web hub tabs centred on phones (owner's screenshot)
 
 | # | Item | Status |

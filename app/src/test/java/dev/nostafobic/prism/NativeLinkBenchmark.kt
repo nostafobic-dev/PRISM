@@ -48,7 +48,7 @@ class NativeLinkBenchmark {
             override fun state(peer: HubPeer) = peer.json()
             override fun action(peer: HubPeer, data: JSONObject): JSONObject = when (data.getString("op")) {
                 "offer" -> library.offer(peer, data.getString("to"), data.optString("name"), data.optString("mime"), data.optLong("size"),
-                    data.optString("sha256"), null).let { (offer, code) -> obj("id" to offer.id, "code" to code.code) }
+                    data.optString("sha256"), null).let { offer -> obj("id" to offer.id) }
                 "finish" -> { library.finish(data.getString("id"), peer.id, data.getString("sha256")); obj("ok" to true) }
                 else -> obj("ok" to true)
             }
@@ -101,7 +101,7 @@ class NativeLinkBenchmark {
                 //    hashed as it is written (no second read of the whole file).
                 val push = time {
                     val offer = LinkClient.offer(peer, "push.bin", "application/octet-stream", size)
-                    library.accept(offer.id, "host", offer.code)
+                    library.accept(offer.id, "host")
                     LinkClient.upload(peer, offer.id, size, { source.inputStream() })
                 }
 
@@ -133,7 +133,7 @@ class NativeLinkBenchmark {
             val offer = request("POST", "/api/action", "application/json",
                 obj("op" to "offer", "to" to "host", "name" to "upload.bin", "mime" to "application/octet-stream",
                     "size" to source.length(), "sha256" to digest).toString().toByteArray())
-            library.accept(offer.getString("id"), "host", offer.getString("code"))
+            library.accept(offer.getString("id"), "host")
             val chunk = ByteArray(1024 * 1024)
             source.inputStream().use { file ->
                 var offset = 0L

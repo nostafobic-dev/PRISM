@@ -79,7 +79,7 @@ internal object PhoneSend {
         val progress get() = if (size > 0) (sent.toFloat() / size).coerceIn(0f, 1f) else 0f
     }
 
-    enum class Status { Waiting, NeedsCode, Sending, Checking, Done, Failed, Cancelled }
+    enum class Status { Waiting, Asking, Sending, Checking, Done, Failed, Cancelled }
 
     private val stateFlow = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = stateFlow.asStateFlow()
@@ -199,13 +199,13 @@ internal object PhoneSend {
             .put("size", size).put("mime", source.mime).put("sha256", ""))
         val id = offer.getString("id")
         current = id
-        // The other phone takes it at once while its Receive screen is open; otherwise it accepts with the code.
+        // beta55: the other phone's user says yes in a pop-up; until then it waits.
         var status = offerStatus(link, id)
-        if (status == "pending") mark(item.key) { it.copy(status = Status.NeedsCode, code = offer.optString("code")) }
+        if (status == "pending") mark(item.key) { it.copy(status = Status.Asking) }
         while (status == "pending") { delay(1000); status = offerStatus(link, id) }
         if (status !in setOf("accepted", "transferring")) throw IOException(when (status) {
             "declined" -> "The other phone declined it."
-            "expired" -> "Not accepted in time."
+            "expired" -> "Not accepted within 5 minutes."
             else -> "The other phone can't take it now."
         })
         mark(item.key) { it.copy(status = Status.Sending, code = "") }
@@ -253,7 +253,7 @@ internal object PhoneSend {
         stateFlow.value = State.Idle
     }
 
-    fun clearFinished() = itemsFlow.update { all -> all.filter { it.status in setOf(Status.Waiting, Status.NeedsCode, Status.Sending, Status.Checking) } }
+    fun clearFinished() = itemsFlow.update { all -> all.filter { it.status in setOf(Status.Waiting, Status.Asking, Status.Sending, Status.Checking) } }
 
     private fun mark(key: Long, change: (Item) -> Item) = itemsFlow.update { all -> all.map { if (it.key == key) change(it) else it } }
 
