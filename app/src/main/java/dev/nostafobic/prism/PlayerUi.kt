@@ -23,7 +23,9 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -135,6 +137,12 @@ internal data class QueueEntry(val uri: Uri, val title: String) {
 /** One audio or subtitle track the player offers; [id] is "group:track" in the player's current tracks. */
 internal data class TrackOption(val id: String, val label: String, val selected: Boolean)
 
+/**
+ * Whether the full-screen button shows (beta60): a wide video can turn sideways. Only a known shape decides; while the
+ * next file's shape is still a guess, the last answer stays, so the row's buttons don't jump.
+ */
+internal fun fullScreenable(previous: Boolean, shaped: Boolean, aspect: Float) = if (shaped) aspect > 1.05f else previous
+
 internal data class PlayerView(
     val title: String = "",
     /** Audio languages and subtitle tracks (beta10, like VLC or MX Player). */
@@ -148,6 +156,8 @@ internal data class PlayerView(
     val aspect: Float = 16f / 9,
     /** beta57: [aspect] is this file's own shape (else a 16:9 guess until the player reports it). */
     val shaped: Boolean = true,
+    /** beta60: the last known shape was wide (kept while the next file's shape is still a guess), for the full-screen button. */
+    val wide: Boolean = false,
     val index: Int = 0,
     val queue: List<QueueEntry> = emptyList(),
     val repeat: Int = Player.REPEAT_MODE_OFF,
@@ -905,9 +915,15 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         }
                         MediaButton(R.drawable.ic_subtitles, "Audio and subtitles", LocalOpenTracks.current, iconSize = 22.dp,
                             tint = if (view.textTracks.any { it.selected }) PrismColors.Cyan else Color.White)
-                        // Only a wide video can turn sideways; an upright one already fills the screen.
-                        if (view.aspect > 1.05f || fullscreen) MediaButton(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
-                            if (fullscreen) "Upright" else "Full screen", { actions.fullscreen(!fullscreen) }, iconSize = 22.dp, tint = Color.White)
+                        // Only a wide video can turn sideways; an upright one already fills the screen. beta60 (owner's
+                        // recording: Next and 1x jumped left after Next): the next video's shape isn't known for a moment
+                        // and used to count as wide, so this button popped in and out. It now follows known shapes only,
+                        // keeps the last video's answer meanwhile, and slides in or out when the shape really changes.
+                        AnimatedVisibility(view.wide || fullscreen, enter = expandHorizontally(spring(dampingRatio = 0.9f, stiffness = 420f)) + fadeIn(tween(160)),
+                            exit = shrinkHorizontally(tween(200)) + fadeOut(tween(120))) {
+                            MediaButton(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
+                                if (fullscreen) "Upright" else "Full screen", { actions.fullscreen(!fullscreen) }, iconSize = 22.dp, tint = Color.White)
+                        }
                     }
                     Box(Modifier.padding(end = PrismSpace.s)) {
                         GlassSeekBar({ clock.position }, { clock.duration }, { actions.seekTo(it); poke++ }, buffered = { clock.buffered },

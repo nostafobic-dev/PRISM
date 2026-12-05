@@ -133,23 +133,23 @@ fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = n
 }
 
 /**
- * A tab with two or more views (Share: Files and Clipboard). The switch sits under the page title of whichever
- * view is showing, so the page keeps one heading and one place to change view.
+ * A tab with two or more views (Share: Send and Receive). The switch sits under the page title of whichever view is
+ * showing, so the page keeps one heading and one place to change view. beta60 (owner's recordings): switching moves
+ * only the switch's highlight; the title and the switch stay where they are and the view below is simply there,
+ * without the whole page fading out and in. The highlight's travel lives here, so it slides across even though each
+ * view draws its own switch.
  */
 @Composable
 fun <T> SubTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, content: @Composable (T) -> Unit) {
+    val index = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    val lens = androidx.compose.animation.core.animateFloatAsState(index.toFloat(),
+        androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow), label = "Sub tab")
+    // A view switched to is there at once: its rows don't ease in as on a page's first opening.
+    val first = androidx.compose.runtime.remember { selected }
+    val entrance = dev.nostafobic.prism.design.LocalEntrance.current
     CompositionLocalProvider(LocalPageHeader provides {
-        GlassSegmented(options, selected, onSelect, Modifier.fillMaxWidth())
-    }) {
-        // beta53 (owner: the Hub felt static): the view slides in from the side of the option you picked, and the old
-        // one steps the other way as it fades (it used to swap at once).
-        val order = options.map { it.first }
-        androidx.compose.animation.AnimatedContent(selected, transitionSpec = {
-            val forward = order.indexOf(targetState) >= order.indexOf(initialState)
-            (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f)) { if (forward) it / 8 else -it / 8 } +
-                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 60))) togetherWith
-                (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(180)) { if (forward) -it / 10 else it / 10 } +
-                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
-        }, label = "Sub tab") { shown -> content(shown) }
+        GlassSegmented(options, selected, onSelect, Modifier.fillMaxWidth(), lens = { lens.value })
+    }, dev.nostafobic.prism.design.LocalEntrance provides if (selected == first) entrance else null) {
+        androidx.compose.runtime.key(selected) { content(selected) }
     }
 }

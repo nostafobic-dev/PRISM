@@ -2,6 +2,29 @@
 
 Newest first.
 
+## 2.0.0-beta60 · 2026-12-05
+
+The owner's three recordings: after Next in the player, the 1x and Next buttons shifted left for a moment; switching views (Go live / Watch) faded the whole page out and in, which felt flashy; the way Files / Screen switches inside the broadcast panel (only the highlight moves, the fields change in place) is how every switch should feel. Answers: the tab bar too; keep the side turn; keep the slide into deeper pages.
+
+**Fixed**
+- **The player's buttons stay put after Next** (N-135). While the next video loads, its shape isn't known yet and used to count as wide, so the full-screen button appeared for a moment and pushed Next and 1x left. Now only a known shape decides; until then the last video's answer stays. When the shape really changes (an upright video after a wide one), the button slides in or out instead of jumping.
+
+**Changed**
+- **Switching views doesn't reload the page** (N-136). Share's Send / Receive, Broadcast's Go live / Watch and Files › Clean's Large files / Duplicates: the title and the switch stay where they are, the switch's highlight slides across, and the view below is simply there.
+- **Switching tabs doesn't either** (N-136). Tapping another tab in the tab bar shows its page at once: no slide from the side, no fade, no rows easing in; only the tab bar's highlight moves. Turning sides keeps its prism turn, and going deeper (a folder, Remote access, Share › Receive › +) keeps its slide.
+
+**Not changed yet**
+- The privacy policy text for beta59's joining and sharing still waits for the owner's OK (N-128).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta60 (270)`.
+- [ ] Play an upright video from the Library with more after it, tap Next (bottom right): Next and 1x stay exactly where they are. After a wide video, the full-screen button slides in smoothly; after an upright one it slides out.
+- [ ] Hub › Broadcast: tap Watch, then Go live: the title and switch don't move or fade, only the highlight slides, and the view below changes at once (like Files / Screen in the studio).
+- [ ] Hub › Share: Send ↔ Receive behaves the same way. Files › Clean: Large files ↔ Duplicates too.
+- [ ] Tap through the tab bar on any side: each page is there at once, nothing slides or fades in.
+- [ ] Hold the logo and turn to another side: the prism turn is still there. Open a folder in Files: it still slides in.
+- [ ] Everything in beta59's **Test this** below.
+
 ## 2.0.0-beta59 · 2026-12-05
 
 The owner redesigned the Hub side: pairing happens once, in the Hub tab; only one phone runs the hub and the others join it; Share has Send (a simple file explorer, who to send to, live progress, declines) and Receive (received files, with + to send back, like shareit); Broadcast gets its own tab (Go live / Watch); the devices and remote access move into the Hub tab; a small mark on top while the hub is on; and pop-ups that come up on their own become notices at the top.

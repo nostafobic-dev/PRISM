@@ -163,20 +163,24 @@ fun PrismScaffold(
     }
 }
 
-/** A tab's page: it arrives from the side of its tab (or rises a little on a side's first page), read in the draw phase only. */
+/**
+ * A tab's page. beta60 (owner's recordings: switching shouldn't load the whole screen again): another tab of the same
+ * side is simply there, without sliding, fading or its rows easing in; only the tab bar's highlight moves. A side's
+ * page still rises a little during the side's turn (the prism turn stays), read in the draw phase only.
+ */
 @Composable
 private fun TabPage(page: Destination, direction: Float, reduced: Boolean, content: @Composable () -> Unit) {
     key(page) {
-        val arrive = remember { Animatable(if (reduced) 1f else 0f) }
+        val switched = remember { direction != 0f }
+        val arrive = remember { Animatable(if (reduced || switched) 1f else 0f) }
         LaunchedEffect(Unit) { arrive.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 420f)) }
         Box(Modifier.fillMaxSize().graphicsLayer {
             val t = 1f - arrive.value
-            translationX = direction * 56.dp.toPx() * t
-            translationY = if (direction == 0f) 18.dp.toPx() * t else 0f
+            translationY = 18.dp.toPx() * t
             alpha = 0.35f + 0.65f * arrive.value
             compositingStrategy = CompositingStrategy.ModulateAlpha
         }) {
-            CompositionLocalProvider(LocalEntrance provides remember { Entrance() }) { content() }
+            CompositionLocalProvider(LocalEntrance provides if (switched) null else remember { Entrance() }) { content() }
         }
     }
 }

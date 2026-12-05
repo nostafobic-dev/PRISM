@@ -2,6 +2,14 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta60: steady player buttons; switching without reloading (owner's recordings)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Player: full-screen button decided by known shapes only (`fullScreenable`), slides in/out | ✅ code (N-135) |
+| 2 | `SubTabs`: title and switch stay, highlight slides (travel hoisted), view swaps at once | ✅ code (N-136) |
+| 3 | Tab bar: a tab's page appears at once (no slide, fade or row entrance); side turn and deeper slides kept | ✅ code (N-136) |
+
 ## 2.0.0-beta59: the Hub redesign, round one (owner)
 
 | # | Item | Status |

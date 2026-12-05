@@ -354,18 +354,21 @@ fun <T> GlassSegmented(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    lens: (() -> Float)? = null,
 ) {
     val shape = RoundedCornerShape(PrismRadius.control)
     val view = LocalView.current
     BoxWithConstraints(modifier.height(44.dp).glass(shape, GlassStyle.Tinted).padding(4.dp)) {
         val slot = maxWidth / options.size.coerceAtLeast(1)
         val index = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
-        val x by animateDpAsState(slot * index, spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow), label = "Segment")
-        val target = slot * index
+        // beta60: [lens] is the highlight's place (in slots) when its owner animates it, so it keeps sliding even if
+        // this switch was just drawn anew (SubTabs).
+        val own by animateFloatAsState(index.toFloat(), spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow), label = "Segment")
+        val at: () -> Float = lens ?: { own }
         // While it travels the lens stretches a little in the direction of travel, then settles (liquid glass).
-        Box(Modifier.offset { IntOffset(x.roundToPx(), 0) }.width(slot).fillMaxHeight()
+        Box(Modifier.offset { IntOffset((slot * at()).roundToPx(), 0) }.width(slot).fillMaxHeight()
             .graphicsLayer {
-                val travel = ((target - x) / slot).let { kotlin.math.abs(it) }.coerceAtMost(1f)
+                val travel = kotlin.math.abs(index - at()).coerceAtMost(1f)
                 scaleX = 1f + 0.18f * travel; scaleY = 1f - 0.08f * travel
             }
             .shadow(1.dp, RoundedCornerShape(50), clip = false)

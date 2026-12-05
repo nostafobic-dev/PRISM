@@ -181,6 +181,8 @@ class PlayerActivity : ComponentActivity() {
             playing = p.isPlaying,
             buffering = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady,
             video = video, aspect = aspect.coerceIn(0.4f, 2.4f), shaped = shaped,
+            // beta60: decided by known shapes only, so the full-screen button doesn't pop in while the next one loads.
+            wide = fullScreenable(view.wide, shaped, aspect),
             index = p.currentMediaItemIndex, queue = queue,
             repeat = p.repeatMode, shuffle = p.shuffleModeEnabled, speed = p.playbackParameters.speed,
             error = p.playerError?.let { e ->
