@@ -1,11 +1,11 @@
 ---
 name: personal-app-standards
-description: Owner's personal app development standards - design language (colour roles, type, icons), UI/UX patterns, motion and loading-state rules, accessibility, engineering and workflow conventions. Use when building, redesigning, reviewing or polishing any app screen, component, navigation, form, dashboard or landing page; when choosing colours, fonts, icons, animations or loading, error and success states; or when planning app structure. Keeps output distinctive instead of generic AI-looking UI. Not for backend-only or non-UI scripting unless architecture or workflow is involved.
+description: Owner's personal app development standards - design language (colour roles, type, icons), UI/UX patterns, motion and loading-state rules, accessibility, engineering and workflow conventions. Use when building, redesigning, reviewing or polishing any app screen, component, navigation, form, dashboard, financial or data-dense screen or landing page; when choosing colours, fonts, icons, animations or loading, error and success states; or when planning app structure. Keeps output distinctive instead of generic AI-looking UI. Not for backend-only or non-UI scripting unless architecture or workflow is involved.
 ---
 
-# Personal App Standards (v1.1, 2026-12-05)
+# Personal App Standards (v1.2, 2026-12-05)
 
-How the owner wants apps to look, behave and be built. Extracted from the owner's written brief and 14 saved reference videos, not dictated rule by rule, so every rule carries an evidence tag. Do not treat a reference's styling as a mandate: only the tagged rules below are standards.
+How the owner wants apps to look, behave and be built. Extracted from the owner's written brief, 14 saved reference videos, 3 app screenshots and published design and engineering material on 9 well-known apps, not dictated rule by rule, so every rule carries an evidence tag. Do not treat a reference's styling as a mandate or copy any app: only the tagged rules below are standards.
 
 ## 0. How to apply this skill
 
@@ -17,7 +17,7 @@ How the owner wants apps to look, behave and be built. Extracted from the owner'
 | [S] | Strongly implied by several examples, never stated | PREFER |
 | [U] | Single source, tutorial or unverified | MAY, optional, confirm before relying |
 
-Source IDs after a tag (V04, V09...) point to the owner's project evidence log; you do not need them to follow a rule.
+Source IDs after a tag point to the owner's project evidence log; you do not need them to follow a rule. V01-V14 are videos, IMG1-IMG3 are screenshots (Coinbase, Binance, Spotify), A1-A9 are app studies (Coinbase, Binance, Spotify, Notion, Linear, Arc Search, Duolingo, Revolut, Airbnb) from the companies' own published material unless noted.
 
 **Precedence:** (1) the owner's instruction in the current request; (2) [O] rules; (3) the target project's existing design system, tokens, stack and conventions; (4) this skill by tag strength; (5) the decision procedure in section 10. If existing code violates an [O] rule, fix it within the task's scope and report the rest. Do not silently rewrite working code.
 
@@ -33,29 +33,32 @@ Source IDs after a tag (V04, V09...) point to the owner's project evidence log; 
 6. **Respect what exists** [E]. Inspect first; preserve working behaviour; no unneeded dependencies, abstractions or rewrites.
 7. **Look at it before calling it done** [E, R: V03]. Run it and check it in a real browser or device.
 8. **Never sacrifice performance, reliability, accessibility or security to imitate a visual** [E].
+9. **Manage complexity; do not delete it** [E: owner's stated lesson, 2026-12-05]. Make complex information feel simple and keep every capability reachable: the common task and the key value come first, advanced controls sit one deliberate step away (section 4), nothing is removed or buried just to look clean.
+10. **Cohesion from a few decisions repeated everywhere** [E: owner's stated lesson; R: A3, A9, V14]. A recognisable product comes from one accent, one icon family, one radius scale, one type pair and one motion set applied consistently, not from extra decoration.
 
 ## 2. Visual design principles
 
 - PREFER hierarchy from size, weight, tone and the single accent rather than from boxes and borders [S: V06, V11].
-- PREFER separating surfaces by tonal step (background, surface, surface-variant) and tile contrast; use a hairline border only when tone alone fails [S: V06, V11, V12].
+- PREFER separating surfaces by tonal step (background, surface, surface-variant) and tile contrast; use a hairline border only when tone alone fails [S: V06, V11, V12, IMG3].
 - PREFER soft rounded geometry: large radii on cards, fully rounded pills for primary actions and active indicators. One radius scale per app [S: V05, V08, V11, V12]. No radius numbers were measurable; take them from the project, else choose one scale and keep it.
-- Gradients, glow, blur and translucency are quiet atmosphere only (soft ambient glow behind the accent, blurred backdrop for glass panels) [S: V01, V02, V06, V11]. MUST NOT be the app's identity. MUST NOT sit behind text without verified contrast [O].
-- Typography: SHOULD pair a distinctive display face with a neutral text face; do not use one default face for everything on brand-forward screens [R: V03, V01, V02, V13]. Dense product UI and forms MAY stay on one neutral sans; the owner's "clean" OTP redesign does [S: V06].
+- Gradients, glow, blur and translucency are quiet atmosphere only (soft ambient glow behind the accent, blurred backdrop for glass panels) [S: V01, V02, V06, V11]. MUST NOT be the app's identity. MUST NOT sit behind text without verified contrast [O]. Translucent surfaces SHOULD fall back to an opaque tonal surface when the platform's reduce-transparency or increase-contrast setting is on; skip refraction and heavy blur in dense UI [U: A5].
+- Typography: SHOULD pair a distinctive display face with a neutral text face; do not use one default face for everything on brand-forward screens [R: V03, V01, V02, V13, A7]. Dense product UI and forms MAY stay on one neutral sans; the owner's "clean" OTP redesign does [S: V06].
 - Brand-forward headings: heavy weight, tight tracking. An italic serif accent word inside a bold sans headline MAY be used on marketing heroes only [R, stylistic: V02, V13].
 - Tabular (fixed-width) figures wherever digits update or align (money, metrics, OTP, rolling numbers) so widths never jitter [U: derived from V12's rolling number; no reference states it].
 - Choose density per surface deliberately: dashboards dense and structured [V11]; onboarding, OTP and marketing airy [V06, V01].
+- Spacing: one shared spacing scale applied by component, no ad-hoc pixel values; align icons, labels and controls to the same edges and baselines, and audit for visual noise before adding anything [R: A2, A4, A5]. Spacing signals grouping: tighter inside a group, looser between groups, and paragraph spacing kept separate from line height [U: A4]. Scale values are not specified anywhere; take them from the project, else choose one scale and keep it.
 - Imagery: colour-matched to the palette, one strong subject [U: V01, V02]. No stock-photo grids.
 
 ## 3. Colour system and tokens
 
-**Fixed token roles** (use these names or the project's equivalents): background, surface, surface-variant, on-background, on-surface, outline, primary, on-primary, secondary, accent, on-accent, success, warning, error (each with its on-colour). Define them once as tokens (CSS variables, theme object or platform equivalent); never hard-code hex in components.
+**Fixed token roles** (use these names or the project's equivalents): background, surface, surface-variant, on-background, on-surface, outline, primary, on-primary, secondary, accent, on-accent, success, warning, error (each with its on-colour). Define them once as tokens (CSS variables, theme object or platform equivalent); never hard-code hex in components. A theme change (light, dark, high-contrast, rebrand) MUST be a token change, never component edits [E, R: A1, A5]. When theming is new, consider generating surface, outline and on-colour tokens from a few inputs (base colour, accent, contrast) in a perceptually uniform colour space (LCH or OKLCH) instead of hand-maintaining dozens of unrelated values; a contrast input can yield the high-contrast variant [U: A5].
 
 **60/30/10 rule** [R: V13 states it outright; all 9 palettes across V01, V02, V13 follow it as main + second + one added accent]:
 - ~60% main: background and large surfaces.
 - ~30% second: surface-variant, secondary blocks, supporting text.
 - ~10% loud accent: primary action, key highlight, badge, active indicator. PREFER one primary CTA per view [S].
 - Three hues plus neutrals per palette. The accent is the most saturated colour and contrasts the dominant hue in temperature or value (clay vs acid green, forest vs hot pink, black vs orange).
-- Pale or neon accents (lime, lemon, acid green) take dark `on-accent` ink; never put them as text on light surfaces [O].
+- Pale or neon accents (lime, lemon, acid green, pale pink) take dark `on-accent` ink; never put them as text on light surfaces [O; IMG3 shows a pale-pink pill with dark text on a dark screen].
 
 **Contrast** [O]: body text at least 4.5:1, large text and UI components at least 3:1, in every state and theme. State the ratio for the accent label colour (the reference code documents its own: 14.7:1 [V08]). Colour never carries state alone; pair it with an icon, text or shape [O].
 
@@ -77,16 +80,27 @@ Source IDs after a tag (V04, V09...) point to the owner's project evidence log; 
 
 Rows 1-6 are from V01/V02, rows 7-9 from V13. Palettes 2, 5, 9 are dark-based, the rest light or saturated-based.
 
-**Light vs dark** is undetermined [U]. Several references show dark UI (near-black navy, sampled about #02050E with raised cards about #10182C, approximate) with one vivid accent, but that is the creators' styling, not a stated owner choice. Follow the project; if theming is new, build both from tokens.
+**Light vs dark** is undetermined [U]. Several references show dark UI (near-black navy, sampled about #02050E with raised cards about #10182C, approximate) with one vivid accent, and IMG3 is dark while IMG1 is light, but that is the creators' styling, not a stated owner choice. Follow the project; if theming is new, build both from tokens.
 
 ## 4. UI/UX standards
 
 **Navigation**
-- Mobile primary navigation SHOULD be a bottom tab bar of 4-5 destinations; the active indicator slides between items so the eye follows (continuity) [R: V05, V08, V10, V11].
-- Tab visuals PREFER: outline icons, active item in a filled accent circle or pill with its label in the accent, inactive icons muted [S: V05, V08, V11].
-- Icon-only inactive tabs MUST have accessible names, and a visible label on every tab if the icons are not universally understood [O]. Icons beside a visible label are decorative: hide them from assistive tech [O].
+- Mobile primary navigation SHOULD be a bottom tab bar of 4-5 destinations; the active indicator slides between items so the eye follows (continuity) [R: V05, V08, V10, V11; IMG1-IMG3 are all five-tab bars].
+- Tab visuals PREFER: outline icons, active item in a filled accent circle or pill with its label in the accent, inactive icons muted [S: V05, V08, V11, IMG1; IMG3 marks the active tab by brighter icon and label alone, so a filled container is common, not universal].
+- Icon-only inactive tabs MUST have accessible names, and a visible label on every tab if the icons are not universally understood [O; IMG1's icon-only bar leaves some destinations ambiguous, IMG3 labels all five]. Icons beside a visible label are decorative: hide them from assistive tech [O].
+- Avoid stacking a scrolling content-tab row on top of a bottom tab bar unless both are needed; one navigation system per level [U: IMG2, judged against the owner's no-clutter principle]. Screen titles and tab labels SHOULD NOT end in an ellipsis that hides their meaning (IMG3's title does); test at a narrow width and with longer translated strings. A scrolling strip that clips its last item with a fade to signal more is fine [U: IMG3; IMG2 for the fade].
 - Desktop dashboards MAY use a collapsible left rail (full labels to icon-only), breadcrumb header, global search with a keyboard shortcut, one accent primary action, underline tabs, status pills [U: V11, single reference].
 - Use semantic structure: `nav` with a label, `role=tablist`/`tab`, `aria-selected` on web; platform-equivalent semantics natively [O: V08].
+
+**Complex and data-dense screens** (the owner's lesson: simple to read, nothing lost)
+- Layer, do not strip. Default view = the common task and the key value; advanced controls stay one deliberate step away. For large feature sets a reversible simple/advanced mode MAY be offered, switched in one tap and clearly labelled, with newcomers defaulting to the simple view [E: lesson; mechanism U: A2 Lite/Pro].
+- Minimal chrome SHOULD keep a visible path to every feature (menu, search, command palette); avoid leaving a capability reachable only by an undiscoverable gesture [S: A6, A2, V11].
+- Value hierarchy: small label, then one large primary value, then a smaller muted secondary or converted value, then the change; the main action sits next to the value, as one filled primary with secondary actions tonal [U: IMG2; IMG1 for the filled-plus-tonal pair].
+- Promotions, banners and onboarding cards: PREFER one promotional surface at a time on a home screen, dismissible, and none that pushes the key value or primary action off the first screen [S: IMG1 shows three stacked cards, IMG2 two promos, against A2's stated goal of less noise and the owner's no-clutter principle; IMG1's referral card is dismissible]. A progress card ("2 of 4") MAY lead a new account's home until completed [U: IMG1].
+- Money and quantities: store and compute with integer minor units or a decimal type, never binary floating point [O]; format with the platform's locale-aware number and currency API, not string concatenation [O]. Display precision fits the unit; round or floor tiny values ("<0.01") instead of showing noise such as -$0.00000073 [S: IMG2 weakness, derived].
+- Gain and loss: sign or arrow plus colour, never colour alone [O; IMG2 pairs a green triangle with a percentage and a minus sign with red].
+- Live-updating values SHOULD NOT shift layout (tabular figures, reserved width); this extends the layout-shift rule [R: V04, V09] and the tabular-figures note in section 2 to live data, which no reference demonstrates. Chart styling, update cadence and trust or security messaging have no usable evidence yet (section 10).
+- A button that leaves the app says so (external glyph or one line of text) [U: IMG3].
 
 **Loading** (the owner's strongest cluster: V04, V09)
 - SHOULD show skeletons, not spinners, for content-shaped loads. Skeleton shapes mirror the real content: short bar for a name, circle for an avatar, long lines for text, block for media [R: V04, V09].
@@ -167,6 +181,9 @@ The evidence here is thin; the project's own conventions rule.
 - Keep UI components presentational. Put reusable business logic in the appropriate layer, avoid duplicated state, and introduce an abstraction only with a clear maintenance or reuse benefit [E].
 - Avoid new dependencies unless the requirement cannot be met by the platform or existing dependencies; state why for each one added [E].
 - Centralise design tokens and motion constants (section 3, 5) [S].
+- Reuse before inventing: build new UI from the project's shared components and tokens first. When a one-off need appears, extend the shared component through its public props or variants instead of forking it or overriding its styles locally; if you must bypass the system, say so in the report [R: A3, A8, A9]. A9 documents the failure: under deadline pressure, engineers wrote private components and the system fragmented.
+- Accessibility belongs in shared components (names, focus, contrast, keyboard support), so every screen inherits it [R: A1, A9; O].
+- If the project already keeps a component catalogue or demo screen, add each new shared component and its states to it. Do not add Storybook or a similar tool as a new dependency unprompted [R: A1, A8; E for the dependency rule].
 - Comments explain why (geometry, trade-offs, constraints), not what [U: V08].
 - Per-instance accent via a custom property or token (`--acc`) rather than duplicated styles [S: V05, V08]. Typed animatable custom properties (CSS `@property`) MAY be used with a fallback [U: V05].
 
@@ -210,6 +227,10 @@ Optional design-review aids [U: V03]: an audit pass (find issues) then a polish 
 - Copying proprietary icons, logos, illustrations or brand assets [E].
 - New dependencies, abstractions or rewrites nobody asked for [E].
 - Declaring UI work done without having looked at it [E].
+- Removing or burying capability to look simple, or minimal chrome with no discoverable path to features [E, S: A6].
+- Several stacked promos and widgets competing with the key value; meaningless numeric precision; money in floating point [S, U: IMG1, IMG2; O].
+- Titles or tab labels cut off by an ellipsis [U: IMG3]; icon-only tab bars with ambiguous glyphs [O; IMG1].
+- Bypassing shared components or tokens with local overrides to hit a deadline [R: A3, A9].
 
 ## 10. When these standards do not cover the situation
 
@@ -221,6 +242,8 @@ Decision procedure, in order:
 
 Tests: a visual element must tell the user something or be removed; an animation must satisfy a section 5 purpose or be removed; a dependency must pass the "platform or existing code cannot do it" test.
 
-**Coverage gaps.** The references gave no usable evidence on these; follow the project, else ask or choose the most conventional option and say so: empty states beyond the one demo shape, settings pages, onboarding flow, gestures beyond drag and pull, tablet and responsive breakpoints, spacing scale, radius and shadow values, light vs dark preference, state management, folder structure, naming conventions, testing strategy, language and locale of the target users.
+**Coverage gaps.** The references gave no usable evidence on these; follow the project, else ask or choose the most conventional option and say so: empty and error states beyond the demo shapes above, settings pages, forms beyond OTP, onboarding flow beyond the progress card, detail pages, complete user journeys, chart and data-visualisation styling, real-time update behaviour, trust and security messaging, gestures beyond drag and pull, tablet and responsive breakpoints, spacing scale values, radius and shadow values, light vs dark preference, state management, folder structure, naming conventions, testing strategy, language and locale of the target users.
+
+**Researched, deliberately not adopted** [U]: local-first sync with a local data replica (A5; high architectural cost), mascot or character animation driven by a state machine (A7; product-specific), AI-generated summary pages (A6; product bet), and a bespoke or paid typeface because a brand uses one (A7's Feather is not available to others anyway). Do not introduce these because an app does; propose them only if the owner's requirements call for them.
 
 **Provisional, single source [U: V07]:** the owner's reference promotes starting on free tiers (static hosting, serverless functions, transactional email, hosted Postgres, a free-tier LLM API) before paying, contrasting it with a stack of four paid plans. If the owner has not chosen hosting, MAY suggest free-tier options, but read the provider's current limits first (they change; one free-tier allowance was reported halved recently), state them with the date checked, and flag sleeping or pausing databases, rate limits and lock-in. Never quote limits from memory or from this file.
