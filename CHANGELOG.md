@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2.0.0-beta62 · 2026-12-05
+
+The owner (screenshot of Hub › Pairing code): there is no copy button; add it.
+
+**Changed**
+- **Copy code on the pairing code window** (N-138). Under the code, as on the broadcast's viewer code window. It copies the code shown at that moment (a fresh one appears once it's used or runs out).
+
+**Not changed yet**
+- The privacy policy text for beta59's joining and sharing still waits for the owner's OK (N-128).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta62 (272)`.
+- [ ] Hub › Pairing code › **Copy code**, then paste it in the other device's code field: it pairs.
+- [ ] Everything in beta61's **Test this** below.
+
 ## 2.0.0-beta61 · 2026-12-05
 
 The owner (two screenshots): Remote access said "No VPN address yet" while Tailscale was connected, until the hub was turned on; other VPNs the same. Asked for a green line like "Tailscale VPN is connected. Turn on the Hub to connect WAN.", and for the other options to be tested.

@@ -357,7 +357,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
  * appears when one is used or runs out, so several devices can pair in a row. Done only hides it.
  */
 @Composable
-private fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
+internal fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
     val hub by HubService.current.collectAsStateWithLifecycle()
     var code by remember(hub) { mutableStateOf<Ticket?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -386,6 +386,8 @@ private fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
             Note("PRISM phone: Hub › Scan QR code. Browser: open ${url.removePrefix("https://")} and type the code.")
             if (snapshot.urls.size > 1) GlassSelect("Network", url, snapshot.urls.map { it to it.removePrefix("https://") }, { chosen = it })
             dev.nostafobic.prism.design.CodeBoxes(ticket.code, Modifier.prismFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.control)))
+            // beta62 (owner): the code can be copied, as on the broadcast's viewer code.
+            dev.nostafobic.prism.design.CopyButton(ticket.code, Modifier.fillMaxWidth(), label = "Copy code")
             val left = ((ticket.until - now) / 1000).coerceAtLeast(0)
             Note("Works once · ${left}s · a new code appears when it's used or runs out" + if (paired > 0) " · $paired paired" else "", PrismColors.Mint)
             GlassProgress(((ticket.until - now).toFloat() / ticket.ttlMs).coerceIn(0f, 1f))

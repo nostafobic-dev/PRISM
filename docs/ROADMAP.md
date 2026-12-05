@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta62: Copy code on the pairing code window (owner)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `PairSheet`: Copy code under the code boxes | ✅ code (N-138) |
+
 ## 2.0.0-beta61: Remote access sees VPNs with the hub off (owner)
 
 | # | Item | Status |
