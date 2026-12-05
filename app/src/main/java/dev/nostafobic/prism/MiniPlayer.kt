@@ -1,5 +1,11 @@
 package dev.nostafobic.prism
 
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Brush
 import android.content.ComponentName
 import android.net.Uri
 import androidx.compose.animation.core.Animatable
@@ -69,7 +75,7 @@ internal val MiniPlayerHeight = 64.dp
 
 /** What the mini player shows of the current item. */
 @Immutable
-private data class MiniState(val title: String = "", val playing: Boolean = false, val video: Boolean = false, val aspect: Float = 16f / 9,
+internal data class MiniState(val title: String = "", val playing: Boolean = false, val video: Boolean = false, val aspect: Float = 16f / 9,
     val uri: Uri? = null, val hasNext: Boolean = false, val hasPrevious: Boolean = false, val artwork: Int = 0) {
     companion object {
         fun of(p: Player): MiniState {
@@ -131,6 +137,8 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
             } else Thumbnails.load(context, LibraryItem(uri, state.title, "audio/*", 0, 0, ""))
         }.getOrNull()
     }
+    // beta47 (owner, like YouTube): a video floats in a box of its own shape; songs keep the bar below.
+    if (state.video && c != null) { FloatingVideo(c, state, { progress.floatValue }, modifier); return }
     val shift = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(PrismRadius.tile)
@@ -191,6 +199,138 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
                 { c?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_ENDED) seekTo(0); play() } } })
             GlassIconButton(R.drawable.ic_close, "Stop and close", { c?.run { stop(); clearMediaItems() } }, tint = PrismColors.Muted,
                 modifier = Modifier.semantics { contentDescription = "Stop and close the player" })
+        }
+    }
+}
+
+/**
+ * beta47: where the floating video box sits, shared with the player so the video can shrink exactly onto it (and grow
+ * out of it). It's in the bottom corner above the tab bar (the shell's mini player slot), [Margin] from the side.
+ */
+internal object MiniBox {
+    val Margin = 16.dp
+    /** From the bottom of the screen, above the navigation bar: the shell's tab bar clearance less a small gap. */
+    val Lift = 82.dp
+    val shape get() = RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.media)
+    /** The left corner instead of the right, after it was dragged there. */
+    @Volatile var start = false
+    /** When the player last handed over to it (the box then appears in place, without its own entrance). */
+    @Volatile var handoff = 0L
+    fun handedOver() = android.os.SystemClock.uptimeMillis() - handoff < 1_500
+
+    /** The box for a video of [aspect] on a screen [screenWidth] wide: about half the width, never taller than 200 dp. */
+    fun size(screenWidth: androidx.compose.ui.unit.Dp, aspect: Float): androidx.compose.ui.unit.DpSize {
+        val a = aspect.coerceIn(0.5f, 2.4f)
+        var w = (screenWidth * 0.46f).coerceIn(150.dp, 260.dp)
+        var h = w / a
+        if (h > 200.dp) { h = 200.dp; w = h * a }
+        return androidx.compose.ui.unit.DpSize(w, h)
+    }
+
+    /** The box's place in window pixels, on a [width]×[height] px window with [bottomInset] px of navigation bar. */
+    fun rect(width: Float, height: Float, bottomInset: Float, aspect: Float, density: androidx.compose.ui.unit.Density): androidx.compose.ui.geometry.Rect =
+        with(density) {
+            val size = size(width.toDp(), aspect)
+            val w = size.width.toPx()
+            val h = size.height.toPx()
+            val left = if (start) Margin.toPx() else width - Margin.toPx() - w
+            val bottom = height - bottomInset - Lift.toPx()
+            androidx.compose.ui.geometry.Rect(left, bottom - h, left + w, bottom)
+        }
+}
+
+/**
+ * beta47 (owner, like YouTube's): the video floating in a rounded box of its own shape. Tap or swipe up: the player
+ * grows out of it. Drag it sideways: it moves to the other corner. Drag it down: it closes. Pause and close sit on it.
+ */
+@Composable
+internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, modifier: Modifier) {
+    val context = LocalContext.current
+    val haptics = LocalView.current
+    val scope = rememberCoroutineScope()
+    var start by remember { mutableStateOf(MiniBox.start) }
+    val drag = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    val gone = remember { Animatable(0f) }
+    val appear = remember { Animatable(if (MiniBox.handedOver()) 1f else 0f) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 420f)) }
+    var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+    val expand = { PrismHaptics.select(haptics); PlayerActivity.expand(context, bounds) }
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
+        val box = MiniBox.size(maxWidth, state.aspect)
+        val travel = with(androidx.compose.ui.platform.LocalDensity.current) { (maxWidth - box.width).toPx() }
+        val shape = MiniBox.shape
+        Box(Modifier.align(if (start) Alignment.BottomStart else Alignment.BottomEnd).size(box.width, box.height)
+            .onGloballyPositioned { bounds = it.boundsInWindow() }
+            .graphicsLayer {
+                translationX = drag.value.x
+                translationY = drag.value.y + gone.value * box.height.toPx()
+                val s = 0.82f + 0.18f * appear.value
+                scaleX = s; scaleY = s
+                alpha = appear.value * (1f - gone.value)
+                shadowElevation = 14.dp.toPx() * (1f - gone.value)
+                this.shape = shape; clip = true
+            }
+            .background(Color.Black)
+            .pointerInput(c) {
+                var armed = false
+                detectDragGestures(
+                    onDragEnd = {
+                        val (x, y) = drag.value
+                        scope.launch {
+                            when {
+                                // Down: away it goes, and playback stops.
+                                y > box.height.toPx() * 0.55f -> {
+                                    gone.animateTo(1f, tween(180))
+                                    c.stop(); c.clearMediaItems()
+                                }
+                                // Up: back into the player.
+                                y < -box.height.toPx() * 0.45f -> { drag.animateTo(Offset.Zero, tween(120)); expand() }
+                                // Past the middle: the other corner.
+                                kotlin.math.abs(x) > travel / 2 -> {
+                                    val toStart = x < 0 && !start
+                                    val toEnd = x > 0 && start
+                                    if (toStart || toEnd) {
+                                        start = !start; MiniBox.start = start
+                                        drag.snapTo(Offset(if (toStart) x + travel else x - travel, y))
+                                    }
+                                    drag.animateTo(Offset.Zero, spring(dampingRatio = 0.75f, stiffness = 360f))
+                                }
+                                else -> drag.animateTo(Offset.Zero, spring(dampingRatio = 0.75f, stiffness = 420f))
+                            }
+                            armed = false
+                        }
+                    },
+                    onDragCancel = { scope.launch { drag.animateTo(Offset.Zero) } },
+                ) { change, delta ->
+                    change.consume()
+                    val next = drag.value + delta
+                    val over = next.y > box.height.toPx() * 0.55f || next.y < -box.height.toPx() * 0.45f || kotlin.math.abs(next.x) > travel / 2
+                    if (over != armed) { armed = over; PrismHaptics.threshold(haptics, over) }
+                    scope.launch { drag.snapTo(next) }
+                }
+            }
+            .pointerInput(c) { detectTapGestures(onTap = { expand() }) }
+            .semantics { contentDescription = "Open the player: ${state.title}" }) {
+            // beta39: only while this screen is in front; beta47: a TextureView, so the rounded corners hold.
+            VideoSurface(c, Modifier.fillMaxSize(), MINI, androidx.lifecycle.Lifecycle.State.RESUMED, texture = true)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent, Color(0x55000000)))))
+            Box(Modifier.align(Alignment.Center).size(40.dp).background(Color(0x66000000), CircleShape)
+                .prismClickable(label = if (state.playing) "Pause" else "Play", shape = CircleShape) {
+                    c.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_ENDED) seekTo(0); play() } }
+                }.semantics { contentDescription = if (state.playing) "Pause" else "Play" }, contentAlignment = Alignment.Center) {
+                PrismIcon(if (state.playing) R.drawable.ic_pause else R.drawable.ic_play, null, size = 20.dp, tint = Color.White)
+            }
+            Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp).background(Color(0x66000000), CircleShape)
+                .prismClickable(label = "Stop and close the player", shape = CircleShape) {
+                    scope.launch { gone.animateTo(1f, tween(160)); c.stop(); c.clearMediaItems() }
+                }.semantics { contentDescription = "Stop and close the player" }, contentAlignment = Alignment.Center) {
+                PrismIcon(R.drawable.ic_close, null, size = 14.dp, tint = Color.White)
+            }
+            // Progress along the bottom edge.
+            Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).drawBehind {
+                drawRect(Color.White.copy(alpha = 0.22f))
+                drawRect(Color.White, size = androidx.compose.ui.geometry.Size(size.width * progress(), size.height))
+            })
         }
     }
 }

@@ -1,5 +1,17 @@
 package dev.nostafobic.prism
 
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.foundation.layout.navigationBars
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
@@ -224,6 +236,8 @@ internal fun PlayerUi(
     fullscreen: Boolean,
     thumbnail: suspend (QueueEntry) -> ImageBitmap?,
     rotation: Int = 0,
+    /** beta47: where the floating mini player was when it was tapped (window pixels), to grow the video out of it. */
+    fromMini: androidx.compose.ui.geometry.Rect? = null,
     surface: @Composable (Modifier) -> Unit,
 ) {
     var options by remember { mutableStateOf(false) }
@@ -248,6 +262,37 @@ internal fun PlayerUi(
             }
         }
     }
+    // beta47: a video shrinks onto the floating mini player (1 = there); it starts there when opened from it.
+    val shrink = remember { Animatable(if (fromMini != null) 1f else 0f) }
+    LaunchedEffect(Unit) { if (shrink.value > 0f) shrink.animateTo(0f, tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    var leaving by remember { mutableStateOf(false) }
+    val minimizeVideo: () -> Unit = {
+        if (!leaving) {
+            leaving = true
+            PrismHaptics.select(haptics)
+            scope.launch {
+                shrink.animateTo(1f, tween(((1f - shrink.value) * 300).toInt().coerceAtLeast(120), easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                MiniBox.handoff = android.os.SystemClock.uptimeMillis()
+                actions.minimize()
+            }
+        }
+    }
+    val videoDrag = Modifier.pointerInput(Unit) {
+        val reach = size.height * 0.6f
+        detectVerticalDragGestures(
+            onDragEnd = { if (shrink.value > 0.2f) minimizeVideo() else scope.launch { shrink.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) } },
+            onDragCancel = { scope.launch { shrink.animateTo(0f) } },
+        ) { change, dy ->
+            if (dy > 0 || shrink.value > 0f) {
+                change.consume()
+                val next = (shrink.value + dy / reach).coerceIn(0f, 1f)
+                val over = next > 0.2f
+                if (over != armed[0]) { armed[0] = over; PrismHaptics.threshold(haptics, over) }
+                scope.launch { shrink.snapTo(next) }
+            }
+        }
+    }
+    androidx.activity.compose.BackHandler(enabled = view.video && !leaving) { minimizeVideo() }
     androidx.compose.runtime.CompositionLocalProvider(LocalOpenTracks provides { tracks = true }) {
     Box(Modifier.fillMaxSize().background(if (view.video) Color.Black else PrismColors.Background)) {
         Box(Modifier.fillMaxSize().graphicsLayer {
@@ -261,7 +306,8 @@ internal fun PlayerUi(
         }) {
             // beta21: video always fills the screen, upright or sideways as the video is; its options are in the menu.
             if (view.video) VideoStage(view, clock, actions, surface, fullscreen = fullscreen, rotation = rotation, openOptions = { options = true },
-                minimizeDrag = if (fullscreen) Modifier else drag, modifier = Modifier.fillMaxSize())
+                minimizeDrag = if (fullscreen) Modifier else videoDrag, modifier = Modifier.fillMaxSize(),
+                shrink = { shrink.value }, fromMini = fromMini, onMinimize = minimizeVideo)
             else {
                 Ambient(art, tint, false)
                 AudioLayout(view, clock, actions, art, drag) { options = true }
@@ -361,10 +407,18 @@ private fun AudioLayout(view: PlayerView, clock: PlayerClock, actions: PlayerAct
             Spacer(Modifier.weight(1f))
             SwipeArt(view, actions) { ArtCard(art, view.playing, artSize) }
             Spacer(Modifier.weight(1f))
-            Column(Modifier.fillMaxWidth()) {
-                PrismText(view.title.ifBlank { "Player" }, style = Prism.type.title, maxLines = 2,
-                    modifier = Modifier.semantics { heading() })
-                PrismText(view.kind, style = Prism.type.callout, color = PrismColors.Muted, maxLines = 1)
+            // beta47: a new song's name slides in from the side it came from and the old one slides out.
+            androidx.compose.animation.AnimatedContent(view.index to view.title, Modifier.fillMaxWidth(), label = "Song",
+                transitionSpec = {
+                    val forward = targetState.first >= initialState.first
+                    (slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) { w -> if (forward) w / 4 else -w / 4 } + fadeIn(tween(220))) togetherWith
+                        (slideOutHorizontally(tween(200)) { w -> if (forward) -w / 4 else w / 4 } + fadeOut(tween(160)))
+                }) { (_, title) ->
+                Column(Modifier.fillMaxWidth()) {
+                    PrismText(title.ifBlank { "Player" }, style = Prism.type.title, maxLines = 2,
+                        modifier = Modifier.semantics { heading() })
+                    PrismText(view.kind, style = Prism.type.callout, color = PrismColors.Muted, maxLines = 1)
+                }
             }
             Spacer(Modifier.height(PrismSpace.l))
             Seek(clock, actions, remaining = true)
@@ -465,9 +519,12 @@ private fun ArtCard(art: ImageBitmap?, playing: Boolean, size: androidx.compose.
             .background(Brush.linearGradient(listOf(Color(0x66FF80AB), Color(0x66C294FB), Color(0x6682E0FF), Color(0x55A7E9AC)))),
         contentAlignment = Alignment.Center,
     ) {
-        if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        else Box(Modifier.fillMaxSize().background(Color(0x59000000)), contentAlignment = Alignment.Center) {
-            PrismIcon(R.drawable.ic_music, null, size = size * 0.26f, tint = Color.White.copy(alpha = 0.9f))
+        // beta47: a new cover crossfades in instead of switching at once.
+        androidx.compose.animation.Crossfade(art, Modifier.fillMaxSize(), animationSpec = tween(420), label = "Cover") { shown ->
+            if (shown != null) Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            else Box(Modifier.fillMaxSize().background(Color(0x59000000)), contentAlignment = Alignment.Center) {
+                PrismIcon(R.drawable.ic_music, null, size = size * 0.26f, tint = Color.White.copy(alpha = 0.9f))
+            }
         }
         // A thin bright rim, like the edge of glass.
         Box(Modifier.fillMaxSize().drawBehind {
@@ -565,7 +622,8 @@ private enum class Level { Brightness, Volume }
  */
 @Composable
 private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActions, surface: @Composable (Modifier) -> Unit,
-    fullscreen: Boolean, rotation: Int, openOptions: () -> Unit, minimizeDrag: Modifier, modifier: Modifier) {
+    fullscreen: Boolean, rotation: Int, openOptions: () -> Unit, minimizeDrag: Modifier, modifier: Modifier,
+    shrink: () -> Float = { 0f }, fromMini: androidx.compose.ui.geometry.Rect? = null, onMinimize: () -> Unit = actions::minimize) {
     var chrome by remember { mutableStateOf(true) }
     var poke by remember { mutableIntStateOf(0) }
     var scrubbing by remember { mutableStateOf(false) }
@@ -580,7 +638,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     // beta43: the lock (no touch does anything but show the unlock button) and the sideways seek's target.
     var locked by remember { mutableStateOf(false) }
     var unlockShown by remember { mutableStateOf(false) }
-    LaunchedEffect(locked, unlockShown, poke) { if (locked && unlockShown) { delay(3_000); unlockShown = false } }
+    // beta47 (owner): one tap shows the locked overlay, the next hides it; untouched, it goes after 5 s.
+    LaunchedEffect(locked, unlockShown, poke) { if (locked && unlockShown) { delay(5_000); unlockShown = false } }
     androidx.activity.compose.BackHandler(enabled = locked) { unlockShown = true; poke++ }
     var seeking by remember { mutableStateOf(false) }
     val seekFrom = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
@@ -603,11 +662,24 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         wash.job = scope.launch { wash.alpha.snapTo(1f); delay(600); wash.alpha.animateTo(0f, tween(300)) }
     }
 
+    val pageColor = PrismColors.Background
     BoxWithConstraints(
-        modifier.background(Color.Black)
+        modifier.drawBehind { drawRect(androidx.compose.ui.graphics.lerp(Color.Black, pageColor, shrink().coerceIn(0f, 1f))) }
             .then(if (locked) Modifier.pointerInput("locked") {
                 // beta43: locked, a tap only brings up the unlock button.
-                detectTapGestures(onTap = { unlockShown = true; poke++ })
+                // beta47: a tap shows or hides the overlay; a swipe only shows it; the slider's own touches are its own.
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var moved = false
+                    var taken = false
+                    while (true) {
+                        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
+                        if (change.isConsumed) taken = true
+                        if (!change.pressed) break
+                    }
+                    if (!taken) { unlockShown = if (moved) true else !unlockShown; poke++ }
+                }
             } else Modifier
             .pointerInput(Unit) {
                 detectTapGestures(
@@ -657,6 +729,28 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         contentAlignment = Alignment.Center,
     ) {
         val wide = maxWidth / maxHeight > view.aspect
+        // beta47 (owner, like YouTube): minimizing shrinks the picture onto the floating mini player's place; opening
+        // from it grows the picture out of it. Coming from the mini player, its own place is used at first.
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val navBottom = WindowInsets.navigationBars.getBottom(density).toFloat()
+        val stageW = constraints.maxWidth.toFloat()
+        val stageH = constraints.maxHeight.toFloat()
+        val miniTarget = remember(stageW, stageH, navBottom, view.aspect, fullscreen, fromMini) {
+            if (fromMini != null && !fullscreen) fromMini else MiniBox.rect(stageW, stageH, navBottom, view.aspect, density)
+        }
+        var videoBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+        Box(Modifier.onGloballyPositioned { videoBounds = it.boundsInRoot() }.graphicsLayer {
+            val p = shrink().coerceIn(0f, 1f)
+            val from = videoBounds
+            if (p > 0f && from.width > 0f && from.height > 0f) {
+                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                scaleX = 1f + (miniTarget.width / from.width - 1f) * p
+                scaleY = 1f + (miniTarget.height / from.height - 1f) * p
+                translationX = (miniTarget.left - from.left) * p
+                translationY = (miniTarget.top - from.top) * p
+                shape = RoundedCornerShape((PrismRadius.media.value * p / scaleX.coerceAtLeast(0.1f)).dp); clip = true
+            }
+        }) {
         Box(Modifier.aspectRatio(view.aspect, matchHeightConstraintsFirst = wide)
             .onSizeChanged { now ->
                 // Turned between upright and sideways: start as the picture was on screen and turn into place.
@@ -682,7 +776,10 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 if (showChrome && (fullscreen || view.aspect < 1f)) 76.dp else 0.dp, tween(220), label = "Cue lift")
             Cues(view.cue, fullscreen, { lift }, Modifier.align(Alignment.BottomCenter))
         }
+        }
 
+        // beta47: everything over the picture fades as it shrinks away (and in as it grows).
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - shrink() * 2.2f).coerceIn(0f, 1f) }) {
         // Double tap: a small badge on that side, three arrows running and the seconds (YouTube-like, beta11; no wash).
         // beta41 (owner): on the upright screen the badge takes the place of its skip button, which steps aside while
         // the badge shows and comes back after (taps on that spot still skip and add up). Full screen keeps the badge
@@ -706,12 +803,15 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 // Top: close, title, pop-out and options.
                 Row(
                     Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                        // beta47: the bars glide in from their edges and the middle buttons grow in, instead of all fading.
+                        .animateEnterExit(enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = 520f)) { -it / 2 } + fadeIn(tween(160)),
+                            exit = slideOutVertically(tween(260)) { -it / 3 } + fadeOut(tween(220)))
                         .background(Brush.verticalGradient(listOf(Color(0xB3000000), Color.Transparent)))
                         .windowInsetsPadding(WindowInsets.safeDrawing)
                         .padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MediaButton(R.drawable.ic_expand, "Minimize player", actions::minimize, iconSize = 24.dp, tint = Color.White)
+                    MediaButton(R.drawable.ic_expand, "Minimize player", onMinimize, iconSize = 24.dp, tint = Color.White)
                     Column(Modifier.weight(1f)) {
                         PrismText(view.title, style = Prism.type.headline, color = Color.White, maxLines = 1)
                         if (view.position.isNotBlank()) PrismText(view.position, style = Prism.type.caption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
@@ -725,7 +825,10 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     MediaButton(R.drawable.ic_more, "Playback options", openOptions, iconSize = 22.dp, tint = Color.White)
                 }
                 // Middle: skip back, play/pause, skip ahead.
-                Row(Modifier.align(Alignment.Center).graphicsLayer { alpha = if (seeking) 0f else 1f },
+                Row(Modifier.align(Alignment.Center)
+                    .animateEnterExit(enter = scaleIn(spring(dampingRatio = 0.7f, stiffness = 520f), initialScale = 0.86f) + fadeIn(tween(160)),
+                        exit = scaleOut(tween(220), targetScale = 0.92f) + fadeOut(tween(200)))
+                    .graphicsLayer { alpha = if (seeking) 0f else 1f },
                     horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 44.dp else PrismSpace.xxl),
                     verticalAlignment = Alignment.CenterVertically) {
                     MediaButton(R.drawable.ic_back10, "Back 10 seconds", { skip(-1); poke++ }, Modifier.underBadge(-1), size = 56.dp, iconSize = 32.dp, scrim = true, tint = Color.White)
@@ -736,6 +839,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 // Bottom: time, seek, speed and full screen.
                 Column(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .animateEnterExit(enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = 520f)) { it / 2 } + fadeIn(tween(160)),
+                            exit = slideOutVertically(tween(260)) { it / 3 } + fadeOut(tween(220)))
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xC7000000))))
                         .windowInsetsPadding(WindowInsets.safeDrawing)
                         .padding(start = PrismSpace.l, end = PrismSpace.s, top = PrismSpace.xl, bottom = if (fullscreen) 0.dp else PrismSpace.l),
@@ -797,6 +902,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     dev.nostafobic.prism.design.SwipeToUnlock(onUnlock = { locked = false; unlockShown = false; chrome = true; poke++ }, onTouch = { poke++ })
                 }
             }
+        }
         }
     }
 }

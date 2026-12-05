@@ -2,6 +2,27 @@
 
 Newest first.
 
+## 2.0.0-beta47 · 2026-12-05
+
+The owner's list after beta46 (with a VLC and a YouTube recording as examples, not to copy).
+
+**Changed**
+- **Locked player** (N-99): one tap shows the name, times, progress line and slider; the next tap hides them (a swipe only shows them; they go after 5 s untouched). The slider answers like VLC's: a tap on it nudges the lock part way and springs back to show the swipe, a trail fills behind the lock as it's dragged, the label fades under it, and a soft glint runs across the label at rest.
+- **Floating video mini player** (N-100), like YouTube's but not cut in half: a minimized video floats in a rounded box of its own shape (wide or upright, never stretched) in the bottom corner. Pause and close are on it, with a thin progress line. Tap it or swipe it up: the player grows out of it. Drag it sideways: it moves to the other corner. Drag it down: it closes. Songs keep the mini bar as before.
+- **Shrink into the box** (N-100): swiping down on a video, the minimize button and Back shrink the picture onto the box's place while the controls fade and the black turns into the app's background; the app then takes over with the box in the same spot. Opening from the box grows the picture back out of it. From full screen too.
+- **Library videos in two columns** (N-101), like VLC: picture, resolution (720p, 1080p, 4K), length, name and size.
+- **Series and movies grouped** (N-101): videos with similar names make one card ("Dark · 2 videos", "John Wick · 2 videos"), read from S01E02, 1x02, Episode 2, Part 2, Chapter 2 or a number after the title, ignoring release tags (1080p, HEVC, WEB-DL, Hindi, ESub…), years and brackets. Opening a group lists its videos in watching order; playing one goes on to the next. The **Group series** chip turns it off.
+- **More refined player motion** (N-102): the video controls glide in from their edges and the middle buttons grow in; a new song's cover crossfades and its name slides in from the side it came from.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta47 (257)`.
+- [ ] Lock a video: tap (overlay shows), tap (it hides). Tap the lock knob (it nudges and springs back); drag it halfway (trail, springs back), all the way (unlocks).
+- [ ] Play a video, swipe down: it shrinks into a box in the bottom right; the app is there with the box in the same place. Tap the box: the player grows out of it. Do the same from full screen and with the minimize button and Back.
+- [ ] Drag the box left past the middle (moves to the left corner), drag it down (closes). Pause and close on it work. An upright video's box is upright.
+- [ ] Play a song and minimize: the mini bar as before.
+- [ ] Library → Videos: two columns with resolution and length; episodes of a series and parts of a film are grouped; open a group, play one, Next goes to the next episode. Turn **Group series** off and on.
+- [ ] Everything in beta46's and earlier **Test this** below.
+
 ## 2.0.0-beta46 · 2026-12-05
 
 The owner confirmed beta45: the long MKV jumps now. Two player requests.

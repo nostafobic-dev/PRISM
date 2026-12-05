@@ -2,6 +2,16 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta47: VLC-style lock, YouTube-style floating mini player, video grid and groups (owner's list)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Locked overlay toggles with a tap (swipes only show it); slider nudge, trail, glint | ✅ code + tests (`Beta47Test`, `Beta43Test` updated) (N-99) |
+| 2 | Floating video mini box (`FloatingVideo`, `MiniBox`): video's shape, pause/close/progress, drag to corners, drag down closes, tap/swipe up expands; TextureView for rounded corners | ✅ code + test + screenshot (`beta47-mini-box`) · *Test this* on a phone (N-100) |
+| 3 | Shrink onto / grow out of the box (`PlayerUi.shrink`, `PlayerActivity.expand(from)`); handover without the box's entrance | ✅ code + tests + screenshots (`beta47-grow-*`, `beta47-shrink-middle`) · *Test this* on a phone (N-100) |
+| 4 | Library video grid and automatic groups (`VideoGroups`, `videoGrid`, `VideoCard`, `resolutionLabel`) | ✅ code + tests (`VideoGroupsTest`, `beta47-library-grid`) (N-101) |
+| 5 | Player motion: staged controls, cover crossfade, sliding song names | ✅ code (N-102) |
+
 ## 2.0.0-beta46: swipe to unlock and a rotate lock (owner's request)
 
 | # | Item | Status |

@@ -1,5 +1,11 @@
 package dev.nostafobic.prism
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.aspectRatio
+import dev.nostafobic.prism.design.prismCombinedClickable
+import androidx.compose.ui.graphics.Color
 import android.content.ContentUris
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -71,7 +77,9 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** A file PRISM saved (download, cloud file, received file). */
-data class LibraryItem(val uri: Uri, val name: String, val mime: String, val size: Long, val modified: Long, val section: String) {
+data class LibraryItem(val uri: Uri, val name: String, val mime: String, val size: Long, val modified: Long, val section: String,
+    /** beta47: what the media store knows (0 when it doesn't; read from the file when a card needs it). */
+    val width: Int = 0, val height: Int = 0, val durationMs: Long = 0) {
     val kind get() = when {
         mime.startsWith("video/") -> LibraryKind.Video
         mime.startsWith("audio/") -> LibraryKind.Audio
@@ -112,14 +120,16 @@ object MediaLibrary {
             val base = "${Environment.DIRECTORY_DOWNLOADS}/$folder/"
             val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
             val columns = arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME, MediaStore.Downloads.MIME_TYPE,
-                MediaStore.Downloads.SIZE, MediaStore.Downloads.DATE_MODIFIED, MediaStore.Downloads.RELATIVE_PATH)
+                MediaStore.Downloads.SIZE, MediaStore.Downloads.DATE_MODIFIED, MediaStore.Downloads.RELATIVE_PATH,
+                MediaStore.MediaColumns.WIDTH, MediaStore.MediaColumns.HEIGHT, MediaStore.MediaColumns.DURATION)
             context.contentResolver.query(collection, columns, "${MediaStore.Downloads.RELATIVE_PATH} LIKE ?", arrayOf("$base%"),
                 "${MediaStore.Downloads.DATE_MODIFIED} DESC")?.use { c ->
                 buildList {
                     while (c.moveToNext()) {
                         val name = c.getString(1).orEmpty()
                         add(LibraryItem(ContentUris.withAppendedId(collection, c.getLong(0)), name, c.getString(2) ?: GrabFiles.mimeType(name),
-                            c.getLong(3), c.getLong(4) * 1000, c.getString(5).orEmpty().removePrefix(base).trimEnd('/')))
+                            c.getLong(3), c.getLong(4) * 1000, c.getString(5).orEmpty().removePrefix(base).trimEnd('/'),
+                            c.getInt(6), c.getInt(7), c.getLong(8)))
                     }
                 }
             }.orEmpty()
@@ -131,21 +141,28 @@ object MediaLibrary {
      * (read directly, so a stale system thumbnail cache doesn't matter), then Android's thumbnail. Videos use
      * Android's thumbnail and fall back to a frame, which also covers folders picked through Android's file picker.
      */
-    fun thumbnail(context: Context, item: LibraryItem): ImageBitmap? {
+    fun thumbnail(context: Context, item: LibraryItem, px: Int = THUMB_PX): ImageBitmap? {
         val audio = item.mime.startsWith("audio/")
         if (audio) {
             Artwork.companion(context, item.uri.toString()).takeIf { it.isFile }
                 ?.let { runCatching { decode(it.readBytes()) }.getOrNull() }?.let { return it }
             retrieve(context, item.uri) { it.embeddedPicture?.let(::decode) }?.let { return it }
         }
-        runCatching { context.contentResolver.loadThumbnail(item.uri, Size(THUMB_PX, THUMB_PX), null).asImageBitmap() }
+        runCatching { context.contentResolver.loadThumbnail(item.uri, Size(px, px), null).asImageBitmap() }
             .getOrNull()?.let { return it }
         return if (item.mime.startsWith("video/")) retrieve(context, item.uri) {
-            it.getScaledFrameAtTime(3_000_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, THUMB_PX, THUMB_PX)?.asImageBitmap()
+            it.getScaledFrameAtTime(3_000_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px)?.asImageBitmap()
         } else null
     }
 
     private const val THUMB_PX = 240
+
+    /** beta47: a video's length and picture size, read from the file (for folders the media store doesn't index). */
+    internal fun info(context: Context, item: LibraryItem): Thumbnails.Info? = retrieve(context, item.uri) { r ->
+        Thumbnails.Info(r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0,
+            r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0,
+            r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0)
+    }
 
     private fun <T> retrieve(context: Context, uri: Uri, read: (MediaMetadataRetriever) -> T?): T? = runCatching {
         MediaMetadataRetriever().use { retriever -> retriever.setDataSource(context, uri); read(retriever) }
@@ -209,20 +226,30 @@ internal object Thumbnails {
         val heap = Runtime.getRuntime().maxMemory()
         return (heap / 16).coerceIn(4L * 1024 * 1024, 24L * 1024 * 1024).toInt()
     }
-    fun key(item: LibraryItem) = "${item.uri}@${item.modified}:${item.size}"
-    fun peek(item: LibraryItem): ImageBitmap? = cache.get(key(item))
-    fun known(item: LibraryItem) = peek(item) != null || missing.get(key(item)) != null
+    fun key(item: LibraryItem, px: Int = 240) = "${item.uri}@${item.modified}:${item.size}" + if (px == 240) "" else "@$px"
+    fun peek(item: LibraryItem, px: Int = 240): ImageBitmap? = cache.get(key(item, px))
+    fun known(item: LibraryItem, px: Int = 240) = peek(item, px) != null || missing.get(key(item, px)) != null
 
     /** Loads [item]'s thumbnail on the shared two-decoder pool; cancelled callers that haven't started are dropped. */
-    suspend fun load(context: Context, item: LibraryItem): ImageBitmap? {
-        peek(item)?.let { return it }
-        if (missing.get(key(item)) != null) return null
+    suspend fun load(context: Context, item: LibraryItem, px: Int = 240): ImageBitmap? {
+        peek(item, px)?.let { return it }
+        if (missing.get(key(item, px)) != null) return null
         return withContext(decoding) {
             ensureActive()
-            peek(item) ?: MediaLibrary.thumbnail(context, item).also {
-                if (it != null) cache.put(key(item), it) else missing.put(key(item), true)
+            peek(item, px) ?: MediaLibrary.thumbnail(context, item, px).also {
+                if (it != null) cache.put(key(item, px), it) else missing.put(key(item, px), true)
             }
         }
+    }
+
+    /** beta47: a video's length and size for its card. */
+    data class Info(val durationMs: Long, val width: Int, val height: Int)
+    private val infos = android.util.LruCache<String, Info>(1024)
+    fun peekInfo(item: LibraryItem): Info? =
+        if (item.durationMs > 0 && item.height > 0) Info(item.durationMs, item.width, item.height) else infos.get(key(item))
+    suspend fun info(context: Context, item: LibraryItem): Info? {
+        peekInfo(item)?.let { return it }
+        return withContext(decoding) { ensureActive(); MediaLibrary.info(context, item)?.also { infos.put(key(item), it) } }
     }
 }
 
@@ -235,15 +262,42 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
     var kindName by rememberSaveable { mutableStateOf(LibraryKind.Video.name) }
     val kind = LibraryKind.entries.firstOrNull { it.name == kindName }?.takeIf { it == LibraryKind.Video || it == LibraryKind.Audio } ?: LibraryKind.Video
     var query by rememberSaveable { mutableStateOf("") }
+    // beta47: series and movies grouped by name (on unless turned off), and the group being looked at.
+    val libraryPrefs = remember { context.getSharedPreferences("prism.library", android.content.Context.MODE_PRIVATE) }
+    var grouping by remember { mutableStateOf(libraryPrefs.getBoolean("group", true)) }
+    var openGroup by rememberSaveable { mutableStateOf<String?>(null) }
     LifecycleResumeEffect(prefs.destination) { model.refresh(prefs.destination); onPauseOrDispose { } }
     val media = remember(items) { items?.filter { it.playable } }
     val shown = remember(media, kind, query) {
         media.orEmpty().filter { it.kind == kind && (query.isBlank() || it.name.contains(query, true)) }
     }
     val playable = remember(shown) { shown.filter { it.playable } }
+    val entries = remember(shown, grouping, kind) {
+        if (kind != LibraryKind.Video) emptyList()
+        else if (grouping) VideoGroups.group(shown) { it.name } else shown.map { VideoGroups.Entry.Single(it) }
+    }
+    val group = entries.firstNotNullOfOrNull { e -> (e as? VideoGroups.Entry.Group)?.takeIf { it.title == openGroup } }
+    androidx.activity.compose.BackHandler(group != null) { openGroup = null }
+    val share: (LibraryItem) -> Unit = { item -> runCatching { GrabFiles.open(context, item.uri, item.name, true) } }
     // Pull down to look for new files (beta11).
     dev.nostafobic.prism.design.PullToRefresh({ model.rescan(prefs.destination) }) {
     PrismLazyPage {
+            if (group != null && kind == LibraryKind.Video) {
+                // beta47: one series or set of movies, in watching order; playing goes on to the next.
+                item(key = "group-title", contentType = "title") {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                        GlassIconButton(R.drawable.ic_chevron_back, "Back to all videos", { openGroup = null })
+                        Column(Modifier.weight(1f)) {
+                            PrismText(group.title, style = Prism.type.title, maxLines = 2)
+                            Note("${group.items.size} videos · ${Formatter.formatShortFileSize(context, group.items.sumOf { it.size })}")
+                        }
+                        GlassButton("Play all", { onPlay(group.items, 0) }, icon = R.drawable.ic_play, kind = ButtonKind.Primary)
+                    }
+                }
+                videoGrid(group.items.map { VideoGroups.Entry.Single(it) }, onOpen = { item -> onPlay(group.items, group.items.indexOf(item)) },
+                    onGroup = {}, onHold = share, numbered = true)
+                return@PrismLazyPage
+            }
             item(key = "title", contentType = "title") {
                 LargeTitle("Library", "Videos and songs PRISM downloaded to ${prefs.destination.label}. Tap to play.")
             }
@@ -256,6 +310,12 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                     if (playable.size > 1) GlassButton("Play all", { onPlay(playable, 0) }, icon = R.drawable.ic_play, kind = ButtonKind.Primary)
                 }
             }
+            if (kind == LibraryKind.Video && media != null && shown.size > 1) item(key = "grouping", contentType = "grouping") {
+                dev.nostafobic.prism.design.GlassChoiceChip("Group series", grouping, {
+                    grouping = !grouping
+                    libraryPrefs.edit().putBoolean("group", grouping).apply()
+                })
+            }
             when {
                 media == null -> item(key = "loading", contentType = "loading") { GlassProgress(null) }
                 shown.isEmpty() -> item(key = "empty", contentType = "empty") {
@@ -264,11 +324,14 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                         if (none) (if (kind == LibraryKind.Audio) "No songs yet" else "No videos yet") else "No matches",
                         if (none) "Videos and audio you download appear here." else "Try another search.")
                 }
+                // beta47 (owner, like VLC): videos in two columns, groups as one card.
+                kind == LibraryKind.Video -> videoGrid(entries, onOpen = { item -> onPlay(playable, playable.indexOf(item)) },
+                    onGroup = { openGroup = it.title }, onHold = share)
                 else -> items(shown, key = { it.uri.toString() }, contentType = { "file" }) { item ->
                     LibraryRow(item, onOpen = {
                         if (item.playable) onPlay(playable, playable.indexOf(item))
                         else runCatching { GrabFiles.open(context, item.uri, item.name) }
-                    }, onShare = { runCatching { GrabFiles.open(context, item.uri, item.name, true) } })
+                    }, onShare = { share(item) })
                 }
             }
             if (media != null) item(key = "count", contentType = "count") {
@@ -278,6 +341,95 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
         }
     }
 }
+
+/** beta47: [entries] two to a row. */
+internal fun androidx.compose.foundation.lazy.LazyListScope.videoGrid(entries: List<VideoGroups.Entry<LibraryItem>>, onOpen: (LibraryItem) -> Unit,
+    onGroup: (VideoGroups.Entry.Group<LibraryItem>) -> Unit, onHold: (LibraryItem) -> Unit, numbered: Boolean = false) {
+    val rows = entries.chunked(2)
+    items(rows.size, key = { i -> "row:" + rows[i].joinToString("|") { e -> entryKey(e) } }, contentType = { "videos" }) { i ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
+            for (slot in 0 until 2) {
+                val e = rows[i].getOrNull(slot)
+                if (e == null) Spacer(Modifier.weight(1f))
+                else when (e) {
+                    is VideoGroups.Entry.Single -> VideoCard(e.item, Modifier.weight(1f), onClick = { onOpen(e.item) }, onHold = { onHold(e.item) },
+                        number = if (numbered) i * 2 + slot + 1 else 0)
+                    is VideoGroups.Entry.Group -> VideoCard(e.items.first(), Modifier.weight(1f), group = e, onClick = { onGroup(e) }, onHold = null)
+                }
+            }
+        }
+    }
+}
+
+private fun entryKey(e: VideoGroups.Entry<LibraryItem>) = when (e) {
+    is VideoGroups.Entry.Single -> e.item.uri.toString()
+    is VideoGroups.Entry.Group -> "group:" + e.title
+}
+
+/** beta47: "1080p", "4K"… from the picture's long side, so cropped (wide) and upright videos read right. */
+internal fun resolutionLabel(width: Int, height: Int): String? {
+    val long = maxOf(width, height)
+    val short = minOf(width, height)
+    return when {
+        long <= 0 -> null
+        long >= 3200 -> "4K"
+        long >= 2400 -> "1440p"
+        long >= 1800 -> "1080p"
+        long >= 1200 -> "720p"
+        long >= 800 -> "480p"
+        else -> "${short}p"
+    }
+}
+
+/**
+ * beta47: a video (or a group) as a card: the picture at 16:9 with its resolution and length on it, the name below.
+ * A group's card shows its first video, a stacked edge and how many videos it holds.
+ */
+@Composable
+private fun VideoCard(item: LibraryItem, modifier: Modifier, group: VideoGroups.Entry.Group<LibraryItem>? = null, onClick: () -> Unit,
+    onHold: (() -> Unit)?, number: Int = 0) {
+    val context = LocalContext.current
+    var thumb by remember(item.uri, item.modified) { mutableStateOf(Thumbnails.peek(item, CARD_PX)) }
+    if (thumb == null && !Thumbnails.known(item, CARD_PX)) LaunchedEffect(item.uri, item.modified) { thumb = Thumbnails.load(context, item, CARD_PX) }
+    var info by remember(item.uri, item.modified) { mutableStateOf(Thumbnails.peekInfo(item)) }
+    if (info == null) LaunchedEffect(item.uri, item.modified) { info = Thumbnails.info(context, item) }
+    val shape = RoundedCornerShape(PrismRadius.media)
+    val title = group?.title ?: item.name.substringBeforeLast('.')
+    Column(modifier.entrance(), verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
+        Box {
+            // A group's stacked edge: two slimmer cards behind this one.
+            if (group != null) {
+                Box(Modifier.padding(horizontal = 14.dp).fillMaxWidth().height(10.dp).clip(shape).background(PrismColors.Muted.copy(alpha = 0.18f)))
+                Box(Modifier.padding(horizontal = 7.dp, vertical = 5.dp).fillMaxWidth().height(10.dp).clip(shape).background(PrismColors.Muted.copy(alpha = 0.30f)))
+            }
+            // Every card leaves room for a group's stacked edge, so cards side by side line up.
+            Box(Modifier.padding(top = 10.dp).fillMaxWidth().aspectRatio(16f / 9).clip(shape)
+                .then(if (onHold != null) Modifier.prismCombinedClickable(label = "Play $title", longLabel = "Share", depth = PrismMotion.PressDepthLarge,
+                    shape = shape, onLongClick = onHold, onClick = onClick)
+                    else Modifier.prismClickable(label = "Open $title", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick))
+                .glass(shape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
+                PrismIcon(R.drawable.ic_video, null, tint = PrismColors.Muted)
+                thumb?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                val badge = Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
+                info?.let { resolutionLabel(it.width, it.height) }?.let {
+                    PrismText(it, badge.align(Alignment.TopStart).let { m -> Modifier.padding(PrismSpace.xs).then(m) }, style = Prism.type.caption, color = Color.White)
+                }
+                val corner = when {
+                    group != null -> "${group.items.size} videos"
+                    (info?.durationMs ?: 0) > 0 -> mediaClock(info!!.durationMs)
+                    else -> null
+                }
+                corner?.let { PrismText(it, Modifier.align(Alignment.BottomEnd).padding(PrismSpace.xs).then(badge), style = Prism.type.caption, color = Color.White) }
+                if (number > 0) PrismText("$number", Modifier.align(Alignment.BottomStart).padding(PrismSpace.xs).then(badge), style = Prism.type.caption, color = Color.White)
+            }
+        }
+        PrismText(title, style = Prism.type.label, maxLines = 1)
+        Note(if (group != null) Formatter.formatShortFileSize(context, group.items.sumOf { it.size })
+            else listOfNotNull(Formatter.formatShortFileSize(context, item.size), DateUtils.getRelativeTimeSpanString(item.modified).toString()).joinToString(" · "))
+    }
+}
+
+private const val CARD_PX = 480
 
 @Composable
 private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Unit) {

@@ -17,6 +17,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.prism.design.PrismTheme
@@ -96,13 +97,15 @@ class Beta43Test {
         compose.onNodeWithContentDescription("Play").assertDoesNotExist()
         compose.onNodeWithContentDescription("Swipe to unlock").assertExists()
         shoot("player-video-locked")
-        // The unlock slider goes away by itself.
-        compose.mainClock.advanceTimeBy(4_000)
+        // The unlock slider goes away by itself (beta47: after 5 s).
+        compose.mainClock.advanceTimeBy(5_500)
         compose.onNodeWithContentDescription("Swipe to unlock").assertDoesNotExist()
         calls.clear()
-        // Double taps, swipes and the back gesture do nothing but bring the unlock slider back.
+        // Double taps and swipes do nothing to the video (beta47: each tap shows or hides the overlay, so a double tap
+        // shows it and hides it again; a swipe only shows it).
         compose.onRoot().performTouchInput { doubleClick(Offset(width * 0.85f, height * 0.5f)) }
         compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithContentDescription("Swipe to unlock").assertDoesNotExist()
         compose.onRoot().performTouchInput { swipe(Offset(width * 0.2f, height * 0.3f), Offset(width * 0.8f, height * 0.3f), 300) }
         compose.mainClock.advanceTimeBy(500)
         assertEquals(emptyList<String>(), calls)

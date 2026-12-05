@@ -225,7 +225,9 @@ private fun BoxScope.Chrome(
     androidx.compose.animation.AnimatedVisibility(mini != null,
         Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
             .padding(start = PrismSpace.l, end = PrismSpace.l, bottom = TabBarClearance - PrismSpace.s).widthIn(max = 560.dp),
-        enter = androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { it } + androidx.compose.animation.fadeIn(),
+        // beta47: right after the player shrank onto it, the floating video box is simply there.
+        enter = if (dev.nostafobic.prism.MiniBox.handedOver()) androidx.compose.animation.EnterTransition.None
+            else androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { it } + androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.slideOutVertically(spring(dampingRatio = 1f, stiffness = 500f)) { it } + androidx.compose.animation.fadeOut(),
     ) { shown.value?.invoke(Modifier) }
     // A page's own bottom bar (beta22) rises in place of the tab bar.

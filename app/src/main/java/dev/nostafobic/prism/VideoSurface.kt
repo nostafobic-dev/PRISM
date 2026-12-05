@@ -26,15 +26,18 @@ import androidx.media3.common.Player
  * picture-in-picture counts) over the mini player (rank [MINI], only while its screen is in front).
  */
 @Composable
-internal fun VideoSurface(player: Player, modifier: Modifier = Modifier, rank: Int, visibleFrom: Lifecycle.State) {
+internal fun VideoSurface(player: Player, modifier: Modifier = Modifier, rank: Int, visibleFrom: Lifecycle.State, texture: Boolean = false) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var view by remember { mutableStateOf<SurfaceView?>(null) }
-    AndroidView(factory = ::SurfaceView, modifier = modifier, onReset = {}, update = { view = it })
+    var view by remember { mutableStateOf<android.view.View?>(null) }
+    // beta47: the floating mini player draws into a TextureView, which follows its rounded clip and animations;
+    // the full player keeps the SurfaceView (lighter, and HDR where the phone has it).
+    AndroidView(factory = { if (texture) android.view.TextureView(it) else SurfaceView(it) }, modifier = modifier, onReset = {}, update = { view = it })
     val surface = view ?: return
     DisposableEffect(surface, player, lifecycle) {
+        val can = { player.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE) }
         val claim = VideoSurfaces.claim(rank,
-            attach = { if (player.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)) player.setVideoSurfaceView(surface) },
-            detach = { if (player.isCommandAvailable(Player.COMMAND_SET_VIDEO_SURFACE)) player.clearVideoSurfaceView(surface) })
+            attach = { if (can()) when (surface) { is SurfaceView -> player.setVideoSurfaceView(surface); is android.view.TextureView -> player.setVideoTextureView(surface) } },
+            detach = { if (can()) when (surface) { is SurfaceView -> player.clearVideoSurfaceView(surface); is android.view.TextureView -> player.clearVideoTextureView(surface) } })
         // Called at once with the current state, then on every change.
         val watch = LifecycleEventObserver { _, _ -> claim.visible(lifecycle.currentState.isAtLeast(visibleFrom)) }
         lifecycle.addObserver(watch)

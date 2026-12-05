@@ -118,6 +118,8 @@ object PrismRadius {
     val control = 999.dp
     val tile = 24.dp
     val card = 28.dp
+    /** beta47: video cards and the floating video box: rounded, but still a picture. */
+    val media = 16.dp
     val sheet = 32.dp
 }
 

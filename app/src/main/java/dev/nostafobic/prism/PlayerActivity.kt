@@ -131,6 +131,9 @@ class PlayerActivity : ComponentActivity() {
             refresh(c, null)
             tick(c)
         }
+        // beta47: opened by tapping the floating mini player: the video grows out of where it was.
+        val fromMini = if (savedInstanceState == null) intent.getFloatArrayExtra(FROM_MINI)?.takeIf { it.size == 4 }
+            ?.let { androidx.compose.ui.geometry.Rect(it[0], it[1], it[2], it[3]) } else null
         val store = GrabStore.get(this)
         lifecycleScope.launch { PlaybackService.sleep.collect { view = view.copy(sleep = it) } }
         setContent { dev.nostafobic.prism.AppLockGate {
@@ -147,7 +150,7 @@ class PlayerActivity : ComponentActivity() {
                     c == null -> Box(Modifier.fillMaxSize().background(Color.Black))
                     // beta39: the full player's picture wins over the mini player's while this screen is started (PiP too).
                     pip -> VideoSurface(c, Modifier.fillMaxSize().background(Color.Black), FULL, androidx.lifecycle.Lifecycle.State.STARTED)
-                    else -> PlayerUi(view, clock, actions, art, tint, fullscreen, ::thumbnail, rotation = rotation) { modifier ->
+                    else -> PlayerUi(view, clock, actions, art, tint, fullscreen, ::thumbnail, rotation = rotation, fromMini = fromMini) { modifier ->
                         VideoSurface(c, modifier, FULL, androidx.lifecycle.Lifecycle.State.STARTED)
                     }
                 }
@@ -558,6 +561,15 @@ class PlayerActivity : ComponentActivity() {
         fun expand(context: Context) {
             context.startActivity(Intent(context, PlayerActivity::class.java), rise(context))
         }
+
+        /** beta47: opens the player growing out of the floating mini player at [from] (window pixels). */
+        fun expand(context: Context, from: androidx.compose.ui.geometry.Rect) {
+            val intent = Intent(context, PlayerActivity::class.java).putExtra(FROM_MINI, floatArrayOf(from.left, from.top, from.right, from.bottom))
+            val fade = runCatching { android.app.ActivityOptions.makeCustomAnimation(context, R.anim.player_fade_in, R.anim.player_stay).toBundle() }.getOrNull()
+            context.startActivity(intent, fade)
+        }
+
+        internal const val FROM_MINI = "fromMini"
 
         private fun rise(context: Context): Bundle? =
             runCatching { android.app.ActivityOptions.makeCustomAnimation(context, R.anim.player_open, R.anim.player_stay).toBundle() }.getOrNull()

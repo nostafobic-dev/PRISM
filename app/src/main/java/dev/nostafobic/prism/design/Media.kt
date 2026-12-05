@@ -1,5 +1,7 @@
 package dev.nostafobic.prism.design
 
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.layout.onSizeChanged
@@ -332,9 +334,11 @@ fun MediaProgress(position: () -> Long, duration: () -> Long, modifier: Modifier
 }
 
 /**
- * beta46: a slider that only a deliberate swipe moves to the end (the locked player, like VLC's idea): the knob
- * follows the finger, the label fades as it travels, and letting go before the end sends it back. Accessibility
- * services get an "Unlock" action instead of the swipe. [onTouch] is called while the knob is held.
+ * beta46: a slider that only a deliberate swipe moves to the end (the locked player, like VLC's idea).
+ * beta47 (owner: "interactive like VLC"): a tap on it nudges the knob part way and lets it spring back, to show
+ * the gesture; while dragged, a soft trail fills behind the knob and the label fades under it; at rest a glint
+ * runs across the label. Letting go before the end sends the knob back. Accessibility services get an "Unlock"
+ * action instead of the swipe. [onTouch] is called while it's touched.
  */
 @Composable
 fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: String = "Swipe to unlock", onTouch: () -> Unit = {}) {
@@ -346,14 +350,44 @@ fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: St
     val density = androidx.compose.ui.platform.LocalDensity.current
     var width by remember { mutableIntStateOf(0) }
     val end = { (width - with(density) { (knob + pad * 2).toPx() }).coerceAtLeast(1f) }
+    val glint by androidx.compose.animation.core.rememberInfiniteTransition(label = "Glint").animateFloat(-0.4f, 1.4f,
+        androidx.compose.animation.core.infiniteRepeatable(tween(2_200, delayMillis = 600, easing = androidx.compose.animation.core.LinearEasing)), label = "Glint")
     val shape = RoundedCornerShape(50)
+    fun nudge() {
+        onTouch()
+        PrismHaptics.tick(view)
+        scope.launch {
+            travel.animateTo(end() * 0.32f, tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+            travel.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = 380f))
+        }
+    }
     Box(modifier.width(264.dp).height(knob + pad * 2).background(Color(0x99000000), shape).border(1.dp, Color(0x33FFFFFF), shape)
         .onSizeChanged { width = it.width }
+        // The trail behind the knob, growing with it.
+        .drawBehind {
+            val reach = travel.value + with(density) { (knob + pad * 2).toPx() }
+            if (travel.value > 0f) drawRoundRect(Color.White.copy(alpha = 0.10f + 0.12f * (travel.value / end()).coerceIn(0f, 1f)),
+                size = Size(reach.coerceAtMost(size.width), size.height), cornerRadius = CornerRadius(size.height / 2))
+        }
+        .pointerInput(Unit) { detectTapGestures(onTap = { nudge() }) }
         .semantics { contentDescription = label; onClick(label = "Unlock") { onUnlock(); true } },
         contentAlignment = Alignment.CenterStart) {
-        PrismText(label, Modifier.align(Alignment.Center).padding(start = knob).graphicsLayer { alpha = 1f - (travel.value / end()).coerceIn(0f, 1f) * 1.4f },
-            style = Prism.type.label, color = Color.White, maxLines = 1)
-        Box(Modifier.padding(pad).size(knob).offset { IntOffset(travel.value.roundToInt(), 0) }.background(Color.White, CircleShape)
+        PrismText(label, Modifier.align(Alignment.Center).padding(start = knob)
+            .graphicsLayer { alpha = 1f - (travel.value / end()).coerceIn(0f, 1f) * 1.4f; compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                // The glint, only at rest.
+                if (travel.value == 0f) {
+                    val x = size.width * glint
+                    drawRect(Brush.linearGradient(listOf(Color.Transparent, Color.White, Color.Transparent), start = Offset(x - size.width * 0.25f, 0f), end = Offset(x + size.width * 0.25f, 0f)),
+                        blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
+                }
+            },
+            style = Prism.type.label, color = Color.White.copy(alpha = 0.72f), maxLines = 1)
+        Box(Modifier.padding(pad).size(knob).offset { IntOffset(travel.value.roundToInt(), 0) }
+            .graphicsLayer { val p = (travel.value / end()).coerceIn(0f, 1f); scaleX = 1f + 0.06f * p; scaleY = 1f + 0.06f * p }
+            .background(Color.White, CircleShape)
+            .pointerInput(Unit) { detectTapGestures(onTap = { nudge() }) }
             .pointerInput(Unit) {
                 var armed = false
                 detectHorizontalDragGestures(
@@ -365,7 +399,7 @@ fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: St
                                 PrismHaptics.confirm(view)
                                 onUnlock()
                                 travel.snapTo(0f)
-                            } else travel.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+                            } else travel.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 460f))
                             armed = false
                         }
                     },
