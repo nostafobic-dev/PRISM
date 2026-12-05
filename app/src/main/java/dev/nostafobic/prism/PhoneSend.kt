@@ -1,28 +1,21 @@
 package dev.nostafobic.prism
 
 import android.content.Context
-import android.net.Uri
-import android.provider.OpenableColumns
 import dev.nostafobic.prism.watch.WatchLink
 import dev.nostafobic.prism.watch.WatchTrust
 import dev.nostafobic.prism.watch.watchName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
 import java.io.InputStream
 import java.net.URL
-import java.security.MessageDigest
 import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -58,11 +51,10 @@ internal data class PhoneLink(val base: String, val ca: String?, val code: Strin
 }
 
 /**
- * Sends files from this phone to another PRISM phone's Receive screen on the same network (beta11, owner: Share =
- * Send + Receive). This phone talks to the other phone's hub like a paired browser does: it pairs with that phone's
- * code, offers each file, uploads it in 1 MiB chunks over HTTPS and asks the other phone to check its SHA-256. The
- * other phone's certificate is trusted only if its authority matches the fingerprint in the QR code, or the one the
- * user compared by eye. This phone's own hub doesn't need to run. Cancelling stops at once and withdraws the offer.
+ * This phone joined to another phone's hub (beta11; beta59, owner: pairing happens once, in Hub › Connect). It talks
+ * to that hub like a paired browser does: it pairs with that phone's code, then [Sharing] sends and receives through
+ * it. The other phone's certificate is trusted only if its authority matches the fingerprint in the QR code, or the
+ * one the user compared by eye. This phone's own hub doesn't need to run.
  */
 internal object PhoneSend {
     sealed interface State {
@@ -74,41 +66,24 @@ internal object PhoneSend {
         data class Failed(val message: String) : State
     }
 
-    data class Item(val key: Long, val name: String, val size: Long, val sent: Long = 0, val status: Status = Status.Waiting,
-        val code: String = "", val message: String = "") {
-        val progress get() = if (size > 0) (sent.toFloat() / size).coerceIn(0f, 1f) else 0f
-    }
-
-    enum class Status { Waiting, Asking, Sending, Checking, Done, Failed, Cancelled }
-
     private val stateFlow = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = stateFlow.asStateFlow()
-    private val itemsFlow = MutableStateFlow<List<Item>>(emptyList())
-    val items: StateFlow<List<Item>> = itemsFlow.asStateFlow()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    @Volatile private var job: Job? = null
-    @Volatile private var current: String? = null
-    private var next = 0L
-
-    val sending get() = job?.isActive == true
 
     init {
         // The beta log: connection steps and errors, never the address's pairing code.
         scope.launch {
             stateFlow.collect { state ->
                 PrismLog.i("send", when (state) {
-                    is State.Failed -> "Sending to a phone: Failed · ${state.message}"
-                    is State.Connecting -> "Sending to a phone: connecting to ${state.link.hostPort}"
-                    is State.Connected -> "Sending to a phone: connected to ${state.link.hostPort}"
-                    else -> "Sending to a phone: ${state.javaClass.simpleName}"
+                    is State.Failed -> "Joined hub: Failed · ${state.message}"
+                    is State.Connecting -> "Joined hub: connecting to ${state.link.hostPort}"
+                    is State.Connected -> "Joined hub: connected to ${state.link.hostPort}"
+                    else -> "Joined hub: ${state.javaClass.simpleName}"
                 })
             }
         }
     }
-
-    /** A file to send: its name, its size (-1 when unknown), its type, and a way to read it from the start. */
-    class Source(val name: String, val size: Long, val mime: String, val open: () -> InputStream)
 
     /** Checks the other phone, then pairs with [code] under this phone's name. */
     fun connect(context: Context, link: PhoneLink, code: String) = connect(watchName(context), link, code)
@@ -118,7 +93,6 @@ internal object PhoneSend {
 
     /** Checks the other phone, then pairs as [name] with [code]. A link without a fingerprint stops at [State.Confirm]. */
     fun connect(name: String, link: PhoneLink, code: String) {
-        if (sending) return
         stateFlow.value = State.Connecting(link)
         scope.launch {
             stateFlow.value = try {
@@ -143,145 +117,42 @@ internal object PhoneSend {
 
     private suspend fun pair(name: String, link: PhoneLink, ca: String, code: String): State {
         WatchTrust.trust(link.watch, ca)
-        call(link, "POST", "/api/pair", JSONObject().put("name", name).put("code", code))
+        // beta59: "app" tells the hub this is a PRISM phone, which takes files sent to it by itself.
+        call(link, "POST", "/api/pair", JSONObject().put("name", name).put("code", code).put("app", true))
         return State.Connected(link.copy(ca = ca, code = null))
     }
 
-    /** Sends the files at [uris] one after another to the connected phone. */
-    fun send(context: Context, uris: List<Uri>) {
-        val resolver = context.applicationContext.contentResolver
-        send(uris.map { uri ->
-            val (name, size) = runCatching {
-                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use {
-                    if (it.moveToFirst()) (it.getString(0) ?: "file") to (if (it.isNull(1)) -1L else it.getLong(1)) else null
-                }
-            }.getOrNull() ?: ((uri.lastPathSegment ?: "file") to -1L)
-            Source(name, size, resolver.getType(uri) ?: GrabFiles.mimeType(name)) {
-                requireNotNull(resolver.openInputStream(uri)) { "This file can't be opened." }
-            }
-        })
-    }
-
-    /** Sends [sources] one after another to the connected phone, after anything already queued. */
-    fun send(sources: List<Source>) {
-        val link = (stateFlow.value as? State.Connected)?.link ?: return
-        val queued = sources.map { source -> source to Item(next++, sanitizeName(source.name), source.size) }
-        itemsFlow.update { it.filter { i -> i.status !in setOf(Status.Done, Status.Cancelled) } + queued.map { q -> q.second } }
-        val previous = job
-        job = scope.launch {
-            previous?.join()
-            for ((source, item) in queued) {
-                if (itemsFlow.value.none { it.key == item.key && it.status == Status.Waiting }) continue
-                try { upload(link, source, item) }
-                catch (e: CancellationException) {
-                    withdraw(link)
-                    mark(item.key) { it.copy(status = Status.Cancelled, message = "Stopped") }
-                    itemsFlow.update { all -> all.map { if (it.status == Status.Waiting) it.copy(status = Status.Cancelled, message = "Stopped") else it } }
-                    throw e
-                } catch (e: Exception) {
-                    PrismLog.w("send", "Sending a file (${item.size} bytes) failed: ${friendly(e)}", e)
-                    withdraw(link)
-                    mark(item.key) { it.copy(status = Status.Failed, message = friendly(e)) }
-                    if (e is HttpFailure && e.status == 401) {
-                        stateFlow.value = State.Failed("The other phone ended this connection. Pair again with its new code.")
-                        break
-                    }
-                }
-            }
-        }
-    }
-
-    private suspend fun upload(link: PhoneLink, source: Source, item: Item) {
-        // The real size when the provider didn't say: count it once.
-        val size = item.size.takeIf { it >= 0 } ?: withContext(Dispatchers.IO) { source.open().use { input -> count(input) } }
-        mark(item.key) { it.copy(size = size) }
-        val offer = call(link, "POST", "/api/action", JSONObject().put("op", "offer").put("to", "host").put("name", item.name)
-            .put("size", size).put("mime", source.mime).put("sha256", ""))
-        val id = offer.getString("id")
-        current = id
-        // beta55: the other phone's user says yes in a pop-up; until then it waits.
-        var status = offerStatus(link, id)
-        if (status == "pending") mark(item.key) { it.copy(status = Status.Asking) }
-        while (status == "pending") { delay(1000); status = offerStatus(link, id) }
-        if (status !in setOf("accepted", "transferring")) throw IOException(when (status) {
-            "declined" -> "The other phone declined it."
-            "expired" -> "Not accepted within 5 minutes."
-            else -> "The other phone can't take it now."
-        })
-        mark(item.key) { it.copy(status = Status.Sending, code = "") }
-        val hash = MessageDigest.getInstance("SHA-256")
-        val buffer = ByteArray(1024 * 1024)
-        var offset = 0L
-        withContext(Dispatchers.IO) {
-            source.open().use { input ->
-                while (offset < size) {
-                    ensureActive()
-                    val count = fill(input, buffer, minOf(buffer.size.toLong(), size - offset).toInt())
-                    if (count <= 0) throw IOException("The file got shorter while sending.")
-                    hash.update(buffer, 0, count)
-                    offset = chunk(link, id, offset, buffer, count)
-                    mark(item.key) { it.copy(sent = offset) }
-                }
-            }
-        }
-        mark(item.key) { it.copy(status = Status.Checking) }
-        call(link, "POST", "/api/action", JSONObject().put("op", "finish").put("id", id).put("sha256", hex(hash.digest())), readTimeout = 600_000)
-        current = null
-        PrismLog.i("send", "Sent a file ($size bytes)")
-        mark(item.key) { it.copy(status = Status.Done, sent = size) }
-    }
-
-    private suspend fun offerStatus(link: PhoneLink, id: String): String {
-        val offers = call(link, "GET", "/api/state").optJSONArray("offers") ?: return "expired"
-        for (i in 0 until offers.length()) offers.getJSONObject(i).takeIf { it.optString("id") == id }?.let { return it.optString("status") }
-        return "expired"
-    }
-
-    /** Takes back an unfinished offer so the other phone frees its space at once. */
-    private fun withdraw(link: PhoneLink) {
-        val id = current ?: return
-        current = null
-        scope.launch { runCatching { call(link, "POST", "/api/action", JSONObject().put("op", "decline").put("id", id)) } }
-    }
-
-    /** Stops the file being sent and everything after it. */
-    fun cancel() { job?.cancel() }
-
     /** Forgets the other phone. Its session ends on its own after four hours, or when it disconnects this phone. */
-    fun disconnect() {
-        cancel()
-        stateFlow.value = State.Idle
+    fun disconnect() { stateFlow.value = State.Idle }
+
+    /** The other phone ended this phone's session (it answered 401). */
+    fun ended() {
+        if (stateFlow.value is State.Connected) stateFlow.value = State.Failed("The other phone ended this connection. Connect again with its new code.")
     }
 
-    fun clearFinished() = itemsFlow.update { all -> all.filter { it.status in setOf(Status.Waiting, Status.Asking, Status.Sending, Status.Checking) } }
-
-    private fun mark(key: Long, change: (Item) -> Item) = itemsFlow.update { all -> all.map { if (it.key == key) change(it) else it } }
-
-    private fun count(input: InputStream): Long {
+    internal fun count(input: InputStream): Long {
         val buffer = ByteArray(256 * 1024)
         var total = 0L
         while (true) { val n = input.read(buffer); if (n < 0) return total; total += n }
     }
 
-    private fun fill(input: InputStream, buffer: ByteArray, want: Int): Int {
+    internal fun fill(input: InputStream, buffer: ByteArray, want: Int): Int {
         var got = 0
         while (got < want) { val n = input.read(buffer, got, want - got); if (n < 0) break; got += n }
         return got
     }
 
-    private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
+    internal class HttpFailure(val status: Int, message: String) : IOException(message)
 
-    private class HttpFailure(val status: Int, message: String) : IOException(message)
-
-    private fun friendly(e: Throwable): String = when (e) {
+    internal fun friendly(e: Throwable): String = when (e) {
         is HttpFailure -> e.message.orEmpty()
         is java.net.SocketTimeoutException, is java.net.ConnectException, is java.net.NoRouteToHostException ->
-            "Couldn't reach the other phone. Check that both are on the same Wi-Fi and its Receive screen is open."
+            "Couldn't reach the other phone. Check that both are on the same network and its hub is on."
         is javax.net.ssl.SSLException -> "The other phone's connection couldn't be verified."
         else -> e.message?.takeIf { it.isNotBlank() } ?: "Sending failed."
     }
 
-    private suspend fun chunk(link: PhoneLink, id: String, offset: Long, data: ByteArray, count: Int): Long = withContext(Dispatchers.IO) {
+    internal suspend fun chunk(link: PhoneLink, id: String, offset: Long, data: ByteArray, count: Int): Long = withContext(Dispatchers.IO) {
         val connection = URL("${link.base}/api/chunk/$id?offset=$offset").openConnection() as HttpsURLConnection
         connection.requestMethod = "POST"
         connection.connectTimeout = 8000; connection.readTimeout = 60_000
@@ -294,7 +165,7 @@ internal object PhoneSend {
         read(connection).getLong("offset")
     }
 
-    private suspend fun call(link: PhoneLink, method: String, path: String, body: JSONObject? = null, readTimeout: Int = 20_000): JSONObject =
+    internal suspend fun call(link: PhoneLink, method: String, path: String, body: JSONObject? = null, readTimeout: Int = 20_000): JSONObject =
         withContext(Dispatchers.IO) {
             val connection = URL(link.base + path).openConnection() as HttpsURLConnection
             connection.requestMethod = method
@@ -314,7 +185,7 @@ internal object PhoneSend {
         }
 
     /** Reads the answer whole, so the connection can be used again for the next chunk. */
-    private fun read(connection: HttpsURLConnection): JSONObject {
+    internal fun read(connection: HttpsURLConnection): JSONObject {
         try {
             val code = connection.responseCode
             val text = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader()?.use { it.readText() }.orEmpty()

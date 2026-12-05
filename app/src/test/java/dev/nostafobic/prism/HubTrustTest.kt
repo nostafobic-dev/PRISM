@@ -65,7 +65,7 @@ class HubTrustTest {
         compose.setContent {
             PrismTheme(spectrum = true, glass = GlassStyle()) {
                 PrismScaffold(dev.nostafobic.prism.ui.shell.Side.Hub, dev.nostafobic.prism.ui.shell.Destination.Hub, listOf(GlassTab("hub", "Hub", R.drawable.ic_hub)), {}, ToastState(), dev.nostafobic.prism.ui.shell.TitleCollapse(), {}, {}) { _ ->
-                    ConnectPage(snapshot, viewModel()) {}
+                    BrowserSetupPage(snapshot, viewModel()) {}
                 }
             }
         }

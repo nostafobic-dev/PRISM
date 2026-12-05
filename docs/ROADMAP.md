@@ -2,6 +2,18 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta59: the Hub redesign, round one (owner)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | One room: a phone joins another's hub once (pairing code, QR or typed); anyone sends to anyone, one or several, through the hub phone (`Sharing`, `HostRoom`, `JoinedRoom`) | ✅ code (N-128, N-129) |
+| 2 | Hub tab: state + connecting in one panel (Pairing code, Browser setup, Join a hub), devices, remote access; Devices tab removed | ✅ code (N-130) |
+| 3 | Share tab: connect first; Send (recipients, explorer with kinds and folders, live progress, declines); Receive (received list, + to send back) | ✅ code (N-131) |
+| 4 | Broadcast tab: Go live / Watch | ✅ code (N-132) |
+| 5 | Hub mark in the top bar on every side | ✅ code (N-133) |
+| 6 | Notices at the top for files sent to you (`TopBanner`), on the hub phone and joined phones | ✅ code (N-134) |
+| 7 | Privacy policy text for joining and sharing | ⏳ waits for the owner's OK |
+
 ## 2.0.0-beta58: code windows have only Done (owner)
 
 | # | Item | Status |

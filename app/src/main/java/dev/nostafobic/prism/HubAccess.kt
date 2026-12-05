@@ -15,8 +15,9 @@ internal fun array(items: Collection<*>) = JSONArray(items)
 internal fun id() = UUID.randomUUID().toString()
 internal fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 
-internal data class HubPeer(val id: String, val name: String, val until: Long) {
-    fun json() = obj("id" to id, "name" to name, "host" to (id == "host"))
+/** A device in the room. [app]: a PRISM phone that joined (beta59), which takes files itself; otherwise a browser. */
+internal data class HubPeer(val id: String, val name: String, val until: Long, val app: Boolean = false) {
+    fun json() = obj("id" to id, "name" to name, "host" to (id == "host"), "app" to (app || id == "host"))
 }
 /** A one-time code. [ttlMs] is relative so browsers never depend on the host's clock (F-02 §2.9). */
 internal data class Ticket(val code: String, val until: Long, val ttlMs: Long) {
@@ -153,12 +154,12 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         graced.entries.removeAll { it.value.until <= time }
     }
 
-    @Synchronized fun pair(name: String, code: String, address: String): String {
+    @Synchronized fun pair(name: String, code: String, address: String, app: Boolean = false): String {
         val label = name.filter { !it.isISOControl() }.trim().take(48)
         insist(label.isNotBlank(), 400, "Enter a device name.")
         insist(peers().size <= 32, 409, "Disconnect a device before pairing another.")
         consume("pair", code, address)
-        return token().also { sessions[it] = HubPeer(id(), label, now() + 4 * 3_600_000L) }
+        return token().also { sessions[it] = HubPeer(id(), label, now() + 4 * 3_600_000L, app) }
     }
     @Synchronized fun session(key: String): HubPeer {
         val peer = sessions[key] ?: throw HubError(401, "Pair this device to continue.")

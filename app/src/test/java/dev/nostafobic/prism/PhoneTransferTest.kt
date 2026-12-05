@@ -24,12 +24,16 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.random.Random
 
-/** Hub routes that act like the real hub's offer, finish, decline and state, for phone-to-phone tests. */
+/**
+ * Hub routes that act like the real hub's state, offer, accept, decline, finish and collected, for phone-to-phone
+ * tests. A file the host phone accepted is "saved" once it's complete, as the real hub saves it into Received.
+ */
 internal fun transferRoutes(access: HubAccess, library: HubLibrary, clock: () -> Long) = object : HubRoutes {
     override val access = access
     override val library = library
     override val broadcast = BroadcastHub(access, clock)
-    override fun state(peer: HubPeer) = obj("offers" to array(library.offered(peer.id).map { it.json() }))
+    override fun state(peer: HubPeer) = obj("self" to peer.json(), "devices" to array(access.peers().map { it.json() }),
+        "offers" to array(library.offered(peer.id).map { it.json() }))
     override fun action(peer: HubPeer, data: JSONObject): JSONObject {
         val id = data.optString("id")
         when (data.getString("op")) {
@@ -38,8 +42,13 @@ internal fun transferRoutes(access: HubAccess, library: HubLibrary, clock: () ->
                     data.optLong("size", -1), data.optString("sha256"), null)
                 return obj("id" to offer.id)
             }
-            "finish" -> library.finish(id, peer.id, data.getString("sha256"))
+            "accept" -> library.accept(id, peer.id)
+            "finish" -> {
+                library.finish(id, peer.id, data.getString("sha256"))
+                library.takeAutoSave(id)?.let { it.saved = it.name; it.saving = false }
+            }
             "decline" -> library.decline(id, peer.id)
+            "collected" -> library.collected(id, peer.id)
         }
         return obj("ok" to true)
     }
@@ -77,8 +86,9 @@ class ReceiveScreenTest {
         val other = library.offer(phone, "host", "b.bin", "application/octet-stream", 4, "", null)
         assertEquals("pending", waiting.status)
         assertEquals(listOf(waiting.id, other.id), library.waitingFor("host").map { it.id })
-        assertEquals(1, incomingRequests(library.waitingFor("host")).size)
-        assertEquals(8L, incomingRequests(library.waitingFor("host")).single().bytes)
+        val asked = incomingRequests(library.waitingFor("host").map { Sharing.incomingRow(it.row(), host = true) })
+        assertEquals(1, asked.size)
+        assertEquals(8L, asked.single().bytes)
         library.accept(waiting.id, "host")
         assertEquals("accepted", waiting.status)
         assertTrue(waiting.auto)
@@ -99,41 +109,49 @@ class ReceiveScreenTest {
     /** What the pop-up does when the user taps Accept: every waiting file from that sender is taken. */
     private fun acceptAll(library: HubLibrary) = library.waitingFor("host").forEach { runCatching { library.accept(it.id, "host") } }
 
-    private fun source(name: String, bytes: ByteArray) = PhoneSend.Source(name, bytes.size.toLong(), "video/mp4") { bytes.inputStream() }
+    private fun source(name: String, bytes: ByteArray): ShareFile {
+        val file = temp.newFile(name).apply { writeBytes(bytes) }
+        return ShareFile(name, bytes.size.toLong(), "video/mp4") { file }
+    }
 
     private suspend fun connected(): PhoneSend.State = withTimeout(10_000) {
         PhoneSend.state.first { it is PhoneSend.State.Connected || it is PhoneSend.State.Failed || it is PhoneSend.State.Confirm }
     }
 
     private suspend fun finished() = withTimeout(20_000) {
-        PhoneSend.items.first { list -> list.isNotEmpty() && list.all { it.status == PhoneSend.Status.Done || it.status == PhoneSend.Status.Failed } }
+        Sharing.outgoing.first { list -> list.isNotEmpty() && list.none { it.phase.active } }
     }
 
-    @After fun forget() { PhoneSend.disconnect(); PhoneSend.clearFinished() }
+    /** The host phone, as a joined phone sees it in the room. */
+    private suspend fun hostDevice() = withTimeout(10_000) { Sharing.devices.first { list -> list.any { it.host } } }.first { it.host }
 
-    /** Sending to another phone end to end, over the hub's real HTTPS server with its own authority (chunks go over POST). */
-    @Test fun sendsAFileToAnotherPhonesReceiveScreen() = runBlocking {
+    @After fun forget() { PhoneSend.disconnect(); Sharing.reset() }
+
+    /** Sending to the hub phone end to end, over the hub's real HTTPS server with its own authority (chunks go over POST). */
+    @Test fun sendsAFileToTheHubPhone() = runBlocking {
         val library = HubLibrary(temp.newFolder(), access) { time }
         TestHub(transferRoutes(access, library) { time }).use { server ->
-            // The other phone's user taps Accept as soon as the pop-up shows.
+            // The hub phone's user taps Accept as soon as the notice shows.
             val yes = launch(kotlinx.coroutines.Dispatchers.IO) { while (true) { acceptAll(library); kotlinx.coroutines.delay(50) } }
             WatchTrust.install()
-            // What the receiving phone's QR code holds: its address, its authority and its pairing code.
+            // What the hub phone's QR code holds: its address, its authority and its pairing code.
             val ca = WatchTrust.fingerprint(PhoneLink.parse(server.origin)!!.watch)
             val link = PhoneLink.parse(PhoneLink.of(server.origin, ca, access.issue("pair").code))!!
             PhoneSend.connect("Pixel", link, link.code!!)
             assertTrue("${PhoneSend.state.value}", connected() is PhoneSend.State.Connected)
+            // beta59: a PRISM phone tells the hub it is one.
+            assertTrue(access.peers().first { it.id != "host" }.app)
 
             // Bigger than one 1 MiB chunk, so it goes in three.
             val bytes = Random(7).nextBytes(2 * 1024 * 1024 + 4321)
-            PhoneSend.send(listOf(source("holiday.mp4", bytes)))
+            Sharing.send(listOf(source("holiday.mp4", bytes)), listOf(hostDevice()))
             val item = finished().single()
-            assertEquals(item.message, PhoneSend.Status.Done, item.status)
+            assertEquals(item.message, Sharing.Phase.Done, item.phase)
             val offer = library.offered("host").single()
             assertEquals("complete", offer.status)
             assertEquals("holiday.mp4", offer.name)
             assertArrayEquals(bytes, offer.file.readBytes())
-            assertNotNull(library.takeAutoSave(offer.id))
+            assertTrue(offer.delivered)
             yes.cancel()
         }
     }
@@ -145,10 +163,10 @@ class ReceiveScreenTest {
             val ca = WatchTrust.fingerprint(PhoneLink.parse(server.origin)!!.watch)
             PhoneSend.connect("Pixel", PhoneLink.parse(server.origin)!!.copy(ca = ca), access.issue("pair").code)
             assertTrue(connected() is PhoneSend.State.Connected)
-            PhoneSend.send(listOf(source("a.mp4", "hello".toByteArray())))
-            withTimeout(10_000) { PhoneSend.items.first { list -> list.any { it.status == PhoneSend.Status.Asking } } }
+            Sharing.send(listOf(source("a.mp4", "hello".toByteArray())), listOf(hostDevice()))
+            withTimeout(10_000) { Sharing.outgoing.first { list -> list.any { it.phase == Sharing.Phase.Asking } } }
             acceptAll(library)
-            assertEquals(PhoneSend.Status.Done, finished().single().status)
+            assertEquals(Sharing.Phase.Done, finished().single().phase)
             assertEquals("hello", library.offered("host").single().file.readText())
         }
     }

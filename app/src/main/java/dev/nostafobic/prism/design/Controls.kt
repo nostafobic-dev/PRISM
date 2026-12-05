@@ -201,6 +201,23 @@ fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, 
 }
 
 /**
+ * The floating round button for a page's main action (beta59: Share › Receive's "+", to send files back while
+ * receiving). 56 dp, the accent colour, a soft shadow, and the same tap ring and pop as the other buttons.
+ */
+@Composable
+fun GlassFab(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val source = remember { MutableInteractionSource() }
+    Box(
+        modifier.size(56.dp).tapPulse(source, CircleShape).liquidPress(source, 0.9f)
+            .shadow(14.dp, CircleShape, clip = false)
+            .clip(CircleShape).background(PrismColors.Accent, CircleShape)
+            .clickable(source, remember { ShapedPressIndication(CircleShape) }, onClickLabel = label, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { PrismIcon(icon, null, size = 24.dp, tint = PrismColors.OnAccent, modifier = Modifier.tapPop(source)) }
+}
+
+/**
  * An icon button without a circle around it (beta11), for icons inside a field: paste, clear. Same 48 dp touch
  * target and press shade as [GlassIconButton].
  */

@@ -30,8 +30,9 @@ enum class Destination(val route: String, val label: String, @param:DrawableRes 
 
     Hub("hub", "Hub", R.drawable.ic_hub, Side.Hub),
     HubShare("hub-share", "Share", R.drawable.ic_share, Side.Hub),
+    // beta59 (owner): Broadcast took the Devices tab's place; devices and remote access moved into the Hub tab.
+    HubBroadcast("hub-broadcast", "Broadcast", R.drawable.ic_cast, Side.Hub),
     HubClipboard("hub-clipboard", "Clipboard", R.drawable.ic_clipboard, Side.Hub),
-    HubDevices("hub-devices", "Devices", R.drawable.ic_devices, Side.Hub),
     HubSettings("hub-settings", "Settings", R.drawable.ic_settings, Side.Hub),
 
     Cloud("cloud", "Files", R.drawable.ic_cloud, Side.Cloud),
@@ -47,6 +48,7 @@ enum class Destination(val route: String, val label: String, @param:DrawableRes 
 
     companion object {
         val Start = Download
-        fun fromRoute(route: String?): Destination = entries.firstOrNull { it.route == route } ?: Start
+        /** The Devices tab (before beta59) is now part of the Hub tab. */
+        fun fromRoute(route: String?): Destination = if (route == "hub-devices") Hub else entries.firstOrNull { it.route == route } ?: Start
     }
 }

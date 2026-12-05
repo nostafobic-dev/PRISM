@@ -118,9 +118,10 @@ class BroadcastActivity : ComponentActivity() {
     }
 }
 
+/** The studio: this activity, and the Hub side's Broadcast › Go live (beta59), where it has no back button. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun BroadcastStudio(onClose: () -> Unit) {
+internal fun BroadcastStudio(onClose: (() -> Unit)?) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
@@ -239,8 +240,8 @@ private fun BroadcastStudio(onClose: () -> Unit) {
         val broadcast = if (shown == 2) broadcast ?: kept.value else null
         Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.l)) {
         when {
-            shown == 0 || runtime == null -> EmptyState(R.drawable.ic_hub, "Start the hub", "Broadcasting runs on the local hub.") {
-                GlassButton("Start hub", { HubService.start(context) }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
+            shown == 0 || runtime == null -> EmptyState(R.drawable.ic_hub, "Start the hub", "Broadcasting runs on this phone's hub.") {
+                GlassButton("Start hub", { startHub(context) }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
             }
             broadcast == null -> GlassPanel(Modifier.prismFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.card))) {
                 SectionTitle("New broadcast")

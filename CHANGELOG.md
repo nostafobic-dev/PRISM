@@ -2,6 +2,36 @@
 
 Newest first.
 
+## 2.0.0-beta59 · 2026-12-05
+
+The owner redesigned the Hub side: pairing happens once, in the Hub tab; only one phone runs the hub and the others join it; Share has Send (a simple file explorer, who to send to, live progress, declines) and Receive (received files, with + to send back, like shareit); Broadcast gets its own tab (Go live / Watch); the devices and remote access move into the Hub tab; a small mark on top while the hub is on; and pop-ups that come up on their own become notices at the top.
+
+**Changed**
+- **One room, anyone to anyone** (N-128, N-129). One phone runs the hub; other PRISM phones join it once with its pairing code (Hub › Join a hub: Scan QR code, Screenshot, or address and code), and browsers pair as before. Then every device sends to any other, or to several at once; a file between two devices that aren't the hub phone passes through the hub phone, which drops its copy once the recipient has it. Files the hub phone sends are read where they are, never copied. A joined phone asks the hub for news every second or two while it's connected.
+- **Hub tab** (N-130). The hub's state and connecting are one panel: Start, Stop, the addresses, then **Pairing code** (a QR code for PRISM phones, the code for browsers; a fresh code appears when one is used or runs out) and **Browser setup** (trusting the certificate, as Connect was). With the hub off, **Join a hub** is right there; once joined, the panel says so, with Disconnect. Below: the **devices** (end a session) and **Remote access**. The Devices tab is gone.
+- **Share tab** (N-131). Until this phone is in a room, Share asks to connect first (Go to Hub). **Send**: who to send to (Everyone or chosen devices), a simple explorer (Images, Videos, Documents, Installed apps, APK files and Folders; tap to pick, hold a folder to send all of it), a Send bar in the tab bar's place, and a **Sending** list with each file's progress per device: waiting for a yes, sending, being received, delivered, or declined. **Receive**: the files sent to you (accept, decline, progress, saved), and a **+** that opens the same explorer to send files back while receiving.
+- **Broadcast tab** (N-132) with **Go live** (the studio, as the Broadcast tile opened) and **Watch** (scan a QR code, a screenshot, or paste a link).
+- **Hub mark on top** (N-133). While this phone's hub runs ("Hub") or it joined one ("Joined"), a small pill with a live dot sits in the top bar on every side; a tap opens the Hub tab.
+- **Notices instead of pop-ups** (N-134). Files sent to you are asked about in a small card that slides down from the top, wherever you are, instead of a window in the middle of the screen; swipe it away or tap × to answer later (it's still in Share › Receive). Windows you open yourself stay windows. The receiving question looks the same on the hub phone and on phones that joined it.
+
+**Not changed yet**
+- The privacy policy still describes beta55's sending and receiving; its update waits for the owner's OK (N-128).
+- The web hub looks the same; browsers already send to anyone in the room.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta59 (269)`.
+- [ ] Hub side tabs read Hub · Share · Broadcast · Clipboard · Settings.
+- [ ] Phone A: Hub › Start. A small **Hub** pill appears in the top bar; turn to another side: it's still there; tap it: back to the Hub tab.
+- [ ] Phone A: **Pairing code**. Phone B (hub off): Hub › Join a hub › **Scan QR code** (or Screenshot, or type the address and code). B's Hub tab says Connected to a hub, its top bar says **Joined**, and both phones list each other under Devices.
+- [ ] B: Share › Send › Images, pick two photos, Send. A gets a notice at the top (not a window in the middle); Accept: B's Sending list shows the progress, then Delivered; A's Receive list shows them saved in Received.
+- [ ] A: Share › Send › Installed apps, pick an app, send to B. B gets the notice at the top while on any side; Accept: the .apk (or .apks) lands in B's Received.
+- [ ] Decline one on the other phone: the sender's row says it declined it.
+- [ ] With a third device (phone or browser) paired: send from B to it (through A), and to **Everyone**: each recipient has its own line of progress.
+- [ ] Share › Receive › **+**: the explorer opens; send a file back; back arrow returns to the received list.
+- [ ] Folders: hold a folder in Share › Send › Folders and send it: its files arrive in Received.
+- [ ] Broadcast tab: **Go live** is the studio; **Watch** opens a friend's broadcast from its QR code or link.
+- [ ] A phone that isn't in a room: Share says **Connect first** with Go to Hub.
+
 ## 2.0.0-beta58 · 2026-12-05
 
 The owner: the Cancel button was still on the pairing code window for a new device; remove it from every code window.

@@ -251,6 +251,8 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
             // beta55: the recipient's yes; no transfer code.
             "accept" -> library.accept(key, who)
             "decline" -> library.decline(key, who)
+            // beta59: a PRISM phone has the whole file it accepted.
+            "collected" -> library.collected(key, who)
             "finish" -> {
                 library.finish(key, who, data.getString("sha256"))
                 library.takeAutoSave(key)?.let { offer -> workers.launch { autoSave(offer) } }

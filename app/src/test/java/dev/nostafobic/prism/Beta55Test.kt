@@ -55,7 +55,7 @@ class Beta55Test {
         library.offer(laptop, "host", "c.mp4", "video/mp4", 30, "", null)
         // An offer to someone else isn't this phone's to answer.
         library.offer(laptop, tablet.id, "d.txt", "text/plain", 1, "", null)
-        val requests = incomingRequests(library.waitingFor("host"))
+        val requests = incomingRequests(library.waitingFor("host").map { Sharing.incomingRow(it.row(), host = true) })
         assertEquals(listOf("Laptop", "Tablet"), requests.map { it.fromName })
         assertEquals(listOf("a.mp4", "c.mp4"), requests[0].files.map { it.name })
         assertEquals(40L, requests[0].bytes)
@@ -68,7 +68,7 @@ class Beta55Test {
         val phone = access.session(access.pair("Android device", access.issue("pair").code, "a"))
         library.offer(phone, "host", "PRISM-2.0.0-beta53-263-arm64-v8a-optimized.apk", "application/vnd.android.package-archive", 80_602_825, "", null)
         library.offer(phone, "host", "Screenrecorder-2026-12-05-16-54-07-434.mp4", "video/mp4", 3_355_443, "", null)
-        val request = incomingRequests(library.waitingFor("host")).single()
+        val request = incomingRequests(library.waitingFor("host").map { Sharing.incomingRow(it.row(), host = true) }).single()
         var accepted = 0
         compose.mainClock.autoAdvance = false
         compose.setContent {

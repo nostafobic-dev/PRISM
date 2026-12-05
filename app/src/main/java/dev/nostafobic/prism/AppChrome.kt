@@ -127,6 +127,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     val toast = remember { ToastState() }
     val collapse = remember { TitleCollapse() }
     val cloud = remember { Cloud.get(context) }
+    // beta59: sending and receiving save into Received and notify a joined phone of files sent to it.
+    remember { Sharing.attach(context) }
     val profile by cloud.profile.collectAsState()
     // beta28: a red mark on the account photo when the session ended or Telegram can't be reached.
     val problem by cloud.problem.collectAsState()
@@ -193,6 +195,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                 // The Telegram account belongs to the Cloud side; elsewhere a small round button opens the app's settings.
                 topEnd = {
                     Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+                        // beta59 (owner): while the hub is on (or this phone joined one), a small mark on every side.
+                        HubIndicator { go(Destination.Hub) }
                         // beta25: day, night or follow the phone, right in the top bar.
                         ThemeSwitch(prefs.theme) { value -> store.setPreferences { it.copy(theme = value) } }
                         if (side == Side.Cloud) ProfileButton(profile, problem) { you = true } else YouButton(profile, problem) { you = true }
@@ -208,7 +212,7 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                     }
                     Destination.Library -> LibraryScreen(prefs) { items, index -> PlayerActivity.open(context, items.map { it.uri }, items.map { it.name }, index) }
                     Destination.MediaSettings -> MediaSettingsScreen(store, prefs)
-                    Destination.Hub, Destination.HubShare, Destination.HubClipboard, Destination.HubDevices, Destination.HubSettings ->
+                    Destination.Hub, Destination.HubShare, Destination.HubBroadcast, Destination.HubClipboard, Destination.HubSettings ->
                         HubScreen(store, prefs, current, ::go, requestNotifications)
                     Destination.Cloud, Destination.CloudSearch, Destination.CloudBackup, Destination.CloudSettings ->
                         CloudScreen(prefs, current, ::go)
@@ -459,6 +463,38 @@ private fun SideHint(done: () -> Unit) {
             PrismText("Turn PRISM's sides", style = Prism.type.headline)
             Note("Hold the PRISM logo to see all four sides: Media, Hub, Cloud and Files. Keep your finger down, slide onto one and let go. A tap only reminds you to hold.")
             GlassButton("Got it", done, kind = ButtonKind.Primary)
+        }
+    }
+}
+
+/**
+ * The top bar's hub mark (beta59, owner): a small pill with a live dot while this phone's hub runs ("Hub") or while it's
+ * connected to another phone's hub ("Joined"), on every side, so it's never left on unnoticed. A tap opens the Hub tab.
+ */
+@Composable
+internal fun HubIndicator(onClick: () -> Unit) {
+    val hosting by HubService.current.collectAsState()
+    val joined by PhoneSend.state.collectAsState()
+    val label = when {
+        hosting != null -> "Hub"
+        joined is PhoneSend.State.Connected -> "Joined"
+        else -> null
+    }
+    val kept = remember { mutableStateOf("Hub") }
+    if (label != null) kept.value = label
+    androidx.compose.animation.AnimatedVisibility(label != null,
+        enter = androidx.compose.animation.scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.6f) + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.scaleOut(tween(160), targetScale = 0.7f) + androidx.compose.animation.fadeOut(tween(140))) {
+        val pill = RoundedCornerShape(PrismRadius.control)
+        Row(
+            Modifier.heightIn(min = 36.dp).prismClickable(label = "Open the Hub tab", depth = 0.94f, shape = pill, onClick = onClick)
+                .semantics { contentDescription = if (kept.value == "Hub") "The hub is on" else "Joined a hub" }
+                .glass(pill, Prism.glass).padding(horizontal = PrismSpace.m, vertical = PrismSpace.xs),
+            horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            dev.nostafobic.prism.design.StateDot(PrismColors.Mint, kept.value, Modifier.size(10.dp))
+            PrismText(kept.value, style = Prism.type.label, color = PrismColors.White, maxLines = 1)
         }
     }
 }

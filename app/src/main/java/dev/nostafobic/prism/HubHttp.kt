@@ -179,7 +179,8 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         if (path == "/api/pair") {
             insist(req.method == Method.POST, 405, "Use POST.")
             val data = bodyJson(req)
-            val key = routes.access.pair(data.optString("name"), data.optString("code"), req.remoteIpAddress)
+            // beta59: a PRISM phone says so ("app"), so senders know it takes their files itself.
+            val key = routes.access.pair(data.optString("name"), data.optString("code"), req.remoteIpAddress, data.optBoolean("app"))
             return json(200, obj("ok" to true)).also {
                 it.addHeader("Set-Cookie", "__Host-prism=$key; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=14400")
             }
@@ -201,7 +202,8 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             }
             reading && path.startsWith("/api/received/") -> {
                 val f = routes.library.received(path.substringAfterLast('/'), peer.id)
-                stream(req, { FileInputStream(f.file) }, f.file.length(), f.name, f.mime, "\"" + f.digest + "\"", cache = false)
+                // beta59: how far the recipient has read, so the sender sees it arrive.
+                stream(req, { Fetched(f.file) { at -> f.fetchedTo(at) } }, f.file.length(), f.name, f.mime, "\"" + f.digest + "\"", cache = false)
             }
             else -> throw HubError(404, "Action unavailable.")
         }

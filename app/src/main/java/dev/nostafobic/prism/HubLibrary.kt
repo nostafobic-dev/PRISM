@@ -24,10 +24,25 @@ internal class FileOffer(val id: String, val name: String, val mime: String, val
     @Volatile var saved = ""
     @Volatile var saveError = ""
     internal var saving = false
+    /** beta59: how far the recipient has downloaded it from the hub, and whether a PRISM phone said it has it all. */
+    @Volatile var fetched = 0L
+    @Volatile var collected = false
+    /** It reached the recipient: saved on the host phone, or taken whole by a PRISM phone. */
+    val delivered get() = saved.isNotEmpty() || collected
+    fun fetchedTo(at: Long) { if (at > fetched) fetched = at.coerceAtMost(size.coerceAtLeast(0)) }
     /** [now] makes the lifetime relative, so the browser's clock does not matter. */
     fun json(now: Long = System.currentTimeMillis()) = obj("id" to id, "name" to name, "mime" to mime, "size" to size,
         "from" to from.id, "to" to to.id, "fromName" to from.name, "toName" to to.name, "status" to status,
-        "offset" to offset, "sha256" to digest, "ttlMs" to (expires - now).coerceAtLeast(0))
+        "offset" to offset, "sha256" to digest, "ttlMs" to (expires - now).coerceAtLeast(0),
+        "fetched" to fetched, "delivered" to delivered, "saveError" to saveError)
+}
+
+/** A file being read by its recipient, telling [seen] how far it got (beta59: the sender's progress). */
+internal class Fetched(file: File, private val seen: (Long) -> Unit) : java.io.FileInputStream(file) {
+    override fun read(): Int = super.read().also { if (it >= 0) seen(channel.position()) }
+    override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) seen(channel.position()) }
+    // FileInputStream reads a whole array without going through the method above.
+    override fun read(b: ByteArray): Int = super.read(b).also { if (it > 0) seen(channel.position()) }
 }
 
 internal fun fileScope(itemId: String) = "file:$itemId"
@@ -215,7 +230,17 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
         offers[id]?.takeIf { it.auto && it.status == "complete" && !it.saving && it.saved.isEmpty() }?.also { it.saving = true }
 
     @Synchronized fun received(id: String, who: String): FileOffer = find(id).also {
-        insist(it.to.id == who && it.status == "complete", 403, "This transfer is unavailable.")
+        insist(it.to.id == who && it.status == "complete" && !it.collected, 403, "This transfer is unavailable.")
+    }
+    /**
+     * A PRISM phone [who] saved the whole file (beta59): the sender sees it delivered, and a copy the hub kept only to
+     * pass it on is deleted at once. The host's own files it was sending are never touched.
+     */
+    @Synchronized fun collected(id: String, who: String) {
+        val o = find(id)
+        insist(o.to.id == who && o.status == "complete", 403, "This transfer is unavailable.")
+        o.fetchedTo(o.size); o.collected = true
+        if (!o.existing) o.file.parentFile?.deleteRecursively()
     }
     @Synchronized fun revoke(who: String) {
         items.values.forEach { it.grants.remove(who) }
