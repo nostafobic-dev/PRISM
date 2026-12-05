@@ -78,6 +78,17 @@ internal val MiniPlayerHeight = 64.dp
 internal data class MiniState(val title: String = "", val playing: Boolean = false, val video: Boolean = false, val aspect: Float = 16f / 9,
     val uri: Uri? = null, val hasNext: Boolean = false, val hasPrevious: Boolean = false, val artwork: Int = 0) {
     companion object {
+        /**
+         * beta48: what to show next. Closing calls stop() (tracks and size cleared) then clearMediaItems(), and the
+         * shell keeps drawing the mini player while it slides away, so a stopped or emptied player keeps the last
+         * kind: a closing video stays the box instead of flashing the song bar for a frame.
+         */
+        fun next(previous: MiniState, p: Player): MiniState {
+            val now = of(p)
+            val stopped = p.playbackState == Player.STATE_IDLE || p.mediaItemCount == 0
+            return if (stopped && previous.video && !now.video) now.copy(video = true, aspect = previous.aspect, title = previous.title) else now
+        }
+
         fun of(p: Player): MiniState {
             val size = p.videoSize
             val video = size.width > 0 || p.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
@@ -109,7 +120,7 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
         // beta27: the same connection as the full player (PlayerLink), so neither can take the other's picture away.
         var connected: MediaController? = null
         var gone = false
-        val listener = object : Player.Listener { override fun onEvents(player: Player, events: Player.Events) { state = MiniState.of(player) } }
+        val listener = object : Player.Listener { override fun onEvents(player: Player, events: Player.Events) { state = MiniState.next(state, player) } }
         PlayerLink.acquire(context) { c ->
             if (gone) return@acquire
             connected = c; c.addListener(listener); state = MiniState.of(c); controller = c

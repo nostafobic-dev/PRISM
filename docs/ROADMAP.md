@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta48: no song-bar flash when the video box closes (owner's recording)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Closing the floating video box no longer flashes the old mini bar: a stopped or emptied player keeps the last kind (`MiniState.next`) | ✅ code + test (`Beta48Test`) · *Test this* on a phone (N-103) |
+
 ## 2.0.0-beta47: VLC-style lock, YouTube-style floating mini player, video grid and groups (owner's list)
 
 | # | Item | Status |

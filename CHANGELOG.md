@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 2.0.0-beta48 · 2026-12-05
+
+The owner tested beta47: fine, with one bug seen in a screen recording.
+
+**Fixed**
+- **No flash of the old mini bar when the video box closes** (N-103). Dragging the floating video box down (or tapping its ×) showed the old "Playing" bar for a split second. Closing stops the player first, which clears the video's tracks, and the app still draws the mini player while it slides away, so for those frames it took the video for a song. A stopped or emptied player now keeps what the mini player last showed: a closing video stays the box until it's gone.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta48 (258)`.
+- [ ] Play a video, minimize it, drag the box down: it goes away with no bar flashing at the bottom. The same with the box's ×.
+- [ ] Play a song, minimize it, close the mini bar: it goes away as before.
+- [ ] Everything in beta47's **Test this** below.
+
 ## 2.0.0-beta47 · 2026-12-05
 
 The owner's list after beta46 (with a VLC and a YouTube recording as examples, not to copy).
