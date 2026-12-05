@@ -598,8 +598,10 @@ fun GlassDialog(
             verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
         ) {
             PrismText(title, style = Prism.type.title, modifier = Modifier.semantics { heading() })
+            // beta53: the scroll area reaches into the gaps above and below it, so a tap's ring on its first or last
+            // control isn't cut off (the owner's copy button).
             Column(
-                Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).verticalScroll(rememberScrollState()).padding(vertical = PulseRoom),
                 verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
                 content = content,
             )

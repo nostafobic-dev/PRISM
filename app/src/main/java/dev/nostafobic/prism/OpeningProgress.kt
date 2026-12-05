@@ -105,16 +105,13 @@ internal fun BoxScope.OpeningRing(opening: Opening) {
         if (!opening.done) drawArc(if (known) Color.White.copy(alpha = 0.85f) else accent, turn - 90f, if (known) 28f else 90f, false, at, arc,
             style = Stroke(stroke, cap = StrokeCap.Round))
     })
-    // The arrow breathes while it downloads; the tick takes its place when it's done.
+    // The arrow breathes while it downloads; when it's done the ring is full and a tick is drawn in (beta53).
     PrismIcon(R.drawable.ic_download, null, size = 18.dp, tint = Color.White,
         modifier = Modifier.align(Alignment.Center).graphicsLayer {
             val s = if (reduced) 1f else breathe.value
             alpha = 1f - tick.value; scaleX = s * (1f - tick.value); scaleY = s * (1f - tick.value)
         })
-    Box(Modifier.align(Alignment.Center).size(22.dp).graphicsLayer { scaleX = tick.value; scaleY = tick.value; alpha = tick.value.coerceIn(0f, 1f) }
-        .background(accent, CircleShape), contentAlignment = Alignment.Center) {
-        PrismIcon(R.drawable.ic_check, null, size = 13.dp, tint = PrismColors.OnAccent)
-    }
+    dev.nostafobic.prism.design.DrawnCheck(opening.done, Modifier.align(Alignment.Center).size(26.dp), circle = false, color = Color.White, label = null)
 }
 
 /** A compact bar under a row's details while its file opens, with a shine running along what's done. */

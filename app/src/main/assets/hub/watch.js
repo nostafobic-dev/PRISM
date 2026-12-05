@@ -49,21 +49,42 @@ function toast(text, iconName) {
   clearTimeout(toast.timer); clearTimeout(toast.hide);
   toast.timer = setTimeout(() => { t.classList.add("out"); toast.hide = setTimeout(() => { t.hidden = true; }, 300); }, 3200);
 }
-function ended(text, title) {
-  stopPolling(); pause(); stopLive(); show("ended");
+/**
+ * The end screen. beta53 (owner: Try again went round in a loop once a broadcast was over): [retry] is a label only
+ * where trying again can help (the host couldn't be reached, or you left or were removed from a broadcast that's
+ * still on); a finished broadcast offers Exit alone.
+ */
+function ended(text, title, retry = "") {
+  stopPolling(); pause(); stopLive(); stopPrep(); show("ended");
   by("ended-title").textContent = title || (liveMode ? "Screen sharing ended" : "Broadcast ended");
   by("ended-text").textContent = text || "The host stopped this broadcast or removed you.";
+  by("retry").hidden = !retry; by("retry").textContent = retry || "Try again";
+  by("exit").hidden = false;
   by("leave").hidden = true; by("viewer").hidden = true; by("subtitle").hidden = true;
+}
+/** Leaves the page: back to where the link was opened, else closes the tab, else says it can be closed. */
+function exitPage() {
+  stopPolling(); pause(); stopLive();
+  if (history.length > 1) history.back(); else window.close();
+  setTimeout(() => {
+    show("ended");
+    by("ended-title").textContent = "All done";
+    by("ended-text").textContent = "You can close this tab.";
+    by("retry").hidden = true; by("exit").hidden = true;
+  }, 450);
 }
 
 async function boot() {
   show("loading");
-  if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) return ended("This link is not a PRISM broadcast.");
+  if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) return ended("This link is not a PRISM broadcast.", "Not a broadcast");
   let info;
-  try { info = await api("/info"); } catch (e) { return ended(e.status === 404 ? "This broadcast has ended." : e.message); }
+  try { info = await api("/info"); } catch (e) {
+    if (e.status === 404 || e.status === 410) return ended("The host stopped this broadcast. Ask them for the new link if they start another.");
+    return ended(e.status ? e.message : "The host phone didn't answer. Check you're on the same Wi-Fi.", "Can't reach the host", "Try again");
+  }
   by("title").textContent = info.title; document.title = info.title + " · PRISM";
   try { enter(await api("/state")); } catch (e) {
-    if (e.status === 410) return ended();
+    if (e.status === 410) return ended("The host stopped this broadcast.");
     by("gate-title").textContent = info.title;
     by("gate-kind").textContent = info.screen ? "Live screen" : (info.files === 1 ? "1 file" : info.files + " files");
     by("code-row").hidden = !info.otp;
@@ -109,9 +130,10 @@ by("join-form").addEventListener("submit", async event => {
 });
 function shakeCode() { otp.classList.remove("shake"); void otp.offsetWidth; otp.classList.add("shake"); navigator.vibrate?.(40); }
 by("retry").addEventListener("click", boot);
+by("exit").addEventListener("click", exitPage);
 by("leave").addEventListener("click", async () => {
   try { await api("/leave", {method: "POST", body: "{}"}); } catch {}
-  ended("You left the broadcast.", "You left");
+  ended("You left the broadcast.", "You left", "Join again");
 });
 by("brand").addEventListener("click", e => { e.preventDefault(); if (!by("room").hidden && !liveMode) { folder = ""; query = ""; by("search").value = ""; render(); by("library").scrollIntoView({behavior: reduced ? "auto" : "smooth"}); } });
 
@@ -141,7 +163,8 @@ function startPolling() {
       if (changed && !liveMode) render();
       if (!liveMode) applyParty(data.party || null);
     } catch (e) {
-      if (e.status === 401 || e.status === 410) return ended(e.status === 401 ? "The host removed you or your session expired." : undefined);
+      if (e.status === 401) return ended("The host removed you or your session expired.", "You're out", "Join again");
+      if (e.status === 410 || e.status === 404) return ended("The host stopped this broadcast.");
     }
     pollTimer = setTimeout(tick, party ? 1000 : document.hidden ? 15000 : 5000);
   };
@@ -372,6 +395,7 @@ function load(i) {
     media.append(track);
     by("captions").setAttribute("aria-pressed", "true");
   }
+  stopPrep(); tracks = null; audioTrack = -1; readTracks(item);
   media.src = base + "/file/" + encodeURIComponent(item.id);
   media.playbackRate = speed; applyVolume();
   media.loop = loop && queue.length === 1;
@@ -643,17 +667,103 @@ subPicker.addEventListener("change", async () => {
 by("captions").setAttribute("aria-haspopup", "menu");
 by("captions").addEventListener("click", e => {
   const subs = [...(media.textTracks || [])];
-  const audioTracks = media.audioTracks ? [...media.audioTracks] : [];
+  const inside = tracks?.subtitles || [];
+  const audioList = tracks?.audio || [];
+  const current = audioTrack >= 0 ? audioTrack : tracks?.original ?? -1;
+  // Subtitles inside the video that aren't loaded yet; loaded ones are among the text tracks above.
+  const notLoaded = inside.filter(t => !subs.some(x => x.id === "inside-" + t.n));
   openMenu(e.currentTarget, [
     {title: "Subtitles"},
     {label: "Off", checked: subs.every(t => t.mode !== "showing"), action: () => showSubtitle(-1)},
     ...subs.map((t, i) => ({label: t.label || t.language || "Track " + (i + 1), checked: t.mode === "showing", action: () => showSubtitle(i)})),
+    ...notLoaded.map(t => ({label: t.label, action: () => loadInsideSubtitle(t)})),
     {label: "Load from this device…", action: () => subPicker.click()},
-    ...(audioTracks.length > 1 ? [{divider: true}, {title: "Audio"}, ...audioTracks.map((a, i) => ({
-      label: a.label || a.language || "Track " + (i + 1), checked: a.enabled,
-      action: () => { audioTracks.forEach((x, j) => { x.enabled = j === i; }); toast("Audio: " + (a.label || a.language || "Track " + (i + 1)), "volume"); },
+    ...(audioList.length > 1 || (audioList.length === 1 && !audioList[0].web) ? [{divider: true}, {title: "Audio"}, ...audioList.map(a => ({
+      label: a.label + (a.n === tracks.original && !a.web ? " · may be silent here" : ""), checked: a.n === current,
+      action: () => pickAudio(a),
     }))] : []),
+    ...(tracks?.error ? [{divider: true}, {title: tracks.error}] : []),
   ]);
+});
+
+// ---------- beta53 (owner): audio and subtitles inside the video, prepared by the host phone ----------
+let tracks = null, audioTrack = -1, prepTimer = null, prepFor = null;
+async function readTracks(item) {
+  if (item.audio) return;
+  try { const t = await api("/tracks/" + encodeURIComponent(item.id)); if (queue[index]?.id === item.id) tracks = t; } catch {}
+}
+/** Subtitles inside the video: the host phone turns them into WebVTT (a few seconds the first time). */
+function loadInsideSubtitle(t) {
+  if (!t.text) return toast("These subtitles are pictures, which a browser can't show. PRISM's app can.", "cc");
+  const item = queue[index]; if (!item) return;
+  const track = document.createElement("track");
+  track.kind = "subtitles"; track.label = t.label; track.id = "inside-" + t.n;
+  if (t.language && t.language !== "und") track.srclang = t.language.slice(0, 3);
+  track.src = base + "/sub/" + encodeURIComponent(item.id) + "?track=" + t.n;
+  media.append(track);
+  const n = media.textTracks.length - 1;
+  toast("Loading subtitles…", "cc");
+  track.addEventListener("load", () => { showSubtitle([...media.textTracks].findIndex(x => x.id === track.id)); toast("Subtitles: " + t.label, "cc"); }, {once: true});
+  track.addEventListener("error", () => { track.remove(); showSubtitle(-1); toast("The host phone couldn't read these subtitles.", "cc"); }, {once: true});
+  showSubtitle(n);
+}
+/** Another audio track: the original file where it's the one it plays, else the host phone's copy with it. */
+async function pickAudio(a) {
+  const item = queue[index]; if (!item || !tracks) return;
+  const current = audioTrack >= 0 ? audioTrack : tracks.original;
+  if (a.n === current && (a.web || audioTrack >= 0)) return;
+  stopPrep();
+  if (a.n === tracks.original && a.web) { switchSource(-1, a); return; }
+  prepFor = {item: item.id, n: a.n};
+  showPrep(a, 0);
+  const poll = async () => {
+    if (prepFor?.item !== item.id || prepFor?.n !== a.n) return;
+    try {
+      const p = await api("/audio/" + encodeURIComponent(item.id), {method: "POST", body: JSON.stringify({track: a.n})});
+      if (prepFor?.item !== item.id || prepFor?.n !== a.n) return;
+      if (p.state === "ready") { hidePrep(); switchSource(a.n, a); return; }
+      if (p.state === "failed") { hidePrep(); prepFor = null; toast(p.error || "The host phone couldn't prepare this audio track.", "volume"); return; }
+      showPrep(a, p.progress || 0, p.state === "waiting");
+    } catch (e) { hidePrep(); prepFor = null; toast(e.message, "volume"); return; }
+    prepTimer = setTimeout(poll, 800);
+  };
+  poll();
+}
+/** Plays the same moment from [n]'s copy (-1: the original file), keeping play or pause. */
+function switchSource(n, a) {
+  const item = queue[index]; if (!item) return;
+  const at = media.currentTime, playing = !media.paused;
+  audioTrack = n;
+  media.src = base + "/file/" + encodeURIComponent(item.id) + (n >= 0 ? "?audio=" + n : "");
+  media.addEventListener("loadedmetadata", () => {
+    media.currentTime = Math.min(at, isFinite(media.duration) ? media.duration - 1 : at);
+    if (playing) media.play().catch(() => {});
+    if (party && following) syncParty();
+  }, {once: true});
+  media.playbackRate = speed; applyVolume();
+  toast("Audio: " + a.label, "volume");
+}
+function showPrep(a, progress, waiting = false) {
+  const box = by("prep"); overlayRoot().contains(box) || stage.append(box);
+  box.hidden = false; box.classList.add("in");
+  by("prep-title").textContent = "Preparing " + a.label.split(" · ")[0] + " audio";
+  by("prep-detail").textContent = waiting ? "Waiting for the host phone…" : "On the host phone · " + Math.round(progress * 100) + "%";
+  by("prep-arc").style.strokeDashoffset = String(119.4 * (1 - Math.max(0.03, progress)));
+  box.classList.toggle("waiting", waiting || progress <= 0);
+  keepChrome(true);
+}
+function hidePrep() { if (!by("prep").hidden) { by("prep").hidden = true; keepChrome(false); } clearTimeout(prepTimer); }
+function stopPrep() {
+  clearTimeout(prepTimer);
+  const p = prepFor; prepFor = null;
+  if (!by("prep").hidden) { by("prep").hidden = true; keepChrome(false); }
+  return p;
+}
+by("prep-cancel").addEventListener("click", e => {
+  e.stopPropagation();
+  const p = stopPrep();
+  if (p) api("/audio/" + encodeURIComponent(p.item), {method: "POST", body: JSON.stringify({track: p.n, cancel: true})}).catch(() => {});
+  toast("Kept the current audio", "volume");
 });
 
 // Picture in picture: the video, or for a live screen a stream of the canvas.

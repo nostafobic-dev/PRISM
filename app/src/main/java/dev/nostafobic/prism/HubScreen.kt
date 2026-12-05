@@ -20,6 +20,12 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -235,26 +241,54 @@ private fun HubHome(snapshot: HubSnapshot, model: HubViewModel, onPage: (HubPage
     PrismPage {
         LargeTitle("Hub", "Your phone as a private local server for nearby devices.")
         GlassPanel(Modifier.prismFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.card))) {
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
-                    PrismText(when {
-                        !snapshot.running -> "Hub is off"
-                        snapshot.ready -> "Hub is running"
-                        snapshot.error.isNotBlank() -> "Hub needs attention"
-                        else -> "Starting…"
-                    }, style = Prism.type.headline)
-                    Note(when {
-                        !snapshot.running -> "Start it to pair browsers, share files and broadcast."
-                        snapshot.urls.isEmpty() -> snapshot.error.ifBlank { "Join Wi-Fi or turn on this phone's hotspot to get a local address." }
-                        else -> "${snapshot.peers.size} paired · ${snapshot.files.size} shared"
-                    })
-                }
-                if (snapshot.running) GlassButton("Stop", { HubService.stop(context) }, kind = ButtonKind.Danger)
-                else GlassButton("Start", { HubService.start(context); notifications(); fx.start() }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
+            // beta53 (owner: the Hub felt static): the state's dot changes colour and rings once when it changes, the words
+            // roll over, Start and Stop trade places, and the addresses unfold when the hub has them.
+            val status = when {
+                !snapshot.running -> HubStatus.Off
+                snapshot.ready -> HubStatus.Running
+                snapshot.error.isNotBlank() -> HubStatus.Attention
+                else -> HubStatus.Starting
             }
-            if (snapshot.urls.isNotEmpty()) FlowRowSpaced {
-                snapshot.urls.forEach { url ->
-                    GlassButton(url, { qr = url }, icon = R.drawable.ic_scan, kind = ButtonKind.Secondary)
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                dev.nostafobic.prism.design.StateDot(when (status) {
+                    HubStatus.Off -> PrismColors.Faint
+                    HubStatus.Starting -> PrismColors.Caution
+                    HubStatus.Running -> PrismColors.Mint
+                    HubStatus.Attention -> PrismColors.Fault
+                }, status)
+                AnimatedContent(status, Modifier.weight(1f), transitionSpec = {
+                    (slideInVertically(spring(dampingRatio = 0.85f, stiffness = 420f)) { it / 3 } + fadeIn(tween(200, delayMillis = 40))) togetherWith
+                        (slideOutVertically(tween(160)) { -it / 4 } + fadeOut(tween(120))) using androidx.compose.animation.SizeTransform(clip = false)
+                }, label = "Hub status") { shown ->
+                    Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+                        PrismText(when (shown) {
+                            HubStatus.Off -> "Hub is off"
+                            HubStatus.Running -> "Hub is running"
+                            HubStatus.Attention -> "Hub needs attention"
+                            HubStatus.Starting -> "Starting…"
+                        }, style = Prism.type.headline)
+                        Note(when {
+                            shown == HubStatus.Off -> "Start it to pair browsers, share files and broadcast."
+                            snapshot.urls.isEmpty() -> snapshot.error.ifBlank { "Join Wi-Fi or turn on this phone's hotspot to get a local address." }
+                            else -> "${snapshot.peers.size} paired · ${snapshot.files.size} shared"
+                        })
+                    }
+                }
+                AnimatedContent(snapshot.running, transitionSpec = {
+                    (scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.8f) + fadeIn(tween(160))) togetherWith
+                        (scaleOut(tween(140), targetScale = 0.85f) + fadeOut(tween(120))) using androidx.compose.animation.SizeTransform(clip = false)
+                }, label = "Hub switch") { running ->
+                    if (running) GlassButton("Stop", { HubService.stop(context) }, kind = ButtonKind.Danger)
+                    else GlassButton("Start", { HubService.start(context); notifications(); fx.start() }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
+                }
+            }
+            androidx.compose.animation.AnimatedVisibility(snapshot.urls.isNotEmpty(),
+                enter = expandVertically(spring(dampingRatio = 0.9f, stiffness = 380f)) + fadeIn(tween(220, delayMillis = 80)),
+                exit = shrinkVertically(tween(220)) + fadeOut(tween(140))) {
+                FlowRowSpaced {
+                    snapshot.urls.forEach { url ->
+                        GlassButton(url, { qr = url }, Modifier.entrance(), icon = R.drawable.ic_scan, kind = ButtonKind.Secondary)
+                    }
                 }
             }
         }
@@ -280,6 +314,8 @@ private fun HubHome(snapshot: HubSnapshot, model: HubViewModel, onPage: (HubPage
     }
     if (qr.isNotEmpty()) QrDialog(qr) { qr = "" }
 }
+
+private enum class HubStatus { Off, Starting, Running, Attention }
 
 @Composable
 private fun Tile(title: String, detail: String, icon: Int, modifier: Modifier, wide: Boolean = false, live: Boolean = false,
@@ -557,8 +593,13 @@ private fun ReceivePage(snapshot: HubSnapshot, model: HubViewModel, remote: () -
             if (incoming.isEmpty()) Note("Files sent to this phone appear here.")
             incoming.forEachIndexed { index, o ->
                 if (index > 0) GlassDivider()
-                Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
-                    PrismText(o.name, style = Prism.type.body, maxLines = 2)
+                Column(Modifier.entrance(), verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
+                    // beta53: a file that's saved gets a check drawn beside it.
+                    Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+                        PrismText(o.name, Modifier.weight(1f), style = Prism.type.body, maxLines = 2)
+                        dev.nostafobic.prism.design.DrawnCheck(o.saved.isNotBlank(), Modifier.size(22.dp), color = PrismColors.Mint,
+                            ink = PrismColors.Background, label = "Saved")
+                    }
                     Note("From ${o.fromName} · ${Formatter.formatFileSize(context, o.size)} · " + when {
                         o.saved.isNotBlank() -> "saved as ${o.saved}"
                         o.saveError.isNotBlank() -> "couldn't save it: ${o.saveError}"

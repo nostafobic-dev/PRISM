@@ -21,6 +21,8 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
     }
     override val library = HubLibrary(base, access)
     override val broadcast = BroadcastHub(access)
+    /** beta53: audio tracks and subtitles prepared for broadcast viewers; dropped when a broadcast ends. */
+    override val tracks = BroadcastTracks(context).also { t -> broadcast.ended = { id -> t.forget(id) } }
     val board = HubBoard()
     override val assetVersion = BuildConfig.VERSION_CODE.toString() + "-" + BuildConfig.VERSION_NAME
     private val store = GrabStore.get(context)
@@ -112,7 +114,7 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
     fun close() {
         val handles = synchronized(this) {
             if (closed) return
-            closed = true; broadcast.stop(); board.clear(); access.close()
+            closed = true; broadcast.stop(); tracks.close(); board.clear(); access.close()
             RemoteAccess.stopTunnel()
             servers.values.forEach { it.stop() }; servers.clear()
             links.values.forEach { it.close() }; links.clear(); linkTls = null

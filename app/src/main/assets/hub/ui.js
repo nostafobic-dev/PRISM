@@ -68,6 +68,8 @@ export function row(title, detail, icon) {
 }
 export function rows(target, items, signature, render, emptyTitle, emptyDetail) {
   if (!items.length) {
+    // beta53: a list with no empty message (the Send page's transfers in progress) is simply empty.
+    if (!emptyTitle) { target.replaceChildren(); return; }
     if (!target.firstElementChild?.classList.contains("empty")) {
       const empty = node("div", null, "empty");
       empty.append(node("h3", emptyTitle), node("p", emptyDetail)); target.replaceChildren(empty);
@@ -83,6 +85,8 @@ export function rows(target, items, signature, render, emptyTitle, emptyDetail) 
       const fresh = render(item);
       fresh.dataset.id = id;
       fresh.dataset.signature = key;
+      // beta53: a row that's new slides in (staggered); one that only changed is swapped in place, without moving.
+      if (!element) { fresh.classList.add("enter"); fresh.style.setProperty("--i", String(Math.min(index, 8))); }
       if (element) element.replaceWith(fresh); element = fresh;
     }
     seen.add(element);

@@ -1,5 +1,6 @@
 package dev.nostafobic.prism.ui.shell
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -139,5 +140,16 @@ fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = n
 fun <T> SubTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, content: @Composable (T) -> Unit) {
     CompositionLocalProvider(LocalPageHeader provides {
         GlassSegmented(options, selected, onSelect, Modifier.fillMaxWidth())
-    }) { content(selected) }
+    }) {
+        // beta53 (owner: the Hub felt static): the view slides in from the side of the option you picked, and the old
+        // one steps the other way as it fades (it used to swap at once).
+        val order = options.map { it.first }
+        androidx.compose.animation.AnimatedContent(selected, transitionSpec = {
+            val forward = order.indexOf(targetState) >= order.indexOf(initialState)
+            (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f)) { if (forward) it / 8 else -it / 8 } +
+                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220, delayMillis = 60))) togetherWith
+                (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(180)) { if (forward) -it / 10 else it / 10 } +
+                    androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)))
+        }, label = "Sub tab") { shown -> content(shown) }
+    }
 }

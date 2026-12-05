@@ -2,6 +2,18 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta53: the Hub's first round (owner's list): tracks in the browser, videos only, Receive page, motion
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Audio track and subtitle choice in the web player: `BroadcastTracks` (ffprobe, FFmpeg remux or AAC, WebVTT), routes `tracks`, `audio`, `file?audio=`, `sub?track=`; progress card | ✅ code + tests (`Beta53Test`) + browser check (mock host) · *Test this* on a phone (N-116) |
+| 2 | Broadcast: videos only (`PickVideos`, `isVideo`), Add videos / Add folder while on air (`Broadcast.add`) | ✅ code + tests · *Test this* on a phone (N-115) |
+| 3 | Web player on phones: transport in the middle of the picture, no overlap | ✅ code + browser check (Chromium, 411 px) (N-114) |
+| 4 | Web hub Receive page; Send shows only what's being sent; ended screen: Exit, Try again only where it helps | ✅ code + browser check (N-117) |
+| 5 | Hub motion: app (sub-tab slides, state dot, status, studio, viewers, saved check) and web (rail highlight, pages, rows) | ✅ code + screenshots · *Test this* on a phone (N-117) |
+| 6 | Tap ring room in sheets (`bleedVertical`, `PulseRoom`); smaller ring in the selection bar | ✅ code (N-112) |
+| 7 | Drawn check (`DrawnCheck`), `StateDot`; battery icon weight checked beside the others | ✅ code + screenshots (`beta53-check-*`) (N-113) |
+
 ## 2.0.0-beta52: swipe zones show once (owner)
 
 | # | Item | Status |

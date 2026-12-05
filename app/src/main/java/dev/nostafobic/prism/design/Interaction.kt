@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -293,4 +294,28 @@ fun CountUp(value: Long, modifier: Modifier = Modifier, style: androidx.compose.
         if (reduced) shown.snapTo(value.toFloat()) else shown.animateTo(value.toFloat(), tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
     PrismText(format(shown.value.toLong()), modifier, style = style, color = color, maxLines = 1)
+}
+
+/**
+ * A status dot that changes colour smoothly and sends out one ring when [key] changes to a new state (beta53, the
+ * Hub's on/off): the ring says "this just changed", then the dot stays still. Reduced motion keeps only the colour.
+ */
+@Composable
+fun StateDot(color: Color, key: Any?, modifier: Modifier = Modifier) {
+    val shown = androidx.compose.animation.animateColorAsState(color, androidx.compose.animation.core.tween(380), label = "State dot")
+    val ring = remember { androidx.compose.animation.core.Animatable(1f) }
+    val reduced = rememberReducedMotion()
+    val first = remember { booleanArrayOf(true) }
+    LaunchedEffect(key) {
+        if (first[0]) { first[0] = false; return@LaunchedEffect }
+        if (!reduced) { ring.snapTo(0f); ring.animateTo(1f, androidx.compose.animation.core.tween(720, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    }
+    Box(modifier.size(10.dp).drawBehind {
+        val c = shown.value
+        val p = ring.value
+        if (p < 1f) drawCircle(c.copy(alpha = 0.5f * (1f - p)), radius = size.minDimension / 2f + size.minDimension * 1.3f * p,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+        drawCircle(c.copy(alpha = 0.22f), radius = size.minDimension * 0.8f)
+        drawCircle(c, radius = size.minDimension / 2.6f)
+    })
 }

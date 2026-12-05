@@ -184,14 +184,13 @@ internal fun GuideSteps(maker: PhoneMaker, steps: List<BackgroundStep>, done: Se
 /** One numbered step: its title and how, Open (when there's a screen for it) or a tick once done. */
 @Composable
 private fun GuideStep(number: Int, step: BackgroundStep, checked: Boolean, onOpen: (() -> Unit)?, onDone: () -> Unit) {
-    val tick by animateFloatAsState(if (checked) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 520f), label = "Step done")
     Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.Top) {
         Box(Modifier.padding(top = 2.dp).size(26.dp), contentAlignment = Alignment.Center) {
             Box(Modifier.size(26.dp).background(PrismColors.Well, CircleShape), contentAlignment = Alignment.Center) {
                 PrismText("$number", style = Prism.type.caption, color = PrismColors.Muted)
             }
-            if (tick > 0.01f) Box(Modifier.size(26.dp).graphicsLayer { scaleX = tick; scaleY = tick }.background(PrismColors.Accent, CircleShape),
-                contentAlignment = Alignment.Center) { PrismIcon(R.drawable.ic_check, "Done", size = 14.dp, tint = PrismColors.OnAccent) }
+            // beta53: the circle is drawn round and the tick written in, instead of popping up.
+            dev.nostafobic.prism.design.DrawnCheck(checked, Modifier.size(26.dp))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
             PrismText(step.title, style = Prism.type.label)

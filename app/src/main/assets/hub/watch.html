@@ -104,7 +104,11 @@
         <div class="emblem-hero dim" aria-hidden="true"><img src="/brand.png" alt=""></div>
         <h2 id="ended-title">Broadcast ended</h2>
         <p id="ended-text" class="hint">The host stopped this broadcast or removed you.</p>
-        <button id="retry" type="button" class="button secondary block">Try again</button>
+        <!-- beta53 (owner): Try again only where it can help; Exit always. -->
+        <div class="ended-actions">
+          <button id="retry" type="button" class="button secondary block">Try again</button>
+          <button id="exit" type="button" class="button ghost block"><svg><use href="#i-leave"/></svg><span>Exit</span></button>
+        </div>
       </div>
     </section>
 
@@ -138,6 +142,12 @@
           <div class="live-top" id="live-top" hidden><span class="live-badge"><i></i>LIVE</span><span id="live-stats" class="live-stats"></span></div>
           <button id="live-sound" type="button" class="button primary small live-sound" hidden><svg><use href="#i-volume"/></svg><span>Tap for sound</span></button>
           <p id="media-error" class="media-error" role="alert" hidden></p>
+          <!-- beta53: the host phone preparing the audio track this viewer picked. -->
+          <div id="prep" class="prep" role="status" aria-live="polite" hidden>
+            <div class="prep-ring" aria-hidden="true"><svg viewBox="0 0 44 44"><circle class="prep-track" cx="22" cy="22" r="19"/><circle id="prep-arc" class="prep-arc" cx="22" cy="22" r="19"/></svg></div>
+            <div class="prep-text"><strong id="prep-title">Preparing audio</strong><span id="prep-detail">On the host phone · 0%</span></div>
+            <button id="prep-cancel" type="button" class="button ghost small">Cancel</button>
+          </div>
 
           <div class="chrome" id="chrome">
             <div class="chrome-top"><div class="now"><strong id="now-title">—</strong><span id="now-sub"></span></div></div>
@@ -166,7 +176,7 @@
                   <button id="next" type="button" class="icon-button media-only" aria-label="Next (N)"><svg><use href="#i-next"/></svg></button>
                 </div>
                 <div class="group">
-                  <button id="captions" type="button" class="icon-button media-only" aria-label="Subtitles (C)" aria-pressed="false" hidden><svg><use href="#i-cc"/></svg></button>
+                  <button id="captions" type="button" class="icon-button media-only" aria-label="Subtitles and audio (C)" aria-pressed="false" hidden><svg><use href="#i-cc"/></svg></button>
                   <button id="speed" type="button" class="icon-button media-only label" aria-label="Playback speed" aria-haspopup="menu"><span id="speed-label">1×</span></button>
                   <button id="settings" type="button" class="icon-button media-only" aria-label="Player settings" aria-haspopup="menu"><svg><use href="#i-gear"/></svg></button>
                   <button id="pip" type="button" class="icon-button" aria-label="Picture in picture (P)" hidden><svg><use href="#i-pip"/></svg></button>
@@ -227,7 +237,7 @@
       <dt><kbd>&lt;</kbd> <kbd>&gt;</kbd></dt><dd>Slower or faster</dd>
       <dt><kbd>F</kbd></dt><dd>Full screen</dd>
       <dt><kbd>M</kbd></dt><dd>Mute</dd>
-      <dt><kbd>C</kbd></dt><dd>Subtitles</dd>
+      <dt><kbd>C</kbd></dt><dd>Subtitles and audio</dd>
       <dt><kbd>P</kbd></dt><dd>Picture in picture</dd>
       <dt><kbd>0</kbd>–<kbd>9</kbd></dt><dd>Jump to 0–90 %</dd>
     </dl>

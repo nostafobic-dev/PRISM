@@ -23,6 +23,8 @@ internal class BroadcastItem(
     private val subtitleOpener: (() -> InputStream)? = null,
     private val thumbnailer: (() -> ByteArray?)? = null,
     durationMs: Long = 0,
+    /** beta53: a path FFmpeg can read the file at, when the phone gives PRISM one (else it is fed through a pipe). */
+    val path: String? = null,
 ) {
     @Volatile var durationMs: Long = durationMs
     @Volatile private var thumbnail: ByteArray? = null
@@ -81,15 +83,28 @@ internal class BroadcastViewer(val id: String, val name: String, val client: Str
 internal class Broadcast(
     val id: String,
     val title: String,
-    val items: List<BroadcastItem>,
+    items: List<BroadcastItem>,
     val otpRequired: Boolean,
     val maxViewers: Int,
     /** Set for a live screen cast (N-28): viewers watch [screen] instead of browsing files. */
     val screen: ScreenFeed? = null,
 ) {
     val live get() = screen != null
-    private val byId = items.associateBy { it.id }
+    /** beta53 (owner): files can be added while the broadcast is on; viewers see them at their next refresh. */
+    @Volatile var items: List<BroadcastItem> = items
+        private set
+    @Volatile private var byId = items.associateBy { it.id }
     fun item(itemId: String) = byId[itemId] ?: throw HubError(404, "This file is not in the broadcast.")
+
+    /** Adds the files not already in it; returns how many were new. */
+    @Synchronized fun add(more: List<BroadcastItem>): Int {
+        val fresh = more.distinctBy { it.id }.filter { it.id !in byId }
+        insist(items.size + fresh.size <= BroadcastHub.MAX_ITEMS, 400, "A broadcast can hold up to ${BroadcastHub.MAX_ITEMS} files.")
+        if (fresh.isEmpty()) return 0
+        items = items + fresh
+        byId = items.associateBy { it.id }
+        return fresh.size
+    }
 }
 
 /**
@@ -106,11 +121,13 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
         private set
     /** Called when the viewer count may have changed (wake/Wi-Fi locks, notification). */
     @Volatile var changed: () -> Unit = {}
+    /** beta53: called with a broadcast's id when it ends, so work prepared for it (audio tracks, subtitles) goes too. */
+    @Volatile var ended: (String) -> Unit = {}
 
     fun scope(id: String) = "b:$id"
 
     @Synchronized fun start(title: String, items: List<BroadcastItem>, otpRequired: Boolean, maxViewers: Int): Broadcast {
-        insist(items.isNotEmpty(), 400, "Choose at least one audio or video file.")
+        insist(items.isNotEmpty(), 400, "Choose at least one video.")
         insist(items.size <= MAX_ITEMS, 400, "A broadcast can hold up to $MAX_ITEMS files.")
         stopLocked()
         val label = title.filter { !it.isISOControl() }.trim().take(80).ifBlank { "PRISM broadcast" }
@@ -129,8 +146,15 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
 
     @Synchronized fun stop() { stopLocked() }
 
+    /** beta53 (owner): adds files to the running file broadcast. Returns how many were new. */
+    @Synchronized fun add(items: List<BroadcastItem>): Int {
+        val b = current ?: throw HubError(409, "Start a broadcast first.")
+        insist(!b.live, 409, "A live screen can't take files.")
+        return b.add(items).also { if (it > 0) changed() }
+    }
+
     private fun stopLocked() {
-        current?.let { access.cancel(scope(it.id)); it.screen?.close() }
+        current?.let { access.cancel(scope(it.id)); it.screen?.close(); runCatching { ended(it.id) } }
         current = null
         party = null
         viewers.clear()

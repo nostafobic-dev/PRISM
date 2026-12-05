@@ -8,10 +8,12 @@ const statusOf = item => String(item.status || "pending").toLowerCase();
 
 export function createTransfers(api) {
   const sources = new Map(), codes = new Map(), workers = new Set(), inflight = new Map(), paused = new Map();
-  const target = by("offers");
+  // beta53 (owner): what this device is sending sits under the form; everything sent to it is on the Receive page.
+  const target = by("sending"), inbox = by("incoming");
   const form = by("offer-form");
   let generation = 0;
   let observed = new Set();
+  const announced = new Set();
   let sourceSession = "";
 
   function digest(input, progress) {
@@ -187,8 +189,20 @@ export function createTransfers(api) {
       if (!available.has(key)) { inflight.get(key)?.abort(); sources.delete(key); paused.delete(key); codes.delete(key); }
     }
     observed = available;
-    rows(target,state.offers, item => JSON.stringify([{...item, ttlMs: undefined},codes.has(String(item.id)),sources.has(String(item.id)),paused.get(String(item.id))]), item => offerRow(item,state),
-      "No transfers yet","New offers and accepted files will appear here.");
+    const signature = item => JSON.stringify([{...item, ttlMs: undefined},codes.has(String(item.id)),sources.has(String(item.id)),paused.get(String(item.id))]);
+    const mine = item => String(item.from) === id;
+    rows(target, state.offers.filter(item => mine(item) && (waiting(statusOf(item)) || active(statusOf(item)))), signature, item => offerRow(item,state), "", "");
+    const incoming = state.offers.filter(item => !mine(item));
+    rows(inbox, incoming, signature, item => offerRow(item,state),
+      "Nothing received yet","Files sent to this device appear here. Accept one with the sender's code.");
+    // A badge on Receive while a file waits for its code there, and a nudge when a new one arrives elsewhere.
+    const pending = incoming.filter(item => waiting(statusOf(item)));
+    const badge = by("receive-badge");
+    badge.hidden = pending.length === 0; badge.textContent = String(pending.length);
+    for (const item of pending) if (!announced.has(String(item.id))) {
+      announced.add(String(item.id));
+      if (api.view() !== "receive") notify("New file from " + (item.fromName || "a device") + " · open Receive to accept it.");
+    }
     for (const item of state.offers) {
       const key = String(item.id);
       if (inflight.size < 2 && String(item.from) === id && active(statusOf(item)) && sources.has(key) && !paused.has(key) && !inflight.has(key)) void send(item);
@@ -200,7 +214,7 @@ export function createTransfers(api) {
     for (const task of workers) task.stop();
     for (const transfer of inflight.values()) transfer.abort();
     inflight.clear(); sources.clear(); paused.clear(); codes.clear(); observed.clear();
-    form.reset(); target.replaceChildren(); message(by("offer-progress"));
+    form.reset(); target.replaceChildren(); inbox.replaceChildren(); announced.clear(); by("receive-badge").hidden = true; message(by("offer-progress"));
   }
   return {render,reset};
 }

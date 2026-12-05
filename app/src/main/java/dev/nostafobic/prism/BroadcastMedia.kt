@@ -14,15 +14,16 @@ import java.security.MessageDigest
 /**
  * Turns picked files or a picked folder into [BroadcastItem]s that stream straight from their
  * content Uris (no cache copy), with thumbnails, durations and sidecar subtitles (audit F-11).
+ * beta53 (owner): videos only.
  */
 internal object BroadcastMedia {
-    private val media = setOf("mp4", "m4v", "mov", "mkv", "webm", "3gp", "avi", "ts", "mpg", "mpeg", "ogv",
-        "mp3", "m4a", "aac", "ogg", "oga", "opus", "flac", "wav", "weba", "wma", "amr", "aiff")
+    private val videos = setOf("mp4", "m4v", "mov", "mkv", "webm", "3gp", "avi", "ts", "m2ts", "mpg", "mpeg", "ogv", "wmv", "flv")
     private val subtitleExtensions = setOf("srt", "vtt")
     private const val MAX_DEPTH = 6
 
-    fun isMedia(name: String, mime: String?) =
-        mime?.startsWith("video/") == true || mime?.startsWith("audio/") == true || name.substringAfterLast('.').lowercase() in media
+    /** A video, by its type or, when the type says nothing, by its name. */
+    fun isVideo(name: String, mime: String?) =
+        mime?.startsWith("video/") == true || (mime?.startsWith("audio/") != true && name.substringAfterLast('.').lowercase() in videos)
 
     /** Items for individually picked files. A picked `.srt`/`.vtt` attaches to the media file with the same name. */
     fun fromFiles(context: Context, uris: List<Uri>): List<BroadcastItem> {
@@ -54,10 +55,10 @@ internal object BroadcastMedia {
     private fun build(context: Context, entries: List<Entry>): List<BroadcastItem> {
         val subtitles = entries.filter { it.name.substringAfterLast('.').lowercase() in subtitleExtensions }
             .associateBy { it.folder + "/" + it.name.substringBeforeLast('.').lowercase() }
-        return entries.filter { isMedia(it.name, it.mime) }.take(BroadcastHub.MAX_ITEMS).map { entry ->
+        return entries.filter { isVideo(it.name, it.mime) }.take(BroadcastHub.MAX_ITEMS).map { entry ->
             val stem = entry.folder + "/" + entry.name.substringBeforeLast('.').lowercase()
             val sidecar = subtitles[stem]
-            val mime = entry.mime?.takeIf { it.startsWith("video/") || it.startsWith("audio/") } ?: GrabFiles.mimeType(entry.name)
+            val mime = entry.mime?.takeIf { it.startsWith("video/") } ?: GrabFiles.mimeType(entry.name).takeIf { it.startsWith("video/") } ?: "video/mp4"
             BroadcastItem(
                 id = itemId(entry.uri),
                 name = entry.name,
@@ -68,9 +69,53 @@ internal object BroadcastMedia {
                 opener = { open(context, entry.uri) },
                 subtitleOpener = sidecar?.let { s -> { requireNotNull(context.contentResolver.openInputStream(s.uri)) } },
                 thumbnailer = { thumbnail(context, entry.uri, mime.startsWith("audio/")) },
+                path = filePath(context, entry.uri),
             ).also { uris[it.id] = entry.uri }
         }
     }
+
+    /**
+     * beta53: where a picked file lives on the phone, so FFmpeg can read it to take out an audio track or subtitles
+     * (it runs as its own program and can't use the picker's permission). Null when the phone doesn't say or PRISM
+     * can't read it there (then the file is fed to FFmpeg through a pipe).
+     */
+    internal fun filePath(context: Context, uri: Uri): String? = runCatching {
+        val path = when {
+            uri.scheme == "file" -> uri.path
+            android.provider.DocumentsContract.isDocumentUri(context, uri) -> {
+                val doc = android.provider.DocumentsContract.getDocumentId(uri)
+                when (uri.authority) {
+                    "com.android.externalstorage.documents" -> {
+                        val volume = doc.substringBefore(':'); val inside = doc.substringAfter(':', "")
+                        val root = if (volume.equals("primary", true)) android.os.Environment.getExternalStorageDirectory().path else "/storage/$volume"
+                        if (inside.isEmpty()) null else "$root/$inside"
+                    }
+                    "com.android.providers.downloads.documents" -> when {
+                        doc.startsWith("raw:") -> doc.removePrefix("raw:")
+                        doc.startsWith("msf:") -> mediaPath(context, android.provider.MediaStore.Files.getContentUri("external"), doc.removePrefix("msf:"))
+                        else -> null
+                    }
+                    "com.android.providers.media.documents" -> {
+                        val table = when (doc.substringBefore(':')) {
+                            "video" -> android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                            else -> android.provider.MediaStore.Files.getContentUri("external")
+                        }
+                        mediaPath(context, table, doc.substringAfter(':'))
+                    }
+                    else -> null
+                }
+            }
+            uri.authority == "media" -> context.contentResolver.query(uri, arrayOf(android.provider.MediaStore.MediaColumns.DATA), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0) else null }
+            else -> null
+        }
+        path?.takeIf { java.io.File(it).canRead() }
+    }.getOrNull()
+
+    @Suppress("DEPRECATION")
+    private fun mediaPath(context: Context, table: Uri, id: String): String? =
+        context.contentResolver.query(table, arrayOf(android.provider.MediaStore.MediaColumns.DATA), "${android.provider.BaseColumns._ID}=?", arrayOf(id), null)
+            ?.use { if (it.moveToFirst()) it.getString(0) else null }
 
     /** Stable, opaque id so a viewer's resume position survives a restarted broadcast of the same files. */
     private fun itemId(uri: Uri) = hex(MessageDigest.getInstance("SHA-256").digest(uri.toString().toByteArray())).take(20)

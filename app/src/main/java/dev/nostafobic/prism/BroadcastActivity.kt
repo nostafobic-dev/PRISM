@@ -13,6 +13,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,6 +75,7 @@ import dev.nostafobic.prism.design.SectionTitle
 import dev.nostafobic.prism.design.StatusDot
 import dev.nostafobic.prism.design.ToastState
 import dev.nostafobic.prism.design.ToggleRow
+import dev.nostafobic.prism.design.entrance
 import dev.nostafobic.prism.design.prismField
 import dev.nostafobic.prism.design.prismFx
 import dev.nostafobic.prism.design.rememberGlassQuality
@@ -165,7 +167,27 @@ private fun BroadcastStudio(onClose: () -> Unit) {
         if (codeWhenLive && broadcast?.live == true) { codeWhenLive = false; if (broadcast.otpRequired) showCode = true }
     }
 
+    // beta53 (owner): files can be added while the broadcast is on.
+    var adding by remember { mutableStateOf(false) }
+    fun add(build: () -> List<BroadcastItem>) {
+        val runtime = hub ?: return
+        adding = true
+        scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val items = build()
+                    runtime.broadcast.add(items).also { launch(Dispatchers.IO) { BroadcastMedia.measure(context, items) } }
+                }
+            }.onSuccess { n ->
+                fx.success()
+                toast.show(when (n) { 0 -> "Those videos are already in the broadcast"; 1 -> "Added 1 video. Viewers see it in a moment"
+                    else -> "Added $n videos. Viewers see them in a moment" })
+            }.onFailure { toast.show(userError(it), error = true); fx.failure() }
+            adding = false
+        }
+    }
     fun start(build: () -> List<BroadcastItem>) {
+        if (hub?.broadcast?.current?.live == false) return add(build)
         val runtime = hub ?: return
         preparing = true
         scope.launch {
@@ -181,7 +203,8 @@ private fun BroadcastStudio(onClose: () -> Unit) {
             preparing = false
         }
     }
-    val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    // beta53 (owner): the picker shows videos only (some phones' pickers ignore a list of types, so it's the one type).
+    val pickFiles = rememberLauncherForActivityResult(PickVideos()) { uris ->
         if (uris.isNotEmpty()) {
             uris.forEach { runCatching { context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
             start { BroadcastMedia.fromFiles(context, uris) }
@@ -195,10 +218,26 @@ private fun BroadcastStudio(onClose: () -> Unit) {
     }
 
     PrismPage {
-        LargeTitle("Broadcast", "Stream your video and audio files. Viewers open a link in their browser.", onBack = onClose)
+        LargeTitle("Broadcast", "Stream your videos. Viewers open a link in their browser.", onBack = onClose)
+        // beta53 (owner: the Hub felt static): the studio moves between its states (hub off, new broadcast, on air)
+        // instead of swapping, and the panel that leaves keeps what it showed while it goes.
+        val stage = when { hub == null -> 0; broadcast == null -> 1; else -> 2 }
+        val kept = remember { mutableStateOf<Broadcast?>(null) }
+        if (broadcast != null) kept.value = broadcast
+        androidx.compose.animation.AnimatedContent(stage, transitionSpec = {
+            val up = targetState > initialState
+            (androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 360f)) { if (up) it / 6 else -it / 10 } +
+                androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240, delayMillis = 60)) +
+                androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(320), initialScale = 0.97f)) togetherWith
+                (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) +
+                    androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(180), targetScale = 0.97f)) using
+                androidx.compose.animation.SizeTransform(clip = false)
+        }, label = "Broadcast studio") { shown ->
         val runtime = hub
+        val broadcast = if (shown == 2) broadcast ?: kept.value else null
+        Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.l)) {
         when {
-            runtime == null -> EmptyState(R.drawable.ic_hub, "Start the hub", "Broadcasting runs on the local hub.") {
+            shown == 0 || runtime == null -> EmptyState(R.drawable.ic_hub, "Start the hub", "Broadcasting runs on the local hub.") {
                 GlassButton("Start hub", { HubService.start(context) }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
             }
             broadcast == null -> GlassPanel(Modifier.prismFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.card))) {
@@ -221,11 +260,11 @@ private fun BroadcastStudio(onClose: () -> Unit) {
                 } else {
                     if (preparing) { GlassProgress(null); Note("Reading files…") }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                        GlassButton("Choose files", { pickFiles.launch(arrayOf("video/*", "audio/*", "application/x-subrip", "text/vtt")) },
+                        GlassButton("Choose videos", { pickFiles.launch(arrayOf("video/*")) },
                             icon = R.drawable.ic_play, kind = ButtonKind.Primary, enabled = !preparing && runtime.tls != null)
                         GlassButton("Choose a folder", { pickFolder.launch(null) }, icon = R.drawable.ic_folder, enabled = !preparing && runtime.tls != null)
                     }
-                    Note("Files stream straight from your storage; nothing is copied. Pick a matching .srt file to add subtitles.")
+                    Note("Videos stream straight from your storage; nothing is copied. Viewers can pick the audio language and subtitles inside a video, or a matching .srt next to it in a chosen folder.")
                 }
             }
             else -> {
@@ -252,6 +291,14 @@ private fun BroadcastStudio(onClose: () -> Unit) {
                         }
                     }
                     if (runtime.urls.isEmpty()) Note("Connect to Wi-Fi or turn on this phone's hotspot so viewers can reach this phone.", PrismColors.Caution)
+                    // beta53 (owner): more videos while it's on.
+                    if (!broadcast.live) {
+                        if (adding) { GlassProgress(null); Note("Adding videos…") }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                            GlassButton("Add videos", { pickFiles.launch(arrayOf("video/*")) }, icon = R.drawable.ic_play, enabled = !adding)
+                            GlassButton("Add folder", { pickFolder.launch(null) }, icon = R.drawable.ic_folder, enabled = !adding)
+                        }
+                    }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                         if (broadcast.otpRequired) GlassButton("Show viewer code", { showCode = true }, icon = R.drawable.ic_shield, kind = ButtonKind.Primary)
                         GlassButton(if (broadcast.live) "Stop sharing" else "Stop broadcast", { confirmStop = true }, kind = ButtonKind.Danger,
@@ -265,8 +312,9 @@ private fun BroadcastStudio(onClose: () -> Unit) {
                     viewers.forEach { v ->
                         val active = now - v.lastSeen < BroadcastHub.PRESENCE_MS
                         val playing = if (v.watching == HubHttp.LIVE_WATCHING) "your screen" else broadcast.items.firstOrNull { it.id == v.watching }?.name
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                            StatusDot(if (active) PrismColors.Mint else PrismColors.Faint)
+                        // beta53: a viewer who joins slides in; the dot changes colour smoothly when they come and go.
+                        Row(Modifier.entrance(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                            dev.nostafobic.prism.design.StateDot(if (active) PrismColors.Mint else PrismColors.Faint, active)
                             Column(Modifier.weight(1f)) {
                                 PrismText(v.name, style = Prism.type.body)
                                 Note(when {
@@ -285,6 +333,8 @@ private fun BroadcastStudio(onClose: () -> Unit) {
                 Note(if (broadcast.live) "You can leave PRISM and use any app: viewers see it live until you stop sharing."
                     else "You can leave this screen or lock the phone; the broadcast keeps running until you stop it.")
             }
+        }
+        }
         }
     }
 
@@ -381,6 +431,15 @@ private fun ViewerCodeSheet(hub: BroadcastHub, access: HubAccess, broadcast: Bro
 }
 
 private const val MODE_FILES = "files"
+
+/**
+ * Picks videos (beta53). The stock contract always asks for any type plus a list of wanted types, which some phones'
+ * pickers (HyperOS, the owner's) ignore and show every file; this asks for the one type, video, as the intent's own type.
+ */
+private class PickVideos : ActivityResultContracts.OpenMultipleDocuments() {
+    override fun createIntent(context: android.content.Context, input: Array<String>): Intent =
+        super.createIntent(context, input).setType("video/*").putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("video/*"))
+}
 private const val MODE_SCREEN = "screen"
 
 /** Live numbers for a screen cast: picture size, frames per second, bit rate and sound. */

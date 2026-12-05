@@ -683,6 +683,12 @@ object MediaEngine {
         return MediaProbe.fromFfprobe(text)
     }
 
+    /** beta53: FFmpeg or ffprobe ([binary]) ready to run for the broadcast's audio tracks and subtitles. */
+    internal fun toolProcess(context: Context, binary: String, arguments: List<String>): ProcessBuilder {
+        FFmpeg.init(context.applicationContext)
+        return tool(context, binary, arguments)
+    }
+
     private fun tool(context: Context, binary: String, arguments: List<String>): ProcessBuilder {
         val executable = File(context.applicationInfo.nativeLibraryDir, binary)
         val libraries = File(context.noBackupFilesDir, "youtubedl-android/packages/ffmpeg/usr/lib")

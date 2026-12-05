@@ -45,14 +45,16 @@
 
     <section id="workspace" class="workspace" hidden>
       <nav class="rail" aria-label="Workspace">
+        <span class="rail-glow" aria-hidden="true"></span>
         <button type="button" data-view="transfers" aria-current="page"><i class="nav-icon icon-send" aria-hidden="true"></i>Send</button>
+        <button type="button" data-view="receive"><i class="nav-icon icon-receive" aria-hidden="true"></i>Receive<span id="receive-badge" class="nav-badge" hidden></span></button>
         <button type="button" data-view="clipboard"><i class="nav-icon icon-list" aria-hidden="true"></i>Clipboard</button>
         <button type="button" data-view="live"><i class="nav-icon icon-live" aria-hidden="true"></i>Broadcast</button>
         <button type="button" data-view="devices" class="host-only" hidden><i class="nav-icon icon-devices" aria-hidden="true"></i>Devices</button>
       </nav>
       <div class="content">
         <section data-pane="transfers" class="pane">
-          <div class="page-head"><h1 tabindex="-1">Transfers</h1><p>Choose a recipient and give them the offer’s one-time code.</p></div>
+          <div class="page-head"><h1 tabindex="-1">Send</h1><p>Choose a recipient, then give them the offer’s one-time code.</p></div>
           <form id="offer-form" class="glass panel">
             <h2>Send a file</h2>
             <label for="recipient">Recipient</label><select id="recipient" required></select>
@@ -60,11 +62,17 @@
             <button type="submit" class="silver">Create offer</button>
             <p id="offer-progress" class="form-message" role="status" hidden></p>
           </form>
-          <h2 class="subhead">Your transfers</h2><div id="offers" class="rows"></div>
+          <!-- beta53 (owner): only what this device is sending right now; received files have their own Receive page. -->
+          <div id="sending" class="rows sending"></div>
+        </section>
+
+        <section data-pane="receive" class="pane" hidden>
+          <div class="page-head"><h1 tabindex="-1">Receive</h1><p>Files sent to this device. Accept one with the code the sender gives you, then save or play it.</p></div>
+          <div id="incoming" class="rows"></div>
         </section>
 
         <section data-pane="live" class="pane" hidden>
-          <div class="page-head"><h1 tabindex="-1">Broadcast</h1><p>Stream the host's video and audio files in a full player.</p></div>
+          <div class="page-head"><h1 tabindex="-1">Broadcast</h1><p>Watch the host's videos in a full player, with their audio languages and subtitles.</p></div>
           <div class="glass panel live-panel">
             <div id="broadcast-idle"><span class="broadcast-glyph" aria-hidden="true"><i></i></span><h2>No broadcast</h2><p class="hint">When the host starts a broadcast, it appears here.</p></div>
             <div id="broadcast-live" hidden><span class="broadcast-glyph on" aria-hidden="true"><i></i></span><h2 id="broadcast-title"></h2><p id="broadcast-detail" class="hint"></p><a id="broadcast-open" class="button silver" href="/">Open player</a></div>

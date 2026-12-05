@@ -2,6 +2,33 @@
 
 Newest first.
 
+## 2.0.0-beta53 · 2026-12-05
+
+The owner's first Hub list (screenshots and three recordings): the web player's play button hidden under another button, no audio or subtitle choice in the browser, all files offered for a broadcast and none addable once it's on, a Try again loop after a broadcast ends, received files on the Send page, a tap ring cut off, and a Hub that felt static. Plus beta52's two follow-ups: a drawn check and the battery icon's weight.
+
+**Changed**
+- **Audio language and subtitles in the browser** (N-116). The web player's CC button now lists the subtitles inside the video and its audio tracks ("Hindi · 5.1 · E-AC-3", "English · Stereo · AAC"). Picking subtitles: the host phone turns them into the browser's format (a few seconds the first time). Picking another audio track: the host phone makes a copy of the video with that audio, showing "Preparing English audio · 42%" with a ring at the top of the picture (Cancel keeps the current audio), then playback carries on from the same moment. Sound a browser can't play (AC-3, E-AC-3, DTS) is converted to AAC, so a video that played silently can get its sound back. Picture subtitles (PGS, DVD) are listed but only PRISM's app can show them. PRISM's own player (Watch a broadcast) already picks audio and subtitles itself.
+- **Videos only, and more while it's on** (N-115). Broadcast → Choose videos shows only videos in the picker (your phone showed every file). On air, **Add videos** and **Add folder** add more; viewers see them within a few seconds.
+- **The web hub has a Receive page** (N-117). Files sent to your browser are there, with a count on Receive while one waits for its code, and a note when a new one arrives. The Send page keeps just the form and what's being sent right now.
+- **Motion in the Hub** (N-117). In the app: Send/Receive and Paired/Remote slide between each other, the Hub's state dot changes colour and rings once when it starts or stops, the status words roll over and Start/Stop trade places, the addresses unfold, the broadcast studio moves between "New broadcast" and on air, viewers slide in, and a received file gets a drawn check when it's saved. In the browser: the menu's highlight slides to the page you pick, pages rise in, and new rows slide in one after another.
+- **Checks are drawn** (N-113): circle, then tick, about half a second, on the cloud's opening rows and the background guide's steps (they used to pop).
+
+**Fixed**
+- **The web player's play button on phones** (N-114). On a narrow screen the right-hand buttons spilled over the play button. Now back 10 s, play and forward 10 s sit in the middle of the picture, like PRISM's own player, and the bar keeps the time, CC, speed, settings, picture-in-picture and full screen.
+- **No Try again loop after a broadcast ends** (N-117). A finished broadcast shows **Exit** only (back to where you opened the link, or "You can close this tab"). Try again stays where it can help: the host phone didn't answer, or you left or were removed from a broadcast that's still on (Join again).
+- **A tap's ring cut off** (N-112). The ring around a button that was last in a sheet (Copy address under the QR code) was cut by the sheet's scroll edge. Sheets now leave room for it; the selection bar's buttons got a smaller ring that stays inside the bar. Checked across the app: other scrolling pages already leave room.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta53 (263)`.
+- [ ] Hub → QR code → Copy address: the ring around the button is whole.
+- [ ] Broadcast → Choose videos: only videos in the picker. Start it, then Add videos and Add folder: a viewer's browser shows them within a few seconds.
+- [ ] In a phone browser, play a broadcast video: play is in the middle with back and forward; nothing overlaps at the bottom.
+- [ ] CC button on a video with several audio tracks (your Dark episode): pick another language; the ring and percentage show at the top; it carries on from the same moment with the new audio. Pick subtitles inside the video: they appear after a few seconds.
+- [ ] Stop the broadcast while a browser watches: the page says it ended, with Exit only; Exit goes back or says the tab can be closed.
+- [ ] Web hub: Receive shows files sent to the browser (count on Receive, Accept with the code there); Send shows only the form and what's being sent.
+- [ ] App Hub: switch Send/Receive and Paired/Remote, start and stop the hub, start and stop a broadcast: everything moves instead of jumping.
+- [ ] Everything in beta52's **Test this** below.
+
 ## 2.0.0-beta52 · 2026-12-05
 
 The owner tested beta51's full-screen swipe zones: they work, but the zone lighting up on every swipe isn't needed.

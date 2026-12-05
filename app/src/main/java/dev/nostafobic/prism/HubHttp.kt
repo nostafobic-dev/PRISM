@@ -18,6 +18,8 @@ internal interface HubRoutes {
     val access: HubAccess
     val library: HubLibrary
     val broadcast: BroadcastHub
+    /** beta53: prepares a broadcast video's other audio tracks and its subtitles for browsers (none in tests). */
+    val tracks: BroadcastTracks? get() = null
     fun state(peer: HubPeer): JSONObject
     fun action(peer: HubPeer, data: JSONObject): JSONObject
     fun asset(name: String): InputStream?
@@ -220,7 +222,11 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         }
     }
 
-    /** Broadcast viewer API: `/api/b/<id>/(info|join|state|leave|live|file/<item>|thumb/<item>|sub/<item>)`. */
+    /**
+     * Broadcast viewer API: `/api/b/<id>/(info|join|state|leave|live|file/<item>|thumb/<item>|sub/<item>)`; beta53 adds
+     * `tracks/<item>` (its audio and subtitles), `audio/<item>` (prepare an audio track), `file/<item>?audio=n` and
+     * `sub/<item>?track=n`.
+     */
     private fun broadcast(req: IHTTPSession, path: String): Response {
         val parts = path.removePrefix("/api/b/").split('/')
         val id = parts.getOrNull(0).orEmpty()
@@ -253,7 +259,30 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             op == "file" && (req.method == Method.GET || req.method == Method.HEAD) -> {
                 val item = b.item(itemId)
                 viewer.watching = item.id
-                stream(req, item::open, item.size, item.name, item.mime, item.etag, cache = true)
+                val audio = req.parameters["audio"]?.singleOrNull()?.toIntOrNull()
+                if (audio == null) stream(req, item::open, item.size, item.name, item.mime, item.etag, cache = true)
+                else {
+                    // beta53: the copy with the audio track this viewer picked, once the host phone has made it.
+                    val file = routes.tracks?.audioFile(b, item, audio) ?: throw HubError(409, "This audio track isn't ready yet.")
+                    val mime = if (file.extension == "mp4") "video/mp4" else "video/x-matroska"
+                    stream(req, { FileInputStream(file) }, file.length(), item.name, mime, "\"" + item.etag.trim('"') + "-a$audio\"", cache = true)
+                }
+            }
+            op == "tracks" && req.method == Method.GET -> {
+                val item = b.item(itemId)
+                val tracks = routes.tracks ?: throw HubError(404, "Track choice isn't available.")
+                json(200, runCatching { tracks.probe(b, item).json() }.getOrElse { e ->
+                    obj("audio" to array(emptyList<Any>()), "subtitles" to array(emptyList<Any>()), "original" to -1,
+                        "error" to ((e as? HubError)?.message ?: "The host phone couldn't read the tracks of this video."))
+                })
+            }
+            op == "audio" && req.method == Method.POST -> {
+                val item = b.item(itemId)
+                val tracks = routes.tracks ?: throw HubError(404, "Track choice isn't available.")
+                val data = bodyJson(req)
+                val n = data.optInt("track", -1)
+                if (data.optBoolean("cancel")) { tracks.cancelAudio(b, item, n); json(200, obj("state" to "cancelled")) }
+                else json(200, tracks.prepareAudio(b, item, n).json())
             }
             op == "live" && req.method == Method.GET -> {
                 // One long response per viewer: the screen cast's frames as they're encoded (ScreenFeed's wire format).
@@ -270,7 +299,10 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                 }
             }
             op == "sub" && req.method == Method.GET -> {
-                val text = b.item(itemId).subtitlesVtt() ?: throw HubError(404, "No subtitles.")
+                val item = b.item(itemId)
+                val track = req.parameters["track"]?.singleOrNull()?.toIntOrNull()
+                val text = if (track != null) (routes.tracks ?: throw HubError(404, "No subtitles.")).subtitle(b, item, track)
+                    else item.subtitlesVtt() ?: throw HubError(404, "No subtitles.")
                 newFixedLengthResponse(Response.Status.OK, "text/vtt; charset=utf-8", text).also {
                     it.addHeader("Cache-Control", "private, max-age=3600")
                 }

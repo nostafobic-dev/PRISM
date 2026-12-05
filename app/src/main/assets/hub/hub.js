@@ -5,7 +5,7 @@ let current = null, sessionEpoch = 0, pendingRefresh = null, refreshAgain = fals
 // Downloads, the queue, the shared library and the converter were removed in beta10: downloading belongs in the
 // PRISM app, and the library duplicated sending a file.
 let view = "transfers";
-const api = {request,action,state:()=>current,refresh};
+const api = {request,action,state:()=>current,refresh,view:()=>view};
 const transfers = createTransfers(api);
 
 function sessionState(label, state = "") {
@@ -86,12 +86,27 @@ function selectView(name, focus = false) {
     if (nav.dataset.view === name) nav.setAttribute("aria-current","page");
     else nav.removeAttribute("aria-current");
   }
+  moveGlow();
   if (focus) {
     const heading = document.querySelector('[data-pane="' + name + '"] h1');
     heading?.focus({preventScroll:true});
     if (heading && window.scrollY > heading.getBoundingClientRect().height + 120) window.scrollTo({top:0});
   }
 }
+/**
+ * beta53: the rail's highlight slides to the page you pick (its leading edge first), instead of jumping; it follows
+ * the rail whether it stands (wide screens) or lies across the top (phones).
+ */
+function moveGlow() {
+  const rail = document.querySelector(".rail"), glow = rail.querySelector(".rail-glow");
+  const on = rail.querySelector("[aria-current=page]");
+  if (!glow || !on || rail.offsetParent === null) return;
+  rail.classList.add("has-glow");
+  glow.style.width = on.offsetWidth + "px"; glow.style.height = on.offsetHeight + "px";
+  glow.style.transform = "translate(" + on.offsetLeft + "px," + on.offsetTop + "px)";
+  if (!glow.classList.contains("ready")) requestAnimationFrame(() => glow.classList.add("ready"));
+}
+addEventListener("resize", moveGlow);
 document.querySelector(".rail").addEventListener("click",event=>{
   const nav = event.target.closest("[data-view]"); if (nav) selectView(nav.dataset.view,true);
 });
@@ -161,7 +176,9 @@ by("clip-form").addEventListener("submit", event => {
   });
 });
 function render(state) {
+  const first = by("workspace").hidden;
   by("gate").hidden=true; by("workspace").hidden=false;
+  if (first) requestAnimationFrame(moveGlow);
   sessionState(state.self.host ? "Host phone" : state.self.name || "Paired", "online");
   for(const item of document.querySelectorAll(".host-only")) item.hidden=!state.self.host;
   selectView(view); transfers.render(state); renderBroadcast(state); renderClips(state);

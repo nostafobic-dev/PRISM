@@ -50,8 +50,29 @@ import kotlinx.coroutines.launch
  * that pop a tick (or shake a cross).
  */
 
+/** How far [tapPulse]'s ring grows past its control. Containers that clip need this much room around their controls. */
+val PulseOutset = 10.dp
+/** Room a clipping container (a scroll area) leaves around its content, so [tapPulse] rings at its edges stay whole. */
+val PulseRoom = 12.dp
+
+/**
+ * beta53 (owner's recording: the copy button's ring was cut off under it). A scroll area clips at its edges, so a ring
+ * on a control at its top or bottom was cut. This lets the clipping child reach [room] further up and down while its
+ * place in the layout stays the same: it is measured that much taller and placed back by as much. Give the scroll
+ * the same padding inside, so its content sits where it did.
+ */
+fun Modifier.bleedVertical(room: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+    val extra = room.roundToPx()
+    val looser = constraints.copy(
+        minHeight = constraints.minHeight + extra * 2,
+        maxHeight = if (constraints.hasBoundedHeight) constraints.maxHeight + extra * 2 else androidx.compose.ui.unit.Constraints.Infinity,
+    )
+    val placeable = measurable.measure(looser)
+    layout(placeable.width, (placeable.height - extra * 2).coerceAtLeast(0)) { placeable.place(0, -extra) }
+}
+
 /** The ring and pop for a button: reacts when [source] releases a press. Read only while drawing. */
-fun Modifier.tapPulse(source: InteractionSource, shape: Shape = CircleShape, color: Color? = null): Modifier = composed {
+fun Modifier.tapPulse(source: InteractionSource, shape: Shape = CircleShape, color: Color? = null, outset: androidx.compose.ui.unit.Dp = PulseOutset): Modifier = composed {
     val t = remember { Animatable(1f) }
     val ink = color ?: Prism.palette.ink
     val reduced = rememberReducedMotion()
@@ -63,7 +84,7 @@ fun Modifier.tapPulse(source: InteractionSource, shape: Shape = CircleShape, col
     this.drawBehind {
         val p = t.value
         if (p >= 1f) return@drawBehind
-        val grow = 10.dp.toPx() * p
+        val grow = outset.toPx() * p
         val stroke = 2.dp.toPx() * (1f - p)
         val alpha = 0.45f * (1f - p)
         if (shape == CircleShape) drawCircle(ink.copy(alpha = alpha), radius = size.minDimension / 2f + grow, style = Stroke(stroke))

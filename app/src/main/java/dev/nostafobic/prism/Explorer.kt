@@ -229,11 +229,12 @@ internal fun PlaceRow(@DrawableRes icon: Int, title: String, detail: String, onC
 internal fun androidx.compose.foundation.layout.RowScope.ActionKey(@DrawableRes icon: Int, label: String, enabled: Boolean, danger: Boolean = false, onClick: () -> Unit) {
     val pill = RoundedCornerShape(50)
     val shown by androidx.compose.animation.core.animateFloatAsState(if (enabled) 1f else 0.35f, label = "Action")
-    // beta27: a tap ripples and pops the icon, so it's clear it landed.
+    // beta27: a tap ripples and pops the icon, so it's clear it landed. beta53: a smaller ring, which stays inside the
+    // bar's 6 dp edge instead of being cut by it.
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val view = androidx.compose.ui.platform.LocalView.current
     Column(
-        Modifier.weight(1f).fillMaxHeight().tapPulse(source, pill).liquidPress(source, 0.88f)
+        Modifier.weight(1f).fillMaxHeight().tapPulse(source, pill, outset = 4.dp).liquidPress(source, 0.88f)
             .clickable(source, null, enabled = enabled, onClickLabel = label, role = androidx.compose.ui.semantics.Role.Button) { dev.nostafobic.prism.design.PrismHaptics.tick(view); onClick() }
             .graphicsLayer { alpha = shown },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
