@@ -74,6 +74,9 @@ class PlayerActivity : ComponentActivity() {
     private var rotation by mutableStateOf(0)
     /** The item whose own shape (wide or upright) the screen was last turned to. */
     private var fitted: String? = null
+    /** beta46: the rotate lock (kept between videos): no switching between upright and full screen by itself. */
+    private val playerPrefs by lazy { getSharedPreferences("prism.player", MODE_PRIVATE) }
+    private var rotationLocked = false
     /** beta44: items already logged as impossible to jump in, and the running fix. */
     private val unseekableLogged = HashSet<String>()
     private var fixJob: kotlinx.coroutines.Job? = null
@@ -98,6 +101,10 @@ class PlayerActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = actions.minimize()
         })
+        rotationLocked = playerPrefs.getBoolean(ROTATION_LOCKED, false)
+        view = view.copy(rotationLocked = rotationLocked)
+        // Locked: the player opens the way the phone is now and stays so (only its sides still turn in full screen).
+        if (rotationLocked) lockOrientation(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
         val uris = IntentCompat.getParcelableArrayListExtra(intent, "uris", Uri::class.java).orEmpty()
         val names = intent.getStringArrayListExtra("names").orEmpty()
         val subtitles = intent.getStringArrayListExtra("subtitles").orEmpty()
@@ -187,8 +194,11 @@ class PlayerActivity : ComponentActivity() {
         // beta38: only by its own size, not the one the last video left behind.
         if (video && shaped && id != null && id != fitted && !pip) {
             fitted = id
-            if (aspect > 1.05f) lockOrientation(true)
-            else if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) lockOrientation(false)
+            // beta46: not with the rotate lock on; the player keeps the mode it's in.
+            if (PlayerRotation.fitsVideo(rotationLocked)) {
+                if (aspect > 1.05f) lockOrientation(true)
+                else if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) lockOrientation(false)
+            }
         }
         // beta32: a cloud song's cover comes from the song itself, once the player has read its tags.
         if (events != null && events.contains(Player.EVENT_MEDIA_METADATA_CHANGED) && dev.nostafobic.prism.cloud.CloudStreams.isCloud(view.queue.getOrNull(view.index)?.uri))
@@ -359,6 +369,12 @@ class PlayerActivity : ComponentActivity() {
         override fun pip() = enterPip()
         override fun close() = finish()
         override fun fullscreen(on: Boolean) = lockOrientation(on)
+        override fun toggleRotationLock() {
+            rotationLocked = !rotationLocked
+            playerPrefs.edit().putBoolean(ROTATION_LOCKED, rotationLocked).apply()
+            view = view.copy(rotationLocked = rotationLocked)
+            lockOrientation(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+        }
 
         override fun brightness(): Float {
             val own = window.attributes.screenBrightness
@@ -430,7 +446,10 @@ class PlayerActivity : ComponentActivity() {
      */
     private fun lockOrientation(fullscreen: Boolean) {
         orientationWatch?.disable()
-        requestedOrientation = if (fullscreen) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        requestedOrientation = PlayerRotation.requested(fullscreen)
+        // beta46: with the rotate lock on, that's all: turning the phone doesn't change the mode (full screen still
+        // turns between its two sides, being sensor landscape).
+        if (!PlayerRotation.followsPhone(rotationLocked)) return
         var sideways = false
         orientationWatch = object : OrientationEventListener(this) {
             override fun onOrientationChanged(angle: Int) {
@@ -613,3 +632,16 @@ internal class ScreenKind {
     /** Whether [size] is [id]'s own picture size. */
     fun sizeKnown(id: String?, size: androidx.media3.common.VideoSize) = id != null && id == sizeFor && size.width > 0
 }
+
+/** beta46: the orientation the player asks Android for, and what the rotate lock stops. */
+internal object PlayerRotation {
+    /** Full screen turns between both landscape sides; upright stays upright. */
+    fun requested(fullscreen: Boolean): Int =
+        if (fullscreen) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    /** Whether a newly read video turns the screen to its own shape (wide: full screen). */
+    fun fitsVideo(rotationLocked: Boolean) = !rotationLocked
+    /** Whether turning the phone may switch between upright and full screen. */
+    fun followsPhone(rotationLocked: Boolean) = !rotationLocked
+}
+
+private const val ROTATION_LOCKED = "rotationLocked"

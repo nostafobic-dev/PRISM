@@ -149,6 +149,8 @@ internal data class PlayerView(
     val fixing: Float? = null,
     /** beta44: how the fix went, shown for a few seconds. */
     val fixNote: String = "",
+    /** beta46: the player keeps its upright or full-screen mode whatever way the phone is turned (its own sides still turn). */
+    val rotationLocked: Boolean = false,
 ) {
     val position get() = if (queue.size > 1) "${index + 1} of ${queue.size}" else ""
     val kind get() = queue.getOrNull(index)?.type.orEmpty().let { t -> listOf(t, if (video) "Video" else "Audio").filter { it.isNotBlank() }.joinToString(" · ") }
@@ -196,6 +198,8 @@ internal interface PlayerActions {
     fun loadSubtitle() {}
     /** beta44: gives the current video an index so it can be jumped in; null when it can't be fixed here (cloud). */
     val fixSeeking: (() -> Unit)? get() = null
+    /** beta46: turns the rotate lock on or off (see [PlayerView.rotationLocked]). */
+    fun toggleRotationLock() {}
 }
 
 /** Opens the audio and subtitles sheet from anywhere in the player. */
@@ -714,6 +718,9 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     }
                     // beta43: lock the screen against stray touches (VLC, MX Player).
                     MediaButton(R.drawable.ic_lock_line, "Lock screen", { locked = true; unlockShown = true; poke++ }, iconSize = 22.dp, tint = Color.White)
+                    // beta46: keep upright or full screen however the phone is turned.
+                    MediaButton(if (view.rotationLocked) R.drawable.ic_rotate_lock else R.drawable.ic_rotate_auto, "Rotate lock",
+                        { actions.toggleRotationLock(); poke++ }, iconSize = 22.dp, active = view.rotationLocked, tint = Color.White)
                     MediaButton(R.drawable.ic_pip, "Picture in picture", actions::pip, iconSize = 22.dp, tint = Color.White)
                     MediaButton(R.drawable.ic_more, "Playback options", openOptions, iconSize = 22.dp, tint = Color.White)
                 }
@@ -766,14 +773,29 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         // beta43: while swiping sideways, how far and where to, in place of the middle buttons.
         if (seeking) SeekReadout({ seekTo.longValue - seekFrom.longValue }, { seekTo.longValue }, clock.duration, Modifier.align(Alignment.Center))
 
-        // beta43: locked, a tap shows this for a few seconds; only it can unlock.
-        AnimatedVisibility(locked && unlockShown, Modifier.align(Alignment.BottomCenter), enter = fadeIn(tween(160)), exit = fadeOut(tween(260))) {
-            Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = if (fullscreen) PrismSpace.xl else 56.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                MediaButton(R.drawable.ic_lock_line, "Unlock screen", { locked = false; unlockShown = false; chrome = true; poke++ },
-                    size = 56.dp, iconSize = 26.dp, scrim = true, tint = Color.White)
-                PrismText("Screen locked · tap the lock to unlock", Modifier.background(Color(0x80000000), RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 4.dp), style = Prism.type.caption, color = Color.White)
+        // beta46 (owner, VLC's idea): locked, a tap shows what's playing, how far it is (the line only shows; it can't
+        // be dragged) and a slider that only a swipe unlocks. It goes away by itself while nothing is touched.
+        AnimatedVisibility(locked && unlockShown, Modifier.fillMaxSize(), enter = fadeIn(tween(160)), exit = fadeOut(tween(260))) {
+            Box(Modifier.fillMaxSize()) {
+                PrismText(view.title, Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color(0xB3000000), Color.Transparent)))
+                    .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = PrismSpace.xl, vertical = PrismSpace.m),
+                    style = Prism.type.headline.copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center), color = Color.White, maxLines = 1)
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xC7000000))))
+                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(start = PrismSpace.xl, end = PrismSpace.xl, top = PrismSpace.xxl, bottom = if (fullscreen) PrismSpace.m else PrismSpace.xl),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        MediaTime({ clock.position }, ::mediaClock, color = Color.White)
+                        Spacer(Modifier.weight(1f))
+                        MediaTime({ (clock.duration - clock.position).coerceAtLeast(0) }, { "−" + mediaClock(it) }, color = Color.White.copy(alpha = 0.7f))
+                    }
+                    dev.nostafobic.prism.design.MediaProgress({ clock.position }, { clock.duration }, Modifier.semantics { contentDescription = "Progress" },
+                        buffered = { clock.buffered })
+                    Spacer(Modifier.height(PrismSpace.s))
+                    dev.nostafobic.prism.design.SwipeToUnlock(onUnlock = { locked = false; unlockShown = false; chrome = true; poke++ }, onTouch = { poke++ })
+                }
             }
         }
     }

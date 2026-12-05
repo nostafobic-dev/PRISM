@@ -2,6 +2,13 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta46: swipe to unlock and a rotate lock (owner's request)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Locked overlay: title, times, read-only `MediaProgress`, `SwipeToUnlock` (design kit; accessibility "Unlock" action) | ✅ code + tests + screenshots (`Beta46Test`, `player-video-locked-{upright,full}`; `Beta43Test` updated to swipe) (N-98) |
+| 2 | Rotate lock: no automatic fit or follow; full screen stays sensor landscape; remembered in `prism.player` | ✅ code + test (`PlayerRotation`, button) · *Test this* on a phone (Robolectric can't turn the phone) (N-98) |
+
 ## 2.0.0-beta45: MKVs without a usable index jump (owner's beta log)
 
 | # | Item | Status |

@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2.0.0-beta46 · 2026-12-05
+
+The owner confirmed beta45: the long MKV jumps now. Two player requests.
+
+**Changed**
+- **Swipe to unlock** (N-98), VLC's idea in PRISM's style. While the screen is locked, a tap shows the video's name, the time played and left, a progress line (for looking only: it can't be dragged while locked), and a slider at the bottom: drag the lock all the way to the right to unlock. Letting go before the end sends it back. It all fades away when nothing is touched.
+- **Rotate lock** (N-98), next to the screen lock in the player's top bar. When it's on, the player keeps its mode however the phone is turned: a video opened with the phone upright stays upright (even a wide one), turning the phone sideways doesn't switch to full screen, and turning it upright doesn't leave full screen. In full screen, turning the phone from one side to the other still turns the picture. The full-screen button still works. PRISM remembers the setting. When it's off, everything works as before.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta46 (256)`.
+- [ ] Lock the screen, tap: name, times and the line show; dragging the line does nothing; swipe the lock halfway and let go (stays locked), then all the way (unlocks). Same in full screen. Back also only shows the slider.
+- [ ] Turn the rotate lock on, hold the phone upright and open a wide video: it stays upright. Turn the phone sideways: still upright. Press full screen, then turn the phone upright: still full screen. Flip the phone to the other side: the picture turns.
+- [ ] Turn the rotate lock off: wide videos open in full screen again and turning the phone switches modes, as before.
+- [ ] Everything in beta45's and earlier **Test this** below.
+
 ## 2.0.0-beta45 · 2026-12-05
 
 The owner's beta log on beta44: the 156-minute MKV was a video the player couldn't jump in, as suspected, but **Fix** failed on the phone (twice).

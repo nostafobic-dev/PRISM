@@ -1,5 +1,13 @@
 package dev.nostafobic.prism.design
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -302,6 +310,76 @@ fun LevelPill(@DrawableRes icon: Int, level: () -> Float, modifier: Modifier = M
             val r = CornerRadius(size.height / 2)
             drawRoundRect(Color(0x33FFFFFF), cornerRadius = r)
             drawRoundRect(Color.White, size = Size(size.width * level().coerceIn(0f, 1f), size.height), cornerRadius = r)
+        }
+    }
+}
+
+/**
+ * beta46: the playing position as a thin line, for looking only (the locked player). Reads the clock while drawing,
+ * so only this line redraws as the video plays.
+ */
+@Composable
+fun MediaProgress(position: () -> Long, duration: () -> Long, modifier: Modifier = Modifier, buffered: () -> Long = { 0L }, color: Color = Color.White) {
+    Canvas(modifier.fillMaxWidth().height(4.dp)) {
+        val d = duration().coerceAtLeast(1)
+        val f = (position().toFloat() / d).coerceIn(0f, 1f)
+        val b = (buffered().toFloat() / d).coerceIn(f, 1f)
+        val r = CornerRadius(size.height / 2)
+        drawRoundRect(color.copy(alpha = 0.22f), cornerRadius = r)
+        drawRoundRect(color.copy(alpha = 0.38f), size = Size(size.width * b, size.height), cornerRadius = r)
+        drawRoundRect(color, size = Size(size.width * f, size.height), cornerRadius = r)
+    }
+}
+
+/**
+ * beta46: a slider that only a deliberate swipe moves to the end (the locked player, like VLC's idea): the knob
+ * follows the finger, the label fades as it travels, and letting go before the end sends it back. Accessibility
+ * services get an "Unlock" action instead of the swipe. [onTouch] is called while the knob is held.
+ */
+@Composable
+fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: String = "Swipe to unlock", onTouch: () -> Unit = {}) {
+    val knob = 52.dp
+    val pad = 4.dp
+    val travel = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val view = androidx.compose.ui.platform.LocalView.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var width by remember { mutableIntStateOf(0) }
+    val end = { (width - with(density) { (knob + pad * 2).toPx() }).coerceAtLeast(1f) }
+    val shape = RoundedCornerShape(50)
+    Box(modifier.width(264.dp).height(knob + pad * 2).background(Color(0x99000000), shape).border(1.dp, Color(0x33FFFFFF), shape)
+        .onSizeChanged { width = it.width }
+        .semantics { contentDescription = label; onClick(label = "Unlock") { onUnlock(); true } },
+        contentAlignment = Alignment.CenterStart) {
+        PrismText(label, Modifier.align(Alignment.Center).padding(start = knob).graphicsLayer { alpha = 1f - (travel.value / end()).coerceIn(0f, 1f) * 1.4f },
+            style = Prism.type.label, color = Color.White, maxLines = 1)
+        Box(Modifier.padding(pad).size(knob).offset { IntOffset(travel.value.roundToInt(), 0) }.background(Color.White, CircleShape)
+            .pointerInput(Unit) {
+                var armed = false
+                detectHorizontalDragGestures(
+                    onDragStart = { onTouch() },
+                    onDragEnd = {
+                        scope.launch {
+                            if (travel.value >= end() * 0.85f) {
+                                travel.animateTo(end(), tween(120))
+                                PrismHaptics.confirm(view)
+                                onUnlock()
+                                travel.snapTo(0f)
+                            } else travel.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
+                            armed = false
+                        }
+                    },
+                    onDragCancel = { scope.launch { travel.animateTo(0f) }; armed = false },
+                ) { change, dx ->
+                    change.consume()
+                    onTouch()
+                    val next = (travel.value + dx).coerceIn(0f, end())
+                    val over = next >= end() * 0.85f
+                    if (over != armed) { armed = over; PrismHaptics.threshold(view, over) }
+                    scope.launch { travel.snapTo(next) }
+                }
+            }, contentAlignment = Alignment.Center) {
+            PrismIcon(dev.nostafobic.prism.R.drawable.ic_lock, null, size = 22.dp, tint = Color(0xFF15151A))
         }
     }
 }

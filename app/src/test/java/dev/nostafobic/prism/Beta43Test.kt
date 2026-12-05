@@ -18,6 +18,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import dev.nostafobic.prism.design.PrismTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -93,20 +94,23 @@ class Beta43Test {
         compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithContentDescription("Pause").assertDoesNotExist()
         compose.onNodeWithContentDescription("Play").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Unlock screen").assertExists()
+        compose.onNodeWithContentDescription("Swipe to unlock").assertExists()
         shoot("player-video-locked")
-        // The unlock button goes away by itself.
+        // The unlock slider goes away by itself.
         compose.mainClock.advanceTimeBy(4_000)
-        compose.onNodeWithContentDescription("Unlock screen").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Swipe to unlock").assertDoesNotExist()
         calls.clear()
-        // Double taps, swipes and the back gesture do nothing but bring the unlock button back.
+        // Double taps, swipes and the back gesture do nothing but bring the unlock slider back.
         compose.onRoot().performTouchInput { doubleClick(Offset(width * 0.85f, height * 0.5f)) }
         compose.mainClock.advanceTimeBy(500)
         compose.onRoot().performTouchInput { swipe(Offset(width * 0.2f, height * 0.3f), Offset(width * 0.8f, height * 0.3f), 300) }
         compose.mainClock.advanceTimeBy(500)
         assertEquals(emptyList<String>(), calls)
-        compose.onNodeWithContentDescription("Unlock screen").assertExists()
-        compose.onNodeWithContentDescription("Unlock screen").performClick()
+        // beta46: unlocking takes a swipe along the slider.
+        compose.onNodeWithContentDescription("Swipe to unlock").assertExists()
+        compose.onNodeWithContentDescription("Swipe to unlock").performTouchInput {
+            swipe(Offset(30.dp.toPx(), centerY), Offset(width - 10f, centerY), 400)
+        }
         compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithContentDescription("Play").assertExists()
         compose.onNodeWithContentDescription("Lock screen").assertExists()
