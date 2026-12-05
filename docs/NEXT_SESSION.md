@@ -1,51 +1,91 @@
 # Handoff for the next session
 
-Written 2026-12-03 at the end of a long session (beta05 → beta11). Read this first, then `docs/STATUS.md` (what's left and untested), `RECALL.md`, `docs/FUTURE.md` and `CLAUDE.md`.
+Written 2026-12-05 at the end of a long session (beta37 → beta47), when the chat grew too long. **Read this first**, then `CLAUDE.md` (rules), `docs/STATUS.md` (done / left / untested), `RECALL.md` (the whole history, one row per beta), `docs/FUTURE.md` and the doc for the area you touch.
 
-## Where things are
+## Where we stopped
 
-- **Repo:** `nostafobic-dev/PRISM` (private since 2026-12-03, owner's choice). Work happens on **`main`** (owner, 2026-12-03). The earlier work branch `ccr-2e701641-hxseha` was fast-forwarded into `main` and is no longer used.
-- **Last release:** `2.0.0-beta47`, versionCode **257**: lock toggle and slider (N-99), floating video box `FloatingVideo`/`MiniBox` with shrink/grow (`PlayerUi` `shrink`, `PlayerActivity.expand(context, from)`, N-100), Library grid and `VideoGroups` (N-101), player motion (N-102). Before it: beta46, versionCode 256: swipe to unlock (`design/Media.kt`: `SwipeToUnlock`, `MediaProgress`) and the rotate lock (`PlayerRotation`, `prism.player`/`rotationLocked`) (N-98). The owner confirmed beta45's MKV jumping. Before it: beta45, versionCode 255: MKV time search (`MatroskaSeeking.kt`: `PrismExtractors`, `SeekingMatroskaExtractor`; used by `PlaybackService` and `MediaIndex`), Fix tries three ways and logs FFmpeg's redacted reason (N-97). Before it: beta44, versionCode 254: videos without an index (`MediaIndex.kt`: `MediaIndex`, `SeekFix`; `MediaEngine.addIndex`; N-96). The owner's long-video report couldn't be reproduced with well-formed files; if the beta log has no "Can't jump in this video" line for their file, look elsewhere. Before it: beta43, versionCode 253: player subtitles/swipe-to-seek/lock (N-93), folder backup at the top (`CameraBackup.flattenOldFolderBackups`, N-94), song covers (`Cloud.cover`, `songCover`, `CloudEngine.addPreview`, N-95). Privacy policy 2026-12-05.2. Before it: beta42, versionCode 252: `sanitizeName` keeps the extension and fits 240 bytes (N-91); `snapshot()` for copies of live maps (N-92). Before it: beta41, versionCode 251: the skip badge in its button's place in portrait (owner's choice over beta40's under-the-button, N-90). Before it: beta40, versionCode 250: the skip badge under its button in portrait (N-89). Cloud video streaming was reported broken and then confirmed working by the owner on beta39 (it already streams: 1 MiB segments, 16 MiB ahead; TDLib keeps fetched parts, capped at 6 files / 1.5 GB). Before it: beta39, versionCode 249: the video's picture on the visible player (`VideoSurface.kt`: `VideoSurface`, `SurfaceArbiter`; never use Media3's `PlayerSurface` with the shared `PlayerLink` controller, N-88). The owner tested beta37/38 and found everything else right. Before it: beta38, versionCode 248: a video opening on the music screen (`ScreenKind` in PlayerActivity.kt, N-87). Before it: beta37, versionCode 247: shadow-safe fades, the seek bar and the video layout (N-85); YouTube read in-process by NewPipe Extractor (`FastYouTube.kt`, yt-dlp fallback, checksum pin in `verifyNewPipe`), `--concurrent-fragments 4` (N-86). Privacy policy 2026-12-05.1. When NewPipe Extractor releases a fix for a YouTube change: bump `newpipe` in `gradle/libs.versions.toml`, update the two SHA-256 pins in `app/build.gradle.kts`, run `PRISM_LIVE_YOUTUBE=1 ./gradlew :app:testDebugUnitTest --tests '*FastYouTubeLiveCheck*'`. Before it: beta36, versionCode 246: faster Analyze and download (N-84). Before it: beta35, versionCode 245: cloud videos play (a playing stream is never evicted), songs start sooner, the effect light clipped to its card (N-82, N-83). Before it: beta34, versionCode 244: the Cloud Explorer is the Files side's explorer (`Explorer.kt` shared kit, `CloudFiles`/`CloudBrowse` in CloudScreen.kt, N-81). The owner says the Cloud side should be done with this; the Hub side is next. Before it: beta33, versionCode 243: cloud videos stream too (N-80). Before it: beta32, versionCode 242: cloud songs stream (`CloudReader`, `CloudStreams.kt`, N-79). Before it: beta31, versionCode 241: the Safe keeps its PIN (`SafeLockTypes`, N-78). Before it: beta30, versionCode 240: the password hint without its key icon and green panel (owner). Before it: beta29, versionCode 239: the Telegram password hint on its own green line (`PasswordHint`). Before it: beta28, versionCode 238: phone sign-in after the QR code (`Cloud.restartSignIn`, N-75), a session ended from Telegram noticed with its own step and a 15 s Log in ring (`CloudPhase.SignedOut`, N-76), the red mark and short reason on the account photo (`Cloud.problem`, `design/Alerts.kt`), and the quiet launch check (`SystemCheck.kt`, N-77). Privacy policy 2026-12-04.5. The owner says the Cloud side is almost done; next a few checks, then the Hub side. Before it: beta27, versionCode 237: the player's black picture fixed (N-72), feedback for every action (`design/Feedback.kt`, N-73), Cloud Explorer and Places (N-74). Before it: beta26, versionCode 236: PRISM's own picture viewer (`ImageViewer.kt`, N-70), the grid picking the wrong photo fixed (N-71), Files media in PRISM's player, spectrum switch and Smoothness removed, lighter pull, no @. Before it: beta25, versionCode 235: the owner's list after beta24 (N-66 to N-69): folders-only Cloud home, no ⋯ (hold to select + `GlassMenu`), Google Photos-style grid (`MediaGrid.kt`), open-from-tile animation, newest first, folder backup replaces camera roll, button borders, top-bar theme switch. The owner is tired and will report back one by one. Before it: beta24, versionCode 234: sides switch by holding the logo only; a tap reminds to hold (N-65). Before it: beta23, versionCode 233: the sides menu as a live logo (N-64, `SidesMenu.kt`). Before it: beta22, versionCode 232: the owner's beta21 notes (N-61 to N-63): Pixel-style fingerprint, tile-less logo, vibration in time with motion, hold to select files. Before it: beta21, versionCode 231: the owner's beta20 notes (N-57 to N-60): Safe fits without scrolling, its settings behind a gear, fingerprint only; the logo shows the side; app lock timer; country list; mini player and video in its own shape; Library video and audio only. Before it: beta20 (the Safe's own number pad and keyboard, N-56), beta19 (delete the Safe, N-55), beta18 (duplicates skipped by content, N-54), beta17 (files uploaded since beta14 download again, N-53, confirmed by the owner), beta16 (cloud downloads in the background, N-52), beta15 (cloud start fixed at the root, confirmed by the owner; beta log, N-50, N-51), beta14 (about a third as many Telegram messages per upload, N-49), beta13 (cloud opens when Telegram doesn't hand over the key), beta12 (Safe crash, missing `USE_BIOMETRIC`), beta11 (the owner's 14-item bugs list). All pushed, APK sent.
-- **Next versionCode:** 258.
-- **Built-in Telegram app ID: decided against for now** (owner, 2026-12-04: "a bit risky, keep it as it is"). PRISM keeps asking for the user's own app ID. If it comes back: environment variables `PRISM_TELEGRAM_API_ID` / `PRISM_TELEGRAM_API_HASH` (never in the repo or the chat), optional light hiding in the APK; Telefy Cloud and Telegram-based clients store theirs as plain text in the APK, and nothing inside an APK can be truly encrypted.
-- **Next, after the owner's tests:** small UI touches, interactions and ease of use.
-- `reference/` (old V1.2.0 source) is **not** in the repo (`.gitignore`); it's only in the owner's zips.
+- **Last release:** `2.0.0-beta47`, versionCode **257**, commit `83f73a1` (`M47`) on `main`, pushed, arm64 APK sent to the owner.
+- **Next:** versionCode **258**, versionName `2.0.0-beta48`, commit `M48: …`.
+- **Waiting for:** the owner's phone test of beta47 (checklist under **Test this** in `CHANGELOG.md`). Start by asking how it went if they haven't said.
+- **beta47 delivered** (the owner's list, with VLC and YouTube recordings as examples; "don't copy, get the base idea"):
+  1. Locked player: one tap shows the overlay (name, times, progress line, slider), the next tap hides it; a swipe only shows it; 5 s auto-hide. `SwipeToUnlock` (design/Media.kt) nudges on a tap, fills a trail, fades the label, glints at rest (N-99).
+  2. Minimized **video** floats in a rounded box of the video's own shape (`FloatingVideo`, `MiniBox` in MiniPlayer.kt): pause, close, progress line; drag sideways → other corner, drag down → close, tap or swipe up → open. **Songs keep the old mini bar** (the owner: "keep the audio player layout as it is") (N-100).
+  3. Shrink/grow: Back, the chevron or a swipe down shrinks the picture onto the box's spot (`PlayerUi` `shrink` 0..1), then the app shows the box there; opening from the box grows the player out of it (`PlayerActivity.expand(context, from)`, `FROM_MINI` extra, `res/anim/player_fade_in.xml`). The shell skips the box's entrance within 1.5 s of a handover (`MiniBox.handedOver()`) (N-100).
+  4. Library videos two to a row like VLC (`videoGrid`, `VideoCard`, `resolutionLabel` in LibraryScreen.kt); similar names grouped (`VideoGroups.kt`, chip **Group series**, prefs `prism.library`/`group`) (N-101).
+  5. Player motion: staged control entrances, cover crossfade, sliding song names; `PrismRadius.media` = 16 dp (N-102).
+- **Untested on a real phone (tell the owner if asked, fix first if they report it):**
+  - The real hand-over between the two activities (player shrinks → finishes → box appears in MainActivity). Tests cover each half only. A flash or jump there is the most likely report.
+  - Video inside the floating box (TextureView renders nothing under Robolectric).
+  - From full screen the shrink targets the landscape corner, then the phone rotates back to portrait.
+- **Next after the owner's tests:** small UI touches, interactions and ease of use. The owner said the Cloud side is done; the **Hub side** is next.
+
+## The owner's standing instructions
+
+- *"Always after doing a change, push the source code to my github repo (PRISM) and send me the apk file to test."*
+- Work on **`main`** only (owner, 2026-12-03). The old branch `ccr-2e701641-hxseha` is unused.
+- Every release, in the same commit as the code:
+  - `app/build.gradle.kts`: bump `versionCode` and `versionName`.
+  - `CHANGELOG.md`: new section at the top with **Changed** and **Test this** (first line: "**You → PRISM** reads `<version> (<code>)`").
+  - `docs/ROADMAP.md`: a table for the beta (✅ code + tests, N-xx).
+  - `docs/DECISIONS.md`: a row per choice (next number **N-103**).
+  - `docs/STATUS.md`: the "Written …" line and a row in Done.
+  - `README.md`: the status line and the three APK names.
+  - `RECALL.md`: a row (owner's words, what was built) and the **Version** line.
+  - This file: last release and next versionCode.
+- Privacy policy changes: ask the owner first, bump `PrivacyScreen.VERSION`, copy `PRIVACY.md` to `app/src/main/assets/privacy.md` (a test checks both).
+- Send the arm64 optimized APK renamed `PRISM-<version>-<code>-arm64-v8a-optimized.apk`, plus the relevant screenshots from `app/build/screenshots/`.
+- The final message explains each change plainly, says what was and wasn't tested, and asks the owner to test.
 
 ## How the owner works
 
-- After **every** change: commit, push the branch, build, and send the optimized arm64 APK (`app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`, renamed `PRISM-<version>-<code>-arm64-v8a-optimized.apk`).
-- Update docs in the same commit: `CHANGELOG.md` (with **Test this**), `docs/ROADMAP.md`, `README.md`, `docs/DECISIONS.md` for choices, and this file.
-- Ask the owner before anything that changes privacy, security, licensing, package ID or signing. Bump `PrivacyPolicy.VERSION` and copy `PRIVACY.md` to `app/src/main/assets/privacy.md` when the policy changes (a test checks both).
-- The owner tests on a Xiaomi phone (HyperOS). It caches app icons per app; an old icon after an update is the phone's cache, not the APK.
-- The owner gives short, direct feedback with screenshots; answer plainly, say what wasn't tested.
-- **When something breaks, ask for the beta log** (You → Beta log → Share log, test builds only). It has every step, Telegram's connection state, failed Telegram requests and errors. Never log codes, passwords, passphrases, PINs, keys, phone numbers, message text or cloud file names (N-51).
+- Tests on a **Xiaomi phone, Android 17 (HyperOS)**. It caches app icons; an old icon after an update is the phone, not the APK.
+- Reports with short messages, screenshots and screen recordings. Examples from other apps (VLC, MX Player, YouTube) mean "the base idea", never a copy.
+- Choices they made that must stay:
+  - ±10 s skip: the badge replaces the button in place and counts up (+20, +30…) on repeated taps; no label under the button (beta41).
+  - Subtitles: plain white text, no black background, a little low (beta43).
+  - Folder backup uploads folders at the top of the cloud, no extra "Folder backup" folder (beta43).
+  - Built-in Telegram API ID: declined ("a bit risky"); PRISM asks for the user's own. If it ever returns: env vars `PRISM_TELEGRAM_API_ID`/`PRISM_TELEGRAM_API_HASH`, never in the repo or chat.
+  - Clipboard paste prefetch: dropped for privacy.
+- **When something breaks, ask for the beta log** (You → Beta log → Share log, test builds only). It never contains codes, passwords, passphrases, PINs, keys, phone numbers, message text or cloud/file names (N-51); `MediaIndex.redact` strips paths and names from FFmpeg output. Keep it that way.
 
 ## Build in the cloud container
 
 ```sh
 export ANDROID_HOME=/root/android-sdk
-# Maven Central often answers 429 here: route it through Google's mirror with the init script in tools/cloud/.
-./gradlew --init-script tools/cloud/mirror.gradle :app:testDebugUnitTest :app:lintDebug :app:assembleOptimized --console=plain
+# Maven Central answers 429 here: the init script routes it through Google's mirror. Full run ≈ 7 min.
+timeout 590 ./gradlew --init-script tools/cloud/mirror.gradle :app:testDebugUnitTest :app:lintDebug :app:assembleOptimized --console=plain > build.log 2>&1
+# Focused tests while working:
+./gradlew --init-script tools/cloud/mirror.gradle :app:testDebugUnitTest --tests '*Beta47Test*' --console=plain
 ```
 
-- Robolectric screenshots land in `app/build/screenshots/*.png`; look at them after UI changes. Dialog windows (GlassDialog) aren't captured.
-- Web pages: serve `app/src/main/assets/hub/` with `python3 -m http.server` and check them with Playwright (preinstalled Chromium) in both colour schemes.
-- TDLib comes from JitPack (`com.github.tdlibx:td:1.8.56`), limited by `exclusiveContent` in `settings.gradle.kts` and pinned by SHA-256 in `app/build.gradle.kts` (`verifyTdlib`).
+- APK: `app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`. Check it with `/root/android-sdk/build-tools/36.0.0/aapt2 dump badging <apk> | head -1`.
+- Test count: sum `tests/failures/errors` over `app/build/test-results/testDebugUnitTest/*.xml` (beta47: 315 tests, 2 skipped, 0 failed).
+- Screenshots: Robolectric draws the decorView into `app/build/screenshots/*.png`; look at them after UI changes. Dialog windows (GlassDialog) and video surfaces aren't captured.
+- Web pages: serve `app/src/main/assets/hub/` with `python3 -m http.server` and check with Playwright (preinstalled Chromium) in both colour schemes.
+- TDLib from JitPack (`com.github.tdlibx:td:1.8.56`), limited by `exclusiveContent` in `settings.gradle.kts`, pinned by SHA-256 (`verifyTdlib`).
+- NewPipe Extractor fix for a YouTube change: bump `newpipe` in `gradle/libs.versions.toml`, update the two SHA-256 pins in `app/build.gradle.kts`, run `PRISM_LIVE_YOUTUBE=1 ./gradlew :app:testDebugUnitTest --tests '*FastYouTubeLiveCheck*'`.
 
-## The app today (code map)
+## Player: how it fits together (most recent work)
 
-- **App-wide:** `CrashLog.kt` (local last-error report, `PrismApplication`), `AppLock.kt` (app lock and cover).
-- **Frame (N-39):** four sides in `ui/shell/Destination.kt` (`Side`, every tab), `ui/shell/PrismShell.kt` (3D side turn, tab slides, `TitleCollapse`), `ui/shell/Page.kt` (`PrismPage`, `LargeTitle`, `SubTabs`), `AppChrome.kt` (`PrismApp`, side button and picker, profile button, You sheet), `WelcomeTour.kt`, `design/PrismOverscroll.kt` (pull at the top instead of stretch).
-- **Media side:** `DownloadScreen`, `QueueScreen`, `LibraryScreen`, `SettingsScreen.kt` (`MediaSettingsScreen`), `PlayerActivity`/`PlayerUi` (+ audio/subtitle tracks, subtitle files, cues).
-- **Hub side:** `HubScreen.kt` (tabs Hub, Share = Send/Receive, Clipboard, Devices = Paired/Remote, Settings with port), `PhoneSend.kt` (sending to another phone's Receive screen, N-47), `QrScan.kt`, `HubRuntime`, `HubHttp`, `HubAccess` (codes: viewer 30 s, pairing/transfer 120 s), `BroadcastActivity`, `ScreenCaster`/`ScreenFeed`. Web pages in `assets/hub/` (hub: Send, Clipboard, Broadcast, Devices; `watch.*` is the broadcast player).
-- **Watching another phone (N-44):** `watch/WatchClient.kt` (`WatchLink`, `WatchTrust` CA pinning + scoped cookies), `watch/LiveDecoder.kt`, `watch/WatchActivity.kt`.
-- **Cloud side:** `cloud/` (`Cloud`, `CloudCrypto`, `CloudIndex`, `CloudEngine`, `Telegram`, `SafeLock`, `CameraBackup` incl. folder backup), `CloudScreen.kt` (setup, Files with Phone/Cloud switch, Search, Backup, Settings).
-- **Files side (N-41, N-43):** `FilesScreen.kt`, `files/PhoneFiles.kt` (storage, categories, duplicates, starred, app backup), `files/ApkInstaller.kt` (+ `InstallReceiver`).
-- **Design kit:** `design/` (palette and tokens, controls, `CodeBoxes` + `CopyButton`, `PrismMark`, motion helpers). No `androidx.compose.material*`.
-- **Logo:** `tools/logo/` regenerates `design/PrismMark.kt`, the launcher vectors and the web `brand.png` from `tools/logo/prism-logo.png`.
+- `PlayerActivity` (its own activity) hosts `PlayerUi`; `MainActivity` hosts the shell and the mini player. Both talk to `PlaybackService` through the shared `PlayerLink` MediaController.
+- Video picture: `VideoSurface.kt` (`VideoSurface`, `SurfaceArbiter`, FULL/MINI). **Never use Media3's `PlayerSurface`** with the shared controller (it attaches once; black picture, N-88). The floating box uses `texture = true` (TextureView follows rounded clipping; SurfaceView doesn't).
+- `ScreenKind` decides music vs video screen; Media3 keeps stale tracks/size while `setMediaItems` masks (N-87).
+- Long MKVs without a usable index: `MatroskaSeeking.kt` (`PrismExtractors`, `SeekingMatroskaExtractor`, binary search by cluster time) (N-97). `MediaIndex.kt` adds an index with FFmpeg (N-96). The MediaController ignores seeks when the item isn't seekable.
+- Lock: `PlayerUi` locked overlay with a custom `awaitEachGesture` handler (Compose's `detectTapGestures` counts a swipe that ends in bounds as a tap). Rotate lock: `PlayerRotation`, prefs `prism.player`/`rotationLocked` (N-98).
+- `MiniBox` geometry (size from screen width and aspect, corner rect above the tab bar) is shared by `FloatingVideo` and the shrink in `PlayerUi`, so both land on the same pixels.
+- Tests: `Beta38…Beta47Test`, `PlayerScreenshotTest`, `VideoGroupsTest`. For mid-animation checks set `compose.mainClock.autoAdvance = false` before the click.
 
-## Next
+## The app (code map)
 
-1. The owner's phone test of beta11 (the bugs list); fix what they find. See `docs/STATUS.md`. The item 6 player screenshot never arrived; ask for it if the player still looks wrong.
-2. Possible next features the owner may ask for: watch-party sync in the in-app viewer; deleting the unused Wi-Fi Direct code.
-3. Before a public release: TDLib from official source, release signing with the owner's key (never in the repo), then open source and desktop per `docs/FUTURE.md`.
+- **App-wide:** `CrashLog.kt`, `AppLock.kt`, `PrismLog` (beta log), `SystemCheck.kt`.
+- **Frame:** four sides in `ui/shell/Destination.kt`, `ui/shell/PrismShell.kt` (side turn, tab slides, mini slot), `ui/shell/Page.kt`, `AppChrome.kt`, `SidesMenu.kt`, `WelcomeTour.kt`, `design/PrismOverscroll.kt`.
+- **Media side:** `DownloadScreen`, `QueueScreen`, `LibraryScreen` (+ `VideoGroups`), `SettingsScreen.kt`, `PlayerActivity`/`PlayerUi`/`MiniPlayer`/`VideoSurface`, `FastYouTube.kt`, `ImageViewer.kt`, `MediaGrid.kt`.
+- **Hub side:** `HubScreen.kt`, `PhoneSend.kt`, `QrScan.kt`, `HubRuntime`, `HubHttp`, `HubAccess`, `BroadcastActivity`, `ScreenCaster`/`ScreenFeed`, web pages in `assets/hub/`; watching another phone in `watch/`.
+- **Cloud side:** `cloud/` (`Cloud`, `CloudCrypto`, `CloudIndex`, `CloudEngine`, `Telegram`, `SafeLock`, `CameraBackup`, `CloudReader`/`CloudStreams.kt`), `CloudScreen.kt`, `Explorer.kt` (shared with Files).
+- **Files side:** `FilesScreen.kt`, `files/PhoneFiles.kt`, `files/ApkInstaller.kt`.
+- **Design kit:** `design/` (tokens `PrismSpace`/`PrismRadius`/`PrismColors`/`Prism.type`, controls, `Media.kt`, `Feedback.kt`, `Alerts.kt`, `PrismMark`). No `androidx.compose.material*`, ever.
+- **Logo:** `tools/logo/` regenerates `design/PrismMark.kt`, launcher vectors and web `brand.png`.
+
+## Before a public release
+
+TDLib built from official source, release signing with the owner's key (never in the repo), then open source and desktop per `docs/FUTURE.md`. `reference/` (V1.2.0 source) stays out of the repo; it's only in the owner's zips.
