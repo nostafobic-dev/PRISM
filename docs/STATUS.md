@@ -1,6 +1,6 @@
 # PRISM status: what's done, what's left, what's untested
 
-Written 2026-12-05, at `2.0.0-beta48` (versionCode 258). The owner tested beta47: fine apart from the old mini bar flashing when the video box closed (fixed in beta48). The owner confirmed beta45's MKV jumping works. The owner tested beta37 and beta38: all good except the black video fixed in beta39. Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
+Written 2026-12-05, at `2.0.0-beta49` (versionCode 259). The owner confirmed beta48 (no bar flash when the video box closes); its beta log showed the Library crashing since beta47, fixed in beta49. The owner tested beta47: fine apart from the old mini bar flashing when the video box closed (fixed in beta48). The owner confirmed beta45's MKV jumping works. The owner tested beta37 and beta38: all good except the black video fixed in beta39. Branch `main` on `nostafobic-dev/PRISM` (all work moved there on 2026-12-03). Everything is pushed.
 
 ## Done (by version)
 
@@ -12,6 +12,7 @@ Written 2026-12-05, at `2.0.0-beta48` (versionCode 258). The owner tested beta47
 | beta08 | New look (warm paper, white cards, black pills, light/dark), motion, the owner's new 2D logo and app icon, press shade fix |
 | beta09 | Four sides (Media, Hub, Cloud, Files), profile button, welcome tour, Files side (categories, starred, search, large files, duplicates, app backup), folder backup, Telegram sign-in fixes, passphrase once per phone, PRISM pull instead of stretch |
 | beta10 | Watch a friend's broadcast in the app (files + live screen), installer for .apk/.apks/.xapk, audio and subtitle tracks, leaner web hub, transfer-code fix, 30 s codes, code boxes + copy buttons, no hold-to-copy |
+| beta49 | The Library opens again (a grouping pattern Android refused) |
 | beta48 | Closing the floating video box no longer flashes the old mini bar |
 | beta47 | Lock toggles with a tap and its slider answers; floating video box (YouTube-like) with shrink/grow; Library video grid with series grouped; refined player motion |
 | beta46 | Swipe to unlock with a progress line while locked; rotate lock |

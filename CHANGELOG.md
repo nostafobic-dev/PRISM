@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2.0.0-beta49 · 2026-12-05
+
+The owner confirmed beta48's fix (no bar flash when the video box closes), and sent a beta log: PRISM closed every time the Library opened.
+
+**Fixed**
+- **The Library opens again** (N-104). beta47's series grouping reads video names with a few text patterns. One of them, the one that drops bracketed parts like `{…}`, was written in a way Android's pattern engine refuses, although the computer the tests run on accepts it. So the grouping failed to load on the phone and took PRISM down with it, every time the Library opened. The pattern is corrected, and a new test checks every pattern in the app for what Android refuses.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta49 (259)`.
+- [ ] Media → Library opens. Videos: two columns, episodes of a series grouped. Open a group, play one, Next goes to the next episode. Turn **Group series** off and on. Songs: the list as before.
+- [ ] Everything in beta48's and beta47's **Test this** below (beta47's Library items couldn't be tested before).
+
 ## 2.0.0-beta48 · 2026-12-05
 
 The owner tested beta47: fine, with one bug seen in a screen recording.

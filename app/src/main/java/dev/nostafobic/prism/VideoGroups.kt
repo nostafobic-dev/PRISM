@@ -24,7 +24,9 @@ internal object VideoGroups {
     private val namedEpisode = Regex("""(?i)\b(?:episode|ep|part|pt|chapter|ch|vol|volume)[\s.#]*(\d{1,3})\b""")
     private val year = Regex("""\b(19[3-9]\d|20[0-4]\d)\b""")
     private val trailingNumber = Regex("""^(.*\D)\s+(\d{1,3})$""")
-    private val brackets = Regex("""\[[^\]]*]|\{[^}]*}|\([^)]*\)""")
+    // beta48: every brace and bracket escaped. Android's regex engine (ICU) rejects a bare "}" that the JVM accepts,
+    // so this object failed to load and the Library crashed on the phone while the tests passed.
+    private val brackets = Regex("""\[[^\]]*\]|\{[^}]*\}|\([^)]*\)""")
     private val tags = Regex(
         """(?i)\b(2160p|1440p|1080p|1080i|720p|576p|480p|360p|4k|8k|uhd|fhd|hd|x264|x265|h\.?264|h\.?265|hevc|avc|av1|10bit|8bit|hdr|hdr10|dv|""" +
             """web[\s-]?dl|webrip|web|bluray|blu[\s-]?ray|brrip|bdrip|hdrip|dvdrip|dvd|hdtv|hdcam|camrip|ds4k|remux|proper|repack|extended|unrated|""" +

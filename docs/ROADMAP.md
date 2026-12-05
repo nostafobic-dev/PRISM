@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta49: the Library opens again (owner's beta log)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `VideoGroups.brackets` had a bare `}` that Android's ICU regex refuses (the JVM accepts it): `VideoGroups` failed to load and the Library crashed. Escaped; `Beta49Test` checks every regex literal in the app for what ICU refuses | ✅ code + tests (checked against ICU on the build machine) · *Test this* on a phone (N-104) |
+
 ## 2.0.0-beta48: no song-bar flash when the video box closes (owner's recording)
 
 | # | Item | Status |
