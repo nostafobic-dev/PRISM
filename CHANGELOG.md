@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2.0.0-beta54 · 2026-12-05
+
+The owner's screenshot of the web hub on a phone: the tab names sat unevenly across the top.
+
+**Changed**
+- **Web hub tabs centred on phones** (N-118). Send, Receive, Clipboard and Broadcast share the bar equally, each name in the middle of its part; the highlight's corners follow the bar's. On small phones the tabs tighten so all four fit (checked at 411, 390, 375, 360 and 320 px), and on the smallest the count on Receive becomes a dot. Wide screens keep the side menu.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta54 (264)`.
+- [ ] Open the web hub in a phone browser: the four tabs are evenly spread with their names centred; tapping one slides the highlight there.
+- [ ] Everything in beta53's **Test this** below.
+
 ## 2.0.0-beta53 · 2026-12-05
 
 The owner's first Hub list (screenshots and three recordings): the web player's play button hidden under another button, no audio or subtitle choice in the browser, all files offered for a broadcast and none addable once it's on, a Try again loop after a broadcast ends, received files on the Send page, a tap ring cut off, and a Hub that felt static. Plus beta52's two follow-ups: a drawn check and the battery icon's weight.

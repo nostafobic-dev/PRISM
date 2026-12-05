@@ -330,3 +330,23 @@ button:active:not(:disabled),a.button:active,.button:active,[role=button]:active
   .rail.has-glow button[aria-current=page] .nav-badge{background:#fff;color:#0e0e10}
 }
 @media (prefers-reduced-motion:reduce){.rail-glow.ready{transition:none}.pane:not([hidden]),.rows>.enter{animation:none}}
+
+/* beta54 (owner: the tab titles sat unevenly on phones). Across the top on narrow screens the tabs share the rail
+   equally with their names centred; the highlight's corners follow the rail's. When they don't fit (five tabs on a
+   small phone) they keep their own width and the rail scrolls, as before. */
+@media(max-width:650px){
+  .rail{justify-content:space-between;padding:.35rem;margin:0 0 24px;gap:.2rem}
+  .rail>button{flex:1 1 0;min-width:max-content;justify-content:center;text-align:center;padding:.55rem .6rem;border-radius:16px}
+  .rail-glow{border-radius:16px}
+  .nav-badge{margin-left:.4rem}
+}
+/* Small phones: tighter tabs so all four fit; on the smallest the badge becomes a dot. */
+@media(max-width:400px){
+  .rail{padding:.3rem;gap:.1rem}
+  .rail>button{padding:.5rem .4rem;font-size:.83rem}
+  .nav-badge{min-width:17px;height:17px;padding:0 4px;font-size:.68rem;margin-left:.3rem}
+}
+@media(max-width:350px){
+  .rail>button{padding:.45rem .3rem;font-size:.79rem}
+  .nav-badge{min-width:7px;width:7px;height:7px;padding:0;font-size:0;margin-left:.25rem;align-self:flex-start;margin-top:.2rem}
+}

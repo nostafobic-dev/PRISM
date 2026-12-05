@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta54: web hub tabs centred on phones (owner's screenshot)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Phone rail: equal tabs with centred names, concentric highlight, tighter on small phones, badge as a dot on the smallest | ✅ code + browser check (Chromium, 320–411 px, dark and light) (N-118) |
+
 ## 2.0.0-beta53: the Hub's first round (owner's list): tracks in the browser, videos only, Receive page, motion
 
 | # | Item | Status |
