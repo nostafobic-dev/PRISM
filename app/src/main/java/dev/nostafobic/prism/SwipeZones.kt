@@ -31,11 +31,11 @@ import dev.nostafobic.prism.design.PrismIcon
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
 
-/** How many times full screen introduces its swipe zones (beta51). */
-internal const val ZONE_INTRO_TIMES = 3
+/** How many times full screen introduces its swipe zones (beta51; beta52, owner: only the first time). */
+internal const val ZONE_INTRO_TIMES = 1
 
 /** Counts the introductions, so they stop once the zones are known. True when this one should show. */
-private fun takeZoneIntro(context: Context): Boolean {
+internal fun takeZoneIntro(context: Context): Boolean {
     val prefs = context.getSharedPreferences("prism.player", Context.MODE_PRIVATE)
     val seen = prefs.getInt("zoneIntro", 0)
     if (seen >= ZONE_INTRO_TIMES) return false
@@ -45,9 +45,9 @@ private fun takeZoneIntro(context: Context): Boolean {
 
 /**
  * The full-screen video's three swipe zones (beta51, owner): brightness on the left, minimize in the middle, volume on
- * the right. The first [ZONE_INTRO_TIMES] times full screen opens they show for a moment; after that only the zone a
- * swipe is in ([active]) lights up while the finger is down. Draws only; touches pass through. [intro] forces the
- * introduction on or off (screenshot tests).
+ * the right. The first time full screen opens ([ZONE_INTRO_TIMES]) they show for a moment, and the zone a swipe is in
+ * ([active]) lights up while they do. beta52 (owner): after that nothing shows; the zones still work. Draws only;
+ * touches pass through. [intro] forces the introduction on or off (screenshot tests).
  */
 @Composable
 internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro: Boolean? = null) {
@@ -60,7 +60,8 @@ internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro
         VideoZone.entries.forEachIndexed { i, zone ->
             val lit = animateFloatAsState(if (active == zone) 1f else 0f, tween(if (active == zone) 140 else 380), label = "Zone lit")
             Box(Modifier.weight(1f).fillMaxHeight().drawBehind {
-                val glow = lit.value * 0.16f + shown.value * 0.07f
+                // beta52: a zone only lights while the introduction shows.
+                val glow = (lit.value * 0.16f + 0.07f) * shown.value
                 if (glow > 0.001f) drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = glow * 0.4f), Color.White.copy(alpha = glow), Color.White.copy(alpha = glow * 0.4f))))
                 // The edges between zones, while they're introduced.
                 if (i > 0 && shown.value > 0.001f) {

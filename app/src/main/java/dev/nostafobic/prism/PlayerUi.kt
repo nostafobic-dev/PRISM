@@ -660,7 +660,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     val haptics = LocalView.current
     var level by remember { mutableStateOf<Level?>(null) }
     val levelValue = remember { mutableFloatStateOf(0f) }
-    // beta51: the full-screen zone a swipe started in, lit while the finger is down.
+    // beta51: the full-screen zone a swipe started in, lit while the finger is down during the zones' introduction.
     var activeZone by remember { mutableStateOf<VideoZone?>(null) }
     // beta43: the lock (no touch does anything but show the unlock button) and the sideways seek's target.
     var locked by remember { mutableStateOf(false) }
@@ -827,7 +827,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
 
         if (view.buffering) PrismSpinner(Modifier.align(Alignment.Center), size = 52.dp)
 
-        // beta51: full screen shows its three swipe zones the first times, and lights the one a swipe is in.
+        // beta51: full screen shows its three swipe zones the first time (beta52: only then, no light on later swipes).
         if (fullscreen) SwipeZones(activeZone.takeUnless { locked }, Modifier.fillMaxSize())
 
         level?.let { kind ->

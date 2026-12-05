@@ -4,11 +4,12 @@ Written 2026-12-05 at the end of a long session (beta37 → beta47), when the ch
 
 ## Where we stopped
 
-- **Last release:** `2.0.0-beta51`, versionCode **261**, commit `M51` on `main`: full-screen swipe zones (left brightness, right volume, middle swipe down minimizes; N-109), a cloud document's progress on its row while it opens (N-110), connection health on phones that cut PRISM's sockets (Phone paused, reconnect at once when unblocked, when stuck 20 s or back on screen; file traffic counts as connected) and a Reconnect button (N-107), a phone-maker background guide with settings intents only (N-108). The owner said this finishes the Cloud side.
+- **Last release:** `2.0.0-beta52`, versionCode **262**, commit `M52` on `main`: the full-screen swipe zones show the first time only, no zone lights up on later swipes (N-111).
+- **beta51:** `2.0.0-beta51`, versionCode **261**, commit `M51` on `main`: full-screen swipe zones (left brightness, right volume, middle swipe down minimizes; N-109), a cloud document's progress on its row while it opens (N-110), connection health on phones that cut PRISM's sockets (Phone paused, reconnect at once when unblocked, when stuck 20 s or back on screen; file traffic counts as connected) and a Reconnect button (N-107), a phone-maker background guide with settings intents only (N-108). The owner said this finishes the Cloud side.
 - **Offer the owner (needs their OK, privacy policy):** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` for a one-tap "let PRISM run in the background" dialog. Not added in beta51 (N-108).
 - **beta50:** `2.0.0-beta50`, versionCode **260**, commit `M50` on `main`: video cards two to a row in Files → Videos and Cloud → Videos (`VideoTile`, `videoRows`; N-105), cloud Kinds Photos/Videos/Audio/Documents (no Backups), songs stream right after upload (N-106), generic-type files sorted by extension. beta49 (`M49`) fixed the Library crash (ICU regex, N-104); beta48 the mini bar flash (N-103).
-- **Next:** versionCode **262**, versionName `2.0.0-beta52`, commit `M52: …`.
-- **Waiting for:** the owner's phone test of beta51 (and whether the drops in recents stop on HyperOS 4 with the guide's switches on). From beta50: Ask whether old songs show under Cloud → Audio now (if not, under Documents, and with what file ending); the "gone" report wasn't confirmed.
+- **Next:** versionCode **263**, versionName `2.0.0-beta53`, commit `M53: …`.
+- **Waiting for:** the owner's phone test of beta52/beta51 (and whether the drops in recents stop on HyperOS 4 with the guide's switches on). From beta50: Ask whether old songs show under Cloud → Audio now (if not, under Documents, and with what file ending); the "gone" report wasn't confirmed.
 - **beta47 delivered** (the owner's list, with VLC and YouTube recordings as examples; "don't copy, get the base idea"):
   1. Locked player: one tap shows the overlay (name, times, progress line, slider), the next tap hides it; a swipe only shows it; 5 s auto-hide. `SwipeToUnlock` (design/Media.kt) nudges on a tap, fills a trail, fades the label, glints at rest (N-99).
   2. Minimized **video** floats in a rounded box of the video's own shape (`FloatingVideo`, `MiniBox` in MiniPlayer.kt): pause, close, progress line; drag sideways → other corner, drag down → close, tap or swipe up → open. **Songs keep the old mini bar** (the owner: "keep the audio player layout as it is") (N-100).
@@ -29,7 +30,7 @@ Written 2026-12-05 at the end of a long session (beta37 → beta47), when the ch
   - `app/build.gradle.kts`: bump `versionCode` and `versionName`.
   - `CHANGELOG.md`: new section at the top with **Changed** and **Test this** (first line: "**You → PRISM** reads `<version> (<code>)`").
   - `docs/ROADMAP.md`: a table for the beta (✅ code + tests, N-xx).
-  - `docs/DECISIONS.md`: a row per choice (next number **N-111**).
+  - `docs/DECISIONS.md`: a row per choice (next number **N-112**).
   - `docs/STATUS.md`: the "Written …" line and a row in Done.
   - `README.md`: the status line and the three APK names.
   - `RECALL.md`: a row (owner's words, what was built) and the **Version** line.
@@ -61,7 +62,7 @@ timeout 590 ./gradlew --init-script tools/cloud/mirror.gradle :app:testDebugUnit
 ```
 
 - APK: `app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`. Check it with `/root/android-sdk/build-tools/36.0.0/aapt2 dump badging <apk> | head -1`.
-- Test count: sum `tests/failures/errors` over `app/build/test-results/testDebugUnitTest/*.xml` (beta51: 334 tests, 2 skipped, 0 failed).
+- Test count: sum `tests/failures/errors` over `app/build/test-results/testDebugUnitTest/*.xml` (beta52: 336 tests, 2 skipped, 0 failed).
 - **Regexes:** Android runs ICU regex, stricter than the JVM tests (a bare `}` crashes on the phone only). Escape braces; `Beta49Test` scans every literal. To check a pattern for real: the build machine has `libicui18n.so.74` (declare `uregex_open_74` in a small C file and link it).
 - Screenshots: Robolectric draws the decorView into `app/build/screenshots/*.png`; look at them after UI changes. Dialog windows (GlassDialog) and video surfaces aren't captured.
 - Web pages: serve `app/src/main/assets/hub/` with `python3 -m http.server` and check with Playwright (preinstalled Chromium) in both colour schemes.

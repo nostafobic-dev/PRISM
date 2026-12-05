@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2.0.0-beta52 · 2026-12-05
+
+The owner tested beta51's full-screen swipe zones: they work, but the zone lighting up on every swipe isn't needed.
+
+**Changed**
+- **Full-screen swipe zones show once** (N-111). The zones and their labels show the first time a video goes full screen, and a swipe lights its zone only then. After that nothing lights up: the zones work as before (left brightness, right volume, middle swipe down minimizes), with just the brightness or volume bar at the top.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta52 (262)`.
+- [ ] Full screen: swipe on the left, the right and down the middle. No grey area lights up; brightness, volume and minimize work.
+- [ ] Everything in beta51's **Test this** below.
+
 ## 2.0.0-beta51 · 2026-12-05
 
 The owner's list for the Cloud side, with a beta log from HyperOS 4: swiping down a full-screen video changed brightness or volume instead of minimizing, opening a document showed nothing until the notification, and "PRISM can't reach Telegram right now" came and went while PRISM sat in recent apps.

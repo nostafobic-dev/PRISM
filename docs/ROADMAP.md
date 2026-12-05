@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta52: swipe zones show once (owner)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `SwipeZones`: introduced the first time only (`ZONE_INTRO_TIMES` 1); a swipe's zone lights only during the introduction | ✅ code + test (`Beta52Test`) · *Test this* on a phone (N-111) |
+
 ## 2.0.0-beta51: the Cloud side's connection, document progress, full-screen swipe zones (owner's list, HyperOS 4 log)
 
 | # | Item | Status |
