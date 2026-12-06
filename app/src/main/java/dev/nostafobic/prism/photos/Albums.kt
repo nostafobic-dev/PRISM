@@ -4,9 +4,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
 
 /*
  * Photo albums (beta77, N-170). Owner: "sorts photos by many kinds, maybe we can add its feature to our cloud and files
@@ -95,93 +92,12 @@ object AlbumRules {
     }
 }
 
-/** A picture's look-alike print: a 64-bit perceptual hash (DCT of 32×32 grey) and its average colour. */
-object PhotoPrint {
-    const val SIDE = 32
-    private val COS = Array(8) { u -> DoubleArray(SIDE) { x -> cos((2 * x + 1) * u * PI / (2 * SIDE)) } }
-
-    /** [grey]: SIDE×SIDE values 0–255, row by row. Bits are set where a low frequency is above their median. */
-    fun hash(grey: IntArray): Long {
-        require(grey.size == SIDE * SIDE)
-        val rows = Array(SIDE) { y -> DoubleArray(8) { u -> var s = 0.0; for (x in 0 until SIDE) s += grey[y * SIDE + x] * COS[u][x]; s } }
-        val coef = DoubleArray(64) { i ->
-            val u = i % 8
-            val v = i / 8
-            var s = 0.0
-            for (y in 0 until SIDE) s += rows[y][u] * COS[v][y]
-            s
-        }
-        val median = coef.copyOfRange(1, 64).sorted()[31]
-        var bits = 0L
-        for (i in 1 until 64) if (coef[i] > median) bits = bits or (1L shl i)
-        return bits
-    }
-
-    fun distance(a: Long, b: Long) = java.lang.Long.bitCount(a xor b)
-
-    /** RGB pixels (0xRRGGBB) to their average colour. */
-    fun colour(pixels: IntArray): Int {
-        var r = 0L; var g = 0L; var b = 0L
-        for (p in pixels) { r += p shr 16 and 255; g += p shr 8 and 255; b += p and 255 }
-        val n = pixels.size.coerceAtLeast(1)
-        return ((r / n).toInt() shl 16) or ((g / n).toInt() shl 8) or (b / n).toInt()
-    }
-
-    fun grey(rgb: Int) = ((rgb shr 16 and 255) * 299 + (rgb shr 8 and 255) * 587 + (rgb and 255) * 114) / 1000
-
-    fun coloursClose(a: Int, b: Int, by: Int = 28) =
-        abs((a shr 16 and 255) - (b shr 16 and 255)) <= by && abs((a shr 8 and 255) - (b shr 8 and 255)) <= by && abs((a and 255) - (b and 255)) <= by
-
-    /**
-     * Screens look alike to a hash (the same app, the same layout), so two screenshots also need nearly the same
-     * pixels: [a] and [b] are grey pictures of the same size; fewer than [share] of them may differ by more than [by].
-     */
-    fun samePixels(a: IntArray, b: IntArray, by: Int = 40, share: Float = 0.004f): Boolean {
-        if (a.size != b.size || a.isEmpty()) return false
-        var off = 0
-        val limit = (a.size * share).toInt()
-        for (i in a.indices) if (abs(a[i] - b[i]) > by && ++off > limit) return false
-        return true
-    }
-}
-
-/** One picture's print, for grouping look-alikes. [shot]: a screenshot, which also needs [PhotoPrint.samePixels]. */
-data class Print(val id: String, val hash: Long, val colour: Int, val shot: Boolean)
-
-object LookAlikes {
-    /** Bits two prints may differ in and still look alike (of 63): bursts and re-saved copies, not just similar scenes. */
-    const val MAX_DISTANCE = 6
-
-    /**
-     * Groups of look-alike pictures (each at least two), biggest first. Pictures join when their prints are within
-     * [max] bits and their colours are close; two screenshots only when [samePixels] agrees too. [checkpoint] runs every
-     * row, so a caller can stop a long comparison.
-     */
-    /** Whether two prints are near enough to compare further: few bits apart, and colours close. */
-    fun close(a: Print, b: Print, max: Int = MAX_DISTANCE) = PhotoPrint.distance(a.hash, b.hash) <= max && PhotoPrint.coloursClose(a.colour, b.colour)
-
-    fun groups(prints: List<Print>, max: Int = MAX_DISTANCE, checkpoint: () -> Unit = {}, samePixels: (Print, Print) -> Boolean = { _, _ -> true }): List<List<String>> {
-        val parent = IntArray(prints.size) { it }
-        fun root(i: Int): Int { var r = i; while (parent[r] != r) { parent[r] = parent[parent[r]]; r = parent[r] }; return r }
-        for (i in prints.indices) {
-            checkpoint()
-            val a = prints[i]
-            for (j in i + 1 until prints.size) {
-                val b = prints[j]
-                if (a.shot != b.shot || !close(a, b, max)) continue
-                if (root(i) == root(j)) continue
-                if (a.shot && !samePixels(a, b)) continue
-                parent[root(j)] = root(i)
-            }
-        }
-        return prints.indices.groupBy(::root).values.filter { it.size > 1 }.map { g -> g.map { prints[it].id } }.sortedByDescending { it.size }
-    }
-}
-
-/** A sorted picture: [stamp] says which version of the file (re-sorted when it changes), [album] as sorted, its print. */
+/**
+ * A sorted picture: [stamp] says which version of the file (re-sorted when it changes), [album] as sorted. [hash] and
+ * [colour] held beta77's look-alike print; beta79 removed look-alikes (owner: inaccurate) and keeps the fields only so
+ * books written before still read.
+ */
 data class Sorted(val stamp: String, val album: Album, val hash: Long = 0L, val colour: Int = NO_PRINT) {
-    val printed get() = colour != NO_PRINT
-
     companion object { const val NO_PRINT = -1 }
 }
 
@@ -220,10 +136,6 @@ class AlbumBook {
 
     /** How many pictures each album holds. */
     fun counts(): Map<String, Int> = sorted.keys.mapNotNull { albumOf(it) }.groupingBy { it }.eachCount()
-
-    fun prints(ids: Collection<String>): List<Print> = ids.mapNotNull { id ->
-        sorted[id]?.takeIf { it.printed }?.let { Print(id, it.hash, it.colour, it.album == Album.Screenshots) }
-    }
 
     fun clear() { sorted.clear(); moved.clear() }
 

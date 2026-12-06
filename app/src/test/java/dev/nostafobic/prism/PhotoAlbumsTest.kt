@@ -12,10 +12,7 @@ import dev.nostafobic.prism.photos.AlbumRules
 import dev.nostafobic.prism.photos.AlbumSet
 import dev.nostafobic.prism.photos.Faces
 import dev.nostafobic.prism.photos.Kind
-import dev.nostafobic.prism.photos.LookAlikes
 import dev.nostafobic.prism.photos.PhotoAlbums
-import dev.nostafobic.prism.photos.PhotoPrint
-import dev.nostafobic.prism.photos.Print
 import dev.nostafobic.prism.photos.Sorted
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -141,72 +138,6 @@ class PhotoAlbumsTest {
     // ---------------------------------------------------------------------------------------------
 
     /** A made-up photo: a sky, a sun and a hill, with [shift] moving the scene and [seed] changing it. */
-    private fun scene(seed: Int, w: Int = 640, h: Int = 480, shift: Float = 0f, tint: Int = 0): Bitmap {
-        val r = Random(seed)
-        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-        val c = Canvas(b)
-        c.drawColor(Color.rgb(60 + r.nextInt(120) + tint, 120 + r.nextInt(100), 180 + r.nextInt(70)))
-        val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        repeat(6) {
-            p.color = Color.rgb(r.nextInt(256), r.nextInt(256), r.nextInt(256))
-            c.drawCircle(w * r.nextFloat() + shift, h * r.nextFloat(), 40f + r.nextInt(120), p)
-            c.drawRect(w * r.nextFloat() + shift, h * r.nextFloat(), w * r.nextFloat() + shift + 120, h * r.nextFloat() + 160, p)
-        }
-        return b
-    }
-
-    private fun jpeg(b: Bitmap, quality: Int, scale: Float = 1f): Bitmap {
-        val s = if (scale == 1f) b else Bitmap.createScaledBitmap(b, (b.width * scale).toInt(), (b.height * scale).toInt(), true)
-        val out = ByteArrayOutputStream().also { s.compress(Bitmap.CompressFormat.JPEG, quality, it) }.toByteArray()
-        return BitmapFactory.decodeByteArray(out, 0, out.size)
-    }
-
-    private fun print(b: Bitmap) = dev.nostafobic.prism.photos.PhotoPictures.print(b)
-
-    @Test fun aRecompressedOrResizedCopyLooksAlikeButAnotherPhotoDoesNot() {
-        val original = scene(1)
-        val (hash, colour) = print(original)
-        val (copy, copyColour) = print(jpeg(original, 45, scale = 0.4f))
-        val (nudged, _) = print(scene(1, shift = 6f))
-        assertTrue("copy ${PhotoPrint.distance(hash, copy)}", PhotoPrint.distance(hash, copy) <= 2)
-        assertTrue("burst ${PhotoPrint.distance(hash, nudged)}", PhotoPrint.distance(hash, nudged) <= LookAlikes.MAX_DISTANCE)
-        assertTrue(PhotoPrint.coloursClose(colour, copyColour))
-        for (seed in 2..12) {
-            val other = print(scene(seed)).first
-            assertTrue("seed $seed ${PhotoPrint.distance(hash, other)}", PhotoPrint.distance(hash, other) > 12)
-        }
-    }
-
-    @Test fun lookAlikesGroupTogetherAndScreenshotsAlsoNeedTheirPixels() {
-        val a = Print("a", 0b1011L, 0x808080, shot = false)
-        val b = Print("b", 0b1111L, 0x828282, shot = false)   // 1 bit from a
-        val c = Print("c", 0b111111111L, 0x828282, shot = false) // 5 from b, 6 from a: joins through b
-        val far = Print("far", -1L, 0x808080, shot = false)
-        val red = Print("red", 0b1011L, 0xFF0000, shot = false) // same shape, other colour
-        val s1 = Print("s1", 0L, 0xF0F0F0, shot = true)
-        val s2 = Print("s2", 0L, 0xF0F0F0, shot = true)
-        val s3 = Print("s3", 1L, 0xF0F0F0, shot = true)
-        val asked = mutableListOf<String>()
-        val groups = LookAlikes.groups(listOf(a, b, c, far, red, s1, s2, s3)) { x, y -> asked += x.id + y.id; setOf(x.id, y.id) == setOf("s1", "s2") }
-        assertEquals(listOf(listOf("a", "b", "c"), listOf("s1", "s2")), groups)
-        // Only screenshots ask for their pixels.
-        assertTrue(asked.all { it.startsWith("s") })
-        // A photo never joins a screenshot.
-        assertEquals(emptyList<List<String>>(), LookAlikes.groups(listOf(Print("p", 0L, 0, false), Print("s", 0L, 0, true))))
-        val stop = AtomicInteger()
-        runCatching { LookAlikes.groups(listOf(a, b, c), checkpoint = { if (stop.incrementAndGet() == 2) throw IllegalStateException("stop") }) }
-            .onSuccess { throw AssertionError("not stopped") }
-    }
-
-    @Test fun screenshotsNeedNearlyTheSamePixels() {
-        val base = IntArray(120 * 240) { (it * 7) % 256 }
-        val clock = base.copyOf().also { for (i in 0 until 60) it[i] = 255 - it[i] } // the status bar's clock changed
-        val other = base.copyOf().also { for (i in 0 until 2000) it[5000 + i] = 255 - it[5000 + i] } // another message
-        assertTrue(PhotoPrint.samePixels(base, clock))
-        assertFalse(PhotoPrint.samePixels(base, other))
-        assertFalse(PhotoPrint.samePixels(base, IntArray(10)))
-    }
-
     // ---------------------------------------------------------------------------------------------
     // The book and the album list
     // ---------------------------------------------------------------------------------------------
@@ -225,7 +156,6 @@ class PhotoAlbumsTest {
         assertEquals(Sorted("5|2", Album.Food, -2L, 0xABCDEF), back.get(odd))
         assertEquals(Sorted("10|1", Album.Pets, 0x7FFF0000FFFF0001L, 0x123456), back.get("/a.jpg"))
         assertEquals("c1", back.albumOf("/a.jpg"))
-        assertFalse(back.get("/c.png")!!.printed)
         // Moving back to where it was sorted undoes the move.
         back.move("/a.jpg", "pets")
         assertEquals(0, back.movedCount())
@@ -236,8 +166,6 @@ class PhotoAlbumsTest {
         back.keepOnly(setOf("/a.jpg"))
         assertEquals(setOf("/a.jpg"), back.ids())
         assertEquals(0, back.movedCount())
-        // Only prints of pictures that have one; a screenshot's print says so.
-        assertEquals(listOf("/a.jpg"), back.prints(listOf("/a.jpg", "/c.png")).map { it.id })
         // Another format (a later PRISM, or a broken file) starts over.
         assertEquals(0, AlbumBook.read("something else\ni\tx").size)
         assertEquals(0, AlbumBook.read(null).size)
@@ -401,15 +329,4 @@ class PhotoAlbumsTest {
         assertFalse(trip in PhotoAlbums.albums.value.all())
     }
 
-    @Test fun lookAlikesComeFromTheSortedPrints() = runBlocking {
-        PhotoAlbums.eyes = { FakeEyes() }
-        val one = scene(1)
-        val pictures = mapOf("/a.jpg" to one, "/a-copy.jpg" to jpeg(one, 40, 0.5f), "/b.jpg" to scene(2),
-            "/Screenshots/1.png" to flat(Color.LTGRAY), "/Screenshots/2.png" to flat(Color.LTGRAY),
-            "/Screenshots/3.png" to flat(Color.LTGRAY).apply { for (x in 0 until 64) for (y in 20 until 40) setPixel(x, y, Color.BLACK) })
-        PhotoAlbums.sort(context, PhotoAlbums.Side.Phone) { pictures.map { (id, b) -> PhotoAlbums.Item(id, "1", id) { b } } }
-        waitDone(PhotoAlbums.Side.Phone)
-        val groups = PhotoAlbums.lookAlikes(PhotoAlbums.Side.Phone, pictures.keys) { pictures[it] }
-        assertEquals(setOf(setOf("/a.jpg", "/a-copy.jpg"), setOf("/Screenshots/1.png", "/Screenshots/2.png")), groups.map { it.toSet() }.toSet())
-    }
 }

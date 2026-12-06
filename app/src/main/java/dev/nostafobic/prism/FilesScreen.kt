@@ -8,6 +8,7 @@ import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -840,13 +841,9 @@ private fun FilesSearchPage(prefs: Preferences) {
 @Composable
 private fun CleanPage(prefs: Preferences) {
     var view by rememberSaveable { mutableStateOf("large") }
-    // beta77: Look-alikes, from the photo albums' prints.
-    SubTabs(listOf("large" to "Large files", "duplicates" to "Duplicates", "look" to "Look-alikes"), view, { view = it }) { current ->
-        when (current) {
-            "large" -> LargeFiles(prefs)
-            "duplicates" -> Duplicates()
-            else -> PhoneLookAlikes(prefs)
-        }
+    // beta79 (owner: look-alikes "detects similar ones, but not the exact duplicate one"): Large files and Duplicates.
+    SubTabs(listOf("large" to "Large files", "duplicates" to "Duplicates"), view, { view = it }) { current ->
+        if (current == "large") LargeFiles(prefs) else Duplicates()
     }
 }
 
@@ -903,51 +900,68 @@ private fun Duplicates() {
     var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     val selected = remember { mutableStateListOf<String>() }
     var confirm by remember { mutableStateOf(false) }
+    // beta79 (owner's recording: "when I click look again in duplicates section, it flickers … at least a toast should
+    // appear if no duplicate files are found"): the last result stays while PRISM looks again; the progress only shows
+    // if the look takes a moment; the result changes in place, and a toast says what was found.
     fun scan() {
         job?.cancel()
-        selected.clear(); groups = null; progress = 0 to 0
         job = scope.launch {
-            val found = runCatching { PhoneFiles.duplicates(context) { done, total -> progress = done to total } }.getOrNull()
+            val shown = launch { delay(250); progress = 0 to 0 }
+            val found = runCatching { PhoneFiles.duplicates(context) { done, total -> if (progress != null) progress = done to total } }.getOrNull()
+            shown.cancel()
             progress = null
             if (found != null) {
                 groups = found
+                selected.clear()
                 // Keep the oldest copy of each file (usually the original) and pick the rest.
                 found.forEach { group -> selected.addAll(group.sortedBy { it.modified }.drop(1).map { it.path }) }
+                toast.show(if (found.isEmpty()) "No duplicates found" else
+                    "Found ${found.size} file${if (found.size == 1) "" else "s"} with copies · ${Formatter.formatShortFileSize(context, found.sumOf { it.first().size * (it.size - 1) })} to free")
             }
+            job = null
         }
     }
     val chosen = groups.orEmpty().flatten().filter { it.path in selected }
     PrismLazyPage {
         item(key = "title") { LargeTitle("Clean", "Free space: the biggest files, and copies of the same file.") }
         item(key = "panel") {
-            GlassPanel {
+            GlassPanel(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f))) {
                 SectionTitle("Duplicate files", groups?.let { list ->
                     "${list.size} group${if (list.size == 1) "" else "s"} · ${Formatter.formatShortFileSize(context, list.sumOf { it.first().size * (it.size - 1) })} in extra copies"
                 } ?: "Files with exactly the same content, wherever they are.")
                 val p = progress
-                if (p != null) {
-                    GlassProgress(if (p.second > 0) p.first.toFloat() / p.second else null, Modifier.fillMaxWidth())
-                    Note(if (p.second > 0) "Comparing ${p.first} of ${p.second} files of the same size…" else "Listing files…")
-                    GlassButton("Stop", { job?.cancel(); progress = null }, icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
-                } else dev.nostafobic.prism.design.ButtonRow {
-                    GlassButton(if (groups == null) "Find duplicates" else "Look again", ::scan, Modifier.weight(1f), icon = R.drawable.ic_duplicate, kind = ButtonKind.Primary)
-                    if (chosen.isNotEmpty()) GlassButton("Delete ${chosen.size}", { confirm = true }, Modifier.weight(1f), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
+                androidx.compose.animation.AnimatedContent(p != null, transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(120)) }, label = "Duplicates panel") { looking ->
+                    if (looking) Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                        val now = progress
+                        GlassProgress(if (now != null && now.second > 0) now.first.toFloat() / now.second else null, Modifier.fillMaxWidth())
+                        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                            Note(if (now != null && now.second > 0) "Comparing ${now.first} of ${now.second} files of the same size…" else "Listing files…", modifier = Modifier.weight(1f))
+                            GlassButton("Stop", { job?.cancel(); job = null; progress = null }, icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
+                        }
+                    } else dev.nostafobic.prism.design.ButtonRow {
+                        GlassButton(if (groups == null) "Find duplicates" else "Look again", ::scan, Modifier.weight(1f), icon = R.drawable.ic_duplicate,
+                            kind = ButtonKind.Primary, enabled = job == null)
+                        if (chosen.isNotEmpty()) GlassButton("Delete ${chosen.size}", { confirm = true }, Modifier.weight(1f), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
+                    }
                 }
                 Note("PRISM compares the files' contents, not just their names. The oldest copy of each is kept unless you change the selection.")
             }
         }
         val list = groups
-        if (list != null && list.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_duplicate, "No duplicates", "Every file on this phone is one of a kind.") }
+        if (list != null && list.isEmpty()) item(key = "none") {
+            Box(Modifier.animateItem()) { EmptyState(R.drawable.ic_duplicate, "No duplicates", "Every file on this phone is one of a kind.") }
+        }
         list?.forEachIndexed { i, group ->
-            item(key = "group-$i") {
-                PrismText("${group.size} copies · ${Formatter.formatShortFileSize(context, group.first().size)} each", Modifier.padding(top = PrismSpace.s),
+            val key = group.first().path
+            item(key = "group-$key") {
+                PrismText("${group.size} copies · ${Formatter.formatShortFileSize(context, group.first().size)} each", Modifier.animateItem().padding(top = PrismSpace.s),
                     style = Prism.type.label, color = PrismColors.Muted)
             }
-            items(group, key = { "dup-$i-${it.path}" }) { file ->
+            items(group, key = { "dup-$key-${it.path}" }) { file ->
                 // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
                 Box(Modifier.animateItem()) {
-                FileRow(file, false, true, file.path in selected, onClick = { if (file.path in selected) selected.remove(file.path) else selected.add(file.path) },
-                    detail = file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "Internal storage"))
+                    FileRow(file, false, true, file.path in selected, onClick = { if (file.path in selected) selected.remove(file.path) else selected.add(file.path) },
+                        detail = file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "Internal storage"))
                 }
             }
         }
@@ -1008,76 +1022,6 @@ private fun PhoneAlbumsEdit(prefs: Preferences, onBack: () -> Unit) {
     val media by produceState<List<PhoneFile>>(emptyList(), prefs.showHidden) { value = PhoneFiles.media(context, prefs.showHidden) }
     val counts = remember(media, version) { phoneAlbumMembers(media).mapValues { it.value.size } }
     AlbumsEditPage(counts, onBack)
-}
-
-/** Clean › Look-alikes: groups of photos that look the same (bursts, edits, re-saved copies), from the albums' prints. */
-@Composable
-private fun PhoneLookAlikes(prefs: Preferences) {
-    val context = LocalContext.current
-    val toast = LocalToast.current
-    val scope = rememberCoroutineScope()
-    val albums = dev.nostafobic.prism.photos.PhotoAlbums
-    val side = dev.nostafobic.prism.photos.PhotoAlbums.Side.Phone
-    LaunchedEffect(Unit) { albums.load(context) }
-    val work by albums.phone.work.collectAsState()
-    var groups by remember { mutableStateOf<List<List<LookItem>>?>(null) }
-    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
-    val selected = remember { mutableStateListOf<String>() }
-    var confirm by remember { mutableStateOf(false) }
-    val viewer = rememberImageViewer()
-    fun find() {
-        job?.cancel()
-        selected.clear()
-        job = scope.launch {
-            val media = PhoneFiles.media(context, prefs.showHidden)
-            val byPath = media.associateBy { it.path }
-            val found = runCatching { albums.lookAlikes(side, byPath.keys) { id -> byPath[id]?.let(albums::phonePicture) } }.getOrNull()
-            if (found != null) {
-                val list = found.map { g -> g.mapNotNull { byPath[it] }.map { f -> LookItem(f.path, f.name, f.size) { PhoneFiles.thumbnail(context, f) } } }.filter { it.size > 1 }
-                groups = list
-                selected.addAll(pickExtras(list))
-            }
-            job = null
-        }
-    }
-    val all = groups.orEmpty().flatten()
-    val picked = all.filter { it.id in selected }
-    PrismLazyPage {
-        item(key = "title") { LargeTitle("Clean", "Free space: the biggest files, copies of the same file, and photos that look alike.") }
-        item(key = "panel") {
-            LookAlikesPanel(work != dev.nostafobic.prism.photos.PhotoAlbums.Work.Off, groups, job != null, picked,
-                find = ::find, stop = { job?.cancel(); job = null },
-                sort = { albums.sort(context, side) { albums.phoneItems(context, prefs.showHidden) } }, delete = { confirm = true })
-        }
-        if (work is dev.nostafobic.prism.photos.PhotoAlbums.Work.Sorting) item(key = "sorting") {
-            Note("Photos are still being sorted; look again when it's done to find them all.", modifier = Modifier.padding(horizontal = PrismSpace.xs))
-        }
-        val list = groups
-        if (list != null && list.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_duplicate, "No look-alikes", "No two photos here look the same.") }
-        list?.forEachIndexed { i, group ->
-            item(key = "look-$i") {
-                LookAlikeGroup(i, group, selected) { item ->
-                    val file = File(item.id)
-                    if (PhoneFiles.kind(file.name) == FileKind.Video) PlayerActivity.open(context, listOf(GrabFiles.uriFor(context, file)), listOf(file.name))
-                    else {
-                        val pictures = group.map { File(it.id) }.filter { PhoneFiles.kind(it.name) == FileKind.Image }
-                        viewer.showPhone(context, pictures, pictures.indexOfFirst { it.path == item.id }.coerceAtLeast(0), { null }) {}
-                    }
-                }
-            }
-        }
-    }
-    if (confirm) ConfirmDelete(picked.size, { confirm = false }, note = "They're removed from the phone for good. The kept photo of each group stays.") {
-        confirm = false
-        val targets = picked
-        scope.launch {
-            val removed = withContext(Dispatchers.IO) { targets.count { PhoneFiles.delete(context, File(it.id)) } }
-            groups = groups?.map { g -> g.filter { File(it.id).exists() } }?.filter { it.size > 1 }
-            selected.removeAll { !File(it).exists() }
-            toast.show("Removed $removed look-alike${if (removed == 1) "" else "s"}, freed ${Formatter.formatShortFileSize(context, targets.filter { !File(it.id).exists() }.sumOf { it.size })}",
-                error = removed < targets.size)
-        }
-    }
 }
 
 // -------------------------------------------------------------------------------------------------

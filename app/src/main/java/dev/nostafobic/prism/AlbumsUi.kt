@@ -71,7 +71,8 @@ import dev.nostafobic.prism.ui.shell.PrismPage
 /** The place an album opens at, in both sides' browsers. */
 internal const val ALBUM_PLACE = "album:"
 internal const val ALBUMS_EDIT = "albums:edit"
-internal const val LOOKALIKES = "lookalikes"
+/** beta79: the Cloud's duplicates page (exact copies, by checksum). */
+internal const val DUPLICATES = "duplicates"
 
 @DrawableRes internal fun albumIcon(key: String) = when (Album.of(key)) {
     Album.Selfies -> R.drawable.ic_selfie
@@ -249,89 +250,6 @@ internal fun MoveToAlbumMenu(current: String?, dismiss: () -> Unit, move: (Strin
         set.shown().filter { it != current }.map { key -> MenuItem(albumIcon(key), set.label(key)) { move(key) } } +
             MenuItem(R.drawable.ic_add, "New album…") { naming = true },
         onDismiss = { closing = true })
-}
-
-/** A picture in a look-alike group. */
-internal class LookItem(val id: String, val name: String, val size: Long, val thumb: suspend () -> Bitmap?)
-
-/**
- * Look-alike groups: each group's pictures as tiles, three to a row. A tap picks or unpicks one (picked ones are the
- * ones to delete); holding one opens it to look closer.
- */
-@Composable
-internal fun LookAlikeGroup(index: Int, group: List<LookItem>, selected: SnapshotStateList<String>, open: (LookItem) -> Unit) {
-    val context = LocalContext.current
-    Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.s), modifier = Modifier.padding(top = PrismSpace.s)) {
-        PrismText("${group.size} look-alikes · ${Formatter.formatShortFileSize(context, group.sumOf { it.size })}",
-            style = Prism.type.label, color = PrismColors.Muted)
-        group.chunked(3).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                row.forEach { item ->
-                    LookTile(item, item.id in selected, Modifier.weight(1f),
-                        toggle = { if (item.id in selected) selected.remove(item.id) else selected.add(item.id) }, open = { open(item) })
-                }
-                repeat(3 - row.size) { Box(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LookTile(item: LookItem, picked: Boolean, modifier: Modifier, toggle: () -> Unit, open: () -> Unit) {
-    val context = LocalContext.current
-    val shape = RoundedCornerShape(PrismRadius.tile - PrismSpace.s)
-    val preview by produceState<Bitmap?>(null, item.id) { value = item.thumb() }
-    Box(modifier.aspectRatio(1f).prismCombinedClickable(label = "${item.name}, ${if (picked) "will be deleted" else "kept"}", longLabel = "Look closer",
-        depth = PrismMotion.PressDepthLarge, shape = shape, onLongClick = open, onClick = toggle).clip(shape).background(PrismColors.Well)) {
-        val image = preview
-        if (image != null) dev.nostafobic.prism.design.FadeInImage(image, Modifier.fillMaxSize())
-        if (picked) Box(Modifier.fillMaxSize().background(PrismColors.Fault.copy(alpha = 0.28f)))
-        // Picked: a filled mark with a cross (deleted); kept: an empty ring.
-        Box(Modifier.align(Alignment.TopEnd).padding(PrismSpace.xs).size(22.dp)
-            .background(if (picked) PrismColors.Fault else Color.Black.copy(alpha = 0.25f), CircleShape)
-            .border(1.5.dp, Color.White.copy(alpha = 0.92f), CircleShape), contentAlignment = Alignment.Center) {
-            if (picked) PrismIcon(R.drawable.ic_close, null, size = 12.dp, tint = Color.White)
-        }
-        PrismText(Formatter.formatShortFileSize(context, item.size), Modifier.align(Alignment.BottomStart).padding(PrismSpace.xs)
-            .background(Color.Black.copy(alpha = 0.45f), RoundedCornerShape(PrismRadius.control)).padding(horizontal = 6.dp, vertical = 2.dp),
-            style = Prism.type.caption, color = Color.White, maxLines = 1)
-    }
-}
-
-/** In each group, every picture but the biggest is picked to delete. */
-internal fun pickExtras(groups: List<List<LookItem>>): List<String> = groups.flatMap { g -> g.sortedByDescending { it.size }.drop(1).map { it.id } }
-
-/**
- * The look-alikes view's top: what it finds, Find (or Look again) and Delete, with real progress while it compares.
- * [ready]: albums are on for this side (prints come from sorting); otherwise it offers to sort first.
- */
-@Composable
-internal fun LookAlikesPanel(ready: Boolean, groups: List<List<LookItem>>?, busy: Boolean, picked: List<LookItem>, find: () -> Unit, stop: () -> Unit,
-    sort: () -> Unit, delete: () -> Unit) {
-    val context = LocalContext.current
-    GlassPanel {
-        SectionTitle("Look-alike photos", groups?.let { list ->
-            "${list.size} group${if (list.size == 1) "" else "s"} · ${Formatter.formatShortFileSize(context, pickExtras(list).let { ids -> list.flatten().filter { it.id in ids }.sumOf { it.size } })} in extra copies"
-        } ?: "Bursts, edits and re-saved copies of the same photo, even when they aren't identical files.")
-        when {
-            !ready -> {
-                Note("PRISM finds look-alikes while it sorts photos into albums, on this phone.")
-                GlassButton("Sort photos", sort, Modifier.fillMaxWidth(), icon = R.drawable.ic_albums, kind = ButtonKind.Primary)
-            }
-            busy -> {
-                GlassProgress(null, Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                    Note("Comparing photos…", modifier = Modifier.weight(1f))
-                    GlassButton("Stop", stop, icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
-                }
-            }
-            else -> dev.nostafobic.prism.design.ButtonRow {
-                GlassButton(if (groups == null) "Find look-alikes" else "Look again", find, Modifier.weight(1f), icon = R.drawable.ic_duplicate, kind = ButtonKind.Primary)
-                if (picked.isNotEmpty()) GlassButton("Delete ${picked.size}", delete, Modifier.weight(1f), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
-            }
-        }
-        if (ready) Note("The biggest copy of each is kept unless you change the picks. Hold a photo to look closer.")
-    }
 }
 
 /**

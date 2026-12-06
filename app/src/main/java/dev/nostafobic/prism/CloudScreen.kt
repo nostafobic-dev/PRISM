@@ -67,6 +67,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.animation.animateContentSize
 import dev.nostafobic.prism.design.toneCard
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -946,7 +947,7 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, acco
             current.startsWith(UPLOAD) -> CloudUploadPicker(cloud, prefs, current.removePrefix(UPLOAD)) { place = returnTo }
             // beta77: photo albums' Edit albums and Look-alikes, from the home's Albums section.
             current == ALBUMS_EDIT -> CloudAlbumsEdit(cloud) { place = HOME }
-            current == LOOKALIKES -> CloudLookAlikes(cloud) { place = HOME }
+            current == DUPLICATES -> CloudDuplicates(cloud) { place = HOME }
             else -> CloudBrowse(cloud, prefs, space, current, open = { go(current, it) }, up = { up(current) })
         }
     }
@@ -1010,6 +1011,8 @@ internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: 
             PlaceRow(R.drawable.ic_folder_grid, "Cloud Explorer", "$folders folder${if (folders == 1) "" else "s"} · $files file${if (files == 1L) "" else "s"}") {
                 open(dirPlace(CloudIndex.ROOT))
             }
+            // beta79: exact copies of the same file, found from their checksums (replaces beta77's look-alikes).
+            PlaceRow(R.drawable.ic_duplicate, "Duplicates", "Copies of the same file in your cloud") { open(DUPLICATES) }
             special.forEach { node ->
                 PlaceRow(when (node.name) {
                     CameraBackup.FOLDERS -> R.drawable.ic_backup
@@ -1508,11 +1511,7 @@ private fun CloudAlbums(cloud: Cloud, cloudVersion: Long, open: (String) -> Unit
     }
     AlbumsSection(work, cards, "in your cloud from its small preview, here on the phone (never the Safe's)",
         onSort = { if (albums.cloudOpen(cloud)) albums.sort(context, side) { albums.cloudItems(cloud) } },
-        onStop = { albums.stop(side) }, onEdit = { open(ALBUMS_EDIT) }, open = open) {
-        GlassPanel(spacing = PrismSpace.xs, contentPadding = androidx.compose.foundation.layout.PaddingValues(PrismSpace.s)) {
-            PlaceRow(R.drawable.ic_duplicate, "Look-alikes", "Bursts and re-saved copies of the same photo") { open(LOOKALIKES) }
-        }
-    }
+        onStop = { albums.stop(side) }, onEdit = { open(ALBUMS_EDIT) }, open = open)
 }
 
 @Composable
@@ -1523,65 +1522,75 @@ private fun CloudAlbumsEdit(cloud: Cloud, onBack: () -> Unit) {
     AlbumsEditPage(counts, onBack)
 }
 
-/** Look-alikes in the cloud: groups of photos that look the same, to delete the extra copies from Telegram. */
+/**
+ * Duplicates in the cloud (beta79, owner: "add duplicate file detection feature in cloud side, replace it with
+ * look-alikes"; chose all files): files with exactly the same content, found from the checksum PRISM stores with every
+ * file, so nothing is downloaded. The Safe isn't looked in. The oldest copy of each is kept unless you change the picks.
+ */
 @Composable
-private fun CloudLookAlikes(cloud: Cloud, onBack: () -> Unit) {
+private fun CloudDuplicates(cloud: Cloud, onBack: () -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
-    val scope = rememberCoroutineScope()
-    val albums = dev.nostafobic.prism.photos.PhotoAlbums
-    val side = dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud
-    val work by albums.cloud.work.collectAsState()
-    var groups by remember { mutableStateOf<List<List<LookItem>>?>(null) }
-    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val view = androidx.compose.ui.platform.LocalView.current
+    val version by cloud.version.collectAsState()
+    val groups = remember(version) { cloudDuplicates(cloud.engine?.index?.all().orEmpty()) }
     val selected = remember { androidx.compose.runtime.mutableStateListOf<String>() }
-    var confirm by remember { mutableStateOf(false) }
-    val viewer = rememberImageViewer()
-    fun find() {
-        job?.cancel()
+    var picked by remember { mutableStateOf(false) }
+    // Pick the extra copies once, when the groups are first found (and again after a change in the cloud).
+    LaunchedEffect(groups) {
         selected.clear()
-        job = scope.launch {
-            val index = cloud.engine?.index
-            val nodes = index?.all()?.filter { !it.folder && (it.kind == CloudNode.Kind.Image || it.kind == CloudNode.Kind.Video) }?.associateBy { it.id }.orEmpty()
-            val found = runCatching { albums.lookAlikes(side, nodes.keys) { id -> nodes[id]?.let { cloud.thumbnail(it) } } }.getOrNull()
-            if (found != null) {
-                val list = found.map { g -> g.mapNotNull { nodes[it] }.map { n -> LookItem(n.id, n.name, n.size) { cloud.thumbnail(n) } } }.filter { it.size > 1 }
-                groups = list
-                selected.addAll(pickExtras(list))
-            }
-            job = null
-        }
+        selected.addAll(groups.flatMap { g -> g.sortedBy { cloudDate(it) }.drop(1).map { it.id } })
+        if (!picked) { picked = true; if (groups.isEmpty()) toast.show("No duplicates in your cloud") }
     }
-    val picked = groups.orEmpty().flatten().filter { it.id in selected }
+    var confirm by remember { mutableStateOf(false) }
+    val chosen = groups.flatten().filter { it.id in selected }
     PrismLazyPage {
-        item(key = "title") { LargeTitle("Look-alikes", "Photos in your cloud that look the same.", onBack = onBack) }
+        item(key = "title") { LargeTitle("Duplicates", "Files in your cloud with exactly the same content.", onBack = onBack) }
         item(key = "panel") {
-            LookAlikesPanel(work != dev.nostafobic.prism.photos.PhotoAlbums.Work.Off, groups, job != null, picked,
-                find = ::find, stop = { job?.cancel(); job = null },
-                sort = { if (albums.cloudOpen(cloud)) albums.sort(context, side) { albums.cloudItems(cloud) } }, delete = { confirm = true })
+            GlassPanel(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f))) {
+                SectionTitle("Duplicate files", if (groups.isEmpty()) "None" else
+                    "${groups.size} group${if (groups.size == 1) "" else "s"} · ${Formatter.formatShortFileSize(context, groups.sumOf { it.first().size * (it.size - 1) })} in extra copies")
+                if (chosen.isNotEmpty()) GlassButton("Delete ${chosen.size}", { confirm = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
+                Note("PRISM compares each file's checksum, so only true copies show, never files that just look alike. The oldest copy of each is kept unless you change the picks. The Safe isn't included.")
+            }
         }
-        val list = groups
-        if (list != null && list.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_duplicate, "No look-alikes", "No two photos in your cloud look the same.") }
-        list?.forEachIndexed { i, group ->
-            item(key = "look-$i") {
-                LookAlikeGroup(i, group, selected) { item ->
-                    val node = cloud.engine?.index?.get(item.id) ?: return@LookAlikeGroup
-                    if (node.kind == CloudNode.Kind.Video) PlayerActivity.open(context, listOf(dev.nostafobic.prism.cloud.CloudStreams.uri(CloudSpace.Cloud, node)), listOf(node.name))
-                    else viewer.show(listOf(ViewerItem(node.id, node.name, cloudDate(node),
-                        load = { max -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { decodePicture(cloud.fetchToCache(node, CloudSpace.Cloud), max) } })), 0, { null })
+        if (groups.isEmpty()) item(key = "none") {
+            Box(Modifier.animateItem()) { EmptyState(R.drawable.ic_duplicate, "No duplicates", "Every file in your cloud is one of a kind.") }
+        }
+        groups.forEach { group ->
+            val key = group.first().sha256
+            item(key = "group-$key") {
+                PrismText("${group.size} copies · ${Formatter.formatShortFileSize(context, group.first().size)} each", Modifier.animateItem().padding(top = PrismSpace.s),
+                    style = Prism.type.label, color = PrismColors.Muted)
+            }
+            items(group, key = { "dup-${it.id}" }) { node ->
+                Box(Modifier.animateItem()) {
+                    CloudEntryRow(node, 0, CloudSpace.Cloud, selecting = true, selected = node.id in selected,
+                        onClick = {
+                            if (node.id in selected) selected.remove(node.id) else selected.add(node.id)
+                            dev.nostafobic.prism.design.PrismHaptics.tick(view)
+                        },
+                        thumb = if (node.thumb != null) ({ cloud.thumbnail(node) }) else null, detail = cloud.location(CloudSpace.Cloud, node))
                 }
             }
         }
     }
-    if (confirm) ConfirmDelete(picked.size, { confirm = false }, note = "They're deleted from your Telegram for good. The kept photo of each group stays.") {
+    if (confirm) ConfirmDelete(chosen.size, { confirm = false },
+        note = "They're deleted from your Telegram for good. One copy of each file stays.") {
         confirm = false
-        val ids = picked.map { it.id }.toSet()
+        val ids = chosen.map { it.id }
         ids.forEach { cloud.delete(it, CloudSpace.Cloud) }
-        groups = groups?.map { g -> g.filter { it.id !in ids } }?.filter { it.size > 1 }
         selected.removeAll { it in ids }
-        toast.show("Deleting ${ids.size} look-alike${if (ids.size == 1) "" else "s"}")
+        dev.nostafobic.prism.design.PrismHaptics.confirm(view)
+        toast.show("Deleting ${ids.size} extra cop${if (ids.size == 1) "y" else "ies"}")
     }
 }
+
+/** Groups of cloud files with the same checksum and size (two or more each), biggest waste first. */
+internal fun cloudDuplicates(nodes: Collection<CloudNode>): List<List<CloudNode>> =
+    nodes.filter { !it.folder && it.size > 0 && it.sha256.isNotBlank() }
+        .groupBy { it.sha256 to it.size }.values.filter { it.size > 1 }
+        .sortedByDescending { it.first().size * (it.size - 1) }
 
 /** Picks a cloud folder to move into (beta34), like the Files side's: open folders, go up, make a new one. */
 @Composable

@@ -251,37 +251,6 @@ class Beta77Test {
         compose.onNodeWithText("Screenshots").assertDoesNotExist()
     }
 
-    @Test fun cleanFindsLookAlikesAndKeepsTheBiggestOfEach() {
-        phonePhotos()
-        // "All files access", as the owner's phone has it.
-        dev.nostafobic.prism.files.PhoneFiles.accessCheck = { true }
-        assertTrue(dev.nostafobic.prism.files.PhoneFiles.granted)
-        compose.setContent {
-            PrismTheme(spectrum = true, glass = GlassStyle()) {
-                PrismScaffold(Side.Files, Destination.FilesClean, listOf(GlassTab("clean", "Clean", R.drawable.ic_clean)), {}, ToastState(), TitleCollapse(), {}, {}) { _ ->
-                    FilesScreen(GrabStore.get(compose.activity), Preferences(), Destination.FilesClean) {}
-                }
-            }
-        }
-        compose.onNodeWithText("Look-alikes").performClick()
-        waitFor("Look-alike photos")
-        compose.onNodeWithText("PRISM finds look-alikes while it sorts photos into albums, on this phone.").assertExists()
-        compose.onNodeWithText("Sort photos").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
-        waitSorted()
-        waitFor("Find look-alikes")
-        compose.onNodeWithText("Find look-alikes").performClick()
-        waitFor("2 look-alikes", substring = true)
-        shot("beta77-look-alikes")
-        // dog.jpg and dog-again.jpg are the same picture; the smaller is picked to delete.
-        val dog = File(root, "DCIM/Camera/dog.jpg")
-        val again = File(root, "DCIM/Camera/dog-again.jpg")
-        compose.onNodeWithText("Delete 1").performClick()
-        compose.onNodeWithText("Delete").performClick()
-        compose.waitUntil(10_000) { !dog.exists() || !again.exists() }
-        assertTrue(dog.exists() != again.exists())
-        waitFor("No look-alikes")
-    }
-
     private fun waitFor(text: String, substring: Boolean) =
         compose.waitUntil(10_000) { compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty() }
 

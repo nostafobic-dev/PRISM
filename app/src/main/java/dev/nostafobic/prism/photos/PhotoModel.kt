@@ -81,18 +81,6 @@ internal object PhotoPictures {
         return out
     }
 
-    /** The look-alike print of [picture]: (hash, average colour). */
-    fun print(picture: Bitmap): Pair<Long, Int> {
-        val rgb = pixels(picture, PhotoPrint.SIDE, PhotoPrint.SIDE)
-        return PhotoPrint.hash(IntArray(rgb.size) { PhotoPrint.grey(rgb[it]) }) to PhotoPrint.colour(rgb)
-    }
-
-    /** Grey pixels at a fixed size, for comparing two screenshots ([PhotoPrint.samePixels]). */
-    fun greyForCompare(picture: Bitmap): IntArray {
-        val rgb = pixels(picture, 120, 240)
-        return IntArray(rgb.size) { PhotoPrint.grey(rgb[it]) }
-    }
-
     /** Android's own face finder (android.media.FaceDetector): it wants RGB_565 and an even width. */
     fun faces(picture: Bitmap): Faces = runCatching {
         val scale = min(1f, SORT_SIDE.toFloat() / maxOf(picture.width, picture.height))

@@ -191,9 +191,8 @@ object PhotoAlbums {
                         if (named != null) book.put(item.id, Sorted(item.stamp, named))
                         continue
                     }
-                    val (hash, colour) = PhotoPictures.print(picture)
                     val album = named ?: AlbumRules.decide(eyes.kinds(picture), eyes.faces(picture))
-                    book.put(item.id, Sorted(item.stamp, album, hash, colour))
+                    book.put(item.id, Sorted(item.stamp, album))
                 }
                 done += chunk.size
                 shelf.workState.value = Work.Sorting(done, todo.size)
@@ -253,27 +252,6 @@ object PhotoAlbums {
             shelf.book.unmoveAll(key)
             shelf.versionState.value++
             scope.launch { save(context, shelf) }
-        }
-    }
-
-    /**
-     * Groups of look-alike pictures among [ids] on [side], biggest first. Two screenshots also have their pixels
-     * compared, read with [picture]. Cancellable.
-     */
-    suspend fun lookAlikes(side: Side, ids: Collection<String>, picture: suspend (String) -> Bitmap?): List<List<String>> = withContext(Dispatchers.Default) {
-        val prints = shelf(side).book.prints(ids)
-        // Screenshots that hash alike to another need their pixels compared: those are read first (rarely many).
-        val shots = prints.filter { it.shot }
-        val needed = HashSet<String>()
-        for (i in shots.indices) {
-            ensureActive()
-            for (j in i + 1 until shots.size) if (LookAlikes.close(shots[i], shots[j])) { needed += shots[i].id; needed += shots[j].id }
-        }
-        val greys = needed.associateWith { id -> withContext(Dispatchers.IO) { runCatching { picture(id)?.let(PhotoPictures::greyForCompare) }.getOrNull() } }
-        LookAlikes.groups(prints, checkpoint = { ensureActive() }) { a, b ->
-            val x = greys[a.id]
-            val y = greys[b.id]
-            x != null && y != null && PhotoPrint.samePixels(x, y)
         }
     }
 
