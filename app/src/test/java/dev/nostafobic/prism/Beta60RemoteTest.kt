@@ -121,19 +121,4 @@ class Beta60RemoteTest {
         val folder = File(System.getProperty("prism.screenshots") ?: "build/screenshots").apply { mkdirs() }
         File(folder, "beta60-remote-tailscale.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
-
-    /** Your own tunnel: the public address is in the certificate and accepted as a host name; nothing else is. */
-    @Test fun yourOwnTunnelsAddressIsAcceptedAndNothingElse() {
-        RemoteAccess.load(app)
-        RemoteAccess.save(app, RemoteAccess.Settings(publicAddress = " https://x.playit.gg:12345/ "))
-        assertEquals("x.playit.gg:12345", RemoteAccess.settings.value.publicAddress.removePrefix("https://").removeSuffix("/").trim())
-        assertEquals(setOf("x.playit.gg"), RemoteAccess.certificateNames())
-        assertEquals(setOf("x.playit.gg:12345"), RemoteAccess.hostAliases())
-        assertEquals(listOf("https://x.playit.gg:12345"), RemoteAccess.urls())
-        // On the default HTTPS port the name alone works too.
-        RemoteAccess.save(app, RemoteAccess.Settings(publicAddress = "hub.example.com"))
-        assertEquals(setOf("hub.example.com", "hub.example.com:443"), RemoteAccess.hostAliases())
-        assertEquals(listOf("https://hub.example.com"), RemoteAccess.urls())
-
-    }
 }

@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2.0.0-beta75 · 2026-12-06
+
+The owner, after comparing the ways to reach the hub from away: "remove the others, but keep the codes safe in the repo, so that I can add them if I think they're needed, make a new folder named removed_features, put them inside."
+
+**Removed**
+- **Remote access is Tailscale only** (N-167). Hub › Remote access keeps **Tailscale** (also ZeroTier and WireGuard: "Listen on VPN networks"). **Your own tunnel**, **Quick tunnel with bore** and **Your own server (SSH)** are gone from the app. Their code, tests, build lines and notes on how to bring each back are in `removed_features/remote-tunnels/` in the repository; nothing there is built into the app.
+- On a phone that had them, their saved settings (a public address, a bore server and secret, the SSH server, user, port and fingerprint) and beta74's SSH key in the Keystore are deleted the first time Remote access loads.
+- JSch is no longer in the app (smaller APK).
+- **Privacy policy 2026-12-06.5** (shown once): remote access is VPN networks only; PRISM itself connects nowhere for it.
+- The user guide's Tailscale steps now match beta71's plain `http://` address (no certificate step over Tailscale).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta75 (285)`; the privacy policy shows once.
+- [ ] Hub › Remote access shows only Tailscale; turning on "Listen on VPN networks" with Tailscale connected shows the `http://100.…:7743` address, which opens from a browser in your tailnet.
+- [ ] If you'd set up the SSH tunnel in beta74: it's gone, and nothing is left to remove on the phone.
+- [ ] Everything in beta74's and earlier **Test this** below (except the tunnels).
+
 ## 2.0.0-beta74 · 2026-12-06
 
 The owner's plan, step 4 ("built-in SSH tunnel, only if seamless"); the owner approved the design: "Yes, build it with JSch and update the privacy policy."

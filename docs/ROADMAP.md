@@ -2,6 +2,14 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta75: remote access is Tailscale only (owner: "remove the others")
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Your own tunnel, bore and the SSH tunnel moved to `removed_features/remote-tunnels/` (code, tests, build lines, licence, design, restore notes); `RemoteAccess` keeps the VPN switch | ✅ code + test (`Beta75Test`) (N-167) |
+| 2 | Leftover tunnel settings and beta74's Keystore key deleted on first load (`forgetRemovedTunnels`) | ✅ code + test |
+| 3 | JSch, MINA SSHD and their R8 rules out of the build; privacy policy 2026-12-06.5; GUIDE's remote access section | ✅ |
+
 ## 2.0.0-beta74: built-in SSH tunnel (owner's plan, step 4)
 
 | # | Item | Status |

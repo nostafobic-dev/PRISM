@@ -1,3 +1,4 @@
+// Removed from the app in beta75 (owner: "remove the others"; Tailscale stays). As it was in beta74 (commit 951e280); not compiled. See ../README.md.
 package dev.nostafobic.prism
 
 import com.jcraft.jsch.HostKey

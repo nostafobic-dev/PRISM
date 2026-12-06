@@ -137,27 +137,20 @@ The opening film always plays from the launcher and can't be skipped by tapping.
 
 ## Away from home: remote access
 
-PRISM has no cloud service or relay of its own. To reach the hub when you're not on the same Wi-Fi, open **Hub → Remote access**. Everything there is off until you turn it on, and every device still needs the pairing code that only the phone shows.
+PRISM has no cloud service or relay of its own. To reach the hub when you're not on the same Wi-Fi, use Tailscale (or ZeroTier or WireGuard) through **Hub → Remote access**. It's off until you turn it on, and every device still needs the pairing code that only the phone shows.
 
 **Tailscale (recommended for everyone)**
 1. Install Tailscale on the phone and on the device you'll use (laptop, tablet, another phone), and sign in to both with the same account.
-2. In PRISM, **Hub → Remote access → Listen on VPN networks**. The page shows the hub's Tailscale address, for example `https://100.101.102.103:7743`.
-3. On the other device, trust PRISM's certificate once (**Hub → Connect → Trust this phone**), then open that address and pair with the code from the phone.
+2. In PRISM, **Hub → Remote access → Listen on VPN networks**. The page shows the hub's Tailscale address, for example `http://100.101.102.103:7743`.
+3. On the other device, open that address in a browser and pair with the code from the phone (Tailscale already encrypts the way, so there's no certificate step), or join from a second PRISM phone.
 
 Only devices in your own Tailscale network can reach the hub; nothing is opened to the internet. ZeroTier and WireGuard work the same way. (Before beta07 PRISM deliberately ignored VPN networks; now it's your choice, and still off by default.)
 
-**Your own tunnel (advanced)**
-If you run a tunnel yourself (playit.gg, Cloudflare in TCP mode, frp or bore on your own server, or `ssh -R`), forward **raw TCP** (not HTTP) to the phone's port 7743 and enter the public address it gives you under **Your own tunnel**, for example `x.playit.gg:12345`. PRISM adds that name to its certificate and accepts it as an address, so HTTPS stays encrypted from the browser to the phone; the tunnel only ever sees encrypted bytes. HTTP-mode tunnels (that decrypt traffic) aren't supported on purpose.
-
-**Quick tunnel with bore (advanced)**
-PRISM can open a tunnel itself through a [bore](https://github.com/ekzhang/bore) server: **Open tunnel** shows an address like `https://bore.pub:41234`. `bore.pub` is a free public server run by a volunteer, good for trying it out; for everyday use, run `bore server --secret …` on a machine you control and enter its address and secret.
-
 **Good to know**
-- While a public address or tunnel is on, anyone on the internet who finds it can reach the hub's pairing page. They still need the 8-character code from the phone, and PRISM pauses pairing for everyone after 30 wrong codes in 10 minutes. Through a tunnel all visitors share one limit of 6 wrong codes a minute.
 - **Never open or forward a router port to the hub** (and don't let UPnP do it).
-- The other device must trust the hub's certificate, exactly as at home.
-- Speed depends on the phone's upload speed and the tunnel. Fast transfer is for two phones side by side and isn't used remotely.
-- **Without anything on the phone:** a device at home can route your tunnel into the home network (a Tailscale *subnet router*, a ZeroTier managed route, or a WireGuard server on the router). Then open the phone's ordinary home address; give the phone a fixed address (DHCP reservation) so it doesn't change.
+- Speed depends on the phone's upload speed. Fast transfer is for two phones side by side and isn't used remotely.
+- **Without anything on the phone:** a device at home can route your Tailscale network into the home network (a Tailscale *subnet router*, a ZeroTier managed route, or a WireGuard server on the router). Then open the phone's ordinary home address; give the phone a fixed address (DHCP reservation) so it doesn't change.
+- Until beta74 PRISM also had tunnels (your own public address, bore, and an SSH tunnel to your own server). They were removed in beta75 to keep one simple, private way; their code is kept in `removed_features/remote-tunnels/` in case they come back.
 
 ## Troubleshooting the hub
 

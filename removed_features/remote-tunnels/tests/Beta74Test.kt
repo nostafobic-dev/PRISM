@@ -1,3 +1,4 @@
+// Removed from the app's tests in beta75 with the tunnels. As it was in beta74 (commit 951e280); not compiled. See ../README.md.
 package dev.nostafobic.prism
 
 import kotlinx.coroutines.CoroutineScope

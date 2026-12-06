@@ -45,8 +45,7 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
     @Volatile var startingError = ""
     @Volatile var onRevoke: ((String) -> Unit)? = null
     @Volatile private var closed = false
-    private var certNames: Set<String> = emptySet()
-    /** beta71 (N-161): browsers reach the hub on Wi-Fi, hotspot and VPN addresses over plain HTTP; tunnels stay https://. */
+    /** beta71 (N-161): browsers reach the hub on Wi-Fi, hotspot and VPN addresses over plain HTTP. */
     private fun localUrls(hosts: Set<String>) = hosts.filter { it != "127.0.0.1" }.map { "http://$it:$port" }
 
     init {
@@ -63,23 +62,21 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
         if (closed) return
         val remote = RemoteAccess.load(context)
         val hosts = lanAddresses(remote.vpn)
-        val names = RemoteAccess.certificateNames()
-        if (servers.keys == hosts && names == certNames && tls != null) {
-            urls = localUrls(hosts) + RemoteAccess.urls()
+        if (servers.keys == hosts && tls != null) {
+            urls = localUrls(hosts)
             return syncLinks()
         }
-        val certs = HubTls.open(context, hosts + names)
+        val certs = HubTls.open(context, hosts)
         servers.values.forEach { it.stop() }; servers.clear(); urls = emptyList()
         try {
             for (ip in hosts) {
-                // Loopback is where PRISM's own bore tunnel (and tunnels run on this phone) arrive: HTTPS only there.
-                val listener = HubHttp(ip, port, certs.ssl, this, { RemoteAccess.hostAliases() }, plainHttp = ip != "127.0.0.1")
+                // Loopback (this phone itself, and where a tunnel would arrive, N-167): HTTPS only there.
+                val listener = HubHttp(ip, port, certs.ssl, this, plainHttp = ip != "127.0.0.1")
                 listener.start(20_000, true)
                 servers[ip] = listener
             }
             tls = certs
-            certNames = names
-            urls = localUrls(hosts) + RemoteAccess.urls()
+            urls = localUrls(hosts)
             startingError = ""
             syncLinks()
         } catch (e: Exception) {
@@ -117,8 +114,6 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
         val handles = synchronized(this) {
             if (closed) return
             closed = true; broadcast.stop(); tracks.close(); board.clear(); access.close()
-            RemoteAccess.stopTunnel()
-            RemoteAccess.stopSsh()
             servers.values.forEach { it.stop() }; servers.clear()
             links.values.forEach { it.close() }; links.clear(); linkTls = null
             urls = emptyList(); tls = null; onRevoke = null

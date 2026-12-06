@@ -13,7 +13,7 @@ The owner's implementation brief (December 2026) set the current priorities: **r
 | 4 | Optimization and low-end devices | ⏳ (frame-time measurement already added: Settings → Smoothness) |
 | 5 | Open-source release on GitHub | ⏳ |
 | 6 | Desktop: Windows, Linux, macOS | 💤 **deferred**, when the owner has time |
-| 7 | WAN: beyond the local network | ✅ beta07: opt-in **Remote access**: Tailscale/VPN listening, your own TCP tunnel address, and a built-in bore tunnel (N-35); guide in [GUIDE.md](../GUIDE.md#away-from-home-remote-access). No PRISM relay or server |
+| 7 | WAN: beyond the local network | ✅ beta07: opt-in **Remote access**: Tailscale/VPN listening, your own TCP tunnel address, and a built-in bore tunnel (N-35); guide in [GUIDE.md](../GUIDE.md#away-from-home-remote-access). No PRISM relay or server · beta75: tunnels removed at the owner's word, Tailscale/VPN only; the tunnels are in `removed_features/remote-tunnels/` (N-167) |
 
 ---
 

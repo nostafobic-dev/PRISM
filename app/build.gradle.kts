@@ -49,8 +49,8 @@ android {
         // Android 11 and newer; built and tuned for Android 16.
         minSdk = 30
         targetSdk = 36
-        versionCode = 284
-        versionName = "2.0.0-beta74"
+        versionCode = 285
+        versionName = "2.0.0-beta75"
         // PRISM Cloud (N-31): an optional Telegram app ID baked into the build, from local.properties
         // (prism.telegramApiId / prism.telegramApiHash) or the environment. Never committed. Without one, the app
         // asks the user for their own from my.telegram.org.
@@ -176,8 +176,6 @@ dependencies {
     add(upstreamFfmpeg.name, "${libs.youtubedl.ffmpeg.get()}@aar")
     implementation(files(ffmpegArchive).builtBy(prepareFfmpeg))
     implementation(libs.nanohttpd)
-    // beta74 (N-166): the built-in SSH tunnel; BSD-3-Clause, no other libraries. Pinned below.
-    implementation(libs.jsch)
     implementation(libs.bouncycastle.pkix)
     implementation(libs.zxing.core)
     // beta68: the live QR scanner (owner). CameraX handles the phone makers' camera quirks; Apache-2.0 like the rest of AndroidX.
@@ -192,8 +190,6 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
     testImplementation(libs.robolectric)
-    // beta74: a real SSH server inside the tests, for the tunnel end to end (Apache-2.0, tests only).
-    testImplementation(libs.sshd.core)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.compose.ui.test.junit4)
 }
@@ -233,17 +229,3 @@ val verifyNewPipe = tasks.register("verifyNewPipe") {
     }
 }
 tasks.named("preBuild") { dependsOn(verifyNewPipe) }
-
-// beta74 (N-166): JSch carries the SSH tunnel's login; pin its exact bytes like TDLib's and NewPipe's.
-val jschSha256 = "c474d2eaebc8b7d9ff019d9bec37ede5d8d9a102ceae5fcec39b79cee0402c98"
-val jschJar: Configuration by configurations.creating { isTransitive = false }
-dependencies { add(jschJar.name, libs.jsch.get().toString()) }
-val verifyJsch = tasks.register("verifyJsch") {
-    val jar: FileCollection = jschJar
-    inputs.files(jar)
-    doLast {
-        val digest = MessageDigest.getInstance("SHA-256").digest(jar.singleFile.readBytes()).joinToString("") { "%02x".format(it) }
-        if (digest != jschSha256) throw GradleException("JSch checksum mismatch: $digest")
-    }
-}
-tasks.named("preBuild") { dependsOn(verifyJsch) }

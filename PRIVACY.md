@@ -1,13 +1,13 @@
 # PRISM privacy policy
 
-Version 2026-12-06.4 · applies to PRISM 2.0.0-beta74 and later
+Version 2026-12-06.5 · applies to PRISM 2.0.0-beta75 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
 ## The short version
 
 - PRISM has **no servers, no accounts, no analytics, no ads and no crash reporting**. The PRISM authors never receive your data.
-- PRISM only connects to the internet when you ask it to: to download from a link, to use your own Telegram (Cloud), or to reach your hub remotely.
+- PRISM only connects to the internet when you ask it to: to download from a link, or to use your own Telegram (Cloud).
 - Everything PRISM keeps stays on your phone, in PRISM's private storage or in the folders you choose.
 - **Cloud** stores your files in **your own Telegram account**. Encrypted folders and the Safe are encrypted on the phone first, so Telegram can't read them.
 - You can delete everything: sign out of Telegram in PRISM, clear PRISM's storage, or uninstall it.
@@ -18,7 +18,7 @@ PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in
 - **Cloud (Telegram).** Only after you tap **Connect Telegram** and agree, PRISM signs in to your Telegram account with Telegram's official library (TDLib) and talks to Telegram's servers. Once connected, PRISM reconnects each time it opens, to check that the session is still there and show any problem on your account photo. See "Cloud and the Safe" below.
 - **Local hub.** The hub runs on your phone and is reached by devices on the same Wi-Fi or hotspot. Only devices paired with its code can use it. It doesn't contact the internet. **Browsers on Wi-Fi, the hotspot or a VPN connect without encryption** (plain http://, since beta71), so they open the hub without a certificate warning; others on the same network could see what such a browser sends and receives, and the page says so. A browser's session then only works from the device address that paired. PRISM phones always connect encrypted (HTTPS, checked against the hub's own certificate), and browsers can too once they trust that certificate (Hub › Browser setup).
 - **Joining another phone's hub** (Hub › Connect). PRISM connects only to the hub whose QR code you scan or whose address you type, and pairs with its code under this phone's name. It accepts that phone's certificate only when its fingerprint matches the one in the QR code or the one you confirmed. While you're connected (up to 4 hours, or until you disconnect or the hub's phone removes you), PRISM asks the hub about once a second for files offered to you and for its broadcast, and only talks to that hub.
-- **Remote access** (off unless you turn it on): with **VPN networks** on, devices in your own Tailscale, ZeroTier or WireGuard network can reach the hub; that service is your own choice and its policy applies. With **Your own tunnel**, the tunnel you run forwards connections. With **Quick tunnel with bore**, PRISM connects to the bore server you choose (bore.pub by default, a free server run by a volunteer). With **Your own server (SSH)**, PRISM logs in to the server you enter, as the user you enter, with a key made on this phone: the key stays in Android's Keystore and can't be copied off the phone, and the setup line you add on the server only lets it open the one public port. PRISM keeps the server's address, the user name, the port and the server's fingerprint you confirmed in its private storage, and never puts them in the beta log. Tunnels only carry encrypted (HTTPS) traffic, also from browsers; they can see that someone connected and how much data moved, not the content. Tailscale, ZeroTier and WireGuard encrypt everything between your own devices, so browsers there use plain http:// inside that encrypted network.
+- **Remote access** (off unless you turn it on): with **VPN networks** on, the hub also listens on this phone's address in your own Tailscale, ZeroTier or WireGuard network, so only devices in that network can reach it; that service is your own choice and its policy applies, and it encrypts the way between your devices. PRISM itself doesn't connect anywhere for this. (Until beta74 PRISM also had tunnels: your own public address, bore and an SSH tunnel. They were removed in beta75, and the settings and SSH key they kept on this phone are deleted.)
 - **Links PRISM opens for you** (my.telegram.org, tailscale.com) open in your browser.
 
 PRISM sends nothing anywhere else.
