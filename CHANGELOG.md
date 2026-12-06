@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 2.0.0-beta78 · 2026-12-06
+
+The owner, with three screen recordings: "in broadcast menu, when I swipe, it didn't change the whole tab, it changes between the Go Live/Watch section. Fix it. And also, see how the border gets cut? And the segmented control … bar positions are in two different places … Fix them across the app. … swipe to switch isn't implemented in the glass tab bar and segmented control bars … add a water drop effect, and the icon you're switching to will pop up … Add these types of interactive and seamless animation where the animation feels lifeless." The owner then chose: a page swipe changes the tab, the Meniscus "drop and ripple", the switch right under the title, all four kinds of polish, and the folder backup picker as a full page.
+
+**Fixed**
+- **Views (Broadcast: Go live/Watch, Share: Send/Receive, Clean)** (N-172). The title and the switch now stay still and whole while the view below slides; they used to be cut at the page's edge mid-slide, and two switches showed for a moment. The switch now sits right under the title on every view, so it never jumps to a different height; each view's own line comes under it and slides with its view.
+- **A sideways swipe on the page changes the tab** on these tabs too (Broadcast → Clipboard), even from the second view. To change the view, tap the switch or drag its highlight.
+
+**Added**
+- **Drag to switch** (N-173): on the **Glass tab bar**, drag along it: the tab under your finger lights up (with a tick as each one passes), and letting go chooses it. On the **switches** (Go live/Watch, Send/Receive, Large files/Duplicates/Look-alikes, Video/Audio…), drag the highlight across: it follows your finger, squishes while held, and the labels light up as it passes.
+- **The Glass tab bar's pill travels**: one pill slides between tabs, its leading edge first, so it stretches like a drop on the way and gathers up when it lands, and the chosen icon pops.
+- **Meniscus water drop** (N-174): the ball pulls out of its dip as a drop with a tail behind it, then lands in the new dip with a splash: the dip sinks and wobbles, a ripple runs out along the bar, a ring spreads, the ball squashes and settles, and the new tab's icon pops in and lights up (it used to just fade). Dragging it stretches it too, and it rounds up when your finger stops.
+- **Polish** (N-175): toggles stretch as they travel, overshoot a touch and fade their colour; **numbers roll** digit by digit (photo sorting "120 of 3,400", album and kind counts, storage used, download percentages); **pictures fade in** (thumbnails, album covers, video cards, app icons) instead of popping; **cards lift** under your finger (the kinds, albums, the Safe); **rows close the gap** when one goes (search, large files, duplicates, apps, cloud search, Library, Queue); **toasts draw their tick** (circle, then tick) when something worked and **shake** when it didn't.
+- **Choosing a backup folder is a full page** (Cloud → Settings → Folder backup → Add another folder), like the Files browser: tap a folder to go in, Back to go up, **Back up …** to choose it; folders already backed up show a tick.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta78 (288)`.
+- [ ] Hub → **Broadcast**: tap Watch, Go live, Watch: the title and the switch stay still and whole and in one place; only what's below slides. Same on Share (with the hub on) and Files → Clean.
+- [ ] Swipe left and right on Broadcast (on either view): the tab changes, never the view. Drag the Go live/Watch highlight across: the view changes when you let go.
+- [ ] **Glass** tab bar: tap a far tab (the pill stretches over and settles); drag along the bar and let go over a tab.
+- [ ] **Meniscus** tab bar (You → Style → Tab bar): tap tabs near and far, drag the ball: the drop, the splash, the ripple, the icon popping. Does it feel right, and smooth on your phone?
+- [ ] A toggle in any settings page; the sorting count and album counts; a download's percentage; thumbnails appearing; pressing a kind or album tile; deleting a duplicate or a queue item.
+- [ ] A toast after saving (the tick draws) and after an error (it shakes).
+- [ ] Cloud → Settings → Folder backup → **Add another folder**: the full page, going in and out of folders, Back, choosing one.
+- [ ] Everything in beta77's and earlier **Test this** below.
+
 ## 2.0.0-beta77 · 2026-12-06
 
 The owner: "I just found a repo which sorts photos by many kinds, maybe we can add its feature to our cloud and files side … Always check for malware, hidden scripts before implementation." The repo (kairothq/claude-photo-sorter) was read file by file first: no malware or hidden code, but it sends previews to Claude or another online service to label them. The owner chose to recognise photos **on the phone**, albums on the **Files and Cloud** sides, plus **look-alike duplicates** and **editable albums**.

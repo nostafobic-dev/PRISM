@@ -14,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import dev.nostafobic.prism.cloud.CloudIndex
@@ -139,7 +140,7 @@ class Beta77Test {
         compose.onNodeWithText("Sort photos").performScrollTo()
         shot("beta77-files-albums-off")
         assertFalse(PhotoAlbums.isOn(compose.activity, PhotoAlbums.Side.Phone))
-        compose.onNodeWithText("Sort photos").performClick()
+        compose.onNodeWithText("Sort photos").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         waitSorted()
         waitFor("Pets & animals")
         listOf("Pets & animals", "Nature & travel", "Food & drinks", "Selfies & portraits", "Home & things", "Screenshots").forEach {
@@ -165,13 +166,13 @@ class Beta77Test {
         PhotoAlbums.eyes = { eyes }
         browser()
         waitFor("Sort photos")
-        compose.onNodeWithText("Sort photos").performScrollTo().performClick()
+        compose.onNodeWithText("Sort photos").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitUntil(15_000) { (PhotoAlbums.phone.work.value as? PhotoAlbums.Work.Sorting)?.done?.let { it >= 6 } == true }
         waitFor("Sorting photos")
         compose.onNodeWithText("Sorting photos").performScrollTo()
         compose.onAllNodesWithText(" of 40", substring = true).fetchSemanticsNodes().isNotEmpty().let(::assertTrue)
         shot("beta77-files-sorting")
-        compose.onNodeWithText("Stop").performClick()
+        compose.onNodeWithText("Stop").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         waitSorted()
         val sorted = PhotoAlbums.phone.sortedCount()
         assertTrue("sorted $sorted", sorted in 6..39)
@@ -179,7 +180,7 @@ class Beta77Test {
         waitFor("${40 - sorted} items not in an album yet")
         // Sort now carries on with the rest only.
         PhotoAlbums.eyes = { FakeEyes() }
-        compose.onNodeWithText("Sort now").performClick()
+        compose.onNodeWithText("Sort now").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         waitSorted()
         assertEquals(40, PhotoAlbums.phone.sortedCount())
         compose.onNodeWithText("Sort now").assertDoesNotExist()
@@ -189,10 +190,10 @@ class Beta77Test {
         phonePhotos()
         browser()
         waitFor("Sort photos")
-        compose.onNodeWithText("Sort photos").performScrollTo().performClick()
+        compose.onNodeWithText("Sort photos").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         waitSorted()
         waitFor("Pets & animals")
-        compose.onNodeWithText("Pets & animals").performScrollTo().performClick()
+        compose.onNodeWithText("Pets & animals").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("dog.jpg").fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithText("3 items", substring = true).fetchSemanticsNodes().isNotEmpty().let(::assertTrue)
         shot("beta77-album-page")
@@ -224,10 +225,10 @@ class Beta77Test {
         phonePhotos()
         browser()
         waitFor("Sort photos")
-        compose.onNodeWithText("Sort photos").performScrollTo().performClick()
+        compose.onNodeWithText("Sort photos").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         waitSorted()
         val own = PhotoAlbums.add(compose.activity, "Receipts")
-        compose.onNodeWithContentDescription("Edit albums").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Edit albums").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         waitFor("Edit albums")
         compose.onNodeWithText("Receipts").assertExists()
         shot("beta77-edit-albums")
@@ -236,11 +237,11 @@ class Beta77Test {
         compose.onNodeWithText("Rename").performClick()
         compose.waitForIdle()
         assertEquals("Food & drinks at home", PhotoAlbums.albums.value.label("food"))
-        compose.onNodeWithContentDescription("Show Screenshots").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Show Screenshots").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
         assertTrue("screenshots" in PhotoAlbums.albums.value.hidden)
         compose.onNodeWithText("Hidden · 1 item").assertExists()
-        compose.onNodeWithContentDescription("Remove Receipts").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Remove Receipts").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.onNodeWithText("Remove").performClick()
         compose.waitForIdle()
         assertFalse(own in PhotoAlbums.albums.value.all())
@@ -265,7 +266,7 @@ class Beta77Test {
         compose.onNodeWithText("Look-alikes").performClick()
         waitFor("Look-alike photos")
         compose.onNodeWithText("PRISM finds look-alikes while it sorts photos into albums, on this phone.").assertExists()
-        compose.onNodeWithText("Sort photos").performClick()
+        compose.onNodeWithText("Sort photos").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         waitSorted()
         waitFor("Find look-alikes")
         compose.onNodeWithText("Find look-alikes").performClick()

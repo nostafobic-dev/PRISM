@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.media3.common.MediaItem
@@ -76,7 +77,9 @@ class Beta72Test {
         compose.waitForIdle()
         compose.onNodeWithText("From another app").assertExists()
         shot("beta72-upload-picker")
-        compose.onNodeWithText("Download").performScrollTo().performClick()
+        // beta78: the tab bar catches touches across all of it now (drag to switch), so a row scrolled only just on screen
+        // sits under it; its own click action is used.
+        compose.onNodeWithText("Download").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         waitFor("Holiday")
         // A folder still opens with a tap; a file is picked with one.
         compose.onNodeWithText("Holiday").performClick()

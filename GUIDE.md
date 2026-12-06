@@ -32,6 +32,8 @@ Everything works on Android 11 and newer. A few effects need newer system featur
 
 The tabs are **Download · Queue · Library · Cloud · Hub**. Settings is the gear in the top bar.
 
+**Moving around** (beta78): swipe left or right anywhere on a page for the next or previous tab, or drag along the tab bar and let go over a tab. On a tab with two or three views (Broadcast: Go live / Watch, Share: Send / Receive, Files → Clean), tap the switch under the title or drag its highlight across.
+
 ### Download
 - **Video / Audio / Shorts / Reels**: paste a link, **Analyze**, pick the quality and tap **Queue download**.
 - **Playlist**: paste a playlist or channel link (a channel lists its Videos tab). Tick the items you want (up to 300), pick one quality, then **Queue N items**.

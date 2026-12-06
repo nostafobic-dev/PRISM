@@ -14,7 +14,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 ### Now
 
 - **beta73 (tabs glide):** done and pushed by session `011tLBP4`; waiting for the owner's phone test.
-- **beta78 (motion fixes and polish from the owner's recordings):** in progress, session `011tLBP4`. versionCode **288**, decisions from **N-172**.
+- **beta78 (motion fixes and polish from the owner's recordings):** done and pushed by session `011tLBP4`; waiting for the owner's phone test. Next: versionCode **289**, decisions from **N-177**.
 - **beta77 (photo albums on Files and Cloud, look-alike duplicates, editable albums):** done and pushed by session `011tLBP4`; waiting for the owner's phone test (the real model only runs on a phone). Next: versionCode **288**, decisions from **N-172**.
 - **beta76 (crash on changing tabs, Meniscus end tabs, swipe between pages):** done and pushed; waiting for the owner's phone test.
 - **beta75 (remote access is Tailscale only):** done and pushed by session `011tLBP4`. The owner removed your own tunnel, bore and the SSH tunnel after comparing them; their code is in `removed_features/remote-tunnels/` (restore notes in its README). The owner's plan has only step 6 (at release: TDLib from source, release signing) left; then the bucket list. Next: beta76, versionCode **286**, decisions from **N-168**.
@@ -49,7 +49,8 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 ## Where we stopped
 
-- **Last release:** `2.0.0-beta77`, versionCode **287**, commit `M77` on `main`: photo albums on the Files and Cloud sides, recognised on the phone (LiteRT 1.4.2 + EfficientNet-Lite0, FaceDetector, name rules; `photos/` package, `AlbumsUi.kt`), Move to album, Edit albums, Look-alikes (Clean and Cloud), Forget albums, privacy policy 2026-12-06.6 (N-170, N-171). Tests: `PhotoAlbumsTest`, `Beta77Test` (stand-ins in `PhotoTestKit.kt`: the model can't run off a phone).
+- **Last release:** `2.0.0-beta78`, versionCode **288**, commit `M78` on `main`: the owner's recordings fixed and polished: views keep a still, whole title and switch (N-172), page swipe = tab, drag to switch on the Glass bar and switches with a travelling pill (N-173), the Meniscus drop and ripple with icon pop (N-174), toggles, rolling numbers, fading pictures, card lift, toast tick and shake, closing rows (N-175), full-page backup folder choice (N-176). Tests: `Beta78Test` (frames in `app/build/screenshots/beta78-*`).
+- **beta77:** `2.0.0-beta77`, versionCode **287**, commit `M77` on `main`: photo albums on the Files and Cloud sides, recognised on the phone (LiteRT 1.4.2 + EfficientNet-Lite0, FaceDetector, name rules; `photos/` package, `AlbumsUi.kt`), Move to album, Edit albums, Look-alikes (Clean and Cloud), Forget albums, privacy policy 2026-12-06.6 (N-170, N-171). Tests: `PhotoAlbumsTest`, `Beta77Test` (stand-ins in `PhotoTestKit.kt`: the model can't run off a phone).
 - **beta76:** `2.0.0-beta76`, versionCode **286**, commit `M76` on `main`: the owner's crash when changing tabs with the Meniscus bar fixed (N-168), the Meniscus dip under the ball over the end tabs (N-168), swiping between tabs and views everywhere (`PageSwipe`, N-169), every-tab and random-walk tests (`Beta76Test`). Next versionCode **287**.
 - **beta75:** `2.0.0-beta75`, versionCode **285**, commit `M75` on `main`: remote access is Tailscale (VPN networks) only, at the owner's word; your own tunnel, bore and the SSH tunnel are in `removed_features/remote-tunnels/` with restore notes; leftovers deleted on phones (`RemoteAccess.forgetRemovedTunnels`); privacy policy 2026-12-06.5; N-167. Next versionCode **286**.
 - **beta74:** `2.0.0-beta74`, versionCode **284**, commit `M74` on `main` (its SSH tunnel removed again in beta75): step 4 of the owner's plan, the built-in SSH tunnel (Hub › Remote access › Your own server (SSH)): JSch 2.28.9 with the key in the Android Keystore, a restricted authorized_keys line (`restrict,port-forwarding,permitlisten`), the server's fingerprint confirmed once and pinned, remote forward to the hub's HTTPS loopback listener; privacy policy 2026-12-06.4; N-166; design `docs/SSH_TUNNEL.md`. Next versionCode **285**.
@@ -91,7 +92,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 - **beta51:** `2.0.0-beta51`, versionCode **261**, commit `M51` on `main`: full-screen swipe zones (left brightness, right volume, middle swipe down minimizes; N-109), a cloud document's progress on its row while it opens (N-110), connection health on phones that cut PRISM's sockets (Phone paused, reconnect at once when unblocked, when stuck 20 s or back on screen; file traffic counts as connected) and a Reconnect button (N-107), a phone-maker background guide with settings intents only (N-108). The owner said this finishes the Cloud side.
 - **Offer the owner (needs their OK, privacy policy):** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` for a one-tap "let PRISM run in the background" dialog. Not added in beta51 (N-108).
 - **beta50:** `2.0.0-beta50`, versionCode **260**, commit `M50` on `main`: video cards two to a row in Files → Videos and Cloud → Videos (`VideoTile`, `videoRows`; N-105), cloud Kinds Photos/Videos/Audio/Documents (no Backups), songs stream right after upload (N-106), generic-type files sorted by extension. beta49 (`M49`) fixed the Library crash (ICU regex, N-104); beta48 the mini bar flash (N-103).
-- **Next:** versionCode **288**, versionName `2.0.0-beta78` (or the stable `2.0.0` when the owner says so), commit `M78: …`, decisions from **N-172**.
+- **Next:** versionCode **289**, versionName `2.0.0-beta79` (or the stable `2.0.0` when the owner says so), commit `M79: …`, decisions from **N-177**.
 - **Waiting for:** the owner's phone test of beta53 (Hub) and beta52/beta51 (and whether the drops in recents stop on HyperOS 4 with the guide's switches on). From beta50: Ask whether old songs show under Cloud → Audio now (if not, under Documents, and with what file ending); the "gone" report wasn't confirmed.
 - **beta47 delivered** (the owner's list, with VLC and YouTube recordings as examples; "don't copy, get the base idea"):
   1. Locked player: one tap shows the overlay (name, times, progress line, slider), the next tap hides it; a swipe only shows it; 5 s auto-hide. `SwipeToUnlock` (design/Media.kt) nudges on a tap, fills a trail, fades the label, glints at rest (N-99).
@@ -113,7 +114,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
   - `app/build.gradle.kts`: bump `versionCode` and `versionName`.
   - `CHANGELOG.md`: new section at the top with **Changed** and **Test this** (first line: "**You → PRISM** reads `<version> (<code>)`").
   - `docs/ROADMAP.md`: a table for the beta (✅ code + tests, N-xx).
-  - `docs/DECISIONS.md`: a row per choice (next number **N-172**).
+  - `docs/DECISIONS.md`: a row per choice (next number **N-177**).
   - `docs/STATUS.md`: the "Written …" line and a row in Done.
   - `README.md`: the status line and the three APK names.
   - `RECALL.md`: a row (owner's words, what was built) and the **Version** line.

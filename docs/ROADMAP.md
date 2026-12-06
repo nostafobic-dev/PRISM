@@ -2,6 +2,17 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta78: motion fixes and polish (the owner's three recordings)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Views: title and switch one still band (drawn in place, the rest moved; nothing clipped), switch under the title | ✅ code + test (`Beta78Test`, band pixels and switch place per frame) (N-172) |
+| 2 | Page swipe changes the tab on tabs with views | ✅ code + test (`Beta78Test`, `Beta76Test`) (N-172) |
+| 3 | Drag the Glass tab bar and the switches; the Glass pill travels with a leading edge | ✅ code + test (frames) (N-173) |
+| 4 | Meniscus drop, splash, ripple and icon pop | ✅ code + test (frames) (N-174) |
+| 5 | Toggles, rolling numbers, fading pictures, lifting cards, closing rows, drawn tick and shake in toasts | ✅ code + test (N-175) |
+| 6 | Folder backup's folder choice as a full page | ✅ code + test (N-176) |
+
 ## 2.0.0-beta77: photo albums on the Files and Cloud sides (owner's idea, after kairothq/claude-photo-sorter)
 
 | # | Item | Status |
