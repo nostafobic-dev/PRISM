@@ -118,6 +118,7 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
             if (closed) return
             closed = true; broadcast.stop(); tracks.close(); board.clear(); access.close()
             RemoteAccess.stopTunnel()
+            RemoteAccess.stopSsh()
             servers.values.forEach { it.stop() }; servers.clear()
             links.values.forEach { it.close() }; links.clear(); linkTls = null
             urls = emptyList(); tls = null; onRevoke = null

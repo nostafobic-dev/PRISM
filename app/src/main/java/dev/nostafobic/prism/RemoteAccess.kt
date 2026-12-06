@@ -34,11 +34,15 @@ import javax.crypto.spec.SecretKeySpec
  *   as a host name, so HTTPS stays end to end.
  * - **A bore tunnel from PRISM**: PRISM itself connects out to a bore server (bore.pub or the user's own) and
  *   forwards connections to the hub's port on this phone. TCP only: the bore server sees only TLS bytes.
+ * - **Your own server over SSH** (beta74, N-166): PRISM logs in to the user's server with a key kept in the Keystore
+ *   and has it listen on a public port for the hub ([SshTunnel]). The server sees only TLS bytes too.
  *
  * In every mode the hub still needs its pairing code, which only this phone's screen shows.
  */
 object RemoteAccess {
-    data class Settings(val vpn: Boolean = false, val publicAddress: String = "", val boreServer: String = DEFAULT_BORE, val boreSecret: String = "")
+    data class Settings(val vpn: Boolean = false, val publicAddress: String = "", val boreServer: String = DEFAULT_BORE, val boreSecret: String = "",
+        /** beta74: the SSH server ("host" or "host:port"), the user, the public port, and the fingerprint confirmed for it ("host:port SHA256:…"). */
+        val sshServer: String = "", val sshUser: String = "", val sshPublicPort: Int = DEFAULT_SSH_PUBLIC_PORT, val sshPin: String = "")
 
     sealed interface Tunnel {
         data object Off : Tunnel
@@ -48,12 +52,16 @@ object RemoteAccess {
     }
 
     const val DEFAULT_BORE = "bore.pub"
+    const val DEFAULT_SSH_PUBLIC_PORT = 8443
     private val settingsState = MutableStateFlow(Settings())
     val settings: StateFlow<Settings> = settingsState.asStateFlow()
     private val tunnelState = MutableStateFlow<Tunnel>(Tunnel.Off)
     val tunnel: StateFlow<Tunnel> = tunnelState.asStateFlow()
     private var loaded = false
     private var bore: BoreTunnel? = null
+    private val sshState = MutableStateFlow<SshState>(SshState.Off)
+    val ssh: StateFlow<SshState> = sshState.asStateFlow()
+    private var sshTunnel: SshTunnel? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun load(context: Context): Settings {
@@ -61,16 +69,22 @@ object RemoteAccess {
             loaded = true
             val prefs = context.getSharedPreferences("prism.remote", Context.MODE_PRIVATE)
             settingsState.value = Settings(prefs.getBoolean("vpn", false), prefs.getString("public", "") ?: "",
-                prefs.getString("boreServer", DEFAULT_BORE) ?: DEFAULT_BORE, prefs.getString("boreSecret", "") ?: "")
+                prefs.getString("boreServer", DEFAULT_BORE) ?: DEFAULT_BORE, prefs.getString("boreSecret", "") ?: "",
+                prefs.getString("sshServer", "") ?: "", prefs.getString("sshUser", "") ?: "",
+                prefs.getInt("sshPublicPort", DEFAULT_SSH_PUBLIC_PORT), prefs.getString("sshPin", "") ?: "")
         }
         return settingsState.value
     }
 
     fun save(context: Context, next: Settings) {
-        settingsState.value = next.copy(publicAddress = next.publicAddress.trim(), boreServer = next.boreServer.trim().ifBlank { DEFAULT_BORE })
+        settingsState.value = next.copy(publicAddress = next.publicAddress.trim(), boreServer = next.boreServer.trim().ifBlank { DEFAULT_BORE },
+            sshServer = next.sshServer.trim(), sshUser = next.sshUser.trim())
+        val saved = settingsState.value
         context.getSharedPreferences("prism.remote", Context.MODE_PRIVATE).edit()
-            .putBoolean("vpn", next.vpn).putString("public", settingsState.value.publicAddress)
-            .putString("boreServer", settingsState.value.boreServer).putString("boreSecret", next.boreSecret).apply()
+            .putBoolean("vpn", next.vpn).putString("public", saved.publicAddress)
+            .putString("boreServer", saved.boreServer).putString("boreSecret", next.boreSecret)
+            .putString("sshServer", saved.sshServer).putString("sshUser", saved.sshUser).putInt("sshPublicPort", saved.sshPublicPort)
+            .putString("sshPin", saved.sshPin).apply()
     }
 
     /** host and optional port from what the user typed ("example.com", "x.playit.gg:12345", "https://a.b:8443/"). */
@@ -88,6 +102,7 @@ object RemoteAccess {
     fun certificateNames(): Set<String> = buildSet {
         parse(settingsState.value.publicAddress)?.first?.let(::add)
         (tunnelState.value as? Tunnel.Open)?.host?.let(::add)
+        (sshState.value as? SshState.Open)?.host?.let(::add)
     }
 
     /** Host header values the hub accepts besides its own address (DNS-rebinding protection stays for everything else). */
@@ -96,12 +111,14 @@ object RemoteAccess {
             if (port == null || port == 443) { add(host); add("$host:443") } else add("$host:$port")
         }
         (tunnelState.value as? Tunnel.Open)?.let { add("${it.host}:${it.port}") }
+        (sshState.value as? SshState.Open)?.let { add("${it.host}:${it.port}") }
     }
 
     /** Extra addresses to show for the hub, after the local ones. */
     fun urls(): List<String> = buildList {
         parse(settingsState.value.publicAddress)?.let { (host, port) -> add(if (port == null || port == 443) "https://$host" else "https://$host:$port") }
         (tunnelState.value as? Tunnel.Open)?.let { add(it.url) }
+        (sshState.value as? SshState.Open)?.let { add(it.url) }
     }
 
     /** Opens a bore tunnel from [server] to the hub on this phone. */
@@ -118,6 +135,90 @@ object RemoteAccess {
         bore?.stop(); bore = null
         tunnelState.value = Tunnel.Off
     }
+
+    /** The SSH server as (host, port, user), or null with what's missing. */
+    internal fun sshTarget(s: Settings = settingsState.value): SshTarget? {
+        val (host, port) = parse(s.sshServer) ?: return null
+        if (s.sshUser.isBlank() || s.sshUser.any { it.isWhitespace() || it.isISOControl() } || s.sshPublicPort !in 1024..65535) return null
+        return SshTarget(host, port ?: 22, s.sshUser, s.sshPublicPort)
+    }
+
+    /** The fingerprint the user confirmed for [target]'s server, if it's still the same server. */
+    private fun pinFor(target: SshTarget, s: Settings): String? =
+        s.sshPin.split(' ').takeIf { it.size == 2 && it[0] == "${target.host}:${target.port}" }?.get(1)
+
+    /** Opens the SSH tunnel to the hub on this phone (beta74). Stops by itself when the user has to do something. */
+    fun startSsh(context: Context, localPort: Int) {
+        if (sshTunnel != null) return
+        val s = load(context)
+        val target = sshTarget(s) ?: run {
+            sshState.value = SshState.Failed("Enter your server, your user name and a public port from 1024 to 65535.", "settings", false); return
+        }
+        val key = runCatching { SshKeys.key(context) }.getOrNull() ?: run {
+            sshState.value = SshState.Failed("This phone couldn't make its SSH key.", "key", false); return
+        }
+        sshTunnel = SshTunnel(target, localPort, key, pinFor(target, s)) { state ->
+            sshState.value = state
+            // The beta log gets what happened, never the server, the user or a fingerprint.
+            PrismLog.i("remote", "SSH tunnel: " + when (state) {
+                is SshState.Failed -> "failed (${state.kind})"
+                else -> state.javaClass.simpleName.lowercase()
+            })
+            if (state is SshState.Confirm || (state is SshState.Failed && !state.retrying)) sshTunnel = null
+        }.also { it.start(scope) }
+    }
+
+    fun stopSsh() {
+        sshTunnel?.stop(); sshTunnel = null
+        sshState.value = SshState.Off
+    }
+
+    /** The user compared [fingerprint] with their server's: remember it for this server and connect. */
+    fun trustSsh(context: Context, fingerprint: String, localPort: Int) {
+        val target = sshTarget() ?: return
+        save(context, settingsState.value.copy(sshPin = "${target.host}:${target.port} $fingerprint"))
+        stopSsh()
+        startSsh(context, localPort)
+    }
+
+    /** Forgets the server's fingerprint (a reinstalled server): the next connection asks again. */
+    fun forgetSshServer(context: Context) {
+        stopSsh()
+        save(context, settingsState.value.copy(sshPin = ""))
+    }
+}
+
+/**
+ * This phone's SSH key (beta74, N-166): ECDSA P-256 made in Android's Keystore. It signs there and can't be copied off
+ * the phone, not even by PRISM. [forget] deletes it; a new one is made the next time it's needed.
+ */
+internal object SshKeys {
+    private const val ALIAS = "prism.ssh.v1"
+
+    fun exists(): Boolean = runCatching { keystore().containsAlias(ALIAS) }.getOrDefault(false)
+
+    fun key(@Suppress("UNUSED_PARAMETER") context: Context): SshKey {
+        val store = keystore()
+        if (!store.containsAlias(ALIAS)) {
+            java.security.KeyPairGenerator.getInstance(android.security.keystore.KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore").apply {
+                initialize(android.security.keystore.KeyGenParameterSpec.Builder(ALIAS, android.security.keystore.KeyProperties.PURPOSE_SIGN)
+                    .setDigests(android.security.keystore.KeyProperties.DIGEST_SHA256)
+                    .setAlgorithmParameterSpec(java.security.spec.ECGenParameterSpec("secp256r1")).build())
+            }.generateKeyPair()
+        }
+        val private = store.getKey(ALIAS, null) as java.security.PrivateKey
+        val public = store.getCertificate(ALIAS).publicKey as java.security.interfaces.ECPublicKey
+        val blob = SshWire.blob(public)
+        return object : SshKey {
+            override val blob = blob
+            override fun signDer(data: ByteArray): ByteArray =
+                java.security.Signature.getInstance("SHA256withECDSA").apply { initSign(private); update(data) }.sign()
+        }
+    }
+
+    fun forget() { runCatching { keystore().deleteEntry(ALIAS) } }
+
+    private fun keystore() = java.security.KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
 }
 
 /** How a line on the Remote access page reads: fine (green), a hint, or something to fix. */

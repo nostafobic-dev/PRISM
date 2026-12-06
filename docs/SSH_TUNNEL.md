@@ -1,7 +1,8 @@
 # Built-in SSH tunnel (step 4): design for the owner's OK
 
-Status: **waiting for the owner's OK** (2026-12-06). Nothing below is built yet. It changes security, privacy and adds
-a dependency, so CLAUDE.md asks for the owner's decision first.
+Status: **built in beta74** (owner, 2026-12-06: "Yes, build it with JSch and update the privacy policy"). Code:
+`SshTunnel.kt` (`SshWire`, `SshTunnel`, `PinnedHostKey`), `RemoteAccess.kt` (`startSsh`, `trustSsh`, `SshKeys`),
+`HubScreen.kt` (`SshPanel`); tests `Beta74Test` (a real SSH server, Apache MINA SSHD, in the tests). Decision N-166.
 
 ## What it does
 
@@ -42,8 +43,8 @@ server you already have, with nothing to install on it (every Linux server alrea
 
 ## The new dependency
 
-**JSch** (the maintained fork, `com.github.mwiede:jsch`), BSD-3-Clause (compatible with GPL-3.0), about 300 KB, no
-other libraries. Pinned by SHA-256 like TDLib and NewPipe. Signing goes through the Keystore (JSch lets PRISM sign
+**JSch** (the maintained fork, `com.github.mwiede:jsch` 2.28.9), BSD-3-Clause (compatible with GPL-3.0), about 700 KB
+before shrinking, no other libraries (`licenses/JSch-BSD.txt`). Pinned by SHA-256 like TDLib and NewPipe. Signing goes through the Keystore (JSch lets PRISM sign
 without the key leaving it). Considered: sshj (Apache-2.0, more libraries), Apache MINA SSHD (much bigger), writing
 SSH ourselves (no).
 

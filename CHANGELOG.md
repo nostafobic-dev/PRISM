@@ -2,6 +2,30 @@
 
 Newest first.
 
+## 2.0.0-beta74 · 2026-12-06
+
+The owner's plan, step 4 ("built-in SSH tunnel, only if seamless"); the owner approved the design: "Yes, build it with JSch and update the privacy policy."
+
+**Added**
+- **Your own server (SSH)** in Hub › Remote access (N-166). PRISM logs in to a server you run and opens a public port there for the hub, so `https://your-server:8443` reaches it from anywhere; nothing to install on the server.
+  - **Copy setup line** makes this phone's key (it stays in Android's Keystore and can't be copied off the phone) and copies one line for `~/.ssh/authorized_keys`: it lets the key open that one port and nothing else (no shell, no files).
+  - **Copy sshd line** copies `GatewayPorts clientspecified` for `/etc/ssh/sshd_config`, so others can reach the port.
+  - **Connect**: the first time, PRISM shows the server's fingerprint and the command that prints it on the server; **Trust and connect** once they match. A changed fingerprint stops it with a warning; **Forget the server's fingerprint** after reinstalling the server.
+  - It reconnects by itself after a dropped connection; it stops (without hammering the server) when the server refuses the key or the port, and says what to check.
+  - **Forget this phone's key** deletes the key.
+- Visitors arrive at the hub over HTTPS and still need the pairing code. The beta log notes only "connecting", "open" or "failed (why)", never the server, user or fingerprint.
+- **Privacy policy 2026-12-06.4** (shown once): what the SSH tunnel connects to and keeps.
+- JSch 2.28.9 (BSD-3-Clause, `licenses/JSch-BSD.txt`), pinned by SHA-256 like TDLib and NewPipe.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta74 (284)`; the privacy policy shows once.
+- [ ] Hub › Remote access › **Your own server (SSH)**: enter your server, user and 8443. **Copy setup line**, add it to `~/.ssh/authorized_keys` on the server; add `GatewayPorts clientspecified` to `/etc/ssh/sshd_config` and restart SSH; open 8443 in the firewall.
+- [ ] Start the hub, tap **Connect**: "Is this your server?" with a fingerprint; run the command it shows on the server and compare; **Trust and connect**: the `https://server:8443` button appears.
+- [ ] From another network, open that address in a browser (it needs the certificate, Hub › Browser setup) and pair with the code; or join from a second PRISM phone.
+- [ ] Turn Wi-Fi off and on: it reconnects. **Disconnect**: the address stops answering.
+- [ ] Without the setup line on the server: "Your server refused this phone's key." Without GatewayPorts or with the port in use: "Your server didn't open port 8443."
+- [ ] Everything in beta73's and earlier **Test this** below.
+
 ## 2.0.0-beta73 · 2026-12-06
 
 The owner: "can you redesign the page animation while switching tab? It's linear right now."

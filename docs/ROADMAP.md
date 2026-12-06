@@ -2,6 +2,15 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta74: built-in SSH tunnel (owner's plan, step 4)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `SshTunnel.kt`: `SshWire` (key blob, authorized_keys line, fingerprint, DER → SSH signature), `PinnedHostKey`, `SshTunnel` (JSch session, remote forward, reconnect, stop on host key / auth / port refusal) | ✅ code + test (`Beta74Test`, end to end with Apache MINA SSHD) (N-166) |
+| 2 | `SshKeys`: ECDSA P-256 in the Android Keystore; `RemoteAccess` SSH settings, state, pin, certificate names and host aliases | ✅ code · *Test this* on a phone (Keystore signing) (N-166) |
+| 3 | Hub › Remote access › Your own server (SSH): fields, Copy setup line, Copy sshd line, Connect/Disconnect, fingerprint dialog, forget server / key | ✅ code + screenshot (`beta74-remote-ssh`) |
+| 4 | JSch 2.28.9 pinned (`verifyJsch`), R8 rules, `licenses/JSch-BSD.txt`; privacy policy 2026-12-06.4 | ✅ |
+
 ## 2.0.0-beta73: tabs glide (owner: "it's linear right now")
 
 | # | Item | Status |
