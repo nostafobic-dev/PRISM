@@ -169,7 +169,7 @@ fun GlassButton(
     // with an edge. Danger (Stop, Delete, Sign out…): a red edge and red text on a faint red tint. Quiet, the small
     // helpers (Cancel, reset, setup…): an outline only, with an icon saying what they do.
     val palette = Prism.palette
-    val edge = if (palette.dark) androidx.compose.ui.graphics.lerp(palette.line, palette.ink, 0.22f) else palette.line
+    val edge = androidx.compose.ui.graphics.lerp(palette.line, palette.ink, if (palette.dark) 0.22f else 0.14f)
     val surface = when (kind) {
         ButtonKind.Primary -> Modifier.clip(shape).background(if (enabled) PrismColors.Accent else PrismColors.Well, shape)
         ButtonKind.Quiet -> Modifier.clip(shape).border(1.dp, edge.copy(alpha = if (enabled) 1f else 0.5f), shape)

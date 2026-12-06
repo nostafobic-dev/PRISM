@@ -374,7 +374,7 @@ private fun Cues(text: String, fullscreen: Boolean, lift: CueLift, rise: () -> F
     // beta43 (owner): plain white text, no box, like VLC and MX Player; a soft shadow keeps it readable on bright
     // scenes. It sits lower than before and moves up only while the controls cover it.
     val d = androidx.compose.ui.platform.LocalDensity.current.density
-    Box(modifier.fillMaxWidth().onGloballyPositioned { lift.cue = it }
+    Box(modifier.fillMaxWidth().onGloballyPositioned { lift.cueBottom = it.positionInRoot().y + it.size.height }
         .offset { androidx.compose.ui.unit.IntOffset(0, -(lift.needed(8.dp.toPx()) * rise()).roundToInt()) }
         .padding(horizontal = PrismSpace.l, vertical = if (fullscreen) 20.dp else 6.dp), contentAlignment = Alignment.BottomCenter) {
         PrismText(text, style = Prism.type.body.copy(fontSize = if (fullscreen) 20.sp else 16.sp, lineHeight = if (fullscreen) 26.sp else 21.sp,
@@ -934,7 +934,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                                 if (fullscreen) "Upright" else "Full screen", { actions.fullscreen(!fullscreen) }, iconSize = 22.dp, tint = Color.White)
                         }
                     }
-                    Box(Modifier.padding(end = PrismSpace.s).onGloballyPositioned { cueLift.seek = it }) {
+                    Box(Modifier.padding(end = PrismSpace.s).onGloballyPositioned { cueLift.seekTop = it.positionInRoot().y }) {
                         GlassSeekBar({ clock.position }, { clock.duration }, { actions.seekTo(it); poke++ }, buffered = { clock.buffered },
                             onScrubbing = { scrubbing = it }, label = ::mediaClock, color = Color.White)
                     }
@@ -1057,14 +1057,10 @@ internal fun mediaClock(ms: Long): String = durationText(ms.coerceAtLeast(0) / 1
  * while the controls show: [needed] is how far, in pixels, the subtitles' bottom must go up to sit [gap] above it.
  */
 internal class CueLift {
-    var cue: androidx.compose.ui.layout.LayoutCoordinates? = null
-    var seek: androidx.compose.ui.layout.LayoutCoordinates? = null
+    // State, so the subtitles are placed again once the seek bar has been laid out (on the first frame it hasn't yet).
+    var cueBottom by androidx.compose.runtime.mutableFloatStateOf(Float.NaN)
+    var seekTop by androidx.compose.runtime.mutableFloatStateOf(Float.NaN)
 
-    fun needed(gap: Float): Float {
-        val c = cue ?: return 0f
-        val s = seek ?: return 0f
-        if (!c.isAttached || !s.isAttached) return 0f
-        val cueBottom = c.positionInRoot().y + c.size.height
-        return (cueBottom - (s.positionInRoot().y - gap)).coerceAtLeast(0f)
-    }
+    fun needed(gap: Float): Float =
+        if (cueBottom.isNaN() || seekTop.isNaN()) 0f else (cueBottom - (seekTop - gap)).coerceAtLeast(0f)
 }

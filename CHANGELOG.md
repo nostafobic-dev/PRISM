@@ -2,6 +2,42 @@
 
 Newest first.
 
+## 2.0.0-beta79 · 2026-12-06
+
+The owner, with screenshots and two recordings: the Meniscus drop "lags and jitters sometimes, it's not seamless … if you can fix it, I suggest not to restore the old one"; "restore dark mode's old intro"; "in some dark themes, the cloud card is shown in white … the safe card doesn't follow themes"; "only photos will be shown in albums … don't use look alike feature for duplicate photo detection … use app's old duplicates feature … add duplicate file detection in cloud side"; "it sorts my admit card photo in food and drinks … there is no new sorting option for new photos"; "when I click look again in duplicates section, it flickers"; "some buttons are borderless … for fill up buttons, make them grey out if the fields aren't filled … differentiate them by their action"; "in video player, when the controls show, the subtitle goes up (almost up to middle) … a little up from the seek bar"; "there is next button, but there is no previous button". The owner then chose: four clear kinds of button, the theme's own tones for the Cloud and storage cards, a theme gradient for the Safe card, a Documents album, Sort again, new photos sorted at once (also while PRISM is closed), your own albums filled by folder, and duplicates of all files in the cloud.
+
+**Fixed**
+- **Meniscus drop is smooth** (N-177): the tail behind the ball grows and shrinks with the stretch instead of popping in and out, the stretch follows a soft curve over the trip, the landing is shorter and calmer (no ring), and the bar no longer redraws all its icons every frame while the ball moves.
+- **The Dark theme opens with the classic intro again**, like Light (N-179).
+- **Subtitles in the player** now rise only to just above the seek bar while the controls show, and go back down when they hide (they used to jump a fixed distance, almost to the middle in landscape). They also rise when the player opens with its controls showing, which they didn't (N-180).
+- **Duplicates' Look again doesn't flicker** (N-181): the last result stays on screen while PRISM looks again, the progress only appears if the look takes a moment, the list changes in place, and a toast says **No duplicates found** or how many files have copies.
+- **Admit cards, IDs, receipts and pages** go to a new **Documents & cards** album instead of Food & drinks (N-182).
+
+**Changed**
+- **Buttons come in four kinds** (N-178), told apart by what they do: the **main action** is filled with the theme's colour and **greyed out until its fields are filled** (Hub → Connect waits for the link and the 8-character code); **other actions** are tinted with an edge; **risky ones** (Stop, Sign out, End, Unpair, Remove, Forget) are red text and edge on a faint red; **helpers** (Cancel, Back to 7743, Copy, Retry…) are outlined with an icon that says what they do. No button is borderless any more.
+- **The Cloud card and the Files storage card take the theme's own tones** (no near-white card in Polar, Afterhours or Kiln), and **the Safe card is a gradient of the theme's colour** (N-179).
+- **Albums are photos only** (videos are no longer sorted or shown in albums) (N-182).
+- **Files → Clean** is **Large files** and **Duplicates** again: Look-alikes are gone (they found similar photos, not exact copies) (N-181).
+
+**Added**
+- **Cloud → Duplicates** (in Places) (N-181): files in your cloud with exactly the same content (same checksum and size), whatever their names. The oldest copy of each is kept; tap to change the picks, then **Delete**. The Safe isn't included.
+- **Previous** in the player, before Next (N-180).
+- **Sort again** (Edit albums, and Files or Cloud → Settings → Photo albums): sorts every photo afresh with the current rules; photos you moved stay where you put them. This update sorts everything again once, by itself (N-182).
+- **New photos are sorted as they arrive**, even while PRISM is closed: Android wakes PRISM shortly after new photos appear (not on low battery), and they go into their albums. On the Cloud side, newly uploaded photos are sorted while the Cloud is open (N-182).
+- **Your own albums fill themselves from folders** (N-182): in Edit albums, the **folder** button on your album opens a folder page; photos in the folders you tick (and their sub-folders) go into that album. A new album opens the folder page straight away.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta79 (289)`. The privacy policy (2026-12-06.7) shows once.
+- [ ] **Meniscus** tab bar: tap near and far tabs, drag the ball. Smooth, no jitter or lag on your phone?
+- [ ] You → Themes → **Dark**, close and reopen PRISM: the classic intro, like Light.
+- [ ] In **Polar**, **Afterhours** and **Kiln**: the Cloud home card and the Files storage card in the theme's tones; the Safe card's colour in each theme.
+- [ ] Hub → **Connect** is greyed until a link and the code are typed. Stop, Back to 7743, Cancel and the main buttons look different from each other.
+- [ ] Player, full-screen video with subtitles: tap to show the controls: the subtitles sit just above the seek bar, and go back down when the controls hide. **Previous** goes to the one before (or the start of this one when you're a few seconds in).
+- [ ] Files → Clean → **Duplicates** → Find duplicates, then **Look again**: no flicker, a toast.
+- [ ] Cloud → Places → **Duplicates**.
+- [ ] Albums: your admit card in **Documents & cards**; **Sort again**; take a photo with PRISM closed, open Files a minute later: it's in an album; **New album** → tick a folder → its photos fill the album.
+- [ ] Everything in beta78's and earlier **Test this** below.
+
 ## 2.0.0-beta78 · 2026-12-06
 
 The owner, with three screen recordings: "in broadcast menu, when I swipe, it didn't change the whole tab, it changes between the Go Live/Watch section. Fix it. And also, see how the border gets cut? And the segmented control … bar positions are in two different places … Fix them across the app. … swipe to switch isn't implemented in the glass tab bar and segmented control bars … add a water drop effect, and the icon you're switching to will pop up … Add these types of interactive and seamless animation where the animation feels lifeless." The owner then chose: a page swipe changes the tab, the Meniscus "drop and ripple", the switch right under the title, all four kinds of polish, and the folder backup picker as a full page.

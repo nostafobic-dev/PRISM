@@ -87,10 +87,11 @@ Your own Telegram account as cloud storage. There's no PRISM server: files go to
 
 ### Photo albums
 On the **Files** home (your phone) and the **Cloud** home (your cloud), under Kinds.
-- **Sort photos** starts it. PRISM looks at each photo and video on the phone itself (nothing is sent anywhere) and puts it in an album: Selfies & portraits, People, Pets & animals, Food & drinks, Nature & travel, City & places, Home & things, Screenshots. The count shows how far it is; **Stop** keeps what's done and **Sort now** carries on. New photos are sorted when the home opens.
+- **Sort photos** starts it. PRISM looks at each photo on the phone itself (nothing is sent anywhere; videos aren't sorted) and puts it in an album: Selfies & portraits, People, Pets & animals, Food & drinks, Nature & travel, City & places, Home & things, Screenshots, Documents & cards. The count shows how far it is; **Stop** keeps what's done and **Sort now** carries on. New photos on the phone are sorted as they arrive, even while PRISM is closed; new photos in the cloud while the Cloud is open.
+- **Sort again** (in the pencil's page, or Settings → Photo albums) sorts every photo afresh; photos you moved stay put.
 - Tap an album to see it as the photo grid. To put a photo somewhere else: hold it, **More → Move to album**, and pick one or **New album…**.
-- The **pencil** next to Albums: rename, hide (the photos stay), make your own album, remove your own.
-- **Look-alikes** (Files → Clean → Look-alikes, or under the Cloud's albums): groups of photos that look the same. The biggest is kept; tap a photo to keep or delete it, hold it to look closer, then **Delete**.
+- The **pencil** next to Albums: rename, hide (the photos stay), make your own album, remove your own. The **folder** button on your own album picks folders whose photos (sub-folders too) fill it; a new album asks for them straight away.
+- **Duplicates** (Files → Clean → Duplicates, or Cloud → Places → Duplicates): files with exactly the same content. The oldest copy is kept; tap to change the picks, then **Delete**. **Look again** checks the phone again and says what it found.
 - **Forget albums** (Files or Cloud → Settings) turns it off and deletes what was sorted. The Safe is never sorted.
 
 ### Settings

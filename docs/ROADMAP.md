@@ -2,6 +2,17 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta79: the owner's list after beta78
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Meniscus drop without jitter (continuous tail, bell stretch, short landing, bar recomposes per tab) | ✅ code + test (`Beta78Test`, steps per frame) (N-177) |
+| 2 | Four button kinds; main buttons greyed until filled; every button has an edge | ✅ code + test (`Beta79Test`, screenshots) (N-178) |
+| 3 | Cloud and storage cards in the theme's tones, Safe card theme gradient, Dark's classic intro | ✅ code + test (`Beta79Test`, five themes) (N-179) |
+| 4 | Player: subtitles just above the seek bar with the controls; Previous | ✅ code + test (`Beta79Test`, landscape) (N-180) |
+| 5 | Look-alikes removed; Clean's Duplicates keeps results on Look again with a toast; Cloud → Duplicates by checksum | ✅ code + test (`Beta79Test`) (N-181) |
+| 6 | Albums: photos only, Documents & cards, Sort again, re-sort once on new rules, own albums by folder, new photos in the background | ✅ code + test (`PhotoAlbumsTest`, `Beta79Test`) (N-182) |
+
 ## 2.0.0-beta78: motion fixes and polish (the owner's three recordings)
 
 | # | Item | Status |
