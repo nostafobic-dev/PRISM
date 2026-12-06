@@ -13,10 +13,13 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 ### Now
 
-- **beta71 (step 2, HTTP for browsers):** done and pushed by session `011tLBP4`; waiting for the owner's phone test. Next free step: **3 (Cloud merge, hidden Safe names, compact cloud log)**, beta72, versionCode **282**, decisions from **N-162**.
+- **Step 3 (Cloud merge, hidden Safe names, compact cloud log), beta72:** in progress, session `011tLBP4`. versionCode **282**, decisions from **N-162**.
+- **beta71 (step 2, HTTP for browsers):** done and pushed; waiting for the owner's phone test.
+- **Bucket list** (owner liked them, 2026-12-06; after the plan's steps, unless the owner picks one sooner): see `docs/STATUS.md` › "Bucket list".
 
 ### Entries
 
+- 2026-12-06 07:36 · `011tLBP4` · beta72 / step 3 · Started (owner: "start step 3"). Owner also said to keep the optional ideas as a bucket list: added to `docs/STATUS.md`. Next: read `CloudScreen.kt`, `Explorer.kt`, Files' "Upload to Cloud", the playback notification and `CloudIndex`'s log.
 - 2026-12-06 07:30 · `011tLBP4` · beta71 / step 2 · **Done, committed `M71` and pushed.** Plain HTTP for browsers on Wi-Fi/hotspot/VPN (`HubHttp.plainHttp`, cookies `prism`/`prism-b`, sessions tied to connection kind and address), tunnels and loopback 307 → https, `http://` addresses and QR (app stays HTTPS pinned), Browser setup reordered, web "Not encrypted" note + Copy fallback + live-screen message, privacy policy 2026-12-06.3, N-161. 405 tests (2 skipped, 0 failed), lint and assembleOptimized pass. This container had no Android SDK: installed with the command-line tools to `/root/android-sdk` (platform 36, build-tools 36.0.0, platform-tools). Next: owner tests beta71; then step 3.
 - 2026-12-06 07:02 · `011tLBP4` · beta71 / step 2 · Started. Switched to `main` (owner's OK). Owner asked for this log so two accounts don't get confused. Next: read HubHttp/HubTls/HubAccess/RemoteAccess and the web pages, then build plain HTTP for browsers on Wi-Fi/hotspot/Tailscale with a warning; HTTPS stays for public tunnels and app-to-app.
 

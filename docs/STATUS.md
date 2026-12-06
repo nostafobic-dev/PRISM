@@ -85,6 +85,14 @@ Details: `CHANGELOG.md` (user-facing, with a **Test this** list per version) and
 5. ✅ beta70: You → Style (Motion, Icons, Tab bar).
 6. **At release:** TDLib built from Telegram's official source (GitHub Actions) in place of the JitPack prebuild; release signing with the owner's own key (never in the repo).
 
+## Bucket list (owner liked these, 2026-12-06)
+
+Not scheduled; after the plan's steps unless the owner picks one sooner.
+
+1. **Meniscus ball in each tab's colour:** the ball blends to the tab's accent as it rolls.
+2. **More from the owner's motion video:** menus and pop-ups grow from the button that opened them; rolling digits for numbers that change; loading skeletons shaped like the content; a progress bar that speeds up near the end (drawn from real progress, never finishing early).
+3. **One-tap "let PRISM run in the background":** Android's `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` dialog instead of the phone-maker guide's steps. Adds a permission, so the privacy policy changes: **ask the owner before building it**.
+
 ## Left: limits in what's built
 
 1. **Phone-to-phone sending runs in the app, not a service.** A long transfer continues while PRISM is in the background, but Android may stop it if the phone is short of memory; keep PRISM open for big files.
