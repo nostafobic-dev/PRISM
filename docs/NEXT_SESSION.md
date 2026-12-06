@@ -13,12 +13,14 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 ### Now
 
-- **beta72 (step 3):** done and pushed by session `011tLBP4`; waiting for the owner's phone test. Next free step: **4 (built-in SSH tunnel, only if seamless; security change, show the owner the design first)**, beta73, versionCode **283**, decisions from **N-165**.
+- **beta73: tab-switch motion (owner: "it's linear right now") and step 4 (built-in SSH tunnel):** in progress, session `011tLBP4`. versionCode **283**, decisions from **N-165**. The tunnel is a security change: its design goes to the owner before it's built.
+- **beta72 (step 3):** done and pushed; waiting for the owner's phone test.
 - **beta71 (step 2, HTTP for browsers):** done and pushed; waiting for the owner's phone test.
 - **Bucket list** (owner liked them, 2026-12-06; after the plan's steps, unless the owner picks one sooner): see `docs/STATUS.md` › "Bucket list".
 
 ### Entries
 
+- 2026-12-06 08:15 · `011tLBP4` · beta73 · Started. Owner: "now step 4, and can you redesign the page animation while switching tab? It's linear right now. If you've already done it in the current build, leave it." Next: read the shell's tab switch (`ui/shell/PrismShell.kt`, `design/PageMotion.kt`, `design/Style.kt`), then the SSH tunnel design for the owner.
 - 2026-12-06 08:06 · `011tLBP4` · beta72 / step 3 · **Done, committed `M72` and pushed.** Upload picker (`CloudUploadPicker` in CloudScreen.kt, `PhoneBrowser(upload = (files, folders))` picker mode in FilesScreen.kt, `Cloud.uploadFolderInto`), `SafeMedia` in PlaybackService.kt (Safe items show "From the Safe" · PRISM to Android; real names in memory; `CloudStreams.safeName`), log tidy (`CloudOp.Checkpoint`, `CloudEngine.compact`/`sync`/`readCheckpoint`, `safeMessages` keeps the tree's messages, `Cloud.tidyLog` daily ≥ 100 entries, Settings › Folder list › Tidy now). N-162 … N-164. No privacy policy change. 415 tests (2 skipped, 0 failed), lint and assembleOptimized pass. Next: owner tests beta72; step 4 needs a design the owner approves first.
 - 2026-12-06 07:36 · `011tLBP4` · beta72 / step 3 · Started (owner: "start step 3"). Owner also said to keep the optional ideas as a bucket list: added to `docs/STATUS.md`. Next: read `CloudScreen.kt`, `Explorer.kt`, Files' "Upload to Cloud", the playback notification and `CloudIndex`'s log.
 - 2026-12-06 07:30 · `011tLBP4` · beta71 / step 2 · **Done, committed `M71` and pushed.** Plain HTTP for browsers on Wi-Fi/hotspot/VPN (`HubHttp.plainHttp`, cookies `prism`/`prism-b`, sessions tied to connection kind and address), tunnels and loopback 307 → https, `http://` addresses and QR (app stays HTTPS pinned), Browser setup reordered, web "Not encrypted" note + Copy fallback + live-screen message, privacy policy 2026-12-06.3, N-161. 405 tests (2 skipped, 0 failed), lint and assembleOptimized pass. This container had no Android SDK: installed with the command-line tools to `/root/android-sdk` (platform 36, build-tools 36.0.0, platform-tools). Next: owner tests beta71; then step 3.
