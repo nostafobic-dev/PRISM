@@ -142,6 +142,8 @@ class MainActivity : ComponentActivity() {
         val unmetered = DownloadScheduler.unmetered(this)
         if (GrabStore.get(this).downloads.value.any { DownloadScheduler.ready(it, System.currentTimeMillis(), unmetered) }) DownloadService.start(this)
         DownloadScheduler.schedule(this)
+        // beta79: new photos are sorted into albums in the background while albums are on.
+        dev.nostafobic.prism.photos.PhotoAlbums.armPhone(this)
     }
 
     private fun requestNotifications() {

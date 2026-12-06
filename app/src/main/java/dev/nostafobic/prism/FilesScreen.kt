@@ -345,7 +345,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         value = when {
             folder != null -> PhoneFiles.list(folder, prefs.showHidden, sort)
             place == "starred" -> Starred.files(context, sort)
-            album != null -> PhoneFiles.sorted(PhoneFiles.media(context, prefs.showHidden).filter { dev.nostafobic.prism.photos.PhotoAlbums.phone.albumOf(it.path) == album }, sort)
+            album != null -> PhoneFiles.sorted(PhoneFiles.media(context, prefs.showHidden).filter { it.kind == FileKind.Image && dev.nostafobic.prism.photos.PhotoAlbums.phone.albumOf(it.path) == album }, sort)
             else -> PhoneFiles.category(context, Category.valueOf(place.removePrefix("cat:")), sort, prefs.showHidden)
         }
     }
@@ -543,7 +543,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             },
             dev.nostafobic.prism.design.MenuItem(R.drawable.ic_archive, "Compress to ZIP") { zipping = true },
             // beta77: with albums on, photos and videos can be put in another album (or a new one).
-            if (albumsWork != dev.nostafobic.prism.photos.PhotoAlbums.Work.Off && chosen().any { PhoneFiles.kind(it.name).let { k -> k == FileKind.Image || k == FileKind.Video } })
+            if (albumsWork != dev.nostafobic.prism.photos.PhotoAlbums.Work.Off && chosen().any { PhoneFiles.kind(it.name) == FileKind.Image })
                 dev.nostafobic.prism.design.MenuItem(R.drawable.ic_albums, "Move to album") { movingTo = true } else null,
             single?.let { dev.nostafobic.prism.design.MenuItem(R.drawable.ic_edit, "Rename") { renaming = it } },
             dev.nostafobic.prism.design.MenuItem(R.drawable.ic_info, "Details") { details = true },
@@ -573,7 +573,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     }
     if (movingTo) MoveToAlbumMenu(album, { movingTo = false }) { key ->
         movingTo = false
-        val media = chosen().filter { PhoneFiles.kind(it.name).let { k -> k == FileKind.Image || k == FileKind.Video } }.map { it.path }
+        val media = chosen().filter { PhoneFiles.kind(it.name) == FileKind.Image }.map { it.path }
         dev.nostafobic.prism.photos.PhotoAlbums.move(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Phone, media, key)
         stop()
         dev.nostafobic.prism.design.PrismHaptics.confirm(view)
@@ -986,7 +986,7 @@ private fun Duplicates() {
 private fun phoneAlbumMembers(media: List<PhoneFile>): Map<String, List<PhoneFile>> {
     val shelf = dev.nostafobic.prism.photos.PhotoAlbums.phone
     val out = LinkedHashMap<String, MutableList<PhoneFile>>()
-    media.forEach { f -> shelf.albumOf(f.path)?.let { out.getOrPut(it) { ArrayList() }.add(f) } }
+    media.forEach { f -> if (f.kind == FileKind.Image) shelf.albumOf(f.path)?.let { out.getOrPut(it) { ArrayList() }.add(f) } }
     return out
 }
 
@@ -1018,10 +1018,28 @@ private fun PhoneAlbums(hidden: Boolean, reload: Int, open: (String) -> Unit) {
 @Composable
 private fun PhoneAlbumsEdit(prefs: Preferences, onBack: () -> Unit) {
     val context = LocalContext.current
-    val version by dev.nostafobic.prism.photos.PhotoAlbums.phone.version.collectAsState()
+    val toast = LocalToast.current
+    val albums = dev.nostafobic.prism.photos.PhotoAlbums
+    val version by albums.phone.version.collectAsState()
+    val set by albums.albums.collectAsState()
     val media by produceState<List<PhoneFile>>(emptyList(), prefs.showHidden) { value = PhoneFiles.media(context, prefs.showHidden) }
-    val counts = remember(media, version) { phoneAlbumMembers(media).mapValues { it.value.size } }
-    AlbumsEditPage(counts, onBack)
+    val counts = remember(media, version, set) { phoneAlbumMembers(media).mapValues { it.value.size } }
+    // beta79: an album of your own can be filled from phone folders, chosen on a page of its own.
+    var folderFor by rememberSaveable { mutableStateOf<String?>(null) }
+    dev.nostafobic.prism.design.PageSwitch(folderFor, label = "Album folders", forward = { _, to -> to != null }) { key ->
+        if (key == null) AlbumsEditPage(counts, onBack, side = "phone", onFolders = { folderFor = it },
+            onSortAgain = {
+                albums.sortAgain(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Phone) { albums.phoneItems(context, prefs.showHidden) }
+                toast.show("Sorting your photos again")
+            })
+        else PhoneFolderPage("Fill ${set.label(key)}", "Photos in the folders you choose, now and later, go into this album.",
+            set.folders[key].orEmpty().filter { it.startsWith("phone:") }.map { it.removePrefix("phone:") }.toSet(), "Fills this album",
+            "This folder fills the album.", { folder, top -> if (top) "Use all of Internal storage" else "Use ${folder.name}" }, R.drawable.ic_albums,
+            close = { folderFor = null }, toggles = true, pick = { folder ->
+                albums.edit(context) { it.toggleFolder(key, "phone:" + folder.path) }
+                folderFor = null
+            })
+    }
 }
 
 // -------------------------------------------------------------------------------------------------
@@ -1144,7 +1162,11 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
             GlassSelect("Sort by", prefs.fileSort, listOf("name" to "Name A–Z", "-name" to "Name Z–A", "-date" to "Newest first", "date" to "Oldest first",
                 "-size" to "Largest first", "size" to "Smallest first", "type" to "Type"), { v -> store.setPreferences { it.copy(fileSort = v) } }, Modifier.fillMaxWidth())
         }
-        PhotoAlbumsSettings(dev.nostafobic.prism.photos.PhotoAlbums.Side.Phone)
+        PhotoAlbumsSettings(dev.nostafobic.prism.photos.PhotoAlbums.Side.Phone, sortAgain = {
+            dev.nostafobic.prism.photos.PhotoAlbums.sortAgain(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Phone) {
+                dev.nostafobic.prism.photos.PhotoAlbums.phoneItems(context, prefs.showHidden)
+            }
+        })
         GlassPanel {
             SectionTitle("Cleaning")
             GlassSelect("Large file size", prefs.largeMb.toString(), listOf(50, 100, 250, 500, 1024).map { it.toString() to if (it >= 1024) "${it / 1024} GB" else "$it MB" },

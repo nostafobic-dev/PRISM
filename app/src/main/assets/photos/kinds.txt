@@ -444,7 +444,7 @@ nature
 thing
 city
 person
-thing
+document
 thing
 thing
 nature
@@ -547,7 +547,7 @@ thing
 thing
 city
 thing
-thing
+document
 food
 thing
 person
@@ -679,7 +679,7 @@ thing
 person
 person
 thing
-thing
+document
 nature
 thing
 thing
@@ -690,7 +690,7 @@ thing
 person
 thing
 thing
-thing
+document
 nature
 thing
 thing
@@ -914,13 +914,13 @@ nature
 nature
 nature
 nature
-thing
-thing
-thing
+document
+document
+document
 city
 city
-thing
-food
+document
+document
 food
 food
 food

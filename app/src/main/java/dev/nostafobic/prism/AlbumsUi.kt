@@ -83,6 +83,7 @@ internal const val DUPLICATES = "duplicates"
     Album.City -> R.drawable.ic_city
     Album.Things -> R.drawable.ic_home
     Album.Screenshots -> R.drawable.ic_screenshot
+    Album.Documents -> R.drawable.ic_doc
     null -> R.drawable.ic_albums
 }
 
@@ -109,9 +110,9 @@ internal fun AlbumsSection(work: PhotoAlbums.Work, cards: List<AlbumCard>, where
                 Box(Modifier.size(40.dp).clip(CircleShape).background(PrismColors.Well), contentAlignment = Alignment.Center) {
                     PrismIcon(R.drawable.ic_albums, null, size = 20.dp, tint = PrismColors.White)
                 }
-                SectionTitle("Sort into albums", "Selfies, people, pets, food, nature, places, things and screenshots.", Modifier.weight(1f))
+                SectionTitle("Sort into albums", "Selfies, people, pets, food, nature, places, things, documents and screenshots.", Modifier.weight(1f))
             }
-            Note("PRISM looks at each photo and video $where. Nothing is sent anywhere to recognise them, and you can move, rename or hide albums.")
+            Note("PRISM looks at each photo $where. Nothing is sent anywhere to recognise them, and you can move, rename or hide albums.")
             GlassButton("Sort photos", onSort, Modifier.fillMaxWidth(), icon = R.drawable.ic_albums, kind = ButtonKind.Primary)
         }
         is PhotoAlbums.Work.Sorting -> GlassPanel {
@@ -184,7 +185,8 @@ internal fun albumCards(set: AlbumSet, counts: Map<String, Int>, cover: (String)
  * and remove those. Hidden albums keep their pictures; a removed album's pictures go back where they were sorted.
  */
 @Composable
-internal fun AlbumsEditPage(counts: Map<String, Int>, onBack: () -> Unit) {
+internal fun AlbumsEditPage(counts: Map<String, Int>, onBack: () -> Unit, side: String = "phone", onFolders: ((String) -> Unit)? = null,
+    onSortAgain: (() -> Unit)? = null) {
     val context = LocalContext.current
     val set by PhotoAlbums.albums.collectAsState()
     var renaming by remember { mutableStateOf<String?>(null) }
@@ -194,13 +196,17 @@ internal fun AlbumsEditPage(counts: Map<String, Int>, onBack: () -> Unit) {
         LargeTitle("Edit albums", "Names, which albums show, and your own. The Files and Cloud sides share them.", onBack = onBack)
         GlassPanel(spacing = PrismSpace.xs, contentPadding = androidx.compose.foundation.layout.PaddingValues(PrismSpace.s)) {
             set.all().forEach { key ->
-                AlbumEditRow(key, set.label(key), counts[key] ?: 0, key !in set.hidden, set.isCustom(key),
+                // beta79: an album of your own shows the folders that fill it on this side.
+                val feeds = set.folders[key].orEmpty().filter { it.startsWith("$side:") }.map { it.removePrefix("$side:").substringAfterLast('/').ifBlank { "Internal storage" } }
+                AlbumEditRow(key, set.label(key), counts[key] ?: 0, key !in set.hidden, set.isCustom(key), feeds,
                     onShow = { on -> PhotoAlbums.edit(context) { it.show(key, on) } },
-                    onRename = { renaming = key }, onRemove = { removing = key })
+                    onRename = { renaming = key }, onRemove = { removing = key }, onFolders = onFolders?.let { f -> { f(key) } })
             }
         }
         GlassButton("New album", { adding = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, kind = ButtonKind.Secondary)
-        Note("Hidden albums keep their photos. To put a photo in another album, hold it in an album, then More → Move to album.")
+        // beta79 (owner: "there is no new sorting option"): sort every photo again with the current rules.
+        if (onSortAgain != null) GlassButton("Sort again", onSortAgain, Modifier.fillMaxWidth(), icon = R.drawable.ic_albums, kind = ButtonKind.Secondary)
+        Note("Hidden albums keep their photos. To put a photo in another album, hold it in an album, then More → Move to album. Your own albums can also fill themselves from folders (the folder button). Sort again sorts every photo afresh; photos you moved stay where you put them.")
     }
     renaming?.let { key ->
         NameDialog("Rename album", set.label(key), "Rename", { renaming = null }) { name ->
@@ -208,7 +214,12 @@ internal fun AlbumsEditPage(counts: Map<String, Int>, onBack: () -> Unit) {
             PhotoAlbums.edit(context) { it.rename(key, name) }
         }
     }
-    if (adding) NameDialog("New album", "", "Create", { adding = false }) { name -> adding = false; PhotoAlbums.add(context, name) }
+    if (adding) NameDialog("New album", "", "Create", { adding = false }) { name ->
+        adding = false
+        val key = PhotoAlbums.add(context, name)
+        // beta79: a new album goes straight on to the folders that can fill it (Back leaves it empty).
+        onFolders?.invoke(key)
+    }
     removing?.let { key ->
         dev.nostafobic.prism.design.GlassDialog({ removing = null }, "Remove ${set.label(key)}?", actions = {
             GlassButton("Cancel", { removing = null }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
@@ -218,8 +229,8 @@ internal fun AlbumsEditPage(counts: Map<String, Int>, onBack: () -> Unit) {
 }
 
 @Composable
-private fun AlbumEditRow(key: String, name: String, count: Int, shown: Boolean, custom: Boolean, onShow: (Boolean) -> Unit,
-    onRename: () -> Unit, onRemove: () -> Unit) {
+private fun AlbumEditRow(key: String, name: String, count: Int, shown: Boolean, custom: Boolean, feeds: List<String>, onShow: (Boolean) -> Unit,
+    onRename: () -> Unit, onRemove: () -> Unit, onFolders: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().padding(horizontal = PrismSpace.xs, vertical = PrismSpace.xxs),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).clip(CircleShape).background(PrismColors.Well).graphicsLayer { alpha = if (shown) 1f else 0.5f },
@@ -228,8 +239,10 @@ private fun AlbumEditRow(key: String, name: String, count: Int, shown: Boolean, 
         }
         Column(Modifier.weight(1f)) {
             PrismText(name, style = Prism.type.headline, maxLines = 1, color = if (shown) PrismColors.White else PrismColors.Muted)
-            Note(if (shown) itemsLabel(count) else "Hidden · ${itemsLabel(count)}")
+            Note(listOfNotNull(if (shown) null else "Hidden", itemsLabel(count),
+                feeds.takeIf { it.isNotEmpty() }?.let { "from " + it.joinToString(", ") }).joinToString(" · "))
         }
+        if (custom && onFolders != null) PlainIconButton(R.drawable.ic_folder, "Folders for $name", onFolders)
         PlainIconButton(R.drawable.ic_edit, "Rename $name", onRename)
         if (custom) PlainIconButton(R.drawable.ic_trash, "Remove $name", onRemove)
         GlassToggle(shown, onShow, Modifier.semantics { contentDescription = "Show $name" })
@@ -257,7 +270,7 @@ internal fun MoveToAlbumMenu(current: String?, dismiss: () -> Unit, move: (Strin
  * deletes what was sorted on this phone; the photos themselves stay).
  */
 @Composable
-internal fun PhotoAlbumsSettings(side: PhotoAlbums.Side) {
+internal fun PhotoAlbumsSettings(side: PhotoAlbums.Side, sortAgain: (() -> Unit)? = null) {
     val context = LocalContext.current
     val toast = dev.nostafobic.prism.design.LocalToast.current
     androidx.compose.runtime.LaunchedEffect(Unit) { PhotoAlbums.load(context) }
@@ -268,9 +281,12 @@ internal fun PhotoAlbumsSettings(side: PhotoAlbums.Side) {
     GlassPanel {
         val sorted = remember(version) { shelf.sortedCount() }
         SectionTitle("Photo albums", if (work == PhotoAlbums.Work.Off) "Off" else "On · ${itemsLabel(sorted)} sorted")
-        Note(if (side == PhotoAlbums.Side.Phone) "Photos and videos are recognised on this phone; what PRISM saw is kept in its private storage here."
-            else "Photos and videos are recognised on this phone from their small previews; what PRISM saw is kept here, encrypted. The Safe is never sorted.")
-        if (work != PhotoAlbums.Work.Off) GlassButton("Forget albums", { forgetting = true }, icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
+        Note(if (side == PhotoAlbums.Side.Phone) "Photos are recognised on this phone; what PRISM saw is kept in its private storage here. New photos are sorted as they arrive, even while PRISM is closed."
+            else "Photos are recognised on this phone from their small previews; what PRISM saw is kept here, encrypted. The Safe is never sorted.")
+        if (work != PhotoAlbums.Work.Off) dev.nostafobic.prism.design.ButtonRow {
+            if (sortAgain != null) GlassButton("Sort again", sortAgain, Modifier.weight(1f), icon = R.drawable.ic_albums, kind = ButtonKind.Secondary)
+            GlassButton("Forget albums", { forgetting = true }, Modifier.weight(1f), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
+        }
     }
     if (forgetting) dev.nostafobic.prism.design.GlassDialog({ forgetting = false }, "Forget albums?", actions = {
         GlassButton("Cancel", { forgetting = false }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
@@ -279,5 +295,5 @@ internal fun PhotoAlbumsSettings(side: PhotoAlbums.Side) {
             PhotoAlbums.forget(context, side)
             toast.show("Albums are off. Your photos weren't touched.")
         }, kind = ButtonKind.Danger)
-    }) { Note("Albums turn off and what PRISM sorted here is deleted, with your moves. Your photos and videos stay where they are. Sort photos turns them on again.") }
+    }) { Note("Albums turn off and what PRISM sorted here is deleted, with your moves. Your photos stay where they are. Sort photos turns them on again.") }
 }

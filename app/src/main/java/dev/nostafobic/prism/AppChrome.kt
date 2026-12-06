@@ -115,6 +115,17 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     val active by remember(store) { store.downloads.map { jobs -> jobs.count { it.state.active } }.distinctUntilChanged() }
         .collectAsState(store.downloads.value.count { it.state.active })
     var route by rememberSaveable { mutableStateOf(start.route) }
+    // beta79 (owner chose "new photos at once"): while PRISM is open, photos that reach the cloud (from this phone or
+    // another) are sorted into the cloud's albums within seconds, whatever screen is showing. Nothing runs collecting
+    // until the cloud changes.
+    LaunchedEffect(Unit) {
+        val cloud = dev.nostafobic.prism.cloud.Cloud.get(context)
+        val albums = dev.nostafobic.prism.photos.PhotoAlbums
+        cloud.version.collect {
+            if (albums.isOn(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) && albums.cloudOpen(cloud))
+                albums.refresh(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) { albums.cloudItems(cloud) }
+        }
+    }
     var memory by rememberSaveable { mutableStateOf("") }
     var link by rememberSaveable { mutableStateOf("") }
     var focus by remember { mutableStateOf<Pair<String, Long>?>(null) }

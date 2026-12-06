@@ -65,7 +65,7 @@ class PhotoAlbumsTest {
         val lines = context.assets.open("photos/kinds.txt").bufferedReader().readLines().filter { it.isNotBlank() }
         assertEquals(1000, lines.size)
         val counts = lines.groupingBy { it }.eachCount()
-        assertEquals(mapOf("animal" to 398, "food" to 75, "nature" to 72, "city" to 81, "person" to 51, "thing" to 323), counts)
+        assertEquals(mapOf("animal" to 398, "food" to 74, "nature" to 72, "city" to 81, "person" to 51, "document" to 9, "thing" to 315), counts)
         // Every line names a Kind (PhoneEyes reads them so).
         assertTrue(lines.all { l -> Kind.entries.any { it.name.equals(l, ignoreCase = true) } })
         // ImageNet's first labels are animals (tench, goldfish…), "plate" is food, "seashore" nature.
@@ -81,6 +81,10 @@ class PhotoAlbumsTest {
         assertEquals("city", lines[labels.indexOf("traffic light")])
         assertEquals("person", lines[labels.indexOf("sunglasses")])
         assertEquals("thing", lines[labels.indexOf("laptop")])
+        // beta79 (owner: an admit card went into Food through "menu"): pages are documents.
+        assertEquals("document", lines[labels.indexOf("menu")])
+        assertEquals("document", lines[labels.indexOf("web site")])
+        assertEquals("document", lines[labels.indexOf("envelope")])
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -119,7 +123,13 @@ class PhotoAlbumsTest {
         assertEquals(Album.Nature, AlbumRules.decide(kinds(Kind.Nature to 0.5f, Kind.City to 0.4f, Kind.Thing to 0.1f), Faces.None))
         assertEquals(Album.City, AlbumRules.decide(kinds(Kind.City to 0.5f, Kind.Nature to 0.4f, Kind.Thing to 0.1f), Faces.None))
         // Nothing seen at all: home & things.
-        assertEquals(Album.Things, AlbumRules.decide(FloatArray(6), Faces.None))
+        assertEquals(Album.Things, AlbumRules.decide(FloatArray(Kind.entries.size), Faces.None))
+        // beta79: a page (an admit card, an ID) is a document even with a small portrait on it; a little "page" isn't.
+        val admit = kinds(Kind.Document to 0.94f, Kind.Thing to 0.06f)
+        assertEquals(Album.Documents, AlbumRules.decide(admit, Faces(1, 0.05f)))
+        assertEquals(Album.Documents, AlbumRules.decide(admit, Faces.None))
+        assertEquals(Album.Food, AlbumRules.decide(kinds(Kind.Food to 0.5f, Kind.Document to 0.4f, Kind.Thing to 0.1f), Faces.None))
+        assertEquals(Album.Documents, AlbumRules.decide(kinds(Kind.Document to 0.45f, Kind.Thing to 0.5f, Kind.Food to 0.05f), Faces.None))
     }
 
     @Test fun theModelsScoresAreSummedIntoGroupShares() {
@@ -166,6 +176,19 @@ class PhotoAlbumsTest {
         back.keepOnly(setOf("/a.jpg"))
         assertEquals(setOf("/a.jpg"), back.ids())
         assertEquals(0, back.movedCount())
+        // beta79: a picture's folder path is kept (for albums filled from folders) and read back; old lines without it still read.
+        back.put("cloud-id", Sorted("1", Album.Nature, path = "Holiday/Day 1/beach.jpg"))
+        val withPath = AlbumBook.read(back.text())
+        assertEquals("Holiday/Day 1/beach.jpg", withPath.get("cloud-id")!!.path)
+        val rule: (String) -> String? = { path -> if (path.startsWith("Holiday/")) "trip" else null }
+        assertEquals("trip", withPath.albumOf("cloud-id", rule))
+        assertEquals("nature", withPath.albumOf("cloud-id"))
+        assertEquals(listOf("cloud-id"), withPath.members("trip", rule))
+        // Sort again forgets what was sorted, never where you moved things.
+        withPath.move("cloud-id", "c9")
+        withPath.clearSorted()
+        assertEquals(0, withPath.size)
+        assertEquals(1, withPath.movedCount())
         // Another format (a later PRISM, or a broken file) starts over.
         assertEquals(0, AlbumBook.read("something else\ni\tx").size)
         assertEquals(0, AlbumBook.read(null).size)
@@ -193,6 +216,20 @@ class PhotoAlbumsTest {
         assertEquals(listOf(key), back.custom)
         assertFalse(key in back.remove(key).all())
         assertEquals(AlbumSet(), AlbumSet.read("not json"))
+        // beta79: your own albums can be filled from folders, phone and cloud kept apart; the deepest folder wins.
+        var fed = set.toggleFolder(key, "phone:/storage/emulated/0/DCIM/Trip").toggleFolder(key, "cloud:Holiday")
+        val (withTwo, inner) = fed.add("Day one", now = 2000)
+        fed = withTwo.toggleFolder(inner, "phone:/storage/emulated/0/DCIM/Trip/Day 1")
+        assertEquals(key, fed.folderAlbum("phone", "/storage/emulated/0/DCIM/Trip/a.jpg"))
+        assertEquals(inner, fed.folderAlbum("phone", "/storage/emulated/0/DCIM/Trip/Day 1/b.jpg"))
+        assertEquals(null, fed.folderAlbum("phone", "/storage/emulated/0/DCIM/Tripod/c.jpg"))
+        assertEquals(key, fed.folderAlbum("cloud", "Holiday/x.jpg"))
+        assertEquals(null, fed.folderAlbum("cloud", "/storage/emulated/0/DCIM/Trip/a.jpg"))
+        assertEquals(fed, AlbumSet.read(fed.json()))
+        // Choosing a folder again takes it away; removing the album drops its folders; built-in albums take none.
+        assertEquals(null, fed.toggleFolder(key, "cloud:Holiday").folderAlbum("cloud", "Holiday/x.jpg"))
+        assertFalse(key in fed.remove(key).folders)
+        assertEquals(fed, fed.toggleFolder("food", "phone:/x"))
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -329,4 +366,36 @@ class PhotoAlbumsTest {
         assertFalse(trip in PhotoAlbums.albums.value.all())
     }
 
+
+    @Test fun sortAgainKeepsMovesAndNewRulesSortEverythingAgainOnce() {
+        PhotoAlbums.eyes = { FakeEyes() }
+        val items = listOf(item("/a.jpg", Color.RED), item("/b.jpg", Color.GREEN))
+        PhotoAlbums.sort(context, PhotoAlbums.Side.Phone) { items }
+        waitDone(PhotoAlbums.Side.Phone)
+        PhotoAlbums.move(context, PhotoAlbums.Side.Phone, listOf("/a.jpg"), "food")
+        val eyes = FakeEyes()
+        PhotoAlbums.eyes = { eyes }
+        PhotoAlbums.sortAgain(context, PhotoAlbums.Side.Phone) { items }
+        val until = System.currentTimeMillis() + 10_000
+        while (eyes.seen.get() < 2 && System.currentTimeMillis() < until) Thread.sleep(10)
+        waitDone(PhotoAlbums.Side.Phone)
+        assertEquals("both looked at again", 2, eyes.seen.get())
+        assertEquals("food", PhotoAlbums.phone.albumOf("/a.jpg"))
+        assertEquals("nature", PhotoAlbums.phone.albumOf("/b.jpg"))
+        // A book saved under beta77's rules is sorted again once (photos only, documents), moves kept.
+        Thread.sleep(200)
+        context.getSharedPreferences(PhotoAlbums.PREFS, 0).edit().putInt("rules", 1).commit()
+        PhotoAlbums.reset(); PhotoAlbums.load(context)
+        assertEquals(0, PhotoAlbums.phone.sortedCount())
+        assertEquals("food", PhotoAlbums.phone.albumOf("/a.jpg"))
+        PhotoAlbums.reset(); PhotoAlbums.load(context)
+        assertEquals(2, context.getSharedPreferences(PhotoAlbums.PREFS, 0).getInt("rules", 0))
+    }
+
+    @Test fun onlyPhotosAreSortedOnTheCloudSide() {
+        val index = dev.nostafobic.prism.cloud.CloudIndex()
+        index.apply(dev.nostafobic.prism.cloud.CloudOp.AddFile("p", dev.nostafobic.prism.cloud.CloudIndex.ROOT, "a.jpg", 10, "image/jpeg", 0, "s1", true, null, listOf(1L), thumb = 5), 1)
+        index.apply(dev.nostafobic.prism.cloud.CloudOp.AddFile("v", dev.nostafobic.prism.cloud.CloudIndex.ROOT, "b.mp4", 10, "video/mp4", 0, "s2", true, null, listOf(2L), thumb = 6), 2)
+        assertEquals(listOf("p"), PhotoAlbums.cloudItems(index) { null }.map { it.id })
+    }
 }

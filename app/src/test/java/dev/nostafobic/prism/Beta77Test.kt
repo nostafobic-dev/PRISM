@@ -268,18 +268,18 @@ class Beta77Test {
         val asked = mutableListOf<String>()
         val items = PhotoAlbums.cloudItems(index) { asked += it.id; null }.associateBy { it.id }
         // Photos and videos only; the folder path counts for the name rules; the file's checksum is its version.
-        assertEquals(setOf("a", "b", "c"), items.keys)
+        assertEquals(setOf("a", "c"), items.keys) // beta79 (owner): photos only, not videos
         assertEquals("Screenshots/home.png", items.getValue("c").path)
         assertEquals("Holiday/beach.jpg", items.getValue("a").path)
         assertEquals("shaa", items.getValue("a").stamp)
         // Only files with a stored preview ask for it.
         kotlinx.coroutines.runBlocking { items.values.forEach { it.picture() } }
-        assertEquals(listOf("a", "b"), asked.sorted())
+        assertEquals(listOf("a"), asked.sorted())
         assertTrue(PhotoAlbums.cloudItems(null) { null }.isEmpty())
         // Sorted with stand-in previews (the real ones come from Telegram): a screenshot by its folder even without one.
         PhotoAlbums.sort(compose.activity, PhotoAlbums.Side.Cloud) {
             listOf(PhotoAlbums.Item("a", "shaa", "Holiday/beach.jpg") { Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GREEN) } },
-                PhotoAlbums.Item("b", "shab", "Holiday/boat.mp4") { Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) } },
+                PhotoAlbums.Item("b", "shab", "Holiday/boat.jpg") { Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.RED) } },
                 items.getValue("c"))
         }
         waitSorted(PhotoAlbums.Side.Cloud)

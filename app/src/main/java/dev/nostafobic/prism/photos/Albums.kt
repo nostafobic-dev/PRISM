@@ -8,11 +8,12 @@ import java.util.concurrent.ConcurrentHashMap
 /*
  * Photo albums (beta77, N-170). Owner: "sorts photos by many kinds, maybe we can add its feature to our cloud and files
  * side", after kairothq/claude-photo-sorter, but recognised on the phone: no AI service, no key, nothing leaves it.
- * This file is the plain logic (no Android), tested on its own: which album a photo goes to, its look-alike print, and
- * the book that remembers both. PhotoModel.kt does the seeing, PhotoAlbums.kt runs it over the phone and the cloud.
+ * This file is the plain logic (no Android), tested on its own: which album a photo goes to and the book that remembers
+ * it. PhotoModel.kt does the seeing, PhotoAlbums.kt runs it over the phone and the cloud. beta79: photos only (no
+ * videos), a Documents & cards album, and albums of your own filled from folders.
  */
 
-/** The albums PRISM sorts photos and videos into. [key] is stored; the label can be renamed (AlbumSet). */
+/** The albums PRISM sorts photos into. [key] is stored; the label can be renamed (AlbumSet). */
 enum class Album(val key: String, val label: String) {
     Selfies("selfies", "Selfies & portraits"),
     People("people", "People"),
@@ -22,6 +23,8 @@ enum class Album(val key: String, val label: String) {
     City("city", "City & places"),
     Things("things", "Home & things"),
     Screenshots("screenshots", "Screenshots"),
+    /** beta79 (owner: an admit card went into Food): printed and written pages, cards, receipts, notes. */
+    Documents("documents", "Documents & cards"),
     ;
 
     companion object {
@@ -29,8 +32,8 @@ enum class Album(val key: String, val label: String) {
     }
 }
 
-/** What the image model sees, its 1,000 labels summed into six groups (assets/photos/kinds.txt, tools/photos/kinds.py). */
-enum class Kind { Animal, Food, Nature, City, Person, Thing }
+/** What the image model sees, its 1,000 labels summed into groups (assets/photos/kinds.txt, tools/photos/kinds.py). */
+enum class Kind { Animal, Food, Nature, City, Person, Thing, Document }
 
 /** The faces Android's face finder saw: how many, and the biggest one's eye distance as a share of the picture's short side. */
 data class Faces(val count: Int, val biggest: Float) {
@@ -46,6 +49,11 @@ object AlbumRules {
     const val PERSON_CLOTHES = 0.35f
     /** A face on an animal-looking picture is usually the animal's. */
     const val ANIMAL_OVER_FACE = 0.5f
+    /**
+     * beta79: this much "page" (web site, menu, book jacket, binder, envelope…) is a document even with a small portrait on
+     * it (an admit card, an ID). Test documents scored 0.65 and up; ordinary photos 0.46 at most.
+     */
+    const val DOCUMENT_PAGE = 0.55f
 
     private val SHOT_FOLDERS = listOf("/screenshots/", "/screen recordings/", "/screenrecorder/", "/screenrecords/", "/screen_recordings/")
     private val SHOT_NAMES = listOf("screenshot", "screen_shot", "screen shot", "screen_recording", "screen recording", "screen-recording",
@@ -60,6 +68,7 @@ object AlbumRules {
 
     /** The album for a picture from the model's [kinds] (shares of 1, by [Kind]) and the [faces] in it. */
     fun decide(kinds: FloatArray, faces: Faces): Album {
+        if (kinds.size > Kind.Document.ordinal && kinds[Kind.Document.ordinal] >= DOCUMENT_PAGE) return Album.Documents
         // Faces first: the image model knows clothes and things, not people.
         if (faces.count > 0 && kinds[Kind.Animal.ordinal] < ANIMAL_OVER_FACE) {
             return if (faces.count <= 2 && faces.biggest >= PORTRAIT_EYES) Album.Selfies else Album.People
@@ -67,7 +76,7 @@ object AlbumRules {
         if (kinds[Kind.Person.ordinal] >= PERSON_CLOTHES) return Album.People
         var best = Kind.Thing
         var top = kinds[Kind.Thing.ordinal] * THING_WEIGHT
-        for (kind in Kind.entries) if (kind != Kind.Thing && kinds[kind.ordinal] > top) { best = kind; top = kinds[kind.ordinal] }
+        for (kind in Kind.entries) if (kind != Kind.Thing && kind.ordinal < kinds.size && kinds[kind.ordinal] > top) { best = kind; top = kinds[kind.ordinal] }
         return when (best) {
             Kind.Animal -> Album.Pets
             Kind.Food -> Album.Food
@@ -75,6 +84,7 @@ object AlbumRules {
             Kind.City -> Album.City
             Kind.Person -> Album.People
             Kind.Thing -> Album.Things
+            Kind.Document -> Album.Documents
         }
     }
 
@@ -97,7 +107,7 @@ object AlbumRules {
  * [colour] held beta77's look-alike print; beta79 removed look-alikes (owner: inaccurate) and keeps the fields only so
  * books written before still read.
  */
-data class Sorted(val stamp: String, val album: Album, val hash: Long = 0L, val colour: Int = NO_PRINT) {
+data class Sorted(val stamp: String, val album: Album, val hash: Long = 0L, val colour: Int = NO_PRINT, val path: String = "") {
     companion object { const val NO_PRINT = -1 }
 }
 
@@ -121,8 +131,12 @@ class AlbumBook {
         moved.keys.retainAll(ids)
     }
 
-    /** The album key [id] shows in: where the user moved it, else where it was sorted. */
-    fun albumOf(id: String): String? = moved[id] ?: sorted[id]?.album?.key
+    /**
+     * The album key [id] shows in: where the user moved it, else an album of the user's own fed by its folder ([rule],
+     * beta79, from the picture's path), else where it was sorted.
+     */
+    fun albumOf(id: String, rule: ((String) -> String?)? = null): String? =
+        moved[id] ?: sorted[id]?.let { s -> rule?.invoke(s.path.ifEmpty { id }) ?: s.album.key }
 
     fun move(id: String, album: String) { if (sorted[id]?.album?.key == album) moved.remove(id) else moved[id] = album }
 
@@ -132,19 +146,25 @@ class AlbumBook {
     fun movedCount() = moved.size
 
     /** Ids in [album], in no order. */
-    fun members(album: String): List<String> = sorted.keys.filter { albumOf(it) == album } + moved.filter { it.value == album && !sorted.containsKey(it.key) }.keys
+    fun members(album: String, rule: ((String) -> String?)? = null): List<String> =
+        sorted.keys.filter { albumOf(it, rule) == album } + moved.filter { it.value == album && !sorted.containsKey(it.key) }.keys
 
     /** How many pictures each album holds. */
-    fun counts(): Map<String, Int> = sorted.keys.mapNotNull { albumOf(it) }.groupingBy { it }.eachCount()
+    fun counts(rule: ((String) -> String?)? = null): Map<String, Int> = sorted.keys.mapNotNull { albumOf(it, rule) }.groupingBy { it }.eachCount()
 
     fun clear() { sorted.clear(); moved.clear() }
 
-    /** Saved as lines of tab-separated text: "i id stamp album hash colour" and "m id album". */
+    /** beta79 (Sort again, new rules): forgets what was sorted, keeping where the user moved pictures. */
+    fun clearSorted() { sorted.clear() }
+
+    /** Saved as lines of tab-separated text: "i id stamp album hash colour [path]" and "m id album". */
     fun text(): String = buildString {
         append(HEADER).append('\n')
         sorted.forEach { (id, s) ->
             append("i\t").append(escape(id)).append('\t').append(escape(s.stamp)).append('\t').append(s.album.key).append('\t')
-                .append(java.lang.Long.toHexString(s.hash)).append('\t').append(Integer.toHexString(s.colour)).append('\n')
+                .append(java.lang.Long.toHexString(s.hash)).append('\t').append(Integer.toHexString(s.colour))
+            if (s.path.isNotEmpty()) append('\t').append(escape(s.path))
+            append('\n')
         }
         moved.forEach { (id, album) -> append("m\t").append(escape(id)).append('\t').append(escape(album)).append('\n') }
     }
@@ -161,8 +181,8 @@ class AlbumBook {
                 val f = line.split('\t')
                 runCatching {
                     when {
-                        f[0] == "i" && f.size == 6 -> book.sorted[unescape(f[1])] = Sorted(unescape(f[2]), Album.of(f[3])!!,
-                            java.lang.Long.parseUnsignedLong(f[4], 16), Integer.parseUnsignedInt(f[5], 16))
+                        f[0] == "i" && (f.size == 6 || f.size == 7) -> book.sorted[unescape(f[1])] = Sorted(unescape(f[2]), Album.of(f[3])!!,
+                            java.lang.Long.parseUnsignedLong(f[4], 16), Integer.parseUnsignedInt(f[5], 16), if (f.size == 7) unescape(f[6]) else "")
                         f[0] == "m" && f.size == 3 -> book.moved[unescape(f[1])] = unescape(f[2])
                     }
                 }
@@ -179,7 +199,12 @@ class AlbumBook {
  * The album list both sides share (Edit albums): new names, hidden albums and the user's own albums, in order. Kept on
  * this phone with PRISM's settings.
  */
-data class AlbumSet(val names: Map<String, String> = emptyMap(), val hidden: Set<String> = emptySet(), val custom: List<String> = emptyList()) {
+data class AlbumSet(val names: Map<String, String> = emptyMap(), val hidden: Set<String> = emptySet(), val custom: List<String> = emptyList(),
+    /**
+     * beta79 (owner: "fill my own albums", by folder): the folders feeding each of the user's albums, as "phone:" and an
+     * absolute path, or "cloud:" and a folder path in the cloud ("Holiday/Day 1").
+     */
+    val folders: Map<String, List<String>> = emptyMap()) {
     fun label(key: String): String = names[key]?.takeIf { it.isNotBlank() } ?: Album.of(key)?.label ?: "Album"
 
     /** Every album, sorted ones first, then the user's own. */
@@ -200,12 +225,35 @@ data class AlbumSet(val names: Map<String, String> = emptyMap(), val hidden: Set
         return copy(custom = custom + key, names = names + (key to name.trim().take(MAX_NAME))) to key
     }
 
-    fun remove(key: String) = if (!isCustom(key)) this else copy(custom = custom - key, names = names - key, hidden = hidden - key)
+    fun remove(key: String) = if (!isCustom(key)) this else copy(custom = custom - key, names = names - key, hidden = hidden - key, folders = folders - key)
+
+    /** Adds or (if it's there) takes away [folder] ("phone:…" or "cloud:…") from album [key]'s feeding folders. */
+    fun toggleFolder(key: String, folder: String): AlbumSet {
+        if (!isCustom(key)) return this
+        val now = folders[key].orEmpty()
+        val next = if (folder in now) now - folder else now + folder
+        return copy(folders = if (next.isEmpty()) folders - key else folders + (key to next))
+    }
+
+    /**
+     * The user's album fed by the folder [path] is in, on [side] ("phone" or "cloud"): the deepest matching folder wins.
+     * Hidden albums still collect.
+     */
+    fun folderAlbum(side: String, path: String): String? {
+        var best: String? = null
+        var depth = -1
+        for (key in custom) for (f in folders[key].orEmpty()) {
+            val folder = f.removePrefix("$side:").takeIf { f.startsWith("$side:") }?.trimEnd('/') ?: continue
+            if (folder.isNotEmpty() && path.startsWith("$folder/") && folder.length > depth) { best = key; depth = folder.length }
+        }
+        return best
+    }
 
     fun json(): String = JSONObject()
         .put("names", JSONObject(names))
         .put("hidden", JSONArray(hidden.toList()))
         .put("custom", JSONArray(custom))
+        .put("folders", JSONObject(folders.mapValues { JSONArray(it.value) }))
         .toString()
 
     companion object {
@@ -216,7 +264,10 @@ data class AlbumSet(val names: Map<String, String> = emptyMap(), val hidden: Set
             val names = o.optJSONObject("names")?.let { n -> n.keys().asSequence().associateWith { n.getString(it) } }.orEmpty()
             val hidden = o.optJSONArray("hidden")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }.orEmpty()
             val custom = o.optJSONArray("custom")?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
-            AlbumSet(names, hidden, custom)
+            val folders = o.optJSONObject("folders")?.let { f ->
+                f.keys().asSequence().associateWith { k -> f.getJSONArray(k).let { a -> (0 until a.length()).map { a.getString(it) } } }
+            }.orEmpty()
+            AlbumSet(names, hidden, custom, folders)
         }.getOrDefault(AlbumSet())
     }
 }

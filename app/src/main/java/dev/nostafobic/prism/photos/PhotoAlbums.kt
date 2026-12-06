@@ -63,9 +63,11 @@ object PhotoAlbums {
         internal val saving = Mutex()
         /** Sorting, or still saving after a stop. */
         val running get() = job?.isCompleted == false
-        fun albumOf(id: String) = book.albumOf(id)
-        fun members(album: String) = book.members(album)
-        fun counts() = book.counts()
+        /** beta79: the user's own albums take pictures from the folders that feed them (AlbumSet.folders). */
+        private val rule: (String) -> String? = { path -> setState.value.folderAlbum(if (side == Side.Phone) "phone" else "cloud", path) }
+        fun albumOf(id: String) = book.albumOf(id, rule)
+        fun members(album: String) = book.members(album, rule)
+        fun counts() = book.counts(rule)
         fun sortedCount() = book.size
     }
 
@@ -109,9 +111,12 @@ object PhotoAlbums {
                     else sealer(context).second(f.readText())?.let { String(it) }
                 }.getOrNull()
                 shelf.book = AlbumBook.read(text)
+                // beta79: new rules (photos only, Documents & cards): everything is sorted again once; moves are kept.
+                if (p.getInt(RULES_KEY, 1) < RULES) shelf.book.clearSorted()
                 shelf.workState.value = if (p.getBoolean(onKey(side), false)) Work.Ready(0) else Work.Off
                 shelf.versionState.value++
             }
+            p.edit().putInt(RULES_KEY, RULES).apply()
             loaded = true
         }
     }
@@ -124,6 +129,8 @@ object PhotoAlbums {
     fun sort(context: Context, side: Side, items: suspend () -> List<Item>) {
         load(context)
         prefs(context).edit().putBoolean(onKey(side), true).apply()
+        // beta79 (owner chose "also when PRISM is closed"): new photos on the phone wake a short background sort.
+        if (side == Side.Phone) armPhone(context)
         val shelf = shelf(side)
         if (shelf.running) return
         shelf.lastRun = System.currentTimeMillis()
@@ -148,10 +155,57 @@ object PhotoAlbums {
     /** Stops sorting [side] now; what was sorted is kept. */
     fun stop(side: Side) { shelf(side).job?.cancel() }
 
+    /**
+     * Sort again (beta79, owner: there was no way to re-sort without Forget albums): forgets what was sorted on [side],
+     * keeping the pictures you moved, and sorts everything again with the current rules.
+     */
+    fun sortAgain(context: Context, side: Side, items: suspend () -> List<Item>) {
+        load(context)
+        val shelf = shelf(side)
+        shelf.job?.cancel()
+        scope.launch {
+            shelf.job?.join()
+            shelf.book.clearSorted()
+            save(context, shelf)
+            shelf.versionState.value++
+            shelf.lastRun = 0
+            sort(context, side, items)
+        }
+    }
+
+    /** Sorts [side] and waits for it to finish (the background job); cancelling the caller stops the sorting. */
+    suspend fun sortAndWait(context: Context, side: Side, items: suspend () -> List<Item>) {
+        sort(context, side, items)
+        try { shelf(side).job?.join() } catch (e: CancellationException) { stop(side); throw e }
+    }
+
+    /**
+     * Asks Android to wake PRISM when new photos appear on the phone (the way Folder backup does), so they're sorted even
+     * while PRISM is closed. The job waits a little for more photos, needs a battery that isn't low, and arms itself again.
+     */
+    fun armPhone(context: Context) {
+        if (!isOn(context, Side.Phone)) return
+        runCatching {
+            val trigger = androidx.work.Constraints.Builder()
+                .addContentUriTrigger(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true)
+                .setTriggerContentUpdateDelay(15, java.util.concurrent.TimeUnit.SECONDS)
+                .setTriggerContentMaxDelay(2, java.util.concurrent.TimeUnit.MINUTES)
+                .setRequiresBatteryNotLow(true)
+                .build()
+            androidx.work.WorkManager.getInstance(context).enqueueUniqueWork(PHONE_JOB, androidx.work.ExistingWorkPolicy.REPLACE,
+                androidx.work.OneTimeWorkRequestBuilder<AlbumSortWorker>().setConstraints(trigger).build())
+        }.onFailure { dev.nostafobic.prism.PrismLog.w("photos", "new-photo sorting couldn't be scheduled: ${it.javaClass.simpleName}") }
+    }
+
+    private fun disarmPhone(context: Context) {
+        runCatching { androidx.work.WorkManager.getInstance(context).cancelUniqueWork(PHONE_JOB) }
+    }
+
     /** Turns albums off for [side] and forgets everything sorted there (Files or Cloud settings, and cloud sign-out). */
     fun forget(context: Context, side: Side) {
         val shelf = shelf(side)
         shelf.job?.cancel()
+        if (side == Side.Phone) disarmPhone(context)
         shelf.book = AlbumBook()
         file(context, side).delete()
         prefs(context).edit().putBoolean(onKey(side), false).apply()
@@ -188,11 +242,11 @@ object PhotoAlbums {
                     coroutineContext.ensureActive()
                     val named = AlbumRules.byName(item.path)
                     if (picture == null) {
-                        if (named != null) book.put(item.id, Sorted(item.stamp, named))
+                        if (named != null) book.put(item.id, Sorted(item.stamp, named, path = item.path.takeIf { it != item.id }.orEmpty()))
                         continue
                     }
                     val album = named ?: AlbumRules.decide(eyes.kinds(picture), eyes.faces(picture))
-                    book.put(item.id, Sorted(item.stamp, album))
+                    book.put(item.id, Sorted(item.stamp, album, path = item.path.takeIf { it != item.id }.orEmpty()))
                 }
                 done += chunk.size
                 shelf.workState.value = Work.Sorting(done, todo.size)
@@ -260,7 +314,8 @@ object PhotoAlbums {
     // ---------------------------------------------------------------------------------------------
 
     /** Every photo and video on this phone, as pictures to sort. */
-    suspend fun phoneItems(context: Context, hidden: Boolean): List<Item> = PhoneFiles.media(context, hidden).map { f ->
+    // beta79 (owner: "only photos will be shown in albums"): photos only, no videos.
+    suspend fun phoneItems(context: Context, hidden: Boolean): List<Item> = PhoneFiles.media(context, hidden).filter { it.kind == FileKind.Image }.map { f ->
         Item(f.path, "${f.size}|${f.modified}", f.path) { phonePicture(f) }
     }
 
@@ -292,7 +347,7 @@ object PhotoAlbums {
     /** [index]'s photos and videos; [preview] reads a file's stored preview (only asked for files that have one). */
     internal fun cloudItems(index: dev.nostafobic.prism.cloud.CloudIndex?, preview: suspend (CloudNode) -> Bitmap?): List<Item> {
         index ?: return emptyList()
-        return index.all().filter { !it.folder && (it.kind == CloudNode.Kind.Image || it.kind == CloudNode.Kind.Video) }.map { n ->
+        return index.all().filter { !it.folder && it.kind == CloudNode.Kind.Image }.map { n ->
             val path = (index.path(n.parent).map { it.name } + n.name).joinToString("/")
             Item(n.id, n.sha256.ifBlank { n.size.toString() }, path) { if (n.thumb != null) preview(n) else null }
         }
@@ -313,7 +368,29 @@ object PhotoAlbums {
 
     const val PREFS = "prism.photos"
     private const val SET = "albums"
+    /** The sorting rules' version: an older book is sorted again once (beta79: photos only, Documents & cards). */
+    private const val RULES = 2
+    private const val RULES_KEY = "rules"
+    private const val PHONE_JOB = "photo-albums-new"
     private const val CHUNK = 6
     /** New pictures are looked for at most this often while albums are on. */
     const val REFRESH_MS = 20_000L
+}
+
+/**
+ * beta79: sorts the phone's new photos in the background when Android reports them (PhotoAlbums.armPhone), then arms
+ * itself for the next ones. Stopped by Android, it stops the sorting too; what was done is kept.
+ */
+class AlbumSortWorker(context: Context, params: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val context = applicationContext
+        PhotoAlbums.load(context)
+        try {
+            if (PhotoAlbums.isOn(context, PhotoAlbums.Side.Phone) && PhoneFiles.granted) {
+                val hidden = dev.nostafobic.prism.GrabStore.get(context).settings.value.showHidden
+                PhotoAlbums.sortAndWait(context, PhotoAlbums.Side.Phone) { PhotoAlbums.phoneItems(context, hidden) }
+            }
+        } finally { PhotoAlbums.armPhone(context) }
+        return Result.success()
+    }
 }
