@@ -1,5 +1,20 @@
 package dev.nostafobic.prism.design
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import kotlinx.coroutines.launch
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -41,7 +56,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.animation.animateContentSize
 
 /** One entry in a [GlassTabBar]. */
 data class GlassTab(val key: String, val label: String, @param:DrawableRes val icon: Int, val badge: Int = 0)
@@ -49,6 +63,11 @@ data class GlassTab(val key: String, val label: String, @param:DrawableRes val i
 /**
  * Floating tab bar (beta08, N-37): a white pill on the page; the active tab grows into a solid pill with its icon and
  * label on a spring, the others are quiet icons. Selection ticks the phone.
+ *
+ * beta78 (owner: "swipe to switch isn't implemented in the glass tab bar … It works fine in meniscus tab bar"): drag
+ * along the bar and the tab under the finger lights up (a tick as each one passes); let go to choose it. The solid
+ * pill is one shape that travels between tabs, its leading edge first and its trailing edge after, so it stretches
+ * like a drop and settles; the chosen tab's icon pops.
  */
 @Composable
 fun GlassTabBar(
@@ -60,33 +79,84 @@ fun GlassTabBar(
     val pill = RoundedCornerShape(50)
     val view = LocalView.current
     val fly = LocalFlyFx.current
+    val motion = LocalMotionStyle.current
+    val reduced = rememberReducedMotion()
+    // The tab a dragging finger is over, shown as chosen until it lets go.
+    var hover by remember { mutableStateOf<String?>(null) }
+    val shown = hover?.takeIf { h -> tabs.any { it.key == h } } ?: selected
+    val latestShown = rememberUpdatedState(shown)
+    val latestSelected = rememberUpdatedState(selected)
+    val latestSelect = rememberUpdatedState(onSelect)
+    val latestTabs = rememberUpdatedState(tabs)
+    // Where the row and each tab are laid out, to place the pill and find the tab under a finger.
+    val places = remember { HashMap<String, LayoutCoordinates>() }
+    val row = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val edges = remember { PillEdges() }
+    fun bounds(key: String): androidx.compose.ui.geometry.Rect? {
+        val r = row[0] ?: return null
+        val c = places[key] ?: return null
+        if (!r.isAttached || !c.isAttached) return null
+        return r.localBoundingBoxOf(c, clipBounds = false)
+    }
+    fun aim() { bounds(latestShown.value)?.let { b -> edges.aimL = b.left; edges.aimR = b.right } }
+    LaunchedEffect(shown) { aim() }
+    // The pill follows its aim without recomposing the bar. The aim moves every frame while a tab grows, so the edges
+    // are stepped each frame toward wherever it is now (restarting a spring every frame would barely move them).
+    LaunchedEffect(reduced) {
+        androidx.compose.runtime.snapshotFlow { edges.aimL to edges.aimR }.collect {
+            if (reduced || edges.left.isNaN()) edges.snap() else if (!edges.moving) launch { edges.glide() }
+        }
+    }
+    fun keyAt(x: Float): String? = latestTabs.value.minByOrNull { t ->
+        val b = bounds(t.key) ?: return@minByOrNull Float.MAX_VALUE
+        if (x in b.left..b.right) 0f else kotlin.math.min(kotlin.math.abs(x - b.left), kotlin.math.abs(x - b.right))
+    }?.key
+    val accent = PrismColors.Accent
     Row(
         modifier
             .height(68.dp)
             .shadow(18.dp, pill, clip = false, ambientColor = Color(0x22000000), spotColor = Color(0x33000000))
             .glass(pill, Prism.glass)
             .padding(horizontal = 6.dp, vertical = 6.dp)
+            .onPlaced { row[0] = it; aim() }
+            .drawBehind {
+                val l = edges.left; val r = edges.right
+                if (!l.isNaN() && r > l) drawRoundRect(accent, Offset(l, 0f), Size(r - l, size.height), CornerRadius(size.height / 2f))
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { at -> hover = keyAt(at.x) },
+                    onDragEnd = {
+                        val chosen = hover
+                        hover = null
+                        if (chosen != null && chosen != latestSelected.value) { PrismHaptics.select(view); latestSelect.value(chosen) }
+                    },
+                    onDragCancel = { hover = null },
+                ) { change, _ ->
+                    change.consume()
+                    val over = keyAt(change.position.x)
+                    if (over != null && over != hover) { PrismHaptics.tick(view); hover = over }
+                }
+            }
             .selectableGroup(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         tabs.forEach { tab ->
             val source = remember { MutableInteractionSource() }
-            val active = tab.key == selected
-            val motion = LocalMotionStyle.current
-            val fill by animateColorAsState(if (active) PrismColors.Accent else Color.Transparent, spring(stiffness = Spring.StiffnessMediumLow), label = "Tab fill")
+            val active = tab.key == shown
             val tint by animateColorAsState(if (active) PrismColors.OnAccent else PrismColors.Muted, label = "Tab tint")
             Row(
                 Modifier
                     .fillMaxHeight()
+                    .onPlaced { places[tab.key] = it; if (tab.key == latestShown.value) aim() }
                     .semantics { contentDescription = if (tab.badge > 0) "${tab.label}, ${tab.badge} active" else tab.label }
                     .flyTarget(fly, "tab:${tab.key}")
                     .liquidPress(source, 0.9f)
                     .clip(pill)
-                    .background(fill, pill)
                     .selectable(
-                        selected = active,
-                        onClick = { if (!active) PrismHaptics.select(view); onSelect(tab.key) },
+                        selected = tab.key == selected,
+                        onClick = { if (tab.key != selected) PrismHaptics.select(view); onSelect(tab.key) },
                         role = Role.Tab,
                         interactionSource = source,
                         indication = null,
@@ -96,11 +166,12 @@ fun GlassTabBar(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // beta22: the chosen tab's icon dips and springs back as its pill grows.
+                // beta22: the chosen tab's icon dips and springs back as its pill grows. beta78: it pops (grows past its size,
+                // with a little turn) and settles.
                 val bounce = remember { androidx.compose.animation.core.Animatable(1f) }
                 val seen = remember { booleanArrayOf(false) }
                 androidx.compose.runtime.LaunchedEffect(active) {
-                    if (active && seen[0]) { bounce.snapTo(motion.popFrom - 0.04f); bounce.animateTo(1f, motion.pop()) }
+                    if (active && seen[0] && !reduced) { bounce.snapTo(motion.popFrom - 0.1f); bounce.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 520f)) }
                     seen[0] = true
                 }
                 Box(Modifier.landingBounce(fly, "tab:${tab.key}").graphicsLayer { scaleX = bounce.value; scaleY = bounce.value; rotationZ = (1f - bounce.value) * -40f }) {
@@ -114,5 +185,53 @@ fun GlassTabBar(
                 if (active) PrismText(tab.label, style = Prism.type.label.copy(fontSize = 15.sp), color = tint, maxLines = 1)
             }
         }
+    }
+}
+
+/**
+ * The glass bar's solid pill: its two edges, each on its own spring. Moving right, the right edge leads (quick) and the
+ * left one trails (slower), so the pill stretches toward where it's going and gathers up when it lands; moving left,
+ * the other way round. [aimL]/[aimR] are where the chosen tab is now; [glide] steps both edges each frame until they
+ * rest there, so a moving aim (a tab still growing) is followed smoothly.
+ */
+@androidx.compose.runtime.Stable
+internal class PillEdges {
+    var left by mutableFloatStateOf(Float.NaN)
+    var right by mutableFloatStateOf(Float.NaN)
+    var aimL by mutableFloatStateOf(0f)
+    var aimR by mutableFloatStateOf(0f)
+    var moving = false
+    private var speedL = 0f
+    private var speedR = 0f
+
+    fun snap() { if (aimR > aimL) { left = aimL; right = aimR; speedL = 0f; speedR = 0f } }
+
+    suspend fun glide() {
+        moving = true
+        try {
+            var last = androidx.compose.runtime.withFrameNanos { it }
+            while (true) {
+                val now = androidx.compose.runtime.withFrameNanos { it }
+                val dt = ((now - last) / 1e9f).coerceIn(0f, 1f / 30f)
+                last = now
+                if (aimR <= aimL) continue
+                val rightward = aimL + aimR > left + right
+                val (kL, zL) = if (rightward) TRAIL else LEAD
+                val (kR, zR) = if (rightward) LEAD else TRAIL
+                speedL += (kL * (aimL - left) - 2f * zL * kotlin.math.sqrt(kL) * speedL) * dt
+                speedR += (kR * (aimR - right) - 2f * zR * kotlin.math.sqrt(kR) * speedR) * dt
+                left += speedL * dt
+                right += speedR * dt
+                if (kotlin.math.abs(aimL - left) < 0.5f && kotlin.math.abs(aimR - right) < 0.5f && kotlin.math.abs(speedL) < 8f && kotlin.math.abs(speedR) < 8f) {
+                    snap(); break
+                }
+            }
+        } finally { moving = false }
+    }
+
+    companion object {
+        /** (stiffness, damping ratio). The leading edge: quick, about 0.3 s; the trailing one about half again as long. */
+        val LEAD = 700f to 0.78f
+        val TRAIL = 260f to 0.86f
     }
 }

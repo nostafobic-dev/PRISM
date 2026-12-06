@@ -92,7 +92,7 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
                 .then(if (selected != null) Modifier.semantics { stateDescription = if (selected) "Selected" else "Not selected" } else Modifier)
                 .glass(shape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
                 PrismIcon(R.drawable.ic_video, null, tint = PrismColors.Muted)
-                thumb?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                thumb?.let { dev.nostafobic.prism.design.FadeInImage(it, Modifier.fillMaxSize()) }
                 val badge = Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
                 resolution?.let { PrismText(it, Modifier.align(Alignment.TopStart).padding(PrismSpace.xs).then(badge), style = Prism.type.caption, color = Color.White) }
                 corner?.let { PrismText(it, Modifier.align(Alignment.BottomEnd).padding(PrismSpace.xs).then(badge), style = Prism.type.caption, color = Color.White) }

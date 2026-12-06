@@ -64,7 +64,7 @@ enum class MotionStyle(
     fun <T> tab(): FiniteAnimationSpec<T> = spring(dampingRatio = tabDamping, stiffness = tabStiffness)
 
     /** A pressed control's resting scale for a [depth] tuned for Classic. */
-    fun depth(depth: Float): Float = (1f - (1f - depth) * depthScale).coerceIn(0.8f, 1f)
+    fun depth(depth: Float): Float = (1f - (1f - depth) * depthScale).coerceIn(0.8f, 1.05f)
 
     companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Classic }
 }

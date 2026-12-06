@@ -18,6 +18,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.runtime.key
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
@@ -57,6 +63,8 @@ object PrismMotion {
     const val PressDepth = 0.955f
     /** Large surfaces (tiles, cards, rows) sink less, or they feel heavy. */
     const val PressDepthLarge = 0.982f
+    /** beta78: a card pressed with lift grows this much toward the finger (its shadow deepens too). */
+    const val LiftDepth = 1.018f
     /** Going down is quick and critically damped… (beta70: from the chosen motion style, You → Style). */
     val pressIn get() = PrismStyle.motion.press<Float>()
     /** …coming back overshoots a touch, like iOS 27's liquid glass. */
@@ -175,12 +183,15 @@ fun Modifier.prismClickable(
     haptic: Boolean = false,
     /** The visible surface's shape, so the press wash stays inside it even when the clip comes later in the chain. */
     shape: Shape = RectangleShape,
+    /** beta78 (owner: "cards lift slightly on press"): a card rises under the finger (grows a touch, its shadow deepens). */
+    lift: Boolean = false,
     onClick: () -> Unit,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
     val view = LocalView.current
     val indication = remember(shape) { if (shape === RectangleShape) PressIndication else ShapedPressIndication(shape) }
-    this.liquidPress(source, depth).clickable(source, indication, enabled = enabled, onClickLabel = label, role = role) {
+    this.then(if (lift) Modifier.pressShadow(source, shape) else Modifier).liquidPress(source, if (lift) PrismMotion.LiftDepth else depth)
+        .clickable(source, indication, enabled = enabled, onClickLabel = label, role = role) {
         if (haptic) PrismHaptics.press(view)
         onClick()
     }
@@ -320,4 +331,70 @@ fun StateDot(color: Color, key: Any?, modifier: Modifier = Modifier) {
         drawCircle(c.copy(alpha = 0.22f), radius = size.minDimension * 0.8f)
         drawCircle(c, radius = size.minDimension / 2.6f)
     })
+}
+
+/** beta78: a card's shadow deepens while it's pressed (with [PrismMotion.LiftDepth], it rises toward the finger). */
+fun Modifier.pressShadow(source: InteractionSource, shape: Shape): Modifier = composed {
+    val pressed = source.collectIsPressedAsState()
+    val rise = androidx.compose.animation.core.animateFloatAsState(if (pressed.value) 1f else 0f,
+        spring(dampingRatio = 0.6f, stiffness = 500f), label = "Lift")
+    Modifier.graphicsLayer { shadowElevation = 14.dp.toPx() * rise.value; this.shape = shape; clip = false }
+}
+
+/**
+ * Text whose numbers roll when they change (beta78, owner chose "numbers roll"): each changed digit slides out as the
+ * new one comes in, up when the number grows and down when it shrinks, each a moment after the digit to its right, so
+ * a count ticks over like a meter. The words around the numbers stay still; figures are tabular, so nothing shifts
+ * sideways. With reduced motion it's plain text.
+ */
+@Composable
+fun RollingText(text: String, modifier: Modifier = Modifier, style: androidx.compose.ui.text.TextStyle = Prism.type.callout,
+    color: Color = PrismColors.Muted) {
+    val tabular = style.copy(fontFeatureSettings = "tnum")
+    if (rememberReducedMotion()) { PrismText(text, modifier, style = tabular, color = color, maxLines = 1); return }
+    val parts = remember(text) { Regex("[0-9]+|[^0-9]+").findAll(text).map { it.value }.toList() }
+    // The last value of each number, to know which way it rolls.
+    val last = remember { HashMap<Int, Long>() }
+    Row(modifier.clearAndSetSemantics { this.text = androidx.compose.ui.text.AnnotatedString(text) }) {
+        parts.forEachIndexed { i, part ->
+            if (part[0].isDigit()) {
+                val now = part.toLongOrNull() ?: 0L
+                val up = now >= (last[i] ?: now)
+                LaunchedEffect(now) { last[i] = now }
+                // Digits are counted from the right, so 99 → 100 rolls the last two and brings in the 1.
+                Row {
+                    part.forEachIndexed { k, digit ->
+                        val place = part.length - 1 - k
+                        key(place) {
+                            androidx.compose.animation.AnimatedContent(digit, transitionSpec = {
+                                val delay = place * 30
+                                (androidx.compose.animation.slideInVertically(tween(220, delay)) { h -> if (up) h else -h } +
+                                    androidx.compose.animation.fadeIn(tween(160, delay))) togetherWith
+                                    (androidx.compose.animation.slideOutVertically(tween(220, delay)) { h -> if (up) -h else h } +
+                                        androidx.compose.animation.fadeOut(tween(140, delay)))
+                            }, label = "Digit") { d -> PrismText(d.toString(), style = tabular, color = color, maxLines = 1) }
+                        }
+                    }
+                }
+            } else PrismText(part, style = tabular, color = color, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * A picture that fades in when it arrives (beta78, owner chose "thumbnails fade in instead of popping in"), in the
+ * place that was already kept for it, so nothing moves.
+ */
+@Composable
+fun FadeInImage(bitmap: android.graphics.Bitmap, modifier: Modifier = Modifier,
+    contentScale: androidx.compose.ui.layout.ContentScale = androidx.compose.ui.layout.ContentScale.Crop) =
+    FadeInImage(remember(bitmap) { bitmap.asImageBitmap() }, modifier, contentScale)
+
+@Composable
+fun FadeInImage(image: androidx.compose.ui.graphics.ImageBitmap, modifier: Modifier = Modifier,
+    contentScale: androidx.compose.ui.layout.ContentScale = androidx.compose.ui.layout.ContentScale.Crop) {
+    val reduced = rememberReducedMotion()
+    val alpha = remember(image) { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(image) { alpha.animateTo(1f, tween(220)) }
+    androidx.compose.foundation.Image(image, null, modifier.graphicsLayer { this.alpha = alpha.value }, contentScale = contentScale)
 }

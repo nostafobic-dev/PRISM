@@ -135,7 +135,7 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
         Box(Modifier.size(48.dp).then(if (bounds != null) Modifier.onGloballyPositioned { bounds(it.boundsInRoot()) } else Modifier)
             .clip(RoundedCornerShape(14.dp)).background(PrismColors.Well), contentAlignment = Alignment.Center) {
             val image = preview
-            if (image != null) Image(remember(image) { image.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (image != null) dev.nostafobic.prism.design.FadeInImage(image, Modifier.fillMaxSize())
             else if (opening == null) PrismIcon(icon, null, size = 22.dp, tint = PrismColors.Silver)
             // beta51: a file being fetched to open shows it right on its icon.
             if (opening != null) OpeningRing(opening)
@@ -184,7 +184,7 @@ internal fun GroupLabel(text: String) =
 internal fun KindTile(title: String, detail: String, @DrawableRes icon: Int, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(PrismRadius.tile)
     Column(
-        modifier.entrance().heightIn(min = 112.dp).prismClickable(label = "Open $title", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
+        modifier.entrance().heightIn(min = 112.dp).prismClickable(label = "Open $title", shape = shape, lift = true, onClick = onClick)
             .glass(shape, Prism.glass).padding(PrismSpace.l),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -193,7 +193,7 @@ internal fun KindTile(title: String, detail: String, @DrawableRes icon: Int, mod
         }
         Column {
             PrismText(title, style = Prism.type.headline)
-            Note(detail)
+            dev.nostafobic.prism.design.RollingText(detail)
         }
     }
 }

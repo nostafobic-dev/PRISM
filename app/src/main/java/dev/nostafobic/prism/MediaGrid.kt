@@ -268,7 +268,7 @@ private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, tou
             shape = RoundedCornerShape((12 + 6 * pick).dp); clip = true
         }.background(PrismColors.Well)) {
             val image = picture
-            if (image != null) Image(remember(image) { image.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (image != null) dev.nostafobic.prism.design.FadeInImage(image, Modifier.fillMaxSize())
             else PrismIcon(if (tile.video) R.drawable.ic_video else R.drawable.ic_photo, null, size = 22.dp, tint = PrismColors.Faint,
                 modifier = Modifier.align(Alignment.Center))
             if (tile.video) Row(Modifier.align(Alignment.BottomEnd).padding(5.dp).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(50))

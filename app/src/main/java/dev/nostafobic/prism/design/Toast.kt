@@ -61,8 +61,13 @@ fun GlassToastHost(state: ToastState, modifier: Modifier = Modifier) {
         val shown = message ?: return@AnimatedVisibility
         val shape = RoundedCornerShape(50)
         val p = Prism.palette
+        val shake = androidx.compose.runtime.remember(shown.id) { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(shown.id) {
+            if (shown.error) for (x in listOf(10f, -8f, 6f, -4f, 2f, 0f)) shake.animateTo(x, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 2200f))
+        }
         Row(
             Modifier.widthIn(max = 520.dp).heightIn(min = 52.dp)
+                .graphicsLayer { translationX = shake.value * density }
                 .shadowSafeFade(this)
                 .shadow(16.dp, shape, clip = false)
                 .background(p.hero, shape)
@@ -71,18 +76,17 @@ fun GlassToastHost(state: ToastState, modifier: Modifier = Modifier) {
             horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // beta27: a tick pops in when something worked; a cross shakes when it didn't.
+            // beta27: a tick pops in when something worked; a cross shakes when it didn't. beta78 (owner chose "success and
+            // errors"): the tick is drawn, circle then tick, and on an error the whole message shakes, not just its mark.
             val mark = androidx.compose.runtime.remember(shown.id) { androidx.compose.animation.core.Animatable(0f) }
             LaunchedEffect(shown.id) { mark.snapTo(0f); mark.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.42f, stiffness = 420f)) }
-            val shake = androidx.compose.runtime.remember(shown.id) { androidx.compose.animation.core.Animatable(0f) }
-            LaunchedEffect(shown.id) { if (shown.error) for (x in listOf(8f, -7f, 5f, -3f, 0f)) shake.animateTo(x, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 2200f)) }
-            Box(Modifier.size(26.dp).graphicsLayer { val m = mark.value; scaleX = m; scaleY = m; translationX = shake.value * density; rotationZ = (1f - m) * -90f }
+            if (shown.error) Box(Modifier.size(26.dp).graphicsLayer { val m = mark.value; scaleX = m; scaleY = m; rotationZ = (1f - m) * -90f }
                 // beta67: the cross sits on the same strong red in every theme and the text keeps the toast's own colour (a pink
                 // error line vanished on the light toasts of Kiln, Polar, Afterhours and Voltage); the red mark and the shake say "no".
-                .background(if (shown.error) p.critical else p.onHero.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
-                PrismIcon(if (shown.error) dev.nostafobic.prism.R.drawable.ic_close else dev.nostafobic.prism.R.drawable.ic_check, null, size = 15.dp,
-                    tint = if (shown.error) Color.White else p.onHero)
+                .background(p.critical, CircleShape), contentAlignment = Alignment.Center) {
+                PrismIcon(dev.nostafobic.prism.R.drawable.ic_close, null, size = 15.dp, tint = Color.White)
             }
+            else DrawnCheck(true, Modifier.size(26.dp), color = p.onHero.copy(alpha = 0.9f), ink = p.hero, label = null)
             PrismText(shown.text, Modifier.weight(1f, fill = false).padding(vertical = PrismSpace.m), style = Prism.type.callout,
                 color = p.onHero)
             if (shown.action != null) Box(Modifier.heightIn(min = 44.dp).clip(shape).prismClickable(label = shown.action, shape = shape) { shown.onAction?.invoke(); state.dismiss() }

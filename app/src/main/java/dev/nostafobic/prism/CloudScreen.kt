@@ -1742,7 +1742,7 @@ internal fun SafeCard(open: () -> Unit) {
     val p = Prism.palette
     val shape = RoundedCornerShape(PrismRadius.card)
     Row(
-        Modifier.entrance().fillMaxWidth().prismClickable(label = "Open the Safe", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = open)
+        Modifier.entrance().fillMaxWidth().prismClickable(label = "Open the Safe", shape = shape, lift = true, onClick = open)
             .clip(shape).background(Brush.linearGradient(listOf(Color(0xFF1E1B4B), Color(0xFF3B2F9E), p.violet)), shape)
             .padding(PrismSpace.xl),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.l), verticalAlignment = Alignment.CenterVertically,
@@ -1784,6 +1784,8 @@ private fun CloudSearchPage(cloud: Cloud, openFolder: (String) -> Unit) {
             else -> {
             item(key = "count") { Note("${results.size} match${if (results.size == 1) "" else "es"}") }
             items(results, key = { it.id }) { node ->
+                // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
+                Box(Modifier.animateItem()) {
                 // beta34: the explorer's row, with where it is as the second line (like the Files side's search).
                 // Holding a search result opens the folder it's in.
                 CloudEntryRow(node, 0, CloudSpace.Cloud, selecting = false, selected = false, detail = cloud.location(CloudSpace.Cloud, node),
@@ -1802,6 +1804,7 @@ private fun CloudSearchPage(cloud: Cloud, openFolder: (String) -> Unit) {
                             }.onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
                         }
                     }, onLongClick = { openFolder(node.parent) })
+                }
             }
             }
         }
@@ -1843,13 +1846,12 @@ private fun BackupPage(cloud: Cloud) {
  * New files go up by themselves (when files change, and every few hours), each only once.
  */
 @Composable
-private fun FolderBackupPanel() {
+private fun FolderBackupPanel(addFolder: () -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
     var settings by remember { mutableStateOf(CameraBackup.settings(context)) }
     val status by CameraBackup.status.collectAsState()
     LaunchedEffect(Unit) { CameraBackup.loadStatus(context) }
-    var picking by remember { mutableStateOf(false) }
     val granted = dev.nostafobic.prism.files.PhoneFiles.granted
     val suggestions = remember { CameraBackup.suggestions() }
     fun update(next: CameraBackup.Settings) { settings = next; CameraBackup.save(context, next) }
@@ -1894,7 +1896,7 @@ private fun FolderBackupPanel() {
                 if (granted) dev.nostafobic.prism.design.GlassToggle(on, { toggle(path, it) })
             }
         }
-        GlassButton("Add another folder", { picking = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder_add, enabled = granted)
+        GlassButton("Add another folder", addFolder, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder_add, enabled = granted)
         if (settings.folders.isNotEmpty()) {
             GlassDivider()
             ToggleRow("Wi-Fi only", "Don't use mobile data.", settings.wifiOnly, { update(settings.copy(wifiOnly = it)) })
@@ -1904,33 +1906,54 @@ private fun FolderBackupPanel() {
                 Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud_upload)
         }
     }
-    if (picking) FolderPicker({ picking = false }) { folder ->
-        picking = false
-        toggle(folder.path, true)
-    }
 }
 
-/** Walks the phone's folders to pick one. */
+/**
+ * Choosing a folder to back up (beta78, owner: "instead of a pop up window, show a full screen folder selection page"):
+ * a page of its own, like the Files browser. Tap a folder to go in (the page slides in from the right; Back or the
+ * arrow goes up), and **Back up** keeps the folder you're in. Folders already backed up show a tick.
+ */
 @Composable
-private fun FolderPicker(dismiss: () -> Unit, pick: (java.io.File) -> Unit) {
+internal fun BackupFolderPage(close: () -> Unit, pick: (java.io.File) -> Unit) {
+    val context = LocalContext.current
     val root = dev.nostafobic.prism.files.PhoneFiles.root
-    var current by remember { mutableStateOf(root) }
-    val folders by androidx.compose.runtime.produceState<List<java.io.File>>(emptyList(), current) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            current.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith('.') && it.name != "Android" }.sortedBy { it.name.lowercase() }
+    var at by rememberSaveable { mutableStateOf(root.path) }
+    val chosen = remember { CameraBackup.settings(context).folders.toSet() }
+    fun depth(path: String) = path.removePrefix(root.path).count { it == '/' }
+    fun up() { at = if (at == root.path) at else java.io.File(at).parent?.takeIf { it.startsWith(root.path) } ?: root.path }
+    BackHandler { if (at == root.path) close() else up() }
+    dev.nostafobic.prism.design.PageSwitch(at, label = "Backup folder", forward = { from, to -> depth(to) >= depth(from) }) { path ->
+        val current = java.io.File(path)
+        val top = path == root.path
+        val folders by androidx.compose.runtime.produceState<List<java.io.File>?>(null, path) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                current.listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith('.') && it.name != "Android" }.sortedBy { it.name.lowercase() }
+            }
         }
-    }
-    GlassDialog(dismiss, "Pick a folder", actions = {
-        GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet)
-        GlassButton("Back up ${if (current == root) "everything" else current.name}", { pick(current) }, kind = ButtonKind.Primary)
-    }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
-            if (current != root) GlassIconButton(R.drawable.ic_chevron_back, "Up", { current = current.parentFile ?: root })
-            PrismText(if (current == root) "Internal storage" else current.name, style = Prism.type.headline, maxLines = 1)
-        }
-        Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
-            if (folders.isEmpty()) Note("No folders inside.")
-            folders.forEach { folder -> ActionRow(R.drawable.ic_folder, folder.name) { current = folder } }
+        dev.nostafobic.prism.ui.shell.PrismLazyPage {
+            item(key = "title") {
+                LargeTitle(if (top) "Choose a folder" else current.name,
+                    if (top) "Pick the folder to keep in your cloud, with its subfolders." else path.removePrefix(root.path).trimStart('/').replace("/", " / "),
+                    onBack = { if (top) close() else up() })
+            }
+            item(key = "pick") {
+                GlassButton(if (top) "Back up all of Internal storage" else "Back up ${current.name}", { pick(current) }, Modifier.fillMaxWidth(),
+                    icon = R.drawable.ic_cloud_upload, kind = ButtonKind.Primary, enabled = path !in chosen)
+            }
+            if (path in chosen) item(key = "already") { Note("This folder is already backed up.") }
+            val list = folders
+            when {
+                list == null -> item(key = "loading") { GlassProgress(null, Modifier.fillMaxWidth()) }
+                list.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_folder, "No folders inside", "Back up this folder, or go back up.") }
+                else -> items(list, key = { it.path }) { folder ->
+                    Box(Modifier.animateItem()) {
+                        ExplorerRow(folder.name, if (folder.path in chosen) "Backed up" else "Folder", R.drawable.ic_folder, folder = true,
+                            selecting = false, selected = false, onClick = { at = folder.path }) {
+                            if (folder.path in chosen) PrismIcon(R.drawable.ic_check, "Backed up", size = 14.dp, tint = PrismColors.Success)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -1938,6 +1961,23 @@ private fun FolderPicker(dismiss: () -> Unit, pick: (java.io.File) -> Unit) {
 /** The Cloud side's settings: the account, how this phone unlocks the cloud and the Safe, and signing out. */
 @Composable
 private fun CloudSettingsPage(cloud: Cloud) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    // beta78: choosing a backup folder is a page of its own, sliding in over the settings.
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    dev.nostafobic.prism.design.PageSwitch(choosing, label = "Backup folder page", forward = { _, to -> to }) { open ->
+        if (open) BackupFolderPage(close = { choosing = false }) { folder ->
+            choosing = false
+            val now = CameraBackup.settings(context)
+            CameraBackup.save(context, now.copy(folders = (now.folders + folder.path).distinct()))
+            CameraBackup.runNow(context)
+            toast.show("${folder.name.ifBlank { "Internal storage" }} will be backed up")
+        } else CloudSettingsContent(cloud) { choosing = true }
+    }
+}
+
+@Composable
+private fun CloudSettingsContent(cloud: Cloud, addFolder: () -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val profile by cloud.profile.collectAsState()
@@ -1956,7 +1996,7 @@ private fun CloudSettingsPage(cloud: Cloud) {
             }
             Note("PRISM is signed in as one of your Telegram devices (Telegram → Settings → Devices). Your files live in the private \"PRISM Cloud\" channel.")
         }
-        FolderBackupPanel()
+        FolderBackupPanel(addFolder)
         PhotoAlbumsSettings(dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud)
         GlassPanel {
             SectionTitle("Unlocking", "This phone remembers the cloud's key")

@@ -114,7 +114,11 @@ internal fun AlbumsSection(work: PhotoAlbums.Work, cards: List<AlbumCard>, where
             GlassButton("Sort photos", onSort, Modifier.fillMaxWidth(), icon = R.drawable.ic_albums, kind = ButtonKind.Primary)
         }
         is PhotoAlbums.Work.Sorting -> GlassPanel {
-            SectionTitle("Sorting photos", "${work.done} of ${work.total}")
+            Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+                SectionTitle("Sorting photos")
+                // beta78: the count rolls over as photos are sorted.
+                dev.nostafobic.prism.design.RollingText("${work.done} of ${work.total}", style = Prism.type.callout)
+            }
             GlassProgress(if (work.total > 0) work.done.toFloat() / work.total else null, Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
                 Note("Albums fill in as it goes. You can keep using PRISM.", modifier = Modifier.weight(1f))
@@ -148,7 +152,7 @@ internal fun AlbumsSection(work: PhotoAlbums.Work, cards: List<AlbumCard>, where
 internal fun AlbumTile(card: AlbumCard, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(PrismRadius.tile)
     Column(
-        modifier.entrance().prismClickable(label = "Open ${card.title}, ${itemsLabel(card.count)}", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
+        modifier.entrance().prismClickable(label = "Open ${card.title}, ${itemsLabel(card.count)}", shape = shape, lift = true, onClick = onClick)
             .glass(shape, Prism.glass).padding(PrismSpace.s),
         verticalArrangement = Arrangement.spacedBy(PrismSpace.s),
     ) {
@@ -157,12 +161,12 @@ internal fun AlbumTile(card: AlbumCard, modifier: Modifier, onClick: () -> Unit)
         Box(Modifier.fillMaxWidth().aspectRatio(1.3f).clip(RoundedCornerShape(PrismRadius.tile - PrismSpace.s)).background(PrismColors.Well),
             contentAlignment = Alignment.Center) {
             val image = cover
-            if (image != null) Image(remember(image) { image.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (image != null) dev.nostafobic.prism.design.FadeInImage(image, Modifier.fillMaxSize())
             else PrismIcon(albumIcon(card.key), null, size = 28.dp, tint = PrismColors.Silver)
         }
         Column(Modifier.padding(horizontal = PrismSpace.xs).padding(bottom = PrismSpace.xxs)) {
             PrismText(card.title, style = Prism.type.headline, maxLines = 1)
-            Note(itemsLabel(card.count))
+            dev.nostafobic.prism.design.RollingText(itemsLabel(card.count))
         }
     }
 }
@@ -280,7 +284,7 @@ private fun LookTile(item: LookItem, picked: Boolean, modifier: Modifier, toggle
     Box(modifier.aspectRatio(1f).prismCombinedClickable(label = "${item.name}, ${if (picked) "will be deleted" else "kept"}", longLabel = "Look closer",
         depth = PrismMotion.PressDepthLarge, shape = shape, onLongClick = open, onClick = toggle).clip(shape).background(PrismColors.Well)) {
         val image = preview
-        if (image != null) Image(remember(image) { image.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (image != null) dev.nostafobic.prism.design.FadeInImage(image, Modifier.fillMaxSize())
         if (picked) Box(Modifier.fillMaxSize().background(PrismColors.Fault.copy(alpha = 0.28f)))
         // Picked: a filled mark with a cross (deleted); kept: an empty ring.
         Box(Modifier.align(Alignment.TopEnd).padding(PrismSpace.xs).size(22.dp)

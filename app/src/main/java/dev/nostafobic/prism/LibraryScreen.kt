@@ -328,10 +328,13 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                 kind == LibraryKind.Video -> videoGrid(entries, onOpen = { item -> onPlay(playable, playable.indexOf(item)) },
                     onGroup = { openGroup = it.title }, onHold = share)
                 else -> items(shown, key = { it.uri.toString() }, contentType = { "file" }) { item ->
+                    // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
+                    Box(Modifier.animateItem()) {
                     LibraryRow(item, onOpen = {
                         if (item.playable) onPlay(playable, playable.indexOf(item))
                         else runCatching { GrabFiles.open(context, item.uri, item.name) }
                     }, onShare = { share(item) })
+                    }
                 }
             }
             if (media != null) item(key = "count", contentType = "count") {

@@ -296,7 +296,7 @@ private fun StorageCard(used: Long, total: Long) {
         verticalArrangement = Arrangement.spacedBy(PrismSpace.s),
     ) {
         PrismText("Phone storage", style = Prism.type.callout, color = p.onHero.copy(alpha = 0.7f))
-        PrismText("${Formatter.formatShortFileSize(context, used)} used", style = Prism.type.title, color = p.onHero)
+        dev.nostafobic.prism.design.RollingText("${Formatter.formatShortFileSize(context, used)} used", style = Prism.type.title, color = p.onHero)
         Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(p.heroRaised)) {
             Box(Modifier.fillMaxWidth(fill.coerceIn(0f, 1f)).height(10.dp).clip(CircleShape).background(p.onHero))
         }
@@ -809,6 +809,8 @@ private fun FilesSearchPage(prefs: Preferences) {
             else -> {
                 item(key = "count") { Note("${list.size} match${if (list.size == 1) "" else "es"}") }
                 items(list, key = { it.path }) { file ->
+                    // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
+                    Box(Modifier.animateItem()) {
                     FileRow(file, file.path in starred, false, false, onClick = {
                         when {
                             file.kind == FileKind.Apk -> install(file.file, file.name.substringBeforeLast('.'))
@@ -822,6 +824,7 @@ private fun FilesSearchPage(prefs: Preferences) {
                                 .onFailure { toast.show("No app here opens ${file.name}.", error = true) }
                         }
                     }, detail = file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "Internal storage"))
+                    }
                 }
             }
         }
@@ -870,8 +873,11 @@ private fun LargeFiles(prefs: Preferences) {
         if (list == null) item(key = "busy") { GlassProgress(null, Modifier.fillMaxWidth()) }
         else if (list.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_weight, "No large files", "Nothing on this phone is over ${prefs.largeMb} MB.") }
         else items(list, key = { it.path }) { file ->
+            // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
+            Box(Modifier.animateItem()) {
             FileRow(file, false, true, file.path in selected, onClick = { if (file.path in selected) selected.remove(file.path) else selected.add(file.path) },
                 detail = "${Formatter.formatShortFileSize(context, file.size)} · ${file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "")}")
+            }
         }
     }
     if (confirm) ConfirmDelete(chosen.size, { confirm = false }) {
@@ -936,8 +942,11 @@ private fun Duplicates() {
                     style = Prism.type.label, color = PrismColors.Muted)
             }
             items(group, key = { "dup-$i-${it.path}" }) { file ->
+                // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
+                Box(Modifier.animateItem()) {
                 FileRow(file, false, true, file.path in selected, onClick = { if (file.path in selected) selected.remove(file.path) else selected.add(file.path) },
                     detail = file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "Internal storage"))
+                }
             }
         }
     }
@@ -1129,7 +1138,10 @@ private fun AppsPage(prefs: Preferences) {
         if (list == null) item(key = "busy") { GlassProgress(null, Modifier.fillMaxWidth()) }
         else if (shown.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_apps, "No apps", if (text.isBlank()) "No apps to show." else "No app matches \"$text\".") }
         else items(shown, key = { it.pkg }) { app ->
+            // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
+            Box(Modifier.animateItem()) {
             AppRow(app, app.pkg in selected) { if (app.pkg in selected) selected.remove(app.pkg) else selected.add(app.pkg) }
+            }
         }
     }
 }
@@ -1147,7 +1159,7 @@ private fun AppRow(app: InstalledApp, selected: Boolean, onClick: () -> Unit) {
     ) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
             val image = icon
-            if (image != null) Image(remember(image) { image.asImageBitmap() }, null, Modifier.fillMaxSize())
+            if (image != null) dev.nostafobic.prism.design.FadeInImage(image, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
             else PrismIcon(R.drawable.ic_apps, null, size = 24.dp, tint = PrismColors.Silver)
         }
         Column(Modifier.weight(1f)) {

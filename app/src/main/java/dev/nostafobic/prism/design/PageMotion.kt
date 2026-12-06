@@ -33,6 +33,10 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.onGloballyPositioned
 import kotlinx.coroutines.launch
 
 /*
@@ -85,12 +89,26 @@ private val pageSpring get() = PrismStyle.motion.page<Float>()
 private class PageDirection { var forward = true }
 
 /**
- * Keeps a page's title and switch still while its view changes (SubTabs). [LargeTitle] reads it and cancels the page's
- * sideways move. Each page's scroll area still clips it to that page's edges, so the leaving view shows its title on
- * one side of the moving seam and the arriving view on the other: together the title and switch look whole and still.
+ * Keeps a page's title and switch still while its view changes (SubTabs). beta78 (owner's recordings: the switch and
+ * the title were cut while the views slid, and the switch sat at two heights): [LargeTitle] tells where its switch
+ * ends ([header]), and [PageFrame] draws the page in two parts: the band down to there in place, everything below it
+ * moved. Nothing is counter-moved inside the page any more, so its scroll area can't clip the title or the switch, and
+ * only the arriving view's band is drawn, so there is one switch, never two.
  */
 @Stable
-class HeaderPin(val offset: () -> Float)
+class HeaderPin(val offset: () -> Float) {
+    /** Where the page and its header are laid out; read when drawing. */
+    internal var page: androidx.compose.ui.layout.LayoutCoordinates? = null
+    var header: androidx.compose.ui.layout.LayoutCoordinates? = null
+
+    /** The band's bottom in the page's own coordinates, a little below the switch so its shadow isn't cut; 0 without one. */
+    internal fun band(extra: Float): Float {
+        val p = page ?: return 0f
+        val h = header ?: return 0f
+        if (!p.isAttached || !h.isAttached) return 0f
+        return (p.localPositionOf(h, androidx.compose.ui.geometry.Offset(0f, h.size.height.toFloat())).y + extra).coerceAtLeast(0f)
+    }
+}
 
 val LocalHeaderPin = compositionLocalOf<HeaderPin?> { null }
 
@@ -195,9 +213,24 @@ fun AnimatedVisibilityScope.PageFrame(forward: () -> Boolean, pinHeader: Boolean
         }
     }
     val pin = remember(pinHeader) { if (pinHeader) HeaderPin(offset) else null }
-    Box(modifier.fillMaxSize().graphicsLayer {
+    val bandExtra = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.toPx() }
+    // A pinned page moves when drawn (see HeaderPin); every other page moves its whole layer.
+    val split = if (pin == null) Modifier else Modifier
+        .onGloballyPositioned { pin.page = it }
+        .drawWithContent {
+            width[0] = size.width
+            val x = offset()
+            val leaving = scope.transition.targetState == EnterExitState.PostExit
+            if (x == 0f && !leaving) { drawContent(); return@drawWithContent }
+            val band = pin.band(bandExtra).coerceAtMost(size.height)
+            // The arriving view draws the title and switch in place; the leaving one leaves them to it.
+            if (!leaving && band > 0f) clipRect(bottom = band) { this@drawWithContent.drawContent() }
+            translate(left = x) { clipRect(top = band) { this@drawWithContent.drawContent() } }
+        }
+    Box(modifier.fillMaxSize().then(split).graphicsLayer {
         width[0] = size.width
-        if (motion == PageMotion.Push || pin != null) { translationX = offset(); return@graphicsLayer }
+        if (pin != null) return@graphicsLayer
+        if (motion == PageMotion.Push) { translationX = offset(); return@graphicsLayer }
         // Glide: how far along this page's own move is (0 where it starts, 1 settled or gone), past 1 on a springy style.
         val leaving = scope.transition.targetState == EnterExitState.PostExit
         val side = if (forward()) 1f else -1f

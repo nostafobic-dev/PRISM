@@ -197,17 +197,14 @@ class Beta76Test {
         assertTrue("not another tab", !shows(queuePage) && !shows(downloadPage))
     }
 
-    @Test fun aViewsSwipeChangesTheViewThenTheTab() {
+    /** beta78 (owner chose "change the tab"): on a tab with views, a page swipe goes to the next tab, not the next view. */
+    @Test fun aViewsPageSwipeChangesTheTab() {
         app(Destination.HubBroadcast)
         assertTrue(shows("Go live"))
         swipeSideways(left = true)
-        assertTrue("the Watch view", shows("Connect to a hub first"))
-        swipeSideways(left = true)
-        assertTrue("past the last view: the next tab, Clipboard", shows("Share text and links") || shows("Clipboard"))
+        assertTrue("the next tab, Clipboard", !shows("Go live") && !shows("Connect to a hub first"))
         swipeSideways(left = false)
-        assertTrue("back on Broadcast, on the view it was on", shows("Connect to a hub first"))
-        swipeSideways(left = false)
-        assertTrue("then the first view", shows("Go live"))
+        assertTrue("back on Broadcast, on its first view", shows("Go live") && shows("Stream your videos"))
         shot("beta76-views-swipe")
     }
 

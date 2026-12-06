@@ -48,6 +48,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -244,15 +246,19 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
     val pressed by source.collectIsPressedAsState()
     // Pressed, the knob stretches like a drop of liquid (iOS 27), towards where it's about to go.
     val stretch by animateDpAsState(if (pressed && enabled) 6.dp else 0.dp, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "Stretch")
-    val knob by animateDpAsState(if (checked) 22.dp else 2.dp, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow), label = "Knob")
-    val glow by animateFloatAsState(if (checked) 1f else 0f, label = "Track")
+    val target = if (checked) 22.dp else 2.dp
+    val knob by animateDpAsState(target, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow), label = "Knob")
+    // beta78 (owner: polish the controls): the track's colour flows over instead of flipping, and the knob stretches as
+    // it travels, like a drop pulled along, then overshoots a touch and settles.
+    val track by animateColorAsState(if (checked) PrismColors.Accent else PrismColors.Well, spring(stiffness = Spring.StiffnessMediumLow), label = "Track")
+    val knobFill by animateColorAsState(if (checked) PrismColors.OnAccent else knobColor(), label = "Knob fill")
     val shape = RoundedCornerShape(50)
     Box(
         modifier
             .size(52.dp, 32.dp)
             .alpha(if (enabled) 1f else 0.45f)
             .clip(shape)
-            .background(if (checked) PrismColors.Accent else PrismColors.Well, shape)
+            .background(track, shape)
             .prismFx(fx, shape)
             .toggleable(checked, enabled = enabled, role = Role.Switch, interactionSource = source, indication = null) {
                 if (it) fx.bloom()
@@ -261,11 +267,18 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
             },
     ) {
         val pill = RoundedCornerShape(50)
+        // How much longer the knob is: pressed, and while it travels (up to 9 dp half-way), centred on where it is.
+        fun travel() = 9.dp * (1f - kotlin.math.abs((target - knob).value - 10f) / 10f).coerceIn(0f, 1f)
         Box(
-            Modifier.offset { IntOffset((knob - if (checked) stretch else 0.dp).roundToPx(), 2.dp.roundToPx()) }
-                .size(28.dp + stretch, 28.dp)
+            Modifier.offset { IntOffset((knob - (if (checked) stretch else 0.dp) - travel() / 2).roundToPx(), 2.dp.roundToPx()) }
+                .layout { m, _ ->
+                    val w = (28.dp + stretch + travel()).roundToPx()
+                    val h = 28.dp.roundToPx()
+                    val placed = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+                    layout(w, h) { placed.place(0, 0) }
+                }
                 .shadow(if (checked) 0.dp else 2.dp, pill, clip = false)
-                .background(if (checked) PrismColors.OnAccent else knobColor(), pill),
+                .background(knobFill, pill),
         )
     }
 }
@@ -346,7 +359,36 @@ fun GlassField(
 // Choices
 // ---------------------------------------------------------------------------------------------
 
-/** Segmented glass control for either/or choices (Video/Audio, Send/Receive). */
+/**
+ * Where a segmented switch's highlight is, in slots (0 = the first option). Its owner keeps it when the switch is drawn
+ * anew, as SubTabs does for each view, so the highlight keeps sliding. beta78: it can be dragged.
+ */
+@androidx.compose.runtime.Stable
+class SegmentLens internal constructor(start: Float) {
+    internal val at = androidx.compose.animation.core.Animatable(start)
+    /** The finger is on it: the highlight follows the finger and squishes a little. */
+    internal var dragging by mutableStateOf(false)
+    internal val squish = androidx.compose.animation.core.Animatable(0f)
+    val position get() = at.value
+}
+
+/** How a segmented highlight travels: a quick spring that settles with a hint of give. */
+private val SegmentSpring = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+
+/** A [SegmentLens] that slides to [index] whenever it changes (and isn't being dragged). */
+@Composable
+fun rememberSegmentLens(index: Int): SegmentLens {
+    val lens = remember { SegmentLens(index.toFloat()) }
+    val reduced = rememberReducedMotion()
+    LaunchedEffect(index) { if (!lens.dragging) lens.at.animateTo(index.toFloat(), if (reduced) androidx.compose.animation.core.snap() else SegmentSpring) }
+    return lens
+}
+
+/**
+ * Segmented glass control for either/or choices (Video/Audio, Send/Receive). Tap an option, or (beta78, owner: "swipe to
+ * switch … in the segmented control bars") drag the highlight along and let go over one: it follows the finger,
+ * squishes a little while held, ticks as it passes each option and springs into place.
+ */
 @Composable
 fun <T> GlassSegmented(
     options: List<Pair<T, String>>,
@@ -354,27 +396,65 @@ fun <T> GlassSegmented(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    lens: (() -> Float)? = null,
+    lens: SegmentLens? = null,
 ) {
     val shape = RoundedCornerShape(PrismRadius.control)
     val view = LocalView.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val reduced = rememberReducedMotion()
+    val index = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    val own = rememberSegmentLens(index)
+    val l = lens ?: own
+    val latestSelected = androidx.compose.runtime.rememberUpdatedState(selected)
+    val latestSelect = androidx.compose.runtime.rememberUpdatedState(onSelect)
+    val latestOptions = androidx.compose.runtime.rememberUpdatedState(options)
     BoxWithConstraints(modifier.height(44.dp).glass(shape, GlassStyle.Tinted).padding(4.dp)) {
         val slot = maxWidth / options.size.coerceAtLeast(1)
-        val index = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
-        // beta60: [lens] is the highlight's place (in slots) when its owner animates it, so it keeps sliding even if
-        // this switch was just drawn anew (SubTabs).
-        val own by animateFloatAsState(index.toFloat(), spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow), label = "Segment")
-        val at: () -> Float = lens ?: { own }
-        // While it travels the lens stretches a little in the direction of travel, then settles (liquid glass).
-        Box(Modifier.offset { IntOffset((slot * at()).roundToPx(), 0) }.width(slot).fillMaxHeight()
+        // While it travels the lens stretches a little in the direction of travel, then settles (liquid glass); held, it
+        // squishes.
+        Box(Modifier.offset { IntOffset((slot * l.at.value).roundToPx(), 0) }.width(slot).fillMaxHeight()
             .graphicsLayer {
-                val travel = kotlin.math.abs(index - at()).coerceAtMost(1f)
-                scaleX = 1f + 0.18f * travel; scaleY = 1f - 0.08f * travel
+                val travel = if (l.dragging) 0f else kotlin.math.abs(index - l.at.value).coerceAtMost(1f)
+                val held = l.squish.value
+                scaleX = 1f + 0.18f * travel + 0.06f * held; scaleY = 1f - 0.08f * travel - 0.1f * held
             }
             .shadow(1.dp, RoundedCornerShape(50), clip = false)
             .background(PrismColors.Surface, RoundedCornerShape(50)))
-        Row(Modifier.fillMaxSize().selectableGroup()) {
-            options.forEach { (key, label) ->
+        Row(Modifier.fillMaxSize().selectableGroup().pointerInput(options.size, enabled) {
+            if (!enabled) return@pointerInput
+            val n = latestOptions.value.size
+            if (n < 2) return@pointerInput
+            val slotPx = size.width.toFloat() / n
+            var near = -1
+            fun settle(to: Int) {
+                l.dragging = false
+                scope.launch { l.squish.animateTo(0f, if (reduced) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.5f, stiffness = 600f)) }
+                scope.launch { l.at.animateTo(to.toFloat(), if (reduced) androidx.compose.animation.core.snap() else SegmentSpring) }
+            }
+            detectHorizontalDragGestures(
+                onDragStart = {
+                    l.dragging = true
+                    near = kotlin.math.round(l.at.value).toInt()
+                    scope.launch { l.at.stop(); l.squish.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 700f)) }
+                },
+                onDragEnd = {
+                    val now = latestOptions.value
+                    val to = kotlin.math.round(l.at.value).toInt().coerceIn(0, now.lastIndex)
+                    settle(to)
+                    if (now[to].first != latestSelected.value) { PrismHaptics.select(view); latestSelect.value(now[to].first) }
+                },
+                onDragCancel = {
+                    settle(latestOptions.value.indexOfFirst { it.first == latestSelected.value }.coerceAtLeast(0))
+                },
+            ) { change, dx ->
+                change.consume()
+                val next = (l.at.value + dx / slotPx).coerceIn(0f, (n - 1).toFloat())
+                scope.launch { l.at.snapTo(next) }
+                val nearest = kotlin.math.round(next).toInt()
+                if (nearest != near) { PrismHaptics.tick(view); near = nearest }
+            }
+        }) {
+            options.forEachIndexed { i, (key, label) ->
                 val active = key == selected
                 Box(
                     Modifier.weight(1f).fillMaxHeight()
@@ -384,7 +464,10 @@ fun <T> GlassSegmented(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    PrismText(label, style = Prism.type.label, color = if (active) PrismColors.White else PrismColors.Muted, maxLines = 1)
+                    // beta78: the label lights up as the highlight comes over it (dragged or sliding), read when drawn.
+                    PrismText(label, style = Prism.type.label, color = PrismColors.Muted, maxLines = 1)
+                    PrismText(label, Modifier.graphicsLayer { alpha = (1f - kotlin.math.abs(l.at.value - i)).coerceIn(0f, 1f) },
+                        style = Prism.type.label, color = PrismColors.White, maxLines = 1)
                 }
             }
         }

@@ -134,6 +134,8 @@ internal fun QueueScreen(jobs: List<DownloadJob>, store: GrabStore, requestNotif
             })
         }
         items(visible, key = { it.id }, contentType = { if (it.state.active) "active" else "finished" }) { job ->
+            // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
+            Box(Modifier.animateItem()) {
             JobCard(job, highlighted == job.id,
                 onRemove = {
                     store.dismiss(job.id)?.let { removed -> toast.show("Removed from queue", "Undo") { store.undo(removed) } }
@@ -151,6 +153,7 @@ internal fun QueueScreen(jobs: List<DownloadJob>, store: GrabStore, requestNotif
                         onPlay(Uri.parse(job.uri), job.fileName)
                     else GrabFiles.open(context, Uri.parse(job.uri), job.fileName, share) }
                     .onFailure { toast.show("Couldn't open the saved file.", error = true) } })
+            }
         }
     }
 }
@@ -189,9 +192,11 @@ private fun JobCard(job: DownloadJob, highlighted: Boolean, onRemove: () -> Unit
                 PrismText(job.plan.title.ifBlank { "Shared link" }, style = Prism.type.body, maxLines = 1)
                 Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     StatusDot(stateColor)
-                    PrismText(listOf(job.state.label, job.plan.description, if (job.state == JobState.DOWNLOADING && job.percent > 0f)
-                        "${job.percent.toInt()}%" else "").filter { it.isNotBlank() }.joinToString(" · "),
-                        style = Prism.type.caption, color = stateColor, maxLines = 1)
+                    PrismText(listOf(job.state.label, job.plan.description).filter { it.isNotBlank() }.joinToString(" · "),
+                        Modifier.weight(1f, fill = false), style = Prism.type.caption, color = stateColor, maxLines = 1)
+                    // beta78: the percentage rolls over as it climbs.
+                    if (job.state == JobState.DOWNLOADING && job.percent > 0f)
+                        dev.nostafobic.prism.design.RollingText("· ${job.percent.toInt()}%", style = Prism.type.caption, color = stateColor)
                 }
                 if (job.status.isNotBlank()) PrismText(job.status, style = Prism.type.caption,
                     color = if (job.state == JobState.FAILED) PrismColors.Fault else PrismColors.Muted,
