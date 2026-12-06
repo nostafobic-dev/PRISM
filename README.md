@@ -46,10 +46,10 @@ PRISM runs on **Android 11 to Android 16** and is built for Android 16. Pick one
 
 | APK | For | Size |
 |---|---|---|
-| `PRISM-2.0.0-beta77-arm64-v8a-optimized.apk` | Almost every phone from the last 7 years (64-bit ARM). **Start with this one** | ~80 MB |
-| `PRISM-2.0.0-beta77-armeabi-v7a-optimized.apk` | Older or budget phones with a 32-bit ARM CPU | ~73 MB |
-| `PRISM-2.0.0-beta77-universal-optimized.apk` | Any device, when you're not sure (contains all four) | ~250 MB |
-| `…-x86_64-optimized.apk`, `…-x86-optimized.apk` | Emulators, Chromebooks, some tablets | ~82 MB |
+| `PRISM-2.0.0-beta77-arm64-v8a-optimized.apk` | Almost every phone from the last 7 years (64-bit ARM). **Start with this one** | ~91 MB |
+| `PRISM-2.0.0-beta77-armeabi-v7a-optimized.apk` | Older or budget phones with a 32-bit ARM CPU | ~82 MB |
+| `PRISM-2.0.0-beta77-universal-optimized.apk` | Any device, when you're not sure (contains all four) | ~270 MB |
+| `…-x86_64-optimized.apk`, `…-x86-optimized.apk` | Emulators, Chromebooks, some tablets | ~90–94 MB |
 
 **Optimized** APKs are release code that isn't debuggable, so they run at full speed. **Debug** APKs (`…-debug.apk`) are the same app with debugging on, which makes them noticeably slower. Both use the same package and public test key, so either one installs over the other and keeps your data.
 
