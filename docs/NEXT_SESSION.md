@@ -14,13 +14,15 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 ### Now
 
 - **beta73 (tabs glide):** done and pushed by session `011tLBP4`; waiting for the owner's phone test.
-- **beta76 (crash on changing tabs, Meniscus end tabs, swipe between pages):** in progress, session `011tLBP4`. versionCode **286**, decisions from **N-168**.
+- **beta76 (crash on changing tabs, Meniscus end tabs, swipe between pages):** done and pushed by session `011tLBP4`; waiting for the owner's phone test. Next: beta77, versionCode **287**, decisions from **N-170**.
 - **beta75 (remote access is Tailscale only):** done and pushed by session `011tLBP4`. The owner removed your own tunnel, bore and the SSH tunnel after comparing them; their code is in `removed_features/remote-tunnels/` (restore notes in its README). The owner's plan has only step 6 (at release: TDLib from source, release signing) left; then the bucket list. Next: beta76, versionCode **286**, decisions from **N-168**.
 - **beta72 (step 3):** done and pushed; waiting for the owner's phone test.
 - **beta71 (step 2, HTTP for browsers):** done and pushed; waiting for the owner's phone test.
 - **Bucket list** (owner liked them, 2026-12-06; after the plan's steps, unless the owner picks one sooner): see `docs/STATUS.md` › "Bucket list".
 
 ### Entries
+
+- 2026-12-06 10:11 · `011tLBP4` · beta76 · **Done, committed `M76` and pushed.** Crash: MeniscusTabBar's ball Crossfade now carries `key to icon`; the drag reads the current tabs (`rememberUpdatedState`); `Beta76Test.theBallsIconSurvivesAChangeOfSide` throws the owner's exception on beta75's code and passes now. End tabs: `meniscusEdge`, end tabs kept clear of the ends. Swipes: `PageSwipe` in `design/PageMotion.kt`, wired in `PrismShell.SideFace` (tabs, rubber band) and `Page.SubTabs` (views, hand on to tabs). Random walk: 3 seeds × 160 steps in the suite; 8 seeds (1,280 steps) run once, no crash. 422 tests (2 skipped, 0 failed), lint and assembleOptimized pass. N-168, N-169.
 
 - 2026-12-06 09:42 · `011tLBP4` · beta76 · Started. Owner's beta log (beta75 on a Xiaomi, Android 17): `NoSuchElementException` in `MeniscusTabBar` (the ball's Crossfade looked up an old side's tab key after the side changed), crashing on tab changes; screenshots: the Meniscus dip misplaced over the first and last tab; and "add the swipe move feature all over the app"; "test everything" before sending. Fixing in `design/MeniscusTabBar.kt`, swipes in `design/PageMotion.kt` (`PageSwipe`), wired in `PrismShell.SideFace` and `SubTabs`.
 - 2026-12-06 09:36 · `011tLBP4` · plugin · Owner: "Remove it entirely." Uninstalled ponytail and its marketplace, deleted `ponytail/` and `.claude/settings.json` (it held only the plugin's entries), and the plugin's local files (plugin cache, `~/.config/ponytail`, its flags in `~/.claude`). Nothing of it is left in the repo or this container.
@@ -37,7 +39,8 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 ## Where we stopped
 
-- **Last release:** `2.0.0-beta75`, versionCode **285**, commit `M75` on `main`: remote access is Tailscale (VPN networks) only, at the owner's word; your own tunnel, bore and the SSH tunnel are in `removed_features/remote-tunnels/` with restore notes; leftovers deleted on phones (`RemoteAccess.forgetRemovedTunnels`); privacy policy 2026-12-06.5; N-167. Next versionCode **286**.
+- **Last release:** `2.0.0-beta76`, versionCode **286**, commit `M76` on `main`: the owner's crash when changing tabs with the Meniscus bar fixed (N-168), the Meniscus dip under the ball over the end tabs (N-168), swiping between tabs and views everywhere (`PageSwipe`, N-169), every-tab and random-walk tests (`Beta76Test`). Next versionCode **287**.
+- **beta75:** `2.0.0-beta75`, versionCode **285**, commit `M75` on `main`: remote access is Tailscale (VPN networks) only, at the owner's word; your own tunnel, bore and the SSH tunnel are in `removed_features/remote-tunnels/` with restore notes; leftovers deleted on phones (`RemoteAccess.forgetRemovedTunnels`); privacy policy 2026-12-06.5; N-167. Next versionCode **286**.
 - **beta74:** `2.0.0-beta74`, versionCode **284**, commit `M74` on `main` (its SSH tunnel removed again in beta75): step 4 of the owner's plan, the built-in SSH tunnel (Hub › Remote access › Your own server (SSH)): JSch 2.28.9 with the key in the Android Keystore, a restricted authorized_keys line (`restrict,port-forwarding,permitlisten`), the server's fingerprint confirmed once and pinned, remote forward to the hub's HTTPS loopback listener; privacy policy 2026-12-06.4; N-166; design `docs/SSH_TUNNEL.md`. Next versionCode **285**.
 - **beta73:** `2.0.0-beta73`, versionCode **283**, commit `M73` on `main`: tabs glide instead of sliding side by side (owner: "it's linear right now"): `PageMotion.Glide`, N-165. Step 4's design is in `docs/SSH_TUNNEL.md`, waiting for the owner. Next versionCode **284**.
 - **beta72:** `2.0.0-beta72`, versionCode **282**, commit `M72` on `main`: step 3 of the owner's plan. The Cloud's Upload and Upload here open PRISM's Files browser as a picker (tap picks, hold picks a folder, only Upload; From another app keeps Android's picker); Safe files reach Android's notification, lock screen and Bluetooth as "From the Safe" · PRISM (`SafeMedia`); the cloud's log is tidied into checked, encrypted checkpoints (`CloudEngine.compact`, daily when idle, Settings › Folder list › Tidy now). N-162 … N-164, `Beta72Test`, 7 new tests in `CloudTest`. Every phone on the cloud should run beta72 before a tidy (older versions don't read checkpoints). Next versionCode **283**.
@@ -77,7 +80,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 - **beta51:** `2.0.0-beta51`, versionCode **261**, commit `M51` on `main`: full-screen swipe zones (left brightness, right volume, middle swipe down minimizes; N-109), a cloud document's progress on its row while it opens (N-110), connection health on phones that cut PRISM's sockets (Phone paused, reconnect at once when unblocked, when stuck 20 s or back on screen; file traffic counts as connected) and a Reconnect button (N-107), a phone-maker background guide with settings intents only (N-108). The owner said this finishes the Cloud side.
 - **Offer the owner (needs their OK, privacy policy):** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` for a one-tap "let PRISM run in the background" dialog. Not added in beta51 (N-108).
 - **beta50:** `2.0.0-beta50`, versionCode **260**, commit `M50` on `main`: video cards two to a row in Files → Videos and Cloud → Videos (`VideoTile`, `videoRows`; N-105), cloud Kinds Photos/Videos/Audio/Documents (no Backups), songs stream right after upload (N-106), generic-type files sorted by extension. beta49 (`M49`) fixed the Library crash (ICU regex, N-104); beta48 the mini bar flash (N-103).
-- **Next:** versionCode **286**, versionName `2.0.0-beta76` (or the stable `2.0.0` when the owner says so), commit `M70: …`, decisions from **N-168**.
+- **Next:** versionCode **287**, versionName `2.0.0-beta77` (or the stable `2.0.0` when the owner says so), commit `M70: …`, decisions from **N-170**.
 - **Waiting for:** the owner's phone test of beta53 (Hub) and beta52/beta51 (and whether the drops in recents stop on HyperOS 4 with the guide's switches on). From beta50: Ask whether old songs show under Cloud → Audio now (if not, under Documents, and with what file ending); the "gone" report wasn't confirmed.
 - **beta47 delivered** (the owner's list, with VLC and YouTube recordings as examples; "don't copy, get the base idea"):
   1. Locked player: one tap shows the overlay (name, times, progress line, slider), the next tap hides it; a swipe only shows it; 5 s auto-hide. `SwipeToUnlock` (design/Media.kt) nudges on a tap, fills a trail, fades the label, glints at rest (N-99).
@@ -99,7 +102,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
   - `app/build.gradle.kts`: bump `versionCode` and `versionName`.
   - `CHANGELOG.md`: new section at the top with **Changed** and **Test this** (first line: "**You → PRISM** reads `<version> (<code>)`").
   - `docs/ROADMAP.md`: a table for the beta (✅ code + tests, N-xx).
-  - `docs/DECISIONS.md`: a row per choice (next number **N-168**).
+  - `docs/DECISIONS.md`: a row per choice (next number **N-170**).
   - `docs/STATUS.md`: the "Written …" line and a row in Done.
   - `README.md`: the status line and the three APK names.
   - `RECALL.md`: a row (owner's words, what was built) and the **Version** line.
@@ -132,7 +135,7 @@ timeout 590 ./gradlew --init-script tools/cloud/mirror.gradle :app:testDebugUnit
 ```
 
 - APK: `app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`. Check it with `/root/android-sdk/build-tools/36.0.0/aapt2 dump badging <apk> | head -1`.
-- Test count: sum `tests/failures/errors` over `app/build/test-results/testDebugUnitTest/*.xml` (beta75: 415 tests, 2 skipped, 0 failed).
+- Test count: sum `tests/failures/errors` over `app/build/test-results/testDebugUnitTest/*.xml` (beta76: 422 tests, 2 skipped, 0 failed).
 - **Regexes:** Android runs ICU regex, stricter than the JVM tests (a bare `}` crashes on the phone only). Escape braces; `Beta49Test` scans every literal. To check a pattern for real: the build machine has `libicui18n.so.74` (declare `uregex_open_74` in a small C file and link it).
 - Screenshots: Robolectric draws the decorView into `app/build/screenshots/*.png`; look at them after UI changes. Dialog windows (GlassDialog) and video surfaces aren't captured.
 - Web pages: serve `app/src/main/assets/hub/` with `python3 -m http.server` and check with Playwright (preinstalled Chromium) in both colour schemes.
