@@ -75,16 +75,24 @@ Written 2026-12-06, at `2.0.0-beta70` (versionCode 280). beta70 (step 5 of the o
 
 Details: `CHANGELOG.md` (user-facing, with a **Test this** list per version) and `docs/DECISIONS.md` (why, N-29 to N-56).
 
+## Left: the owner's plan (2026-12-06), one beta each
+
+1. ✅ beta69: live watch party, connect first then watch, privacy policy.
+2. **HTTP for browsers:** browsers on Wi-Fi, hotspot and Tailscale use plain HTTP, with a warning that suggests the app; public tunnels keep HTTPS for browsers; app-to-app stays HTTPS (pinned). Privacy policy update (the owner agreed).
+3. **Cloud merge:** the Cloud side shows only the cloud (uploads from Files' "Upload to Cloud" and an Upload button); Safe file names hidden in the media notification; the cloud log compacted over time.
+4. **Built-in SSH tunnel**, only if it can be seamless.
+5. ✅ beta70: You → Style (Motion, Icons, Tab bar).
+6. **At release:** TDLib built from Telegram's official source (GitHub Actions) in place of the JitPack prebuild; release signing with the owner's own key (never in the repo).
+
 ## Left: limits in what's built
 
-1. **Phone-to-phone sending runs in the app, not a service.** A long transfer continues while PRISM is in the background, but Android may stop it if the phone is short of memory; keep PRISM open for big files. The Wi-Fi Direct code (`NearbyLinks`, `NativeLink`, `LinkReceiver`, `LinkPanel`) is unused since beta11 and can be deleted.
-2. **Remaining overlap, kept on purpose:** the Cloud side's Phone view reuses the Files side's browser (the owner asked for a two-sided manager). Ask the owner before merging.
+1. **Phone-to-phone sending runs in the app, not a service.** A long transfer continues while PRISM is in the background, but Android may stop it if the phone is short of memory; keep PRISM open for big files.
+2. **The Wi-Fi Direct code** (`NearbyLinks`, `NativeLink`, `LinkReceiver`, `LinkPanel`) is unused since beta11 but **kept on purpose** (owner, 2026-12-06): it may be used after the stable release.
+3. Optional, not planned: streaming large encrypted cloud videos without a full download.
 
-## Left: bigger items (roadmap)
+## After the stable release
 
-1. **Build TDLib from Telegram's official source** (GitHub Actions) and replace the JitPack prebuild `com.github.tdlibx:td:1.8.56`. Required before any public release.
-2. **Release signing** with the owner's own key (never in the repo), then the **open-source release** (phase 5), then **desktop** (deferred). See `docs/FUTURE.md`.
-3. Optional: SSH reverse tunnel; streaming large encrypted cloud videos without a full download; hiding Safe file names in the media notification; compacting the cloud log.
+The open-source release (phase 5), then desktop (deferred), then new features step by step. See `docs/FUTURE.md`.
 
 ## Confirmed on the owner's phone
 
