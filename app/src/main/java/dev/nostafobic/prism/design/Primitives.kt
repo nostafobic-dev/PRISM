@@ -57,8 +57,9 @@ fun PrismIcon(
     size: Dp = 22.dp,
     tint: Color = LocalContentColor.current,
 ) {
+    // beta70: the icon style chosen in You → Style (PRISM's own, or Phosphor's in five weights).
     Image(
-        painter = painterResource(icon),
+        painter = painterResource(PhosphorIcons.of(icon, LocalIconStyle.current)),
         contentDescription = contentDescription,
         modifier = modifier.size(size),
         colorFilter = ColorFilter.tint(tint),

@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2.0.0-beta70 · 2026-12-06
+
+The owner: "I like the current motion, animation and tab bar, the overall design too. So keep them all. Make options for motion animation, icons, tab bars like themes"; then: "Did you do the theme part? ... I didn't find any animation, icon, tab bar, and motion character animation option." Step 5 of the plan, brought forward.
+
+**Added**
+- **You → Style** (N-157), under Themes: three choices made the way themes are, with small chips, each working with any theme. PRISM's own motion, icons and tab bar stay the defaults, so nothing changes until you pick something else.
+- **Motion** (N-158): **Classic** (PRISM's own, unchanged), **Playful** (bouncy, deeper presses, springs that overshoot), **Calm** (slow and soft, nothing bounces), **Crisp** (fast and precise, settles at once) and **Electric** (snappy with a jolt). One choice changes every press, row and card arriving, tap ring, icon pop, page slide and tab change across the app. A small track under the chips shows each one's character as you pick it.
+- **Icons** (N-159): **PRISM** (its own) or Phosphor's icons in **Light**, **Regular**, **Bold**, **Fill** or **Duotone**: 91 of PRISM's icons in each, everywhere in the app. The ±10 s skip buttons keep PRISM's own (they show their digits). Each chip shows three icons in its style.
+- **Tab bar** (N-160): **Glass** (the floating pill, unchanged) or **Meniscus**: a dark bar whose top dips around a raised ball in the theme's accent. The ball rolls to the tab you tap on the motion style's spring, shows each tab's icon as it passes (with a light tick), the tab's name under it and a soft glow beneath the bar. You can also drag the ball along the bar and let go over a tab. In a theme with a dark title colour (Sorbet, Crema…) the bar takes that colour.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta70 (280)`.
+- [ ] You → Style: Motion, Icons and Tab bar show Classic, PRISM and Glass chosen; the app looks and moves as in beta69.
+- [ ] Pick each motion: the dot on the track shows its feel; then press buttons, switch tabs and pages, open a list. Playful bounces, Calm glides, Crisp snaps, Electric jolts.
+- [ ] Pick each icon style: the tab bar, top bar, menus and file rows change at once; the player's ±10 s buttons keep their digits.
+- [ ] Pick **Meniscus**: tap tabs (the ball rolls, a tick per tab it passes), drag the ball and let go; the name under the ball; try a light theme, a dark one, Sorbet and Crema. Nothing on the pages hides under the bar.
+- [ ] Close and reopen PRISM: the three choices are kept. Android's "Remove animations" still stops the motion.
+- [ ] Everything in beta69's and earlier **Test this** below.
+
 ## 2.0.0-beta69 · 2026-12-06
 
 The owner's verdict on what's left, step 1: "fix the app watch party so it follows the host, and remove every control from the watch party player (web and app) as it's playing live, just a live logo at the top right corner, still keep the seek bar so the user can see the time... remove the broadcast link sharing completely, users now need to connect first and then they can watch. Both for app and web." And: update the privacy policy.

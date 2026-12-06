@@ -78,7 +78,7 @@ fun Modifier.tapPulse(source: InteractionSource, shape: Shape = CircleShape, col
     val reduced = rememberReducedMotion()
     LaunchedEffect(source) {
         source.interactions.collect { interaction ->
-            if (interaction is PressInteraction.Release && !reduced) launch { t.snapTo(0f); t.animateTo(1f, tween(460, easing = FastOutSlowInEasing)) }
+            if (interaction is PressInteraction.Release && !reduced) launch { t.snapTo(0f); t.animateTo(1f, tween(PrismStyle.motion.pulseMs, easing = FastOutSlowInEasing)) }
         }
     }
     this.drawBehind {
@@ -99,7 +99,7 @@ fun Modifier.tapPop(source: InteractionSource): Modifier = composed {
     val reduced = rememberReducedMotion()
     LaunchedEffect(source) {
         source.interactions.collect { interaction ->
-            if (interaction is PressInteraction.Release && !reduced) launch { s.snapTo(0.82f); s.animateTo(1f, spring(dampingRatio = 0.38f, stiffness = 520f)) }
+            if (interaction is PressInteraction.Release && !reduced) launch { val m = PrismStyle.motion; s.snapTo(m.popFrom); s.animateTo(1f, m.pop()) }
         }
     }
     this.graphicsLayer { scaleX = s.value; scaleY = s.value }

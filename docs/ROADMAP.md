@@ -2,6 +2,16 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta70: Style options for motion, icons and tab bar (owner's verdict, step 5)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `design/Style.kt`: `MotionStyle` (Classic, Playful, Calm, Crisp, Electric), `IconStyle`, `BarStyle`, `PrismStyle`; GrabStore keeps them; `PrismTheme` provides them | ✅ code + test (`Beta70Test`) (N-157, N-158) |
+| 2 | Motion helpers read the chosen style: press, release, entrance, pulse, pop, page, tab | ✅ code + test (Classic equals beta69's values) (N-158) |
+| 3 | Phosphor icons (`tools/icons/phosphor.py`, 91 icons × 5 weights, `PhosphorIcons`, `licenses/Phosphor-MIT.txt`) resolved in `PrismIcon` | ✅ code + test + contact sheet (`beta70-icons`) (N-159) |
+| 4 | Meniscus tab bar (`design/MeniscusTabBar.kt`): ball rolls on the motion spring, drag, tick, label, glow; `TabBarClearance` | ✅ code + test + screenshots · *Test this* on a phone (N-160) |
+| 5 | You → Style picker (`StylePicker.kt`) | ✅ code + test + screenshots (`beta70-style-picker*`) (N-157) |
+
 ## 2.0.0-beta69: connect-to-watch, live watch party, privacy policy (owner's verdict, step 1)
 
 | # | Item | Status |
@@ -32,7 +42,7 @@
 | 2 | An opening per theme (`IntroScenes.kt`: `IntroStyle`, `IntroKit`, one clock), intro takes the shown look | ✅ code + test + 33 frames (`beta66-intro-*`) · *Test this* on a phone (N-148) |
 | 3 | Logo rebuilt as clean geometry (`tools/logo/geometry.py`), PrismMark.kt, launcher vectors, brand.png regenerated | ✅ code + test (`BrandScreenshotTest`) (N-149) |
 | 4 | Launch screen in the theme's colour (`SplashLooks`, `splash_looks.xml` day/night) and window background | ✅ code + test (`Beta66Test`) · *Test this* on a phone (N-150) |
-| 5 | Phosphor icons, Meniscus tab bar, motion characters (planned rounds) | ⏭ moved to beta67–69 |
+| 5 | Phosphor icons, Meniscus tab bar, motion characters (planned rounds) | ⏭ done in beta70 as choices in You → Style |
 
 ## 2.0.0-beta65: themes, round one of four (owner)
 
@@ -44,9 +54,9 @@
 | 4 | Surfaces: flat or tinted glass per theme; menus, windows and notices solid | ✅ code (N-144) |
 | 5 | Slowly moving backdrop (`design/Silk.kt`) | ✅ code (N-145) |
 | 6 | Theme gallery in You, By day / By night | ✅ code (N-146) |
-| 7 | Phosphor icons per theme (beta66) | ⏳ |
-| 8 | Meniscus tab bar for the new themes (beta67) | ⏳ |
-| 9 | Motion characters per theme and the motion rules everywhere (beta68) | ⏳ |
+| 7 | Phosphor icons per theme (beta66) | ✅ beta70, as a choice for any theme (N-159) |
+| 8 | Meniscus tab bar for the new themes (beta67) | ✅ beta70, as a choice for any theme (N-160) |
+| 9 | Motion characters per theme and the motion rules everywhere (beta68) | ✅ beta70, motion characters as a choice for any theme (N-158) |
 
 ## 2.0.0-beta64: pages slide side by side, smoothly (owner)
 

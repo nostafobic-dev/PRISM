@@ -57,10 +57,10 @@ object PrismMotion {
     const val PressDepth = 0.955f
     /** Large surfaces (tiles, cards, rows) sink less, or they feel heavy. */
     const val PressDepthLarge = 0.982f
-    /** Going down is quick and critically damped… */
-    val pressIn = spring<Float>(dampingRatio = 1f, stiffness = 1_600f)
+    /** Going down is quick and critically damped… (beta70: from the chosen motion style, You → Style). */
+    val pressIn get() = PrismStyle.motion.press<Float>()
     /** …coming back overshoots a touch, like iOS 27's liquid glass. */
-    val pressOut = spring<Float>(dampingRatio = 0.48f, stiffness = 520f)
+    val pressOut get() = PrismStyle.motion.release<Float>()
 }
 
 /**
@@ -149,7 +149,8 @@ private class LiquidPressNode(private var source: InteractionSource, private var
                     else -> return@collect
                 }
                 val down = presses.isNotEmpty()
-                launch { scale.animateTo(if (down) depth else 1f, if (down) PrismMotion.pressIn else PrismMotion.pressOut) }
+                // beta70: the chosen motion style sinks deeper or shallower and springs back its own way.
+                launch { scale.animateTo(if (down) PrismStyle.motion.depth(depth) else 1f, if (down) PrismMotion.pressIn else PrismMotion.pressOut) }
             }
         }
     }
@@ -268,11 +269,12 @@ fun Modifier.entrance(): Modifier = composed {
     val order = remember { if (entrance != null && android.os.SystemClock.uptimeMillis() - entrance.start < 600) entrance.next() else -1 }
     if (order < 0 || reduced) return@composed Modifier
     val t = remember { Animatable(0f) }
+    val motion = LocalMotionStyle.current
     androidx.compose.runtime.LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(minOf(order, 9) * 45L)
-        t.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 300f))
+        kotlinx.coroutines.delay(minOf(order, 9) * motion.entranceStepMs)
+        t.animateTo(1f, motion.entrance())
     }
-    Modifier.graphicsLayer { alpha = t.value.coerceIn(0f, 1f); translationY = (1f - t.value) * 18.dp.toPx() }
+    Modifier.graphicsLayer { alpha = t.value.coerceIn(0f, 1f); translationY = (1f - t.value) * motion.entranceRiseDp.dp.toPx() }
 }
 
 /** A slow, gentle float for empty-state icons. Still with reduced motion. */

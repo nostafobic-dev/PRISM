@@ -73,6 +73,7 @@ fun GlassTabBar(
         tabs.forEach { tab ->
             val source = remember { MutableInteractionSource() }
             val active = tab.key == selected
+            val motion = LocalMotionStyle.current
             val fill by animateColorAsState(if (active) PrismColors.Accent else Color.Transparent, spring(stiffness = Spring.StiffnessMediumLow), label = "Tab fill")
             val tint by animateColorAsState(if (active) PrismColors.OnAccent else PrismColors.Muted, label = "Tab tint")
             Row(
@@ -90,7 +91,7 @@ fun GlassTabBar(
                         interactionSource = source,
                         indication = null,
                     )
-                    .animateContentSize(spring(dampingRatio = 0.78f, stiffness = 420f))
+                    .animateContentSize(motion.tab())
                     .padding(horizontal = if (active) 18.dp else 14.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -99,7 +100,7 @@ fun GlassTabBar(
                 val bounce = remember { androidx.compose.animation.core.Animatable(1f) }
                 val seen = remember { booleanArrayOf(false) }
                 androidx.compose.runtime.LaunchedEffect(active) {
-                    if (active && seen[0]) { bounce.snapTo(0.78f); bounce.animateTo(1f, spring(dampingRatio = 0.36f, stiffness = 460f)) }
+                    if (active && seen[0]) { bounce.snapTo(motion.popFrom - 0.04f); bounce.animateTo(1f, motion.pop()) }
                     seen[0] = true
                 }
                 Box(Modifier.landingBounce(fly, "tab:${tab.key}").graphicsLayer { scaleX = bounce.value; scaleY = bounce.value; rotationZ = (1f - bounce.value) * -40f }) {

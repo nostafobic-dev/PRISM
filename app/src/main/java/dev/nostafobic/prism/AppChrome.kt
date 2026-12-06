@@ -599,6 +599,10 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
         SectionTitle("Themes", "One for the day, one for the night.")
         // beta65 (owner): the theme presets.
         ThemeGallery(store, prefs)
+        GlassDivider()
+        // beta70 (owner): motion, icons and the tab bar, chosen like themes.
+        SectionTitle("Style", "How PRISM moves, its icons and its tab bar. Each goes with any theme.")
+        StylePicker(store, prefs)
         // beta22: every buzz in PRISM goes through one switch.
         val vibrationContext = androidx.compose.ui.platform.LocalContext.current
         var vibration by remember { mutableStateOf(dev.nostafobic.prism.design.PrismHaptics.enabled) }

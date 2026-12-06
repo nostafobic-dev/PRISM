@@ -36,8 +36,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 /** About how long a page change takes to settle. */
 const val PageChangeMs = 480
 
-/** The spring every page change uses: no bounce, quick but plainly visible. */
-private val pageSpring = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 340f)
+/** The spring every page change uses: no bounce, quick but plainly visible (beta70: the chosen motion style's). */
+private val pageSpring get() = PrismStyle.motion.page<Float>()
 
 /** How the next change goes: forward (the new page comes from the right) or back (from the left). */
 private class PageDirection { var forward = true }

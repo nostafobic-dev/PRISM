@@ -135,6 +135,10 @@ data class Preferences(
     /** beta65: the theme used by day and by night (the top bar's Day/Night/Auto picks between them). */
     val dayLook: String = "light",
     val nightLook: String = "dark",
+    /** beta70: how PRISM moves, which icons it draws and which tab bar it shows (You → Style). */
+    val motion: String = "classic",
+    val icons: String = "prism",
+    val bar: String = "glass",
 ) {
     companion object { const val HUB_PORT = 7743 }
 
@@ -161,10 +165,12 @@ class GrabStore private constructor(context: Context) {
         prefs.getString("fileOrder", "-date") ?: "-date", prefs.getInt("largeMb", 100), prefs.getBoolean("toured", false),
         prefs.getBoolean("sideHoldHint", false),
         prefs.getString("dayLook", "light") ?: "light", prefs.getString("nightLook", "dark") ?: "dark",
+        prefs.getString("motion", "classic") ?: "classic", prefs.getString("icons", "prism") ?: "prism", prefs.getString("bar", "glass") ?: "glass",
     ))
     val settings = config.asStateFlow()
 
     init {
+        config.value.let { dev.nostafobic.prism.design.PrismStyle.set(it.motion, it.icons, it.bar) }
         // MP4Vault was removed in beta07; drop what it kept.
         if (prefs.contains("vaultHistoryRecords") || prefs.contains("vaultHistory")) prefs.edit().remove("vaultHistoryRecords").remove("vaultHistory").apply()
     }
@@ -179,8 +185,10 @@ class GrabStore private constructor(context: Context) {
             .putBoolean("liveBlur", next.liveBlur).putString("theme", next.theme)
             .putInt("hubPort", next.hubPort).putBoolean("showHidden", next.showHidden).putString("fileOrder", next.fileSort)
             .putInt("largeMb", next.largeMb).putBoolean("toured", next.toured).putBoolean("sideHoldHint", next.sideHint)
-            .putString("dayLook", next.dayLook).putString("nightLook", next.nightLook).apply()
+            .putString("dayLook", next.dayLook).putString("nightLook", next.nightLook)
+            .putString("motion", next.motion).putString("icons", next.icons).putString("bar", next.bar).apply()
         config.value = next
+        dev.nostafobic.prism.design.PrismStyle.set(next.motion, next.icons, next.bar)
     }
 
     @Synchronized fun enqueue(plan: DownloadPlan): DownloadJob {

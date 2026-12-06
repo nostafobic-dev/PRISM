@@ -4,7 +4,9 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -33,9 +35,14 @@ fun PrismTheme(
 ) {
     val shown = look ?: if (dark ?: androidx.compose.foundation.isSystemInDarkTheme()) PrismLooks.Dark else PrismLooks.Light
     val typography = remember(shown.type) { shown.type.typography() }
+    // beta70: the motion, icon and tab bar styles chosen in You → Style.
+    val styles by PrismStyle.current.collectAsState()
     val palette = shown.palette
     CompositionLocalProvider(
         LocalLook provides shown,
+        LocalMotionStyle provides styles.motion,
+        LocalIconStyle provides styles.icons,
+        LocalBarStyle provides styles.bar,
         LocalPalette provides palette,
         LocalPrismTypography provides typography,
         LocalTextStyle provides typography.body.copy(color = palette.ink),

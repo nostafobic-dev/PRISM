@@ -62,7 +62,11 @@ import kotlin.math.abs
 import kotlin.math.sign
 
 private val TopBarHeight = 56.dp
-private val TabBarClearance = 66.dp + PrismSpace.l + PrismSpace.s
+private val GlassClearance = 66.dp + PrismSpace.l + PrismSpace.s
+/** beta70: room above the tab bar for pages and the mini player; the Meniscus bar's ball stands 22 dp higher. */
+private val TabBarClearance: androidx.compose.ui.unit.Dp
+    @androidx.compose.runtime.Composable @androidx.compose.runtime.ReadOnlyComposable
+    get() = if (dev.nostafobic.prism.design.LocalBarStyle.current == dev.nostafobic.prism.design.BarStyle.Meniscus) GlassClearance + 22.dp else GlassClearance
 /** The mini player's height and the gap above it. */
 private val MiniRoom = 64.dp + PrismSpace.s
 
@@ -241,7 +245,11 @@ private fun BoxScope.Chrome(
         label = "Bottom bar",
     ) { custom ->
         Box(Modifier.shadowSafeFade(this)) {
-            if (custom != null) custom() else GlassTabBar(tabs = tabs, selected = selected, onSelect = onSelect, modifier = Modifier.fillMaxWidth())
+            // beta70: the tab bar chosen in You → Style.
+            if (custom != null) custom()
+            else if (dev.nostafobic.prism.design.LocalBarStyle.current == dev.nostafobic.prism.design.BarStyle.Meniscus)
+                dev.nostafobic.prism.design.MeniscusTabBar(tabs = tabs, selected = selected, onSelect = onSelect, modifier = Modifier.fillMaxWidth())
+            else GlassTabBar(tabs = tabs, selected = selected, onSelect = onSelect, modifier = Modifier.fillMaxWidth())
         }
     }
 }
