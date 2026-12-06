@@ -76,11 +76,9 @@ Details: `CHANGELOG.md` (user-facing, with a **Test this** list per version) and
 ## Left: limits in what's built
 
 1. **Watch party in the app.** The web player follows the host's play/pause; the in-app viewer (`watch/WatchActivity`) plays a friend's files on its own and ignores the broadcast's `party` state.
-2. **QR codes are read from one photo**, not a live viewfinder (no camera permission, N-47). A blurry photo means trying again.
-3. **Web audio language switching** works only where the browser exposes `audioTracks` (Safari). The app switches audio tracks everywhere; the web player offers subtitles everywhere.
-4. **A broadcast link shared through another app** may lose its `#ca=` fingerprint; PRISM then shows the fingerprint once to compare with the friend's Hub → Connect.
-5. **Phone-to-phone sending runs in the app, not a service.** A long transfer continues while PRISM is in the background, but Android may stop it if the phone is short of memory; keep PRISM open for big files. The Wi-Fi Direct code (`NearbyLinks`, `NativeLink`, `LinkReceiver`, `LinkPanel`) is unused since beta11 and can be deleted.
-6. **Remaining overlap, kept on purpose:** the Cloud side's Phone view reuses the Files side's browser (the owner asked for a two-sided manager). Ask the owner before merging.
+2. **A broadcast link shared through another app** may lose its `#ca=` fingerprint; PRISM then shows the fingerprint once to compare with the friend's Hub → Connect.
+3. **Phone-to-phone sending runs in the app, not a service.** A long transfer continues while PRISM is in the background, but Android may stop it if the phone is short of memory; keep PRISM open for big files. The Wi-Fi Direct code (`NearbyLinks`, `NativeLink`, `LinkReceiver`, `LinkPanel`) is unused since beta11 and can be deleted.
+4. **Remaining overlap, kept on purpose:** the Cloud side's Phone view reuses the Files side's browser (the owner asked for a two-sided manager). Ask the owner before merging.
 
 ## Left: bigger items (roadmap)
 
