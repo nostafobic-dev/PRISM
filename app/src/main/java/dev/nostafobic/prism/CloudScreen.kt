@@ -943,6 +943,9 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, acco
         when {
             current == HOME -> CloudHomePage(cloud, account, openSafe) { go(current, it) }
             current.startsWith(UPLOAD) -> CloudUploadPicker(cloud, prefs, current.removePrefix(UPLOAD)) { place = returnTo }
+            // beta77: photo albums' Edit albums and Look-alikes, from the home's Albums section.
+            current == ALBUMS_EDIT -> CloudAlbumsEdit(cloud) { place = HOME }
+            current == LOOKALIKES -> CloudLookAlikes(cloud) { place = HOME }
             else -> CloudBrowse(cloud, prefs, space, current, open = { go(current, it) }, up = { up(current) })
         }
     }
@@ -969,7 +972,7 @@ private fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, o
         CloudHomeContent(account, usage.second.toLong(), all.count { it.folder }, Formatter.formatShortFileSize(context, usage.first), stats, special,
             onUpload = { open(UPLOAD + CloudIndex.ROOT) }, onFolder = { newFolder = true },
             onSync = { cloud.refresh(); toast.show("Checking for changes") }, openSafe = openSafe, open = open,
-            banner = { CloudConnectionCard(cloud, problem) })
+            banner = { CloudConnectionCard(cloud, problem) }, albums = { CloudAlbums(cloud, version, open) })
     }
     if (newFolder) NewFolderDialog(true, false, { newFolder = false }) { name, encrypted ->
         newFolder = false
@@ -980,7 +983,8 @@ private fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, o
 /** What the Cloud home shows, for the screen and its screenshot test. [stats] is count and bytes per kind. */
 @Composable
 internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: String, stats: Map<String, Pair<Int, Long>>, special: List<CloudNode>,
-    onUpload: () -> Unit, onFolder: () -> Unit, onSync: () -> Unit, openSafe: () -> Unit, open: (String) -> Unit, banner: @Composable () -> Unit = {}) {
+    onUpload: () -> Unit, onFolder: () -> Unit, onSync: () -> Unit, openSafe: () -> Unit, open: (String) -> Unit, banner: @Composable () -> Unit = {},
+    albums: @Composable () -> Unit = {}) {
     val context = LocalContext.current
     PrismPage {
         LargeTitle("Cloud", account)
@@ -999,6 +1003,7 @@ internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: 
                 if (pair.size == 1) Box(Modifier.weight(1f))
             }
         }
+        albums()
         GroupLabel("Places")
         GlassPanel(spacing = PrismSpace.xs, contentPadding = androidx.compose.foundation.layout.PaddingValues(PrismSpace.s)) {
             PlaceRow(R.drawable.ic_folder_grid, "Cloud Explorer", "$folders folder${if (folders == 1) "" else "s"} · $files file${if (files == 1L) "" else "s"}") {
@@ -1085,17 +1090,24 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
     val index = cloud.engineFor(space)?.index
     val folderId = place.removePrefix("dir:").takeIf { place.startsWith("dir:") }
     val kind = place.removePrefix("kind:").takeIf { place.startsWith("kind:") }
+    // beta77: an album's photos and videos ("album:<key>"; never in the Safe).
+    val album = place.removePrefix(ALBUM_PLACE).takeIf { place.startsWith(ALBUM_PLACE) && !safe }
+    val albumsVersion by dev.nostafobic.prism.photos.PhotoAlbums.cloud.version.collectAsState()
+    val albumSet by dev.nostafobic.prism.photos.PhotoAlbums.albums.collectAsState()
+    val albumsWork by dev.nostafobic.prism.photos.PhotoAlbums.cloud.work.collectAsState()
+    var movingTo by remember { mutableStateOf(false) }
     // A folder deleted on another phone: go back up.
     val gone = folderId != null && folderId != CloudIndex.ROOT && index != null && index.get(folderId) == null
     LaunchedEffect(gone) { if (gone) up() }
     var sortKey by rememberSaveable(place) { mutableStateOf(prefs.fileSort) }
     val sort = FileSort.of(sortKey)
     val counts = remember(version, space) { index?.all()?.groupingBy { it.parent }?.eachCount().orEmpty() }
-    val entries = remember(version, place, sortKey, space) {
+    val entries = remember(version, place, sortKey, space, if (album != null) albumsVersion else 0) {
         val raw = when {
             index == null -> emptyList()
             folderId != null -> index.children(folderId)
             kind != null -> index.all().filter { !it.folder && kindOf(it) == kind }
+            album != null -> index.all().filter { !it.folder && dev.nostafobic.prism.photos.PhotoAlbums.cloud.albumOf(it.id) == album }
             else -> emptyList()
         }
         sortCloud(raw, sort, counts)
@@ -1103,6 +1115,7 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
     val path = remember(version, folderId, space) { folderId?.let { index?.path(it) }.orEmpty() }
     val title = when {
         kind != null -> CLOUD_KINDS.firstOrNull { it.first == kind }?.second ?: "Files"
+        album != null -> albumSet.label(album)
         folderId == CloudIndex.ROOT -> if (safe) "Safe" else "Cloud Explorer"
         else -> path.lastOrNull()?.name ?: if (safe) "Safe" else "Cloud Explorer"
     }
@@ -1272,7 +1285,7 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
     }
     // beta25: photos as the Google Photos-style grid; a picture opens growing out of its tile and lands back.
     // beta50 (owner): videos are their own kind, two to a row like the Library's.
-    val grid = kind == "photos"
+    val grid = kind == "photos" || album != null
     val videos = kind == "videos"
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val touch = remember { MediaGridTouch(gridState, scope) }
@@ -1302,7 +1315,9 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
                 }
             }
             if (entries.isEmpty()) item(key = "empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
-                EmptyState(R.drawable.ic_photo, "Nothing here", "Photos in your cloud appear here.")
+                if (album != null) EmptyState(albumIcon(album), "Nothing here yet",
+                    "Photos and videos sorted into this album appear here. To add one, hold it in another album, then More → Move to album.")
+                else EmptyState(R.drawable.ic_photo, "Nothing here", "Photos in your cloud appear here.")
             }
             else mediaTiles(
                 entries.map { n ->
@@ -1377,12 +1392,23 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         dev.nostafobic.prism.design.GlassMenu(listOfNotNull(
             one?.takeIf { !it.folder }?.let { node -> dev.nostafobic.prism.design.MenuItem(R.drawable.ic_eye, "Open in another app") { stop(); if (safe) external = node else openExternally(node) } },
             one?.let { node -> dev.nostafobic.prism.design.MenuItem(R.drawable.ic_edit, "Rename") { renaming = node } },
+            // beta77: with the cloud's albums on, photos and videos can be put in another album (or a new one).
+            if (!safe && albumsWork != dev.nostafobic.prism.photos.PhotoAlbums.Work.Off && nodes().any { it.kind == CloudNode.Kind.Image || it.kind == CloudNode.Kind.Video })
+                dev.nostafobic.prism.design.MenuItem(R.drawable.ic_albums, "Move to album") { movingTo = true } else null,
             dev.nostafobic.prism.design.MenuItem(R.drawable.ic_info, "Details") { details = true },
             dev.nostafobic.prism.design.MenuItem(R.drawable.ic_invert, "Invert selection") {
                 val now = entries.map { it.id }.filter { it !in selected }
                 selected.clear(); selected.addAll(now); dev.nostafobic.prism.design.PrismHaptics.select(view)
             },
         ), onDismiss = { more = false })
+    }
+    if (movingTo) MoveToAlbumMenu(album, { movingTo = false }) { key ->
+        movingTo = false
+        val media = nodes().filter { it.kind == CloudNode.Kind.Image || it.kind == CloudNode.Kind.Video }.map { it.id }
+        dev.nostafobic.prism.photos.PhotoAlbums.move(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud, media, key)
+        stop()
+        dev.nostafobic.prism.design.PrismHaptics.confirm(view)
+        toast.show(if (media.size == 1) "Moved to ${albumSet.label(key)}" else "Moved ${media.size} to ${albumSet.label(key)}")
     }
     if (moving) {
         val ids = selected.toList()
@@ -1444,6 +1470,115 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         }, kind = ButtonKind.Primary)
     }) {
         Note("Move removes each original from the phone once it's safely stored in the Safe. Copy leaves the originals where they are.")
+    }
+}
+
+// -------------------------------------------------------------------------------------------------
+// Photo albums (beta77, N-170): the cloud's photos, sorted on this phone from their previews
+// -------------------------------------------------------------------------------------------------
+
+/** The cloud's photos and videos, newest first, grouped by the album each shows in. */
+private fun cloudAlbumMembers(cloud: Cloud): Map<String, List<CloudNode>> {
+    val shelf = dev.nostafobic.prism.photos.PhotoAlbums.cloud
+    val out = LinkedHashMap<String, MutableList<CloudNode>>()
+    cloud.engine?.index?.all()?.filter { !it.folder }?.sortedByDescending { cloudDate(it) }?.forEach { n ->
+        shelf.albumOf(n.id)?.let { out.getOrPut(it) { ArrayList() }.add(n) }
+    }
+    return out
+}
+
+/** The Cloud home's Albums section, and Look-alikes under it. New uploads are sorted as the home opens or the cloud changes. */
+@Composable
+private fun CloudAlbums(cloud: Cloud, cloudVersion: Long, open: (String) -> Unit) {
+    val context = LocalContext.current
+    val albums = dev.nostafobic.prism.photos.PhotoAlbums
+    val side = dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud
+    LaunchedEffect(Unit) { albums.load(context) }
+    val work by albums.cloud.work.collectAsState()
+    val version by albums.cloud.version.collectAsState()
+    val set by albums.albums.collectAsState()
+    LaunchedEffect(cloudVersion) { if (albums.cloudOpen(cloud)) albums.refresh(context, side) { albums.cloudItems(cloud) } }
+    val members = remember(cloudVersion, version) { cloudAlbumMembers(cloud) }
+    val cards = remember(members, set) {
+        albumCards(set, members.mapValues { it.value.size }) { key ->
+            val newest = members[key]?.firstOrNull { it.thumb != null }
+            (newest?.id to newest?.thumb) to newest?.let { n -> suspend { cloud.thumbnail(n) } }
+        }
+    }
+    AlbumsSection(work, cards, "in your cloud from its small preview, here on the phone (never the Safe's)",
+        onSort = { if (albums.cloudOpen(cloud)) albums.sort(context, side) { albums.cloudItems(cloud) } },
+        onStop = { albums.stop(side) }, onEdit = { open(ALBUMS_EDIT) }, open = open) {
+        GlassPanel(spacing = PrismSpace.xs, contentPadding = androidx.compose.foundation.layout.PaddingValues(PrismSpace.s)) {
+            PlaceRow(R.drawable.ic_duplicate, "Look-alikes", "Bursts and re-saved copies of the same photo") { open(LOOKALIKES) }
+        }
+    }
+}
+
+@Composable
+private fun CloudAlbumsEdit(cloud: Cloud, onBack: () -> Unit) {
+    val version by dev.nostafobic.prism.photos.PhotoAlbums.cloud.version.collectAsState()
+    val cloudVersion by cloud.version.collectAsState()
+    val counts = remember(version, cloudVersion) { cloudAlbumMembers(cloud).mapValues { it.value.size } }
+    AlbumsEditPage(counts, onBack)
+}
+
+/** Look-alikes in the cloud: groups of photos that look the same, to delete the extra copies from Telegram. */
+@Composable
+private fun CloudLookAlikes(cloud: Cloud, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val scope = rememberCoroutineScope()
+    val albums = dev.nostafobic.prism.photos.PhotoAlbums
+    val side = dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud
+    val work by albums.cloud.work.collectAsState()
+    var groups by remember { mutableStateOf<List<List<LookItem>>?>(null) }
+    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val selected = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    var confirm by remember { mutableStateOf(false) }
+    val viewer = rememberImageViewer()
+    fun find() {
+        job?.cancel()
+        selected.clear()
+        job = scope.launch {
+            val index = cloud.engine?.index
+            val nodes = index?.all()?.filter { !it.folder && (it.kind == CloudNode.Kind.Image || it.kind == CloudNode.Kind.Video) }?.associateBy { it.id }.orEmpty()
+            val found = runCatching { albums.lookAlikes(side, nodes.keys) { id -> nodes[id]?.let { cloud.thumbnail(it) } } }.getOrNull()
+            if (found != null) {
+                val list = found.map { g -> g.mapNotNull { nodes[it] }.map { n -> LookItem(n.id, n.name, n.size) { cloud.thumbnail(n) } } }.filter { it.size > 1 }
+                groups = list
+                selected.addAll(pickExtras(list))
+            }
+            job = null
+        }
+    }
+    val picked = groups.orEmpty().flatten().filter { it.id in selected }
+    PrismLazyPage {
+        item(key = "title") { LargeTitle("Look-alikes", "Photos in your cloud that look the same.", onBack = onBack) }
+        item(key = "panel") {
+            LookAlikesPanel(work != dev.nostafobic.prism.photos.PhotoAlbums.Work.Off, groups, job != null, picked,
+                find = ::find, stop = { job?.cancel(); job = null },
+                sort = { if (albums.cloudOpen(cloud)) albums.sort(context, side) { albums.cloudItems(cloud) } }, delete = { confirm = true })
+        }
+        val list = groups
+        if (list != null && list.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_duplicate, "No look-alikes", "No two photos in your cloud look the same.") }
+        list?.forEachIndexed { i, group ->
+            item(key = "look-$i") {
+                LookAlikeGroup(i, group, selected) { item ->
+                    val node = cloud.engine?.index?.get(item.id) ?: return@LookAlikeGroup
+                    if (node.kind == CloudNode.Kind.Video) PlayerActivity.open(context, listOf(dev.nostafobic.prism.cloud.CloudStreams.uri(CloudSpace.Cloud, node)), listOf(node.name))
+                    else viewer.show(listOf(ViewerItem(node.id, node.name, cloudDate(node),
+                        load = { max -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { decodePicture(cloud.fetchToCache(node, CloudSpace.Cloud), max) } })), 0, { null })
+                }
+            }
+        }
+    }
+    if (confirm) ConfirmDelete(picked.size, { confirm = false }, note = "They're deleted from your Telegram for good. The kept photo of each group stays.") {
+        confirm = false
+        val ids = picked.map { it.id }.toSet()
+        ids.forEach { cloud.delete(it, CloudSpace.Cloud) }
+        groups = groups?.map { g -> g.filter { it.id !in ids } }?.filter { it.size > 1 }
+        selected.removeAll { it in ids }
+        toast.show("Deleting ${ids.size} look-alike${if (ids.size == 1) "" else "s"}")
     }
 }
 
@@ -1822,6 +1957,7 @@ private fun CloudSettingsPage(cloud: Cloud) {
             Note("PRISM is signed in as one of your Telegram devices (Telegram → Settings → Devices). Your files live in the private \"PRISM Cloud\" channel.")
         }
         FolderBackupPanel()
+        PhotoAlbumsSettings(dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud)
         GlassPanel {
             SectionTitle("Unlocking", "This phone remembers the cloud's key")
             Note("You type the passphrase once per phone. The key is kept encrypted by Android's Keystore on this phone only, and is gone if PRISM is uninstalled, its data is cleared, or you sign out. Another phone asks for the passphrase or recovery key once.")

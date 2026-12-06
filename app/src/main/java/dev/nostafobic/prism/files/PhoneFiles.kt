@@ -54,7 +54,9 @@ data class FileSort(val by: String = "name", val descending: Boolean = false) {
  * PRISM already uses for custom download folders; nothing here leaves the phone.
  */
 object PhoneFiles {
-    val granted get() = runCatching { Environment.isExternalStorageManager() }.getOrDefault(false)
+    val granted get() = runCatching { accessCheck() }.getOrDefault(false)
+    /** Android's "All files access" check; tests answer it themselves (Robolectric can't). */
+    internal var accessCheck: () -> Boolean = { Environment.isExternalStorageManager() }
     val root: File get() = Environment.getExternalStorageDirectory()
 
     fun kind(name: String, mime: String = ""): FileKind {

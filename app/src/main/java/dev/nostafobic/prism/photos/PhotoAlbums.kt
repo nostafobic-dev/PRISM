@@ -286,7 +286,7 @@ object PhotoAlbums {
         Item(f.path, "${f.size}|${f.modified}", f.path) { phonePicture(f) }
     }
 
-    /** A phone photo's or video's small picture, read from Android's thumbnail where it has one. */
+    /** A phone photo's or video's small picture: Android's thumbnail, or the picture read at a small size. */
     fun phonePicture(f: PhoneFile): Bitmap? {
         val size = Size(PhotoPictures.SORT_SIDE, PhotoPictures.SORT_SIDE)
         return runCatching {
@@ -295,15 +295,28 @@ object PhotoAlbums {
                 FileKind.Video -> android.media.ThumbnailUtils.createVideoThumbnail(f.file, size, null)
                 else -> null
             }
-        }.getOrNull()
+        }.getOrNull() ?: if (f.kind == FileKind.Image) runCatching { smallPicture(f.file, PhotoPictures.SORT_SIDE) }.getOrNull() else null
+    }
+
+    /** [file] decoded at about [side] px (a power-of-two step down), for pictures Android makes no thumbnail of. */
+    internal fun smallPicture(file: File, side: Int): Bitmap? {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(file.path, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sample = 1
+        while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= side) sample *= 2
+        return android.graphics.BitmapFactory.decodeFile(file.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
     }
 
     /** Every photo and video in PRISM Cloud (never the Safe's), sorted from its stored preview. */
-    fun cloudItems(cloud: Cloud): List<Item> {
-        val index = cloud.engine?.index ?: return emptyList()
+    fun cloudItems(cloud: Cloud): List<Item> = cloudItems(cloud.engine?.index) { cloud.thumbnail(it) }
+
+    /** [index]'s photos and videos; [preview] reads a file's stored preview (only asked for files that have one). */
+    internal fun cloudItems(index: dev.nostafobic.prism.cloud.CloudIndex?, preview: suspend (CloudNode) -> Bitmap?): List<Item> {
+        index ?: return emptyList()
         return index.all().filter { !it.folder && (it.kind == CloudNode.Kind.Image || it.kind == CloudNode.Kind.Video) }.map { n ->
             val path = (index.path(n.parent).map { it.name } + n.name).joinToString("/")
-            Item(n.id, n.sha256.ifBlank { n.size.toString() }, path) { if (n.thumb != null) cloud.thumbnail(n) else null }
+            Item(n.id, n.sha256.ifBlank { n.size.toString() }, path) { if (n.thumb != null) preview(n) else null }
         }
     }
 

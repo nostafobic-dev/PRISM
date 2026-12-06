@@ -14,7 +14,6 @@ import dev.nostafobic.prism.photos.Faces
 import dev.nostafobic.prism.photos.Kind
 import dev.nostafobic.prism.photos.LookAlikes
 import dev.nostafobic.prism.photos.PhotoAlbums
-import dev.nostafobic.prism.photos.PhotoEyes
 import dev.nostafobic.prism.photos.PhotoPrint
 import dev.nostafobic.prism.photos.Print
 import dev.nostafobic.prism.photos.Sorted
@@ -53,6 +52,7 @@ class PhotoAlbumsTest {
         PhotoAlbums.sealer = { _ -> { bytes: ByteArray -> "sealed:" + String(bytes) } to { text: String -> text.removePrefix("sealed:").toByteArray() } }
         File(context.filesDir, "photos").deleteRecursively()
         context.getSharedPreferences(PhotoAlbums.PREFS, 0).edit().clear().commit()
+        warmPictureDecoding(context.cacheDir)
     }
 
     @After fun done() { PhotoAlbums.reset() }
@@ -270,26 +270,6 @@ class PhotoAlbumsTest {
     // ---------------------------------------------------------------------------------------------
     // Sorting
     // ---------------------------------------------------------------------------------------------
-
-    /** Stand-in eyes: red pictures are pets, green nature, blue food; a white dot in the middle is a face. */
-    private class FakeEyes(val seen: AtomicInteger = AtomicInteger(), val slow: Long = 0) : PhotoEyes {
-        var closed = false
-        override fun kinds(picture: Bitmap): FloatArray {
-            seen.incrementAndGet()
-            if (slow > 0) Thread.sleep(slow)
-            val c = picture.getPixel(2, 2)
-            val k = FloatArray(6)
-            when {
-                Color.red(c) > 200 -> k[Kind.Animal.ordinal] = 0.9f
-                Color.green(c) > 200 -> k[Kind.Nature.ordinal] = 0.9f
-                Color.blue(c) > 200 -> k[Kind.Food.ordinal] = 0.9f
-                else -> k[Kind.Thing.ordinal] = 1f
-            }
-            return k
-        }
-        override fun faces(picture: Bitmap) = if (picture.getPixel(picture.width / 2, picture.height / 2) == Color.WHITE) Faces(1, 0.2f) else Faces.None
-        override fun close() { closed = true }
-    }
 
     private fun flat(color: Int, face: Boolean = false) = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
         eraseColor(color)
