@@ -136,6 +136,12 @@ object PhoneFiles {
         sorted(query(context, where, args, limit).filter { hidden || "/." !in it.path }, sort)
     }
 
+    /** beta77 (photo albums): every photo and video on the phone, newest first, without the lists' limit. */
+    suspend fun media(context: Context, hidden: Boolean): List<PhoneFile> = withContext(Dispatchers.IO) {
+        query(context, "${MediaStore.MediaColumns.MIME_TYPE} LIKE ? OR ${MediaStore.MediaColumns.MIME_TYPE} LIKE ?", arrayOf("image/%", "video/%"), 200_000)
+            .filter { (hidden || "/." !in it.path) && "/Android/data/" !in it.path }
+    }
+
     /** How many files each category holds and their total size. */
     suspend fun summary(context: Context): Map<Category, Pair<Int, Long>> = withContext(Dispatchers.IO) {
         Category.entries.associateWith { category ->

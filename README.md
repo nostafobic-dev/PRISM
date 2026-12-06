@@ -116,6 +116,7 @@ PRISM includes:
 - [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) v0.27.1 for YouTube links, with Mozilla Rhino, jsoup, nanojson and Protocol Buffers lite
 - scrypt, and Termux's 16 KB-aligned ARM64 libwebp
 - NanoHTTPD, Bouncy Castle, ZXing and Coil
+- [LiteRT](https://github.com/google-ai-edge/LiteRT) 1.4.2 (TensorFlow Lite) and Google's EfficientNet-Lite0 image model, for photo albums sorted on the phone (Apache-2.0, `licenses/LiteRT-and-EfficientNet-Apache-2.0.txt`)
 - [Phosphor Icons](https://phosphoricons.com) 2.1.1 for the icon styles (MIT, `licenses/Phosphor-MIT.txt`)
 - the Geist typeface, plus the custom PRISM Vector and Inlay lettering
 - the themes' typefaces from Google Fonts (Anton, Archivo, Archivo Black, Big Shoulders Display, Bricolage Grotesque, DM Sans, Fraunces, Instrument Sans, Instrument Serif, Manrope, Plus Jakarta Sans, Sora, Space Grotesk, Unbounded), all under the SIL Open Font License (`licenses/ThemeFonts-OFL.txt`)

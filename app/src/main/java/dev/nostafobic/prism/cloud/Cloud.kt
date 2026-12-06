@@ -1022,6 +1022,8 @@ class Cloud private constructor(private val context: Context) {
         secrets.clear(CONNECTED, MASTER, INDEX, KEYCHAIN_SEEN, KEYCHAIN_AT, CHANNEL, DB_KEY, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_RESETS,
             SAFE_KEY, SAFE_FINGER_OFF, PROFILE_NAME, PROFILE_USER)
         photoFile.delete()
+        // beta77: the cloud's photo albums go with it.
+        runCatching { dev.nostafobic.prism.photos.PhotoAlbums.forget(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) }
         runCatching { SafeLock.forget() }
         thumbs.evictAll()
         transferState.value = emptyList()

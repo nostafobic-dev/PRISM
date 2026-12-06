@@ -8,3 +8,7 @@
 -dontwarn javax.script.**
 -dontwarn java.beans.**
 -dontwarn jdk.dynalink.**
+
+# LiteRT (beta77, photo albums): its Java side is called from native code by name.
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**

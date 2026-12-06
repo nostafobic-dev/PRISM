@@ -22,6 +22,7 @@ camerax = "1.7.0"
 orgJson = "20250517"
 jankstats = "1.0.0"
 tdlib = "1.8.56"
+litert = "1.4.2"
 
 [libraries]
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
@@ -53,6 +54,7 @@ camerax-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref =
 camerax-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 org-json = { module = "org.json:json", version.ref = "orgJson" }
 tdlib = { module = "com.github.tdlibx:td", version.ref = "tdlib" }
+litert = { module = "com.google.ai.edge.litert:litert", version.ref = "litert" }
 androidx-jankstats = { module = "androidx.metrics:metrics-performance", version.ref = "jankstats" }
 robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 compose-ui-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }

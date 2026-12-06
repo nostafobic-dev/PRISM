@@ -1,4 +1,5 @@
 add plus
+albums images-square
 apps squares-four
 archive archive
 backspace backspace
@@ -9,6 +10,7 @@ cast screencast
 check check
 chevron caret-right
 chevron_back caret-left
+city buildings
 clean broom
 clipboard clipboard-text
 close x
@@ -29,9 +31,11 @@ flash_on lightning
 folder folder
 folder_add folder-plus
 folder_grid grid-four
+food fork-knife
 fullscreen corners-out
 fullscreen_exit corners-in
 history clock-counter-clockwise
+home house
 hotspot broadcast
 hub wifi-high
 image image
@@ -49,9 +53,12 @@ moon moon
 more dots-three
 move arrow-bend-up-right
 music music-note
+nature mountains
 party users-three
 paste clipboard
 pause pause
+paw paw-print
+people users-three
 person user
 phone device-mobile
 photo camera
@@ -63,7 +70,9 @@ repeat_one repeat-once
 rotate_auto device-rotate
 scan scan
 schedule calendar-blank
+screenshot frame-corners
 search magnifying-glass
+selfie user-focus
 settings gear-six
 share share-network
 shield shield-check

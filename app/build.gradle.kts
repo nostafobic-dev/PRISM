@@ -176,6 +176,8 @@ dependencies {
     add(upstreamFfmpeg.name, "${libs.youtubedl.ffmpeg.get()}@aar")
     implementation(files(ffmpegArchive).builtBy(prepareFfmpeg))
     implementation(libs.nanohttpd)
+    // beta77 (N-170): photo albums sorted on the phone (TensorFlow Lite, renamed LiteRT; Apache-2.0). Pinned below.
+    implementation(libs.litert)
     implementation(libs.bouncycastle.pkix)
     implementation(libs.zxing.core)
     // beta68: the live QR scanner (owner). CameraX handles the phone makers' camera quirks; Apache-2.0 like the rest of AndroidX.
@@ -229,3 +231,27 @@ val verifyNewPipe = tasks.register("verifyNewPipe") {
     }
 }
 tasks.named("preBuild") { dependsOn(verifyNewPipe) }
+
+// beta77 (N-170): LiteRT runs the photo albums' image model on the phone; pin its exact bytes like the others.
+val litertSha256 = mapOf(
+    "litert-1.4.2.aar" to "9b02cdf9db0a698b341b59e75c54ab8221d6304577cc43830d01024caf1fca74",
+    "litert-api-1.4.2.aar" to "66c2ba8086bd5cbf89bec2bd81c3de6c1a852312829cd55bc30c9dd26ffa357c",
+)
+val litertArchives: Configuration by configurations.creating { isTransitive = false }
+dependencies {
+    add(litertArchives.name, "${libs.litert.get()}@aar")
+    add(litertArchives.name, "com.google.ai.edge.litert:litert-api:${libs.versions.litert.get()}@aar")
+}
+val verifyLitert = tasks.register("verifyLitert") {
+    val archives: FileCollection = litertArchives
+    inputs.files(archives)
+    doLast {
+        val found = archives.files.associateBy { it.name }
+        litertSha256.forEach { (name, expected) ->
+            val file = found[name] ?: throw GradleException("$name wasn't resolved")
+            val digest = MessageDigest.getInstance("SHA-256").digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+            if (digest != expected) throw GradleException("$name checksum mismatch: $digest")
+        }
+    }
+}
+tasks.named("preBuild") { dependsOn(verifyLitert) }
