@@ -77,12 +77,14 @@ fun GlassToastHost(state: ToastState, modifier: Modifier = Modifier) {
             val shake = androidx.compose.runtime.remember(shown.id) { androidx.compose.animation.core.Animatable(0f) }
             LaunchedEffect(shown.id) { if (shown.error) for (x in listOf(8f, -7f, 5f, -3f, 0f)) shake.animateTo(x, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 2200f)) }
             Box(Modifier.size(26.dp).graphicsLayer { val m = mark.value; scaleX = m; scaleY = m; translationX = shake.value * density; rotationZ = (1f - m) * -90f }
-                .background(if (shown.error) Color(0xFFFF6B6B) else p.onHero.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
+                // beta67: the cross sits on the same strong red in every theme and the text keeps the toast's own colour (a pink
+                // error line vanished on the light toasts of Kiln, Polar, Afterhours and Voltage); the red mark and the shake say "no".
+                .background(if (shown.error) p.critical else p.onHero.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
                 PrismIcon(if (shown.error) dev.nostafobic.prism.R.drawable.ic_close else dev.nostafobic.prism.R.drawable.ic_check, null, size = 15.dp,
                     tint = if (shown.error) Color.White else p.onHero)
             }
             PrismText(shown.text, Modifier.weight(1f, fill = false).padding(vertical = PrismSpace.m), style = Prism.type.callout,
-                color = if (shown.error) Color(0xFFFF9A9A) else p.onHero)
+                color = p.onHero)
             if (shown.action != null) Box(Modifier.heightIn(min = 44.dp).clip(shape).prismClickable(label = shown.action, shape = shape) { shown.onAction?.invoke(); state.dismiss() }
                 .padding(horizontal = PrismSpace.l), contentAlignment = Alignment.Center) {
                 PrismText(shown.action, style = Prism.type.label, color = p.onHero)

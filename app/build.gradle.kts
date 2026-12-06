@@ -49,8 +49,8 @@ android {
         // Android 11 and newer; built and tuned for Android 16.
         minSdk = 30
         targetSdk = 36
-        versionCode = 276
-        versionName = "2.0.0-beta66"
+        versionCode = 277
+        versionName = "2.0.0-beta67"
         // PRISM Cloud (N-31): an optional Telegram app ID baked into the build, from local.properties
         // (prism.telegramApiId / prism.telegramApiHash) or the environment. Never committed. Without one, the app
         // asks the user for their own from my.telegram.org.

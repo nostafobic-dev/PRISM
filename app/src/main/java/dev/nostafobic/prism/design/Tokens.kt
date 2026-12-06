@@ -55,7 +55,7 @@ val LightPalette = PrismPalette(
     ink = Color(0xFF0E0E10), secondary = Color(0xFF55544F), muted = Color(0xFF7A7974), faint = Color(0xFFA6A5A0),
     accent = Color(0xFF0E0E10), onAccent = Color(0xFFFFFFFF),
     hero = Color(0xFF0E0E10), heroRaised = Color(0xFF232326), onHero = Color(0xFFFFFFFF),
-    success = Color(0xFF2E9E57), fault = Color(0xFFD64545), caution = Color(0xFFB7791F),
+    success = Color(0xFF047B0C), fault = Color(0xFFD40518), caution = Color(0xFF945D01),
     blue = Color(0xFF4F7CF7), violet = Color(0xFF6D5BF6), green = Color(0xFF3FAE5A), orange = Color(0xFFE07A3F), rose = Color(0xFFE0507C),
 )
 
@@ -65,7 +65,7 @@ val DarkPalette = PrismPalette(
     ink = Color(0xFFF4F4F7), secondary = Color(0xFFC9C9CF), muted = Color(0xFF9A9AA2), faint = Color(0xFF6E6E76),
     accent = Color(0xFFF4F4F7), onAccent = Color(0xFF0E0E10),
     hero = Color(0xFF1F1F23), heroRaised = Color(0xFF2C2C31), onHero = Color(0xFFFFFFFF),
-    success = Color(0xFF6FD39A), fault = Color(0xFFFF8A8A), caution = Color(0xFFF2C46B),
+    success = Color(0xFF05CA18), fault = Color(0xFFFE8E82), caution = Color(0xFFEF9D03),
     blue = Color(0xFF7B9BFF), violet = Color(0xFF9B8CFF), green = Color(0xFF6FD39A), orange = Color(0xFFFFA36B), rose = Color(0xFFFF80AB),
 )
 
@@ -98,7 +98,8 @@ object PrismColors {
     val Violet: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.violet
     /** The highlight colour (selected checks, live dots, progress accents). */
     val Cyan: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.blue
-    val Mint: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.green
+    /** Running, live, sent and saved (beta67: the theme's success colour, so it reads in every theme). */
+    val Mint: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.success
     val Spectrum: List<Color> @Composable @ReadOnlyComposable get() = LocalPalette.current.let { listOf(it.rose, it.violet, it.blue, it.green) }
 }
 

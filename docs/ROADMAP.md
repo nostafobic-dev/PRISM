@@ -2,6 +2,13 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta67: status colours that read in every theme (owner)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | success / caution / fault per palette (Tokens.kt, Looks.kt); `PrismColors.Mint` = success | ✅ code + test (`Beta67Test`: contrast, apart from title/accent, 11 screenshots) (N-151) |
+| 2 | Error toast text in the toast's own colour, cross on `critical` | ✅ code (N-152) |
+
 ## 2.0.0-beta66: compact theme picker, an opening per theme, sharp logo (owner)
 
 | # | Item | Status |

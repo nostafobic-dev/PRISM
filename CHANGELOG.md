@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2.0.0-beta67 · 2026-12-06
+
+The owner, testing before the first stable release, with five Remote access screenshots: the green "Tailscale is connected" line "doesn't catch the eye" in some light themes; change its colour so it shows in every theme, dark ones too, and "check if similar things exist somewhere else in the app. Fix it everywhere."
+
+**Changed**
+- **Status colours chosen per theme** (N-151). Every "good", "careful" and "something's wrong" line, icon, dot and the red Delete-style buttons now use a green, amber and red picked for each theme: readable on its cards (4.5:1 or better), clearly green, amber or red, and apart from the theme's own text, titles and buttons. Before, light themes shared one dark green that looked like ordinary text (in Matcha it matched the forest text exactly), Sorbet's errors were its own cherry red, and the night themes' green was their acid accent. Sorbet's errors now lean raspberry so they don't look like its cherry titles; Signal's warnings are yellow so they don't look like its orange buttons. Running, live, sent and saved marks use the same green.
+- **Error toasts read in every theme** (N-152): the message keeps the toast's own text colour (a pink error line vanished on the light toasts of Kiln, Polar, Afterhours and Voltage); the red cross and the shake still say it failed.
+- Kiln: a red that reads on its clay cards is nearly white, so its error lines look close to its text and rely on their words.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta67 (277)`.
+- [ ] Hub → Remote access with Tailscale connected and the hub off: the green line stands out in every theme (try Sorbet, Crema, Linen, Matcha and a night theme).
+- [ ] A warning (Hub with Wi-Fi off) and an error (Watch → a wrong link) in a few themes; the Delete button's red in a file's menu.
+- [ ] Something that fails with a toast (e.g. a download of a bad link) in Kiln or Polar: the message is readable, with the red cross.
+- [ ] Everything in beta66's and earlier **Test this** below.
+
 ## 2.0.0-beta66 · 2026-12-05
 
 The owner on beta65's gallery: "taking so much space and looks messy... add mini options to select. No need for big full preview and the explanation"; "make different intros for each theme that match the vibe... redesign the intro for every theme"; "the current intro animation logo doesn't look fully clear and sharp. Animation is fluid but what about quality?" The planned icon, tab bar and motion rounds move to beta67–69.

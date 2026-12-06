@@ -18,6 +18,11 @@ import dev.nostafobic.prism.R
  * owner's reference palettes, each with its exact three colours (60 % main = the page, 30 % second = the text, 10 %
  * accent = buttons, the active tab and highlights), its own fonts, surfaces, backdrop, icons, motion and tab bar.
  * Light or dark follows the main colour: light pages carry dark text, the rest light text.
+ *
+ * beta67 (owner: the green "connected" note "doesn't catch the eye" in some themes): success, caution and fault are
+ * chosen per theme so they read on its cards (4.5:1 or better; Kiln's clay allows 4.5:1 only on its darker cards), stay
+ * clearly green, amber and red, and keep away from the theme's own text, title and accent colours (Sorbet's errors lean
+ * magenta, away from its cherry). Beta67Test checks the contrast.
  */
 
 /** How cards, fields and sheets are drawn. */
@@ -135,7 +140,7 @@ object PrismLooks {
             ink = Color(0xFF5E0716), secondary = Color(0xFF74192C), muted = Color(0xFF872840), faint = Color(0xFFA33F5C),
             accent = Color(0xFFFFF04D), onAccent = Color(0xFFB0122B),
             hero = Color(0xFFB0122B), heroRaised = Color(0xFFB92E44), onHero = Color(0xFFFFFFFF),
-            success = Color(0xFF0F5130), fault = Color(0xFF7A0F12), caution = Color(0xFF5A3A00),
+            success = Color(0xFF076100), fault = Color(0xFF9E0062), caution = Color(0xFF734A04),
             blue = Color(0xFFB0122B), violet = Color(0xFFB0122B), green = Color(0xFF0F5130), orange = Color(0xFFBDA72E), rose = Color(0xFFFFF04D),
             title = Color(0xFFB0122B),
         ),
@@ -151,7 +156,7 @@ object PrismLooks {
             ink = Color(0xFF2B1A12), secondary = Color(0xFF513E1E), muted = Color(0xFF6E5A26), faint = Color(0xFF947E32),
             accent = Color(0xFF2340FF), onAccent = Color(0xFFFFFFFF),
             hero = Color(0xFF2B1A12), heroRaised = Color(0xFF44352E), onHero = Color(0xFFFFFFFF),
-            success = Color(0xFF0F5130), fault = Color(0xFF7A0F12), caution = Color(0xFF5A3A00),
+            success = Color(0xFF04780C), fault = Color(0xFFD00317), caution = Color(0xFF8F5C00),
             blue = Color(0xFF2340FF), violet = Color(0xFF2B1A12), green = Color(0xFF0F5130), orange = Color(0xFF393E99), rose = Color(0xFF2340FF),
             title = Color(0xFF2B1A12),
         ),
@@ -167,7 +172,7 @@ object PrismLooks {
             ink = Color(0xFF222222), secondary = Color(0xFF484745), muted = Color(0xFF666460), faint = Color(0xFF8C8882),
             accent = Color(0xFF2346FF), onAccent = Color(0xFFFFFFFF),
             hero = Color(0xFF222222), heroRaised = Color(0xFF3D3D3D), onHero = Color(0xFFFFFFFF),
-            success = Color(0xFF0F5130), fault = Color(0xFF7A0F12), caution = Color(0xFF5A3A00),
+            success = Color(0xFF027A0A), fault = Color(0xFFD30117), caution = Color(0xFF915E04),
             blue = Color(0xFF2346FF), violet = Color(0xFF222222), green = Color(0xFF0F5130), orange = Color(0xFF394199), rose = Color(0xFF2346FF),
             title = Color(0xFF222222),
         ),
@@ -183,7 +188,7 @@ object PrismLooks {
             ink = Color(0xFF1E3B2F), secondary = Color(0xFF455A4D), muted = Color(0xFF627364), faint = Color(0xFF899282),
             accent = Color(0xFFFF3EA5), onAccent = Color(0xFF111111),
             hero = Color(0xFF1E3B2F), heroRaised = Color(0xFF395348), onHero = Color(0xFFFFFFFF),
-            success = Color(0xFF0F5130), fault = Color(0xFF7A0F12), caution = Color(0xFF5A3A00),
+            success = Color(0xFF01770A), fault = Color(0xFFCD0417), caution = Color(0xFF905A02),
             blue = Color(0xFF1E3B2F), violet = Color(0xFF1E3B2F), green = Color(0xFF0F5130), orange = Color(0xFFBD3C63), rose = Color(0xFFFF3EA5),
             title = Color(0xFF1E3B2F),
         ),
@@ -199,7 +204,7 @@ object PrismLooks {
             ink = Color(0xFFF2E8DC), secondary = Color(0xFFEFDFD2), muted = Color(0xFFEBD3C4), faint = Color(0xFFE3BBAA),
             accent = Color(0xFFB6FF2E), onAccent = Color(0xFF111111),
             hero = Color(0xFFF2E8DC), heroRaised = Color(0xFFD7CEC4), onHero = Color(0xFF111111),
-            success = Color(0xFFB6FF2E), fault = Color(0xFFFFE1D6), caution = Color(0xFFFFF04D),
+            success = Color(0xFF75FF79), fault = Color(0xFFFEDCD7), caution = Color(0xFFFFE35A),
             blue = Color(0xFFB6FF2E), violet = Color(0xFFF2E8DC), green = Color(0xFFB6FF2E), orange = Color(0xFFD3F93A), rose = Color(0xFFB6FF2E),
             title = Color(0xFFF2E8DC),
         ),
@@ -215,7 +220,7 @@ object PrismLooks {
             ink = Color(0xFFDCEBFF), secondary = Color(0xFFB5C3D7), muted = Color(0xFF98A4B8), faint = Color(0xFF717C90),
             accent = Color(0xFFFF5C7A), onAccent = Color(0xFF060D20),
             hero = Color(0xFFDCEBFF), heroRaised = Color(0xFFC2D0E4), onHero = Color(0xFF060D20),
-            success = Color(0xFFB6FF2E), fault = Color(0xFFFFE1D6), caution = Color(0xFFFFF04D),
+            success = Color(0xFF00E11A), fault = Color(0xFFFEAEA4), caution = Color(0xFFFEB412),
             blue = Color(0xFFFF5C7A), violet = Color(0xFFDCEBFF), green = Color(0xFFB6FF2E), orange = Color(0xFFFF9768), rose = Color(0xFFFF5C7A),
             title = Color(0xFFDCEBFF),
         ),
@@ -231,7 +236,7 @@ object PrismLooks {
             ink = Color(0xFFF1ECFF), secondary = Color(0xFFC7C3D4), muted = Color(0xFFA7A3B3), faint = Color(0xFF7E7A88),
             accent = Color(0xFFFF5B1F), onAccent = Color(0xFF0A0910),
             hero = Color(0xFFC9B6FF), heroRaised = Color(0xFFB2A1E2), onHero = Color(0xFF0A0910),
-            success = Color(0xFFB6FF2E), fault = Color(0xFFFFE1D6), caution = Color(0xFFFFF04D),
+            success = Color(0xFF00D718), fault = Color(0xFFFEA19C), caution = Color(0xFFFDA70F),
             blue = Color(0xFFFF5B1F), violet = Color(0xFFC9B6FF), green = Color(0xFFB6FF2E), orange = Color(0xFFFF9731), rose = Color(0xFFFF5B1F),
             title = Color(0xFFC9B6FF),
         ),
@@ -247,7 +252,7 @@ object PrismLooks {
             ink = Color(0xFFF2F4FA), secondary = Color(0xFFC8CAD0), muted = Color(0xFFA7A9AF), faint = Color(0xFF7E7F85),
             accent = Color(0xFFFF7A1A), onAccent = Color(0xFF090A10),
             hero = Color(0xFF2A62F0), heroRaised = Color(0xFF3F71F1), onHero = Color(0xFFFFFFFF),
-            success = Color(0xFFB6FF2E), fault = Color(0xFFFFE1D6), caution = Color(0xFFFFF04D),
+            success = Color(0xFF1BCF01), fault = Color(0xFFFE9589), caution = Color(0xFFD9B300),
             blue = Color(0xFFFF7A1A), violet = Color(0xFFF2F4FA), green = Color(0xFFB6FF2E), orange = Color(0xFFFFA92E), rose = Color(0xFFFF7A1A),
             title = Color(0xFFF2F4FA),
         ),
@@ -263,7 +268,7 @@ object PrismLooks {
             ink = Color(0xFFF6F4EE), secondary = Color(0xFFDEDEEF), muted = Color(0xFFC5C8F0), faint = Color(0xFFA4AAF1),
             accent = Color(0xFFD6FF3D), onAccent = Color(0xFF2A3BF5),
             hero = Color(0xFFF6F4EE), heroRaised = Color(0xFFDBD9D3), onHero = Color(0xFF111111),
-            success = Color(0xFFB6FF2E), fault = Color(0xFFFFE1D6), caution = Color(0xFFFFF04D),
+            success = Color(0xFF06E91E), fault = Color(0xFFFEB7AE), caution = Color(0xFFFEBE06),
             blue = Color(0xFFD6FF3D), violet = Color(0xFFF6F4EE), green = Color(0xFFB6FF2E), orange = Color(0xFFE6F943), rose = Color(0xFFD6FF3D),
             title = Color(0xFFF6F4EE),
         ),
