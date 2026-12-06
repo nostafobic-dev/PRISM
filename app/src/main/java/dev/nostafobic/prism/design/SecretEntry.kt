@@ -72,7 +72,7 @@ fun SecretEntry(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                 PrismIcon(R.drawable.ic_lock, null, size = 14.dp, tint = PrismColors.Success)
                 Note("No keyboard app sees this.", modifier = Modifier.weight(1f))
-                GlassButton("Phone keyboard", { phone = true; PhoneKeyboard.prefer(context, true) }, kind = ButtonKind.Quiet)
+                GlassButton("Phone keyboard", { phone = true; PhoneKeyboard.prefer(context, true) }, icon = dev.nostafobic.prism.R.drawable.ic_edit, kind = ButtonKind.Quiet)
             }
         } else {
             val keyboard = remember { PhoneKeyboard.current(context) }

@@ -49,6 +49,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.nostafobic.prism.design.toneCard
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -291,17 +292,18 @@ private fun StorageCard(used: Long, total: Long) {
     LaunchedEffect(target) { delay(120); shown = target }
     val fill by animateFloatAsState(shown, spring(dampingRatio = 0.9f, stiffness = 120f), label = "Storage")
     val p = dev.nostafobic.prism.design.Prism.palette
+    // beta79 (owner chose the Cloud card's new look for this one too): the theme's own tones.
     Column(
-        Modifier.entrance().fillMaxWidth().clip(RoundedCornerShape(PrismRadius.card)).background(p.hero).padding(PrismSpace.xl),
+        Modifier.entrance().fillMaxWidth().then(Modifier.toneCard(RoundedCornerShape(PrismRadius.card))).padding(PrismSpace.xl),
         verticalArrangement = Arrangement.spacedBy(PrismSpace.s),
     ) {
-        PrismText("Phone storage", style = Prism.type.callout, color = p.onHero.copy(alpha = 0.7f))
-        dev.nostafobic.prism.design.RollingText("${Formatter.formatShortFileSize(context, used)} used", style = Prism.type.title, color = p.onHero)
-        Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(p.heroRaised)) {
-            Box(Modifier.fillMaxWidth(fill.coerceIn(0f, 1f)).height(10.dp).clip(CircleShape).background(p.onHero))
+        PrismText("Phone storage", style = Prism.type.callout, color = p.muted)
+        dev.nostafobic.prism.design.RollingText("${Formatter.formatShortFileSize(context, used)} used", style = Prism.type.title, color = p.ink)
+        Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(p.well)) {
+            Box(Modifier.fillMaxWidth(fill.coerceIn(0f, 1f)).height(10.dp).clip(CircleShape).background(p.accent))
         }
         PrismText("${Formatter.formatShortFileSize(context, (total - used).coerceAtLeast(0))} free of ${Formatter.formatShortFileSize(context, total)}",
-            style = Prism.type.caption, color = p.onHero.copy(alpha = 0.7f))
+            style = Prism.type.caption, color = p.muted)
     }
 }
 
@@ -673,7 +675,7 @@ private fun FolderPicker(title: String, action: String, start: File, dismiss: ()
         value = withContext(Dispatchers.IO) { at.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") }?.sortedBy { it.name.lowercase() }.orEmpty() }
     }
     GlassDialog(dismiss, title, actions = {
-        GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet)
+        GlassButton("Cancel", dismiss, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton(action, { pick(at) }, kind = ButtonKind.Primary)
     }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
@@ -926,7 +928,7 @@ private fun Duplicates() {
                 if (p != null) {
                     GlassProgress(if (p.second > 0) p.first.toFloat() / p.second else null, Modifier.fillMaxWidth())
                     Note(if (p.second > 0) "Comparing ${p.first} of ${p.second} files of the same size…" else "Listing files…")
-                    GlassButton("Stop", { job?.cancel(); progress = null }, kind = ButtonKind.Quiet)
+                    GlassButton("Stop", { job?.cancel(); progress = null }, icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
                 } else dev.nostafobic.prism.design.ButtonRow {
                     GlassButton(if (groups == null) "Find duplicates" else "Look again", ::scan, Modifier.weight(1f), icon = R.drawable.ic_duplicate, kind = ButtonKind.Primary)
                     if (chosen.isNotEmpty()) GlassButton("Delete ${chosen.size}", { confirm = true }, Modifier.weight(1f), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)

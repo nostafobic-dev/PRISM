@@ -271,7 +271,7 @@ internal fun ImageViewer(state: ImageViewerState) {
     }
     asking?.let { item ->
         GlassDialog({ asking = null }, "Delete this picture?", actions = {
-            GlassButton("Cancel", { asking = null }, kind = ButtonKind.Quiet)
+            GlassButton("Cancel", { asking = null }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
             GlassButton("Delete", {
                 asking = null
                 scope.launch {

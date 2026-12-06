@@ -146,14 +146,12 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
             // The glow under the bar, where the ball is.
             drawCircle(Brush.radialGradient(listOf(ball.copy(alpha = 0.32f), Color.Transparent), Offset(bx, top + barH), ballR * 3.2f),
                 ballR * 3.2f, Offset(bx, top + barH))
-            drawPath(meniscus(width, top, barH, bx, ballR, depthScale = 1f + 0.22f * splash(t), ripple = ripple(drop.landAt, t, width, barH, ballR)), bar)
+            drawPath(meniscus(width, top, barH, bx, ballR, depthScale = 1f + 0.12f * splash(t), ripple = ripple(drop.landAt, t, width, barH, ballR)), bar)
             if (reduced) return@Canvas
-            // The drop's tail, behind the ball as it goes.
+            // The drop's tail, behind the ball as it goes. beta79 (owner: "it lags and jitters"): it grows out of the ball from
+            // nothing and back into it, with no step where it appears or vanishes.
             val stretch = drop.stretch(bx, slot)
-            if (stretch > 0.02f) drawPath(dropTail(bx, top + with(density) { 1.dp.toPx() }, ballR, stretch, drop.heading), ball)
-            // The splash: a ring spreading from where it landed, fading.
-            if (t < 1f) drawCircle(ball.copy(alpha = 0.5f * (1f - t) * (1f - t)), ballR * (1.05f + 0.9f * t), Offset(drop.landAt, top),
-                style = androidx.compose.ui.graphics.drawscope.Stroke(width = with(density) { 2.dp.toPx() } * (1f - t) + 0.5f))
+            if (stretch > 0.001f) drawPath(dropTail(bx, top + with(density) { 1.dp.toPx() }, ballR, stretch, drop.heading), ball)
         }
         // The other tabs: quiet icons (the one under the ball fades out as the ball covers it), each a tap target.
         tabs.forEachIndexed { i, tab ->
@@ -174,16 +172,18 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
                 if (tab.badge > 0) Box(Modifier.align(Alignment.Center).offset(x = 11.dp, y = (-10).dp).size(8.dp).clip(CircleShape).background(p.blue))
             }
         }
-        // The ball: the icon of the tab it's over, and that tab's name beneath it.
-        val shownIcon = tabs[nearest(x.value)]
+        // The ball: the icon of the tab it's over, and that tab's name beneath it. beta79: read through derivedStateOf, so
+        // the bar recomposes only when that tab changes, not on every frame of the ball's move.
+        val shownIndex by remember(tabs.size, width) { androidx.compose.runtime.derivedStateOf { nearest(x.value) } }
+        val shownIcon = tabs[shownIndex.coerceIn(0, tabs.lastIndex)]
         Box(
             Modifier.offset { IntOffset((x.value - ballR).roundToInt(), (top - ballR + with(density) { 1.dp.toPx() }).roundToInt()) }
                 .graphicsLayer {
                     // Stretched along the way it goes; squashed as it lands, then settling.
                     val stretch = if (reduced) 0f else drop.stretch(x.value, slot)
                     val bump = splash(drop.land.value)
-                    scaleX = (1f + 0.16f * stretch) * (1f + 0.1f * bump)
-                    scaleY = (1f - 0.1f * stretch) * (1f - 0.12f * bump)
+                    scaleX = (1f + 0.14f * stretch) * (1f + 0.06f * bump)
+                    scaleY = (1f - 0.08f * stretch) * (1f - 0.07f * bump)
                 }
                 .size(BallSize).shadow(10.dp, CircleShape, ambientColor = ball, spotColor = ball).clip(CircleShape).background(ball),
             contentAlignment = Alignment.Center,
@@ -201,10 +201,10 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
             }, contentAlignment = Alignment.Center, label = "Ball icon") { (_, icon) ->
                 // As it lands the icon grows a little more and settles with the ball.
                 PrismIcon(icon, null, size = 24.dp, tint = onBall,
-                    modifier = Modifier.graphicsLayer { val pop = 1f + 0.16f * splash(drop.land.value).coerceAtLeast(0f); scaleX = pop; scaleY = pop })
+                    modifier = Modifier.graphicsLayer { val pop = 1f + 0.1f * splash(drop.land.value).coerceAtLeast(0f); scaleX = pop; scaleY = pop })
             }
             // The landing lights it up for a moment.
-            Box(Modifier.matchParentSize().graphicsLayer { val t = drop.land.value; alpha = if (t >= 1f) 0f else 0.42f * (1f - t) * (1f - t) }
+            Box(Modifier.matchParentSize().graphicsLayer { val t = drop.land.value; alpha = if (t >= 1f) 0f else 0.3f * (t * 6f).coerceAtMost(1f) * (1f - t) * (1f - t) }
                 .background(Color.White, CircleShape))
         }
         Box(Modifier.offset { IntOffset((x.value - slot / 2f).roundToInt(), (top + barH - with(density) { 22.dp.toPx() }).roundToInt()) }
@@ -291,7 +291,11 @@ private class Drop {
     /** How stretched the drop is, 0 to 1: half-way along a trip (more on longer ones), or by how fast a finger drags it. */
     fun stretch(at: Float, slot: Float): Float {
         val span = abs(to - from)
-        val trip = if (span < 1f) 0f else kotlin.math.sin(Math.PI.toFloat() * ((at - from) / (to - from)).coerceIn(0f, 1f)) * (span / slot).coerceAtMost(1.6f) / 1.6f
+        // beta79: a smooth bell over the trip (zero, with zero slope, at both ends), so the drop forms and rounds up again
+        // without a twitch, and is round the moment it arrives.
+        val along = if (span < 1f) 1f else ((at - from) / (to - from)).coerceIn(0f, 1f)
+        val bell = kotlin.math.sin(Math.PI.toFloat() * along).let { it * it }
+        val trip = if (span < 1f) 0f else bell * (span / slot).coerceAtMost(1.6f) / 1.6f
         val finger = (abs(dragSpeed) / 1.6f).coerceIn(0f, 1f)
         return kotlin.math.max(trip, finger)
     }
@@ -306,7 +310,7 @@ private class Drop {
     suspend fun land(at: Float) {
         landAt = at
         land.snapTo(0f)
-        land.animateTo(1f, androidx.compose.animation.core.tween(780, easing = androidx.compose.animation.core.LinearEasing))
+        land.animateTo(1f, androidx.compose.animation.core.tween(LAND_MS, easing = androidx.compose.animation.core.LinearEasing))
     }
 }
 
@@ -320,7 +324,8 @@ private fun splash(t: Float): Float = if (t >= 1f) 0f else kotlin.math.sin(t * M
 private fun ripple(at: Float, t: Float, width: Float, barH: Float, ballR: Float): ((Float) -> Float)? {
     if (t >= 1f) return null
     val reach = ballR * 1.7f + t * width * 0.32f
-    val height = barH * 0.07f * (1f - t) * (1f - t)
+    // It rises over the first part of the splash instead of appearing at full height (beta79: no jump).
+    val height = barH * 0.05f * (t * 5f).coerceAtMost(1f) * (1f - t) * (1f - t)
     val wide = ballR * 0.55f
     return { x -> val d = (abs(x - at) - reach) / wide; height * exp(-d * d) }
 }
@@ -328,7 +333,7 @@ private fun ripple(at: Float, t: Float, width: Float, barH: Float, ballR: Float)
 /** The drop's tail behind the ball at ([bx], [cy]): a taper back from the ball, longer the more it's stretched. */
 private fun dropTail(bx: Float, cy: Float, r: Float, stretch: Float, heading: Float): Path {
     val back = -heading
-    val length = r * (0.25f + 1.05f * stretch)
+    val length = r * 1.2f * stretch
     val tip = bx + back * (r + length)
     return Path().apply {
         moveTo(bx, cy - r * 0.86f)
@@ -337,3 +342,6 @@ private fun dropTail(bx: Float, cy: Float, r: Float, stretch: Float, heading: Fl
         close()
     }
 }
+
+/** How long a landing's splash lasts (beta79: shorter and calmer than beta78's 780 ms). */
+private const val LAND_MS = 520

@@ -85,14 +85,14 @@ internal fun PrivacyAgreement(onAgree: () -> Unit, onDecline: () -> Unit) {
     val text = remember { PrivacyPolicy.text(context) }
     var full by rememberSaveable { mutableStateOf(false) }
     GlassDialog({}, if (full) "Privacy policy" else "Before you start", actions = {
-        GlassButton("Close PRISM", onDecline, kind = ButtonKind.Quiet)
+        GlassButton("Close PRISM", onDecline, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton("Agree and continue", onAgree, kind = ButtonKind.Primary)
     }) {
         if (full) PolicyText(text)
         else {
             Note("PRISM is free and open source. Here's what it does with your data:")
             PrivacyPolicy.summary(text).forEach { Bullet(it) }
-            GlassButton("Read the full policy", { full = true }, kind = ButtonKind.Quiet)
+            GlassButton("Read the full policy", { full = true }, icon = dev.nostafobic.prism.R.drawable.ic_doc, kind = ButtonKind.Quiet)
         }
     }
 }

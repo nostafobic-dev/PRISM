@@ -645,7 +645,7 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
             SectionTitle("Last error report", text.lineSequence().drop(1).firstOrNull().orEmpty())
             dev.nostafobic.prism.design.ButtonRow {
                 dev.nostafobic.prism.design.CopyButton(text, Modifier.weight(1f), label = "Copy report")
-                GlassButton("Clear", { CrashLog.clear(context); report = null }, Modifier.weight(1f), kind = ButtonKind.Quiet)
+                GlassButton("Clear", { CrashLog.clear(context); report = null }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Quiet)
             }
         }
         if (PrismLog.available) BetaLogPanel()
@@ -694,8 +694,8 @@ internal fun BetaLogPanel() {
                 context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("PRISM beta log", text))
                 toast.show(if (text.isEmpty()) "The log is empty" else "Copied the newest part of the log")
             }
-        }, Modifier.weight(1f), kind = ButtonKind.Quiet)
-        GlassButton("Clear", { PrismLog.clear(); size = 0; toast.show("Log cleared") }, Modifier.weight(1f), kind = ButtonKind.Quiet)
+        }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_copy, kind = ButtonKind.Quiet)
+        GlassButton("Clear", { PrismLog.clear(); size = 0; toast.show("Log cleared") }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Quiet)
     }
 }
 

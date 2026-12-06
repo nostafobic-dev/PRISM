@@ -274,7 +274,7 @@ internal fun MenuRow(@DrawableRes icon: Int, text: String, danger: Boolean, onCl
 internal fun NameDialog(title: String, initial: String, action: String, dismiss: () -> Unit, done: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(initial) }
     GlassDialog(dismiss, title, actions = {
-        GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet)
+        GlassButton("Cancel", dismiss, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton(action, { done(name) }, kind = ButtonKind.Primary, enabled = name.isNotBlank() && '/' !in name)
     }) { GlassField(name, { name = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "Name") }
 }
@@ -283,7 +283,7 @@ internal fun NameDialog(title: String, initial: String, action: String, dismiss:
 internal fun ConfirmDelete(count: Int, dismiss: () -> Unit,
     note: String = "They're removed from the phone for good. Folders are deleted with everything in them.", confirm: () -> Unit) {
     GlassDialog(dismiss, if (count == 1) "Delete this?" else "Delete $count items?", actions = {
-        GlassButton("Cancel", dismiss, kind = ButtonKind.Quiet)
+        GlassButton("Cancel", dismiss, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton("Delete", confirm, kind = ButtonKind.Danger)
     }) { Note(note) }
 }

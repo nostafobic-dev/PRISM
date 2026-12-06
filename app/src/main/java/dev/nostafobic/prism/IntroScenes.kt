@@ -39,7 +39,7 @@ import kotlin.math.sqrt
  * and the mark's clean geometry (tools/logo/geometry.py). The beats follow each theme's character (Looks.kt):
  *
  *  Light       the pieces swirl in and lock, the tile opens behind them, the name rises letter by letter.
- *  Dark        the pieces drift in out of the dark towards a soft light, the tile opens, the name closes up.
+ *  Dark        the classic opening (as Light) in the dark theme's colours (beta79, the owner).
  *  Sorbet      a cherry tile pops like jelly, lemon pieces bounce in, sprinkles burst, the name drops and bounces.
  *  Crema       a cobalt drop falls into an empty cup that fills with espresso, the mark rising with it; the name
  *              slides up, underlined in cobalt.
@@ -205,9 +205,14 @@ private fun DrawScope.letter(k: IntroKit, i: Int, x: Float, y: Float, color: Col
 // ---- The openings ---------------------------------------------------------------------------------------------------
 
 /** Light: the classic opening, re-cut sharp. */
-private fun DrawScope.light(k: IntroKit, s: Stage, t: Float) {
-    val tileC = PrismMark.Tile
-    val glyphC = Color.White
+private fun DrawScope.light(k: IntroKit, s: Stage, t: Float) = classic(k, s, t, tileC = PrismMark.Tile, glyphC = Color.White)
+
+/**
+ * The classic opening: the pieces swirl in and lock, the tile opens behind them, the name rises letter by letter.
+ * beta79 (owner: "in the default dark and light theme, keep the app intro same … restore dark mode's old intro"): the
+ * Dark theme plays it too, in its own colours (a light tile and the dark mark), as before beta66.
+ */
+private fun DrawScope.classic(k: IntroKit, s: Stage, t: Float, tileC: Color, glyphC: Color) {
     val g = s.tile * PrismMark.GLYPH
     val pieces = List(4) { i -> springy(span(t, 80f + i * 80f, 760f), damping = 5.2f, turns = 0.85f) }
     val open = springy(span(t, 860f, 560f), damping = 5.5f, turns = 0.8f)
@@ -235,39 +240,8 @@ private fun DrawScope.light(k: IntroKit, s: Stage, t: Float) {
     }
 }
 
-/** Dark: the pieces come out of the dark towards a soft light. */
-private fun DrawScope.dark(k: IntroKit, s: Stage, t: Float) {
-    val tileC = k.palette.ink
-    val glyphC = PrismMark.Tile
-    val g = s.tile * PrismMark.GLYPH
-    val light = outCubic(span(t, 0f, 1100f))
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.11f * light), Color.Transparent), s.center, s.tile * 1.9f),
-        s.tile * 1.9f, s.center)
-    val pieces = List(4) { i -> outCubic(span(t, 120f + i * 70f, 820f)) }
-    val open = springy(span(t, 780f, 600f), damping = 6f, turns = 0.7f)
-    fun glyphLayer(color: Color) = pieces.forEachIndexed { i, x ->
-        val away = (PrismMark.centroids[i] - Middle) * ((1f - x) * 0.9f) * (g / 100f)
-        piece(i, s.center, g, color, alpha = x, dx = away.x, dy = away.y, scaleX = 1f + 0.25f * (1f - x))
-    }
-    glyphLayer(tileC)
-    if (open > 0f) {
-        val side = s.tile * open
-        if (open > 0.985f && t > 1300f) {
-            tile(s.center, side, tileC)
-            glyphLayer(glyphC)
-        } else clipPath(tilePath(s.center, side)) {
-            drawRect(tileC)
-            glyphLayer(glyphC)
-        }
-    }
-    // The name closes up from wide spacing as it fades in.
-    val close = outCubic(span(t, 980f, 700f))
-    val spread = (1f - close) * 12f * s.dp
-    k.letters.indices.forEach { i ->
-        val a = outCubic(span(t, 980f + i * 50f, 520f))
-        letter(k, i, s.wordLeft + k.offsets[i] + (i - 2) * spread, s.wordTop, k.palette.ink, alpha = a)
-    }
-}
+/** Dark: the classic opening in the dark theme's colours (beta79, the owner; beta66 to beta78 had its own). */
+private fun DrawScope.dark(k: IntroKit, s: Stage, t: Float) = classic(k, s, t, tileC = k.palette.ink, glyphC = PrismMark.Tile)
 
 /** Sorbet: jelly pop, bouncing lemon pieces, sprinkles. */
 private fun DrawScope.sorbet(k: IntroKit, s: Stage, t: Float) {

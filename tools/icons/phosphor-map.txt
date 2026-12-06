@@ -67,6 +67,7 @@ play play
 queue queue
 repeat repeat
 repeat_one repeat-once
+reset arrow-counter-clockwise
 rotate_auto device-rotate
 scan scan
 schedule calendar-blank

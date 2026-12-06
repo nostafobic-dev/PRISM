@@ -337,7 +337,7 @@ private fun SendingPanel(outgoing: List<Sharing.Outgoing>) {
                     PrismText(rows.first().name, Modifier.weight(1f), style = Prism.type.body, maxLines = 2)
                     if (rows.all { it.phase == Sharing.Phase.Done }) dev.nostafobic.prism.design.DrawnCheck(true, Modifier.size(22.dp), color = PrismColors.Mint,
                         ink = PrismColors.Background, label = "Delivered")
-                    else if (rows.any { it.phase.active }) GlassButton("Stop", { Sharing.stop(batch) }, kind = ButtonKind.Quiet)
+                    else if (rows.any { it.phase.active }) GlassButton("Stop", { Sharing.stop(batch) }, icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
                 }
                 rows.forEach { row ->
                     val who = senderName(row.to.id, row.to.name)
@@ -358,7 +358,7 @@ private fun SendingPanel(outgoing: List<Sharing.Outgoing>) {
         }
         ButtonRow {
             if (outgoing.any { it.phase.active }) GlassButton("Stop all", { Sharing.stop() }, Modifier.weight(1f), icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
-            if (outgoing.any { !it.phase.active }) GlassButton("Clear finished", Sharing::clearFinished, Modifier.weight(1f), kind = ButtonKind.Quiet)
+            if (outgoing.any { !it.phase.active }) GlassButton("Clear finished", Sharing::clearFinished, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Quiet)
         }
     }
 }
@@ -429,12 +429,12 @@ private fun ReceivedList(onAdd: () -> Unit) {
                         Note("From ${senderName(o.fromId, o.fromName)} · ${size(o.size)} · $text", color)
                         if (o.phase == Sharing.InPhase.Receiving) GlassProgress(o.progress)
                         if (o.phase == Sharing.InPhase.Asking) ButtonRow {
-                            GlassButton("Decline", { Sharing.answer(listOf(o.id), false) }, Modifier.weight(1f), kind = ButtonKind.Quiet)
+                            GlassButton("Decline", { Sharing.answer(listOf(o.id), false) }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
                             GlassButton("Accept", { Sharing.answer(listOf(o.id), true) }, Modifier.weight(1f), icon = R.drawable.ic_download, kind = ButtonKind.Primary)
-                        } else if (o.phase == Sharing.InPhase.Receiving) GlassButton("Stop", { Sharing.stopReceiving(o.id) }, kind = ButtonKind.Quiet)
+                        } else if (o.phase == Sharing.InPhase.Receiving) GlassButton("Stop", { Sharing.stopReceiving(o.id) }, icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
                     }
                 }
-                if (incoming.any { !it.phase.active }) GlassButton("Clear finished", Sharing::clearReceived, Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
+                if (incoming.any { !it.phase.active }) GlassButton("Clear finished", Sharing::clearReceived, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Quiet)
             }
         }
         GlassFab(R.drawable.ic_add, "Send files", onAdd, Modifier.align(Alignment.BottomEnd)

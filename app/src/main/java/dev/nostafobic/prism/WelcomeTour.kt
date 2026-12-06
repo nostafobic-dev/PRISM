@@ -99,7 +99,7 @@ internal fun WelcomeTour(done: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(horizontal = PrismSpace.l, vertical = PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
                 PrismLogo(Modifier.size(30.dp))
                 Box(Modifier.weight(1f))
-                if (!last) GlassButton("Skip", done, kind = ButtonKind.Quiet)
+                if (!last) GlassButton("Skip", done, icon = dev.nostafobic.prism.R.drawable.ic_chevron, kind = ButtonKind.Quiet)
             }
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { page ->
                 val offset = (pager.currentPage - page) + pager.currentPageOffsetFraction

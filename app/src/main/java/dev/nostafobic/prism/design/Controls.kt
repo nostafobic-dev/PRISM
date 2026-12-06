@@ -164,11 +164,18 @@ fun GlassButton(
         else -> PrismColors.White
     }
     // beta25: bordered buttons show their edge on the light theme too (on a white sheet they used to vanish).
+    // beta79 (owner: "some buttons are borderless … differentiate them by their action"; chose four kinds): every button
+    // has a visible edge in every theme. Primary: filled in the accent (greyed until it can be used). Secondary: tinted,
+    // with an edge. Danger (Stop, Delete, Sign out…): a red edge and red text on a faint red tint. Quiet, the small
+    // helpers (Cancel, reset, setup…): an outline only, with an icon saying what they do.
     val palette = Prism.palette
+    val edge = if (palette.dark) androidx.compose.ui.graphics.lerp(palette.line, palette.ink, 0.22f) else palette.line
     val surface = when (kind) {
         ButtonKind.Primary -> Modifier.clip(shape).background(if (enabled) PrismColors.Accent else PrismColors.Well, shape)
-        ButtonKind.Quiet -> Modifier.clip(shape)
-        else -> Modifier.glass(shape, Prism.glass).then(if (!palette.dark) Modifier.border(1.dp, palette.line, shape) else Modifier)
+        ButtonKind.Quiet -> Modifier.clip(shape).border(1.dp, edge.copy(alpha = if (enabled) 1f else 0.5f), shape)
+        ButtonKind.Danger -> Modifier.clip(shape).background(PrismColors.Fault.copy(alpha = if (enabled) 0.1f else 0.04f), shape)
+            .border(1.dp, PrismColors.Fault.copy(alpha = if (enabled) 0.8f else 0.3f), shape)
+        ButtonKind.Secondary -> Modifier.glass(shape, Prism.glass).border(1.dp, edge, shape)
     }
     Row(
         modifier

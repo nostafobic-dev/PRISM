@@ -170,6 +170,17 @@ class Beta78Test {
         androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab))
         .fetchSemanticsNodes().first().boundsInRoot
 
+    /** From the first to the last pixel close to [color] along row [y] (icons inside don't break it). */
+    private fun extent(b: Bitmap, y: Int, color: Int): Int {
+        var first = -1; var last = -1
+        for (x in 0 until b.width) {
+            val p = b.getPixel(x, y)
+            val d = kotlin.math.abs((p shr 16 and 255) - (color shr 16 and 255)) + kotlin.math.abs((p shr 8 and 255) - (color shr 8 and 255)) + kotlin.math.abs((p and 255) - (color and 255))
+            if (d < 40) { if (first < 0) first = x; last = x }
+        }
+        return if (first < 0) 0 else last - first + 1
+    }
+
     /** The longest run of pixels along row [y] that are close to [color]. */
     private fun run(b: Bitmap, y: Int, color: Int, from: Int = 0, to: Int = b.width): Int {
         var best = 0; var now = 0
@@ -238,11 +249,18 @@ class Beta78Test {
         compose.onNode(androidx.compose.ui.test.hasContentDescription("Settings") and
             androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
         var longest = 0
-        repeat(14) {
-            compose.mainClock.advanceTimeBy(40); compose.waitForIdle()
-            val f = frame(); frames += f
-            longest = maxOf(longest, run(f, rowY, ballColor))
+        val runs = mutableListOf(extent(rest, rowY, ballColor))
+        repeat(28) {
+            compose.mainClock.advanceTimeBy(16); compose.waitForIdle()
+            val f = frame(); if (it % 2 == 1) frames += f
+            val r = extent(f, rowY, ballColor)
+            runs += r
+            longest = maxOf(longest, r)
         }
+        // beta79 (owner: "it lags and jitters"): frame to frame the drop's length changes by small steps only, no pop as its
+        // tail appears or vanishes.
+        val jumps = runs.zipWithNext { a, b -> kotlin.math.abs(b - a) }
+        assertTrue("steps $runs", jumps.max() <= runs[0] * 0.25f)
         settle()
         frames += frame()
         val barTop = (first.top - 30f * density)

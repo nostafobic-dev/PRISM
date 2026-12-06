@@ -73,6 +73,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import kotlin.math.roundToInt
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -367,12 +369,13 @@ private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit) {
 
 /** Subtitles drawn over the picture: white text with a soft dark box, readable on any frame. */
 @Composable
-private fun Cues(text: String, fullscreen: Boolean, lift: () -> androidx.compose.ui.unit.Dp, modifier: Modifier) {
+private fun Cues(text: String, fullscreen: Boolean, lift: CueLift, rise: () -> Float, modifier: Modifier) {
     if (text.isBlank()) return
     // beta43 (owner): plain white text, no box, like VLC and MX Player; a soft shadow keeps it readable on bright
     // scenes. It sits lower than before and moves up only while the controls cover it.
     val d = androidx.compose.ui.platform.LocalDensity.current.density
-    Box(modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(0, -lift().roundToPx()) }
+    Box(modifier.fillMaxWidth().onGloballyPositioned { lift.cue = it }
+        .offset { androidx.compose.ui.unit.IntOffset(0, -(lift.needed(8.dp.toPx()) * rise()).roundToInt()) }
         .padding(horizontal = PrismSpace.l, vertical = if (fullscreen) 20.dp else 6.dp), contentAlignment = Alignment.BottomCenter) {
         PrismText(text, style = Prism.type.body.copy(fontSize = if (fullscreen) 20.sp else 16.sp, lineHeight = if (fullscreen) 26.sp else 21.sp,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -668,6 +671,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         if (chrome && view.playing && !scrubbing) { delay(3_200); chrome = false }
     }
     val wash = remember { SeekWash() }
+    // beta79: where the subtitles and the seek bar are, so the subtitles clear the seek bar and no more.
+    val cueLift = remember { CueLift() }
     val scope = rememberCoroutineScope()
     val haptics = LocalView.current
     var level by remember { mutableStateOf<Level?>(null) }
@@ -827,9 +832,10 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
             val show = animateFloatAsState(if (hidden) 0f else 1f, tween(if (hidden) 0 else 220), label = "Picture shown")
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = show.value }) { surface(Modifier.fillMaxSize()) }
             // beta43: the subtitles move up out of the way only when the controls cover the bottom of the picture.
-            val lift by androidx.compose.animation.core.animateDpAsState(
-                if (showChrome && (fullscreen || view.aspect < 1f)) 76.dp else 0.dp, tween(220), label = "Cue lift")
-            Cues(view.cue, fullscreen, { lift }, Modifier.align(Alignment.BottomCenter))
+            // beta79 (owner: "the subtitle goes up almost to the middle … it should be positioned a little up from the seek
+            // bar"): they rise only as far as needed to clear the seek bar, measured, and settle back when it goes.
+            val rise by animateFloatAsState(if (showChrome) 1f else 0f, tween(220), label = "Cue lift")
+            Cues(view.cue, fullscreen, cueLift, { rise }, Modifier.align(Alignment.BottomCenter))
         }
         }
 
@@ -908,6 +914,9 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         PrismText("  /  ", style = Prism.type.caption, color = Color.White.copy(alpha = 0.5f))
                         MediaTime({ clock.duration }, ::mediaClock, color = Color.White.copy(alpha = 0.7f))
                         Spacer(Modifier.weight(1f))
+                        // beta79 (owner: "there is next button, but there is no previous button"): Previous restarts this video
+                        // when it's more than a few seconds in, else goes to the one before (as players do).
+                        if (view.queue.size > 1) MediaButton(R.drawable.ic_skip_prev, "Previous", { actions.previous(); poke++ }, iconSize = 22.dp, tint = Color.White)
                         if (view.queue.size > 1) MediaButton(R.drawable.ic_skip_next, "Next", { actions.next(); poke++ }, iconSize = 22.dp, tint = Color.White)
                         Box(Modifier.size(44.dp).prismClickable(label = "Playback speed", depth = 0.86f, shape = CircleShape, onClick = openOptions)
                             .semantics { contentDescription = "Playback speed ${speedText(view.speed)}" }, contentAlignment = Alignment.Center) {
@@ -925,7 +934,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                                 if (fullscreen) "Upright" else "Full screen", { actions.fullscreen(!fullscreen) }, iconSize = 22.dp, tint = Color.White)
                         }
                     }
-                    Box(Modifier.padding(end = PrismSpace.s)) {
+                    Box(Modifier.padding(end = PrismSpace.s).onGloballyPositioned { cueLift.seek = it }) {
                         GlassSeekBar({ clock.position }, { clock.duration }, { actions.seekTo(it); poke++ }, buffered = { clock.buffered },
                             onScrubbing = { scrubbing = it }, label = ::mediaClock, color = Color.White)
                     }
@@ -1011,7 +1020,7 @@ private fun SeekReadout(delta: () -> Long, target: () -> Long, duration: Long, m
 private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, dismiss: () -> Unit) {
     val openTracks = LocalOpenTracks.current
     GlassDialog(dismiss, "Playback", actions = {
-        GlassButton("Close player", { dismiss(); actions.stop() }, kind = ButtonKind.Quiet)
+        GlassButton("Close player", { dismiss(); actions.stop() }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton("Done", dismiss, kind = ButtonKind.Primary)
     }) {
         // beta21: what used to sit under the video lives here, with speed, sleep and order.
@@ -1042,3 +1051,20 @@ private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, dismiss: (
 
 /** A player position as m:ss or h:mm:ss (the broadcast timelines keep tenths; a player doesn't need them). */
 internal fun mediaClock(ms: Long): String = durationText(ms.coerceAtLeast(0) / 1000)
+
+/**
+ * Where the subtitles and the seek bar are laid out (beta79), so the subtitles rise just enough to clear the seek bar
+ * while the controls show: [needed] is how far, in pixels, the subtitles' bottom must go up to sit [gap] above it.
+ */
+internal class CueLift {
+    var cue: androidx.compose.ui.layout.LayoutCoordinates? = null
+    var seek: androidx.compose.ui.layout.LayoutCoordinates? = null
+
+    fun needed(gap: Float): Float {
+        val c = cue ?: return 0f
+        val s = seek ?: return 0f
+        if (!c.isAttached || !s.isAttached) return 0f
+        val cueBottom = c.positionInRoot().y + c.size.height
+        return (cueBottom - (s.positionInRoot().y - gap)).coerceAtLeast(0f)
+    }
+}

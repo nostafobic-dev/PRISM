@@ -173,7 +173,7 @@ private fun HubSettingsPage(store: GrabStore, prefs: Preferences, snapshot: HubS
                 port = Preferences.HUB_PORT.toString()
                 store.setPreferences { it.copy(hubPort = Preferences.HUB_PORT) }
                 if (snapshot.running) { HubService.stop(context); HubService.start(context) }
-            }, kind = ButtonKind.Quiet)
+            }, icon = dev.nostafobic.prism.R.drawable.ic_reset, kind = ButtonKind.Quiet)
             Note("Paired browsers need the new address after a change; scan the QR code on the Hub tab again.")
         }
         GlassPanel {
@@ -265,7 +265,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                     when {
                         off -> GlassButton("Start", { startHub(context); notifications(); fx.start() }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
                         link != null -> GlassButton("Disconnect", { PhoneSend.disconnect(); toast.show("Disconnected from the hub") }, kind = ButtonKind.Danger)
-                        else -> GlassButton("Stop", { HubService.stop(context) }, kind = ButtonKind.Danger)
+                        else -> GlassButton("Stop", { HubService.stop(context) }, icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
                     }
                 }
             }
@@ -310,7 +310,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                         PrismText(peer.name, style = Prism.type.headline)
                         Note(if (peer.app) "PRISM phone" else "Browser")
                     }
-                    GlassButton("End", { ending = peer }, kind = ButtonKind.Quiet)
+                    GlassButton("End", { ending = peer }, icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
                 }
             }
         }
@@ -338,7 +338,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
     if (pairing) PairSheet(snapshot) { pairing = false }
     ending?.let { peer ->
         GlassDialog(onDismiss = { ending = null }, title = "Disconnect ${peer.name}?", actions = {
-            GlassButton("Keep", { ending = null }, kind = ButtonKind.Quiet)
+            GlassButton("Keep", { ending = null }, icon = dev.nostafobic.prism.R.drawable.ic_check, kind = ButtonKind.Quiet)
             GlassButton("Disconnect", { HubService.current.value?.access?.revoke(peer.id); toast.show("${peer.name} disconnected"); ending = null }, kind = ButtonKind.Danger)
         }) { Note("This ends its session, transfers and streams at once. It needs a new pairing code to come back.") }
     }
@@ -421,7 +421,7 @@ private fun JoinForm() {
                     }
                 }
                 dev.nostafobic.prism.design.ButtonRow {
-                    GlassButton("Cancel", PhoneSend::disconnect, Modifier.weight(1f), kind = ButtonKind.Quiet)
+                    GlassButton("Cancel", PhoneSend::disconnect, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
                     GlassButton("They match", { PhoneSend.confirm(context, s) }, Modifier.weight(1f), kind = ButtonKind.Primary)
                 }
             }
@@ -439,7 +439,9 @@ private fun JoinForm() {
                 if (s is PhoneSend.State.Failed) Note(s.message, PrismColors.Fault)
                 GlassButton(if (connecting) "Connecting…" else "Connect", {
                     link?.let { PhoneSend.connect(context, it.copy(ca = it.ca ?: scannedCa), code) }
-                }, Modifier.fillMaxWidth(), enabled = link != null && code.length == 8 && !connecting)
+                }, Modifier.fillMaxWidth(), icon = R.drawable.ic_link, kind = ButtonKind.Primary,
+                    // beta79 (owner): the main button of a form is greyed out until its fields are filled.
+                    enabled = link != null && code.length == 8 && !connecting)
             }
         }
     }
@@ -675,9 +677,9 @@ private fun ClipboardPage(snapshot: HubSnapshot, model: HubViewModel, back: (() 
                         toast.show("Copied")
                     }, Modifier.weight(1f), icon = R.drawable.ic_copy)
                     normalizedLink(clip.text)?.takeIf { clip.text.trim().startsWith("http") }?.let { url ->
-                        GlassButton("Open", { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }, Modifier.weight(1f), kind = ButtonKind.Quiet)
+                        GlassButton("Open", { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_chevron, kind = ButtonKind.Quiet)
                     }
-                    GlassButton("Remove", { model.removeClip(clip.id) }, Modifier.weight(1f), kind = ButtonKind.Quiet)
+                    GlassButton("Remove", { model.removeClip(clip.id) }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_trash, kind = ButtonKind.Danger)
                 }
             }
         }

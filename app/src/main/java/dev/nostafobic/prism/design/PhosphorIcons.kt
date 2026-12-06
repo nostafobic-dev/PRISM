@@ -77,6 +77,7 @@ internal object PhosphorIcons {
         R.drawable.ic_queue to intArrayOf(R.drawable.ph_light_queue, R.drawable.ph_regular_queue, R.drawable.ph_bold_queue, R.drawable.ph_fill_queue, R.drawable.ph_duotone_queue),
         R.drawable.ic_repeat to intArrayOf(R.drawable.ph_light_repeat, R.drawable.ph_regular_repeat, R.drawable.ph_bold_repeat, R.drawable.ph_fill_repeat, R.drawable.ph_duotone_repeat),
         R.drawable.ic_repeat_one to intArrayOf(R.drawable.ph_light_repeat_one, R.drawable.ph_regular_repeat_one, R.drawable.ph_bold_repeat_one, R.drawable.ph_fill_repeat_one, R.drawable.ph_duotone_repeat_one),
+        R.drawable.ic_reset to intArrayOf(R.drawable.ph_light_reset, R.drawable.ph_regular_reset, R.drawable.ph_bold_reset, R.drawable.ph_fill_reset, R.drawable.ph_duotone_reset),
         R.drawable.ic_rotate_auto to intArrayOf(R.drawable.ph_light_rotate_auto, R.drawable.ph_regular_rotate_auto, R.drawable.ph_bold_rotate_auto, R.drawable.ph_fill_rotate_auto, R.drawable.ph_duotone_rotate_auto),
         R.drawable.ic_scan to intArrayOf(R.drawable.ph_light_scan, R.drawable.ph_regular_scan, R.drawable.ph_bold_scan, R.drawable.ph_fill_scan, R.drawable.ph_duotone_scan),
         R.drawable.ic_schedule to intArrayOf(R.drawable.ph_light_schedule, R.drawable.ph_regular_schedule, R.drawable.ph_bold_schedule, R.drawable.ph_fill_schedule, R.drawable.ph_duotone_schedule),

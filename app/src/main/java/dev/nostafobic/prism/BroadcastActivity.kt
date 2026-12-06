@@ -296,7 +296,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                                     else -> "Browsing"
                                 })
                             }
-                            GlassButton("Remove", { runtime.broadcast.remove(v.id); toast.show("${v.name} removed") }, kind = ButtonKind.Quiet)
+                            GlassButton("Remove", { runtime.broadcast.remove(v.id); toast.show("${v.name} removed") }, icon = dev.nostafobic.prism.R.drawable.ic_trash, kind = ButtonKind.Danger)
                         }
                         GlassDivider()
                     }
@@ -311,11 +311,11 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
     }
 
     if (confirmStop) GlassDialog(onDismiss = { confirmStop = false }, title = if (broadcast?.live == true) "Stop sharing your screen?" else "Stop broadcast?", actions = {
-        GlassButton("Keep going", { confirmStop = false }, kind = ButtonKind.Quiet)
+        GlassButton("Keep going", { confirmStop = false }, icon = dev.nostafobic.prism.R.drawable.ic_check, kind = ButtonKind.Quiet)
         GlassButton("Stop", {
             if (broadcast?.live == true) ScreenCastService.stop(context)
             hub?.broadcast?.stop(); confirmStop = false; toast.show(if (broadcast?.live == true) "Screen sharing stopped" else "Broadcast stopped")
-        }, kind = ButtonKind.Danger)
+        }, icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
     }) { Note("Every viewer is disconnected at once.") }
 }
 
@@ -349,11 +349,11 @@ private fun PartyPanel(hub: BroadcastHub, broadcast: Broadcast, tick: Int) {
                 onRelease = { dragging?.let { hub.controlParty(seekMs = (it * duration).toLong()) }; dragging = null })
             Note(clock(position) + if (duration > 0) " / ${clock(duration)}" else "")
             ButtonRow {
-                GlassButton("−10", { hub.controlParty(seekMs = (position - 10_000).coerceAtLeast(0)) }, Modifier.weight(1f), kind = ButtonKind.Quiet)
+                GlassButton("−10", { hub.controlParty(seekMs = (position - 10_000).coerceAtLeast(0)) }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_back10, kind = ButtonKind.Quiet)
                 GlassButton(if (party.playing) "Pause" else "Play", { hub.controlParty(playing = !party.playing) }, Modifier.weight(1.4f),
                     icon = if (party.playing) null else R.drawable.ic_play, kind = ButtonKind.Primary)
-                GlassButton("+10", { hub.controlParty(seekMs = position + 10_000) }, Modifier.weight(1f), kind = ButtonKind.Quiet)
-                GlassButton("End", { hub.stopParty() }, Modifier.weight(1f), kind = ButtonKind.Danger)
+                GlassButton("+10", { hub.controlParty(seekMs = position + 10_000) }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_fwd10, kind = ButtonKind.Quiet)
+                GlassButton("End", { hub.stopParty() }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
             }
             GlassSelect("Switch file", party.itemId, broadcast.items.take(500).map { it.id to it.name }, { hub.startParty(it) })
         }

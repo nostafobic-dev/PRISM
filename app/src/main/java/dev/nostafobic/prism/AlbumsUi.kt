@@ -122,7 +122,7 @@ internal fun AlbumsSection(work: PhotoAlbums.Work, cards: List<AlbumCard>, where
             GlassProgress(if (work.total > 0) work.done.toFloat() / work.total else null, Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
                 Note("Albums fill in as it goes. You can keep using PRISM.", modifier = Modifier.weight(1f))
-                GlassButton("Stop", onStop, kind = ButtonKind.Quiet)
+                GlassButton("Stop", onStop, icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
             }
         }
         is PhotoAlbums.Work.Failed -> GlassPanel {
@@ -132,7 +132,7 @@ internal fun AlbumsSection(work: PhotoAlbums.Work, cards: List<AlbumCard>, where
         is PhotoAlbums.Work.Ready -> if (work.left > 0) Row(Modifier.fillMaxWidth().padding(horizontal = PrismSpace.xs),
             horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
             Note("${itemsLabel(work.left)} not in an album yet", modifier = Modifier.weight(1f))
-            GlassButton("Sort now", onSort, kind = ButtonKind.Quiet)
+            GlassButton("Sort now", onSort, icon = dev.nostafobic.prism.R.drawable.ic_albums, kind = ButtonKind.Quiet)
         }
     }
     if (work != PhotoAlbums.Work.Off) {
@@ -210,8 +210,8 @@ internal fun AlbumsEditPage(counts: Map<String, Int>, onBack: () -> Unit) {
     if (adding) NameDialog("New album", "", "Create", { adding = false }) { name -> adding = false; PhotoAlbums.add(context, name) }
     removing?.let { key ->
         dev.nostafobic.prism.design.GlassDialog({ removing = null }, "Remove ${set.label(key)}?", actions = {
-            GlassButton("Cancel", { removing = null }, kind = ButtonKind.Quiet)
-            GlassButton("Remove", { removing = null; PhotoAlbums.remove(context, key) }, kind = ButtonKind.Danger)
+            GlassButton("Cancel", { removing = null }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
+            GlassButton("Remove", { removing = null; PhotoAlbums.remove(context, key) }, icon = dev.nostafobic.prism.R.drawable.ic_trash, kind = ButtonKind.Danger)
         }) { Note("Its photos stay on the phone and in the cloud, back in the albums they were sorted into.") }
     }
 }
@@ -322,7 +322,7 @@ internal fun LookAlikesPanel(ready: Boolean, groups: List<List<LookItem>>?, busy
                 GlassProgress(null, Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
                     Note("Comparing photos…", modifier = Modifier.weight(1f))
-                    GlassButton("Stop", stop, kind = ButtonKind.Quiet)
+                    GlassButton("Stop", stop, icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
                 }
             }
             else -> dev.nostafobic.prism.design.ButtonRow {
@@ -355,7 +355,7 @@ internal fun PhotoAlbumsSettings(side: PhotoAlbums.Side) {
         if (work != PhotoAlbums.Work.Off) GlassButton("Forget albums", { forgetting = true }, icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
     }
     if (forgetting) dev.nostafobic.prism.design.GlassDialog({ forgetting = false }, "Forget albums?", actions = {
-        GlassButton("Cancel", { forgetting = false }, kind = ButtonKind.Quiet)
+        GlassButton("Cancel", { forgetting = false }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton("Forget", {
             forgetting = false
             PhotoAlbums.forget(context, side)

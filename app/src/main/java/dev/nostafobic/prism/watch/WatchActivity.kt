@@ -192,7 +192,7 @@ class WatchActivity : ComponentActivity() {
                     Step.Joining -> GlassPanel { PrismText("Joining the broadcast…", style = Prism.type.headline); GlassProgress(null) }
                     is Step.Ended -> EmptyState(R.drawable.ic_cast, shown.title, shown.message) {
                         if (shown.retry) GlassButton("Try again", { attempt++ }, kind = ButtonKind.Primary)
-                        else GlassButton("Close", { finish() }, kind = ButtonKind.Quiet)
+                        else GlassButton("Close", { finish() }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
                     }
                     is Step.Watching -> Unit
                 }

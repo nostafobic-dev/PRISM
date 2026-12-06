@@ -89,14 +89,14 @@ internal fun FastTransferPanel(owner: String, link: LinkUi, receiver: LinkReceiv
         }
         if (link.busy) GlassProgress(null)
         GlassDivider()
-        GlassButton("Unpair", { receiver?.forget("Unpaired.") }, kind = ButtonKind.Quiet)
+        GlassButton("Unpair", { receiver?.forget("Unpaired.") }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Danger)
     }
     asking?.let { entry ->
         var typed by remember(entry.key) { mutableStateOf("") }
         val offer = entry.kind == "offer"
         GlassDialog(onDismiss = { asking = null }, title = if (offer) "Accept ${entry.name}?" else "Unlock ${entry.name}",
             actions = {
-                GlassButton("Cancel", { asking = null }, kind = ButtonKind.Quiet)
+                GlassButton("Cancel", { asking = null }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
                 GlassButton(if (offer) "Accept" else "Unlock", { receiver?.accept(entry, typed); asking = null },
                     kind = ButtonKind.Primary, enabled = LinkPake.normalize(typed).length == 8)
             }) {
@@ -149,13 +149,13 @@ private fun SentRow(transfer: LinkTransfer, size: String, receiver: LinkReceiver
                 CopyButton(transfer.code, Modifier.fillMaxWidth(), label = "Copy code")
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                     Note("On the other phone: Hub → Files → Enter code. Sending starts as soon as it's accepted.", modifier = Modifier.weight(1f))
-                    GlassButton("Cancel", { receiver?.cancelSent(transfer.key) }, kind = ButtonKind.Quiet)
+                    GlassButton("Cancel", { receiver?.cancelSent(transfer.key) }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
                 }
             }
             LinkTransfer.State.Stopped -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                 Note(transfer.message, modifier = Modifier.weight(1f))
                 if (receiver?.resumable(transfer.key) == true) GlassButton("Resume", { receiver.upload(transfer.key) })
-                GlassButton("Dismiss", { receiver?.dismiss(transfer.key) }, kind = ButtonKind.Quiet)
+                GlassButton("Dismiss", { receiver?.dismiss(transfer.key) }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
             }
             else -> TransferRow(transfer, onCancel = { receiver?.cancelSent(transfer.key) }, onDismiss = { receiver?.dismiss(transfer.key) })
         }
@@ -173,7 +173,7 @@ private fun TransferRow(transfer: LinkTransfer, onCancel: (() -> Unit)?, onDismi
                 else -> PrismColors.White
             }, Modifier.weight(1f))
             if (transfer.state == LinkTransfer.State.Running && onCancel != null) GlassButton("Cancel", onCancel, kind = ButtonKind.Danger)
-            else if (transfer.state != LinkTransfer.State.Running) GlassButton("Dismiss", onDismiss, kind = ButtonKind.Quiet)
+            else if (transfer.state != LinkTransfer.State.Running) GlassButton("Dismiss", onDismiss, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
         }
     }
 }
