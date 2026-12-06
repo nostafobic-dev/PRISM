@@ -14,7 +14,8 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 ### Now
 
 - **beta73 (tabs glide):** done and pushed by session `011tLBP4`; waiting for the owner's phone test.
-- **beta76 (crash on changing tabs, Meniscus end tabs, swipe between pages):** done and pushed by session `011tLBP4`; waiting for the owner's phone test. Next: beta77, versionCode **287**, decisions from **N-170**.
+- **beta77 (photo albums on Files and Cloud, look-alike duplicates, editable albums):** in progress, session `011tLBP4`. versionCode **287**, decisions from **N-170**.
+- **beta76 (crash on changing tabs, Meniscus end tabs, swipe between pages):** done and pushed; waiting for the owner's phone test.
 - **beta75 (remote access is Tailscale only):** done and pushed by session `011tLBP4`. The owner removed your own tunnel, bore and the SSH tunnel after comparing them; their code is in `removed_features/remote-tunnels/` (restore notes in its README). The owner's plan has only step 6 (at release: TDLib from source, release signing) left; then the bucket list. Next: beta76, versionCode **286**, decisions from **N-168**.
 - **beta72 (step 3):** done and pushed; waiting for the owner's phone test.
 - **beta71 (step 2, HTTP for browsers):** done and pushed; waiting for the owner's phone test.
@@ -22,6 +23,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 ### Entries
 
+- 2026-12-06 10:49 · `011tLBP4` · beta77 / photo albums · Owner's answers: recognise **on the phone** (no AI key), albums on **Files and Cloud**, plus **look-alike duplicates** and **editable albums**. In progress. Plan: LiteRT 1.4.2 (classic TFLite API, Apache-2.0, 16 KB aligned, all ABIs) + EfficientNet-Lite0 int8 (5.4 MB) with `tools/photos/kinds.py` mapping the 1,000 labels to groups; Android's FaceDetector for People/Selfies; names/folders for Screenshots/Screen recordings; pHash look-alikes in Clean. App grows ~10 MB (arm64). Evaluated locally with LiteRT for Python on Wikimedia samples (not committed).
 - 2026-12-06 10:34 · `011tLBP4` · photo sorting · Owner suggested github.com/kairothq/claude-photo-sorter for the Cloud and Files sides ("always check for malware, hidden scripts"). Reviewed every file (commit 0d08676, MIT): no malware, no hidden or remote code (no eval, encoded blobs or downloads-and-run; the only invisible characters are the ZWJs inside the 👨‍👩‍👧 emoji in categories.json); dashboard talks only to its own 127.0.0.1 server; originals only read. Its labelling sends previews to Claude (`claude -p`) or TypeSafe's Jev API. Asked the owner how PRISM should recognise photos (on the phone vs an AI key), where, and about look-alike duplicates, before building.
 - 2026-12-06 10:11 · `011tLBP4` · beta76 · **Done, committed `M76` and pushed.** Crash: MeniscusTabBar's ball Crossfade now carries `key to icon`; the drag reads the current tabs (`rememberUpdatedState`); `Beta76Test.theBallsIconSurvivesAChangeOfSide` throws the owner's exception on beta75's code and passes now. End tabs: `meniscusEdge`, end tabs kept clear of the ends. Swipes: `PageSwipe` in `design/PageMotion.kt`, wired in `PrismShell.SideFace` (tabs, rubber band) and `Page.SubTabs` (views, hand on to tabs). Random walk: 3 seeds × 160 steps in the suite; 8 seeds (1,280 steps) run once, no crash. 422 tests (2 skipped, 0 failed), lint and assembleOptimized pass. N-168, N-169.
 
