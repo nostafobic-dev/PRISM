@@ -1,4 +1,22 @@
 export const by = id => document.getElementById(id);
+/**
+ * Copies text. beta71 (N-161): on plain http:// browsers hide navigator.clipboard, so the older copy command is the
+ * fallback; Copy buttons work on both.
+ */
+export async function copyText(text) {
+  if (navigator.clipboard?.writeText && window.isSecureContext) return navigator.clipboard.writeText(text);
+  const area = node("textarea", text);
+  area.setAttribute("readonly", ""); area.style.position = "fixed"; area.style.opacity = "0"; area.style.inset = "0";
+  document.body.append(area); area.select();
+  try { if (!document.execCommand("copy")) throw Error("This browser couldn't copy. Select the text and copy it."); }
+  finally { area.remove(); }
+}
+/** True on the hub's plain http:// address, unless it's a Tailscale address (100.64.0.0/10), which Tailscale encrypts. */
+export function plainLink() {
+  if (location.protocol !== "http:") return false;
+  const m = /^100\.(\d+)\.\d+\.\d+$/.exec(location.hostname);
+  return !(m && Number(m[1]) >= 64 && Number(m[1]) <= 127);
+}
 export function node(tag, text, className) {
   const element = document.createElement(tag);
   if (text !== undefined && text !== null) element.textContent = text;
@@ -144,9 +162,7 @@ export function credential(target, code, hint, ttlMs) {
   const shown = node("span", "", "code-boxes"); shown.setAttribute("aria-label", "Code " + code.split("").join(" "));
   for (const [i, ch] of [...code].entries()) { const box = node("span", ch, "code-box"); box.style.animationDelay = (i * 35) + "ms"; shown.append(box); }
   children.push(shown);
-  if (navigator.clipboard?.writeText) children.push(button("Copy", async () => {
-    await navigator.clipboard.writeText(code); notify("Code copied.");
-  }));
+  children.push(button("Copy", async () => { await copyText(code); notify("Code copied."); }));
   if (Number.isFinite(ttlMs)) {
     const expires = Date.now() + ttlMs;
     const left = node("p", "", "hint countdown");

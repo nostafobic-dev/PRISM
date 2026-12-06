@@ -2,6 +2,17 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta71: plain HTTP for browsers on local networks (owner's plan, step 2)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `HubHttp` serves plain HTTP on Wi-Fi, hotspot and VPN listeners (`plainHttp`); loopback (tunnels) and tunnel host names get a 307 to `https://`; plain cookies `prism`/`prism-b`; origin check per scheme | ✅ code + test (`Beta71Test`, `PlainHttpTest`) (N-161) |
+| 2 | `HubAccess`: a session works only on the kind of connection it paired on, and a plain one only from its address | ✅ code + test (N-161) |
+| 3 | `http://` local addresses and QR code; `PhoneLink` reads both and the app stays on HTTPS with the pinned certificate | ✅ code + test (N-161) |
+| 4 | Hub › Browser setup reordered (address, code, then "Encrypted in a browser"); Remote access and Settings texts | ✅ code + screenshot (`hub-connect`) |
+| 5 | Web hub: "Not encrypted" note (not on Tailscale addresses), Copy fallback, live-screen message on `http://` | ✅ code + test + headless Chromium (light and dark) |
+| 6 | Privacy policy 2026-12-06.3 | ✅ (`PrivacyTest`) |
+
 ## 2.0.0-beta70: Style options for motion, icons and tab bar (owner's verdict, step 5)
 
 | # | Item | Status |

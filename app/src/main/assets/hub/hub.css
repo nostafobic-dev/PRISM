@@ -222,6 +222,10 @@ button,.button{width:auto;border-radius:18px;min-height:44px}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){:root{--glass-alpha:.93}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
+/* beta71 (N-161): the plain-HTTP warning under the header. Warm caution tone; the words carry the meaning. */
+.plain-note{box-sizing:border-box;width:min(1260px,calc(100% - 2 * clamp(20px,5vw,70px)));margin:12px auto 0;padding:10px 16px;border-radius:18px;border:1px solid rgba(230,176,129,.38);background:rgba(230,176,129,.11);color:#f4d6b9;font-size:.9rem;line-height:1.45}
+.plain-note strong{font-weight:650;color:#ffe4c9}
+
 /* Shared clipboard */
 textarea{width:100%;min-height:88px;border-radius:18px;border:1px solid rgba(255,255,255,.16);background:rgba(0,0,0,.35);padding:12px 14px;resize:vertical}
 .clip-text{white-space:pre-wrap;word-break:break-word;color:var(--ink);margin:.35rem 0 .6rem}
@@ -238,6 +242,8 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .mini-mark img{filter:none}
 .art img{filter:drop-shadow(0 14px 26px #0e0e1024)}
 .product,.connection{color:#55544f}
+.plain-note{background:#fbf0e3;border-color:#e6c49f;color:#6a4720}
+.plain-note strong{color:#4f3313}
 .brand-divider{background:#d9d8d3}
 .intro h1 span{color:#8a8984}
 .art:before{background:none}

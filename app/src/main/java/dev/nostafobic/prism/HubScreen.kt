@@ -158,7 +158,7 @@ private fun HubSettingsPage(store: GrabStore, prefs: Preferences, snapshot: HubS
     PrismPage {
         LargeTitle("Settings", "How the hub listens and shares.")
         GlassPanel {
-            SectionTitle("Port", "Browsers open https://this-phone:${prefs.hubPort}")
+            SectionTitle("Port", "Browsers open http://this-phone:${prefs.hubPort}")
             Note("Change it if another app already uses ${Preferences.HUB_PORT}, or your network blocks it. Any number from 1024 to 65535.")
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
                 GlassField(port, { port = it.filter(Char::isDigit).take(5) }, Modifier.weight(1f), placeholder = Preferences.HUB_PORT.toString(),
@@ -274,7 +274,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                 exit = shrinkVertically(tween(220)) + fadeOut(tween(140))) {
                 FlowRowSpaced {
                     snapshot.urls.forEach { url ->
-                        GlassButton(url.removePrefix("https://"), { qr = url }, Modifier.entrance(), icon = R.drawable.ic_scan, kind = ButtonKind.Secondary)
+                        GlassButton(url, { qr = url }, Modifier.entrance(), icon = R.drawable.ic_scan, kind = ButtonKind.Secondary)
                     }
                 }
             }
@@ -376,8 +376,8 @@ internal fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 QrImage(PhoneLink.of(url, snapshot.fingerprint, ticket.code), "QR code to connect a phone to this hub", Modifier.fillMaxWidth(0.62f))
             }
-            Note("PRISM phone: Hub › Scan QR code. Browser: open ${url.removePrefix("https://")} and type the code.")
-            if (snapshot.urls.size > 1) GlassSelect("Network", url, snapshot.urls.map { it to it.removePrefix("https://") }, { chosen = it })
+            Note("PRISM phone: Hub › Scan QR code. Browser: open $url and type the code.")
+            if (snapshot.urls.size > 1) GlassSelect("Network", url, snapshot.urls.map { it to it }, { chosen = it })
             dev.nostafobic.prism.design.CodeBoxes(ticket.code, Modifier.prismFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.control)))
             // beta62 (owner): the code can be copied, as on the broadcast's viewer code.
             dev.nostafobic.prism.design.CopyButton(ticket.code, Modifier.fillMaxWidth(), label = "Copy code")
@@ -570,8 +570,24 @@ internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: 
         LargeTitle("Browser setup", "Connect a computer or any browser on the same network.", onBack = back)
         var pairing by remember { mutableStateOf(false) }
         if (pairing) PairSheet(snapshot) { pairing = false }
+        // beta71 (owner, N-161): browsers on Wi-Fi, the hotspot or a VPN use plain http://, so trusting the certificate
+        // moved below as the encrypted way (needed for tunnels, optional on Wi-Fi).
         GlassPanel {
-            SectionTitle("1 · Trust this phone", "Once on each device. Skip it if the address already opens without a warning.")
+            SectionTitle("1 · Open the address", "On the other device, open one of these in a browser.")
+            if (snapshot.urls.isEmpty()) Note(snapshot.error.ifBlank { "Join Wi-Fi or turn on this phone's hotspot to get a local address." }, PrismColors.Caution)
+            snapshot.urls.forEach { url ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                    PrismText(url, Modifier.weight(1f), style = Prism.type.headline)
+                    dev.nostafobic.prism.design.CopyButton(url, kind = ButtonKind.Quiet)
+                }
+            }
+            if (snapshot.urls.any { it.startsWith("http://") }) Note(HubTrust.PLAIN, PrismColors.Caution)
+            GlassDivider()
+            SectionTitle("2 · Enter a pairing code", "Codes work once and last two minutes.")
+            GlassButton("Pairing code", { pairing = true }, icon = R.drawable.ic_shield, kind = ButtonKind.Primary, enabled = snapshot.ready)
+        }
+        GlassPanel {
+            SectionTitle("Encrypted in a browser", "Needed for tunnels, optional on Wi-Fi. Once on each device.")
             Note(HubTrust.WHY)
             // beta55 (owner): button rows share the width equally instead of wrapping at different widths.
             dev.nostafobic.prism.design.ButtonRow {
@@ -616,21 +632,11 @@ internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: 
                     PrismText(step, Modifier.weight(1f), style = Prism.type.callout)
                 }
             }
+            HubTrust.secureAddresses(snapshot.urls).takeIf { it.isNotEmpty() }?.let { secure ->
+                Note("Then open the https:// address instead: " + secure.joinToString(", ") + ".")
+            }
             Note("Never tap through the browser warning on a network you don't trust. If the fingerprint doesn't match, don't install the file.",
                 PrismColors.Caution)
-        }
-        GlassPanel {
-            SectionTitle("2 · Open the address", "On the other device, open one of these in a browser.")
-            if (snapshot.urls.isEmpty()) Note(snapshot.error.ifBlank { "Join Wi-Fi or turn on this phone's hotspot to get a local address." }, PrismColors.Caution)
-            snapshot.urls.forEach { url ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                    PrismText(url, Modifier.weight(1f), style = Prism.type.headline)
-                    dev.nostafobic.prism.design.CopyButton(url, kind = ButtonKind.Quiet)
-                }
-            }
-            GlassDivider()
-            SectionTitle("3 · Enter a pairing code", "Codes work once and last two minutes.")
-            GlassButton("Pairing code", { pairing = true }, icon = R.drawable.ic_shield, kind = ButtonKind.Primary, enabled = snapshot.ready)
         }
     }
 }
@@ -761,12 +767,12 @@ internal fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?, findVpns: ()
             delay(2_000)
         }
     }
-    val vpnUrls = links.map { "https://${it.address}:$port" }.filter { it in snapshot.urls }
+    val vpnUrls = links.map { "http://${it.address}:$port" }.filter { it in snapshot.urls }
     PrismPage {
         LargeTitle("Remote access", "Reach this hub away from home. Every device still needs the pairing code from this phone.", onBack = back)
         GlassPanel {
             SectionTitle("Tailscale", "Recommended")
-            Note("Install Tailscale on this phone and on the device you'll use, sign in to both with the same account, then turn this on. Only devices in your own Tailscale network can reach the hub. ZeroTier and WireGuard work the same way.")
+            Note("Install Tailscale on this phone and on the device you'll use, sign in to both with the same account, then turn this on. Only devices in your own Tailscale network can reach the hub, and Tailscale encrypts everything between them, so browsers use its plain http:// address. ZeroTier and WireGuard work the same way.")
             ToggleRow("Listen on VPN networks", "Tailscale, ZeroTier or WireGuard on this phone", settings.vpn, { RemoteAccess.save(context, settings.copy(vpn = it)) })
             vpnNote(links, settings.vpn, snapshot.running, vpnUrls.isNotEmpty())?.let { (text, tone) ->
                 Note(text, when (tone) { NoteTone.Good -> PrismColors.Success; NoteTone.Hint -> PrismColors.Muted; NoteTone.Problem -> PrismColors.Caution })
@@ -819,7 +825,7 @@ internal fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?, findVpns: ()
             else GlassButton("Close tunnel", RemoteAccess::stopTunnel, Modifier.fillMaxWidth(), kind = ButtonKind.Danger)
             Note("While a tunnel or public address is on, anyone on the internet who finds it can reach the hub's pairing page. They still need the 8-character code from this phone, and PRISM pauses pairing for everyone after 30 wrong codes in 10 minutes.", PrismColors.Caution)
         }
-        Note("Browsers away from home must trust the hub's certificate too: Connect → Trust this phone.")
+        Note("Browsers on a tunnel or public address use https://, so they must trust the hub's certificate first: Hub › Browser setup › Encrypted in a browser.")
     }
     if (qr.isNotEmpty()) QrDialog(qr) { qr = "" }
 }

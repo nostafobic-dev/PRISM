@@ -1,4 +1,4 @@
-import {by,node,button,busy,notify,message,setOptions,row,rows,readCode,wireCode,turnOffPlayer} from "./ui.js";
+import {by,node,button,busy,notify,message,setOptions,row,rows,readCode,wireCode,turnOffPlayer,copyText,plainLink} from "./ui.js";
 import {createTransfers} from "./transfer.js";
 
 let current = null, sessionEpoch = 0, pendingRefresh = null, refreshAgain = false;
@@ -122,6 +122,7 @@ function defaultDevice() {
   return "Web browser";
 }
 by("device-name").value = defaultDevice(); wireCode(by("pair-code"));
+by("plain-note").hidden = !plainLink();
 // A PRISM phone's Receive QR code carries its pairing code (beta11): fill it in, then drop it from the address bar.
 {const m = /(?:^|[#&])pair=([A-Za-z0-9]{8})(?:&|$)/.exec(location.hash);
  if (m) {const input = by("pair-code"); input.value = m[1]; input.dispatchEvent(new Event("input")); history.replaceState(null,"",location.pathname+location.search);}}
@@ -158,7 +159,7 @@ function renderClips(state) {
     const tile = row(item.from === "host" ? "From the host phone" : "From " + (item.fromName || "a device"), "", "send");
     const text = node("p", item.text, "clip-text");
     tile.body.insertBefore(text, tile.controls);
-    if (navigator.clipboard?.writeText) tile.controls.append(button("Copy", async () => { await navigator.clipboard.writeText(item.text); notify("Copied."); }));
+    tile.controls.append(button("Copy", async () => { await copyText(item.text); notify("Copied."); }));
     if (/^https?:\/\/\S+$/i.test(item.text.trim())) {
       const open = node("a", "Open", "button neutral"); open.href = item.text.trim(); open.target = "_blank"; open.rel = "noopener noreferrer";
       tile.controls.append(open);
@@ -202,7 +203,7 @@ async function start() {
     if (error.status===401) sessionState("Awaiting pairing");
     else {
       sessionState("Host unavailable","offline");
-      message(by("pair-message"),error.message || "Open the HTTPS address shown on the host phone.",true);
+      message(by("pair-message"),error.message || "Open the address shown on the host phone.",true);
     }
   }
 }

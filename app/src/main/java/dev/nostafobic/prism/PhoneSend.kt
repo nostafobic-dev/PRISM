@@ -20,16 +20,18 @@ import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * Another phone's Receive screen (beta11): "https://192.168.1.5:7743/#ca=…&pair=ABCD2345". Its QR code carries the
+ * Another phone's Receive screen (beta11): "http://192.168.1.5:7743/#ca=…&pair=ABCD2345". Its QR code carries the
  * address, the fingerprint of that phone's own certificate authority, and its current pairing code. Typed by hand,
- * the address alone is enough; the fingerprint is then checked by eye and the code typed.
+ * the address alone is enough; the fingerprint is then checked by eye and the code typed. Since beta71 the QR code
+ * says http:// so a browser that scans it opens the hub without a certificate warning (N-161); PRISM itself always
+ * connects with https:// and the pinned certificate, whatever the code says.
  */
 internal data class PhoneLink(val base: String, val ca: String?, val code: String?) {
     val hostPort get() = base.removePrefix("https://")
     val watch get() = WatchLink(base, "", ca)
 
     companion object {
-        private val pattern = Regex("""^(?:https://)?([A-Za-z0-9.\-]+|\[[0-9a-fA-F:]+])(?::(\d{1,5}))?/?(?:#(.*))?$""")
+        private val pattern = Regex("""^(?:https?://)?([A-Za-z0-9.\-]+|\[[0-9a-fA-F:]+])(?::(\d{1,5}))?/?(?:#(.*))?$""")
 
         fun parse(text: String): PhoneLink? {
             val clean = text.trim().substringBefore(' ').substringBefore('\n')

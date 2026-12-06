@@ -2,6 +2,29 @@
 
 Newest first.
 
+## 2.0.0-beta71 · 2026-12-06
+
+The owner's plan, step 2: "HTTP for browser transfers with a warning, app stays HTTPS", and for tunnels: HTTPS over public tunnels. The owner agreed to the privacy policy change.
+
+**Changed**
+- **Browsers open the hub without a certificate warning** (N-161). On Wi-Fi, the hotspot and VPNs (Tailscale, ZeroTier, WireGuard), the hub's addresses are now `http://…:7743`: open one in any browser, type the pairing code, done. Nothing to install. The hub page says **Not encrypted** at the top, that others on the same network could see what's sent, and suggests the PRISM app for private files (on a Tailscale address, which Tailscale encrypts, the note doesn't show). A browser's session only works from the device that paired, so a copied cookie is useless elsewhere.
+- **Still encrypted:** PRISM phones always talk to each other over HTTPS with the hub's own certificate, whatever address they use. Browsers coming through a public tunnel (bore, your own public address, an SSH tunnel) are sent to `https://` and need the certificate as before. HTTPS also still works on Wi-Fi for browsers that trust the certificate.
+- **The pairing QR code** now starts with `http://`, so a browser that scans it opens the hub with the code filled in. PRISM phones read both kinds and still connect over HTTPS.
+- **Hub › Browser setup:** 1 · Open the address, 2 · Enter a pairing code; trusting the certificate moved below as **Encrypted in a browser** (needed for tunnels, optional on Wi-Fi), with the `https://` addresses to use after.
+- **Copy** buttons in the web hub work on `http://` too, and a live screen in a browser on `http://` says it needs an encrypted page or the PRISM app (browsers only decode live screens on encrypted pages).
+- **Privacy policy 2026-12-06.3** (shown once): browsers on local networks connect without encryption.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta71 (281)`; the updated privacy policy shows once.
+- [ ] Start the hub: the addresses read `http://192.168.…:7743`. On a laptop or another phone's browser, open it: no warning page, the orange **Not encrypted** note at the top. Pair with the code; send a file each way; share text and press **Copy**.
+- [ ] Scan the pairing QR code with a phone's camera app: the browser opens the hub with the code already filled in.
+- [ ] Phone B joins the hub by scanning the QR code in PRISM (Hub › Scan QR code): it still connects (encrypted) and can send and receive.
+- [ ] Broadcast files: the browser's Broadcast tab → Open player plays. A live screen in a browser on `http://` shows the "needs an encrypted page" message; in PRISM it plays.
+- [ ] With Tailscale on (Remote access): the Tailscale address reads `http://100.…:7743`; it opens from a browser in your tailnet without the orange note.
+- [ ] Open a bore tunnel: its address stays `https://`; typing `http://` with it goes to `https://`.
+- [ ] A browser that visited an older beta might still jump to `https://` by itself (it remembered beta70's redirect). Clear that browser's cache (or use a private window) and try again.
+- [ ] Everything in beta70's and earlier **Test this** below.
+
 ## 2.0.0-beta70 · 2026-12-06
 
 The owner: "I like the current motion, animation and tab bar, the overall design too. So keep them all. Make options for motion animation, icons, tab bars like themes"; then: "Did you do the theme part? ... I didn't find any animation, icon, tab bar, and motion character animation option." Step 5 of the plan, brought forward.

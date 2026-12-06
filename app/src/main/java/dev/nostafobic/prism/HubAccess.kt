@@ -15,8 +15,12 @@ internal fun array(items: Collection<*>) = JSONArray(items)
 internal fun id() = UUID.randomUUID().toString()
 internal fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 
-/** A device in the room. [app]: a PRISM phone that joined (beta59), which takes files itself; otherwise a browser. */
-internal data class HubPeer(val id: String, val name: String, val until: Long, val app: Boolean = false) {
+/**
+ * A device in the room. [app]: a PRISM phone that joined (beta59), which takes files itself; otherwise a browser.
+ * [plain]: a browser that paired over plain HTTP (beta71, N-161), whose session works only from [address].
+ */
+internal data class HubPeer(val id: String, val name: String, val until: Long, val app: Boolean = false,
+    val address: String = "", val plain: Boolean = false) {
     fun json() = obj("id" to id, "name" to name, "host" to (id == "host"), "app" to (app || id == "host"))
 }
 /** A one-time code. [ttlMs] is relative so browsers never depend on the host's clock (F-02 §2.9). */
@@ -154,16 +158,23 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         graced.entries.removeAll { it.value.until <= time }
     }
 
-    @Synchronized fun pair(name: String, code: String, address: String, app: Boolean = false): String {
+    @Synchronized fun pair(name: String, code: String, address: String, app: Boolean = false, plain: Boolean = false): String {
         val label = name.filter { !it.isISOControl() }.trim().take(48)
         insist(label.isNotBlank(), 400, "Enter a device name.")
         insist(peers().size <= 32, 409, "Disconnect a device before pairing another.")
         consume("pair", code, address)
-        return token().also { sessions[it] = HubPeer(id(), label, now() + 4 * 3_600_000L, app) }
+        return token().also { sessions[it] = HubPeer(id(), label, now() + 4 * 3_600_000L, app, address, plain) }
     }
-    @Synchronized fun session(key: String): HubPeer {
+
+    /**
+     * The device a session key belongs to. A session works only on the kind of connection it paired on ([plain] HTTP or
+     * encrypted), and a plain one only from the same [address]: its cookie travels in the clear, so a copy of it is
+     * useless from another device (N-161).
+     */
+    @Synchronized fun session(key: String, address: String? = null, plain: Boolean = false): HubPeer {
         val peer = sessions[key] ?: throw HubError(401, "Pair this device to continue.")
         insist(peer.until > now(), 401, "Session expired. Pair this device again.")
+        insist(peer.plain == plain && (!plain || peer.address == address), 401, "Pair this device to continue.")
         return peer
     }
     @Synchronized fun live(peerId: String) = peerId == "host" || sessions.values.any { it.id == peerId && it.until > now() }

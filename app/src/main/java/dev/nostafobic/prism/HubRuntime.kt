@@ -46,7 +46,8 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
     @Volatile var onRevoke: ((String) -> Unit)? = null
     @Volatile private var closed = false
     private var certNames: Set<String> = emptySet()
-    private fun localUrls(hosts: Set<String>) = hosts.filter { it != "127.0.0.1" }.map { "https://$it:$port" }
+    /** beta71 (N-161): browsers reach the hub on Wi-Fi, hotspot and VPN addresses over plain HTTP; tunnels stay https://. */
+    private fun localUrls(hosts: Set<String>) = hosts.filter { it != "127.0.0.1" }.map { "http://$it:$port" }
 
     init {
         access.removed = { who ->
@@ -71,7 +72,8 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
         servers.values.forEach { it.stop() }; servers.clear(); urls = emptyList()
         try {
             for (ip in hosts) {
-                val listener = HubHttp(ip, port, certs.ssl, this) { RemoteAccess.hostAliases() }
+                // Loopback is where PRISM's own bore tunnel (and tunnels run on this phone) arrive: HTTPS only there.
+                val listener = HubHttp(ip, port, certs.ssl, this, { RemoteAccess.hostAliases() }, plainHttp = ip != "127.0.0.1")
                 listener.start(20_000, true)
                 servers[ip] = listener
             }

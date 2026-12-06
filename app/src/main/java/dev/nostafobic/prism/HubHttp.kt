@@ -28,23 +28,32 @@ internal interface HubRoutes {
 }
 
 /**
- * The hub's HTTPS server. Paired browsers use the `/api/` routes with the `__Host-prism` cookie; broadcast
+ * The hub's server. Paired browsers use the `/api/` routes with the `__Host-prism` cookie; broadcast
  * viewers use only the `/api/b/<id>/` routes with the separate `__Host-prism-b` cookie (audit F-11).
  * Media and static files keep connections alive and are cacheable so seeking stays smooth (F-07).
+ *
+ * beta71 (owner, N-161): on Wi-Fi, hotspot and VPN addresses ([plainHttp]) browsers may also use plain HTTP, so they
+ * open the hub without a certificate warning; their cookies are `prism` and `prism-b` and their sessions only work
+ * from the address that paired. HTTPS keeps working on the same port: PRISM apps always use it (with the pinned
+ * certificate), and so does anyone who comes through a public tunnel (the loopback listener, or a tunnel's host name).
  */
 internal class HubHttp(private val address: String, port: Int, private val tls: SSLContext, private val routes: HubRoutes,
     /** Extra Host values the user set up for remote access (N-35); everything else is refused, as before. */
-    private val aliases: () -> Set<String> = { emptySet() }) :
+    private val aliases: () -> Set<String> = { emptySet() },
+    /** Browsers may use plain HTTP on this listener's own address (Wi-Fi, hotspot, VPN; never loopback or a tunnel). */
+    private val plainHttp: Boolean = false) :
     NanoHTTPD(address, port) {
     private val socket = ThreadLocal<Socket>()
+    /** True while this thread serves a plain-HTTP connection. */
+    private val plainWire = ThreadLocal<Boolean>()
     /** Untie callbacks for every session this connection served; run when the connection ends. */
     private val ties = ThreadLocal<MutableList<() -> Unit>>()
     private val connections = ConcurrentHashMap.newKeySet<Socket>()
 
     /**
      * The listening socket is plain TCP. Each connection is sniffed: a TLS handshake (first byte 0x16)
-     * is upgraded to HTTPS; anything else is plain HTTP and gets a redirect to the https:// address,
-     * so typing the address without "https://" still works.
+     * is upgraded to HTTPS; anything else is served as plain HTTP, where [handle] decides whether this
+     * address allows it or the browser is sent to the https:// address.
      */
     override fun createClientHandler(connection: Socket, stream: InputStream): ClientHandler {
         if (connections.size >= MAX_CONNECTIONS) return busy(connection, stream)
@@ -56,15 +65,16 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
                     // Responses are written in pieces (headers, then body). With Nagle's algorithm on, each later
                     // piece waits for the browser's delayed ACK (~40 ms), once per 1 MiB upload chunk.
                     connection.tcpNoDelay = true
-                    val secure = secure(connection, stream) ?: return
-                    socket.set(secure)
                     ties.set(mutableListOf())
-                    // Serve the TLS connection on this thread; this outer handler owns cleanup.
-                    object : ClientHandler(secure.inputStream, secure) {}.run()
+                    // Serve the connection on this thread; this outer handler owns cleanup.
+                    when (val wire = wire(connection, stream) ?: return) {
+                        is Wire.Tls -> { socket.set(wire.socket); object : ClientHandler(wire.socket.inputStream, wire.socket) {}.run() }
+                        is Wire.Plain -> { socket.set(connection); plainWire.set(true); object : ClientHandler(wire.input, connection) {}.run() }
+                    }
                 } catch (_: Exception) {
                 } finally {
                     ties.get()?.forEach { runCatching(it) }; ties.remove()
-                    socket.remove()
+                    socket.remove(); plainWire.remove()
                     connections.remove(connection)
                     runCatching { connection.close() }
                     asyncRunner.closed(this)
@@ -73,24 +83,29 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         }
     }
 
-    /** Returns the TLS socket for this connection, or null after answering a plain-HTTP request. */
-    private fun secure(connection: Socket, stream: InputStream): SSLSocket? {
+    private sealed interface Wire {
+        class Tls(val socket: SSLSocket) : Wire
+        class Plain(val input: InputStream) : Wire
+    }
+
+    /** What this connection speaks: TLS (the socket layered over it) or plain HTTP. Null when it closed or stayed silent. */
+    private fun wire(connection: Socket, stream: InputStream): Wire? {
         if (ON_ANDROID) {
             // Peek at the first byte without consuming it, then layer TLS over the untouched socket
             // (the same server-side pattern OkHttp's MockWebServer uses on Android).
             val first = peekFirstByte(connection) ?: return null
-            if (first != TLS_HANDSHAKE) { redirect(connection, stream); return null }
-            return configure(tls.socketFactory.createSocket(connection, connection.inetAddress.hostAddress, connection.port, true) as SSLSocket)
+            if (first != TLS_HANDSHAKE) return Wire.Plain(stream)
+            return Wire.Tls(configure(tls.socketFactory.createSocket(connection, connection.inetAddress.hostAddress, connection.port, true) as SSLSocket))
         }
         // Desktop JVM (tests): read the byte and give it back through the JDK's "consumed input" overload.
         val buffered = PushbackInputStream(stream, 1)
         val first = buffered.read()
         if (first < 0) return null
         buffered.unread(first)
-        if (first != TLS_HANDSHAKE) { redirect(connection, buffered); return null }
+        if (first != TLS_HANDSHAKE) return Wire.Plain(buffered)
         val layered = javax.net.ssl.SSLSocketFactory::class.java.getMethod("createSocket", Socket::class.java, InputStream::class.java,
             Boolean::class.javaPrimitiveType).invoke(tls.socketFactory, connection, buffered, true)
-        return configure(layered as SSLSocket)
+        return Wire.Tls(configure(layered as SSLSocket))
     }
 
     private fun configure(ssl: SSLSocket) = ssl.apply {
@@ -112,22 +127,18 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         }
     } catch (_: Throwable) { null }
 
-    /** Answers a plain-HTTP request with a redirect to the same path over HTTPS on this hub's own address. */
-    private fun redirect(connection: Socket, stream: InputStream) {
-        val line = StringBuilder()
-        while (line.length < 2048) {
-            val c = stream.read()
-            if (c < 0 || c == '\n'.code) break
-            line.append(c.toChar())
+    /**
+     * A plain-HTTP request this listener doesn't serve (loopback, where tunnels arrive, or a tunnel's host name): the same
+     * path over HTTPS at the address the browser used. Temporary (307), so browsers don't remember it: before beta71 this
+     * was a permanent 301, which browsers may still follow from their cache until it's cleared.
+     */
+    private fun upgrade(host: String, path: String): Response {
+        val target = "https://$host" + (path.takeIf { it.startsWith("/") && SAFE_PATH.matches(it) } ?: "/")
+        return newFixedLengthResponse(Response.Status.TEMPORARY_REDIRECT, "text/html; charset=utf-8",
+            "<!doctype html><meta charset=utf-8><title>PRISM</title><p>This address uses a secure connection. " +
+                "<a href=\"$target\">Continue to $target</a></p>").also {
+            it.addHeader("Location", target); it.closeConnection(true)
         }
-        val path = line.split(' ').getOrNull(1)?.takeIf { it.startsWith("/") && SAFE_PATH.matches(it) } ?: "/"
-        val target = "https://$address:$listeningPort$path"
-        val body = "<!doctype html><meta charset=utf-8><title>PRISM</title><p>PRISM uses a secure connection. " +
-            "<a href=\"$target\">Continue to $target</a></p>"
-        val bytes = body.toByteArray()
-        val head = "HTTP/1.1 301 Moved Permanently\r\nLocation: $target\r\nContent-Type: text/html; charset=utf-8\r\n" +
-            "Content-Length: ${bytes.size}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n"
-        connection.getOutputStream().apply { write(head.toByteArray()); write(bytes); flush() }
     }
 
     /** Answers a clean 503 instead of resetting the socket when the hub is saturated. */
@@ -166,26 +177,29 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         val claimed = req.headers["host"]
         insist(claimed == own || (claimed != null && claimed in aliases()), 403, "Use the local address shown on the phone.")
         val host = claimed!!
+        val plain = plainWire.get() == true
+        if (plain && !(plainHttp && claimed == own)) return upgrade(host, path)
         val reading = req.method == Method.GET || req.method == Method.HEAD
         if (!reading) {
-            insist(req.headers["x-prism"] == "1" && req.headers["origin"] == "https://$host", 403, "Open PRISM on its local address.")
+            val scheme = if (plain) "http://" else "https://"
+            insist(req.headers["x-prism"] == "1" && req.headers["origin"] == scheme + host, 403, "Open PRISM on its local address.")
             insist(req.headers["transfer-encoding"] == null, 400, "A fixed request length is required.")
         }
         if (!path.startsWith("/api/")) {
             insist(reading, 405, "Method unavailable.")
             return static(req, path)
         }
-        if (path.startsWith("/api/b/")) return broadcast(req, path)
+        if (path.startsWith("/api/b/")) return broadcast(req, path, plain)
         if (path == "/api/pair") {
             insist(req.method == Method.POST, 405, "Use POST.")
             val data = bodyJson(req)
             // beta59: a PRISM phone says so ("app"), so senders know it takes their files itself.
-            val key = routes.access.pair(data.optString("name"), data.optString("code"), req.remoteIpAddress, data.optBoolean("app"))
+            val key = routes.access.pair(data.optString("name"), data.optString("code"), req.remoteIpAddress, data.optBoolean("app"), plain)
             return json(200, obj("ok" to true)).also {
-                it.addHeader("Set-Cookie", "__Host-prism=$key; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=14400")
+                it.addHeader("Set-Cookie", "${sessionCookie(plain)}=$key; ${cookieRules(plain)}; Max-Age=14400")
             }
         }
-        val peer = routes.access.session(cookie(req, "__Host-prism"))
+        val peer = session(req, plain)
         socket.get()?.let { s -> routes.access.tie(peer.id, s); ties.get()?.add { routes.access.untie(peer.id, s) } }
         return when {
             path == "/api/state" && req.method == Method.GET -> json(200, routes.state(peer))
@@ -229,7 +243,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
      * `tracks/<item>` (its audio and subtitles), `audio/<item>` (prepare an audio track), `file/<item>?audio=n` and
      * `sub/<item>?track=n`.
      */
-    private fun broadcast(req: IHTTPSession, path: String): Response {
+    private fun broadcast(req: IHTTPSession, path: String, plain: Boolean): Response {
         val parts = path.removePrefix("/api/b/").split('/')
         val id = parts.getOrNull(0).orEmpty()
         val op = parts.getOrNull(1).orEmpty()
@@ -238,21 +252,23 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         when {
             // beta69: only devices paired with this hub see or join its broadcast (no links, no viewer codes).
             op == "info" && req.method == Method.GET -> {
-                routes.access.session(cookie(req, "__Host-prism"))
+                session(req, plain)
                 return json(200, hub.info(id))
             }
             op == "join" && req.method == Method.POST -> {
                 bodyJson(req)
-                val peer = routes.access.session(cookie(req, "__Host-prism"))
+                val peer = session(req, plain)
                 val key = hub.join(id, peer, req.remoteIpAddress)
                 val (b, v) = hub.viewer(id, key)
                 return json(200, hub.state(b, v)).also {
-                    it.addHeader("Set-Cookie", "${BroadcastHub.COOKIE}=$key; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=14400")
+                    it.addHeader("Set-Cookie", "${viewerCookie(plain)}=$key; ${cookieRules(plain)}; Max-Age=14400")
                 }
             }
         }
-        val key = cookie(req, BroadcastHub.COOKIE)
+        val key = cookie(req, viewerCookie(plain))
         val (b, viewer) = hub.viewer(id, key)
+        // A viewer cookie sent in the clear only works from the address that joined (N-161).
+        insist(!plain || viewer.client == req.remoteIpAddress, 401, "Open the broadcast again from the hub.")
         socket.get()?.let { s -> hub.tie(viewer.id, s); ties.get()?.add { hub.untie(viewer.id, s) } }
         return when {
             op == "state" && req.method == Method.GET -> {
@@ -261,7 +277,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             }
             op == "leave" && req.method == Method.POST -> {
                 hub.leave(key)
-                json(200, obj("ok" to true)).also { it.addHeader("Set-Cookie", "${BroadcastHub.COOKIE}=; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=0") }
+                json(200, obj("ok" to true)).also { it.addHeader("Set-Cookie", "${viewerCookie(plain)}=; ${cookieRules(plain)}; Max-Age=0") }
             }
             op == "file" && (req.method == Method.GET || req.method == Method.HEAD) -> {
                 val item = b.item(itemId)
@@ -318,6 +334,15 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         }
     }
 
+    /** The paired device behind this request's session cookie; a plain-HTTP session only from the address that paired. */
+    private fun session(req: IHTTPSession, plain: Boolean) =
+        routes.access.session(cookie(req, sessionCookie(plain)), req.remoteIpAddress, plain)
+
+    private fun sessionCookie(plain: Boolean) = if (plain) PLAIN_COOKIE else "__Host-prism"
+    private fun viewerCookie(plain: Boolean) = if (plain) PLAIN_VIEWER_COOKIE else BroadcastHub.COOKIE
+    /** `__Host-` cookies must be Secure, which browsers refuse over plain HTTP; both kinds stay HttpOnly and SameSite=Strict. */
+    private fun cookieRules(plain: Boolean) = if (plain) "Path=/; HttpOnly; SameSite=Strict" else "Path=/; Secure; HttpOnly; SameSite=Strict"
+
     private fun cookie(req: IHTTPSession, name: String) = req.headers["cookie"].orEmpty().split(';').map(String::trim)
         .firstOrNull { it.startsWith("$name=") }?.substringAfter('=').orEmpty()
 
@@ -368,6 +393,9 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
     companion object {
         /** What a viewer's "watching" reads while they watch a live screen. */
         const val LIVE_WATCHING = "screen"
+        /** Cookies for browsers on plain HTTP (beta71, N-161). */
+        const val PLAIN_COOKIE = "prism"
+        const val PLAIN_VIEWER_COOKIE = "prism-b"
         private const val MAX_CONNECTIONS = 64
         private const val HANDSHAKE_TIMEOUT_MS = 20_000
         private const val TLS_HANDSHAKE = 0x16

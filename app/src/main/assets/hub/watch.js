@@ -863,7 +863,10 @@ function startLive(data) {
   by("subtitle").textContent = "Live screen"; by("subtitle").hidden = false;
   by("pip").hidden = !(document.pictureInPictureEnabled && by("live").captureStream);
   if (!liveSupported()) {
-    by("media-error").textContent = "This browser can't show a live screen. Use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).";
+    // beta71 (N-161): browsers only decode a live screen on an encrypted page; on plain http:// say so and how.
+    by("media-error").textContent = !window.isSecureContext
+      ? "Browsers show a live screen only on an encrypted page. Watch it in the PRISM app, or open the hub with https:// (Hub › Browser setup on the phone shows how)."
+      : "This browser can't show a live screen. Use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).";
     by("media-error").hidden = false; return;
   }
   by("spinner").hidden = false;

@@ -10,9 +10,17 @@ internal object HubTrust {
 
     const val FILE = "PRISM-Local-Hub.cer"
 
-    const val WHY = "Browsers say “Your connection is not private” until they trust this phone. The hub's certificate " +
+    const val WHY = "On https:// addresses, browsers say “Your connection is not private” until they trust this phone. The hub's certificate " +
         "comes from PRISM's own certificate authority, made on this phone, not from a public website authority. " +
         "Install its public certificate once on each device you connect; it holds no private key."
+
+    /** beta71 (N-161): what browsers on plain http:// should know. */
+    const val PLAIN = "On Wi-Fi and the hotspot, browsers connect without encryption, so there's no warning page. Others on " +
+        "the same network could see what you send. For private files, use the PRISM app: it always encrypts. Tailscale " +
+        "and other VPNs encrypt it too."
+
+    /** The https:// form of the hub's plain local addresses (same port: the hub answers both). */
+    fun secureAddresses(urls: List<String>): List<String> = urls.filter { it.startsWith("http://") }.map { "https://" + it.removePrefix("http://") }
 
     /** "AB:CD:…" (32 bytes) as four lines of eight bytes, easier to compare by eye. */
     fun fingerprintLines(fingerprint: String): List<String> =

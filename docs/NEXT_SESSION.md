@@ -13,19 +13,21 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 ### Now
 
-- **Step 2 (HTTP for browser transfers), beta71:** in progress, session `011tLBP4`. Next versionCode 281.
+- **beta71 (step 2, HTTP for browsers):** done and pushed by session `011tLBP4`; waiting for the owner's phone test. Next free step: **3 (Cloud merge, hidden Safe names, compact cloud log)**, beta72, versionCode **282**, decisions from **N-162**.
 
 ### Entries
 
+- 2026-12-06 07:30 · `011tLBP4` · beta71 / step 2 · **Done, committed `M71` and pushed.** Plain HTTP for browsers on Wi-Fi/hotspot/VPN (`HubHttp.plainHttp`, cookies `prism`/`prism-b`, sessions tied to connection kind and address), tunnels and loopback 307 → https, `http://` addresses and QR (app stays HTTPS pinned), Browser setup reordered, web "Not encrypted" note + Copy fallback + live-screen message, privacy policy 2026-12-06.3, N-161. 405 tests (2 skipped, 0 failed), lint and assembleOptimized pass. This container had no Android SDK: installed with the command-line tools to `/root/android-sdk` (platform 36, build-tools 36.0.0, platform-tools). Next: owner tests beta71; then step 3.
 - 2026-12-06 07:02 · `011tLBP4` · beta71 / step 2 · Started. Switched to `main` (owner's OK). Owner asked for this log so two accounts don't get confused. Next: read HubHttp/HubTls/HubAccess/RemoteAccess and the web pages, then build plain HTTP for browsers on Wi-Fi/hotspot/Tailscale with a warning; HTTPS stays for public tunnels and app-to-app.
 
 ## Where we stopped
 
-- **Last release:** `2.0.0-beta70`, versionCode **280**, commit `M70` on `main`: step 5 of the owner's plan below, brought forward because the owner asked for it ("Did you do the theme part?"): You → Style with **Motion** (Classic/Playful/Calm/Crisp/Electric), **Icons** (PRISM or Phosphor Light/Regular/Bold/Fill/Duotone) and **Tab bar** (Glass or Meniscus), N-157 … N-160. Code: `design/Style.kt` (`PrismStyle`, `LocalMotionStyle`/`LocalIconStyle`/`LocalBarStyle`), `design/MeniscusTabBar.kt`, `design/PhosphorIcons.kt` + `res/drawable/ph_*` (generated: `npm pack @phosphor-icons/core@2.1.1`, extract, `python3 tools/icons/phosphor.py package/assets .`; a new PRISM icon needs a line in `tools/icons/phosphor-map.txt` or it keeps its own), `StylePicker.kt`. Next versionCode **281**.
+- **Last release:** `2.0.0-beta71`, versionCode **281**, commit `M71` on `main`: step 2 of the owner's plan below. Browsers on Wi-Fi, the hotspot and VPNs open the hub over plain `http://` (no certificate warning; the page says "Not encrypted" and suggests the app, except on Tailscale's 100.64/10); tunnels (loopback listener, tunnel host names) get a 307 to `https://`; PRISM phones always use HTTPS with the pinned CA (`PhoneLink` reads `http://` QR codes too). Code: `HubHttp` (`plainHttp`, `Wire`, `upgrade`, `session`, cookie helpers), `HubAccess.session(key, address, plain)`, `HubRuntime.localUrls`, `HubScreen` (Browser setup order), `HubTrust.PLAIN`/`secureAddresses`, web `ui.js` (`copyText`, `plainLink`), `index.html`/`hub.css` (`#plain-note`), `watch.js` (live-screen message). N-161, privacy policy 2026-12-06.3, `Beta71Test`. Next versionCode **282**.
+- **beta70:** `2.0.0-beta70`, versionCode **280**, commit `M70` on `main`: step 5 of the owner's plan below, brought forward because the owner asked for it ("Did you do the theme part?"): You → Style with **Motion** (Classic/Playful/Calm/Crisp/Electric), **Icons** (PRISM or Phosphor Light/Regular/Bold/Fill/Duotone) and **Tab bar** (Glass or Meniscus), N-157 … N-160. Code: `design/Style.kt` (`PrismStyle`, `LocalMotionStyle`/`LocalIconStyle`/`LocalBarStyle`), `design/MeniscusTabBar.kt`, `design/PhosphorIcons.kt` + `res/drawable/ph_*` (generated: `npm pack @phosphor-icons/core@2.1.1`, extract, `python3 tools/icons/phosphor.py package/assets .`; a new PRISM icon needs a line in `tools/icons/phosphor-map.txt` or it keeps its own), `StylePicker.kt`. Next versionCode **281**.
 - **beta69:** `2.0.0-beta69`, versionCode **279**, commit `M69` on `main`: step 1 of the owner's plan below (connect-first broadcasts, live watch party in app and web, privacy policy 2026-12-06.2; N-154–N-156).
 - **The owner's plan for what's left (2026-12-06, answers in RECALL's beta69 row), one beta each, in this order:**
   1. ✅ beta69: live watch party + connect-to-watch + privacy policy.
-  2. HTTP for browser transfers: browsers on Wi-Fi/hotspot and Tailscale use plain HTTP with a warning that suggests the app; **public tunnels (bore, own tunnel, the SSH tunnel) keep HTTPS** for browsers; app-to-app stays HTTPS (pinned) everywhere. Privacy policy update (the owner agreed to the change).
+  2. ✅ beta71: HTTP for browser transfers: browsers on Wi-Fi/hotspot and Tailscale use plain HTTP with a warning that suggests the app; **public tunnels (bore, own tunnel, the SSH tunnel) keep HTTPS** for browsers; app-to-app stays HTTPS (pinned) everywhere. Privacy policy update (the owner agreed to the change).
   3. Cloud merge (the Cloud side shows only the cloud; uploads from Files' "Upload to Cloud" and an Upload button that opens the Files browser), Safe file names hidden in the media notification, the cloud log compacted over time (safely, never losing the index).
   4. Built-in SSH tunnel, only if it can be seamless (key made in the app, its public key to copy, host key confirmed, secrets in the Keystore, never logged).
   5. ✅ beta70: options like themes for **Motion**, **Icons** and **Tab bar**; today's motion, icons and tab bar stay the default (the owner likes them).
@@ -56,7 +58,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 - **beta51:** `2.0.0-beta51`, versionCode **261**, commit `M51` on `main`: full-screen swipe zones (left brightness, right volume, middle swipe down minimizes; N-109), a cloud document's progress on its row while it opens (N-110), connection health on phones that cut PRISM's sockets (Phone paused, reconnect at once when unblocked, when stuck 20 s or back on screen; file traffic counts as connected) and a Reconnect button (N-107), a phone-maker background guide with settings intents only (N-108). The owner said this finishes the Cloud side.
 - **Offer the owner (needs their OK, privacy policy):** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` for a one-tap "let PRISM run in the background" dialog. Not added in beta51 (N-108).
 - **beta50:** `2.0.0-beta50`, versionCode **260**, commit `M50` on `main`: video cards two to a row in Files → Videos and Cloud → Videos (`VideoTile`, `videoRows`; N-105), cloud Kinds Photos/Videos/Audio/Documents (no Backups), songs stream right after upload (N-106), generic-type files sorted by extension. beta49 (`M49`) fixed the Library crash (ICU regex, N-104); beta48 the mini bar flash (N-103).
-- **Next:** versionCode **280**, versionName `2.0.0-beta70` (or the stable `2.0.0` when the owner says so), commit `M70: …`, decisions from **N-157**.
+- **Next:** versionCode **282**, versionName `2.0.0-beta72` (or the stable `2.0.0` when the owner says so), commit `M70: …`, decisions from **N-162**.
 - **Waiting for:** the owner's phone test of beta53 (Hub) and beta52/beta51 (and whether the drops in recents stop on HyperOS 4 with the guide's switches on). From beta50: Ask whether old songs show under Cloud → Audio now (if not, under Documents, and with what file ending); the "gone" report wasn't confirmed.
 - **beta47 delivered** (the owner's list, with VLC and YouTube recordings as examples; "don't copy, get the base idea"):
   1. Locked player: one tap shows the overlay (name, times, progress line, slider), the next tap hides it; a swipe only shows it; 5 s auto-hide. `SwipeToUnlock` (design/Media.kt) nudges on a tap, fills a trail, fades the label, glints at rest (N-99).
@@ -78,7 +80,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
   - `app/build.gradle.kts`: bump `versionCode` and `versionName`.
   - `CHANGELOG.md`: new section at the top with **Changed** and **Test this** (first line: "**You → PRISM** reads `<version> (<code>)`").
   - `docs/ROADMAP.md`: a table for the beta (✅ code + tests, N-xx).
-  - `docs/DECISIONS.md`: a row per choice (next number **N-157**).
+  - `docs/DECISIONS.md`: a row per choice (next number **N-162**).
   - `docs/STATUS.md`: the "Written …" line and a row in Done.
   - `README.md`: the status line and the three APK names.
   - `RECALL.md`: a row (owner's words, what was built) and the **Version** line.
@@ -102,7 +104,8 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 ## Build in the cloud container
 
 ```sh
-export ANDROID_HOME=/root/android-sdk
+export ANDROID_HOME=/root/android-sdk   # a fresh container may not have it: install the command-line tools there, then
+# sdkmanager --sdk_root=/root/android-sdk "platforms;android-36" "build-tools;36.0.0" "platform-tools"
 # Maven Central answers 429 here: the init script routes it through Google's mirror. Full run ≈ 7 min.
 timeout 590 ./gradlew --init-script tools/cloud/mirror.gradle :app:testDebugUnitTest :app:lintDebug :app:assembleOptimized --console=plain > build.log 2>&1
 # Focused tests while working:
@@ -110,7 +113,7 @@ timeout 590 ./gradlew --init-script tools/cloud/mirror.gradle :app:testDebugUnit
 ```
 
 - APK: `app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`. Check it with `/root/android-sdk/build-tools/36.0.0/aapt2 dump badging <apk> | head -1`.
-- Test count: sum `tests/failures/errors` over `app/build/test-results/testDebugUnitTest/*.xml` (beta70: 399 tests, 2 skipped, 0 failed).
+- Test count: sum `tests/failures/errors` over `app/build/test-results/testDebugUnitTest/*.xml` (beta71: 405 tests, 2 skipped, 0 failed).
 - **Regexes:** Android runs ICU regex, stricter than the JVM tests (a bare `}` crashes on the phone only). Escape braces; `Beta49Test` scans every literal. To check a pattern for real: the build machine has `libicui18n.so.74` (declare `uregex_open_74` in a small C file and link it).
 - Screenshots: Robolectric draws the decorView into `app/build/screenshots/*.png`; look at them after UI changes. Dialog windows (GlassDialog) and video surfaces aren't captured.
 - Web pages: serve `app/src/main/assets/hub/` with `python3 -m http.server` and check with Playwright (preinstalled Chromium) in both colour schemes.
