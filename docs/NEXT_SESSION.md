@@ -15,13 +15,13 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 - **beta73 (tabs glide):** done and pushed by session `011tLBP4`; waiting for the owner's phone test.
 - **beta75 (remote access is Tailscale only):** done and pushed by session `011tLBP4`. The owner removed your own tunnel, bore and the SSH tunnel after comparing them; their code is in `removed_features/remote-tunnels/` (restore notes in its README). The owner's plan has only step 6 (at release: TDLib from source, release signing) left; then the bucket list. Next: beta76, versionCode **286**, decisions from **N-168**.
-- **ponytail plugin:** turned off by the owner (`"ponytail@ponytail": false` in `.claude/settings.json`); the `ponytail/` folder stays until the owner deletes it.
 - **beta72 (step 3):** done and pushed; waiting for the owner's phone test.
 - **beta71 (step 2, HTTP for browsers):** done and pushed; waiting for the owner's phone test.
 - **Bucket list** (owner liked them, 2026-12-06; after the plan's steps, unless the owner picks one sooner): see `docs/STATUS.md` › "Bucket list".
 
 ### Entries
 
+- 2026-12-06 09:36 · `011tLBP4` · plugin · Owner: "Remove it entirely." Uninstalled ponytail and its marketplace, deleted `ponytail/` and `.claude/settings.json` (it held only the plugin's entries), and the plugin's local files (plugin cache, `~/.config/ponytail`, its flags in `~/.claude`). Nothing of it is left in the repo or this container.
 - 2026-12-06 09:35 · `011tLBP4` · plugin · Owner: "Can you turn off the plugin?" Disabled ponytail for the project (`claude plugin disable ponytail@ponytail --scope project`): new sessions don't load it; its folder is still there.
 - 2026-12-06 09:24 · `011tLBP4` · beta75 · **Done, committed `M75` and pushed.** Owner: "remove the others, but keep the codes safe in the repo … make a new folder named removed_features". Tunnels (own address, bore, SSH) moved to `removed_features/remote-tunnels/` (app code, tests, build lines, JSch licence, design, README with restore steps and the old privacy/guide text). `RemoteAccess` is the VPN switch + `forgetRemovedTunnels`; `HubRuntime` without tunnel hooks (HubHttp aliases, HubTls names and the loopback listener stay, generic); JSch/MINA out of the build; privacy policy 2026-12-06.5; GUIDE fixed; N-167. 415 tests (2 skipped, 0 failed), lint and assembleOptimized pass.
 - 2026-12-06 08:56 · `011tLBP4` · beta74 / step 4 · **Done, committed `M74` and pushed.** `SshTunnel.kt` (SshWire, PinnedHostKey, SshTunnel on JSch 2.28.9 with a Keystore-backed Identity), `RemoteAccess` SSH settings/state/`startSsh`/`trustSsh`/`SshKeys`, `HubScreen.SshPanel`, JSch pinned (`verifyJsch`), R8 keep rules, `licenses/JSch-BSD.txt`, privacy policy 2026-12-06.4, N-166. `Beta74Test` runs the tunnel end to end against Apache MINA SSHD (test-only). 421 tests (2 skipped, 0 failed), lint and assembleOptimized pass. Untested on a phone: Keystore signing with JSch and a real server.
