@@ -36,6 +36,35 @@ import androidx.compose.ui.graphics.graphicsLayer
 /** About how long a page change takes to settle. */
 const val PageChangeMs = 480
 
+/**
+ * How a change moves. [Push]: deeper pages and views, side by side across the whole width (beta64). [Glide]: tabs
+ * (beta73, owner: switching tabs looked "linear"): the new page glides in from its tab's side over a short way, growing
+ * from 96.5 % and fading in, while the old one drifts the other way, settles back a little and fades out first, so the
+ * change has depth instead of two pages sliding by at one speed. Both on the motion style's page spring.
+ */
+enum class PageMotion { Push, Glide }
+
+/** Glide: how far each page travels (share of the width), where it scales from or to, and when it fades. */
+private object Glide {
+    const val IN = 0.18f
+    const val OUT = 0.1f
+    const val IN_SCALE = 0.965f
+    const val OUT_SCALE = 0.98f
+    /**
+     * The leaving page is gone after this part of its move; the arriving one fades in from [IN_FROM] to [IN_FADE] of its,
+     * so the two barely overlap (no double image of both titles).
+     */
+    const val OUT_FADE = 0.3f
+    const val IN_FROM = 0.2f
+    const val IN_FADE = 0.72f
+}
+
+/** 0 at [from] or before, 1 at [to] or after, smooth in between. */
+private fun smooth(from: Float, to: Float, x: Float): Float {
+    val t = ((x - from) / (to - from)).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
 /** The spring every page change uses: no bounce, quick but plainly visible (beta70: the chosen motion style's). */
 private val pageSpring get() = PrismStyle.motion.page<Float>()
 
@@ -58,7 +87,7 @@ val LocalHeaderPin = compositionLocalOf<HeaderPin?> { null }
  */
 @Composable
 fun <S> PageSwitch(target: S, modifier: Modifier = Modifier, label: String = "Page", pinHeader: Boolean = false,
-    forward: (from: S, to: S) -> Boolean = { _, _ -> true }, content: @Composable (S) -> Unit) {
+    motion: PageMotion = PageMotion.Push, forward: (from: S, to: S) -> Boolean = { _, _ -> true }, content: @Composable (S) -> Unit) {
     val direction = remember { PageDirection() }
     // Only the first page's rows ease in (as a page appears); a page changed to moves in as a whole instead.
     val first = remember { target }
@@ -69,14 +98,15 @@ fun <S> PageSwitch(target: S, modifier: Modifier = Modifier, label: String = "Pa
         ContentTransform(EnterTransition.None, fadeOut(tween(PageChangeMs + 120), targetAlpha = 1f), sizeTransform = SizeTransform(clip = false))
     }, label = label) { state ->
         CompositionLocalProvider(LocalEntrance provides if (state == first) entrance else null) {
-            PageFrame({ direction.forward }, pinHeader) { content(state) }
+            PageFrame({ direction.forward }, pinHeader, motion = motion) { content(state) }
         }
     }
 }
 
 /** Moves a page during a change: in from its side, or out to the other. Read in the draw phase only. */
 @Composable
-fun AnimatedVisibilityScope.PageFrame(forward: () -> Boolean, pinHeader: Boolean, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun AnimatedVisibilityScope.PageFrame(forward: () -> Boolean, pinHeader: Boolean, modifier: Modifier = Modifier,
+    motion: PageMotion = PageMotion.Push, content: @Composable () -> Unit) {
     val reduced = rememberReducedMotion()
     val shown = transition.animateFloat(transitionSpec = { if (reduced) snap() else pageSpring }, label = "Page change") { state ->
         if (state == EnterExitState.Visible) 1f else 0f
@@ -94,7 +124,22 @@ fun AnimatedVisibilityScope.PageFrame(forward: () -> Boolean, pinHeader: Boolean
     val pin = remember(pinHeader) { if (pinHeader) HeaderPin(offset) else null }
     Box(modifier.fillMaxSize().graphicsLayer {
         width[0] = size.width
-        translationX = offset()
+        if (motion == PageMotion.Push || pin != null) { translationX = offset(); return@graphicsLayer }
+        // Glide: how far along this page's own move is (0 where it starts, 1 settled or gone), past 1 on a springy style.
+        val leaving = scope.transition.targetState == EnterExitState.PostExit
+        val side = if (forward()) 1f else -1f
+        val along = if (leaving) 1f - shown.value else shown.value
+        if (leaving) {
+            translationX = -side * along * size.width * Glide.OUT
+            val s = 1f - (1f - Glide.OUT_SCALE) * along.coerceIn(0f, 1f)
+            scaleX = s; scaleY = s
+            alpha = 1f - smooth(0f, Glide.OUT_FADE, along)
+        } else {
+            translationX = side * (1f - along) * size.width * Glide.IN
+            val s = Glide.IN_SCALE + (1f - Glide.IN_SCALE) * along
+            scaleX = s; scaleY = s
+            alpha = smooth(Glide.IN_FROM, Glide.IN_FADE, along)
+        }
     }) {
         if (pin != null) CompositionLocalProvider(LocalHeaderPin provides pin) { content() } else content()
     }

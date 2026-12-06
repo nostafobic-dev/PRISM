@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2.0.0-beta73 · 2026-12-06
+
+The owner: "can you redesign the page animation while switching tab? It's linear right now."
+
+**Changed**
+- **Tabs glide** (N-165). Switching tabs no longer slides two pages across the whole screen at one speed. The page you leave drifts a little to the side and fades away first; the new one comes a short way from its tab's side, growing from slightly smaller to full size as it fades in. It follows your Motion choice in You → Style (Classic, Playful, Calm, Crisp, Electric) and Android's "Remove animations". Going into a folder or a deeper page still slides side by side, and views inside a tab (Active, Done, Failed…) still slide under a still title.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta73 (283)`.
+- [ ] Switch tabs on each side, both ways (left and right): the new page comes from its tab's side, the old one fades out first, no double image, nothing jumps at the end.
+- [ ] Try it with a few Motion styles (Calm, Electric) and with Android's "Remove animations" on (tabs change at once).
+- [ ] Open a folder and go back: still the side-by-side slide.
+- [ ] Everything in beta72's and earlier **Test this** below.
+
 ## 2.0.0-beta72 · 2026-12-06
 
 The owner's plan, step 3: "merge the Cloud's Phone part (the Cloud shows only the cloud)", "hide Safe names", "compact the cloud log" (safely, never losing the index).

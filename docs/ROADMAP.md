@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta73: tabs glide (owner: "it's linear right now")
+
+| # | Item | Status |
+|---|---|---|
+| 1 | `PageMotion.Glide` in `design/PageMotion.kt` (short move from the tab's side, scale 0.965 → 1, the old page drifts 10 % and fades out by 30 % of its move, the new one fades in from 20 % to 72 %), used by the shell's tab switch | ✅ code + test + frames (`beta73-tab-glide`) (N-165) |
+
 ## 2.0.0-beta72: the Cloud shows only the cloud, Safe names hidden, the log tidied (owner's plan, step 3)
 
 | # | Item | Status |

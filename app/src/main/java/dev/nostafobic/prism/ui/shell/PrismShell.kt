@@ -165,7 +165,7 @@ fun PrismScaffold(
 /**
  * A side's pages. On the side's turn its first page rises a little and its rows ease in (the prism turn, kept on the
  * owner's word in beta60). beta63/64 (owner: tab changes "just flicker"): moving to another tab uses PRISM's page
- * motion ([PageSwitch]): the pages slide side by side, the new one from its tab's side. Its rows don't ease in on top.
+ * motion ([PageSwitch]): the new page comes from its tab's side (beta73: gliding, PageMotion.Glide). Its rows don't ease in on top.
  */
 @Composable
 private fun SideFace(page: Destination, reduced: Boolean, content: @Composable (Destination) -> Unit) {
@@ -178,8 +178,10 @@ private fun SideFace(page: Destination, reduced: Boolean, content: @Composable (
         compositingStrategy = CompositingStrategy.ModulateAlpha
     }) {
         CompositionLocalProvider(LocalEntrance provides remember { Entrance() }) {
-            // beta64: the tab to the right comes in from the right, the one to the left from the left.
-            dev.nostafobic.prism.design.PageSwitch(page, label = "Tab", forward = { from, to -> to.ordinal >= from.ordinal }) { shown -> content(shown) }
+            // beta64: the tab to the right comes in from the right, the one to the left from the left. beta73 (owner: it
+            // looked "linear"): tabs glide (a short move with depth and a crossfade) instead of sliding by side by side.
+            dev.nostafobic.prism.design.PageSwitch(page, label = "Tab", motion = dev.nostafobic.prism.design.PageMotion.Glide,
+                forward = { from, to -> to.ordinal >= from.ordinal }) { shown -> content(shown) }
         }
     }
 }
