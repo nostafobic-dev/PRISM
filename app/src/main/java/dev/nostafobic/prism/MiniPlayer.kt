@@ -93,7 +93,7 @@ internal data class MiniState(val title: String = "", val playing: Boolean = fal
             val size = p.videoSize
             val video = size.width > 0 || p.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
             return MiniState(
-                title = p.mediaMetadata.title?.toString().orEmpty().substringBeforeLast('.'),
+                title = (SafeMedia.title(p.currentMediaItem) ?: p.mediaMetadata.title?.toString()).orEmpty().substringBeforeLast('.'),
                 playing = p.isPlaying, video = video,
                 aspect = if (size.width > 0 && size.height > 0) (size.width * size.pixelWidthHeightRatio / size.height).coerceIn(0.5f, 2.4f) else 16f / 9,
                 uri = p.currentMediaItem?.mediaId?.let(Uri::parse),
@@ -141,7 +141,7 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
         value = if (uri == null || state.video) null else runCatching {
             // beta43: a song streamed from the cloud shows the cover the player read from it, or its cloud preview.
             if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(uri)) {
-                val embedded = controller?.mediaMetadata?.artworkData
+                val embedded = controller?.mediaMetadata?.artworkData?.takeUnless { SafeMedia.isSafe(uri.toString()) }
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                     embedded?.let(PlayerArt::fromBytes) ?: dev.nostafobic.prism.cloud.Cloud.get(context).coverFor(uri)
                 }?.asImageBitmap()

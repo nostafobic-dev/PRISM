@@ -25,8 +25,15 @@ import java.io.InterruptedIOException
 object CloudStreams {
     const val SCHEME = "prism-cloud"
 
-    fun uri(space: CloudSpace, node: CloudNode): Uri =
-        Uri.Builder().scheme(SCHEME).authority(space.name.lowercase()).appendPath(node.id).appendPath(node.name).build()
+    fun uri(space: CloudSpace, node: CloudNode): Uri = Uri.Builder().scheme(SCHEME).authority(space.name.lowercase()).appendPath(node.id)
+        .appendPath(if (space == CloudSpace.Safe) safeName(node.name) else node.name).build()
+
+    /**
+     * beta72: a Safe file's address ends in "file" and its extension only ("file.mp3"), never its name: playing it shows
+     * the address to apps that control playback (Bluetooth, watches). The extension stays so the player knows the kind.
+     */
+    internal fun safeName(name: String): String =
+        "file" + name.substringAfterLast('.', "").takeIf { it.isNotEmpty() && it.length <= 8 && it.all(Char::isLetterOrDigit) }?.let { ".$it" }.orEmpty()
 
     fun isCloud(uri: Uri?) = uri?.scheme == SCHEME
 

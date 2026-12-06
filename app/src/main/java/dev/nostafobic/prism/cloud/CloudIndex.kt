@@ -53,6 +53,14 @@ sealed interface CloudOp {
     /** The Safe was deleted (beta19): other phones forget the Safe's keys they kept. Changes nothing in the tree. */
     data class SafeReset(override val id: String, override val at: Long = System.currentTimeMillis()) : CloudOp
 
+    /**
+     * beta72 (N-163): the whole tree as it was once every entry up to message [upTo] was applied, sealed in the document
+     * this entry rides with as its caption. [nodes] and [sha256] (of the tree's text) let a reader check it's complete.
+     * After writing one, PRISM deletes the plain entries it covers, so the log stays short.
+     */
+    data class Checkpoint(override val id: String, val upTo: Long, val nodes: Int, val sha256: String,
+        override val at: Long = System.currentTimeMillis()) : CloudOp
+
     fun json(): JSONObject = when (this) {
         is MakeFolder -> JSONObject().put("op", "mkdir").put("id", id).put("parent", parent).put("name", name).put("enc", encrypted)
         is AddFile -> JSONObject().put("op", "file").put("id", id).put("parent", parent).put("name", name).put("size", size)
@@ -70,6 +78,7 @@ sealed interface CloudOp {
         is Move -> JSONObject().put("op", "move").put("id", id).put("parent", parent)
         is Remove -> JSONObject().put("op", "rm").put("id", id)
         is SafeReset -> JSONObject().put("op", "safereset").put("id", id)
+        is Checkpoint -> JSONObject().put("op", "ckpt").put("id", id).put("upTo", upTo).put("n", nodes).put("sha256", sha256)
         is SetThumbs -> JSONObject().put("op", "thumbs").put("id", id).put("pack", pack)
             .put("items", JSONArray(items.map { (file, offset, length) -> JSONArray(listOf(file, offset, length)) }))
     }.put("at", at)
@@ -95,6 +104,7 @@ sealed interface CloudOp {
                 "move" -> Move(id, o.getString("parent"), at)
                 "rm" -> Remove(id, at)
                 "safereset" -> SafeReset(id, at)
+                "ckpt" -> Checkpoint(id, o.getLong("upTo"), o.getInt("n"), o.getString("sha256"), at)
                 "thumbs" -> SetThumbs(id, o.getJSONArray("items").let { a ->
                     (0 until minOf(a.length(), 200)).map { a.getJSONArray(it).let { t -> Triple(t.getString(0), t.getLong(1), t.getLong(2)) } }
                 }, o.optLong("pack"), at)
@@ -223,6 +233,8 @@ class CloudIndex {
                 else { (descendants(op.id) + op.id).forEach { nodes.remove(it) }; true }
             }
             is CloudOp.SafeReset -> false
+            // Read by the engine, which swaps in the whole tree it holds when that's newer than what this phone has.
+            is CloudOp.Checkpoint -> false
             is CloudOp.SetThumbs -> {
                 val pack = if (op.pack != 0L) op.pack else message
                 var changed = false
@@ -299,6 +311,9 @@ class CloudIndex {
         while ("$base ($n)$ext".lowercase() in taken) n++
         return "$base ($n)$ext"
     }
+
+    /** Sets the highest message counted as read (a checkpoint's tree, read to the message it covers). */
+    internal fun readTo(message: Long) { last = message }
 
     /** Saved form for the local cache (inside the app, itself encrypted with the device key). */
     fun json(): JSONObject = JSONObject().put("last", last).put("nodes", JSONArray(nodes.values.map { n ->

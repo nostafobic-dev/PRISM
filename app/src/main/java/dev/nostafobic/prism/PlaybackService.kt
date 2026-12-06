@@ -50,7 +50,7 @@ class PlaybackService : MediaSessionService() {
             }
             override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
                 activeState.value = player.mediaItemCount > 0
-                if (player.mediaItemCount == 0) secureState.value = false
+                if (player.mediaItemCount == 0) { secureState.value = false; SafeMedia.forget() }
             }
         })
         session = MediaSession.Builder(this, player).build()
@@ -121,7 +121,7 @@ class PlaybackService : MediaSessionService() {
         private val secureState = MutableStateFlow(false)
         /** Whether what's loaded comes from the Safe: it never shows in the mini player, outside the Safe. */
         val secure: StateFlow<Boolean> = secureState.asStateFlow()
-        fun markSecure(on: Boolean) { secureState.value = on }
+        fun markSecure(on: Boolean) { secureState.value = on; if (!on) SafeMedia.forget() }
 
         /** Sets the sleep timer: minutes > 0, 0 = off, -1 = at the end of the current item. */
         fun setSleep(minutes: Int) {
@@ -136,6 +136,37 @@ class PlaybackService : MediaSessionService() {
 
         private fun clearSleep() { sleepState.value = Sleep() }
     }
+}
+
+/**
+ * beta72 (owner: hide the Safe's file names in the media notification). What Android shows of a file from the Safe (the
+ * notification, the lock screen, Bluetooth, watches and apps allowed to see what's playing): "From the Safe" by PRISM,
+ * with PRISM's mark. Set on the item itself, so it also covers the title, artist, album and cover inside the file (an
+ * item's own details win over the file's when the player merges them). The real names stay in this process, in memory
+ * only, for PRISM's own player screens.
+ */
+internal object SafeMedia {
+    const val TITLE = "From the Safe"
+    private val names = java.util.concurrent.ConcurrentHashMap<String, String>()
+    @Volatile private var mark: ByteArray? = null
+
+    /** The details Android gets for every Safe item. */
+    fun metadata(context: android.content.Context): androidx.media3.common.MediaMetadata = androidx.media3.common.MediaMetadata.Builder()
+        .setTitle(TITLE).setDisplayTitle(TITLE).setArtist("PRISM").setAlbumTitle("").setAlbumArtist("").setSubtitle("").setDescription("")
+        .setGenre("").setComposer("").setWriter("").setConductor("")
+        .setArtworkData(brand(context), androidx.media3.common.MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+        .build()
+
+    private fun brand(context: android.content.Context): ByteArray? = mark ?: runCatching {
+        context.assets.open("hub/brand.png").use { it.readBytes() }
+    }.getOrNull()?.also { mark = it }
+
+    fun remember(mediaId: String, name: String) { names[mediaId] = name }
+    fun forget() = names.clear()
+    fun isSafe(mediaId: String?) = mediaId != null && names.containsKey(mediaId)
+
+    /** What PRISM's own screens call [item]: its real name for a Safe file, else the name it was given. */
+    fun title(item: MediaItem?): String? = item?.let { names[it.mediaId] ?: it.mediaMetadata.title?.toString() }
 }
 
 /**

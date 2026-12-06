@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2.0.0-beta72 · 2026-12-06
+
+The owner's plan, step 3: "merge the Cloud's Phone part (the Cloud shows only the cloud)", "hide Safe names", "compact the cloud log" (safely, never losing the index).
+
+**Changed**
+- **Upload opens PRISM's Files browser** (N-162). The Cloud home's **Upload** and a folder's **Upload here** now open the same browser as the Files side, as a picker: tap files to pick them (a folder still opens with a tap), hold a folder to send all of it, then **Upload**. They go to the folder you came from, and you're back there. The bar shows only Upload, nothing that moves or deletes. **From another app** at the top still opens Android's picker (for a memory card, Drive or another app's files), and it's all there is while PRISM doesn't have "All files access". Files' own **To cloud** still sends to "From phone". The Safe's **Add files** is unchanged.
+- **Safe file names stay inside PRISM** (N-164). While a file from the Safe plays, the notification, the lock screen, Bluetooth, watches and other apps that see what's playing show **From the Safe** · PRISM with PRISM's logo, not the file's name, its song title, artist or cover. PRISM's own player still shows the real name and cover.
+- **The cloud's log is tidied** (N-163). Every change to your folders is a small note in the PRISM Cloud channel. Once a day, when nothing is uploading and at least 100 old notes could go, PRISM writes one encrypted summary of the whole folder list, downloads it again to check it gives back exactly the same list, and only then deletes the old notes. File data is never touched, and neither are the notes that ride with files. Another phone then opens the cloud from the summary instead of thousands of notes. Two phones tidying at different times can't lose each other's changes. **Cloud › Settings › Folder list** says when it last tidied and has **Tidy now**.
+- **Update every phone that uses this cloud to beta72** before tidying: an older PRISM that's behind wouldn't understand the summary.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta72 (282)`.
+- [ ] Cloud home → **Upload**: the Files browser opens titled Upload, "To the top of your cloud". Open Download, tap two files (they tick), tap **Upload**: back on the Cloud home, the uploads in Backup. Hold a folder and Upload: it arrives whole.
+- [ ] In a cloud folder → **Upload here**: "To <folder>"; the files land in that folder. Back without picking returns to the folder.
+- [ ] **From another app** opens Android's picker; picked files upload to the same folder.
+- [ ] Play a song and a video from the **Safe**, then look at the notification and the lock screen: "From the Safe", "PRISM", PRISM's logo. PRISM's player shows the real name (and the song's cover).
+- [ ] Cloud › Settings › **Folder list** → **Tidy now**: "Tidied: N old notes replaced by one summary" (or "Nothing to tidy yet"). Your folders and files are all still there; pull to refresh. On a second phone (also beta72): the same folders, and changes made after the tidy show up.
+- [ ] Everything in beta71's and earlier **Test this** below.
+
 ## 2.0.0-beta71 · 2026-12-06
 
 The owner's plan, step 2: "HTTP for browser transfers with a warning, app stays HTTPS", and for tunnels: HTTPS over public tunnels. The owner agreed to the privacy policy change.

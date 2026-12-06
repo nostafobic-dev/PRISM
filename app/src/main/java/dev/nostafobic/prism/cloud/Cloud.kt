@@ -892,6 +892,48 @@ class Cloud private constructor(private val context: Context) {
         scope.launch {
             runCatching { if (engine.sync()) changed(CloudSpace.Cloud) }
             safeEngine?.let { safe -> runCatching { if (safe.sync()) changed(CloudSpace.Safe) } }
+            tidyLog()
+        }
+    }
+
+    /** beta72 (N-163): this phone's last tidy of the cloud's log, for Settings. */
+    data class TidyState(val at: Long = 0, val removed: Int = 0, val running: Boolean = false)
+    private val tidyPrefs get() = context.getSharedPreferences("prism.cloud.tidy", Context.MODE_PRIVATE)
+    private val tidyState = MutableStateFlow(TidyState())
+    val tidy: StateFlow<TidyState> = tidyState.asStateFlow()
+
+    fun loadTidy() { tidyState.update { it.copy(at = tidyPrefs.getLong("at", 0), removed = tidyPrefs.getInt("removed", 0)) } }
+
+    /**
+     * Tidies the cloud's log (owner: "compacted over time, safely, never losing the index"): the main cloud's, and the
+     * Safe's while it's open (`CloudEngine.compact`). By itself at most once a day, when nothing is uploading or
+     * downloading and at least [CloudEngine.COMPACT_MINIMUM] old entries could go; [manual] (Settings › Tidy now) tidies
+     * whatever there is. [done] gets a line to show.
+     */
+    fun tidyLog(manual: Boolean = false, done: (String) -> Unit = {}) {
+        val engine = engine ?: run { done("Open your cloud first."); return }
+        if (tidyState.value.running) { done("Already tidying."); return }
+        val now = System.currentTimeMillis()
+        if (!manual && (now - tidyPrefs.getLong("tried", 0) < TIDY_EVERY_MS ||
+                transferState.value.any { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running })) return
+        tidyPrefs.edit().putLong("tried", now).apply()
+        tidyState.update { it.copy(running = true) }
+        val minimum = if (manual) 1 else CloudEngine.COMPACT_MINIMUM
+        scope.launch {
+            val line = try {
+                val main = engine.compact(minimum)
+                val safe = safeEngine?.compact(minimum)
+                val removed = (main?.removed ?: 0) + (safe?.removed ?: 0)
+                PrismLog.i("cloud", if (removed > 0) "Tidied the log: $removed old entries replaced by a checkpoint" else "Log tidy: nothing to do ($minimum needed)")
+                if (removed > 0) tidyPrefs.edit().putLong("at", now).putInt("removed", removed).apply()
+                if (removed > 0) "Tidied: $removed old notes replaced by one summary" else "Nothing to tidy yet"
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                PrismLog.w("cloud", "Log tidy failed: ${e.javaClass.simpleName}")
+                friendly(e)
+            }
+            tidyState.value = TidyState(tidyPrefs.getLong("at", 0), tidyPrefs.getInt("removed", 0), running = false)
+            withContext(Dispatchers.Main) { done(line) }
         }
     }
 
@@ -1373,15 +1415,17 @@ class Cloud private constructor(private val context: Context) {
      * a file already in its cloud folder (same name and size) is skipped, so sending a folder again adds only what's
      * new. Returns how many files were queued.
      */
-    suspend fun uploadFolder(folder: File, under: List<String>): Int {
+    suspend fun uploadFolder(folder: File, under: List<String>, from: String = CloudIndex.ROOT): Int {
         val files = kotlinx.coroutines.withContext(Dispatchers.IO) {
             folder.walkTopDown().onEnter { it == folder || !it.name.startsWith(".") }
                 .filter { it.isFile && !it.name.startsWith(".") }.toList()
         }
-        if (files.isEmpty()) { ensureFolder(under + folder.name); return 0 }
+        // beta72: new folders inside a cloud folder follow it (encrypted or not); at the top they're encrypted, as before.
+        val encrypted = engine?.encrypts(from) ?: true
+        if (files.isEmpty()) { ensureFolder(under + folder.name, encrypted, from); return 0 }
         val byFolder = files.groupBy { it.parentFile!!.relativeTo(folder).path }.toSortedMap()
         for ((inside, list) in byFolder) {
-            val parent = ensureFolder(under + folder.name + inside.split(File.separatorChar).filter { it.isNotBlank() })
+            val parent = ensureFolder(under + folder.name + inside.split(File.separatorChar).filter { it.isNotBlank() }, encrypted, from)
             uploadFiles(list, parent)
         }
         PrismLog.i("cloud", "Folder queued for upload (${files.size} files in ${byFolder.size} folders)")
@@ -1396,10 +1440,18 @@ class Cloud private constructor(private val context: Context) {
             base.width, base.height, base.durationMs, base.source)
     }
 
-    /** The folder at [names] under the top of the cloud, made where missing (encrypted unless [encrypted] is false). */
-    suspend fun ensureFolder(names: List<String>, encrypted: Boolean = true): String {
+    /**
+     * beta72: [folder] from the phone goes up whole into the cloud folder [parent] (the Cloud's Upload picker), off the
+     * screen's lifetime so leaving the picker doesn't stop it.
+     */
+    fun uploadFolderInto(folder: File, parent: String) {
+        scope.launch { runCatching { uploadFolder(folder, emptyList(), parent) }.onFailure { e -> PrismLog.w("cloud", "Folder upload: ${e.javaClass.simpleName}") } }
+    }
+
+    /** The folder at [names] under [from] (the top of the cloud), made where missing (encrypted unless [encrypted] is false). */
+    suspend fun ensureFolder(names: List<String>, encrypted: Boolean = true, from: String = CloudIndex.ROOT): String {
         val engine = engine ?: throw CloudTransferException("The cloud is locked.")
-        var parent = CloudIndex.ROOT
+        var parent = from
         for (name in names.filter { it.isNotBlank() }) {
             parent = engine.index.children(parent).firstOrNull { it.folder && it.name == name }?.id ?: engine.makeFolder(parent, name, encrypted).id
         }
@@ -1787,6 +1839,8 @@ class Cloud private constructor(private val context: Context) {
     }
 
     companion object {
+        /** The log is tidied by itself at most this often (beta72). */
+        private const val TIDY_EVERY_MS = 24 * 3_600_000L
         private const val NO_COVER = "none"
         private const val CONNECTED = "connected"
         private const val API_ID = "apiId"

@@ -868,6 +868,40 @@ private fun SafeSettingsDialog(cloud: Cloud, close: () -> Unit) {
 private const val HOME = "home"
 private fun dirPlace(id: String) = "dir:$id"
 
+/** The Upload picker's place: "upload:" and the cloud folder files go to (empty: the top of the cloud). */
+private const val UPLOAD = "upload:"
+
+/**
+ * Upload (beta72, owner: "an Upload button that opens the Files browser"): PRISM's own Files browser as a picker for
+ * the cloud folder [target]. A tap picks a file, holding a folder picks all of it, and Upload sends them there; then
+ * [close] returns to the folder. Android's own picker stays one tap away (From another app) for files PRISM's browser
+ * can't reach (other apps' storage, a memory card, Drive), and is all there is while "All files access" is off.
+ */
+@Composable
+private fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String, close: () -> Unit) {
+    val toast = LocalToast.current
+    val fly = dev.nostafobic.prism.design.LocalFlyFx.current
+    val granted = dev.nostafobic.prism.rememberFilesAccess()
+    val where = if (target == CloudIndex.ROOT) "the top of your cloud" else cloud.engine?.index?.get(target)?.name ?: "this folder"
+    val other = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        cloud.upload(uris, target)
+        fly.fly(R.drawable.ic_cloud_upload, "tab:cloud-backup")
+        toast.show(if (uris.size == 1) "Uploading 1 file" else "Uploading ${uris.size} files")
+        close()
+    }
+    val fromApps: @Composable () -> Unit = {
+        GlassButton("From another app", { other.launch(arrayOf("*/*")) }, icon = R.drawable.ic_apps, kind = ButtonKind.Secondary)
+    }
+    if (!granted) dev.nostafobic.prism.AccessGate("Upload", onBack = close, extra = fromApps)
+    else dev.nostafobic.prism.PhoneBrowser(prefs, "Upload", "To $where. Tap files to pick them, or hold a folder to send all of it.",
+        upload = { files, folders ->
+            if (files.isNotEmpty()) cloud.uploadFiles(files, target)
+            folders.forEach { cloud.uploadFolderInto(it, target) }
+            close()
+        }, uploadLabel = "Upload", onBack = close, homeExtra = fromApps)
+}
+
 /**
  * The cloud's files (beta34, owner: "make the cloud explorer 100% identical to the file explorer"). A home like the
  * Files side's (the storage card, Kinds, Places) and, from it, the same explorer built from the same pieces
@@ -881,14 +915,20 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, acco
     openSafe: () -> Unit = {}, leave: () -> Unit = {}) {
     var place by placeState
     val safe = space == CloudSpace.Safe
+    // beta72 (owner: the Cloud side shows only the cloud): Upload opens the Files browser as a picker ("upload:<folder id>"),
+    // a page deeper than where it was opened; Back or an upload returns there.
+    var returnTo by rememberSaveable { mutableStateOf(HOME) }
+    fun go(from: String, to: String) { if (to.startsWith(UPLOAD)) returnTo = from; place = to }
     LaunchedEffect(Unit) { cloud.refresh() }
     fun depth(p: String): Int = when {
         p == HOME -> 0
+        p.startsWith(UPLOAD) -> depth(returnTo) + 1
         p.startsWith("dir:") -> 1 + (cloud.engineFor(space)?.index?.path(p.removePrefix("dir:"))?.size ?: 0)
         else -> 1
     }
     /** Where Back goes from [p]; null leaves this space (the Safe back to the cloud). */
     fun parentOf(p: String): String? = when {
+        p.startsWith(UPLOAD) -> returnTo
         p.startsWith("dir:") -> {
             val id = p.removePrefix("dir:")
             if (id == CloudIndex.ROOT) (if (safe) null else HOME) else dirPlace(cloud.engineFor(space)?.index?.get(id)?.parent ?: CloudIndex.ROOT)
@@ -900,8 +940,11 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, acco
     BackHandler(parentOf(place) != null) { up(place) }
     // beta64: into a folder the page comes in from the right; back, from the left (PRISM's page motion).
     dev.nostafobic.prism.design.PageSwitch(place, label = "Cloud place", forward = { from, to -> depth(to) >= depth(from) }) { current ->
-        if (current == HOME) CloudHomePage(cloud, account, openSafe) { place = it }
-        else CloudBrowse(cloud, prefs, space, current, open = { place = it }, up = { up(current) })
+        when {
+            current == HOME -> CloudHomePage(cloud, account, openSafe) { go(current, it) }
+            current.startsWith(UPLOAD) -> CloudUploadPicker(cloud, prefs, current.removePrefix(UPLOAD)) { place = returnTo }
+            else -> CloudBrowse(cloud, prefs, space, current, open = { go(current, it) }, up = { up(current) })
+        }
     }
 }
 
@@ -922,16 +965,9 @@ private fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, o
         CLOUD_KINDS.associate { (key, _) -> key to of(key) }
     }
     var newFolder by remember { mutableStateOf(false) }
-    val fly = dev.nostafobic.prism.design.LocalFlyFx.current
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        cloud.upload(uris, CloudIndex.ROOT)
-        fly.fly(R.drawable.ic_cloud_upload, "tab:cloud-backup")
-        toast.show(if (uris.size == 1) "Uploading 1 file" else "Uploading ${uris.size} files")
-    }
     dev.nostafobic.prism.design.PullToRefresh({ cloud.refresh(); kotlinx.coroutines.delay(900) }) {
         CloudHomeContent(account, usage.second.toLong(), all.count { it.folder }, Formatter.formatShortFileSize(context, usage.first), stats, special,
-            onUpload = { pick.launch(arrayOf("*/*")) }, onFolder = { newFolder = true },
+            onUpload = { open(UPLOAD + CloudIndex.ROOT) }, onFolder = { newFolder = true },
             onSync = { cloud.refresh(); toast.show("Checking for changes") }, openSafe = openSafe, open = open,
             banner = { CloudConnectionCard(cloud, problem) })
     }
@@ -1249,7 +1285,7 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         folderId == null -> emptyList()
         safe -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Add files") { pick.launch(arrayOf("*/*")) },
             ExplorerTool(R.drawable.ic_settings, "Safe settings") { safeSettings = true })
-        else -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Upload here") { pick.launch(arrayOf("*/*")) })
+        else -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Upload here") { open(UPLOAD + folderId) })
     }
     dev.nostafobic.prism.design.PullToRefresh({ cloud.refresh(); kotlinx.coroutines.delay(900) }) {
     if (grid) {
@@ -1790,6 +1826,16 @@ private fun CloudSettingsPage(cloud: Cloud) {
             SectionTitle("Unlocking", "This phone remembers the cloud's key")
             Note("You type the passphrase once per phone. The key is kept encrypted by Android's Keystore on this phone only, and is gone if PRISM is uninstalled, its data is cleared, or you sign out. Another phone asks for the passphrase or recovery key once.")
             GlassButton("Forget the key on this phone", { forget = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Quiet)
+        }
+        // beta72 (owner: "the cloud log compacted over time", N-163).
+        val tidy by cloud.tidy.collectAsState()
+        LaunchedEffect(Unit) { cloud.loadTidy() }
+        GlassPanel {
+            SectionTitle("Folder list", "Small encrypted notes in your channel")
+            Note("Each change to your folders (new, renamed, moved, deleted) is a small note in the PRISM Cloud channel. Once a day PRISM replaces old notes with one encrypted summary, checked before anything is removed, so another phone opens your cloud sooner. Your files are never touched.")
+            Note(if (tidy.at > 0) "Last tidied ${android.text.format.DateUtils.getRelativeTimeSpanString(tidy.at)} · ${tidy.removed} notes" else "Not tidied on this phone yet")
+            GlassButton(if (tidy.running) "Tidying…" else "Tidy now", { cloud.tidyLog(manual = true) { toast.show(it) } }, Modifier.fillMaxWidth(),
+                icon = R.drawable.ic_clean, kind = ButtonKind.Quiet, enabled = !tidy.running)
         }
         GlassPanel {
             SectionTitle("This phone")

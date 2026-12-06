@@ -171,10 +171,10 @@ internal fun rememberInstaller(): (File, String) -> Unit {
 }
 
 @Composable
-internal fun AccessGate(title: String) {
+internal fun AccessGate(title: String, onBack: (() -> Unit)? = null, extra: @Composable () -> Unit = {}) {
     val context = LocalContext.current
     PrismPage {
-        LargeTitle(title)
+        LargeTitle(title, onBack = onBack)
         EmptyState(R.drawable.ic_folder, "Allow access to your files",
             "To show, sort and clean every file on this phone, Android asks you to allow PRISM \"All files access\". Nothing leaves the phone.") {
             GlassButton("Allow in Android settings", {
@@ -183,12 +183,13 @@ internal fun AccessGate(title: String) {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }, icon = R.drawable.ic_shield, kind = ButtonKind.Primary)
+            extra()
         }
     }
 }
 
 // -------------------------------------------------------------------------------------------------
-// Browser (also the "Phone" view of the Cloud side's file manager)
+// Browser (also the picker behind the Cloud side's Upload buttons, beta72)
 // -------------------------------------------------------------------------------------------------
 
 /** A place in the browser, saved as text: "home", "starred", "cat:Images" or "dir:/storage/emulated/0/DCIM". */
@@ -206,26 +207,30 @@ private fun depth(place: String) = when {
 }
 
 /**
- * The phone's files. [upload] turns on "Upload to cloud" for picked files (the Cloud side's Phone view sends them to
- * the cloud folder that's open there); without it, files can still go to PRISM Cloud's "From phone" folder.
+ * The phone's files. With [upload] it's a picker (beta72, owner: the Cloud side shows only the cloud, and its Upload
+ * button opens the Files browser): a tap picks a file, holding a folder picks all of it, and the bar's one action
+ * hands (files, folders) to [upload]; [onBack] leaves it from its home and [homeExtra] adds to that home. Without it,
+ * picked files can still go to PRISM Cloud's "From phone" folder.
  */
 @Composable
-internal fun PhoneBrowser(prefs: Preferences, title: String, summary: String?, upload: ((List<File>) -> Unit)? = null, uploadLabel: String = "Upload to cloud") =
-    BackupMarks { PhoneBrowserContent(prefs, title, summary, upload, uploadLabel) }
+internal fun PhoneBrowser(prefs: Preferences, title: String, summary: String?, upload: ((List<File>, List<File>) -> Unit)? = null,
+    uploadLabel: String = "Upload to cloud", onBack: (() -> Unit)? = null, homeExtra: @Composable () -> Unit = {}) =
+    BackupMarks { PhoneBrowserContent(prefs, title, summary, upload, uploadLabel, onBack, homeExtra) }
 
 @Composable
-private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: String?, upload: ((List<File>) -> Unit)?, uploadLabel: String) {
+private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: String?, upload: ((List<File>, List<File>) -> Unit)?, uploadLabel: String,
+    onBack: (() -> Unit)?, homeExtra: @Composable () -> Unit) {
     var place by rememberSaveable { mutableStateOf("home") }
     BackHandler(place != "home") { place = parentOf(place) }
     // beta64: into a folder the page comes in from the right; back, from the left (PRISM's page motion).
     dev.nostafobic.prism.design.PageSwitch(place, label = "Files place", forward = { from, to -> depth(to) >= depth(from) }) { current ->
-        if (current == "home") BrowseHome(title, summary) { place = it }
+        if (current == "home") BrowseHome(title, summary, onBack, homeExtra) { place = it }
         else BrowseList(prefs, current, upload, uploadLabel, open = { place = it }, up = { place = parentOf(current) })
     }
 }
 
 @Composable
-private fun BrowseHome(title: String, summary: String?, open: (String) -> Unit) {
+private fun BrowseHome(title: String, summary: String?, onBack: (() -> Unit)? = null, extra: @Composable () -> Unit = {}, open: (String) -> Unit) {
     val context = LocalContext.current
     val starred by Starred.paths.collectAsState()
     LaunchedEffect(Unit) { Starred.load(context) }
@@ -234,7 +239,8 @@ private fun BrowseHome(title: String, summary: String?, open: (String) -> Unit) 
     val space = remember(reload) { PhoneFiles.space() }
     dev.nostafobic.prism.design.PullToRefresh({ reload++ }) {
     PrismPage {
-        LargeTitle(title, summary)
+        LargeTitle(title, summary, onBack = onBack)
+        extra()
         StorageCard(space.first, space.second)
         GroupLabel("Kinds")
         Category.entries.chunked(2).forEach { pair ->
@@ -301,7 +307,7 @@ private fun StorageCard(used: Long, total: Long) {
  * (share, star, ZIP, rename, details, move to the Safe, invert). Back or ✕ stops selecting.
  */
 @Composable
-private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) -> Unit)?, uploadLabel: String, open: (String) -> Unit, up: () -> Unit) {
+private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, List<File>) -> Unit)?, uploadLabel: String, open: (String) -> Unit, up: () -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
@@ -333,6 +339,10 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
         else -> Category.valueOf(place.removePrefix("cat:")).label
     }
     fun stop() { selecting = false; selected.clear() }
+    // beta72: as the Cloud's Upload picker, a tap picks a file straight away (folders still open); no picks, no selection.
+    val pickerMode = upload != null
+    LaunchedEffect(selected.size) { if (pickerMode && selected.isEmpty()) selecting = false }
+
     val bounds = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
     fun toggle(file: PhoneFile) {
         if (file.path in selected) { selected.remove(file.path); dev.nostafobic.prism.design.PrismHaptics.tick(view) }
@@ -363,6 +373,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
                 .onFailure { toast.show("No app here opens ${file.name}.", error = true) }
         }
     }
+    fun tap(file: PhoneFile) { if (selecting || (pickerMode && !file.folder)) { selecting = true; toggle(file) } else openFile(file) }
     // How big the selection is, folders with everything in them.
     val picked = selected.toList()
     val bytes by produceState<Long?>(null, picked) { value = if (picked.isEmpty()) null else PhoneFiles.sizeOf(picked.map(::File)) }
@@ -381,22 +392,24 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
                     dev.nostafobic.prism.design.PrismHaptics.select(view)
                 })
             }
+            val send: () -> Unit = {
+                // beta56 (owner): folders go up whole too, with what's inside them.
+                val list = chosen().filter { it.isFile }
+                val folders = chosen().filter { it.isDirectory }
+                when {
+                    !canUpload -> toast.show("Connect PRISM Cloud first (the Cloud side).", error = true)
+                    list.isEmpty() && folders.isEmpty() -> toast.show("Pick files or folders to upload.")
+                    else -> {
+                        sendToCloud(context, list, upload, folders); stop()
+                        fly.fly(R.drawable.ic_cloud_upload, if (upload != null) "tab:cloud-backup" else "logo")
+                        toast.show(uploadMessage(list, folders))
+                    }
+                }
+            }
             bars.bottom = {
-                SelectionActions(selected.isNotEmpty(), uploadLabel = if (upload != null) "Upload" else "To cloud",
-                    onUpload = {
-                        // beta56 (owner): folders go up whole too, with what's inside them.
-                        val list = chosen().filter { it.isFile }
-                        val folders = chosen().filter { it.isDirectory }
-                        when {
-                            !canUpload -> toast.show("Connect PRISM Cloud first (the Cloud side).", error = true)
-                            list.isEmpty() && folders.isEmpty() -> toast.show("Pick files or folders to upload.")
-                            else -> {
-                                sendToCloud(context, list, upload, folders); stop()
-                                fly.fly(R.drawable.ic_cloud_upload, if (upload != null) "tab:cloud-backup" else "logo")
-                                toast.show(uploadMessage(list, folders))
-                            }
-                        }
-                    },
+                // beta72: the Upload picker has one thing to do with a selection.
+                if (pickerMode) SelectionBar(selected.isNotEmpty(), listOf(SelectionKey(R.drawable.ic_cloud_upload, uploadLabel, onClick = send)))
+                else SelectionActions(selected.isNotEmpty(), uploadLabel = "To cloud", onUpload = send,
                     onMove = { picking = true }, onCopy = { picking = false },
                     onDelete = { deleting = selected.toList() }, onMore = { more = true })
             }
@@ -445,7 +458,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
                 else -> mediaTiles(
                     list.map { f -> GridTile(f.path, f.modified, f.kind == FileKind.Video, f.name) { PhoneFiles.thumbnail(context, f) } },
                     grouped = sort.by == "date", selecting = selecting, selected = selected, touch = touch,
-                    tap = { tile -> list.firstOrNull { it.path == tile.key }?.let { if (selecting) toggle(it) else openFile(it) } },
+                    tap = { tile -> list.firstOrNull { it.path == tile.key }?.let { tap(it) } },
                     hold = { tile -> if (!selecting) { selecting = true; selected.add(tile.key) } },
                 )
             }
@@ -470,14 +483,14 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>) 
             }
             videos -> videoRows(list, { it.path }) { file, modifier, _ ->
                 VideoCard(file.asLibraryItem(), modifier, selected = if (selecting) file.path in selected else null, longLabel = "Select",
-                    onClick = { if (selecting) toggle(file) else openFile(file) },
+                    onClick = { tap(file) },
                     onHold = { if (!selecting) { selecting = true; selected.add(file.path) } else toggle(file) })
             }
             else -> items(list, key = { it.path }) { file ->
                 // beta27: rows slide into place, and out when they're deleted or moved.
                 Box(Modifier.animateItem()) {
                     FileRow(file, file.path in starred, selecting, file.path in selected,
-                        onClick = { if (selecting) toggle(file) else openFile(file) },
+                        onClick = { tap(file) },
                         onLongClick = { if (!selecting) { selecting = true; selected.add(file.path) } else toggle(file) },
                         bounds = { bounds[file.path] = it })
                 }
@@ -668,8 +681,8 @@ private fun FolderPicker(title: String, action: String, start: File, dismiss: ()
 private fun cloudReady(context: android.content.Context) = Cloud.get(context).phase.value is CloudPhase.Ready
 
 /** Sends files to the cloud: to [upload]'s folder when given, otherwise to "From phone". */
-private fun sendToCloud(context: android.content.Context, files: List<File>, upload: ((List<File>) -> Unit)?, folders: List<File> = emptyList()) {
-    if (upload != null) { upload(files); return }
+private fun sendToCloud(context: android.content.Context, files: List<File>, upload: ((List<File>, List<File>) -> Unit)?, folders: List<File> = emptyList()) {
+    if (upload != null) { upload(files, folders); return }
     val cloud = Cloud.get(context)
     kotlinx.coroutines.MainScope().launch {
         val folder = runCatching { cloud.ensureFolder(listOf(FROM_PHONE)) }.getOrNull() ?: return@launch

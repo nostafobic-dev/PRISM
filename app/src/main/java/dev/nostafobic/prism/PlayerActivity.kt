@@ -121,7 +121,12 @@ class PlayerActivity : ComponentActivity() {
                             listOf(MediaItem.SubtitleConfiguration.Builder(Uri.parse(it)).setMimeType(androidx.media3.common.MimeTypes.TEXT_VTT)
                                 .setLabel("Subtitles").setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build())
                         }.orEmpty())
-                        .setMediaMetadata(MediaMetadata.Builder().setTitle(names.getOrNull(i) ?: if (uri.scheme == "https") uri.lastPathSegment.orEmpty() else GrabFiles.fileName(this, uri)).build()).build()
+                        .setMediaMetadata(run {
+                            val name = names.getOrNull(i) ?: if (uri.scheme == "https") uri.lastPathSegment.orEmpty() else GrabFiles.fileName(this, uri)
+                            // beta72: a Safe file's name stays inside PRISM; Android shows "From the Safe".
+                            if (secure) SafeMedia.metadata(this).also { SafeMedia.remember(uri.toString(), name) }
+                            else MediaMetadata.Builder().setTitle(name).build()
+                        }).build()
                 }, start.coerceIn(0, uris.size - 1), 0)
                 c.prepare(); c.play()
             }
@@ -163,7 +168,7 @@ class PlayerActivity : ComponentActivity() {
         val queue = if (events == null || events.contains(Player.EVENT_TIMELINE_CHANGED) || view.queue.size != p.mediaItemCount)
             (0 until p.mediaItemCount).map { i ->
                 val item = p.getMediaItemAt(i)
-                QueueEntry(Uri.parse(item.mediaId), item.mediaMetadata.title?.toString().orEmpty())
+                QueueEntry(Uri.parse(item.mediaId), SafeMedia.title(item).orEmpty())
             } else view.queue
         val size = p.videoSize
         val id = p.currentMediaItem?.mediaId
@@ -177,7 +182,7 @@ class PlayerActivity : ComponentActivity() {
         val aspect = if (shaped && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 16f / 9
         view = view.copy(
             // beta38: the current file's own name first; the player's merged details can still be the last file's.
-            title = (p.currentMediaItem?.mediaMetadata?.title ?: p.mediaMetadata.title)?.toString().orEmpty().substringBeforeLast('.'),
+            title = (SafeMedia.title(p.currentMediaItem) ?: p.mediaMetadata.title?.toString()).orEmpty().substringBeforeLast('.'),
             playing = p.isPlaying,
             buffering = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady,
             video = video, aspect = aspect.coerceIn(0.4f, 2.4f), shaped = shaped,
@@ -216,7 +221,7 @@ class PlayerActivity : ComponentActivity() {
     /** beta37/38: whether [item]'s name, or Android's type for its address, says it's a video. */
     private fun looksLikeVideo(item: MediaItem?): Boolean {
         item ?: return false
-        val named = item.mediaMetadata.title?.toString()?.takeIf { '.' in it } ?: Uri.parse(item.mediaId).lastPathSegment.orEmpty()
+        val named = SafeMedia.title(item)?.takeIf { '.' in it } ?: Uri.parse(item.mediaId).lastPathSegment.orEmpty()
         val type = GrabFiles.mimeType(named).takeIf { it.startsWith("video/") || it.startsWith("audio/") }
             ?: types.getOrPut(item.mediaId) {
                 val uri = Uri.parse(item.mediaId)
@@ -249,7 +254,7 @@ class PlayerActivity : ComponentActivity() {
         val index = c.currentMediaItemIndex
         val at = c.currentPosition.coerceAtLeast(0)
         val length = c.duration.takeIf { it != C.TIME_UNSET } ?: 0L
-        val name = item.mediaMetadata.title?.toString().orEmpty()
+        val name = SafeMedia.title(item).orEmpty()
         val jobId = "index-${System.nanoTime()}"
         fixJob = lifecycleScope.launch {
             view = view.copy(fixing = 0f, fixNote = "")
@@ -311,9 +316,12 @@ class PlayerActivity : ComponentActivity() {
     private suspend fun loadArt() {
         val entry = view.queue.getOrNull(view.index) ?: return
         val audio = !view.video
-        val embedded = if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(entry.uri)) controller?.mediaMetadata?.artworkData else null
+        // beta72: a Safe song's details carry PRISM's mark, not its cover; its own cover comes from its cloud preview.
+        val cloud = dev.nostafobic.prism.cloud.CloudStreams.isCloud(entry.uri)
+        val embedded = if (cloud && !SafeMedia.isSafe(entry.uri.toString())) controller?.mediaMetadata?.artworkData else null
         val bitmap = withContext(Dispatchers.IO) {
-            if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(entry.uri)) embedded?.let(PlayerArt::fromBytes) else PlayerArt.load(this@PlayerActivity, entry.uri, audio)
+            if (cloud) embedded?.let(PlayerArt::fromBytes) ?: runCatching { dev.nostafobic.prism.cloud.Cloud.get(this@PlayerActivity).coverFor(entry.uri) }.getOrNull()
+            else PlayerArt.load(this@PlayerActivity, entry.uri, audio)
         }
         art = if (audio) bitmap?.asImageBitmap() else null
         tint = bitmap?.let(PlayerArt::tint)
@@ -352,7 +360,7 @@ class PlayerActivity : ComponentActivity() {
                         .onSuccess { openElsewhere(this@PlayerActivity, GrabFiles.uriFor(this@PlayerActivity, it), streamed.second.name) }
                         .onFailure { e -> if (e !is kotlinx.coroutines.CancellationException) android.widget.Toast.makeText(this@PlayerActivity, e.message ?: "Couldn't download it.", android.widget.Toast.LENGTH_SHORT).show() }
                 }
-                else openElsewhere(this@PlayerActivity, uri, item.mediaMetadata.title?.toString().orEmpty().ifBlank { GrabFiles.fileName(this@PlayerActivity, uri) })
+                else openElsewhere(this@PlayerActivity, uri, SafeMedia.title(item).orEmpty().ifBlank { GrabFiles.fileName(this@PlayerActivity, uri) })
             }
         })
         override fun minimize() {

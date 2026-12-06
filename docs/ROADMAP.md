@@ -2,6 +2,15 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta72: the Cloud shows only the cloud, Safe names hidden, the log tidied (owner's plan, step 3)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Cloud's Upload and Upload here open `PhoneBrowser` as a picker (`CloudUploadPicker`, place `upload:<folder>`): tap picks a file, folders open, hold picks a folder, one Upload action; From another app (Android's picker); `Cloud.uploadFolderInto` | ✅ code + test + screenshots (`beta72-upload-picker`, `beta72-upload-picked`) (N-162) |
+| 2 | `CloudOp.Checkpoint`; `CloudEngine.sync` takes the checkpoint covering the most; `CloudEngine.compact` (verify, then delete covered plain entries and older checkpoints); `safeMessages` keeps what the tree points to | ✅ code + test (`CloudTest`: 7 tests) (N-163) |
+| 3 | Daily tidy (`Cloud.tidyLog`, ≥ 100 entries, idle), Cloud › Settings › Folder list with Tidy now | ✅ code · *Test this* on a phone (N-163) |
+| 4 | `SafeMedia`: Safe items reach Android as "From the Safe" · PRISM with PRISM's mark; real names in memory for PRISM's screens; Safe stream addresses end in `file.<ext>` | ✅ code + test (`Beta72Test`) (N-164) |
+
 ## 2.0.0-beta71: plain HTTP for browsers on local networks (owner's plan, step 2)
 
 | # | Item | Status |

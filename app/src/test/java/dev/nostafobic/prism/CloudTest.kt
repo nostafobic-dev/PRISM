@@ -58,6 +58,8 @@ class CloudTest {
         var failAfterParts = Int.MAX_VALUE
         /** The next captioned send reaches the channel, but the sender is told it failed (stopped, connection lost). */
         var loseCaptionedReply = false
+        /** beta72: the next document is stored damaged (a byte flipped), as a broken upload would be. */
+        var damageNextDocument = false
         var fetched = 0
         /** Every message sent, in order: what Telegram's limits count. */
         val sends get() = synchronized(this) { texts.size + documents.size }
@@ -69,7 +71,8 @@ class CloudTest {
             if (documents.size >= failAfterParts) throw java.io.IOException("Network went away.")
             if (caption != null) assertTrue("caption over Telegram's limit", caption.length <= captions)
             progress(file.length())
-            val id = ids.incrementAndGet().also { synchronized(this) { documents[it] = file.name to file.readBytes(); caption?.let { c -> captioned[it] = c }; times[it] = System.currentTimeMillis() } }
+            val bytes = file.readBytes().also { if (damageNextDocument && it.isNotEmpty()) { damageNextDocument = false; it[it.size / 2] = (it[it.size / 2].toInt() xor 1).toByte() } }
+            val id = ids.incrementAndGet().also { synchronized(this) { documents[it] = file.name to bytes; caption?.let { c -> captioned[it] = c }; times[it] = System.currentTimeMillis() } }
             if (caption != null && loseCaptionedReply) { loseCaptionedReply = false; throw java.io.IOException("Connection lost after sending.") }
             return id
         }
@@ -721,5 +724,171 @@ class CloudTest {
         val id = phoneA.resetSafe()
         assertFalse("the tree doesn't change", phoneB.sync())
         assertEquals(listOf(id), heard)
+    }
+
+    // --- beta72: tidying the log (N-163) ------------------------------------------------------------
+
+    /** Everything a tree holds, in a fixed order, to compare two phones. */
+    private fun treeOf(engine: CloudEngine) = engine.index.all().map { listOf(it.id, it.parent, it.name, it.folder, it.encrypted, it.size, it.parts, it.thumb, it.sha256) }
+        .sortedBy { it[0] as String }
+
+    /** A phone's busy history: folders, renames, moves, uploads (one with its entry as a text message) and deletions. */
+    private suspend fun history(engine: CloudEngine): Map<String, ByteArray> {
+        val docs = engine.makeFolder("", "Docs")
+        val photos = engine.makeFolder("", "Photos")
+        val trip = engine.makeFolder(photos.id, "Trip")
+        engine.rename(trip.id, "Rome 2026")
+        val a = Random(11).nextBytes(4000)
+        val b = Random(12).nextBytes(700)
+        val fa = engine.upload(source("a.pdf", a, thumb = "pa".toByteArray()), docs.id)
+        val fb = engine.upload(source("b.jpg", b, "image/jpeg"), trip.id)
+        engine.flushPreviews()
+        engine.move(fb.id, docs.id)
+        val gone = engine.makeFolder("", "Old")
+        engine.upload(source("old.txt", "bye".toByteArray()), gone.id)
+        engine.delete(gone.id)
+        repeat(5) { engine.makeFolder(docs.id, "Note $it") }
+        engine.rename(fa.id, "contract.pdf")
+        return mapOf(fa.id to a, fb.id to b)
+    }
+
+    @Test fun aTidyReplacesOldEntriesWithOneCheckpointAndLosesNothing() = runBlocking {
+        val channel = FakeChannel()
+        val master = CloudCrypto.randomKey()
+        val phoneA = CloudEngine(channel, master, temp.newFolder())
+        val files = history(phoneA)
+        val before = treeOf(phoneA)
+        val documents = channel.documents.keys.toSet()
+        val plainBefore = channel.texts.size
+        // Fewer than the minimum: nothing happens.
+        assertNull(phoneA.compact(minimum = plainBefore + 1))
+        assertEquals(plainBefore, channel.texts.size)
+
+        val tidy = phoneA.compact(minimum = 1)!!
+        assertEquals(plainBefore, tidy.removed)
+        // Every plain entry is gone; every file and preview is still there, plus one checkpoint document.
+        assertTrue(channel.texts.isEmpty())
+        assertEquals(documents + tidy.checkpoint, channel.documents.keys.toSet())
+        // The checkpoint shows nothing readable: its caption and its document are sealed.
+        assertFalse(channel.everything.contains("contract.pdf"))
+        assertEquals(before, treeOf(phoneA))
+        assertFalse("the phone that tidied has nothing new to read", phoneA.sync())
+
+        // A new phone reads the same tree from the checkpoint and downloads the files.
+        val phoneB = CloudEngine(channel, master, temp.newFolder())
+        assertTrue(phoneB.sync())
+        assertEquals(before, treeOf(phoneB))
+        for ((id, bytes) in files) {
+            val out = ByteArrayOutputStream(); phoneB.download(phoneB.index.get(id)!!, out)
+            assertArrayEquals(bytes, out.toByteArray())
+        }
+        assertEquals("pa", String(phoneB.thumbnail(phoneB.index.get(files.keys.first())!!)!!))
+        // Later changes still reach everyone, and a second tidy replaces the first checkpoint.
+        val later = phoneB.makeFolder("", "Later")
+        phoneA.sync()
+        assertEquals("Later", phoneA.index.get(later.id)!!.name)
+        val second = phoneA.compact(minimum = 1)!!
+        assertEquals(2, second.removed)
+        assertFalse(tidy.checkpoint in channel.documents)
+        assertEquals(treeOf(phoneA), treeOf(CloudEngine(channel, master, temp.newFolder()).apply { sync() }))
+    }
+
+    @Test fun aPhoneThatMissedEntriesATidyDeletedTakesTheCheckpoint() = runBlocking {
+        val channel = FakeChannel()
+        val master = CloudCrypto.randomKey()
+        val phoneA = CloudEngine(channel, master, temp.newFolder())
+        val phoneB = CloudEngine(channel, master, temp.newFolder())
+        val docs = phoneA.makeFolder("", "Docs")
+        phoneB.sync()
+        // phoneB is away while phoneA changes things and tidies them away.
+        phoneA.rename(docs.id, "Papers")
+        val inside = phoneA.makeFolder(docs.id, "Taxes")
+        phoneA.compact(minimum = 1)!!
+        val after = phoneA.makeFolder("", "After")
+        assertTrue(phoneB.sync())
+        assertEquals("Papers", phoneB.index.get(docs.id)!!.name)
+        assertEquals(docs.id, phoneB.index.get(inside.id)!!.parent)
+        assertEquals("After", phoneB.index.get(after.id)!!.name)
+        assertEquals(treeOf(phoneA), treeOf(phoneB))
+    }
+
+    @Test fun twoPhonesTidyingInTurnKeepEveryChange() = runBlocking {
+        val channel = FakeChannel()
+        val master = CloudCrypto.randomKey()
+        val phoneA = CloudEngine(channel, master, temp.newFolder())
+        val phoneB = CloudEngine(channel, master, temp.newFolder())
+        phoneA.makeFolder("", "One")
+        phoneA.makeFolder("", "Two")
+        phoneB.sync()
+        // phoneB makes a change phoneA hasn't read, and tidies first; phoneA, behind, then has nothing of its own to tidy.
+        val three = phoneB.makeFolder("", "Three")
+        phoneB.compact(minimum = 1)!!
+        assertNull(phoneA.compact(minimum = 1))
+        // phoneA reads phoneB's checkpoint (it covers more than phoneA had) and sees the change.
+        phoneA.sync()
+        assertEquals("Three", phoneA.index.get(three.id)!!.name)
+        // phoneA changes and tidies too; a new phone takes the checkpoint that covers the most.
+        val four = phoneA.makeFolder("", "Four")
+        phoneA.compact(minimum = 1)!!
+        val fresh = CloudEngine(channel, master, temp.newFolder()).apply { sync() }
+        assertEquals(setOf("One", "Two", "Three", "Four"), fresh.index.all().map { it.name }.toSet())
+        assertEquals(four.id, fresh.index.get(four.id)!!.id)
+    }
+
+    @Test fun aDamagedCheckpointDeletesNothing() = runBlocking {
+        val channel = FakeChannel()
+        val master = CloudCrypto.randomKey()
+        val phone = CloudEngine(channel, master, temp.newFolder())
+        history(phone)
+        val texts = channel.texts.toMap()
+        val documents = channel.documents.keys.toSet()
+        channel.damageNextDocument = true
+        assertNull(phone.compact(minimum = 1))
+        assertEquals(texts, channel.texts.toMap())
+        assertEquals("the damaged checkpoint is taken back", documents, channel.documents.keys.toSet())
+        assertEquals(treeOf(phone), treeOf(CloudEngine(channel, master, temp.newFolder()).apply { sync() }))
+    }
+
+    @Test fun anAccountWithoutCaptionsIsNotTidied() = runBlocking {
+        val channel = FakeChannel(captions = 0)
+        val phone = CloudEngine(channel, CloudCrypto.randomKey(), temp.newFolder())
+        repeat(3) { phone.makeFolder("", "F$it") }
+        assertNull(phone.compact(minimum = 1))
+        assertEquals(3, channel.texts.size)
+    }
+
+    @Test fun eachSpaceTidiesOnlyItsOwnEntries() = runBlocking {
+        val channel = FakeChannel()
+        val cloud = CloudEngine(channel, CloudCrypto.randomKey(), temp.newFolder())
+        val safeKey = CloudCrypto.randomKey()
+        val safe = CloudEngine(channel, safeKey, temp.newFolder(), safe = true)
+        cloud.makeFolder("", "Main")
+        safe.makeFolder("", "Private")
+        safe.rename(safe.index.all().first().id, "Private 2")
+        cloud.compact(minimum = 1)!!
+        assertEquals(2, channel.texts.values.count { it.startsWith(CloudMessages.SAFE_OP) })
+        safe.compact(minimum = 1)!!
+        assertTrue(channel.texts.isEmpty())
+        assertEquals(listOf("Private 2"), CloudEngine(channel, safeKey, temp.newFolder(), safe = true).apply { sync() }.index.all().map { it.name })
+    }
+
+    /** Deleting the Safe after a tidy: main files whose entries the checkpoint replaced aren't mistaken for the Safe's. */
+    @Test fun deletingTheSafeAfterATidyKeepsTheMainCloud() = runBlocking {
+        val channel = FakeChannel()
+        val cloudKey = CloudCrypto.randomKey()
+        val cloud = CloudEngine(channel, cloudKey, temp.newFolder())
+        val docs = cloud.makeFolder("", "Docs")
+        val key = CloudCrypto.randomKey()
+        fun sealed(bytes: ByteArray) = ByteArrayOutputStream().also { CloudCrypto.encrypt(key, ByteArrayInputStream(bytes), it) }.toByteArray()
+        // A main file saved the old way: unlabelled part and preview, and its entry as its own text message.
+        val oldPart = channel.sendFile(temp.newFile("o.prsm").apply { writeBytes(sealed("old main".toByteArray())) }) {}
+        val oldThumb = channel.sendFile(temp.newFile("t.prsm").apply { writeBytes(sealed("old thumb".toByteArray())) }) {}
+        val oldSha = java.security.MessageDigest.getInstance("SHA-256").digest("old main".toByteArray()).joinToString("") { "%02x".format(it) }
+        channel.sendText(CloudMessages.op(cloudKey, CloudOp.AddFile("old", docs.id, "old.txt", 8, "text/plain", 0, oldSha, true, key, listOf(oldPart), oldThumb)))
+        cloud.sync()
+        cloud.compact(minimum = 1)!!
+        val chosen = cloud.safeMessages(channel.messages(), System.currentTimeMillis() + 3_600_000)
+        assertFalse(oldPart in chosen)
+        assertFalse(oldThumb in chosen)
     }
 }

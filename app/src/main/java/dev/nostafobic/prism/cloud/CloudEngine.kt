@@ -208,18 +208,103 @@ class CloudEngine(
     /** Whether files in a new folder default to encrypted. Safe folders always are. */
     fun encrypts(folder: String) = safe || index.encrypts(folder)
 
-    /** Reads new log entries from the channel. Returns true when the tree changed. */
+    /**
+     * Reads new log entries from the channel. Returns true when the tree changed.
+     *
+     * beta72 (N-163): when a checkpoint among them covers more than this phone has read (another phone tidied the log,
+     * possibly deleting entries this one never saw), its tree replaces this one and only the entries after it are
+     * applied. Of several, the one covering the most wins. It's read before anything changes, so a failed download
+     * leaves the tree as it was, to try again.
+     */
     suspend fun sync(): Boolean = lock.withLock {
+        val start = index.last
+        val entries = backend.texts(start).map { (id, text) -> Triple(id, text, CloudMessages.readOp(masterKey, text, safe)) }
+        val newest = entries.mapNotNull { (id, _, op) -> (op as? CloudOp.Checkpoint)?.takeIf { it.upTo > start }?.let { id to it } }
+            .maxByOrNull { it.second.upTo }
+        val base = newest?.let { (id, op) -> readCheckpoint(id, op).also { if (it == null) unreadCheckpoints++ } }
         var changed = false
-        for ((id, text) in backend.texts(index.last)) {
-            val op = CloudMessages.readOp(masterKey, text, safe)
+        if (base != null) { index = base; changed = true }
+        val covered = base?.last ?: start
+        for ((id, text, op) in entries) {
             if (op == null) { onOtherText?.invoke(id, text); continue }
             if (op is CloudOp.SafeReset) onSafeReset?.invoke(op.id)
+            if (id <= covered) continue
             if (index.apply(op, id)) changed = true
         }
         if (changed) version++
         changed
     }
+
+    /** Checkpoints this phone couldn't open (damaged; never expected): the tree was read without them. */
+    @Volatile var unreadCheckpoints = 0
+        private set
+
+    /** The tree in checkpoint [op], from its document in [message]; null when it's damaged. Network errors are thrown. */
+    private suspend fun readCheckpoint(message: Long, op: CloudOp.Checkpoint): CloudIndex? {
+        val file = backend.fetch(message) {}
+        val sealed = try { withContext(Dispatchers.IO) { file.readBytes() } } finally { runCatching { backend.release(message) } }
+        return runCatching {
+            val text = java.util.zip.GZIPInputStream(CloudCrypto.open(masterKey, sealed, checkpointPurpose).inputStream()).use { it.readBytes() }
+            require(hexOf(CloudCrypto.sha256().digest(text)) == op.sha256) { "The checkpoint doesn't match its entry." }
+            CloudIndex.read(org.json.JSONObject(String(text))).also { tree ->
+                require(tree.size == op.nodes) { "The checkpoint is missing items." }
+                tree.readTo(op.upTo)
+            }
+        }.getOrNull()
+    }
+
+    private val checkpointPurpose get() = if (safe) "prism-safe-checkpoint-v1" else "prism-cloud-checkpoint-v1"
+
+    /** What [compact] did: how many old entries went, and the checkpoint message that holds the tree now. */
+    data class Tidy(val removed: Int, val checkpoint: Long)
+
+    /**
+     * Tidies the log (beta72, owner: "compact the cloud log over time, safely, never losing the index", N-163). Every
+     * plain entry this phone has applied (folders made, renames, moves, removals, preview packs' entries, uploads whose
+     * entry went as its own message) and older checkpoints are replaced by one checkpoint: the whole tree, sealed with
+     * the master key, sent as a document whose caption is the checkpoint's entry. Before anything is deleted, the
+     * checkpoint is downloaded again and must give back exactly this tree; otherwise it's deleted itself and nothing
+     * else is. Never deleted: anything holding a file's bytes or a preview (and entries riding in their captions),
+     * the Safe's deletion notices, keychains, the other space's messages, and anything after the tree's last message.
+     * Null when there are fewer than [minimum] entries to tidy, or the account can't carry the entry as a caption.
+     */
+    suspend fun compact(minimum: Int = COMPACT_MINIMUM): Tidy? = lock.withLock {
+        val upTo = index.last
+        if (upTo <= 0L) return@withLock null
+        val old = backend.messages().filter { it.id <= upTo }.mapNotNull { m ->
+            when (CloudMessages.readOp(masterKey, m.text ?: return@mapNotNull null, safe)) {
+                null, is CloudOp.SafeReset -> null
+                is CloudOp.Checkpoint -> m.id
+                else -> m.id.takeIf { !m.file }
+            }
+        }
+        if (old.size < maxOf(1, minimum)) return@withLock null
+        val text = index.json().toString().toByteArray()
+        val op = CloudOp.Checkpoint(CloudOp.newId(), upTo, index.size, hexOf(CloudCrypto.sha256().digest(text)))
+        val caption = CloudMessages.op(masterKey, op, safe)
+        if (caption.length > backend.captionLimit()) return@withLock null
+        val file = File(temp, "prism-${op.id}.bin")
+        val message = try {
+            withContext(Dispatchers.IO) {
+                val packed = java.io.ByteArrayOutputStream().also { out -> java.util.zip.GZIPOutputStream(out).use { it.write(text) } }.toByteArray()
+                file.writeBytes(CloudCrypto.seal(masterKey, packed, checkpointPurpose))
+            }
+            backend.sendFile(file, caption) {}
+        } finally { file.delete() }
+        val back = readCheckpoint(message, op)
+        if (back == null || canonical(back) != canonical(index)) {
+            runCatching { backend.delete(listOf(message)) }
+            return@withLock null
+        }
+        backend.delete(old)
+        Tidy(old.size, message)
+    }
+
+    /** The tree's items as text, in a fixed order: two trees are the same when these are. */
+    private fun canonical(tree: CloudIndex): List<String> =
+        tree.json().getJSONArray("nodes").let { a -> (0 until a.length()).map { a.getJSONObject(it).toString() }.sorted() }
+
+    private fun hexOf(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
 
     /**
      * A file already in this space with exactly the same content as the [size] bytes [open] gives (beta18). Only files
@@ -265,6 +350,9 @@ class CloudEngine(
                 else -> Unit
             }
         }
+        // beta72 (N-163): entries a tidy replaced with a checkpoint aren't in the log any more, so everything the tree
+        // itself points to is kept too.
+        index.all().forEach { n -> keep += n.parts; n.thumb?.let { keep += it }; if (n.message != 0L) keep += n.message }
         val certain = all.filter { m -> m.text?.let { it.startsWith(CloudMessages.SAFE_OP) || it.startsWith(CloudMessages.SAFE_KEYCHAIN) } == true }.map { it.id }
         if (unreadable) return certain
         val likely = all.filter { m -> m.file && m.id !in keep && m.text?.startsWith(CloudMessages.OP) != true && now - m.sent >= settleMs }.map { it.id }
@@ -529,6 +617,8 @@ class CloudEngine(
         /** A pack goes out once this many previews, or this many bytes of them, are waiting. */
         const val PACK_FILES = 10
         const val PACK_BYTES = 1 shl 20
+        /** A tidy runs by itself once this many old entries could go (beta72). */
+        const val COMPACT_MINIMUM = 100
 
         fun sanitize(name: String) = name.replace(Regex("[\\u0000-\\u001f/\\\\:*?\"<>|]"), "_").take(120).ifBlank { "file" }
     }
