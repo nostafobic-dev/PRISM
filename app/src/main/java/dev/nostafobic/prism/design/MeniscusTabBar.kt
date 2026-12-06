@@ -68,15 +68,18 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
     val onBall = p.onAccent
     BoxWithConstraints(modifier.fillMaxWidth().height(BarHeight + Rise).selectableGroup()) {
         val width = with(density) { maxWidth.toPx() }
-        val inset = with(density) { 10.dp.toPx() }
-        val slot = (width - inset * 2) / tabs.size
-        fun centre(i: Int) = inset + slot * (i + 0.5f)
+        // beta76 (owner: the end tabs looked broken): the first and last tab sit far enough from the bar's rounded ends
+        // that the dip under the ball never runs into them; the tabs between are spread evenly.
+        val gap = with(density) { BarHeight.toPx() / 2f + BallSize.toPx() / 2f * 1.45f * 1.15f }
+        val spacing = if (tabs.size > 1) (width - gap * 2) / (tabs.size - 1) else 0f
+        val slot = if (tabs.size > 1) spacing else width
+        fun centre(i: Int) = if (tabs.size > 1) gap + spacing * i else width / 2f
         val index = tabs.indexOfFirst { it.key == selected }.coerceAtLeast(0)
         val x = remember { Animatable(centre(index)) }
         val scope = rememberCoroutineScope()
         LaunchedEffect(index, width) { x.animateTo(centre(index), if (reduced) snap() else motion.tab()) }
         // The tab under the ball, as it rolls or is dragged: a tick each time it changes.
-        fun nearest(at: Float) = ((at - inset) / slot - 0.5f).roundToInt().coerceIn(0, tabs.lastIndex)
+        fun nearest(at: Float) = if (tabs.size > 1) ((at - gap) / spacing).roundToInt().coerceIn(0, tabs.lastIndex) else 0
         LaunchedEffect(Unit) {
             var last = -1
             snapshotFlow { nearest(x.value) }.collect { n -> if (last >= 0 && n != last) PrismHaptics.tick(view); last = n }
@@ -86,17 +89,22 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
         val barH = with(density) { BarHeight.toPx() }
         val latestSelected = androidx.compose.runtime.rememberUpdatedState(selected)
         val latestSelect = androidx.compose.runtime.rememberUpdatedState(onSelect)
+        // beta76 (owner's crash log): the drag outlives a change of side, so it reads the tabs and the chosen one as
+        // they are now, never the list it started with.
+        val latestTabs = androidx.compose.runtime.rememberUpdatedState(tabs)
+        val latestIndex = androidx.compose.runtime.rememberUpdatedState(index)
         // Dragging anywhere on the bar moves the ball (the tabs' taps still choose; a drag cancels the tap it began on).
         Box(Modifier.fillMaxSize().pointerInput(tabs.size, width) {
             detectHorizontalDragGestures(
                 onDragStart = { scope.launch { x.stop() } },
                 onDragEnd = {
-                    val n = nearest(x.value)
+                    val now = latestTabs.value
+                    val n = nearest(x.value).coerceIn(0, now.lastIndex)
                     scope.launch { x.animateTo(centre(n), if (reduced) snap() else motion.tab()) }
-                    if (tabs[n].key != latestSelected.value) { PrismHaptics.select(view); latestSelect.value(tabs[n].key) }
+                    if (now[n].key != latestSelected.value) { PrismHaptics.select(view); latestSelect.value(now[n].key) }
                 },
-                onDragCancel = { scope.launch { x.animateTo(centre(index), motion.tab()) } },
-            ) { change, dx -> change.consume(); scope.launch { x.snapTo((x.value + dx).coerceIn(centre(0), centre(tabs.lastIndex))) } }
+                onDragCancel = { scope.launch { x.animateTo(centre(latestIndex.value), motion.tab()) } },
+            ) { change, dx -> change.consume(); scope.launch { x.snapTo((x.value + dx).coerceIn(centre(0), centre(latestTabs.value.lastIndex))) } }
         }) {
         Canvas(Modifier.fillMaxSize()) {
             val bx = x.value
@@ -131,8 +139,10 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
                 .size(BallSize).shadow(10.dp, CircleShape, ambientColor = ball, spotColor = ball).clip(CircleShape).background(ball),
             contentAlignment = Alignment.Center,
         ) {
-            androidx.compose.animation.Crossfade(shownIcon.key, animationSpec = androidx.compose.animation.core.tween(140), label = "Ball icon") { key ->
-                PrismIcon(tabs.first { it.key == key }.icon, null, size = 24.dp, tint = onBall)
+            // beta76 (owner's crash log): the fading icon carries its own drawable. It used to look its key up in the tabs,
+            // which crashed when the side changed while the old side's icon was still fading out.
+            androidx.compose.animation.Crossfade(shownIcon.key to shownIcon.icon, animationSpec = androidx.compose.animation.core.tween(140), label = "Ball icon") { (_, icon) ->
+                PrismIcon(icon, null, size = 24.dp, tint = onBall)
             }
         }
         Box(Modifier.offset { IntOffset((x.value - slot / 2f).roundToInt(), (top + barH - with(density) { 22.dp.toPx() }).roundToInt()) }
@@ -151,29 +161,48 @@ private val Rise = 26.dp
 /**
  * The bar's outline: a pill whose top edge dips smoothly around the ball at [bx] (a bell-shaped curve, so the edge
  * flows into the dip with no corner), deep enough to cradle the ball's lower half.
+ *
+ * beta76 (owner: the end tabs looked broken): the dip used to be held away from the rounded ends, so over the first and
+ * last tab it sat beside the ball and left a lump of bar next to it. Now the dip always sits under the ball, and near
+ * an end the top edge is whichever is lower, the dip or the rounded end, blended so the two meet without a crease.
  */
 internal fun meniscus(width: Float, top: Float, height: Float, bx: Float, ballR: Float): Path {
+    val radius = height / 2f
+    val edge = meniscusEdge(width, height, bx, ballR)
+    return Path().apply {
+        moveTo(0f, top + edge(0f))
+        var x = 0f
+        val step = 2f
+        while (x < width) { x = (x + step).coerceAtMost(width); lineTo(x, top + edge(x)) }
+        lineTo(width, top + radius)
+        arcTo(Rect(width - radius * 2, top + height - radius * 2, width, top + height), 0f, 90f, false)
+        arcTo(Rect(0f, top + height - radius * 2, radius * 2, top + height), 90f, 90f, false)
+        close()
+    }
+}
+
+/** How far below the bar's top its edge is at each x: 0 on the flat top, the dip under the ball, the rounded ends. */
+internal fun meniscusEdge(width: Float, height: Float, bx: Float, ballR: Float): (Float) -> Float {
     val radius = height / 2f
     // A little wider and deeper than the ball, so a thin gap of page shows all round it.
     val depth = ballR * 1.28f
     val spread = ballR * 1.45f
-    val left = 0f
-    val right = width
-    val centre = bx.coerceIn(left + radius + spread * 0.4f, right - radius - spread * 0.4f)
-    return Path().apply {
-        moveTo(left, top + radius)
-        arcTo(Rect(left, top, left + radius * 2, top + radius * 2), 180f, 90f, false)
-        var x = left + radius
-        val step = 3f
-        while (x < right - radius) {
-            val u = (x - centre) / spread
-            lineTo(x, top + depth * exp(-u * u))
-            x += step
+    val blend = radius * 0.35f
+    fun end(x: Float): Float {
+        val d = when { x < radius -> radius - x; x > width - radius -> x - (width - radius); else -> return 0f }.coerceAtMost(radius)
+        return radius - kotlin.math.sqrt(radius * radius - d * d)
+    }
+    fun dip(x: Float): Float { val u = (x - bx) / spread; return depth * exp(-u * u) }
+    // The lower of the two (y grows downward), rounded only where they cross with both well below the top, so the flat
+    // top stays exactly where it was.
+    return { x ->
+        val a = end(x); val b = dip(x)
+        val t = (kotlin.math.min(a, b) / blend).coerceIn(0f, 1f)
+        val k = blend * t * t * (3f - 2f * t)
+        if (k < 0.01f) kotlin.math.max(a, b)
+        else {
+            val h = (0.5f + 0.5f * (a - b) / k).coerceIn(0f, 1f)
+            b + (a - b) * h + k * h * (1f - h)
         }
-        lineTo(right - radius, top)
-        arcTo(Rect(right - radius * 2, top, right, top + radius * 2), 270f, 90f, false)
-        arcTo(Rect(right - radius * 2, top + height - radius * 2, right, top + height), 0f, 90f, false)
-        arcTo(Rect(left, top + height - radius * 2, left + radius * 2, top + height), 90f, 90f, false)
-        close()
     }
 }

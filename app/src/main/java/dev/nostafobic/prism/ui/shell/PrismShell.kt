@@ -152,7 +152,14 @@ fun PrismScaffold(
                         }) {
                             // The side turning away keeps showing the tab it was on.
                             val page = if (face == side) selected else turn.pages[face] ?: face.home
-                            SideFace(page, reduced) { shown -> pages.SaveableStateProvider(shown.route) { content(shown) } }
+                            // beta76 (owner: "add the swipe move feature all over the app"): a sideways swipe moves to the
+                            // next or previous tab of this side; the side turning away takes no swipes.
+                            val keys = tabs.map { it.key }
+                            val swipe = if (face != side) null else dev.nostafobic.prism.design.PageSwipe(
+                                can = { forward -> (keys.indexOf(page.route) + if (forward) 1 else -1) in keys.indices && page.route in keys },
+                                go = { forward -> keys.getOrNull(keys.indexOf(page.route) + if (forward) 1 else -1)?.let(onSelect) },
+                                rubberBand = true)
+                            SideFace(page, reduced, swipe) { shown -> pages.SaveableStateProvider(shown.route) { content(shown) } }
                         }
                     }
                 }
@@ -168,7 +175,7 @@ fun PrismScaffold(
  * motion ([PageSwitch]): the new page comes from its tab's side (beta73: gliding, PageMotion.Glide). Its rows don't ease in on top.
  */
 @Composable
-private fun SideFace(page: Destination, reduced: Boolean, content: @Composable (Destination) -> Unit) {
+private fun SideFace(page: Destination, reduced: Boolean, swipe: dev.nostafobic.prism.design.PageSwipe?, content: @Composable (Destination) -> Unit) {
     val arrive = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) { arrive.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 420f)) }
     Box(Modifier.fillMaxSize().graphicsLayer {
@@ -180,7 +187,7 @@ private fun SideFace(page: Destination, reduced: Boolean, content: @Composable (
         CompositionLocalProvider(LocalEntrance provides remember { Entrance() }) {
             // beta64: the tab to the right comes in from the right, the one to the left from the left. beta73 (owner: it
             // looked "linear"): tabs glide (a short move with depth and a crossfade) instead of sliding by side by side.
-            dev.nostafobic.prism.design.PageSwitch(page, label = "Tab", motion = dev.nostafobic.prism.design.PageMotion.Glide,
+            dev.nostafobic.prism.design.PageSwitch(page, label = "Tab", motion = dev.nostafobic.prism.design.PageMotion.Glide, swipe = swipe,
                 forward = { from, to -> to.ordinal >= from.ordinal }) { shown -> content(shown) }
         }
     }

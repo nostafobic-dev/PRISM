@@ -2,6 +2,15 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta76: the tab-change crash, Meniscus end tabs, swipe between pages (owner's log and screenshots)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Meniscus ball icon crossfades its own drawable; the drag reads the current tabs (owner's `NoSuchElementException` on tab changes) | ✅ code + test replaying the crash (fails on beta75's code) (N-168) |
+| 2 | Meniscus dip always under the ball; end tabs kept clear of the rounded ends (`meniscusEdge`) | ✅ code + test + pictures (`beta76-meniscus-tabs`) (N-168) |
+| 3 | `PageSwipe` in `PageSwitch`: finger-following swipes, commit by distance or flick, rubber band at the ends; tabs (`SideFace`) and views (`SubTabs`, handing on to the tab) | ✅ code + test (N-169) |
+| 4 | Every tab on every side with Meniscus; a 160-step seeded random walk (taps, swipes, scrolls, side switches, bar and motion changes) | ✅ test |
+
 ## 2.0.0-beta75: remote access is Tailscale only (owner: "remove the others")
 
 | # | Item | Status |

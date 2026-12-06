@@ -21,6 +21,19 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 /*
  * One page motion for the whole app (owner, beta63 → beta64: "a little bit laggy and choppy... make me thinking,
@@ -82,23 +95,83 @@ class HeaderPin(val offset: () -> Float)
 val LocalHeaderPin = compositionLocalOf<HeaderPin?> { null }
 
 /**
+ * Swiping between pages (beta76, owner: "add the swipe move feature all over the app"). [can] says whether there's a
+ * page that way (forward: the next one, brought by a swipe to the left); [go] moves there. With [rubberBand] the page
+ * still gives a little under the finger at the ends and springs back (the tabs, the outermost pages); without it a
+ * swipe with no page that way is left to the pages around this one, so a view's last page hands it on to the next tab.
+ */
+class PageSwipe(val can: (forward: Boolean) -> Boolean, val go: (forward: Boolean) -> Unit, val rubberBand: Boolean = false)
+
+/** How far a swipe must go (share of the width), or how fast, to change the page; how much the page follows the finger. */
+private object Swipe {
+    const val COMMIT = 0.22f
+    val FLING = 800.dp
+    const val FOLLOW = 0.5f
+    const val EDGE = 0.16f
+}
+
+/**
  * Shows [target]'s page and moves between pages with PRISM's page motion. [forward] says whether a change from one
  * state to another goes forward (the new page comes from the right). [pinHeader]: the pages' titles stay still.
+ * [swipe]: a sideways swipe moves to the next or previous page; the page follows the finger, and anything inside that
+ * scrolls or drags sideways itself (a slider, a horizontal list) keeps its gesture.
  */
 @Composable
 fun <S> PageSwitch(target: S, modifier: Modifier = Modifier, label: String = "Page", pinHeader: Boolean = false,
-    motion: PageMotion = PageMotion.Push, forward: (from: S, to: S) -> Boolean = { _, _ -> true }, content: @Composable (S) -> Unit) {
+    motion: PageMotion = PageMotion.Push, swipe: PageSwipe? = null, forward: (from: S, to: S) -> Boolean = { _, _ -> true },
+    content: @Composable (S) -> Unit) {
     val direction = remember { PageDirection() }
     // Only the first page's rows ease in (as a page appears); a page changed to moves in as a whole instead.
     val first = remember { target }
     val entrance = LocalEntrance.current
-    AnimatedContent(target, modifier, transitionSpec = {
+    val drag = remember { Animatable(0f) }
+    val latest = rememberUpdatedState(swipe)
+    val scope = rememberCoroutineScope()
+    val view = LocalView.current
+    val reduced = rememberReducedMotion()
+    val gestures = if (swipe == null) Modifier else Modifier.pointerInput(Unit) {
+        val tracker = VelocityTracker()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val pages = latest.value ?: return@awaitEachGesture
+            var forwardSwipe = false
+            var edge = false
+            // A sideways move this switch can use: a page that way, or the rubber band. Otherwise it's left unclaimed
+            // for the switch around this one; a child that scrolls sideways claims it first and this one lets go.
+            val start = awaitHorizontalTouchSlopOrCancellation(down.id) { change, over ->
+                val f = over < 0
+                val can = pages.can(f)
+                if (can || pages.rubberBand) { forwardSwipe = f; edge = !can; change.consume() }
+            } ?: return@awaitEachGesture
+            tracker.resetTracking()
+            tracker.addPosition(start.uptimeMillis, start.position)
+            var total = 0f
+            scope.launch { drag.stop() }
+            val ended = horizontalDrag(start.id) { change ->
+                total += change.positionChange().x
+                tracker.addPosition(change.uptimeMillis, change.position)
+                change.consume()
+                val toward = if (forwardSwipe) total.coerceAtMost(0f) else total.coerceAtLeast(0f)
+                scope.launch { drag.snapTo(toward * if (edge) Swipe.EDGE else Swipe.FOLLOW) }
+            }
+            val speed = tracker.calculateVelocity().x
+            val far = kotlin.math.abs(total) > size.width * Swipe.COMMIT && (total < 0) == forwardSwipe
+            val flung = kotlin.math.abs(speed) > Swipe.FLING.toPx() && (speed < 0) == forwardSwipe
+            val now = latest.value
+            if (ended && !edge && (far || flung) && now != null && now.can(forwardSwipe)) {
+                PrismHaptics.select(view)
+                now.go(forwardSwipe)
+            }
+            scope.launch { drag.animateTo(0f, if (reduced) snap() else pageSpring) }
+        }
+    }
+    AnimatedContent(target, modifier.then(gestures), transitionSpec = {
         direction.forward = forward(initialState, targetState)
         // The leaving page stays (alpha 1) until the motion settles; PageFrame moves both.
         ContentTransform(EnterTransition.None, fadeOut(tween(PageChangeMs + 120), targetAlpha = 1f), sizeTransform = SizeTransform(clip = false))
     }, label = label) { state ->
         CompositionLocalProvider(LocalEntrance provides if (state == first) entrance else null) {
-            PageFrame({ direction.forward }, pinHeader, motion = motion) { content(state) }
+            PageFrame({ direction.forward }, pinHeader, motion = motion, drag = { drag.value }) { content(state) }
         }
     }
 }
@@ -106,7 +179,7 @@ fun <S> PageSwitch(target: S, modifier: Modifier = Modifier, label: String = "Pa
 /** Moves a page during a change: in from its side, or out to the other. Read in the draw phase only. */
 @Composable
 fun AnimatedVisibilityScope.PageFrame(forward: () -> Boolean, pinHeader: Boolean, modifier: Modifier = Modifier,
-    motion: PageMotion = PageMotion.Push, content: @Composable () -> Unit) {
+    motion: PageMotion = PageMotion.Push, drag: () -> Float = { 0f }, content: @Composable () -> Unit) {
     val reduced = rememberReducedMotion()
     val shown = transition.animateFloat(transitionSpec = { if (reduced) snap() else pageSpring }, label = "Page change") { state ->
         if (state == EnterExitState.Visible) 1f else 0f
@@ -118,7 +191,7 @@ fun AnimatedVisibilityScope.PageFrame(forward: () -> Boolean, pinHeader: Boolean
         {
             val side = if (forward()) 1f else -1f
             val away = (1f - shown.value) * width[0]
-            if (scope.transition.targetState == EnterExitState.PostExit) -side * away else side * away
+            (if (scope.transition.targetState == EnterExitState.PostExit) -side * away else side * away) + drag()
         }
     }
     val pin = remember(pinHeader) { if (pinHeader) HeaderPin(offset) else null }
@@ -130,12 +203,12 @@ fun AnimatedVisibilityScope.PageFrame(forward: () -> Boolean, pinHeader: Boolean
         val side = if (forward()) 1f else -1f
         val along = if (leaving) 1f - shown.value else shown.value
         if (leaving) {
-            translationX = -side * along * size.width * Glide.OUT
+            translationX = -side * along * size.width * Glide.OUT + drag()
             val s = 1f - (1f - Glide.OUT_SCALE) * along.coerceIn(0f, 1f)
             scaleX = s; scaleY = s
             alpha = 1f - smooth(0f, Glide.OUT_FADE, along)
         } else {
-            translationX = side * (1f - along) * size.width * Glide.IN
+            translationX = side * (1f - along) * size.width * Glide.IN + drag()
             val s = Glide.IN_SCALE + (1f - Glide.IN_SCALE) * along
             scaleX = s; scaleY = s
             alpha = smooth(Glide.IN_FROM, Glide.IN_FADE, along)

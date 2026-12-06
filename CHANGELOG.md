@@ -2,6 +2,26 @@
 
 Newest first.
 
+## 2.0.0-beta76 · 2026-12-06
+
+The owner, with a beta log and two screenshots: "need to fix this broken tabs, it happens when I switch to the corner tabs … And, add the swipe move feature all over the app. Serious problem: I can't change the tabs, the app crashes … Before send it to me, you should test everything."
+
+**Fixed**
+- **PRISM closed when changing tabs** with the Meniscus tab bar (N-168). Right after switching sides, the ball's fading icon looked for a tab of the side you'd just left and crashed. The ball's icon now carries its own picture, and dragging the ball always uses the current side's tabs. A test replays the crash from your log frame by frame (it failed before the fix and passes now).
+- **The Meniscus bar over the first and last tab** (N-168): the dip under the ball was held away from the bar's rounded ends, so it sat beside the ball and left a lump of bar next to it. Now the dip is always right under the ball, and the first and last tab sit far enough from the ends that the bar curves smoothly into the dip.
+
+**Added**
+- **Swipe between pages** (N-169), on every side: swipe left for the next tab, right for the previous one. The page follows your finger, then glides in; a short drag springs back; at the first and last tab the page gives a little and stays. In a tab with views (Share's Send and Receive, Broadcast's Go live and Watch, Clean's Large files and Duplicates) a swipe changes the view first, then moves on to the next tab. Scrolling up and down, sliders, the tab bar's ball and anything else that moves sideways keep working as before.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta76 (286)`.
+- [ ] With the **Meniscus** bar: switch sides (hold the logo) and tap tabs straight away, many times, on every side: no crash.
+- [ ] Meniscus over the first and last tab of each side (and in a few themes): the ball sits in the dip, the bar's ends are round, nothing pokes out.
+- [ ] Swipe left and right on every side: the next or previous tab; at the ends it gives a little and stays. Scroll a long page up and down: the tab doesn't change.
+- [ ] Hub › Broadcast: swipe left to Watch, again to Clipboard; swipe back the same way. Hub › Share: Send ↔ Receive.
+- [ ] Open the Library, a folder in Files, and the Cloud: swiping still changes tabs; horizontal lists and sliders still scroll and slide.
+- [ ] Everything in beta75's and earlier **Test this** below.
+
 ## 2.0.0-beta75 · 2026-12-06
 
 The owner, after comparing the ways to reach the hub from away: "remove the others, but keep the codes safe in the repo, so that I can add them if I think they're needed, make a new folder named removed_features, put them inside."

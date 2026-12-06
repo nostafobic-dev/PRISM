@@ -157,7 +157,12 @@ fun <T> SubTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Un
         // beta63 (owner): the view opens with PRISM's page motion, from the switch you tapped; the title and switch,
         // the same on both views, stay still.
         val order = options.map { it.first }
-        dev.nostafobic.prism.design.PageSwitch(selected, label = "Sub tab", pinHeader = true,
+        // beta76 (owner): a sideways swipe moves between the views too; past the first or last one it goes on to the tab
+        // beside this one.
+        val swipe = dev.nostafobic.prism.design.PageSwipe(
+            can = { forward -> (order.indexOf(selected) + if (forward) 1 else -1) in order.indices },
+            go = { forward -> order.getOrNull(order.indexOf(selected) + if (forward) 1 else -1)?.let(onSelect) })
+        dev.nostafobic.prism.design.PageSwitch(selected, label = "Sub tab", pinHeader = true, swipe = swipe,
             forward = { from, to -> order.indexOf(to) >= order.indexOf(from) }) { shown -> content(shown) }
     }
 }
