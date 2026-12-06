@@ -1,4 +1,7 @@
 {
+  "enabledPlugins": {
+    "ponytail@ponytail": false
+  },
   "extraKnownMarketplaces": {
     "ponytail": {
       "source": {
@@ -6,8 +9,5 @@
         "path": "/home/user/PRISM/ponytail"
       }
     }
-  },
-  "enabledPlugins": {
-    "ponytail@ponytail": true
   }
 }
