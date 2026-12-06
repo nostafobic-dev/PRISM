@@ -2,6 +2,23 @@
 
 Written 2026-12-05 at the end of a long session (beta37 → beta47), when the chat grew too long. **Read this first**, then `CLAUDE.md` (rules), `docs/STATUS.md` (done / left / untested), `RECALL.md` (the whole history, one row per beta), `docs/FUTURE.md` and the doc for the area you touch.
 
+## Live log (read and update this every session)
+
+The owner runs **two Claude accounts at the same time** on this repo (2026-12-06). This log is how they stay in step, and how a new session picks up if one is closed mid-step.
+
+- **Before starting:** `git pull` on `main`, read this log. Don't start a step another session marked *in progress* unless the owner says so.
+- **Add an entry** (newest first) when you start a step, after every commit you push, when you hit a blocker or the owner decides something, and before you stop. Commit the log with the code, or alone (`M<n>: live log`) if nothing else changed.
+- **Before every push:** `git pull --rebase` (the other session may have pushed). On a conflict in this file, keep both sides' entries.
+- Entry format: `UTC time · session id · beta/step · what happened · what's next`. Say which files are half-done so the next session can finish them.
+
+### Now
+
+- **Step 2 (HTTP for browser transfers), beta71:** in progress, session `011tLBP4`. Next versionCode 281.
+
+### Entries
+
+- 2026-12-06 07:02 · `011tLBP4` · beta71 / step 2 · Started. Switched to `main` (owner's OK). Owner asked for this log so two accounts don't get confused. Next: read HubHttp/HubTls/HubAccess/RemoteAccess and the web pages, then build plain HTTP for browsers on Wi-Fi/hotspot/Tailscale with a warning; HTTPS stays for public tunnels and app-to-app.
+
 ## Where we stopped
 
 - **Last release:** `2.0.0-beta70`, versionCode **280**, commit `M70` on `main`: step 5 of the owner's plan below, brought forward because the owner asked for it ("Did you do the theme part?"): You → Style with **Motion** (Classic/Playful/Calm/Crisp/Electric), **Icons** (PRISM or Phosphor Light/Regular/Bold/Fill/Duotone) and **Tab bar** (Glass or Meniscus), N-157 … N-160. Code: `design/Style.kt` (`PrismStyle`, `LocalMotionStyle`/`LocalIconStyle`/`LocalBarStyle`), `design/MeniscusTabBar.kt`, `design/PhosphorIcons.kt` + `res/drawable/ph_*` (generated: `npm pack @phosphor-icons/core@2.1.1`, extract, `python3 tools/icons/phosphor.py package/assets .`; a new PRISM icon needs a line in `tools/icons/phosphor-map.txt` or it keeps its own), `StylePicker.kt`. Next versionCode **281**.
