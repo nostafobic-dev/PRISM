@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-06.1 · applies to PRISM 2.0.0-beta68 and later
+Version 2026-12-06.2 · applies to PRISM 2.0.0-beta69 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -16,8 +16,8 @@ PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in
 
 - **Download.** When you analyze or download a link, PRISM contacts that website and the servers it uses for the video, audio, thumbnail and subtitles: through yt-dlp, or for YouTube videos through its built-in reader (NewPipe Extractor), which talks only to YouTube, without cookies or an account. Those sites see your IP address and the request, as they would in a browser. If you import cookies, they are kept only on your phone and sent only to the sites they belong to.
 - **Cloud (Telegram).** Only after you tap **Connect Telegram** and agree, PRISM signs in to your Telegram account with Telegram's official library (TDLib) and talks to Telegram's servers. Once connected, PRISM reconnects each time it opens, to check that the session is still there and show any problem on your account photo. See "Cloud and the Safe" below.
-- **Local hub.** The hub runs on your phone and is reached by devices on the same Wi-Fi or hotspot. It doesn't contact the internet.
-- **Sending to another phone.** PRISM connects only to the address you scan or type, and sends the files you pick. As when watching a broadcast, it accepts that phone's certificate only when its fingerprint matches the one in the QR code or the one you confirmed.
+- **Local hub.** The hub runs on your phone and is reached by devices on the same Wi-Fi or hotspot. Only devices paired with its code can use it. It doesn't contact the internet.
+- **Joining another phone's hub** (Hub › Connect). PRISM connects only to the hub whose QR code you scan or whose address you type, and pairs with its code under this phone's name. It accepts that phone's certificate only when its fingerprint matches the one in the QR code or the one you confirmed. While you're connected (up to 4 hours, or until you disconnect or the hub's phone removes you), PRISM asks the hub about once a second for files offered to you and for its broadcast, and only talks to that hub.
 - **Remote access** (off unless you turn it on): with **VPN networks** on, devices in your own Tailscale, ZeroTier or WireGuard network can reach the hub; that service is your own choice and its policy applies. With **Your own tunnel**, the tunnel you run forwards connections. With **Quick tunnel with bore**, PRISM connects to the bore server you choose (bore.pub by default, a free server run by a volunteer). Tunnels only carry encrypted (HTTPS) traffic; they can see that someone connected and how much data moved, not the content.
 - **Links PRISM opens for you** (my.telegram.org, tailscale.com) open in your browser.
 
@@ -73,10 +73,10 @@ PRISM can install an app file (.apk, .apks or .xapk) that you tap in Files or in
 
 ## Screen sharing and broadcasts
 
-- **Screen sharing** shows your screen to viewers you allow, live, on your network (or through remote access if you turned it on). Android asks you each time. **Share sound** captures sound that other apps play (never the microphone); this is why PRISM asks for the "record audio" permission.
-- **Receiving files:** a device that paired with this phone's code can ask to send you files. PRISM shows who is asking, the files' names and sizes, and nothing is received until you tap Accept; then the files are saved in Received. When PRISM isn't on screen, a notification says who wants to send you how many files (never their names). The QR code on Hub → Share → Receive holds this phone's address, its certificate's fingerprint and the current pairing code, so show it only to people you want to pair with; you can stop that code there.
-- **Broadcasts** stream the files you choose to viewers who enter your code (or to everyone on your Wi-Fi if you choose that). Viewers enter a name, which you see on your phone; nothing is stored after the broadcast ends.
-- **Watching a friend's broadcast in PRISM** connects only to the address in the link you open, and sends the name you type and the code. PRISM accepts that phone's certificate only when its fingerprint matches the one in the link or the one you confirmed; the viewer session is kept in memory until you leave.
+- **Screen sharing** shows your screen live to the devices paired with your hub, on your network (or through remote access if you turned it on). Android asks you each time. **Share sound** captures sound that other apps play (never the microphone); this is why PRISM asks for the "record audio" permission.
+- **Sharing in a hub:** the devices paired with one hub (PRISM phones and browsers) can send each other files. Each file goes through the hub's phone: the device sending it uploads it there, and that copy is kept only until the recipient takes it, then deleted (files the hub's own phone sends are read where they are, never copied). The hub's phone therefore sees each device's name and the names and sizes of the files offered through it. Nothing is received until you tap Accept; accepted files are saved in Received. When PRISM isn't on screen, a notification says who wants to send you how many files (never their names). The QR code in Hub › Pairing code holds this phone's address, its certificate's fingerprint and the current pairing code, so show it only to people you want to connect.
+- **Broadcasts** stream the files or the screen you choose to the devices paired with your hub, and nobody else: there are no broadcast links to share and no viewer codes. Viewers show on your phone under their device's name; you can remove anyone, and they can't come back into that broadcast. Nothing is stored after the broadcast ends.
+- **Watching a broadcast in PRISM** uses this phone's connection to the hub (see "Joining another phone's hub"): PRISM joins the hub's broadcast under this phone's name and keeps that viewer session in memory until you leave. In a watch party it plays what the host plays, where the host is.
 
 ## Permissions and why
 

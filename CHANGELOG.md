@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2.0.0-beta69 · 2026-12-06
+
+The owner's verdict on what's left, step 1: "fix the app watch party so it follows the host, and remove every control from the watch party player (web and app) as it's playing live, just a live logo at the top right corner, still keep the seek bar so the user can see the time... remove the broadcast link sharing completely, users now need to connect first and then they can watch. Both for app and web." And: update the privacy policy.
+
+**Changed**
+- **Connect first, then watch** (N-154). Broadcasts have no links and no viewer codes any more: only devices connected to the hub can watch. On a PRISM phone: Hub › Broadcast › **Watch** shows the hub's broadcast (after joining in Hub › Connect) with one **Watch** button; nothing to scan or type. In a browser: pair on the hub page, then its Broadcast tab opens the player, which joins by itself. An unpaired browser is asked to pair first. Viewers show on the host's phone under their device's name; a viewer the host removes can't come back into that broadcast, and a device disconnected from the hub stops watching at once. The host's screen no longer has "Who can watch", the link, QR, Copy, Share or Viewer code. Old broadcast links lead to Broadcast › Watch with a note.
+- **The watch party plays live** (N-155), in the app and the browser: it follows the host's file, play, pause and jumps (small drifts caught up by playing 5 % faster or slower). No controls: **LIVE** at the top right, the time and a time bar that only shows where the party is, plus sound (a tap in browsers, which mute until then), full screen and leave. In the app, a party that starts while you play a file on your own brings you back to follow the host. "Paused by the host" when the host pauses. The live screen's LIVE mark moved to the top right too.
+- **Privacy policy 2026-12-06.2** (N-156, shown once): joining a hub and sharing in a room (files pass through the hub's phone and are deleted once collected), broadcasts for paired devices only.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta69 (279)`; the updated privacy policy shows once.
+- [ ] Phone B joins phone A's hub (Hub › Connect). A starts a broadcast: on B, Broadcast › Watch shows it; Watch plays.
+- [ ] A starts a watch party: B's player follows play, pause and jumps; only LIVE, the time, full screen and ✕ show. B playing a file on its own when the party starts is brought back to it.
+- [ ] A browser paired on the hub page: Broadcast tab → Open player joins without a code; in a party, no play/skip/speed buttons, LIVE top right, "Tap for sound" if muted.
+- [ ] An unpaired browser opening the player page: "Pair this browser first" with Open the hub page.
+- [ ] Remove a viewer on A: it's out and can't rejoin that broadcast; disconnect a device in Hub › Devices: it stops watching.
+- [ ] Everything in beta68's and earlier **Test this** below.
+
 ## 2.0.0-beta68 · 2026-12-06
 
 The owner: "the qr code scanner isn't live, it first takes the photo and decode. Implement the live qr scanning via camera." They agreed to drop the "no camera permission" promise for it.

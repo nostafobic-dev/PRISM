@@ -10,7 +10,7 @@ import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.io.FileInputStream
 
-/** Audit F-11: file broadcasts with a separate viewer role, OTP, Range streaming and caching. */
+/** Audit F-11: file broadcasts with a separate viewer role, Range streaming and caching; beta69: paired devices only. */
 class BroadcastTest {
     @get:Rule val temp = TemporaryFolder()
     private var time = 5_000_000L
@@ -33,28 +33,38 @@ class BroadcastTest {
         override fun asset(name: String) = "<!doctype html>$name".byteInputStream()
     }
 
-    private fun TestHub.join(id: String, code: String, name: String = "Couch"): Pair<Int, String?> {
-        val response = post("/api/b/$id/join", obj("code" to code, "name" to name))
+    private fun TestHub.join(id: String, paired: String?): Pair<Int, String?> {
+        val response = post("/api/b/$id/join", obj(), paired)
         return (response.responseCode to response.getHeaderField("Set-Cookie")?.substringBefore(';')).also { response.disconnect() }
     }
 
-    @Test fun viewerFlowOverHttps() {
+    /** A device paired with the hub, as its session cookie. */
+    private fun paired(name: String, address: String = "10.0.0.2") = "__Host-prism=" + access.pair(name, access.issue("pair").code, address)
+    private fun peer(name: String) = access.session(access.pair(name, access.issue("pair").code, "10.0.0.9"))
+
+    @Test fun pairedViewersOverHttps() {
         val library = HubLibrary(temp.newFolder(), access) { time }
         val b = hub.start("Movie night", listOf(item("film.mp4", "0123456789"), item("song.mp3", "abcdef", "Music",
-            srt = "1\r\n00:00:01,000 --> 00:00:02,500\r\nHello\r\n")), otpRequired = true, maxViewers = 4)
+            srt = "1\r\n00:00:01,000 --> 00:00:02,500\r\nHello\r\n")), maxViewers = 4)
         TestHub(routes(library)).use { server ->
             assertEquals(200, server.status("/b/${b.id}", null))
-            val info = server.open("/api/b/${b.id}/info").run { inputStream.bufferedReader().readText().also { disconnect() } }
-            assertTrue(JSONObject(info).getBoolean("otp"))
+            // beta69 (owner: connect first, then watch): a device that isn't paired with the hub sees nothing and can't join.
+            assertEquals(401, server.status("/api/b/${b.id}/info", null))
+            assertEquals(401, server.join(b.id, null).first)
+            val couch = paired("Couch")
+            val info = server.open("/api/b/${b.id}/info", couch).run { JSONObject(inputStream.bufferedReader().readText()).also { disconnect() } }
+            assertEquals("Movie night", info.getString("title"))
+            assertTrue(!info.has("otp"))
             assertEquals(401, server.status("/api/b/${b.id}/state", null))
 
-            assertEquals(403, server.join(b.id, "WRONG234").first)
-            val code = hub.code()
-            val (ok, cookie) = server.join(b.id, code.code)
+            val (ok, first) = server.join(b.id, couch)
             assertEquals(200, ok)
-            assertNotNull(cookie)
-            assertTrue(cookie!!.startsWith(BroadcastHub.COOKIE + "="))
-            assertEquals(403, server.join(b.id, code.code, "Second").first)
+            assertTrue(first!!.startsWith(BroadcastHub.COOKIE + "="))
+            // The same device again (a reload) takes its own place: still one viewer, under its paired name.
+            val cookie = server.join(b.id, couch).second!!
+            assertEquals(1, hub.viewers().size)
+            assertEquals("Couch", hub.viewers().single().name)
+            assertEquals(401, server.status("/api/b/${b.id}/state", first))
 
             val state = server.open("/api/b/${b.id}/state", cookie).run { JSONObject(inputStream.bufferedReader().readText()).also { disconnect() } }
             assertEquals("Movie night", state.getString("title"))
@@ -84,27 +94,37 @@ class BroadcastTest {
             assertTrue("00:00:01.000 --> 00:00:02.500" in vtt)
             assertEquals(404, server.status("/api/b/${b.id}/file/missing", cookie))
 
-            val viewerId = hub.viewers().single().id
-            hub.remove(viewerId)
+            // The host removes the viewer: its cookie stops working and that device can't come back into this broadcast.
+            hub.remove(hub.viewers().single().id)
             assertEquals(401, server.status("/api/b/${b.id}/state", cookie))
+            assertEquals(403, server.join(b.id, couch).first)
 
-            val again = server.join(b.id, hub.code().code).second!!
+            // A device disconnected from the hub stops watching at once.
+            val laptop = server.join(b.id, paired("Laptop", "10.0.0.3")).second!!
+            assertEquals(200, server.status("/api/b/${b.id}/state", laptop))
+            access.revoke(hub.viewers().single().peerId)
+            assertEquals(401, server.status("/api/b/${b.id}/state", laptop))
+
+            val tablet = server.join(b.id, paired("Tablet", "10.0.0.4")).second!!
             hub.stop()
-            assertEquals(410, server.status("/api/b/${b.id}/state", again))
+            assertEquals(410, server.status("/api/b/${b.id}/state", tablet))
+            // The next broadcast forgets who was removed from the last one.
+            val next = hub.start("Again", listOf(item("again.mp4", "y")), maxViewers = 4)
+            assertEquals(200, server.join(next.id, couch).first)
         }
         access.close()
     }
 
-    @Test fun openBroadcastNeedsNoCodeAndRespectsViewerLimit() {
-        val b = hub.start("", listOf(item("a.mp4", "x")), otpRequired = false, maxViewers = 1)
+    @Test fun onlyPairedDevicesJoinAndTheLimitHolds() {
+        val b = hub.start("", listOf(item("a.mp4", "x")), maxViewers = 1)
         assertEquals("PRISM broadcast", b.title)
-        hub.join(b.id, "", "One", "c1")
-        assertEquals(409, runCatching { hub.join(b.id, "", "Two", "c2") }.exceptionOrNull().let { (it as HubError).status })
+        hub.join(b.id, peer("One"), "c1")
+        assertEquals(409, runCatching { hub.join(b.id, peer("Two"), "c2") }.exceptionOrNull().let { (it as HubError).status })
     }
 
     @Test fun viewerSessionsExpireAfterFourHours() {
-        val b = hub.start("Late", listOf(item("a.mp4", "x")), otpRequired = false, maxViewers = 4)
-        val key = hub.join(b.id, "", "One", "c1")
+        val b = hub.start("Late", listOf(item("a.mp4", "x")), maxViewers = 4)
+        val key = hub.join(b.id, peer("One"), "c1")
         time += BroadcastHub.SESSION_MS + 1
         assertEquals(401, runCatching { hub.viewer(b.id, key) }.exceptionOrNull().let { (it as HubError).status })
     }

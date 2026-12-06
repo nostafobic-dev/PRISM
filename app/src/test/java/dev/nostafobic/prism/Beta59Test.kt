@@ -331,7 +331,7 @@ class Beta59Test {
         compose.onNodeWithText("Go live").assertExists()
         compose.onNodeWithText("Watch").performClick()
         settle(800)
-        compose.onNodeWithText("Watch a broadcast").assertExists()
+        compose.onNodeWithText("Connect to a hub first").assertExists()
         shoot("beta59-watch")
     }
 

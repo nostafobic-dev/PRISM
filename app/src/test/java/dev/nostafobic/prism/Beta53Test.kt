@@ -116,7 +116,7 @@ class Beta53Test {
         val access = HubAccess()
         val hub = BroadcastHub(access)
         try { hub.add(listOf(item("x"))); fail("Adding before starting should fail") } catch (e: HubError) { assertEquals(409, e.status) }
-        val b = hub.start("Movies", listOf(item("a")), otpRequired = false, maxViewers = 4)
+        val b = hub.start("Movies", listOf(item("a")), maxViewers = 4)
         var changes = 0
         hub.changed = { changes++ }
         assertEquals(2, hub.add(listOf(item("b"), item("c"), item("a"))))

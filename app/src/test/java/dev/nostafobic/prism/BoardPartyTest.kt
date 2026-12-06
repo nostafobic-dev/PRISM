@@ -45,8 +45,8 @@ class BoardPartyTest {
         val hub = BroadcastHub(access) { time }
         val file = File.createTempFile("party", ".mp4").apply { writeText("x"); deleteOnExit() }
         val item = BroadcastItem("film", "film.mp4", "video/mp4", 1, opener = { FileInputStream(file) }, durationMs = 60_000)
-        val b = hub.start("Party", listOf(item), otpRequired = false, maxViewers = 4)
-        val viewer = hub.viewer(b.id, hub.join(b.id, "", "V", "c")).second
+        val b = hub.start("Party", listOf(item), maxViewers = 4)
+        val viewer = hub.viewer(b.id, hub.join(b.id, access.session(access.pair("V", access.issue("pair").code, "c")), "c")).second
         assertTrue(hub.state(b, viewer).isNull("party") || !hub.state(b, viewer).has("party"))
         hub.startParty("film")
         hub.controlParty(playing = true)

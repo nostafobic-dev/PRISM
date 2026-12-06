@@ -1,4 +1,5 @@
-// PRISM broadcast player: code gate, file library, a full media player (audit F-11) and the live screen (N-28).
+// PRISM broadcast player: file library, a full media player (audit F-11), the live screen (N-28) and, since beta69, a
+// watch party that plays live. Only browsers paired with the hub can watch (beta69, owner: connect first, then watch).
 import {LiveScreen, liveSupported} from "/live.js";
 
 const by = id => document.getElementById(id);
@@ -13,7 +14,7 @@ let state = null, items = [], folder = "", view = local?.getItem("prism-view") |
 let selecting = false; const selected = new Set();
 let queue = [], index = -1, shuffle = false, loop = false;
 let media = by("video"), wakeLock = null, sleepTimer = null, fadeTimer = null, sleepAtEnd = false, sleepUntil = 0, pollTimer = null;
-let party = null, partyAt = 0, following = true;
+let party = null, partyAt = 0;
 let live = null, liveMode = false;
 let volume = Number(local?.getItem("prism-volume") ?? 1), muted = false, speed = 1;
 
@@ -40,7 +41,7 @@ const thumbUrl = item => base + "/thumb/" + encodeURIComponent(item.id);
 const overlayRoot = () => document.fullscreenElement || document.webkitFullscreenElement || document.body;
 
 // ---------- screens ----------
-function show(name) { for (const screen of ["loading", "gate", "ended", "room"]) by(screen).hidden = screen !== name; }
+function show(name) { for (const screen of ["loading", "ended", "room"]) by(screen).hidden = screen !== name; }
 function toast(text, iconName) {
   const t = by("toast");
   overlayRoot().append(t);
@@ -59,7 +60,7 @@ function ended(text, title, retry = "") {
   by("ended-title").textContent = title || (liveMode ? "Screen sharing ended" : "Broadcast ended");
   by("ended-text").textContent = text || "The host stopped this broadcast or removed you.";
   by("retry").hidden = !retry; by("retry").textContent = retry || "Try again";
-  by("exit").hidden = false;
+  by("exit").hidden = false; by("to-hub").hidden = true;
   by("leave").hidden = true; by("viewer").hidden = true; by("subtitle").hidden = true;
 }
 /** Leaves the page: back to where the link was opened, else closes the tab, else says it can be closed. */
@@ -74,68 +75,33 @@ function exitPage() {
   }, 450);
 }
 
+/** beta69: broadcasts are for browsers paired with the hub; others are sent to pair first on the hub page. */
+function pairFirst(text) {
+  ended(text || "Broadcasts play on devices paired with the hub. Open the hub page, pair with the code shown on the phone, then open Broadcast there.",
+    "Pair this browser first");
+  by("exit").hidden = true; by("to-hub").hidden = false;
+}
+
 async function boot() {
   show("loading");
-  if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) return ended("This link is not a PRISM broadcast.", "Not a broadcast");
-  let info;
-  try { info = await api("/info"); } catch (e) {
-    if (e.status === 404 || e.status === 410) return ended("The host stopped this broadcast. Ask them for the new link if they start another.");
+  if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) return ended("This isn't a PRISM broadcast page.", "Not a broadcast");
+  // Joining is the browser's pairing: no code to type. Opening the page again keeps this browser's one place.
+  try { enter(await api("/join", {method: "POST", body: "{}"})); } catch (e) {
+    if (e.status === 401) return pairFirst();
+    if (e.status === 403) return ended(e.message, "You were removed");
+    if (e.status === 404 || e.status === 410) return ended("The host stopped this broadcast.");
+    if (e.status === 409) return ended(e.message, "Broadcast full", "Try again");
     return ended(e.status ? e.message : "The host phone didn't answer. Check you're on the same Wi-Fi.", "Can't reach the host", "Try again");
   }
-  by("title").textContent = info.title; document.title = info.title + " · PRISM";
-  try { enter(await api("/state")); } catch (e) {
-    if (e.status === 410) return ended("The host stopped this broadcast.");
-    by("gate-title").textContent = info.title;
-    by("gate-kind").textContent = info.screen ? "Live screen" : (info.files === 1 ? "1 file" : info.files + " files");
-    by("code-row").hidden = !info.otp;
-    by("gate-hint").textContent = info.otp
-      ? "Ask the host for the viewer code. It lasts 15 seconds and works once."
-      : info.screen ? "The host is sharing their screen with everyone on this network." : "This broadcast is open to everyone on this network.";
-    by("join-button").querySelector("span").textContent = info.screen ? "Watch live" : "Watch";
-    by("name").value = local?.getItem("prism-name") || store?.getItem("prism-name") || "";
-    show("gate");
-    (info.otp ? by("code") : by("name")).focus({preventScroll: true});
-  }
 }
 
-// One-time code: one hidden input drawn as eight boxes.
-const code = by("code"), otp = by("otp"), boxes = [...otp.querySelectorAll(".otp-boxes span")];
-function paintCode() {
-  const value = code.value;
-  boxes.forEach((box, i) => {
-    box.textContent = value[i] || "";
-    box.classList.toggle("filled", !!value[i]);
-    box.classList.toggle("current", i === Math.min(value.length, 7) && document.activeElement === code);
-  });
-}
-code.addEventListener("input", () => { code.value = code.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); paintCode(); if (code.value.length === 8 && by("name").value.trim()) by("join-form").requestSubmit(); });
-code.addEventListener("focus", () => { otp.classList.add("focused"); paintCode(); });
-code.addEventListener("blur", () => { otp.classList.remove("focused"); paintCode(); });
-code.addEventListener("keyup", paintCode); code.addEventListener("select", paintCode);
-
-by("join-form").addEventListener("submit", async event => {
-  event.preventDefault();
-  const message = by("gate-message"); message.hidden = true;
-  const name = by("name").value.trim();
-  const value = code.value.trim();
-  if (!by("code-row").hidden && value.length !== 8) { message.textContent = "Enter all 8 characters of the code."; message.hidden = false; shakeCode(); return; }
-  const button = by("join-button"); button.disabled = true;
-  try {
-    local?.setItem("prism-name", name);
-    enter(await api("/join", {method: "POST", body: JSON.stringify({code: value, name})}));
-  } catch (e) {
-    message.textContent = e.status === 403 ? "That code is wrong, used or expired. Ask the host for a fresh one." : e.message;
-    message.hidden = false; code.value = ""; paintCode(); shakeCode(); code.focus();
-  } finally { button.disabled = false; }
-});
-function shakeCode() { otp.classList.remove("shake"); void otp.offsetWidth; otp.classList.add("shake"); navigator.vibrate?.(40); }
 by("retry").addEventListener("click", boot);
 by("exit").addEventListener("click", exitPage);
 by("leave").addEventListener("click", async () => {
   try { await api("/leave", {method: "POST", body: "{}"}); } catch {}
   ended("You left the broadcast.", "You left", "Join again");
 });
-by("brand").addEventListener("click", e => { e.preventDefault(); if (!by("room").hidden && !liveMode) { folder = ""; query = ""; by("search").value = ""; render(); by("library").scrollIntoView({behavior: reduced ? "auto" : "smooth"}); } });
+by("brand").addEventListener("click", e => { e.preventDefault(); if (!by("room").hidden && !liveMode && !party) { folder = ""; query = ""; by("search").value = ""; render(); by("library").scrollIntoView({behavior: reduced ? "auto" : "smooth"}); } });
 
 function enter(data) {
   state = data; items = data.items || [];
@@ -163,7 +129,7 @@ function startPolling() {
       if (changed && !liveMode) render();
       if (!liveMode) applyParty(data.party || null);
     } catch (e) {
-      if (e.status === 401) return ended("The host removed you or your session expired.", "You're out", "Join again");
+      if (e.status === 401) return pairFirst("This browser isn't paired with the hub any more, or the host ended its session. Pair again on the hub page.");
       if (e.status === 410 || e.status === 404) return ended("The host stopped this broadcast.");
     }
     pollTimer = setTimeout(tick, party ? 1000 : document.hidden ? 15000 : 5000);
@@ -172,41 +138,56 @@ function startPolling() {
 }
 function stopPolling() { clearTimeout(pollTimer); }
 
-// ---------- watch party: follow the host's item, play state and position ----------
+// ---------- watch party: plays live, as the host plays it ----------
+// beta69 (owner): "remove every control from the watch party player as it's playing live, just a live logo at the top
+// right corner... still keep the seek bar so the user can see the time". In a party nothing here changes playback:
+// LIVE at the top right, the time bar shows where the party is, and only sound, full screen and leaving remain.
 function applyParty(next) {
-  const banner = by("party");
   if (!next) {
-    if (party) { media.playbackRate = speed; toast("The watch party ended.", "party"); }
-    party = null; following = true; banner.hidden = true; return;
+    if (party) { leaveParty(); toast("The watch party ended.", "party"); }
+    party = null; return;
   }
   const started = !party;
   party = next; partyAt = Date.now();
-  banner.hidden = false;
-  by("party-text").textContent = following ? "In sync with the host" : "You're watching on your own";
-  by("party-toggle").textContent = following ? "Watch on my own" : "Follow the host";
-  if (started) toast("The host started a watch party.", "party");
-  if (following) syncParty();
+  if (started) enterParty();
+  syncParty();
+}
+function enterParty() {
+  stage.classList.add("party");
+  by("library").hidden = true; by("upnext").hidden = true;
+  by("theater").hidden = false; by("theater").classList.remove("with-queue");
+  by("live-top").hidden = false; by("live-stats").textContent = "";
+  closeMenu(); media.playbackRate = 1;
+  // The lock screen and media keys can't pause or jump a party either.
+  if ("mediaSession" in navigator) for (const action of ["play", "pause", "seekbackward", "seekforward", "previoustrack", "nexttrack", "seekto"])
+    try { navigator.mediaSession.setActionHandler(action, null); } catch {}
+  toast("Watch party: you're watching live with the host.", "party");
+  wake();
+}
+function leaveParty() {
+  stage.classList.remove("party");
+  by("library").hidden = false; by("live-top").hidden = true; by("party-sound").hidden = true;
+  media.playbackRate = speed; pause();
 }
 function partyPosition() { return (party.positionMs + (party.playing ? Date.now() - partyAt : 0)) / 1000; }
 function syncParty() {
-  if (!party || !following) return;
+  if (!party) return;
   const item = items.find(i => i.id === party.item);
   if (!item) return;
   if (queue[index]?.id !== item.id) { queue = [item]; load(0); media.addEventListener("loadedmetadata", syncParty, {once: true}); return; }
   if (media.readyState < 1) return;
   const target = partyPosition(), drift = media.currentTime - target;
-  if (Math.abs(drift) > 1.2) media.currentTime = Math.max(0, target);
+  if (Math.abs(drift) > (party.playing ? 1.5 : 0.4)) media.currentTime = Math.max(0, target);
   // Small drift is absorbed by playing 5 % faster or slower instead of jumping.
-  media.playbackRate = party.playing && Math.abs(drift) > 0.25 && Math.abs(drift) <= 1.2 ? (drift > 0 ? 0.95 : 1.05) : 1;
-  if (party.playing && media.paused) media.play().then(() => { by("party-join").hidden = true; }).catch(() => { by("party-join").hidden = false; });
+  media.playbackRate = party.playing && Math.abs(drift) > 0.25 && Math.abs(drift) <= 1.5 ? (drift > 0 ? 0.95 : 1.05) : 1;
+  if (party.playing && media.paused) media.play().catch(() => {
+    // Browsers only start sound after a tap: play muted, then one tap brings the sound.
+    muted = true; applyVolume();
+    media.play().then(() => { by("party-sound").hidden = false; }).catch(() => {});
+  });
   if (!party.playing && !media.paused) media.pause();
 }
-by("party-toggle").addEventListener("click", () => {
-  following = !following;
-  if (!following) media.playbackRate = speed;
-  applyParty(party);
-});
-by("party-join").addEventListener("click", () => { by("party-join").hidden = true; syncParty(); });
+by("party-sound").addEventListener("click", e => { e.stopPropagation(); muted = false; if (volume === 0) volume = .5; applyVolume(); by("party-sound").hidden = true; toast("Sound on", "volume"); });
 
 // ---------- library ----------
 function visible() {
@@ -401,7 +382,7 @@ function load(i) {
   media.loop = loop && queue.length === 1;
   const resume = Number(store?.getItem(key(item)) || 0);
   media.addEventListener("loadedmetadata", () => {
-    if (resume > 10 && resume < media.duration - 10) { media.currentTime = resume; toast("Resumed at " + fmtTime(resume), "play"); }
+    if (!party && resume > 10 && resume < media.duration - 10) { media.currentTime = resume; toast("Resumed at " + fmtTime(resume), "play"); }
   }, {once: true});
   media.play().catch(() => {});
   sessionMetadata(item);
@@ -464,19 +445,19 @@ function savePosition() {
 }
 
 function playPause() {
-  if (liveMode) return;
+  if (liveMode || party) return;
   if (!queue.length) return playList(visible(), 0);
   media.paused ? media.play().catch(() => {}) : media.pause();
   flash(media.paused ? "pause" : "play");
 }
 function pause() { media?.pause(); }
 function skip(seconds) {
-  if (liveMode || !isFinite(media.duration)) return;
+  if (liveMode || party || !isFinite(media.duration)) return;
   media.currentTime = Math.max(0, Math.min(media.duration, media.currentTime + seconds));
   wake();
 }
-function next() { if (index + 1 < queue.length) load(index + 1); else if (loop && queue.length) load(0); }
-function prev() { if (media.currentTime > 4) media.currentTime = 0; else load(Math.max(0, index - 1)); }
+function next() { if (party) return; if (index + 1 < queue.length) load(index + 1); else if (loop && queue.length) load(0); }
+function prev() { if (party) return; if (media.currentTime > 4) media.currentTime = 0; else load(Math.max(0, index - 1)); }
 
 function flash(name) {
   if (reduced) return;
@@ -539,12 +520,12 @@ function buffered() {
 const track = by("track"), hoverTime = by("hover-time");
 const fraction = e => { const r = track.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); };
 track.addEventListener("pointerdown", e => {
-  if (!isFinite(media.duration)) return;
+  if (party || !isFinite(media.duration)) return;
   dragging = true; track.classList.add("dragging"); track.setPointerCapture(e.pointerId);
   paintSeek(fraction(e)); by("time").textContent = fmtTime(fraction(e) * media.duration); keepChrome(true);
 });
 track.addEventListener("pointermove", e => {
-  if (!isFinite(media.duration)) return;
+  if (party || !isFinite(media.duration)) return;
   const f = fraction(e);
   hoverTime.hidden = false; hoverTime.textContent = fmtTime(f * media.duration); hoverTime.style.left = (f * 100) + "%";
   if (dragging) { paintSeek(f); by("time").textContent = fmtTime(f * media.duration); }
@@ -558,6 +539,7 @@ const endDrag = e => {
 };
 track.addEventListener("pointerup", endDrag); track.addEventListener("pointercancel", endDrag);
 track.addEventListener("keydown", e => {
+  if (party) return;
   const step = {ArrowLeft: -5, ArrowRight: 5, PageDown: -30, PageUp: 30}[e.key];
   if (step) { e.preventDefault(); e.stopPropagation(); skip(step); }
   if (e.key === "Home") { e.preventDefault(); media.currentTime = 0; }
@@ -584,15 +566,16 @@ stage.addEventListener("click", e => {
   if (e.pointerType === "touch" || touch) {
     const r = stage.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
     const now = Date.now();
-    if (now - lastTap < 300 && !liveMode && !stage.classList.contains("audio")) {
+    if (now - lastTap < 300 && !liveMode && !party && !stage.classList.contains("audio")) {
       clearTimeout(tapTimer); lastTap = 0;
       if (x < 1 / 3) { skip(-10); ripple(-1); } else if (x > 2 / 3) { skip(10); ripple(1); } else playPause();
       return;
     }
     lastTap = now;
-    tapTimer = setTimeout(() => { stage.classList.contains("idle") ? wake() : (liveMode || !media.paused) && stage.classList.add("idle"); }, 300);
+    tapTimer = setTimeout(() => { stage.classList.contains("idle") ? wake() : (liveMode || party || !media.paused) && stage.classList.add("idle"); }, 300);
     return;
   }
+  if (party) { wake(); return; }
   if (!stage.classList.contains("audio")) playPause();
 });
 stage.addEventListener("dblclick", e => { if (!touch && !e.target.closest(".controls, .seek, button")) toggleFullscreen(); });
@@ -738,7 +721,7 @@ function switchSource(n, a) {
   media.addEventListener("loadedmetadata", () => {
     media.currentTime = Math.min(at, isFinite(media.duration) ? media.duration - 1 : at);
     if (playing) media.play().catch(() => {});
-    if (party && following) syncParty();
+    if (party) syncParty();
   }, {once: true});
   media.playbackRate = speed; applyVolume();
   toast("Audio: " + a.label, "volume");
@@ -827,6 +810,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && (l
 // Media Session: lock screen / notification controls and background audio.
 function sessionMetadata(item) {
   if (!("mediaSession" in navigator)) return;
+  if (party) { navigator.mediaSession.metadata = new MediaMetadata({title: item.name, artist: (state?.title || "PRISM") + " · LIVE"}); return; }
   navigator.mediaSession.metadata = new MediaMetadata({
     title: item.name, artist: state?.title || "PRISM broadcast", album: item.folder || "PRISM",
     artwork: [{src: thumbUrl(item), sizes: "480x480", type: "image/jpeg"}],
@@ -852,8 +836,10 @@ document.addEventListener("keydown", e => {
     n: () => (e.shiftKey ? prev() : next()), "?": () => by("keys").showModal(),
     ">": () => step(1), ".": () => step(1), "<": () => step(-1), ",": () => step(-1),
   };
+  // A party plays live: only full screen and sound from the keyboard.
+  if (party && !["f", "m", "?"].includes(k)) return;
   if (/^[0-9]$/.test(k) && isFinite(media.duration) && !liveMode) { e.preventDefault(); media.currentTime = media.duration * Number(k) / 10; wake(); return; }
-  if (actions[k] && (queue.length || liveMode || k === "?")) { e.preventDefault(); actions[k](); wake(); }
+  if (actions[k] && (queue.length || liveMode || party || k === "?")) { e.preventDefault(); actions[k](); wake(); }
 });
 function step(direction) {
   if (liveMode) return;
@@ -898,5 +884,6 @@ function startLive(data) {
 by("live-sound").addEventListener("click", async e => { e.stopPropagation(); if (await live?.enableSound()) toast("Sound on", "volume"); });
 function stopLive() { live?.stop(); live = null; keepAwake(false); }
 
-paintCode(); applyVolume();
+applyVolume();
+by("to-hub").addEventListener("click", () => { location.href = "/"; });
 boot();

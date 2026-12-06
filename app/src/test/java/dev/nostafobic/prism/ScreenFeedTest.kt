@@ -140,21 +140,23 @@ class ScreenFeedTest {
         override fun asset(name: String) = "<!doctype html>$name".byteInputStream()
     }
 
-    @Test fun liveScreenOverHttpsForEveryoneOnTheNetwork() {
+    @Test fun liveScreenOverHttpsForPairedDevices() {
         val access = HubAccess()
         val hub = BroadcastHub(access)
         val feed = ScreenFeed(audio = false)
         feed.configureVideo(1280, 720, csd)
-        val b = hub.startScreen("My screen", feed, otpRequired = false, maxViewers = 4)
+        val b = hub.startScreen("My screen", feed, maxViewers = 4)
         assertTrue(b.live)
         TestHub(routes(access, hub)).use { server ->
-            val info = server.open("/api/b/${b.id}/info").run { JSONObject(inputStream.bufferedReader().readText()).also { disconnect() } }
+            val paired = "__Host-prism=" + access.pair("Laptop", access.issue("pair").code, "10.0.0.2")
+            assertEquals(401, server.status("/api/b/${b.id}/info", null))
+            val info = server.open("/api/b/${b.id}/info", paired).run { JSONObject(inputStream.bufferedReader().readText()).also { disconnect() } }
             assertTrue(info.getBoolean("screen"))
-            assertFalse(info.getBoolean("otp"))
+            assertFalse(info.has("otp"))
             assertEquals(401, server.status("/api/b/${b.id}/live", null))
 
-            // Everyone-on-Wi-Fi mode: joining needs no code.
-            val join = server.post("/api/b/${b.id}/join", obj("code" to "", "name" to "Laptop"))
+            // A paired device joins with nothing to type (beta69).
+            val join = server.post("/api/b/${b.id}/join", obj(), paired)
             assertEquals(200, join.responseCode)
             val cookie = join.getHeaderField("Set-Cookie").substringBefore(';')
             val state = JSONObject(join.inputStream.bufferedReader().readText()); join.disconnect()
@@ -188,14 +190,14 @@ class ScreenFeedTest {
         }
     }
 
-    @Test fun liveScreenWithACodeUsesTheViewerOtp() {
+    @Test fun aLiveScreenNeedsAPairedDevice() {
         val access = HubAccess()
         val hub = BroadcastHub(access)
-        val b = hub.startScreen("", ScreenFeed(audio = true), otpRequired = true, maxViewers = 2)
+        val b = hub.startScreen("", ScreenFeed(audio = true), maxViewers = 2)
         assertEquals("Live screen", b.title)
         TestHub(routes(access, hub)).use { server ->
-            assertEquals(403, server.post("/api/b/${b.id}/join", obj("code" to "WRONG234", "name" to "x")).run { responseCode.also { disconnect() } })
-            val ok = server.post("/api/b/${b.id}/join", obj("code" to hub.code().code, "name" to "TV"))
+            assertEquals(401, server.post("/api/b/${b.id}/join", obj()).run { responseCode.also { disconnect() } })
+            val ok = server.post("/api/b/${b.id}/join", obj(), "__Host-prism=" + access.pair("TV", access.issue("pair").code, "10.0.0.5"))
             assertEquals(200, ok.responseCode); ok.disconnect()
         }
         // A watch party makes no sense for a live screen.

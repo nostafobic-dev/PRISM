@@ -2,6 +2,14 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta69: connect-to-watch, live watch party, privacy policy (owner's verdict, step 1)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Broadcasts for paired devices only (`BroadcastHub.join(id, peer)`, blocked removed viewers, revoked devices cut), no links/codes; app Watch page from the joined hub (`RoomBroadcast`, `Sharing.broadcast`), web player joins with the pairing | ✅ code + tests (`BroadcastTest`, `WatchTest`, `ScreenFeedTest`) (N-154) |
+| 2 | Live watch party: app (`PartyScreen`/`PartyChrome`, ExoPlayer following the host) and web (`.stage.party`), no controls but LIVE, time bar, sound, full screen, leave | ✅ code + test (`Beta69Test`) + Chromium check · *Test this* on two phones (N-155) |
+| 3 | Privacy policy 2026-12-06.2: hub rooms, broadcasts for paired devices | ✅ (owner agreed) (N-156) |
+
 ## 2.0.0-beta68: live QR scanner (owner)
 
 | # | Item | Status |

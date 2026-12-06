@@ -34,7 +34,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,8 +45,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.nostafobic.prism.design.CodeBoxes
-import dev.nostafobic.prism.design.CopyButton
 import dev.nostafobic.prism.design.ButtonKind
 import dev.nostafobic.prism.design.ButtonRow
 import dev.nostafobic.prism.design.EmptyState
@@ -132,25 +129,20 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
     val broadcast = remember(hub, tick) { hub?.broadcast?.current }
     val viewers = remember(hub, tick) { hub?.broadcast?.viewers().orEmpty() }
     var title by rememberSaveable { mutableStateOf("") }
-    var requireCode by rememberSaveable { mutableStateOf(true) }
     var maxViewers by rememberSaveable { mutableStateOf("8") }
     var preparing by remember { mutableStateOf(false) }
-    var showCode by remember { mutableStateOf(false) }
     var confirmStop by remember { mutableStateOf(false) }
-    var qr by remember { mutableStateOf("") }
     val fx = rememberPrismFx()
     // Screen cast (N-28)
     var mode by rememberSaveable { mutableStateOf(MODE_FILES) }
     var quality by rememberSaveable { mutableStateOf(CastQuality.Smooth.name) }
     var sound by rememberSaveable { mutableStateOf(false) }
-    var codeWhenLive by remember { mutableStateOf(false) }
     val cast by ScreenCastService.state.collectAsState()
     val consent = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val data = result.data
         if (result.resultCode == Activity.RESULT_OK && data != null) {
-            ScreenCastService.start(context, result.resultCode, data, title, requireCode, maxViewers.toInt(), CastQuality.of(quality), sound)
+            ScreenCastService.start(context, result.resultCode, data, title, maxViewers.toInt(), CastQuality.of(quality), sound)
             fx.start()
-            codeWhenLive = requireCode
         } else toast.show("Screen sharing was cancelled")
     }
     fun askScreen() {
@@ -165,9 +157,6 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         if (sound && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
             soundPermission.launch(Manifest.permission.RECORD_AUDIO)
         else askScreen()
-    }
-    LaunchedEffect(broadcast?.id, codeWhenLive) {
-        if (codeWhenLive && broadcast?.live == true) { codeWhenLive = false; if (broadcast.otpRequired) showCode = true }
     }
 
     // beta53 (owner): files can be added while the broadcast is on.
@@ -197,11 +186,11 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
             runCatching {
                 withContext(Dispatchers.IO) {
                     val items = build()
-                    runtime.broadcast.start(title, items, requireCode, maxViewers.toInt()).also {
+                    runtime.broadcast.start(title, items, maxViewers.toInt()).also {
                         launch(Dispatchers.IO) { BroadcastMedia.measure(context, items) }
                     }
                 }
-            }.onSuccess { fx.success(); if (requireCode) showCode = true }
+            }.onSuccess { fx.success() }
                 .onFailure { toast.show(userError(it), error = true); fx.failure() }
             preparing = false
         }
@@ -221,7 +210,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
     }
 
     PrismPage {
-        LargeTitle("Broadcast", "Stream your videos. Viewers open a link in their browser.", onBack = onClose)
+        LargeTitle("Broadcast", "Stream your videos or screen to the devices connected to this hub.", onBack = onClose)
         // beta53 (owner: the Hub felt static): the studio moves between its states (hub off, new broadcast, on air)
         // instead of swapping, and the panel that leaves keeps what it showed while it goes.
         val stage = when { hub == null -> 0; broadcast == null -> 1; else -> 2 }
@@ -247,11 +236,8 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                 SectionTitle("New broadcast")
                 GlassSegmented(listOf(MODE_FILES to "Files", MODE_SCREEN to "Screen"), mode, { mode = it }, Modifier.fillMaxWidth())
                 GlassField(title, { title = it.take(80) }, label = "Title", placeholder = if (mode == MODE_SCREEN) "My screen" else "Movie night")
-                PrismText("Who can watch", style = Prism.type.caption, color = PrismColors.Muted)
-                GlassSegmented(listOf(true to "With a code", false to "Everyone on Wi-Fi"), requireCode, { requireCode = it }, Modifier.fillMaxWidth())
-                Note(if (requireCode) "Each viewer enters a 15-second, single-use code from this phone."
-                    else "Anyone on this network who opens the link can watch, with no code. You see everyone and can remove them.",
-                    if (requireCode) PrismColors.Muted else PrismColors.Caution)
+                // beta69 (owner): no links or viewer codes; only devices connected to this hub can watch.
+                Note("Only devices connected to this hub can watch: PRISM phones in Hub › Broadcast › Watch, browsers in the hub page's Broadcast tab. You see everyone and can remove them.")
                 GlassSelect("Viewers at once", maxViewers, listOf("2", "4", "8", "16", "32").map { it to "Up to $it" }, { maxViewers = it })
                 if (mode == MODE_SCREEN) {
                     GlassSelect("Quality", quality, CastQuality.entries.map { it.name to it.label }, { quality = it })
@@ -279,22 +265,8 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                         if (!broadcast.live) GlassChip("${broadcast.items.size} files")
                     }
                     broadcast.screen?.let { feed -> CastStats(feed, cast, tick) }
-                    Note(if (broadcast.otpRequired) "Viewers need a code from this phone." else "Anyone on this network with the link can watch.")
-                    runtime.urls.forEach { base ->
-                        // The hub's certificate fingerprint rides in the link's #fragment (never sent to the server), so the
-                        // PRISM app on a friend's phone can check it is this phone without asking (N-44); browsers ignore it.
-                        val link = "$base/b/${broadcast.id}" + (runtime.tls?.fingerprint?.let { "#ca=" + HubTrust.plainHex(it) } ?: "")
-                        PrismText(link, style = Prism.type.callout, color = PrismColors.Silver)
-                        ButtonRow {
-                            GlassButton("QR", { qr = link }, Modifier.weight(1f), icon = R.drawable.ic_scan)
-                            CopyButton(link, Modifier.weight(1f), label = "Copy")
-                            GlassButton("Share", {
-                                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                                    .putExtra(Intent.EXTRA_TEXT, link), "Share broadcast link"))
-                            }, Modifier.weight(1f), icon = R.drawable.ic_link)
-                        }
-                    }
-                    if (runtime.urls.isEmpty()) Note("Connect to Wi-Fi or turn on this phone's hotspot so viewers can reach this phone.", PrismColors.Caution)
+                    Note("Devices connected to this hub see it in their Broadcast tab and can join from there.")
+                    if (runtime.urls.isEmpty()) Note("Connect to Wi-Fi or turn on this phone's hotspot so connected devices can reach this phone.", PrismColors.Caution)
                     // beta53 (owner): more videos while it's on.
                     if (!broadcast.live) {
                         if (adding) { GlassProgress(null); Note("Adding videos…") }
@@ -303,10 +275,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                             GlassButton("Add folder", { pickFolder.launch(null) }, Modifier.weight(1f), icon = R.drawable.ic_folder, enabled = !adding)
                         }
                     }
-                    ButtonRow {
-                        if (broadcast.otpRequired) GlassButton("Viewer code", { showCode = true }, Modifier.weight(1f), icon = R.drawable.ic_shield, kind = ButtonKind.Primary)
-                        GlassButton("Stop", { confirmStop = true }, Modifier.weight(1f), kind = ButtonKind.Danger, icon = R.drawable.ic_stop)
-                    }
+                    GlassButton("Stop", { confirmStop = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Danger, icon = R.drawable.ic_stop)
                 }
                 GlassPanel {
                     val now = System.currentTimeMillis()
@@ -341,8 +310,6 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         }
     }
 
-    val active = broadcast
-    if (showCode && active != null && hub != null) ViewerCodeSheet(hub!!.broadcast, hub!!.access, active) { showCode = false }
     if (confirmStop) GlassDialog(onDismiss = { confirmStop = false }, title = if (broadcast?.live == true) "Stop sharing your screen?" else "Stop broadcast?", actions = {
         GlassButton("Keep going", { confirmStop = false }, kind = ButtonKind.Quiet)
         GlassButton("Stop", {
@@ -350,7 +317,6 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
             hub?.broadcast?.stop(); confirmStop = false; toast.show(if (broadcast?.live == true) "Screen sharing stopped" else "Broadcast stopped")
         }, kind = ButtonKind.Danger)
     }) { Note("Every viewer is disconnected at once.") }
-    if (qr.isNotEmpty()) QrDialog(qr) { qr = "" }
 }
 
 /**
@@ -390,45 +356,6 @@ private fun PartyPanel(hub: BroadcastHub, broadcast: Broadcast, tick: Int) {
                 GlassButton("End", { hub.stopParty() }, Modifier.weight(1f), kind = ButtonKind.Danger)
             }
             GlassSelect("Switch file", party.itemId, broadcast.items.take(500).map { it.id to it.name }, { hub.startParty(it) })
-        }
-    }
-}
-
-/**
- * The viewer code sheet. While open, codes rotate: a fresh code appears when one expires (the old
- * one still works for 3 s) and right after a viewer uses one. Closing the sheet never cancels a code.
- */
-@Composable
-private fun ViewerCodeSheet(hub: BroadcastHub, access: HubAccess, broadcast: Broadcast, onClose: () -> Unit) {
-    var ticket by remember { mutableStateOf(runCatching { hub.code() }.getOrNull()) }
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    var joined by remember { mutableIntStateOf(0) }
-    val fx = rememberPrismFx()
-    LaunchedEffect(broadcast.id) {
-        while (true) {
-            now = System.currentTimeMillis()
-            val current = ticket
-            if (current != null) when (access.status(hub.scope(broadcast.id), current.code)) {
-                CodeStatus.Used -> { joined++; fx.success(); ticket = runCatching { hub.code() }.getOrNull() }
-                CodeStatus.Expired -> ticket = runCatching { hub.code(rotate = true) }.getOrNull()
-                else -> Unit
-            }
-            delay(250)
-        }
-    }
-    val current = ticket
-    // beta55 (owner): Done only. Cancel code left the sheet open on a dead code, and a code ends on its own anyway.
-    GlassDialog(onDismiss = onClose, title = "Viewer code", actions = {
-        GlassButton("Done", onClose, kind = ButtonKind.Primary)
-    }) {
-        Note("Read this to one viewer. It works once and lasts 30 seconds; a new one appears automatically.")
-        if (current == null) Note("No code right now. Close this and open it again.", PrismColors.Caution)
-        else {
-            val left = kotlin.math.ceil(current.remaining(now) / 1000.0).toLong()
-            CodeBoxes(current.code, Modifier.prismFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.control)))
-            CopyButton(current.code, Modifier.fillMaxWidth(), label = "Copy code")
-            GlassProgress((current.remaining(now).toFloat() / current.ttlMs).coerceIn(0f, 1f))
-            Note("${left}s left" + if (joined > 0) " · $joined joined while open" else "", PrismColors.Mint)
         }
     }
 }

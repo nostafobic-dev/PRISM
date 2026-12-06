@@ -19,22 +19,12 @@ import javax.net.ssl.TrustManager
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.X509TrustManager
 
-/** A broadcast link: "https://192.168.1.5:7743/b/AbCd1234#ca=…", with or without the scheme and fingerprint. */
+/**
+ * A broadcast on a hub this phone joined: the hub's address, the broadcast's id, and the hub's certificate authority
+ * fingerprint. beta69: there are no broadcast links to read any more; this comes from the hub connection itself.
+ */
 data class WatchLink(val base: String, val id: String, val ca: String?) {
     val hostPort get() = base.removePrefix("https://")
-
-    companion object {
-        private val pattern = Regex("""^(?:https://)?([A-Za-z0-9.\-]+|\[[0-9a-fA-F:]+])(?::(\d{1,5}))?/b/([A-Za-z0-9_-]{8,40})/?(?:#ca=([0-9a-fA-F:]{64,95}))?$""")
-
-        fun parse(text: String): WatchLink? {
-            val clean = text.trim().substringBefore(' ').removeSuffix("/")
-            val m = pattern.find(clean) ?: pattern.find("$clean/") ?: return null
-            val (host, port, id, ca) = m.destructured
-            val p = port.toIntOrNull() ?: 443
-            if (p !in 1..65535) return null
-            return WatchLink("https://$host:$p", id, ca.replace(":", "").lowercase().takeIf { it.length == 64 })
-        }
-    }
 }
 
 /**
@@ -143,7 +133,10 @@ object WatchTrust {
     fun pretty(hex: String): List<String> = hex.uppercase().chunked(2).chunked(8).map { it.joinToString(":") }
 }
 
-/** Talks to a friend's broadcast: `/api/b/<id>/(info|join|state|leave)`. */
+/**
+ * Talks to the hub's broadcast: `/api/b/<id>/(info|join|state|leave)`. beta69: it joins as the paired device this
+ * phone already is (its hub session cookie), with no code.
+ */
 class WatchClient(val link: WatchLink) {
     private val api get() = "${link.base}/api/b/${link.id}"
     fun file(item: String) = "$api/file/${item.encode()}"
@@ -153,8 +146,9 @@ class WatchClient(val link: WatchLink) {
     private fun String.encode() = java.net.URLEncoder.encode(this, "UTF-8").replace("+", "%20")
 
     suspend fun info(): JSONObject = call("GET", "$api/info")
-    suspend fun join(name: String, code: String): JSONObject = call("POST", "$api/join", JSONObject().put("name", name).put("code", code))
-    suspend fun state(): JSONObject = call("GET", "$api/state")
+    suspend fun join(): JSONObject = call("POST", "$api/join", JSONObject())
+    /** The broadcast now; [watching] tells the host which file this viewer plays. */
+    suspend fun state(watching: String = ""): JSONObject = call("GET", "$api/state" + if (watching.isBlank()) "" else "?watching=${watching.encode()}")
     suspend fun leave() { runCatching { call("POST", "$api/leave", JSONObject()) } }
 
     private suspend fun call(method: String, url: String, body: JSONObject? = null): JSONObject = withContext(Dispatchers.IO) {

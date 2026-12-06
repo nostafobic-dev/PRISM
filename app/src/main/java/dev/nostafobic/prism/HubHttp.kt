@@ -236,10 +236,15 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         val itemId = parts.getOrNull(2).orEmpty()
         val hub = routes.broadcast
         when {
-            op == "info" && req.method == Method.GET -> return json(200, hub.info(id))
+            // beta69: only devices paired with this hub see or join its broadcast (no links, no viewer codes).
+            op == "info" && req.method == Method.GET -> {
+                routes.access.session(cookie(req, "__Host-prism"))
+                return json(200, hub.info(id))
+            }
             op == "join" && req.method == Method.POST -> {
-                val data = bodyJson(req)
-                val key = hub.join(id, data.optString("code"), data.optString("name"), req.remoteIpAddress)
+                bodyJson(req)
+                val peer = routes.access.session(cookie(req, "__Host-prism"))
+                val key = hub.join(id, peer, req.remoteIpAddress)
                 val (b, v) = hub.viewer(id, key)
                 return json(200, hub.state(b, v)).also {
                     it.addHeader("Set-Cookie", "${BroadcastHub.COOKIE}=$key; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=14400")

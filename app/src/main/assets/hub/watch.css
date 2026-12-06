@@ -116,10 +116,6 @@ main{max-width:1320px;margin:0 auto;padding:16px 14px 48px}
 
 /* ---------- room ---------- */
 .room{display:grid;gap:16px}
-.party{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 14px;border-radius:22px;animation:rise .5s var(--spring) both}
-.party-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,rgba(130,224,255,.25),rgba(194,148,251,.25))}
-.party-text{flex:1;min-width:180px;display:flex;flex-direction:column}
-.party-text span{font-size:.84rem;color:var(--muted)}
 .theater{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);animation:rise .55s var(--spring) both}
 .theater.with-queue{grid-template-columns:minmax(0,1fr) 330px}
 @media (max-width:1000px){.theater.with-queue{grid-template-columns:minmax(0,1fr)}}
@@ -163,7 +159,7 @@ main{max-width:1320px;margin:0 auto;padding:16px 14px 48px}
 .media-error{position:absolute;left:14px;right:14px;top:14px;padding:12px 14px;border-radius:14px;background:rgba(48,10,18,.86);color:var(--fault);font-size:.9rem;z-index:6;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 
 /* live screen */
-.live-top{position:absolute;top:14px;left:14px;display:flex;align-items:center;gap:8px;z-index:5;transition:opacity .35s}
+.live-top{position:absolute;top:14px;right:14px;display:flex;align-items:center;gap:8px;z-index:5;transition:opacity .35s}
 .live-badge{display:inline-flex;align-items:center;gap:7px;height:26px;padding:0 10px;border-radius:13px;font-size:.72rem;font-weight:750;letter-spacing:.12em;color:#fff;background:rgba(232,52,86,.88);box-shadow:inset 0 0 0 1px rgba(255,170,188,.5),0 6px 18px rgba(232,52,86,.35);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
 .live-badge i{position:relative;width:8px;height:8px;border-radius:50%;background:#fff}
 .live-badge i:after{content:"";position:absolute;inset:0;border-radius:50%;background:#fff;animation:ping 1.4s var(--ease) infinite}
@@ -346,7 +342,7 @@ kbd{display:inline-grid;place-items:center;min-width:26px;height:24px;padding:0 
   .files.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
   .toolbar{padding:8px}
   .search input{width:min(150px,36vw)}
-  .stage.live .live-top{top:10px;left:10px}
+  .stage.live .live-top,.stage.party .live-top{top:10px;right:10px}
 }
 @media (max-width:480px){.controls .media-only#back,.controls .media-only#ahead{display:none}}
 @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition-duration:.01ms!important}}
@@ -377,7 +373,6 @@ html,body{background:#f2f1ee;color:#0e0e10}
 .input:focus,.search:focus-within{box-shadow:inset 0 0 0 2px #0e0e10}
 .otp-boxes span{background:#fff;box-shadow:inset 0 0 0 1px #e6e5e0;color:#0e0e10}
 .otp-boxes span.filled{box-shadow:inset 0 0 0 1px #0e0e10}
-.party{background:#fff}
 .segmented{background:#ecebe7}
 .segmented button[aria-pressed="true"]{background:#fff;color:#0e0e10;box-shadow:0 1px 3px rgba(0,0,0,.1)}
 .crumbs button[aria-current="page"]{color:#0e0e10}
@@ -485,3 +480,11 @@ input[type=range]:active::-webkit-slider-thumb{transform:scale(1.35)}
 /* beta53: Try again (when it can help) and Exit on the end screen. */
 .ended-actions{display:grid;gap:8px;margin-top:8px}
 .ended-actions .button svg{width:18px;height:18px}
+
+/* beta69 (owner): a watch party plays live. No controls but LIVE (top right, always shown), the time bar (it shows
+   where the party is and can't be dragged), sound and full screen. */
+.stage.party .controls .group.transport,.stage.party #captions,.stage.party #speed,.stage.party #settings,.stage.party #pip,
+.stage.party .volume-slider,.stage.party .seek-ripple,.stage.party .flash{display:none!important}
+.stage.party .track{pointer-events:none;cursor:default}
+.stage.party .knob,.stage.party .hover-time{display:none}
+.stage.party.idle .live-top{opacity:1}

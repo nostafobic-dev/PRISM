@@ -56,8 +56,7 @@ class ScreenCastService : Service() {
         val cast = ScreenFeed(audio = wantsSound)
         feed = cast
         val broadcast = try {
-            hub.broadcast.startScreen(intent.getStringExtra(EXTRA_TITLE).orEmpty(), cast,
-                intent.getBooleanExtra(EXTRA_CODE, true), intent.getIntExtra(EXTRA_MAX, 8))
+            hub.broadcast.startScreen(intent.getStringExtra(EXTRA_TITLE).orEmpty(), cast, intent.getIntExtra(EXTRA_MAX, 8))
         } catch (e: Exception) { runCatching { projection.stop() }; fail(userError(e)); return START_NOT_STICKY }
         // The broadcast stopping (Stop in the studio, Stop hub) ends the capture too.
         cast.onClose { ContextCompat.getMainExecutor(this).execute { stopSelf() } }
@@ -65,7 +64,7 @@ class ScreenCastService : Service() {
         caster = ScreenCaster(this, projection, cast, quality) { ContextCompat.getMainExecutor(this).execute { stopSelf() } }
             .also { it.start(wantsSound) }
         live.value = Live(broadcast.id, quality, wantsSound, System.currentTimeMillis())
-        manager.notify(ID, notification(if (broadcast.otpRequired) "Viewers need a code from PRISM" else "Anyone on this Wi-Fi with the link can watch"))
+        manager.notify(ID, notification("Devices connected to your hub can watch"))
         return START_NOT_STICKY
     }
 
@@ -106,7 +105,6 @@ class ScreenCastService : Service() {
         private const val EXTRA_RESULT = "result"
         private const val EXTRA_DATA = "data"
         private const val EXTRA_TITLE = "title"
-        private const val EXTRA_CODE = "code"
         private const val EXTRA_MAX = "max"
         private const val EXTRA_QUALITY = "quality"
         private const val EXTRA_SOUND = "sound"
@@ -114,11 +112,11 @@ class ScreenCastService : Service() {
         val state: StateFlow<Live?> = live.asStateFlow()
 
         /** Starts casting with the consent Android returned from the screen-capture prompt. */
-        fun start(context: Context, resultCode: Int, data: Intent, title: String, requireCode: Boolean, maxViewers: Int,
+        fun start(context: Context, resultCode: Int, data: Intent, title: String, maxViewers: Int,
             quality: CastQuality, sound: Boolean) {
             ContextCompat.startForegroundService(context, Intent(context, ScreenCastService::class.java)
                 .putExtra(EXTRA_RESULT, resultCode).putExtra(EXTRA_DATA, data).putExtra(EXTRA_TITLE, title)
-                .putExtra(EXTRA_CODE, requireCode).putExtra(EXTRA_MAX, maxViewers).putExtra(EXTRA_QUALITY, quality.name)
+                .putExtra(EXTRA_MAX, maxViewers).putExtra(EXTRA_QUALITY, quality.name)
                 .putExtra(EXTRA_SOUND, sound))
         }
 

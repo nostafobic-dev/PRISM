@@ -62,14 +62,14 @@ class Beta63Test {
         shoot("beta64-view-moving")
         // The new view's content is on its way in from the right; the title is exactly where it was (each view shows
         // it on its side of the moving seam, so together they cover it whole).
-        val panel = compose.onNodeWithText("Watch a broadcast").fetchSemanticsNode().boundsInRoot
+        val panel = compose.onNodeWithText("Connect to a hub first").fetchSemanticsNode().boundsInRoot
         assertTrue("$panel", panel.left > title.left + 20)
         val parts = compose.onAllNodes(hasText("Broadcast") and isHeading()).fetchSemanticsNodes().map { it.boundsInRoot }
         assertEquals(title.left, parts.minOf { it.left }, 0.5f)
         assertEquals(title.right, parts.maxOf { it.right }, 0.5f)
         assertTrue("$parts", parts.all { it.top == title.top && it.bottom == title.bottom })
         compose.mainClock.advanceTimeBy(PageChangeMs.toLong() + 300)
-        compose.onNodeWithText("Watch a broadcast").assertExists()
+        compose.onNodeWithText("Connect to a hub first").assertExists()
     }
 
     @Test fun deeperComesFromTheRightAndGoesBackRight() {

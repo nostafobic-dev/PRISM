@@ -62,7 +62,7 @@ class Beta60Test {
         compose.mainClock.advanceTimeBy(50)
         // 50 ms later the other view is on its way in (beta64: sliding from its side), and the title and switch
         // haven't moved.
-        compose.onNodeWithText("Watch a broadcast").assertExists()
+        compose.onNodeWithText("Connect to a hub first").assertExists()
         val parts = compose.onAllNodes(hasText("Broadcast") and isHeading()).fetchSemanticsNodes().map { it.boundsInRoot }
         assertEquals(title.left, parts.minOf { it.left }, 0.5f)
         assertEquals(title.right, parts.maxOf { it.right }, 0.5f)

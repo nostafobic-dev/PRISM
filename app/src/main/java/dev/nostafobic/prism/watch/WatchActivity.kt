@@ -1,6 +1,27 @@
 package dev.nostafobic.prism.watch
 
-import android.content.ClipboardManager
+import android.media.AudioManager
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import android.os.SystemClock
+import android.view.TextureView
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
+import androidx.media3.exoplayer.ExoPlayer
+import dev.nostafobic.prism.PhoneSend
+import dev.nostafobic.prism.PlayerLink
+import dev.nostafobic.prism.design.MediaProgress
+import dev.nostafobic.prism.design.Note
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -14,14 +35,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -31,14 +45,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,22 +70,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import dev.nostafobic.prism.GrabStore
 import dev.nostafobic.prism.PlayerActivity
 import dev.nostafobic.prism.R
 import dev.nostafobic.prism.design.ButtonKind
-import dev.nostafobic.prism.design.CodeBoxes
 import dev.nostafobic.prism.design.EmptyState
 import dev.nostafobic.prism.design.GlassButton
-import dev.nostafobic.prism.design.GlassField
 import dev.nostafobic.prism.design.GlassIconButton
 import dev.nostafobic.prism.design.GlassPanel
 import dev.nostafobic.prism.design.GlassProgress
-import dev.nostafobic.prism.design.Note
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismIcon
@@ -83,7 +90,6 @@ import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismSystemBars
 import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.PrismTheme
-import dev.nostafobic.prism.design.SectionTitle
 import dev.nostafobic.prism.design.entrance
 import dev.nostafobic.prism.design.glass
 import dev.nostafobic.prism.design.prismClickable
@@ -97,39 +103,41 @@ import org.json.JSONObject
 import java.net.URL
 import javax.net.ssl.HttpsURLConnection
 
-/** Where the viewer is: the link, confirming the friend's phone, entering name and code, watching, or done. */
+/** Where the viewer is: joining through this phone's hub connection, watching, or done. */
 private sealed interface Step {
-    data class Link(val error: String = "") : Step
-    data object Checking : Step
-    data class Confirm(val link: WatchLink, val ca: String) : Step
-    data class Gate(val client: WatchClient, val info: JSONObject, val error: String = "") : Step
-    data class Watching(val client: WatchClient, val state: JSONObject) : Step
-    data class Ended(val message: String) : Step
+    data object Joining : Step
+    /** [at] is when [state] arrived (elapsed time), so a watch party's position can be carried forward. */
+    data class Watching(val client: WatchClient, val state: JSONObject, val at: Long = SystemClock.elapsedRealtime()) : Step
+    data class Ended(val title: String, val message: String, val retry: Boolean = false) : Step
 }
 
-private fun Step.order() = when (this) { is Step.Link -> 0; Step.Checking -> 1; is Step.Confirm -> 2; is Step.Gate -> 3; is Step.Watching -> 4; is Step.Ended -> 5 }
-
 /**
- * Watch a friend's PRISM broadcast inside PRISM (N-44), no browser needed: their files play in PRISM's player
- * (with audio and subtitle tracks), and a live screen plays here with the phone's hardware decoder.
+ * Watch the hub's broadcast inside PRISM (N-44): its files play in PRISM's player, a live screen with the phone's
+ * hardware decoder. beta69 (owner): only through this phone's connection to the hub (Hub › Connect), with no links or
+ * codes; and a watch party follows the host live, with no controls but a LIVE mark, the time, full screen and leave.
  */
 class WatchActivity : ComponentActivity() {
     private var client: WatchClient? = null
+    @Volatile private var onScreen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        volumeControlStream = AudioManager.STREAM_MUSIC
         WatchTrust.install()
-        val start = intent.getStringExtra(LINK).orEmpty()
+        val id = intent.getStringExtra(BROADCAST).orEmpty()
         val store = GrabStore.get(this)
         setContent { dev.nostafobic.prism.AppLockGate {
             val prefs by store.settings.collectAsState()
             PrismTheme(look = dev.nostafobic.prism.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
                 PrismSystemBars()
-                Viewer(start) { client = it }
+                Viewer(id) { client = it }
             }
         } }
     }
+
+    override fun onResume() { super.onResume(); onScreen = true }
+    override fun onPause() { onScreen = false; super.onPause() }
 
     override fun onDestroy() {
         // Tell the host this viewer left, even as the screen closes.
@@ -137,173 +145,94 @@ class WatchActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    /** A watch party began while a file played in PRISM's player: that stops, and this screen comes back to follow the host. */
+    private fun partyStarted() {
+        if (onScreen) return
+        PlayerLink.acquire(this) { controller -> controller.pause(); PlayerLink.release() }
+        startActivity(Intent(this, WatchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+    }
+
     @Composable
-    private fun Viewer(start: String, watching: (WatchClient?) -> Unit) {
-        val scope = rememberCoroutineScope()
-        val context = LocalContext.current
-        var step by remember { mutableStateOf<Step>(Step.Link()) }
-        var text by rememberSaveable { mutableStateOf(start) }
-
-        fun open(link: WatchLink) {
-            step = Step.Checking
-            scope.launch {
-                step = runCatching {
-                    val ca = WatchTrust.fingerprint(link)
-                    if (link.ca != null && link.ca != ca) return@runCatching Step.Link("This link's security fingerprint doesn't match the phone at ${link.hostPort}. Ask your friend for the link again.")
-                    if (link.ca == null) return@runCatching Step.Confirm(link, ca)
-                    WatchTrust.trust(link, ca)
-                    val client = WatchClient(link)
-                    Step.Gate(client, client.info())
-                }.getOrElse { Step.Link(it.message ?: "Couldn't open that broadcast.") }
+    private fun Viewer(id: String, watching: (WatchClient?) -> Unit) {
+        var step by remember { mutableStateOf<Step>(Step.Joining) }
+        var attempt by remember { mutableIntStateOf(0) }
+        LaunchedEffect(attempt) {
+            step = Step.Joining
+            val link = (PhoneSend.state.value as? PhoneSend.State.Connected)?.link
+            if (link == null || id.isBlank()) {
+                step = Step.Ended("Not connected", "Connect to the hub in Hub › Connect, then open Broadcast › Watch."); return@LaunchedEffect
             }
+            val c = WatchClient(WatchLink(link.base, id, link.ca))
+            step = runCatching { Step.Watching(c, c.join()) }.getOrElse(::ended)
         }
-
-        LaunchedEffect(Unit) { WatchLink.parse(start)?.let(::open) }
         val current = step
-        BackHandler(current !is Step.Link) {
-            if (current is Step.Watching) { scope.launch { current.client.leave() }; watching(null) }
-            step = Step.Link()
-        }
         LaunchedEffect(current) { watching((current as? Step.Watching)?.client) }
-        // While watching, follow the host: new files, the screen starting or stopping, the end.
+        // While watching, follow the host: new files, a watch party starting or moving, the screen, the end.
         if (current is Step.Watching) LaunchedEffect(current.client) {
             while (true) {
-                delay(4000)
-                val next = runCatching { current.client.state() }
-                next.onSuccess { if ((step as? Step.Watching)?.client === current.client) step = Step.Watching(current.client, it) }
-                next.onFailure { if (it is WatchException && it.status in setOf(401, 403, 404, 410)) { step = Step.Ended(it.message ?: "The broadcast ended."); return@LaunchedEffect } }
+                val now = (step as? Step.Watching)?.state
+                val party = now?.optJSONObject("party")
+                delay(if (party != null) 1_000 else 4_000)
+                val next = runCatching { current.client.state(party?.optString("item").orEmpty()) }
+                next.onSuccess { fresh ->
+                    if ((step as? Step.Watching)?.client !== current.client) return@LaunchedEffect
+                    if (party == null && fresh.optJSONObject("party") != null) partyStarted()
+                    step = Step.Watching(current.client, fresh)
+                }
+                next.onFailure { e -> if (e is WatchException && e.status in setOf(401, 403, 404, 410)) { step = ended(e); return@LaunchedEffect } }
             }
         }
-
-        AnimatedContent(step, contentKey = { it::class }, transitionSpec = {
-            val forward = targetState.order() >= initialState.order()
-            (slideInHorizontally(spring(dampingRatio = 0.9f, stiffness = 380f)) { if (forward) it / 4 else -it / 4 } + fadeIn(tween(220))) togetherWith
-                (slideOutHorizontally(tween(200)) { if (forward) -it / 6 else it / 6 } + fadeOut(tween(140)))
-        }, label = "Watch step") { shown ->
-            when (shown) {
-                is Step.Watching -> if (shown.state.optJSONObject("screen") != null) LiveScreen(shown.client) { step = Step.Ended(it) }
-                else Files(shown) { step = Step.Link() }
-                else -> Page(onClose = { finish() }) {
-                    when (shown) {
-                        is Step.Link -> LinkStep(text, { text = it }, shown.error, onScan = { scanned ->
-                            text = scanned
-                            WatchLink.parse(scanned)?.let(::open) ?: run { step = Step.Link("That QR code isn't a PRISM broadcast link.") }
-                        }) {
-                            val link = WatchLink.parse(text)
-                            if (link == null) step = Step.Link("That isn't a PRISM broadcast link. It looks like https://192.168.1.5:7743/b/…") else open(link)
-                        }
-                        Step.Checking -> GlassPanel { PrismText("Connecting…", style = Prism.type.headline); GlassProgress(null) }
-                        is Step.Confirm -> ConfirmStep(shown, { step = Step.Link() }) {
-                            WatchTrust.trust(shown.link, shown.ca)
-                            step = Step.Checking
-                            scope.launch {
-                                step = runCatching { val c = WatchClient(shown.link); Step.Gate(c, c.info()) }
-                                    .getOrElse { Step.Link(it.message ?: "Couldn't open that broadcast.") }
-                            }
-                        }
-                        is Step.Gate -> GateStep(shown) { name, code ->
-                            saveWatchName(context, name)
-                            scope.launch {
-                                step = runCatching { Step.Watching(shown.client, shown.client.join(name, code)) }
-                                    .getOrElse { shown.copy(error = it.message ?: "Couldn't join.") }
-                            }
-                        }
-                        is Step.Ended -> EmptyState(R.drawable.ic_cast, "Broadcast over", shown.message) {
-                            GlassButton("Watch another", { step = Step.Link() }, kind = ButtonKind.Primary)
-                        }
-                        is Step.Watching -> Unit
+        val shown = step
+        when {
+            shown is Step.Watching && shown.state.optJSONObject("screen") != null -> LiveScreen(shown.client) { step = Step.Ended("Screen sharing ended", it) }
+            shown is Step.Watching && shown.state.optJSONObject("party") != null -> PartyScreen(shown) { finish() }
+            shown is Step.Watching -> Files(shown)
+            else -> Page(onClose = { finish() }) {
+                when (shown) {
+                    Step.Joining -> GlassPanel { PrismText("Joining the broadcast…", style = Prism.type.headline); GlassProgress(null) }
+                    is Step.Ended -> EmptyState(R.drawable.ic_cast, shown.title, shown.message) {
+                        if (shown.retry) GlassButton("Try again", { attempt++ }, kind = ButtonKind.Primary)
+                        else GlassButton("Close", { finish() }, kind = ButtonKind.Quiet)
                     }
+                    is Step.Watching -> Unit
                 }
             }
         }
     }
 
+    private fun ended(e: Throwable): Step = when ((e as? WatchException)?.status) {
+        401 -> Step.Ended("Not connected", "This phone isn't connected to the hub any more. Connect again in Hub › Connect.")
+        403 -> Step.Ended("You were removed", e.message ?: "The host removed you from this broadcast.")
+        404, 410 -> Step.Ended("Broadcast over", "The host stopped this broadcast.")
+        409 -> Step.Ended("Broadcast full", e.message ?: "This broadcast is full. Try again later.", retry = true)
+        else -> Step.Ended("Can't reach the hub", PhoneSend.friendly(e), retry = true)
+    }
+
     @Composable
     private fun Page(onClose: () -> Unit, content: @Composable () -> Unit) {
-        Column(Modifier.fillMaxSize().background(PrismColors.Background).statusBarsPadding().navigationBarsPadding().imePadding()
+        Column(Modifier.fillMaxSize().background(PrismColors.Background).statusBarsPadding().navigationBarsPadding()
             .verticalScroll(rememberScrollState()).padding(PrismSpace.l), verticalArrangement = Arrangement.spacedBy(PrismSpace.l)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
                 GlassIconButton(R.drawable.ic_close, "Close", onClose)
-                PrismText("Watch a broadcast", style = Prism.type.title)
+                PrismText("Broadcast", style = Prism.type.title)
             }
             content()
         }
     }
 
-    @Composable
-    private fun LinkStep(text: String, onText: (String) -> Unit, error: String, onScan: (String) -> Unit, go: () -> Unit) {
-        val context = LocalContext.current
-        var scanError by remember { mutableStateOf("") }
-        // The link's QR code on the friend's phone, read from one photo (beta11).
-        val scanner = dev.nostafobic.prism.rememberQrScanner(onText = { scanError = ""; onScan(it.trim().take(300)) }, onFail = { scanError = it })
-        GlassPanel {
-            SectionTitle("Your friend's link", "Watch their files or live screen here, without a browser.")
-            GlassButton("Scan QR code", scanner.camera, Modifier.fillMaxWidth(), icon = R.drawable.ic_scan)
-            if (scanError.isNotBlank()) Note(scanError, PrismColors.Caution)
-            GlassField(text, { onText(it.take(300)) }, Modifier.fillMaxWidth(), placeholder = "https://192.168.1.5:7743/b/…",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-                trailing = {
-                    dev.nostafobic.prism.design.PlainIconButton(R.drawable.ic_paste, "Paste link", {
-                        context.getSystemService(ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.let(onText)
-                    })
-                })
-            if (error.isNotBlank()) Note(error, PrismColors.Fault)
-            GlassButton("Continue", go, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = text.isNotBlank())
-            Note("On your friend's phone: Hub → Broadcast → show the link's QR code, or Copy link and send it to you. Both phones need to be on the same Wi-Fi (or on their remote access).")
-        }
-    }
-
-    @Composable
-    private fun ConfirmStep(step: Step.Confirm, cancel: () -> Unit, accept: () -> Unit) {
-        GlassPanel {
-            SectionTitle("Is this your friend's phone?", step.link.hostPort)
-            Note("This link didn't include its security fingerprint. Compare it with the one on your friend's phone (Hub → Connect). If they match, PRISM trusts that phone for this broadcast.")
-            Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(PrismRadius.control)).padding(PrismSpace.m)) {
-                WatchTrust.pretty(step.ca).forEach { PrismText(it, style = Prism.type.callout.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)) }
-            }
-            dev.nostafobic.prism.design.ButtonRow {
-                GlassButton("Cancel", cancel, Modifier.weight(1f), kind = ButtonKind.Quiet)
-                GlassButton("They match", accept, Modifier.weight(1f), kind = ButtonKind.Primary)
-            }
-        }
-    }
-
-    @Composable
-    private fun GateStep(step: Step.Gate, join: (String, String) -> Unit) {
-        val context = LocalContext.current
-        var name by rememberSaveable { mutableStateOf(watchName(context)) }
-        var code by rememberSaveable { mutableStateOf("") }
-        val otp = step.info.optBoolean("otp")
-        GlassPanel {
-            PrismText(step.info.optString("title").ifBlank { "Broadcast" }, style = Prism.type.title)
-            Note(if (step.info.optBoolean("screen")) "Live screen" else step.info.optInt("files").let { "$it file${if (it == 1) "" else "s"}" })
-            GlassField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), label = "Your name", placeholder = "Shown to your friend")
-            if (otp) {
-                GlassField(code, { code = it.uppercase().filter { c -> c in 'A'..'Z' || c in '0'..'9' }.take(8) }, Modifier.fillMaxWidth(),
-                    label = "Code from your friend's phone", placeholder = "8 characters",
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false))
-                if (code.isNotEmpty()) CodeBoxes(code.padEnd(8, ' ').take(8))
-            }
-            if (step.error.isNotBlank()) Note(step.error, PrismColors.Fault)
-            GlassButton("Watch", { join(name.trim(), code) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_play, kind = ButtonKind.Primary,
-                enabled = name.isNotBlank() && (!otp || code.length == 8))
-        }
-    }
-
     /** The broadcast's files; tapping one plays it, and the rest, in PRISM's player. */
     @Composable
-    private fun Files(step: Step.Watching, leave: () -> Unit) {
+    private fun Files(step: Step.Watching) {
         val context = LocalContext.current
         val items = remember(step.state) { step.state.optJSONArray("items")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty() }
         Page(onClose = { finish() }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     PrismText(step.state.optString("title").ifBlank { "Broadcast" }, style = Prism.type.largeTitle)
-                    Note("${items.size} file${if (items.size == 1) "" else "s"} · from ${step.client.link.hostPort}")
+                    Note("${items.size} file${if (items.size == 1) "" else "s"} · from the hub")
                 }
-                GlassButton("Leave", leave, kind = ButtonKind.Quiet)
             }
-            if (items.isEmpty()) EmptyState(R.drawable.ic_play, "Nothing to play yet", "Files your friend adds appear here.")
+            if (items.isEmpty()) EmptyState(R.drawable.ic_play, "Nothing to play yet", "Files the host adds appear here.")
             items.forEachIndexed { i, item ->
                 ItemRow(step.client, item) {
                     PlayerActivity.open(context, items.map { Uri.parse(step.client.file(it.optString("id"))) }, items.map { it.optString("name") }, i,
@@ -337,6 +266,89 @@ class WatchActivity : ComponentActivity() {
         }
     }
 
+    /**
+     * The watch party (beta69, owner: "fix the app watch party so it follows the host, and remove every control from the
+     * watch party player... as it's playing live, just a live logo at the top right corner... keep the seek bar so the
+     * user can see the time"). The host's file plays where the host is: a jump moves everyone, small drifts are caught
+     * up by playing 5 % faster or slower, pause pauses everyone. Nothing here changes playback: the time bar only shows
+     * where it is. Leave and full screen fade with a tap, like any player; LIVE stays.
+     */
+    @Composable
+    private fun PartyScreen(step: Step.Watching, leave: () -> Unit) {
+        val context = LocalContext.current
+        val party = step.state.optJSONObject("party") ?: return
+        val itemId = party.optString("item")
+        val item = remember(step.state, itemId) {
+            step.state.optJSONArray("items")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("id") == itemId } }
+        }
+        val latest by rememberUpdatedState(step)
+        val player = remember { ExoPlayer.Builder(context).build() }
+        DisposableEffect(player) { onDispose { player.release() } }
+        var aspect by remember { mutableFloatStateOf(16f / 9) }
+        var position by remember { mutableLongStateOf(0L) }
+        var duration by remember { mutableLongStateOf(item?.optLong("durationMs") ?: 0L) }
+        var chrome by remember { mutableStateOf(true) }
+        var full by rememberSaveable { mutableStateOf(false) }
+        DisposableEffect(Unit) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+            val listener = object : Player.Listener {
+                override fun onVideoSizeChanged(videoSize: VideoSize) {
+                    if (videoSize.width > 0 && videoSize.height > 0) aspect = videoSize.width * videoSize.pixelWidthHeightRatio / videoSize.height
+                }
+            }
+            player.addListener(listener)
+            onDispose { player.removeListener(listener); window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+        }
+        fun target(s: Step.Watching): Long {
+            val p = s.state.optJSONObject("party") ?: return 0
+            return p.optLong("positionMs") + if (p.optBoolean("playing")) SystemClock.elapsedRealtime() - s.at else 0
+        }
+        // The host's file, joined where the host is.
+        LaunchedEffect(itemId) {
+            val id = itemId.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+            val subtitles = if (item?.optBoolean("subtitles") == true) listOf(MediaItem.SubtitleConfiguration.Builder(Uri.parse(step.client.sub(id)))
+                .setMimeType(MimeTypes.TEXT_VTT).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()) else emptyList()
+            player.setMediaItem(MediaItem.Builder().setUri(step.client.file(id)).setSubtitleConfigurations(subtitles).build(), target(latest))
+            player.prepare()
+        }
+        // Follow the host four times a second.
+        LaunchedEffect(player) {
+            while (true) {
+                val s = latest
+                val p = s.state.optJSONObject("party")
+                if (p != null && p.optString("item") == itemId) {
+                    val playing = p.optBoolean("playing")
+                    player.playWhenReady = playing
+                    if (player.playbackState == Player.STATE_READY) {
+                        val drift = player.currentPosition - target(s)
+                        when {
+                            kotlin.math.abs(drift) > (if (playing) 1_500 else 400) -> { player.seekTo(target(s)); player.setPlaybackSpeed(1f) }
+                            playing && kotlin.math.abs(drift) > 250 -> player.setPlaybackSpeed(if (drift > 0) 0.95f else 1.05f)
+                            else -> player.setPlaybackSpeed(1f)
+                        }
+                    }
+                }
+                position = player.currentPosition.coerceAtLeast(0)
+                player.duration.takeIf { it > 0 }?.let { duration = it }
+                delay(250)
+            }
+        }
+        LaunchedEffect(chrome) { if (chrome) { delay(3_500); chrome = false } }
+        LaunchedEffect(full) {
+            requestedOrientation = if (full) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+            if (full) bars.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars()) else bars.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+        }
+        BackHandler(full) { full = false }
+        PartyChrome(
+            title = item?.optString("name").orEmpty().ifBlank { "Watch party" },
+            playing = party.optBoolean("playing"), position = { position }, duration = { duration },
+            chrome = chrome, full = full, onTap = { chrome = !chrome }, onLeave = leave, onFull = { full = !full },
+        ) { modifier ->
+            AndroidView(factory = { ctx -> TextureView(ctx).also { player.setVideoTextureView(it) } }, modifier = modifier.aspectRatio(aspect.coerceIn(0.3f, 3f)))
+        }
+    }
+
     /** A live screen, full width on black, decoded on this phone. */
     @Composable
     private fun LiveScreen(client: WatchClient, ended: (String) -> Unit) {
@@ -356,9 +368,10 @@ class WatchActivity : ComponentActivity() {
                     })
                 }
             }, modifier = Modifier.fillMaxWidth().aspectRatio(aspect.coerceIn(0.3f, 3f)))
-            Row(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(PrismSpace.l), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            // beta69: LIVE at the top right, as in the watch party.
+            Row(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(PrismSpace.l), verticalAlignment = Alignment.CenterVertically) {
                 GlassIconButton(R.drawable.ic_close, "Stop watching", { finish() }, tint = Color.White)
+                Box(Modifier.weight(1f))
                 dev.nostafobic.prism.design.LiveBadge()
             }
         }
@@ -374,9 +387,53 @@ class WatchActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val LINK = "link"
-        fun open(context: Context, link: String? = null) {
-            context.startActivity(Intent(context, WatchActivity::class.java).putExtra(LINK, link).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        private const val BROADCAST = "broadcast"
+        /** Watches broadcast [id] on the hub this phone joined. */
+        fun open(context: Context, id: String) {
+            context.startActivity(Intent(context, WatchActivity::class.java).putExtra(BROADCAST, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+}
+
+private fun clock(ms: Long): String {
+    val s = (ms / 1000).coerceAtLeast(0)
+    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+}
+
+/**
+ * What a watch party shows over its [picture] (beta69): LIVE at the top right (always), leave at the top left, the
+ * file's name, the time and a time bar that only shows where the party is, and full screen. Leave and full screen fade
+ * after a moment and come back with a tap. "Paused by the host" when the host pauses.
+ */
+@Composable
+internal fun PartyChrome(
+    title: String, playing: Boolean, position: () -> Long, duration: () -> Long, chrome: Boolean, full: Boolean,
+    onTap: () -> Unit, onLeave: () -> Unit, onFull: () -> Unit, picture: @Composable (Modifier) -> Unit,
+) {
+    val fade by androidx.compose.animation.core.animateFloatAsState(if (chrome) 1f else 0f, tween(260), label = "Party chrome")
+    Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { onTap() } }, contentAlignment = Alignment.Center) {
+        picture(Modifier.fillMaxWidth())
+        if (!playing) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            PrismIcon(R.drawable.ic_pause, null, size = 36.dp, tint = Color.White)
+            PrismText("Paused by the host", style = Prism.type.label, color = Color.White)
+        }
+        Row(Modifier.align(Alignment.TopStart).fillMaxWidth().statusBarsPadding().padding(PrismSpace.l), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.graphicsLayer { alpha = fade }) { GlassIconButton(R.drawable.ic_close, "Leave the watch party", { if (fade > 0.1f) onLeave() }, tint = Color.White) }
+            Box(Modifier.weight(1f))
+            dev.nostafobic.prism.design.LiveBadge()
+        }
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(PrismSpace.l),
+            verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PrismText(title, Modifier.weight(1f), style = Prism.type.headline, color = Color.White, maxLines = 1)
+                PrismText("${clock(position())} / ${clock(duration())}", style = Prism.type.label, color = Color.White.copy(alpha = 0.85f))
+                Box(Modifier.padding(start = PrismSpace.s).graphicsLayer { alpha = fade }) {
+                    GlassIconButton(if (full) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen, if (full) "Exit full screen" else "Full screen",
+                        { if (fade > 0.1f) onFull() }, tint = Color.White)
+                }
+            }
+            // The time, never a control: it shows where the party is.
+            MediaProgress(position, duration, Modifier.semantics { contentDescription = "${clock(position())} of ${clock(duration())}" })
         }
     }
 }

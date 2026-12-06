@@ -129,7 +129,7 @@ internal fun HubScreen(store: GrabStore, prefs: Preferences, tab: Destination, g
     when (tab) {
         Destination.HubShare -> ShareTab(go)
         Destination.HubBroadcast -> SubTabs(listOf(false to "Go live", true to "Watch"), watching, { watching = it }) { watch ->
-            if (watch) WatchPage() else BroadcastStudio(null)
+            if (watch) WatchPage(go) else BroadcastStudio(null)
         }
         Destination.HubClipboard -> if (snapshot.running) ClipboardPage(snapshot, model, null) else HubGate("Clipboard", notifications)
         Destination.HubSettings -> HubSettingsPage(store, prefs, snapshot)
@@ -445,33 +445,42 @@ private fun JoinForm() {
     }
 }
 
-/** Broadcast › Watch (beta59): a friend's broadcast, from its QR code or link, opens in PRISM's viewer. */
+/**
+ * Broadcast › Watch. beta69 (owner: "remove the broadcast link sharing completely, users now need to connect first and
+ * then they can watch"): the broadcast on the hub this phone joined in Hub › Connect, ready to watch; nothing to scan or
+ * type. A phone that isn't connected is sent to connect first; the hub's own phone broadcasts from Go live.
+ */
 @Composable
-private fun WatchPage() {
+private fun WatchPage(go: (Destination) -> Unit) {
     val context = LocalContext.current
-    val toast = LocalToast.current
-    var text by rememberSaveable { mutableStateOf("") }
-    val link = dev.nostafobic.prism.watch.WatchLink.parse(text)
-    val wrong = text.length > 8 && link == null
-    val scanner = rememberQrScanner(onText = { scanned ->
-        if (dev.nostafobic.prism.watch.WatchLink.parse(scanned) != null) dev.nostafobic.prism.watch.WatchActivity.open(context, scanned)
-        else toast.show("That QR code isn't a PRISM broadcast link.", error = true)
-    }, onFail = { toast.show(it) })
+    val room by Sharing.room.collectAsStateWithLifecycle()
+    val live by Sharing.broadcast.collectAsStateWithLifecycle()
     PrismPage {
-        LargeTitle("Broadcast", "Watch a friend's videos or live screen, here in PRISM.")
-        GlassPanel {
-            SectionTitle("Watch a broadcast", "Scan the QR code on their phone, or paste the link they sent you.")
-            dev.nostafobic.prism.design.ButtonRow {
-                GlassButton("Scan QR code", scanner.camera, Modifier.weight(1f), icon = R.drawable.ic_scan)
-                GlassButton("Screenshot", scanner.picture, Modifier.weight(1f), icon = R.drawable.ic_image)
+        LargeTitle("Broadcast", "Watch the hub's videos or live screen, here in PRISM.")
+        val shown = live
+        when {
+            room == null -> EmptyState(R.drawable.ic_hub, "Connect to a hub first",
+                "Broadcasts play on the devices connected to the hub. Join it in Hub › Connect, then come back here.") {
+                GlassButton("Connect to a hub", { go(Destination.Hub) }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
             }
-            GlassField(text, { text = it.trim().take(300) }, Modifier.fillMaxWidth(), label = "Broadcast link", placeholder = "https://192.168.1.5:7743/b/…",
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false), isError = wrong)
-            if (wrong) Note("That isn't a PRISM broadcast link. It looks like https://192.168.1.5:7743/b/…", PrismColors.Fault)
-            GlassButton("Watch", { dev.nostafobic.prism.watch.WatchActivity.open(context, text) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_play,
-                kind = ButtonKind.Primary, enabled = link != null)
+            room is HostRoom -> EmptyState(R.drawable.ic_cast, "This phone is the hub",
+                "The devices connected to it watch what you broadcast. Start one in Go live.")
+            shown == null -> EmptyState(R.drawable.ic_cast, "No broadcast right now", "When the hub's phone starts one, it appears here.")
+            else -> GlassPanel(Modifier.entrance()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                    if (shown.screen || shown.party) dev.nostafobic.prism.design.LiveBadge() else StatusDot(PrismColors.Mint)
+                    PrismText(shown.title, Modifier.weight(1f), style = Prism.type.title, maxLines = 2)
+                }
+                Note(when {
+                    shown.screen -> "Live screen from the hub's phone"
+                    shown.party -> "Watch party on: everyone watches together, the host picks and plays"
+                    else -> "${shown.files} video${if (shown.files == 1) "" else "s"} to watch"
+                })
+                GlassButton(if (shown.screen || shown.party) "Watch live" else "Watch", { dev.nostafobic.prism.watch.WatchActivity.open(context, shown.id) },
+                    Modifier.fillMaxWidth(), icon = R.drawable.ic_play, kind = ButtonKind.Primary)
+            }
         }
-        Note("PRISM checks that the link is your friend's phone before anything plays. In a browser, the same link opens the broadcast too.")
+        Note("Only devices connected to the hub can watch, through the same secure connection they share files on.")
     }
 }
 

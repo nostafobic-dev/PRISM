@@ -29,13 +29,13 @@ class WatchTest {
     private val access = HubAccess { time }
     private val hub = BroadcastHub(access) { time }
 
-    @Test fun linksAreReadWithOrWithoutSchemeAndFingerprint() {
+    @Test fun oldBroadcastLinksAreRecognisedButOrdinaryLinksAreNot() {
         val ca = "ab".repeat(32)
-        assertEquals(WatchLink("https://192.168.1.5:7743", "AbCd1234", ca), WatchLink.parse("https://192.168.1.5:7743/b/AbCd1234#ca=$ca"))
-        assertEquals(WatchLink("https://192.168.1.5:8443", "AbCd1234", null), WatchLink.parse("  192.168.1.5:8443/b/AbCd1234/ "))
-        assertEquals("abab", WatchLink.parse("https://h.local:7743/b/AbCd1234#ca=" + "AB:".repeat(31) + "AB")!!.ca!!.take(4))
-        assertNull(WatchLink.parse("https://example.com/video"))
-        assertNull(WatchLink.parse("https://192.168.1.5:99999/b/AbCd1234"))
+        assertTrue(oldBroadcastLink("https://192.168.1.5:7743/b/AbCd1234#ca=$ca"))
+        assertTrue(oldBroadcastLink("  192.168.1.5:11410/b/AbCd1234/ "))
+        assertTrue(!oldBroadcastLink("https://example.com/video"))
+        assertTrue(!oldBroadcastLink("https://example.com/b/someblogpost"))
+        assertTrue(!oldBroadcastLink("https://youtu.be/abcdefgh"))
     }
 
     private fun item(name: String, text: String) = BroadcastItem(name.substringBefore('.'), name, "video/mp4", text.length.toLong(), "", 42,
@@ -50,23 +50,27 @@ class WatchTest {
         override fun asset(name: String) = null
     }
 
-    @Test fun appViewerJoinsOverPinnedHttpsAndStreams() = runBlocking {
+    @Test fun appViewerJoinsAsThePairedPhoneOverPinnedHttpsAndStreams() = runBlocking {
         val library = HubLibrary(temp.newFolder(), access) { time }
-        val b = hub.start("Movie night", listOf(item("film.mp4", "0123456789")), otpRequired = true, maxViewers = 4)
+        val b = hub.start("Movie night", listOf(item("film.mp4", "0123456789")), maxViewers = 4)
         TestHub(routes(library)).use { server ->
             WatchTrust.install()
-            val link = WatchLink.parse("${server.origin}/b/${b.id}")!!
-            // Unknown authority: refused until the user confirms its fingerprint.
+            val link = WatchLink(server.origin, b.id, null)
+            // Unknown authority: refused until the user confirms its fingerprint (Hub › Connect does it once).
             val ca = WatchTrust.fingerprint(link)
             assertEquals(64, ca.length)
-            try { WatchClient(link).info(); fail("an unconfirmed authority must be refused") } catch (e: Exception) { assertTrue(e !is WatchException) }
+            try { WatchClient(link).join(); fail("an unconfirmed authority must be refused") } catch (e: Exception) { assertTrue(e !is WatchException) }
 
             WatchTrust.trust(link, ca)
-            val client = WatchClient(link)
-            assertTrue(client.info().getBoolean("otp"))
-            try { client.join("Couch", "WRONG234"); fail() } catch (e: WatchException) { assertEquals(403, e.status) }
-            val state = client.join("Couch", hub.code().code)
+            val client = WatchClient(link.copy(ca = ca))
+            // beta69: not paired with the hub, no way in.
+            try { client.join(); fail() } catch (e: WatchException) { assertEquals(401, e.status) }
+            // Paired as Hub › Connect does: that session is all joining needs.
+            PhoneSend.call(PhoneLink(server.origin, ca, null), "POST", "/api/pair",
+                JSONObject().put("name", "Couch").put("code", access.issue("pair").code).put("app", true))
+            val state = client.join()
             assertEquals("Movie night", state.getString("title"))
+            assertEquals("Couch", hub.viewers().single().name)
             // The cookie from joining is sent on the following requests, the player's streaming included.
             assertEquals(1, client.state().getJSONArray("items").length())
             val bytes = (URL(client.file("film")).openConnection() as HttpsURLConnection).run { inputStream.readBytes().also { disconnect() } }
@@ -78,12 +82,12 @@ class WatchTest {
 
     @Test fun aDifferentAuthorityIsNeverAccepted() = runBlocking {
         val library = HubLibrary(temp.newFolder(), access) { time }
-        val b = hub.start("Night", listOf(item("a.mp4", "x")), otpRequired = false, maxViewers = 2)
+        val b = hub.start("Night", listOf(item("a.mp4", "x")), maxViewers = 2)
         TestHub(routes(library)).use { server ->
             WatchTrust.install()
-            val link = WatchLink.parse("${server.origin}/b/${b.id}")!!
+            val link = WatchLink(server.origin, b.id, null)
             WatchTrust.trust(link, "00".repeat(32))
-            try { WatchClient(link).info(); fail("a pin for another authority must not open this one") } catch (e: Exception) { assertTrue(e !is WatchException) }
+            try { WatchClient(link).join(); fail("a pin for another authority must not open this one") } catch (e: Exception) { assertTrue(e !is WatchException) }
         }
     }
 

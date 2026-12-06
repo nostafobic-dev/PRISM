@@ -43,8 +43,11 @@ internal data class RoomOffer(val id: String, val name: String, val mime: String
     val to: String, val toName: String, val status: String, val offset: Long, val fetched: Long, val delivered: Boolean,
     val saveError: String = "")
 
+/** The broadcast running on the hub this phone joined (beta69: connected devices watch it from Broadcast › Watch). */
+internal data class RoomBroadcast(val id: String, val title: String, val files: Int, val screen: Boolean, val party: Boolean)
+
 /** What the room looks like from this phone: who it is there, who else is in, and the offers to and from it. */
-internal data class RoomState(val me: String, val devices: List<ShareDevice>, val offers: List<RoomOffer>)
+internal data class RoomState(val me: String, val devices: List<ShareDevice>, val offers: List<RoomOffer>, val broadcast: RoomBroadcast? = null)
 
 /** The room this phone is in: its own hub ([HostRoom]) or another phone's that it joined ([JoinedRoom]). */
 internal interface ShareRoom {
@@ -100,6 +103,9 @@ internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
                 RoomOffer(o.optString("id"), o.optString("name"), o.optString("mime"), o.optLong("size"), o.optString("from"), o.optString("fromName"),
                     o.optString("to"), o.optString("toName"), o.optString("status"), o.optLong("offset"), o.optLong("fetched"),
                     o.optBoolean("delivered"), o.optString("saveError"))
+            },
+            state.optJSONObject("broadcast")?.takeIf { it.optBoolean("active") }?.let { b ->
+                RoomBroadcast(b.optString("id"), b.optString("title"), b.optInt("files"), b.optBoolean("screen"), b.optBoolean("party"))
             })
     }
 
@@ -211,6 +217,9 @@ internal object Sharing {
     /** A problem reaching the room, shown in the Share tab ("" when fine). */
     private val troubleFlow = MutableStateFlow("")
     val trouble: StateFlow<String> = troubleFlow.asStateFlow()
+    private val broadcastFlow = MutableStateFlow<RoomBroadcast?>(null)
+    /** The broadcast on the hub this phone joined, or null (none, or this phone is the hub). */
+    val broadcast: StateFlow<RoomBroadcast?> = broadcastFlow.asStateFlow()
 
     /** Where a joined phone keeps files while they download, and how it saves them into Received. Set by [attach]. */
     @Volatile internal var inbox: File? = null
@@ -401,6 +410,7 @@ internal object Sharing {
     internal suspend fun poll(room: ShareRoom) {
         val state = room.look()
         devicesFlow.value = state.devices
+        broadcastFlow.value = state.broadcast
         val offers = state.offers.associateBy { it.id }
         // What this phone is sending.
         outgoingFlow.update { all ->
@@ -510,6 +520,7 @@ internal object Sharing {
     /** Left the room: what was still going can't finish. */
     private fun left() {
         devicesFlow.value = emptyList()
+        broadcastFlow.value = null
         outgoingFlow.update { all -> all.map { if (it.phase.active) it.copy(phase = Phase.Failed, message = "Disconnected") else it } }
         incomingFlow.update { all -> all.filter { !it.phase.active || it.phase == InPhase.Saving }.map { kept[it.id] ?: it } }
         accepted.clear()

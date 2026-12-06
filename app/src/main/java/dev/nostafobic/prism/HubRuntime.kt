@@ -153,9 +153,9 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
     }
     override fun asset(name: String) = runCatching { context.assets.open("hub/$name") }.getOrNull()
 
-    /** What paired browsers learn about a running broadcast: enough to open its page, never a code. */
+    /** What paired devices learn about a running broadcast: enough to open and join it (beta69: they're the only viewers). */
     private fun broadcastSummary() = broadcast.current?.let { obj("active" to true, "id" to it.id, "title" to it.title,
-        "otp" to it.otpRequired, "files" to it.items.size, "screen" to it.live) } ?: obj("active" to false)
+        "files" to it.items.size, "screen" to it.live, "party" to (broadcast.party != null)) } ?: obj("active" to false)
 
     fun hostNotice(): String = notices["host"].orEmpty()
 

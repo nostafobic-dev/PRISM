@@ -152,16 +152,13 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
         if (incoming.cloud) go(Destination.Cloud)
         if (incoming.queue) go(Destination.Queue)
         if (incoming.queue && incoming.job != null) focus = incoming.job to incoming.event
-        // A friend's broadcast link opens the in-app viewer (N-44); any other link goes to Download.
+        // beta69: broadcast links are gone (watching needs a connection to the hub); an old one leads to Broadcast › Watch.
         incoming.link?.let { shared ->
-            if (dev.nostafobic.prism.watch.WatchLink.parse(shared) != null) dev.nostafobic.prism.watch.WatchActivity.open(context, shared)
+            if (oldBroadcastLink(shared)) { go(Destination.HubBroadcast); toast.show("Broadcasts now play on connected devices only. Connect to the hub, then open Watch.") }
             else { link = shared; go(Destination.Download) }
         }
         incoming.clipboard?.let { copied ->
-            if (dev.nostafobic.prism.watch.WatchLink.parse(copied) != null) {
-                toast.show("Copied a PRISM broadcast link", "Watch") { dev.nostafobic.prism.watch.WatchActivity.open(context, copied) }
-                return@LaunchedEffect
-            }
+            if (oldBroadcastLink(copied)) return@LaunchedEffect
             val host = runCatching { java.net.URI(copied).host?.removePrefix("www.") }.getOrNull() ?: "a site"
             toast.show("Copied link from $host", "Download") { link = copied; go(Destination.Download) }
         }
@@ -697,3 +694,10 @@ internal fun BetaLogPanel() {
         GlassButton("Clear", { PrismLog.clear(); size = 0; toast.show("Log cleared") }, Modifier.weight(1f), kind = ButtonKind.Quiet)
     }
 }
+
+/**
+ * A PRISM broadcast link from before beta69 ("https://192.168.1.5:11410/b/AbCd1234…"); they no longer open anything.
+ * Those always named the hub's port, which ordinary download links don't, so a site's own "/b/…" pages still download.
+ */
+internal fun oldBroadcastLink(text: String): Boolean =
+    Regex("""^\s*(?:https://)?(?:[A-Za-z0-9.\-]+|\[[0-9a-fA-F:]+]):\d{2,5}/b/[A-Za-z0-9_-]{8,40}(?:[/#?\s]|$)""").containsMatchIn(text)

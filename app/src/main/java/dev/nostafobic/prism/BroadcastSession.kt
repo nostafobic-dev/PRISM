@@ -73,7 +73,8 @@ internal data class Party(val itemId: String, val playing: Boolean, val position
     }
 }
 
-internal class BroadcastViewer(val id: String, val name: String, val client: String, val joined: Long, val until: Long) {
+/** A device watching: always one paired with the hub ([peerId]), since beta69 (owner: connect first, then watch). */
+internal class BroadcastViewer(val id: String, val name: String, val client: String, val joined: Long, val until: Long, val peerId: String = "") {
     @Volatile var lastSeen = joined
     @Volatile var watching = ""
     fun json(now: Long) = obj("id" to id, "name" to name, "joined" to joined, "watching" to watching,
@@ -84,7 +85,6 @@ internal class Broadcast(
     val id: String,
     val title: String,
     items: List<BroadcastItem>,
-    val otpRequired: Boolean,
     val maxViewers: Int,
     /** Set for a live screen cast (N-28): viewers watch [screen] instead of browsing files. */
     val screen: ScreenFeed? = null,
@@ -109,12 +109,17 @@ internal class Broadcast(
 
 /**
  * Broadcast sessions with their own viewer role (audit F-11): a viewer cookie only works on
- * `/api/b/<id>/...`; it can never analyze, download, convert or transfer.
+ * `/api/b/<id>/...`; it can never analyze, download, convert or transfer. beta69 (owner: "remove the broadcast link
+ * sharing completely, users now need to connect first and then they can watch"): only devices paired with the hub can
+ * join, with their paired name; no links to share, no viewer codes. A viewer the host removes can't come back into that
+ * broadcast, and one whose device is disconnected from the hub stops watching at once.
  */
 internal class BroadcastHub(private val access: HubAccess, private val clock: () -> Long = System::currentTimeMillis) {
     private val rng = SecureRandom()
     private val viewers = mutableMapOf<String, BroadcastViewer>()
     private val wires = mutableMapOf<String, MutableSet<java.io.Closeable>>()
+    /** Devices the host removed from the current broadcast. */
+    private val blocked = mutableSetOf<String>()
     @Volatile var current: Broadcast? = null
         private set
     @Volatile var party: Party? = null
@@ -126,22 +131,19 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
 
     fun scope(id: String) = "b:$id"
 
-    @Synchronized fun start(title: String, items: List<BroadcastItem>, otpRequired: Boolean, maxViewers: Int): Broadcast {
+    @Synchronized fun start(title: String, items: List<BroadcastItem>, maxViewers: Int): Broadcast {
         insist(items.isNotEmpty(), 400, "Choose at least one video.")
         insist(items.size <= MAX_ITEMS, 400, "A broadcast can hold up to $MAX_ITEMS files.")
         stopLocked()
         val label = title.filter { !it.isISOControl() }.trim().take(80).ifBlank { "PRISM broadcast" }
-        return Broadcast(token(12), label, items, otpRequired, maxViewers.coerceIn(1, MAX_VIEWERS)).also { current = it }
+        return Broadcast(token(12), label, items, maxViewers.coerceIn(1, MAX_VIEWERS)).also { current = it }
     }
 
-    /**
-     * Starts a live screen cast (N-28). With [otpRequired] each viewer needs a 15-second, single-use code, exactly
-     * like a file broadcast; without it anyone on the network who opens the link can watch.
-     */
-    @Synchronized fun startScreen(title: String, feed: ScreenFeed, otpRequired: Boolean, maxViewers: Int): Broadcast {
+    /** Starts a live screen cast (N-28) for the devices connected to the hub. */
+    @Synchronized fun startScreen(title: String, feed: ScreenFeed, maxViewers: Int): Broadcast {
         stopLocked()
         val label = title.filter { !it.isISOControl() }.trim().take(80).ifBlank { "Live screen" }
-        return Broadcast(token(12), label, emptyList(), otpRequired, maxViewers.coerceIn(1, MAX_VIEWERS), feed).also { current = it }
+        return Broadcast(token(12), label, emptyList(), maxViewers.coerceIn(1, MAX_VIEWERS), feed).also { current = it }
     }
 
     @Synchronized fun stop() { stopLocked() }
@@ -158,6 +160,7 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
         current = null
         party = null
         viewers.clear()
+        blocked.clear()
         closeWires(wires.keys.toList())
         changed()
     }
@@ -169,24 +172,20 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
         ids.flatMap { wires.remove(it)?.toList().orEmpty() }.forEach { runCatching { it.close() } }
     }
 
-    /** A fresh viewer code. [rotate] keeps the previous code alive for the short grace period. */
-    @Synchronized fun code(rotate: Boolean = false): Ticket {
-        val b = current ?: throw HubError(409, "Start a broadcast first.")
-        insist(b.otpRequired, 409, "This broadcast does not use codes.")
-        return access.issue(scope(b.id), CodeLifetime.VIEWER, if (rotate) CodeLifetime.ROTATION_GRACE else 0)
-    }
-
-
-    /** Joins broadcast [id]; returns the viewer's cookie token. */
-    @Synchronized fun join(id: String, code: String, name: String, client: String): String {
+    /**
+     * The paired device [peer] joins broadcast [id] under its paired name; returns the viewer's cookie token. The same
+     * device joining again (a reload, the app reopening) takes its old place instead of a second one.
+     */
+    @Synchronized fun join(id: String, peer: HubPeer, client: String): String {
         val b = current?.takeIf { it.id == id } ?: throw HubError(404, "This broadcast has ended.")
+        insist(peer.id !in blocked, 403, "The host removed you from this broadcast.")
         val time = clock()
         expire(time)
+        viewers.entries.filter { it.value.peerId == peer.id }.forEach { (key, old) -> viewers.remove(key); closeWires(listOf(old.id)) }
         insist(viewers.size < b.maxViewers, 409, "This broadcast is full. Try again later.")
-        if (b.otpRequired) access.consume(scope(b.id), code.trim().uppercase(), client)
-        val label = name.filter { !it.isISOControl() }.trim().take(40).ifBlank { "Viewer" }
+        val label = peer.name.filter { !it.isISOControl() }.trim().take(40).ifBlank { "Viewer" }
         val key = token(32)
-        viewers[key] = BroadcastViewer(token(8), label, client, time, time + SESSION_MS)
+        viewers[key] = BroadcastViewer(token(8), label, client, time, time + SESSION_MS, peer.id)
         changed()
         return key
     }
@@ -195,7 +194,12 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
     @Synchronized fun viewer(id: String, key: String): Pair<Broadcast, BroadcastViewer> {
         val b = current?.takeIf { it.id == id } ?: throw HubError(410, "This broadcast has ended.")
         val time = clock()
-        val v = viewers[key]?.takeIf { it.until > time } ?: throw HubError(401, "Enter the broadcast code to watch.")
+        val v = viewers[key]?.takeIf { it.until > time } ?: throw HubError(401, "Open the broadcast again from the hub.")
+        if (v.peerId.isNotEmpty() && !access.live(v.peerId)) {
+            // The host disconnected this device from the hub: it stops watching too.
+            viewers.remove(key); closeWires(listOf(v.id)); changed()
+            throw HubError(401, "This device isn't connected to the hub any more. Connect again to watch.")
+        }
         v.lastSeen = time
         return b to v
     }
@@ -204,13 +208,14 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
 
     /** Host removes a viewer: its cookie stops working and its open streams are closed. */
     @Synchronized fun remove(viewerId: String) {
+        viewers.values.filter { it.id == viewerId }.forEach { if (it.peerId.isNotEmpty()) blocked += it.peerId }
         if (viewers.entries.removeAll { it.value.id == viewerId }) { closeWires(listOf(viewerId)); changed() }
     }
 
     /** Public facts shown before joining: no file list. */
     @Synchronized fun info(id: String): JSONObject {
         val b = current?.takeIf { it.id == id } ?: throw HubError(404, "This broadcast has ended.")
-        return obj("id" to b.id, "title" to b.title, "otp" to b.otpRequired, "files" to b.items.size, "screen" to b.live)
+        return obj("id" to b.id, "title" to b.title, "files" to b.items.size, "screen" to b.live)
     }
 
     @Synchronized fun viewers(): List<BroadcastViewer> = viewers.values.sortedBy { it.joined }

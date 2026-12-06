@@ -77,27 +77,6 @@
       <p class="hint">Connecting to the host…</p>
     </section>
 
-    <!-- Join: OTP gate -->
-    <section id="gate" class="center-screen" hidden>
-      <form id="join-form" class="glass card join" autocomplete="off">
-        <div class="emblem-hero" aria-hidden="true"><img src="/brand.png" alt=""></div>
-        <p class="eyebrow" id="gate-kind">Broadcast</p>
-        <h2 id="gate-title">Join the broadcast</h2>
-        <p id="gate-hint" class="hint">Ask the host for the viewer code. It lasts 15 seconds and works once.</p>
-        <label class="field-label" for="name">Your name</label>
-        <input id="name" class="input" maxlength="40" autocomplete="nickname" placeholder="Shown to the host">
-        <div id="code-row" class="code-row">
-          <label class="field-label" for="code">Viewer code</label>
-          <div class="otp" id="otp">
-            <input id="code" class="otp-input" maxlength="24" inputmode="text" autocapitalize="characters" autocomplete="one-time-code" spellcheck="false" aria-describedby="gate-hint">
-            <div class="otp-boxes" aria-hidden="true"><span></span><span></span><span></span><span></span><i></i><span></span><span></span><span></span><span></span></div>
-          </div>
-        </div>
-        <button type="submit" class="button primary block" id="join-button"><span>Watch</span><svg><use href="#i-play"/></svg></button>
-        <p id="gate-message" class="message" role="alert" hidden></p>
-      </form>
-    </section>
-
     <!-- Ended / unavailable -->
     <section id="ended" class="center-screen" hidden>
       <div class="glass card join">
@@ -107,6 +86,7 @@
         <!-- beta53 (owner): Try again only where it can help; Exit always. -->
         <div class="ended-actions">
           <button id="retry" type="button" class="button secondary block">Try again</button>
+          <button id="to-hub" type="button" class="button primary block" hidden>Open the hub page</button>
           <button id="exit" type="button" class="button ghost block"><svg><use href="#i-leave"/></svg><span>Exit</span></button>
         </div>
       </div>
@@ -114,13 +94,6 @@
 
     <!-- Room: player + library -->
     <section id="room" class="room" hidden>
-      <div id="party" class="party glass" role="status" hidden>
-        <span class="party-icon"><svg><use href="#i-party"/></svg></span>
-        <div class="party-text"><strong>Watch party</strong><span id="party-text">In sync with the host</span></div>
-        <button id="party-join" type="button" class="button primary small" hidden>Tap to join playback</button>
-        <button id="party-toggle" type="button" class="button secondary small">Watch on my own</button>
-      </div>
-
       <div id="theater" class="theater" hidden>
         <div id="stage" class="stage" tabindex="-1">
           <video id="video" playsinline preload="metadata"></video>
@@ -141,6 +114,7 @@
           <div class="spinner" id="spinner" hidden aria-hidden="true"></div>
           <div class="live-top" id="live-top" hidden><span class="live-badge"><i></i>LIVE</span><span id="live-stats" class="live-stats"></span></div>
           <button id="live-sound" type="button" class="button primary small live-sound" hidden><svg><use href="#i-volume"/></svg><span>Tap for sound</span></button>
+          <button id="party-sound" type="button" class="button primary small live-sound" hidden><svg><use href="#i-volume"/></svg><span>Tap for sound</span></button>
           <p id="media-error" class="media-error" role="alert" hidden></p>
           <!-- beta53: the host phone preparing the audio track this viewer picked. -->
           <div id="prep" class="prep" role="status" aria-live="polite" hidden>

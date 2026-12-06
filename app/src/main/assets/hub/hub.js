@@ -184,7 +184,7 @@ function render(state) {
   selectView(view); transfers.render(state); renderBroadcast(state); renderClips(state);
   if(state.self.host) renderDevices(state);
 }
-/** A running broadcast opens in its own player page; viewers there need the host's 30-second code. */
+/** A running broadcast opens in its own player page; this paired browser joins it as it is (beta69: no codes, no links). */
 function renderBroadcast(state) {
   const b = state.broadcast || {};
   by("broadcast-idle").hidden = !!b.active;
@@ -192,7 +192,7 @@ function renderBroadcast(state) {
   if (!b.active) return;
   by("broadcast-title").textContent = b.title || "Broadcast";
   by("broadcast-detail").textContent = [b.screen ? "Live screen" : b.files + (b.files === 1 ? " file" : " files"),
-    b.otp ? "Ask the host for a viewer code" : "Open to everyone on this network"].join(" · ");
+    b.party ? "Watch party on" : "For devices paired with this hub"].join(" · ");
   by("broadcast-open").href = "/b/" + encodeURIComponent(b.id);
 }
 async function start() {
