@@ -2,6 +2,13 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta68: live QR scanner (owner)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Live scanner (`LiveQrScanner`, `LiveQrScreen`, `QrFrameReader`; CameraX preview + analysis, ZXing per frame), torch, screenshot, photo fallback | ✅ code + tests (`Beta68Test`: generated frames, manifest, screen states) · *Test this* on a phone (N-153) |
+| 2 | CAMERA permission (camera not required), privacy policy 2026-12-06.1 (owner agreed) | ✅ code + `PrivacyTest` (N-153) |
+
 ## 2.0.0-beta67: status colours that read in every theme (owner)
 
 | # | Item | Status |

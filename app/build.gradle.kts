@@ -49,8 +49,8 @@ android {
         // Android 11 and newer; built and tuned for Android 16.
         minSdk = 30
         targetSdk = 36
-        versionCode = 277
-        versionName = "2.0.0-beta67"
+        versionCode = 278
+        versionName = "2.0.0-beta68"
         // PRISM Cloud (N-31): an optional Telegram app ID baked into the build, from local.properties
         // (prism.telegramApiId / prism.telegramApiHash) or the environment. Never committed. Without one, the app
         // asks the user for their own from my.telegram.org.
@@ -178,6 +178,10 @@ dependencies {
     implementation(libs.nanohttpd)
     implementation(libs.bouncycastle.pkix)
     implementation(libs.zxing.core)
+    // beta68: the live QR scanner (owner). CameraX handles the phone makers' camera quirks; Apache-2.0 like the rest of AndroidX.
+    implementation(libs.camerax.camera2)
+    implementation(libs.camerax.lifecycle)
+    implementation(libs.camerax.view)
     // TDLib (Telegram's client library) for PRISM Cloud. The AAR's checksum is pinned below.
     implementation(libs.tdlib)
     debugImplementation(libs.compose.ui.tooling)

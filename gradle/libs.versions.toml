@@ -18,6 +18,7 @@ newpipe = "v0.27.1"
 nanohttpd = "2.3.1"
 bouncycastle = "1.83"
 zxing = "3.5.3"
+camerax = "1.7.0"
 orgJson = "20250517"
 jankstats = "1.0.0"
 tdlib = "1.8.56"
@@ -47,6 +48,9 @@ youtubedl-ffmpeg = { module = "io.github.junkfood02.youtubedl-android:ffmpeg", v
 nanohttpd = { module = "org.nanohttpd:nanohttpd", version.ref = "nanohttpd" }
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
+camerax-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
+camerax-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
+camerax-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 org-json = { module = "org.json:json", version.ref = "orgJson" }
 tdlib = { module = "com.github.tdlibx:td", version.ref = "tdlib" }
 androidx-jankstats = { module = "androidx.metrics:metrics-performance", version.ref = "jankstats" }

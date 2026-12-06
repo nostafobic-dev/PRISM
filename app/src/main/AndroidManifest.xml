@@ -28,6 +28,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.wifi.direct" android:required="false" />
+    <!-- beta68: the live QR scanner; asked the first time it opens. Phones without a camera can still install PRISM. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- TDLib's library manifest asks for backups; PRISM keeps them off so a Telegram session never lands in a phone backup. -->
     <!-- Files → Apps (N-41): see the apps that show in the launcher, to back up their APKs. The list stays on the phone. -->

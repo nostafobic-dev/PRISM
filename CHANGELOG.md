@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2.0.0-beta68 · 2026-12-06
+
+The owner: "the qr code scanner isn't live, it first takes the photo and decode. Implement the live qr scanning via camera." They agreed to drop the "no camera permission" promise for it.
+
+**Changed**
+- **Live QR scanner** (N-153). Scanning a code (Hub → pair or send to a phone, Watch a broadcast) opens the camera full screen and reads it as you point: the camera is dimmed around a rounded frame with corner marks and a soft sweeping line; the moment a code is in view the marks turn green, the phone ticks, and the scanner closes with the code. A torch switch at the top, **Use a screenshot** at the bottom, ✕ to close. The camera stops as soon as the scanner closes.
+- PRISM asks for the **camera permission** the first time you open the scanner. Refuse it and the scanner works as before: your camera app takes one photo, read and deleted straight away. If the camera can't open, **Take a photo instead** does the same.
+- **Privacy policy 2026-12-06.1** (shown once): PRISM now uses the camera for the live scanner only, reads the picture on the phone, saves and sends nothing; the permission can be taken back in Android's settings.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta68 (278)`; the updated privacy policy shows once.
+- [ ] Hub → Share → pair or send to a phone → scan: allow the camera; point at the other phone's QR code: it's read at once (green frame, a tick), no photo step.
+- [ ] Watch → Scan a broadcast QR code the same way. Try a code on a phone in dark mode (light on dark).
+- [ ] Torch on and off in a dark room; **Use a screenshot**; ✕ closes and the camera light/indicator goes off.
+- [ ] Take the camera permission back in Android's settings, scan again: your camera app opens for one photo, as before.
+- [ ] Everything in beta67's and earlier **Test this** below.
+
 ## 2.0.0-beta67 · 2026-12-06
 
 The owner, testing before the first stable release, with five Remote access screenshots: the green "Tailscale is connected" line "doesn't catch the eye" in some light themes; change its colour so it shows in every theme, dark ones too, and "check if similar things exist somewhere else in the app. Fix it everywhere."

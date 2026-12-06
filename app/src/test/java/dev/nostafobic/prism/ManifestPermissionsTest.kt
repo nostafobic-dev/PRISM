@@ -29,14 +29,15 @@ class ManifestPermissionsTest {
             "android.permission.REQUEST_INSTALL_PACKAGES" to "the app installer",
             "android.permission.RECORD_AUDIO" to "sharing app sound with the screen",
             "android.permission.WAKE_LOCK" to "long transfers",
+            "android.permission.CAMERA" to "the live QR scanner (beta68, the owner's choice over beta11's camera-app photo)",
         )
         for ((permission, why) in needed) assertTrue("$permission is missing ($why)", permission in requested)
     }
 
     @Test fun droppedPermissionsStayDropped() {
-        // Wi-Fi Direct left in beta11; QR codes are read from a camera-app photo, never with PRISM's own camera.
+        // Wi-Fi Direct left in beta11. (The camera came back in beta68 for the live QR scanner, at the owner's request.)
         for (permission in listOf("android.permission.NEARBY_WIFI_DEVICES", "android.permission.ACCESS_FINE_LOCATION",
-            "android.permission.ACCESS_COARSE_LOCATION", "android.permission.CAMERA")) {
+            "android.permission.ACCESS_COARSE_LOCATION")) {
             assertTrue("$permission must not be requested", permission !in requested)
         }
     }

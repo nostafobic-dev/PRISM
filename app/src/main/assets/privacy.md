@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-05.3 · applies to PRISM 2.0.0-beta55 and later
+Version 2026-12-06.1 · applies to PRISM 2.0.0-beta68 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -90,7 +90,7 @@ PRISM can install an app file (.apk, .apks or .xapk) that you tap in Files or in
 - **Record audio:** only for sharing other apps' sound during screen sharing.
 - **Biometrics** (USE_BIOMETRIC): to ask Android for your fingerprint, face or screen lock when you open the Safe or use the app lock. Android does the check; PRISM never sees your fingerprint, face or screen-lock PIN.
 - **Wake lock:** keeps the phone awake during long transfers and broadcasts.
-- **No camera permission.** To read a QR code, PRISM asks your camera app to take one photo (or you pick a screenshot). PRISM reads the code on the phone and deletes the photo straight away.
+- **Camera** (CAMERA): only for the live QR scanner, asked the first time you open it. PRISM reads the camera picture on the phone, frame by frame, to find a QR code and stops the camera as soon as it finds one or you close the scanner. It saves no photo or video and sends nothing anywhere. If you don't allow it, PRISM asks your camera app to take one photo instead (or you pick a screenshot), reads the code on the phone and deletes the photo straight away.
 
 ## Children
 
@@ -100,6 +100,7 @@ PRISM isn't directed at children and doesn't knowingly collect anything from any
 
 - Sign out of Telegram in PRISM to remove the session and keys from the phone (your files stay in your Telegram until you delete them there or in PRISM).
 - Turn off camera-roll backup, remote access or any hub feature at any time.
+- Take back the camera permission in Android's settings at any time; the QR scanner then uses your camera app instead.
 - Clear PRISM's storage or uninstall it to remove everything PRISM kept on the phone.
 
 ## Changes and contact
