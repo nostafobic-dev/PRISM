@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-06.5 · applies to PRISM 2.0.0-beta75 and later
+Version 2026-12-06.6 · applies to PRISM 2.0.0-beta77 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -10,6 +10,7 @@ PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in
 - PRISM only connects to the internet when you ask it to: to download from a link, or to use your own Telegram (Cloud).
 - Everything PRISM keeps stays on your phone, in PRISM's private storage or in the folders you choose.
 - **Cloud** stores your files in **your own Telegram account**. Encrypted folders and the Safe are encrypted on the phone first, so Telegram can't read them.
+- **Photo albums** are recognised on your phone, by an image model built into PRISM. No photo is sent anywhere to be recognised.
 - You can delete everything: sign out of Telegram in PRISM, clear PRISM's storage, or uninstall it.
 
 ## What PRISM connects to, and when
@@ -32,6 +33,7 @@ PRISM sends nothing anywhere else.
 - **Remembered keys.** After you unlock the cloud, and the Safe, once on a phone, PRISM keeps their keys on that phone (sealed by Android's Keystore) so you don't type the passphrase again. The Safe still asks for your fingerprint, face or screen lock each time it opens. Uninstalling PRISM, clearing its data, signing out or "Forget the key on this phone" removes them; another phone asks for the passphrase or recovery key once.
 - **Your Telegram name, @username and profile photo**, to show on the profile button. Kept in PRISM's private storage (name and username encrypted) and removed when you sign out. If the session is ended from another device, they are removed from storage too; the profile button keeps showing them, marked "Signed out", only until you sign in again or PRISM closes.
 - **Last error report.** If PRISM closes unexpectedly, or a background job fails in a way it shouldn't, PRISM saves that error's technical details (which can include a file name), the PRISM and Android versions and the phone model in its private storage, so you can copy them into a bug report from You → Last error report. It's never sent anywhere; Clear removes it.
+- **Photo albums** (only after you tap Sort photos): which album each photo or video was sorted into, a small fingerprint of each picture for finding look-alikes, your album names and the photos you moved. In PRISM's private storage; the cloud's are encrypted with a key held by Android's Keystore.
 - Android app backups are turned off for PRISM, so none of this goes into a phone or Google backup.
 
 ## Beta log (test builds only)
@@ -67,6 +69,16 @@ Off unless you pick folders (Cloud → Settings → Folder backup). PRISM then r
 - **Folder backup** (only for folders you pick) uploads their files to your Cloud like the camera roll.
 - **App backup** sees the list of apps that appear in your launcher, to copy the install files of the apps you pick into Downloads / PRISM / Apps or your Cloud. The list stays on the phone.
 
+## Photo albums
+
+Off until you tap **Sort photos** (on the Files home for the phone, on the Cloud home for your cloud).
+
+- **On the phone, nothing sent.** PRISM looks at a small picture of each photo and video (Android's thumbnail, or for the cloud the preview already stored with the file) with an image model that is part of the app (Google's EfficientNet-Lite0, run by LiteRT, formerly TensorFlow Lite) and with Android's own face finder. Neither connects to the internet, and PRISM doesn't send your photos, their contents or the results anywhere. For the cloud, the previews are downloaded from your own Telegram, as when you browse it.
+- **What it works out.** Which album each picture goes in (selfies and portraits, people, pets and animals, food and drinks, nature and travel, city and places, home and things, screenshots), from what the model sees, whether there are faces (not who they are: PRISM doesn't recognise or compare faces), and file and folder names for screenshots. It also keeps a small fingerprint of each picture, made of its rough light and dark pattern and average colour, to find look-alikes. It can't be turned back into the picture.
+- **Where it's kept.** On this phone only: the phone's albums in PRISM's private storage, the cloud's encrypted with a key held by Android's Keystore. They aren't uploaded to your cloud, so another phone sorts its own. The Safe is never sorted.
+- **Look-alikes** (Files → Clean, and the Cloud's Albums) compare those fingerprints on the phone. Nothing is deleted unless you tap Delete and confirm.
+- **Turning it off.** Files → Settings or Cloud → Settings → **Forget albums** turns albums off and deletes what was sorted, your moves included; your photos stay. Signing out of the cloud forgets the cloud's albums.
+
 ## Installing apps
 
 PRISM can install an app file (.apk, .apks or .xapk) that you tap in Files or in your Cloud, for example an app you backed up. It uses Android's installer, and Android asks you to confirm every install. PRISM never installs anything on its own.
@@ -100,6 +112,7 @@ PRISM isn't directed at children and doesn't knowingly collect anything from any
 
 - Sign out of Telegram in PRISM to remove the session and keys from the phone (your files stay in your Telegram until you delete them there or in PRISM).
 - Turn off camera-roll backup, remote access or any hub feature at any time.
+- Forget photo albums (Files or Cloud → Settings) to turn them off and delete what PRISM sorted.
 - Take back the camera permission in Android's settings at any time; the QR scanner then uses your camera app instead.
 - Clear PRISM's storage or uninstall it to remove everything PRISM kept on the phone.
 

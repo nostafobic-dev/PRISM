@@ -83,6 +83,14 @@ Your own Telegram account as cloud storage. There's no PRISM server: files go to
 - Photos open inside PRISM; videos and songs play in PRISM's player. Other kinds of files open in another app only after a warning, because that app gets a decrypted copy.
 - **Safe settings**: **Unlock with fingerprint** (on this phone), **Ask for both** (passphrase and fingerprint every time), **Lock now**. The Safe also locks when you leave the Cloud tab, or two minutes after you leave PRISM. Screenshots are blocked while it's open.
 
+### Photo albums
+On the **Files** home (your phone) and the **Cloud** home (your cloud), under Kinds.
+- **Sort photos** starts it. PRISM looks at each photo and video on the phone itself (nothing is sent anywhere) and puts it in an album: Selfies & portraits, People, Pets & animals, Food & drinks, Nature & travel, City & places, Home & things, Screenshots. The count shows how far it is; **Stop** keeps what's done and **Sort now** carries on. New photos are sorted when the home opens.
+- Tap an album to see it as the photo grid. To put a photo somewhere else: hold it, **More → Move to album**, and pick one or **New album…**.
+- The **pencil** next to Albums: rename, hide (the photos stay), make your own album, remove your own.
+- **Look-alikes** (Files → Clean → Look-alikes, or under the Cloud's albums): groups of photos that look the same. The biggest is kept; tap a photo to keep or delete it, hold it to look closer, then **Delete**.
+- **Forget albums** (Files or Cloud → Settings) turns it off and deletes what was sorted. The Safe is never sorted.
+
 ### Settings
 **Glass intensity** moves the glass from Clear to Tinted. **Live blur** (Android 12+) blurs what scrolls under the top and tab bars; turn it off if scrolling feels slow. **Spectrum light** turns the color accents on and off (so does the RGB chip in the top bar). **Nearby → Fast phone-to-phone transfer** turns on the beta native transfer (off by default).
 

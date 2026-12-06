@@ -2,6 +2,31 @@
 
 Newest first.
 
+## 2.0.0-beta77 · 2026-12-06
+
+The owner: "I just found a repo which sorts photos by many kinds, maybe we can add its feature to our cloud and files side … Always check for malware, hidden scripts before implementation." The repo (kairothq/claude-photo-sorter) was read file by file first: no malware or hidden code, but it sends previews to Claude or another online service to label them. The owner chose to recognise photos **on the phone**, albums on the **Files and Cloud** sides, plus **look-alike duplicates** and **editable albums**.
+
+**Added**
+- **Photo albums** (N-170, N-171). Tap **Sort photos** in the new **Albums** section of the Files home (your phone) or the Cloud home (your cloud). PRISM looks at each photo and video on the phone itself and sorts it into **Selfies & portraits, People, Pets & animals, Food & drinks, Nature & travel, City & places, Home & things** and **Screenshots** (screen recordings too). A real count shows how far it is ("120 of 3,400"), **Stop** stops at once and keeps what's done, and **Sort now** carries on later. After the first time, new photos are sorted whenever the home opens.
+- **Album pages**: an album opens as the photo grid, with the same selecting, sharing, moving and deleting as everywhere in Files and the Cloud.
+- **Move to album**: hold photos, **More → Move to album**, pick an album or make a **New album…**.
+- **Edit albums** (the pencil next to Albums): rename any album, hide the ones you don't want, make your own and remove them. Both sides share the list.
+- **Look-alikes**: **Files → Clean → Look-alikes**, and **Look-alikes** under the Cloud's albums. Bursts, edits and re-saved copies of the same photo, even when they aren't identical files; the biggest of each is kept, the rest picked to delete (tap to change, hold to look closer). Two screenshots only count when their pixels match too, not just the layout.
+- **Forget albums** in Files → Settings and Cloud → Settings turns albums off and deletes what was sorted; your photos stay. Signing out of the cloud forgets the cloud's albums.
+- The image model is Google's **EfficientNet-Lite0** run by **LiteRT** (TensorFlow Lite), both Apache-2.0 and pinned by checksum; faces come from Android's own face finder. Nothing is sent anywhere to recognise a photo. The arm64 APK grows by about 10 MB.
+- **Privacy policy 2026-12-06.6** (shown once): a Photo albums section.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta77 (287)`; the privacy policy shows once, with Photo albums.
+- [ ] **Files home → Albums → Sort photos**: the count goes up, albums appear as it goes, and the photos are in sensible albums (tell me which ones went wrong: that tunes the rules). Try Stop, then Sort now.
+- [ ] Open an album: the grid, then hold a photo → More → **Move to album** → another album, and → **New album…**.
+- [ ] The pencil next to Albums: rename one, hide one, make your own, remove it.
+- [ ] **Files → Clean → Look-alikes**: photos taken in a burst or saved twice are grouped; delete the extras.
+- [ ] **Cloud home → Albums → Sort photos** (needs the cloud's previews; videos and photos uploaded by PRISM have them), then its **Look-alikes**.
+- [ ] How long sorting takes on your phone (about how many photos per minute), and whether the phone gets warm.
+- [ ] **Forget albums** in Files → Settings and Cloud → Settings.
+- [ ] Everything in beta76's and earlier **Test this** below.
+
 ## 2.0.0-beta76 · 2026-12-06
 
 The owner, with a beta log and two screenshots: "need to fix this broken tabs, it happens when I switch to the corner tabs … And, add the swipe move feature all over the app. Serious problem: I can't change the tabs, the app crashes … Before send it to me, you should test everything."

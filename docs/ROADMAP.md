@@ -2,6 +2,16 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta77: photo albums on the Files and Cloud sides (owner's idea, after kairothq/claude-photo-sorter)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | LiteRT 1.4.2 + EfficientNet-Lite0 int8 in the app, pinned (`verifyLitert`), labels to six groups (`tools/photos/kinds.py`), licence notice | ✅ code + test (model checksum, label table) (N-170) |
+| 2 | Album rules (names, faces, weighted groups), look-alike prints (DCT hash, colour, screenshots' pixels), the album book, the cloud's sealed on the phone | ✅ code + test (`PhotoAlbumsTest`) (N-170) |
+| 3 | Sorting runner: cancellable, real progress, saved as it goes, only new or changed files, refresh on the homes | ✅ code + test |
+| 4 | Albums section on the Files and Cloud homes, album pages, Move to album, Edit albums, Look-alikes (Clean and Cloud), Forget albums | ✅ code + test + pictures (`Beta77Test`) (N-171) |
+| 5 | The real model on a phone: accuracy on the owner's photos, speed, warmth | ⏳ owner's phone test |
+
 ## 2.0.0-beta76: the tab-change crash, Meniscus end tabs, swipe between pages (owner's log and screenshots)
 
 | # | Item | Status |
