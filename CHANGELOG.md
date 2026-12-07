@@ -2,6 +2,26 @@
 
 Newest first.
 
+## 2.0.0-beta82 · 2026-12-07
+
+The owner, with screenshots: `http://192.168.69.103:7743` opened the hub, but typing `192.168.69.103:7743` made Brave try `https://` and show "Your connection is not private". The owner's idea: browsers always use http, apps use https, and the app silently sends a text before connecting so the hub knows it's PRISM. The owner then chose a fixed hello and to keep encrypted browsers as a switch.
+
+**Fixed**
+- **Typing the hub's address without `http://` opens it with no warning** (N-189). PRISM apps now begin their secure connection with a short, fixed hello; a browser's https attempt has none, so the hub turns it away and Brave and Chrome load `http://` by themselves.
+
+**Added**
+- **Hub → Browser setup → Let browsers use https://** (off): turn it on only for computers that trust this phone's certificate (the steps below it); then browsers can use `https://` as before.
+- Privacy policy 2026-12-07.2: how apps and browsers connect.
+
+**Note:** update PRISM on **both** phones: an older PRISM can't join a beta82 hub (it doesn't send the hello), and a beta82 phone can't join an older hub.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta82 (292)`.
+- [ ] Start the hub; on another device type the address **without** `http://` (Brave, Chrome): the hub opens, no warning. With `http://`: the same.
+- [ ] A second phone with beta82: **Join** with the address and code, send a file both ways, watch a broadcast.
+- [ ] Hub → Browser setup → **Let browsers use https://** on: `https://…` in a browser shows the certificate warning again (or opens, if the certificate is installed). Turn it off again.
+- [ ] Everything in beta81's and earlier **Test this** below.
+
 ## 2.0.0-beta81 · 2026-12-07
 
 The owner asked whether PRISM works with any VPN, like 1.1.1.1. Downloads, the Cloud and the hub on Wi-Fi work through any VPN; Remote access needs one that puts your devices in a private network. The owner: "show a note for non-private VPNs".

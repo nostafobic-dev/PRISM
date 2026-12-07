@@ -592,6 +592,14 @@ internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: 
         }
         GlassPanel {
             SectionTitle("Encrypted in a browser", "Optional. Once on each device.")
+            // beta82 (owner, N-189): off by default, so a browser that tries https:// first (Brave, Chrome when the address
+            // is typed without http://) is turned away and opens the http:// page with no warning.
+            val store = remember { GrabStore.get(context) }
+            val prefs by store.settings.collectAsStateWithLifecycle()
+            ToggleRow("Let browsers use https://",
+                if (prefs.browserTls) "On: browsers that trust this phone's certificate can use https://. Others may show a warning when they try https:// first."
+                else "Off: browsers always get http://, even when the address is typed without it, so there's no warning. PRISM apps always encrypt.",
+                prefs.browserTls, { on -> store.setPreferences { it.copy(browserTls = on) } })
             Note(HubTrust.WHY)
             // beta55 (owner): button rows share the width equally instead of wrapping at different widths.
             dev.nostafobic.prism.design.ButtonRow {

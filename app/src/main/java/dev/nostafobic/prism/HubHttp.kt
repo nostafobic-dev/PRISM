@@ -36,12 +36,18 @@ internal interface HubRoutes {
  * open the hub without a certificate warning; their cookies are `prism` and `prism-b` and their sessions only work
  * from the address that paired. HTTPS keeps working on the same port: PRISM apps always use it (with the pinned
  * certificate), and so does anyone who comes through a public tunnel (the loopback listener, or a tunnel's host name).
+ * beta82 (N-189): PRISM apps say [HubHello] first; browsers get HTTPS only with [browserTls].
  */
 internal class HubHttp(private val address: String, port: Int, private val tls: SSLContext, private val routes: HubRoutes,
     /** Extra Host values the user set up for remote access (N-35); everything else is refused, as before. */
     private val aliases: () -> Set<String> = { emptySet() },
     /** Browsers may use plain HTTP on this listener's own address (Wi-Fi, hotspot, VPN; never loopback or a tunnel). */
-    private val plainHttp: Boolean = false) :
+    private val plainHttp: Boolean = false,
+    /**
+     * beta82 (N-189): whether a TLS connection without PRISM's hello ([HubHello]), that is a browser's, is served
+     * (Browser setup › Encrypted in a browser). Off on phones by default: the browser is turned away and falls back to http://.
+     */
+    private val browserTls: () -> Boolean = { true }) :
     NanoHTTPD(address, port) {
     private val socket = ThreadLocal<Socket>()
     /** True while this thread serves a plain-HTTP connection. */
@@ -88,24 +94,57 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         class Plain(val input: InputStream) : Wire
     }
 
-    /** What this connection speaks: TLS (the socket layered over it) or plain HTTP. Null when it closed or stayed silent. */
+    /**
+     * What this connection speaks: TLS (the socket layered over it) or plain HTTP. Null when it closed, stayed silent or
+     * was turned away. beta82 (N-189): PRISM apps begin with [HubHello]; TLS without it is a browser's, served only
+     * when [browserTls] allows, else refused so the browser falls back to http://.
+     */
     private fun wire(connection: Socket, stream: InputStream): Wire? {
         if (ON_ANDROID) {
             // Peek at the first byte without consuming it, then layer TLS over the untouched socket
-            // (the same server-side pattern OkHttp's MockWebServer uses on Android).
+            // (the same server-side pattern OkHttp's MockWebServer uses on Android). The hello is read off the raw,
+            // unbuffered socket stream, so TLS starts right after it.
             val first = peekFirstByte(connection) ?: return null
-            if (first != TLS_HANDSHAKE) return Wire.Plain(stream)
-            return Wire.Tls(configure(tls.socketFactory.createSocket(connection, connection.inetAddress.hostAddress, connection.port, true) as SSLSocket))
+            return when {
+                first == HubHello.FIRST -> {
+                    if (connection.getInputStream().read() != HubHello.FIRST || !HubHello.readRest(connection.getInputStream())) return null
+                    Wire.Tls(configure(tls.socketFactory.createSocket(connection, connection.inetAddress.hostAddress, connection.port, true) as SSLSocket))
+                }
+                first != TLS_HANDSHAKE -> Wire.Plain(stream)
+                browserTls() -> Wire.Tls(configure(tls.socketFactory.createSocket(connection, connection.inetAddress.hostAddress, connection.port, true) as SSLSocket))
+                else -> { refuse(connection, connection.getInputStream()); null }
+            }
         }
         // Desktop JVM (tests): read the byte and give it back through the JDK's "consumed input" overload.
         val buffered = PushbackInputStream(stream, 1)
-        val first = buffered.read()
+        var first = buffered.read()
         if (first < 0) return null
+        val hello = first == HubHello.FIRST
+        if (hello) {
+            if (!HubHello.readRest(buffered)) return null
+            first = buffered.read()
+            if (first != TLS_HANDSHAKE) return null
+        }
         buffered.unread(first)
         if (first != TLS_HANDSHAKE) return Wire.Plain(buffered)
+        if (!hello && !browserTls()) { refuse(connection, buffered); return null }
         val layered = javax.net.ssl.SSLSocketFactory::class.java.getMethod("createSocket", Socket::class.java, InputStream::class.java,
             Boolean::class.javaPrimitiveType).invoke(tls.socketFactory, connection, buffered, true)
         return Wire.Tls(configure(layered as SSLSocket))
+    }
+
+    /**
+     * Turns a browser's TLS attempt away (beta82): reads the hello it sent (so closing doesn't reset the connection
+     * first), answers a TLS alert and closes. Brave and Chrome then load the same address over http://.
+     */
+    private fun refuse(connection: Socket, input: InputStream) {
+        runCatching {
+            connection.soTimeout = 500
+            val sink = ByteArray(4096)
+            input.read(sink)
+            connection.getOutputStream().apply { write(HubHello.REFUSAL); flush() }
+            connection.shutdownOutput()
+        }
     }
 
     private fun configure(ssl: SSLSocket) = ssl.apply {
@@ -178,7 +217,11 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         insist(claimed == own || (claimed != null && claimed in aliases()), 403, "Use the local address shown on the phone.")
         val host = claimed!!
         val plain = plainWire.get() == true
-        if (plain && !(plainHttp && claimed == own)) return upgrade(host, path)
+        // beta82: with browsers' https turned off there's nothing to send them to on loopback or an alias.
+        if (plain && !(plainHttp && claimed == own)) {
+            insist(browserTls(), 403, "Open the address shown on the phone, http://$own.")
+            return upgrade(host, path)
+        }
         val reading = req.method == Method.GET || req.method == Method.HEAD
         if (!reading) {
             val scheme = if (plain) "http://" else "https://"

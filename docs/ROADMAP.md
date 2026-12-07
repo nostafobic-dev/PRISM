@@ -2,6 +2,13 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta82: no certificate warning when the address is typed without http://
+
+| # | Item | Status |
+|---|---|---|
+| 1 | PRISM apps say a fixed hello before TLS; browsers' TLS turned away (TLS alert) so they fall back to http://; loopback says where to go | ✅ code + test (`Beta82Test`, real TLS and raw sockets; all TestHub tests now connect with the hello) (N-189) |
+| 2 | Browser setup › Let browsers use https:// (off by default) | ✅ code + test (`Beta82Test`) (N-189) |
+
 ## 2.0.0-beta81: a note for non-private VPNs
 
 | # | Item | Status |

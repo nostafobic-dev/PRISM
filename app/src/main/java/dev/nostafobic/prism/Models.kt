@@ -139,6 +139,8 @@ data class Preferences(
     val motion: String = "classic",
     val icons: String = "prism",
     val bar: String = "glass",
+    /** beta82 (N-189): browsers may use https:// on the hub (Browser setup › Encrypted in a browser); off, they get http://. */
+    val browserTls: Boolean = false,
 ) {
     companion object { const val HUB_PORT = 7743 }
 
@@ -166,6 +168,7 @@ class GrabStore private constructor(context: Context) {
         prefs.getBoolean("sideHoldHint", false),
         prefs.getString("dayLook", "light") ?: "light", prefs.getString("nightLook", "dark") ?: "dark",
         prefs.getString("motion", "classic") ?: "classic", prefs.getString("icons", "prism") ?: "prism", prefs.getString("bar", "glass") ?: "glass",
+        prefs.getBoolean("browserTls", false),
     ))
     val settings = config.asStateFlow()
 
@@ -186,7 +189,8 @@ class GrabStore private constructor(context: Context) {
             .putInt("hubPort", next.hubPort).putBoolean("showHidden", next.showHidden).putString("fileOrder", next.fileSort)
             .putInt("largeMb", next.largeMb).putBoolean("toured", next.toured).putBoolean("sideHoldHint", next.sideHint)
             .putString("dayLook", next.dayLook).putString("nightLook", next.nightLook)
-            .putString("motion", next.motion).putString("icons", next.icons).putString("bar", next.bar).apply()
+            .putString("motion", next.motion).putString("icons", next.icons).putString("bar", next.bar)
+            .putBoolean("browserTls", next.browserTls).apply()
         config.value = next
         dev.nostafobic.prism.design.PrismStyle.set(next.motion, next.icons, next.bar)
     }

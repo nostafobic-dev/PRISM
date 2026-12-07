@@ -72,7 +72,7 @@ class Beta60VpnTest {
             override fun action(peer: HubPeer, data: JSONObject) = obj("ok" to true)
             override fun asset(name: String) = "<!doctype html>$name".byteInputStream()
         }
-        TestHub(routes) { aliases }.use { hub ->
+        TestHub(routes, aliases = { aliases }).use { hub ->
             fun get(host: String): String {
                 val port = hub.http.listeningPort
                 val socket = hub.client.socketFactory.createSocket(Socket("127.0.0.1", port), "127.0.0.1", port, true) as SSLSocket

@@ -170,7 +170,7 @@ Only devices in your own Tailscale network can reach the hub; nothing is opened 
 | What you see on the other device | Cause | Fix |
 |---|---|---|
 | "Didn't send any data" / empty page | Older builds: the address was opened with `http://` | Use the full `https://` address. Builds after beta01 redirect automatically |
-| "Your connection is not private" | The device doesn't trust the hub's certificate yet | **Hub → Connect → 1 · Trust this phone**: follow the steps for that device, check the fingerprint, then reload. PRISM never switches to plain HTTP to avoid this |
+| "Your connection is not private" | The browser tried `https://` (since beta82 the hub turns that away, so this only shows when **Hub → Browser setup → Let browsers use https://** is on) | Open the `http://` address, or install this phone's certificate on that device (Browser setup) |
 | "Took too long to respond" | The two devices can't reach each other: guest Wi-Fi or "AP/client isolation" on the router, or different networks | Use the same normal Wi-Fi, or **Nearby → Send/Receive**, or your phone's hotspot |
 | Works on the host phone only | One of the above. The host phone always reaches itself | Check the three rows above in order |
 

@@ -71,7 +71,7 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
         try {
             for (ip in hosts) {
                 // Loopback (this phone itself, and where a tunnel would arrive, N-167): HTTPS only there.
-                val listener = HubHttp(ip, port, certs.ssl, this, plainHttp = ip != "127.0.0.1")
+                val listener = HubHttp(ip, port, certs.ssl, this, plainHttp = ip != "127.0.0.1", browserTls = { store.settings.value.browserTls })
                 listener.start(20_000, true)
                 servers[ip] = listener
             }

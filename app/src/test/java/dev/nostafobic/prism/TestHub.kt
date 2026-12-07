@@ -11,8 +11,11 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManagerFactory
 
 /** A real HubHttp over TLS with a private CA, for end-to-end tests; [plainHttp] also serves browsers over plain HTTP (beta71). */
-internal class TestHub(routes: HubRoutes, plainHttp: Boolean = false, aliases: () -> Set<String> = { emptySet() }) : AutoCloseable {
+internal class TestHub(routes: HubRoutes, plainHttp: Boolean = false, aliases: () -> Set<String> = { emptySet() },
+    browserTls: () -> Boolean = { true }) : AutoCloseable {
     val client: SSLContext
+    /** How a PRISM app connects (beta82): [client]'s TLS after PRISM's hello. */
+    val app get() = HubHello.factory(client.socketFactory) { true }
     val http: HubHttp
 
     init {
@@ -29,14 +32,14 @@ internal class TestHub(routes: HubRoutes, plainHttp: Boolean = false, aliases: (
         val trusted = KeyStore.getInstance("PKCS12").apply { load(null); setCertificateEntry("prism", ca) }
         val tm = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trusted) }
         client = SSLContext.getInstance("TLS").apply { init(null, tm.trustManagers, null) }
-        http = HubHttp("127.0.0.1", 0, ssl, routes, aliases, plainHttp)
+        http = HubHttp("127.0.0.1", 0, ssl, routes, aliases, plainHttp, browserTls)
         http.start(3000, true)
     }
 
     val origin get() = "https://127.0.0.1:${http.listeningPort}"
 
     fun open(path: String, cookie: String? = null) = (URL(origin + path).openConnection() as HttpsURLConnection).apply {
-        sslSocketFactory = client.socketFactory; readTimeout = 4000; connectTimeout = 4000
+        sslSocketFactory = app; readTimeout = 4000; connectTimeout = 4000
         if (cookie != null) setRequestProperty("Cookie", cookie)
     }
 

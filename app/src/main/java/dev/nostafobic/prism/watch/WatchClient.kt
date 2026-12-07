@@ -95,7 +95,10 @@ object WatchTrust {
         if (installed) return
         synchronized(this) {
             if (installed) return
-            HttpsURLConnection.setDefaultSSLSocketFactory(SSLContext.getInstance("TLS").apply { init(null, arrayOf<TrustManager>(manager), null) }.socketFactory)
+            // beta82 (N-189): connections to hubs this phone trusts begin with PRISM's hello, so the hub speaks TLS to
+            // them; every other site gets exactly the normal TLS connection.
+            HttpsURLConnection.setDefaultSSLSocketFactory(dev.nostafobic.prism.HubHello.factory(
+                SSLContext.getInstance("TLS").apply { init(null, arrayOf<TrustManager>(manager), null) }.socketFactory) { it in hosts })
             CookieHandler.setDefault(cookies(CookieHandler.getDefault()))
             installed = true
         }
@@ -117,7 +120,7 @@ object WatchTrust {
             override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String) { seen = chain; throw CertificateException("read only") }
             override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
         }
-        val factory = SSLContext.getInstance("TLS").apply { init(null, arrayOf<TrustManager>(capture), null) }.socketFactory
+        val factory = dev.nostafobic.prism.HubHello.factory(SSLContext.getInstance("TLS").apply { init(null, arrayOf<TrustManager>(capture), null) }.socketFactory) { true }
         val url = URL(link.base + "/api/b/${link.id}/info")
         runCatching {
             (url.openConnection() as HttpsURLConnection).run {
