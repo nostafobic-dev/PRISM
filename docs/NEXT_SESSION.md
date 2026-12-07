@@ -14,7 +14,8 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 ### Now
 
 - **beta73 (tabs glide):** done and pushed by session `011tLBP4`; waiting for the owner's phone test.
-- **beta85 (theme-matching app icons):** done and pushed by session `011tLBP4`; waiting for the owner's phone test. Next: versionCode **296**, decisions from **N-194**.
+- **beta86 (Signal's icon and intro in its orange):** in progress, session `011tLBP4`. versionCode **296**, decisions from **N-194**.
+- **beta85 (theme-matching app icons):** done and pushed by session `011tLBP4`; the owner: "Nicely done". Next: versionCode **296**, decisions from **N-194**.
 - **beta84 (speed in the app's Share rows, the Glass tab bar's zoom while swiping):** done and pushed by session `011tLBP4`; the owner said "Perfect". Next: versionCode **295**, decisions from **N-193**.
 - **beta83 (faster browser → phone sending, sender's progress):** done and pushed by session `011tLBP4`; the owner tested it (2.5 GB received in the app).
 - **beta82 (no warning when the hub's address is typed without http://):** done and pushed by session `011tLBP4`; waiting for the owner's phone test. Next: versionCode **293**, decisions from **N-190**.
@@ -31,6 +32,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 ### Entries
 
+- 2026-12-07 08:26 · `011tLBP4` · beta86 · Started. Owner: Signal's icon (blue tile) looks like Voltage's, but Signal is midnight with sunset orange; redesign its icon and intro. Owner chose (from rendered options): midnight tile with an orange mark; the intro an "orange beacon" (same idea: rings, tile locks, pieces click in, name rises; in the new colours, no blue corner dot).
 - 2026-12-07 08:05 · `011tLBP4` · beta85 · **Done and pushed.** Full suite 481 tests (2 skipped, 0 failed); lint and assembleOptimized pass; APK versionCode 295, 11 launcher aliases (`.MainActivity` default on, `.Icon<Theme>` off, all → `PrismActivity`), 16 KB aligned. Sent `PRISM-2.0.0-beta85-295-arm64-v8a-optimized.apk`, the icon sheet and the question/settings screenshots. Untested off a phone: the launcher's behaviour (HyperOS) when the icon changes, the update keeping the old home-screen icon. Next: the owner's test; versionCode 296, decisions from N-194.
 - 2026-12-07 07:51 · `011tLBP4` · beta85 · Code, `Beta85Test` (3/3: aliases resolve to `PrismActivity`, one on at a time and Restore back to the manifest's states, the eleven real adaptive icons drawn, theme pick → Keep current / Change icon → You › App icon → Restore), docs done (N-193); running the full suite.
 - 2026-12-07 07:45 · `011tLBP4` · beta85 · Started. Owner: app icons that match the themes, taken from the intros; confirm before changing; keep the current icon if skipped; a Restore default icon button in settings. Owner chose: offered on theme pick plus an App icon picker; follows the theme you pick (never by itself at sunset); change without closing PRISM (warn that launchers may drop the home-screen icon); tile-less intros use their background as the tile, no Signal dot. Plan: rename the real activity to `PrismActivity`, keep `.MainActivity` as the default launcher alias (home-screen icon survives the update), one alias per theme icon.
