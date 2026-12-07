@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2.0.0-beta87 · 2026-12-07
+
+The owner, with a recording (Day at the top turned PRISM to the day theme, but the Kiln icon stayed): "the icon isn't changing if I change the theme (switch to light mode). Can you make it like it'll automatically switch, or, while switch to light mode pops up a confirmation. And in the system default mode, it'll ask to change the app icon automatically or not." The owner chose: ask on a Day/Night tap, ask once when Auto is chosen, and change the icon while PRISM is open.
+
+**Added**
+- **Day or Night at the top asks about the icon** (N-195): if the icon doesn't match the theme now showing, "Use the Linen icon too?" (Keep current / Change icon). **Do this every time** makes the icon follow Day and Night by itself from then on.
+- **Choosing Auto asks once**: "Change the app icon with day and night?" **Yes, follow**: your day theme's icon by day and your night theme's by night. **Not now**: the icon stays.
+- **You → App icon → Change with day and night**: the same, on or off. Picking an icon by hand (or Restore default icon) turns it off, so your choice stays.
+- While following, the icon changes as soon as the theme on screen changes, or when you next open PRISM after the phone switched (Android doesn't tell a closed app).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta87 (297)`.
+- [ ] Tap Day (or Night) at the top: asked about the icon; Keep current leaves it, Change icon changes it.
+- [ ] Tap Auto: asked once; Yes, follow: the icon matches the theme on screen; switch the phone's dark mode and open PRISM: the icon follows.
+- [ ] You → App icon: Change with day and night on and off; pick an icon by hand: it stays.
+- [ ] Everything in beta86's and earlier **Test this** below.
+
 ## 2.0.0-beta86 · 2026-12-07
 
 The owner: Signal's icon (a blue tile) looked like Voltage's, "but the signal colour preset includes an orange coloured environment. So, need to redesign both intro and icon." The owner chose, from four drawn options, a midnight tile with an orange mark, and an "orange beacon" intro.

@@ -112,6 +112,94 @@ internal object AppIcons {
     )
 
     fun name(key: String): String = PrismLooks.of(key).name
+
+    // ---- beta87: the icon and Day / Night ------------------------------------------------------------------------
+    // Owner (recording: Day at the top turned PRISM to the day theme but the Kiln icon stayed): "while switching to
+    // light mode pop up a confirmation. And in the system default mode, it'll ask to change the app icon automatically
+    // or not." Chose: ask on a Day/Night tap (with "every time"); choosing Auto asks once whether it should follow;
+    // an automatic change happens while PRISM is open (Android doesn't tell a closed app the phone went dark).
+
+    private const val PREFS = "prism.icons"
+    private const val FOLLOW = "follow"
+    private var loaded = false
+
+    /** Whether the icon follows the theme on screen by itself (day theme's icon by day, night theme's by night). */
+    var following by androidx.compose.runtime.mutableStateOf(false)
+        private set
+
+    fun load(context: Context) {
+        if (loaded) return
+        following = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(FOLLOW, false)
+        loaded = true
+    }
+
+    fun setFollowing(context: Context, on: Boolean) {
+        load(context)
+        following = on
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(FOLLOW, on).apply()
+    }
+
+    /** A question waiting to be shown: the icon of a theme just put on screen, or whether to follow day and night. */
+    sealed interface Question {
+        data class Match(val key: String) : Question
+        data object Follow : Question
+    }
+
+    var question by androidx.compose.runtime.mutableStateOf<Question?>(null)
+
+    /**
+     * The top bar's Day, Night or Auto was tapped ([theme] "light", "dark" or "system"); [dayLook] and [nightLook] are
+     * the chosen themes. Day or Night: if the icon doesn't match the theme now showing, ask (unless it follows by itself,
+     * which then changes it). Auto: ask once whether the icon should follow day and night.
+     */
+    fun themeChosen(context: Context, theme: String, dayLook: String, nightLook: String) {
+        load(context)
+        if (following) return
+        question = when (theme) {
+            "light", "dark" -> (if (theme == "light") dayLook else nightLook).takeIf { it != current(context) }?.let { Question.Match(it) }
+            else -> Question.Follow
+        }
+    }
+}
+
+/**
+ * The icon's questions and its following (beta87), for the app's root: [shown] is the theme on screen now. While the
+ * icon follows, it's changed to [shown]'s as soon as that changes (or when PRISM opens after the phone switched).
+ */
+@Composable
+internal fun AppIconPrompts(shown: String, dayLook: String, nightLook: String) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { AppIcons.load(context) }
+    androidx.compose.runtime.LaunchedEffect(shown, AppIcons.following) {
+        if (AppIcons.following && AppIcons.current(context) != shown) {
+            AppIcons.apply(context, shown)
+            toast.show("App icon now matches ${AppIcons.name(shown)}.")
+        }
+    }
+    when (val q = AppIcons.question) {
+        is AppIcons.Question.Match -> AppIconDialog(q.key, every = true) { AppIcons.question = null }
+        AppIcons.Question.Follow -> AppIconFollowDialog(dayLook, nightLook) { AppIcons.question = null }
+        null -> {}
+    }
+}
+
+/** Choosing Auto (beta87): should the icon follow day and night by itself? Yes turns it on; Not now leaves it. */
+@Composable
+internal fun AppIconFollowDialog(dayLook: String, nightLook: String, done: () -> Unit) {
+    val context = LocalContext.current
+    GlassDialog(done, "Change the app icon with day and night?", actions = {
+        GlassButton("Not now", done, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton("Yes, follow", { AppIcons.setFollowing(context, true); done() }, kind = ButtonKind.Primary)
+    }) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PrismSpace.l, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically) {
+            AppIconImage(dayLook, 56.dp)
+            PrismText("☀ · ☾", style = Prism.type.title, color = PrismColors.Muted)
+            AppIconImage(nightLook, 56.dp)
+        }
+        Note("In Auto, PRISM follows the phone's dark mode. The icon can follow it too: your day theme's icon by day and your night theme's by night. It changes while PRISM is open, so after the phone switches it catches up when you next open PRISM. Turn it off any time in You → App icon.")
+    }
 }
 
 /** [key]'s app icon as the launcher draws it: the tile (a rounded square here) and the mark over it. */
@@ -129,15 +217,20 @@ internal fun AppIconImage(key: String, size: Dp, modifier: Modifier = Modifier) 
  * what happens to the home screen, Keep current and Change icon. [done] closes it either way.
  */
 @Composable
-internal fun AppIconDialog(key: String, done: () -> Unit) {
+internal fun AppIconDialog(key: String, every: Boolean = false, done: () -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val now = remember { AppIcons.current(context) }
     val restoring = key == AppIcons.DEFAULT
+    // beta87: asked after a Day / Night tap, it can be told to do this every time (the icon then follows by itself).
+    var always by remember { mutableStateOf(false) }
     GlassDialog(done, if (restoring) "Restore the default icon?" else "Use the ${AppIcons.name(key)} icon too?", actions = {
         GlassButton("Keep current", done, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton(if (restoring) "Restore" else "Change icon", {
+            // An icon chosen by hand stays: following would change it straight back.
+            if (!every && AppIcons.following) AppIcons.setFollowing(context, false)
             AppIcons.apply(context, key)
+            if (every && always) AppIcons.setFollowing(context, true)
             done()
             toast.show(if (restoring) "PRISM has its default icon again." else "PRISM's icon is now ${AppIcons.name(key)}.")
         }, kind = ButtonKind.Primary)
@@ -149,6 +242,7 @@ internal fun AppIconDialog(key: String, done: () -> Unit) {
             AppIconImage(key, 64.dp)
         }
         Note("PRISM stays open and the new icon shows in a few seconds. Some launchers take the old one off the home screen: add PRISM again from the app drawer. Change it back any time in You → App icon.")
+        if (every) dev.nostafobic.prism.design.ToggleRow("Do this every time", "Change the icon with Day and Night by itself, without asking.", always, { always = it })
     }
 }
 
@@ -159,7 +253,11 @@ internal fun AppIconSettings() {
     var asking by remember { mutableStateOf<String?>(null) }
     // Read again after any change (here, or offered with a theme), so the chosen one moves.
     val current = remember(AppIcons.changes) { AppIcons.current(context) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { AppIcons.load(context) }
     SectionTitle("App icon", if (current == AppIcons.DEFAULT) "Default" else AppIcons.name(current))
+    // beta87: the icon can follow Day and Night by itself (asked when Auto is chosen, or "every time" after a tap).
+    dev.nostafobic.prism.design.ToggleRow("Change with day and night", "Your day theme's icon by day, your night theme's by night, changed while PRISM is open.",
+        AppIcons.following, { on -> AppIcons.setFollowing(context, on) })
     Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
         listOf(PrismLooks.light, PrismLooks.dark).forEach { looks ->
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {

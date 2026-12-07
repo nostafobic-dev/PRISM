@@ -187,9 +187,14 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     val viewer = remember { ImageViewerState() }
     // beta27: icons that fly to where an action's result went.
     val fly = remember { dev.nostafobic.prism.design.FlyFx() }
-    PrismTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), look = dev.nostafobic.prism.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
+    val shownLook = dev.nostafobic.prism.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)
+    PrismTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), look = shownLook) {
         androidx.compose.runtime.CompositionLocalProvider(LocalImageViewer provides viewer, dev.nostafobic.prism.design.LocalFlyFx provides fly) {
         dev.nostafobic.prism.design.PrismSystemBars()
+        // beta87: the app icon's questions, and the icon following Day and Night when that's on.
+        androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.prism.design.LocalToast provides toast) {
+            AppIconPrompts(shownLook.key, prefs.dayLook, prefs.nightLook)
+        }
         val tabs = remember(side, active) { side.tabs.map { GlassTab(it.route, it.label, it.icon, if (it == Destination.Queue) active else 0) } }
         Box(Modifier.fillMaxSize().watchTouches(fly)) {
             PrismScaffold(
@@ -207,7 +212,11 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                         // beta59 (owner): while the hub is on (or this phone joined one), a small mark on every side.
                         HubIndicator { go(Destination.Hub) }
                         // beta25: day, night or follow the phone, right in the top bar.
-                        ThemeSwitch(prefs.theme) { value -> store.setPreferences { it.copy(theme = value) } }
+                        ThemeSwitch(prefs.theme) { value ->
+                            store.setPreferences { it.copy(theme = value) }
+                            // beta87 (owner): the icon is offered for the theme now showing, or (Auto) asked to follow.
+                            AppIcons.themeChosen(context, value, prefs.dayLook, prefs.nightLook)
+                        }
                         if (side == Side.Cloud) ProfileButton(profile, problem) { you = true } else YouButton(profile, problem) { you = true }
                     }
                 },

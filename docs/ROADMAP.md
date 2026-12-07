@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta87: the app icon and Day / Night
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Day/Night tap asks for the shown theme's icon (with Do this every time); Auto asks once to follow; You › App icon › Change with day and night | ✅ code + test (`Beta87Test`, screenshots) (N-195) |
+
 ## 2.0.0-beta86: Signal's icon and intro in its orange
 
 | # | Item | Status |

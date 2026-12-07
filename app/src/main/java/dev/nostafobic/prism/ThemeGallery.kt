@@ -61,7 +61,9 @@ internal fun ThemeGallery(store: GrabStore, prefs: Preferences) {
     var offerIcon by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     offerIcon?.let { key -> AppIconDialog(key) { offerIcon = null } }
     fun pick(look: PrismLook) {
-        if (look.key != AppIcons.current(context)) offerIcon = look.key
+        // beta87: while the icon follows Day and Night by itself, it isn't offered (it follows the theme on screen).
+        AppIcons.load(context)
+        if (!AppIcons.following && look.key != AppIcons.current(context)) offerIcon = look.key
         dev.nostafobic.prism.design.PrismHaptics.select(view)
         store.setPreferences { p ->
             val next = if (look.dark) p.copy(nightLook = look.key) else p.copy(dayLook = look.key)
