@@ -30,7 +30,7 @@ import dev.nostafobic.prism.design.PrismText
 /** PRISM's privacy policy (assets/privacy.md, the same text as PRIVACY.md in the repository) and the agreement to it. */
 object PrivacyPolicy {
     /** Bump with the policy's "Version" line; a new version is shown once before PRISM continues. */
-    const val VERSION = "2026-12-06.7"
+    const val VERSION = "2026-12-07.1"
 
     fun text(context: Context): String = runCatching { context.assets.open("privacy.md").bufferedReader().use { it.readText() } }
         .getOrDefault("The privacy policy couldn't be loaded. It's in PRIVACY.md in PRISM's source code.")
@@ -92,7 +92,7 @@ internal fun PrivacyAgreement(onAgree: () -> Unit, onDecline: () -> Unit) {
         else {
             Note("PRISM is free and open source. Here's what it does with your data:")
             PrivacyPolicy.summary(text).forEach { Bullet(it) }
-            GlassButton("Read the full policy", { full = true }, icon = dev.nostafobic.prism.R.drawable.ic_doc, kind = ButtonKind.Quiet)
+            GlassButton("Read the full policy", { full = true }, icon = dev.nostafobic.prism.R.drawable.ic_doc, kind = ButtonKind.Link)
         }
     }
 }

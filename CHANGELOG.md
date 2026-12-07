@@ -2,6 +2,33 @@
 
 Newest first.
 
+## 2.0.0-beta80 · 2026-12-07
+
+The owner, with seven screenshots of beta79: "position the previous button of video player right after time. And the dark grey in dark theme is fine"; "the toast message is in white colour and doesn't follow the theme colour presets"; "I set 6 digit pin for the safe, but it asks for password … add a 'Use pin instead' option"; "if I forget the passphrase of my cloud and don't have a recovery key, then it's done for me. So, add 'Forget it' option like the safe … but also add a strict warning"; "the error message is normal colour … make a custom coloured text for every theme (pick a colour that will catch the eyes, in that theme environment), also check this type of similar things"; "putting a border on every icon feels messy … the policy button shows a policy note, so using a marker style button works there". The owner then chose: buttons by action with few borders, marker links, toasts in the theme's card colours, and a start-over that lets you keep the old channel.
+
+**Fixed**
+- **Error lines catch the eye in every theme** (N-183): they come after a red "!" mark, a little bolder, in a strong colour picked per theme: red on the light themes, a vivid red away from the accent on Dark, Polar, Afterhours and Signal, and a vivid yellow on Kiln and Voltage, where no red reads. Warnings come after a caution triangle (Kiln's warnings are yellow too: the mark tells them apart). An error line shakes a little when it appears. Risky buttons and error toasts take the same colour.
+- **Toasts follow the theme** (N-184): they look like the theme's cards (clay in Kiln, navy in Polar, white in Light) with a hairline edge; the tick is drawn in the theme's accent; errors get the red cross and an edge in the error colour. They used to be cream or white in several themes.
+
+**Changed**
+- **Buttons are told apart by what they do, with few borders** (N-185): the **main action** is filled (greyed until it can be used); **other actions** are a soft tint; **risky ones** are the error colour on a faint tint; **leaving** (Cancel, Close PRISM, Not now, Keep) is plain text with its icon; **reading something or another way in** (Read the full policy, Recovery key, Forgot it?, Use my recovery key, Sign in with a QR code instead, Browser setup, Get Tailscale) is a **marker link**: the words over a highlighter stroke in the theme's colour that fills them when pressed; **switches** (Phone keyboard, PRISM keyboard, Use PIN instead, Select all, None) are small chips. 59 buttons changed kind.
+- **Previous** in the player sits right after the time (N-187).
+
+**Added**
+- **Use PIN instead** on the Safe (N-186): a phone that hasn't opened the Safe yet shows the keyboard; the chip switches to the number pad (and **Use password instead** back). Which one the Safe uses still isn't stored in your cloud.
+- **Forgot it?** for the cloud's passphrase (N-186): first it reminds you that the recovery key opens the cloud too; **Start over…** then warns that PRISM loses every file in the cloud and its Safe on every phone, lets you **keep the old channel in Telegram** (renamed "PRISM Cloud (old)", so files from normal folders can still be saved from it) or delete it, asks you to type **DELETE** and confirm with your phone's screen lock, and makes a new, empty cloud.
+- Privacy policy 2026-12-07.1: the start-over.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta80 (290)`. The privacy policy (2026-12-07.1) shows once: "Read the full policy" is a marker link, "Close PRISM" plain text.
+- [ ] A toast in Kiln, Polar and Light (copy something, or Cloud → Duplicates): the theme's card colour, the accent tick.
+- [ ] A wrong phone number at Telegram sign-in, a wrong passphrase: the error line in the theme's colour with the red mark. Try Kiln and Voltage.
+- [ ] Buttons around the app: the Safe screen, the privacy dialog, Hub, Settings. Do they read clearly now without borders?
+- [ ] On a phone that hasn't opened the Safe: **Use PIN instead**, your 6-digit PIN opens it.
+- [ ] Cloud unlock → **Forgot it?** → **Start over…**: read the warning, try the switch, type DELETE. Only go on with an account whose cloud you can lose.
+- [ ] Player: Previous right after the time.
+- [ ] Everything in beta79's and earlier **Test this** below.
+
 ## 2.0.0-beta79 · 2026-12-06
 
 The owner, with screenshots and two recordings: the Meniscus drop "lags and jitters sometimes, it's not seamless … if you can fix it, I suggest not to restore the old one"; "restore dark mode's old intro"; "in some dark themes, the cloud card is shown in white … the safe card doesn't follow themes"; "only photos will be shown in albums … don't use look alike feature for duplicate photo detection … use app's old duplicates feature … add duplicate file detection in cloud side"; "it sorts my admit card photo in food and drinks … there is no new sorting option for new photos"; "when I click look again in duplicates section, it flickers"; "some buttons are borderless … for fill up buttons, make them grey out if the fields aren't filled … differentiate them by their action"; "in video player, when the controls show, the subtitle goes up (almost up to middle) … a little up from the seek bar"; "there is next button, but there is no previous button". The owner then chose: four clear kinds of button, the theme's own tones for the Cloud and storage cards, a theme gradient for the Safe card, a Documents album, Sort again, new photos sorted at once (also while PRISM is closed), your own albums filled by folder, and duplicates of all files in the cloud.

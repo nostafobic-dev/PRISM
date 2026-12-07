@@ -99,3 +99,4 @@ volume speaker-high
 volume_off speaker-slash
 weight scales
 wifi wifi-high
+keypad dots-nine

@@ -326,7 +326,7 @@ internal fun LiveQrScreen(
                     style = Prism.type.headline, color = Color.White,
                 )
                 if (failed) GlassButton("Take a photo instead", onPhoto, icon = R.drawable.ic_photo, kind = ButtonKind.Primary)
-                GlassButton("Use a screenshot", onPicture, icon = R.drawable.ic_image)
+                GlassButton("Use a screenshot", onPicture, icon = R.drawable.ic_image, kind = ButtonKind.Link)
             }
         }
     }

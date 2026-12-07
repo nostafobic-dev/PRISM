@@ -51,6 +51,7 @@ import dev.nostafobic.prism.design.GlassSelect
 import dev.nostafobic.prism.design.GlassStyle
 import dev.nostafobic.prism.design.LocalToast
 import dev.nostafobic.prism.design.Note
+import dev.nostafobic.prism.design.ErrorNote
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismIcon
@@ -189,8 +190,8 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
                 )
             }
             if (validation != null && tab != MediaTab.PLAYLIST && normalized != null && Playlists.looksLikeList(normalized))
-                GlassButton("Open in Playlist tab", { tabName = MediaTab.PLAYLIST.name }, icon = dev.nostafobic.prism.R.drawable.ic_queue, kind = ButtonKind.Quiet)
-            Note(error, PrismColors.Fault)
+                GlassButton("Open in Playlist tab", { tabName = MediaTab.PLAYLIST.name }, icon = dev.nostafobic.prism.R.drawable.ic_queue, kind = ButtonKind.Link)
+            ErrorNote(error)
         }
 
         val media = info?.takeIf { it.url == normalized }
@@ -252,8 +253,8 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
                 SectionTitle(playlist.title, listOf(playlist.owner, "${playlist.entries.size} items" +
                     if (playlist.truncated) " (first ${Playlists.LIMIT})" else "").filter { it.isNotBlank() }.joinToString(" · "))
                 Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
-                    GlassButton("Select all", { picked = playlist.entries.map { it.url }.toSet() }, icon = dev.nostafobic.prism.R.drawable.ic_check, kind = ButtonKind.Quiet)
-                    GlassButton("None", { picked = emptySet() }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
+                    GlassButton("Select all", { picked = playlist.entries.map { it.url }.toSet() }, icon = dev.nostafobic.prism.R.drawable.ic_check, kind = ButtonKind.Chip)
+                    GlassButton("None", { picked = emptySet() }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Chip)
                     Box(Modifier.weight(1f))
                     PrismText("${picked.size} chosen", style = Prism.type.caption, color = PrismColors.Muted)
                 }

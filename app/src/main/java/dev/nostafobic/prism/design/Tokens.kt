@@ -65,7 +65,7 @@ val DarkPalette = PrismPalette(
     ink = Color(0xFFF4F4F7), secondary = Color(0xFFC9C9CF), muted = Color(0xFF9A9AA2), faint = Color(0xFF6E6E76),
     accent = Color(0xFFF4F4F7), onAccent = Color(0xFF0E0E10),
     hero = Color(0xFF1F1F23), heroRaised = Color(0xFF2C2C31), onHero = Color(0xFFFFFFFF),
-    success = Color(0xFF05CA18), fault = Color(0xFFFE8E82), caution = Color(0xFFEF9D03),
+    success = Color(0xFF05CA18), fault = Color(0xFFFF5C52), caution = Color(0xFFEF9D03),
     blue = Color(0xFF7B9BFF), violet = Color(0xFF9B8CFF), green = Color(0xFF6FD39A), orange = Color(0xFFFFA36B), rose = Color(0xFFFF80AB),
 )
 

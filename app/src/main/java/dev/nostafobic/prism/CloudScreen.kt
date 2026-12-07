@@ -121,6 +121,8 @@ import dev.nostafobic.prism.design.GlassSelect
 import dev.nostafobic.prism.design.GlassStyle
 import dev.nostafobic.prism.design.LocalToast
 import dev.nostafobic.prism.design.Note
+import dev.nostafobic.prism.design.WarningNote
+import dev.nostafobic.prism.design.ErrorNote
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismIcon
@@ -239,7 +241,7 @@ private fun SetupStep(cloud: Cloud, phase: CloudPhase, askConsent: () -> Unit) {
             is CloudPhase.Unlock -> UnlockStep(cloud, phase.error)
             is CloudPhase.Failed -> GlassPanel {
                 SectionTitle("Cloud is unavailable")
-                Note(phase.message, PrismColors.Fault)
+                ErrorNote(phase.message)
                 dev.nostafobic.prism.design.ButtonRow {
                     GlassButton("Try again", cloud::retry, Modifier.weight(1f), kind = ButtonKind.Primary)
                     GlassButton("Sign out", cloud::logout, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Danger)
@@ -338,12 +340,12 @@ private fun AppIdStep(cloud: Cloud, error: String) {
         Step(2, "Tap API development tools. Fill in App title: PRISM, Short name: prism, Platform: Android. Leave the rest empty and tap Create application.")
         Step(3, "Copy api_id and api_hash into the fields below.")
         GlassButton("Open my.telegram.org", { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://my.telegram.org")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
-            icon = R.drawable.ic_link)
+            icon = R.drawable.ic_link, kind = ButtonKind.Link)
         GlassField(id, { id = it.filter(Char::isDigit).take(12) }, Modifier.fillMaxWidth(), label = "api_id", placeholder = "1234567",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
         GlassField(hash, { hash = it.trim().take(40) }, Modifier.fillMaxWidth(), label = "api_hash", placeholder = "32 letters and digits",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
-        if (error.isNotBlank()) Note(error, PrismColors.Fault)
+        if (error.isNotBlank()) ErrorNote(error)
         GlassButton("Save and continue", { cloud.saveAppId(id, hash) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = id.isNotBlank() && hash.isNotBlank())
     }
 }
@@ -395,11 +397,11 @@ internal fun PhoneStep(cloud: Cloud, error: String) {
             }, Modifier.weight(1f), placeholder = "Phone number", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone))
         }
         Note(country.name)
-        if (error.isNotBlank()) Note(error, PrismColors.Fault)
+        if (error.isNotBlank()) ErrorNote(error)
         val busy by cloud.busy.collectAsState()
         GlassButton(if (busy) "Sending…" else "Next", { cloud.phone("+" + country.dial + national) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
             enabled = !busy && national.length >= 4)
-        GlassButton("Sign in with a QR code instead", cloud::qr, Modifier.fillMaxWidth(), icon = R.drawable.ic_scan, kind = ButtonKind.Quiet)
+        GlassButton("Sign in with a QR code instead", cloud::qr, Modifier.fillMaxWidth(), icon = R.drawable.ic_scan, kind = ButtonKind.Link)
     }
     if (picking) CountryPicker(country, { picking = false }) { iso = it.iso; picking = false }
 }
@@ -446,11 +448,11 @@ private fun CodeStep(cloud: Cloud, phase: CloudPhase.Code) {
         GlassField(code, { code = it.filter(Char::isLetterOrDigit).take(12) }, Modifier.fillMaxWidth(), placeholder = "Code",
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             textStyle = Prism.type.title.copy(letterSpacing = 6.sp))
-        if (phase.error.isNotBlank()) Note(phase.error, PrismColors.Fault)
+        if (phase.error.isNotBlank()) ErrorNote(phase.error)
         val busy by cloud.busy.collectAsState()
         GlassButton(if (busy) "Checking…" else "Sign in", { cloud.code(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
             enabled = !busy && code.length >= 4)
-        GlassButton("Change number", cloud::logout, icon = dev.nostafobic.prism.R.drawable.ic_phone, kind = ButtonKind.Quiet)
+        GlassButton("Change number", cloud::logout, icon = dev.nostafobic.prism.R.drawable.ic_phone, kind = ButtonKind.Link)
     }
 }
 
@@ -464,7 +466,7 @@ internal fun PasswordStep(cloud: Cloud, phase: CloudPhase.Password) {
         if (phase.hint.isNotBlank()) PasswordHint(phase.hint)
         GlassField(password, { password = it }, Modifier.fillMaxWidth(), placeholder = "Telegram password",
             visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
-        if (phase.error.isNotBlank()) Note(phase.error, PrismColors.Fault)
+        if (phase.error.isNotBlank()) ErrorNote(phase.error)
         val busy by cloud.busy.collectAsState()
         GlassButton(if (busy) "Checking…" else "Continue", { cloud.password(password); password = "" }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
             enabled = !busy && password.isNotEmpty())
@@ -487,7 +489,7 @@ private fun SingleField(title: String, detail: String, placeholder: String, acti
         SectionTitle(title)
         Note(detail)
         GlassField(value, { value = it.take(120) }, Modifier.fillMaxWidth(), placeholder = placeholder, keyboardOptions = KeyboardOptions(keyboardType = type))
-        if (error.isNotBlank()) Note(error, PrismColors.Fault)
+        if (error.isNotBlank()) ErrorNote(error)
         GlassButton(action, { submit(value) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = value.isNotBlank())
     }
 }
@@ -503,7 +505,7 @@ private fun QrStep(cloud: Cloud, link: String) {
         SectionTitle("Scan with Telegram")
         Note("On a phone or computer where you're signed in to Telegram: Settings → Devices → Link Desktop Device, then scan this code.")
         Image(image, "Telegram sign-in QR code", Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(22.dp)).background(Color.White).padding(PrismSpace.s))
-        GlassButton("Use my phone number instead", cloud::usePhoneInstead, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_phone, kind = ButtonKind.Quiet)
+        GlassButton("Use my phone number instead", cloud::usePhoneInstead, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_phone, kind = ButtonKind.Link)
     }
 }
 
@@ -528,8 +530,8 @@ private fun NewPassphraseStep(cloud: Cloud, error: String) {
         GlassField(second, { second = it.take(256) }, Modifier.fillMaxWidth(), label = "Type it again", visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false), isError = second.length >= first.length && second.isNotEmpty() && second != first)
         // Only once the second one is as long as the first: not while it's still being typed.
-        if (second.length >= first.length && second.isNotEmpty() && second != first) Note("The two don't match.", PrismColors.Fault)
-        if (error.isNotBlank()) Note(error, PrismColors.Fault)
+        if (second.length >= first.length && second.isNotEmpty() && second != first) ErrorNote("The two don't match.")
+        if (error.isNotBlank()) ErrorNote(error)
         GlassButton("Create my cloud", { cloud.create(first.toCharArray()); first = ""; second = "" }, Modifier.fillMaxWidth(),
             kind = ButtonKind.Primary, enabled = first.length >= 8 && first == second)
     }
@@ -566,7 +568,7 @@ private fun RecoveryStep(key: String, title: String = "Your recovery key", what:
 }
 
 @Composable
-private fun UnlockStep(cloud: Cloud, error: String) {
+internal fun UnlockStep(cloud: Cloud, error: String) {
     var passphrase by remember { mutableStateOf("") }
     var recovery by rememberSaveable { mutableStateOf(false) }
     var code by remember { mutableStateOf("") }
@@ -576,17 +578,70 @@ private fun UnlockStep(cloud: Cloud, error: String) {
         if (!recovery) {
             GlassField(passphrase, { passphrase = it }, Modifier.fillMaxWidth(), label = "Passphrase", visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
-            if (error.isNotBlank()) Note(error, PrismColors.Fault)
+            if (error.isNotBlank()) ErrorNote(error)
             GlassButton("Unlock", { cloud.unlock(passphrase.toCharArray()); passphrase = "" }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = passphrase.isNotEmpty())
-            GlassButton("Use my recovery key", { recovery = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Quiet)
+            GlassButton("Use my recovery key", { recovery = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Link)
         } else {
             GlassField(code, { code = it.uppercase().take(48) }, Modifier.fillMaxWidth(), label = "Recovery key", placeholder = "XXXX-XXXX-XXXX-…",
                 keyboardOptions = KeyboardOptions(autoCorrectEnabled = false), textStyle = Prism.type.body.copy(fontFamily = FontFamily.Monospace))
-            if (error.isNotBlank()) Note(error, PrismColors.Fault)
+            if (error.isNotBlank()) ErrorNote(error)
             GlassButton("Unlock with recovery key", { cloud.unlockWithRecovery(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = code.length >= 32)
-            GlassButton("Use my passphrase", { recovery = false }, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_key, kind = ButtonKind.Quiet)
+            GlassButton("Use my passphrase", { recovery = false }, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_key, kind = ButtonKind.Link)
         }
-        GlassButton("Sign out of Telegram", cloud::logout, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Danger)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GlassButton("Sign out of Telegram", cloud::logout, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Danger)
+            Box(Modifier.weight(1f))
+            ForgotCloud(cloud) { recovery = true }
+        }
+    }
+}
+
+/**
+ * For a cloud whose passphrase and recovery key are both lost (beta80): first a reminder of the recovery key, then a
+ * strict warning where the old channel can be kept (renamed) or deleted, DELETE typed, and the phone's lock confirmed.
+ */
+@Composable
+private fun ForgotCloud(cloud: Cloud, useRecovery: () -> Unit) {
+    var asking by remember { mutableStateOf(false) }
+    var starting by remember { mutableStateOf(false) }
+    GlassButton("Forgot it?", { asking = true }, icon = dev.nostafobic.prism.R.drawable.ic_key, kind = ButtonKind.Link)
+    if (asking) GlassDialog({ asking = false }, "Forgot the passphrase?", actions = {
+        GlassButton("Cancel", { asking = false }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton("Start over…", { asking = false; starting = true }, kind = ButtonKind.Danger)
+    }) {
+        Note("The recovery key you got when you set up the cloud opens it too.")
+        GlassButton("Use my recovery key", { asking = false; useRecovery() }, icon = dev.nostafobic.prism.R.drawable.ic_key, kind = ButtonKind.Link)
+        Note("Lost both? Then nobody can open this cloud, not even PRISM. You can start over with a new, empty cloud.")
+    }
+    if (starting) StartOverDialog(cloud) { starting = false }
+}
+
+@Composable
+private fun StartOverDialog(cloud: Cloud, close: () -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    var typed by remember { mutableStateOf("") }
+    var keep by remember { mutableStateOf(false) }
+    GlassDialog(onDismiss = close, title = "Start over with a new cloud?", actions = {
+        GlassButton("Cancel", close, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton("Start over", {
+            SafeLock.confirm(context, "Start over with a new cloud") { ok, _ ->
+                if (ok) {
+                    close()
+                    cloud.startOver(keep) { error ->
+                        toast.show(error ?: if (keep) "Old cloud kept in Telegram as \"PRISM Cloud (old)\". Choose a passphrase for the new one."
+                            else "Old cloud deleted. Choose a passphrase for the new one.", error = error != null)
+                    }
+                }
+            }
+        }, kind = ButtonKind.Danger, enabled = typed.trim() == "DELETE")
+    }) {
+        ErrorNote("This can't be undone. PRISM loses every file in this cloud and in its Safe, on every phone. Encrypted files can't be opened by anyone without the passphrase or the recovery key.")
+        ToggleRow("Keep the old channel in Telegram",
+            if (keep) "It's renamed \"PRISM Cloud (old)\" and PRISM stops opening it. Files from normal folders can still be saved from it in Telegram."
+            else "Off: the PRISM Cloud channel and everything in it is deleted from your Telegram.", keep, { keep = it })
+        GlassField(typed, { typed = it.take(12) }, Modifier.fillMaxWidth(), label = "Type DELETE to confirm",
+            keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters, autoCorrectEnabled = false))
     }
 }
 
@@ -667,7 +722,7 @@ internal fun SafeGate(cloud: Cloud, phase: SafePhase) {
         is SafePhase.Locked -> SafeLocked(cloud, phase.error)
         is SafePhase.Failed -> GlassPanel {
             SectionTitle("The Safe couldn't be set up")
-            Note(phase.message, PrismColors.Fault)
+            ErrorNote(phase.message)
             GlassButton("Try again", { cloud.lockSafe(); cloud.refresh() })
         }
         SafePhase.Open -> Unit
@@ -750,7 +805,11 @@ private fun SafeLocked(cloud: Cloud, error: String) {
     }
     // Ask for the fingerprint straight away, once, like a phone's lock screen.
     LaunchedEffect(Unit) { if (error.isEmpty() && !recovery) finger?.invoke() }
-    val word = if (cloud.safeUsesPin) "PIN" else "password"
+    // beta80 (owner: a Safe set up with a 6-digit PIN "asks for password" on another phone, which "keeps hackers in
+    // confusion, but the user gets confused too"): the PIN pad or the keyboard can be chosen here. Which one the Safe uses
+    // isn't stored in the cloud (that would tell anyone it's six digits); what opens it is remembered on this phone.
+    var usePin by rememberSaveable { mutableStateOf(cloud.safeUsesPin) }
+    val word = if (usePin) "PIN" else "password"
     // beta22: the fingerprint as on a Pixel's lock screen: thin ridges on the pad, no button around them.
     val fingerKey: @Composable () -> Unit = {
         Box(Modifier.size(56.dp).prismClickable(label = "Unlock with fingerprint", shape = CircleShape) { finger?.invoke() },
@@ -764,24 +823,26 @@ private fun SafeLocked(cloud: Cloud, error: String) {
                 if (cloud.strict && cloud.fingerprintOn && !recovery) Note("Then confirm with your fingerprint.")
             }
             // With a password, the fingerprint button sits by the heading (with a PIN it's on the pad, left of 0).
-            if (finger != null && (recovery || !cloud.safeUsesPin)) fingerKey()
+            if (finger != null && (recovery || !usePin)) fingerKey()
         }
-        if (!recovery && cloud.safeUsesPin) {
+        if (!recovery && usePin) {
             PinField(secret, { secret = it }, shake = error.hashCode().takeIf { error.isNotBlank() } ?: 0, keySize = safePadKey(472.dp),
                 corner = if (finger != null) fingerKey else null, onDone = { pin -> cloud.unlockSafe(pin.toCharArray(), context); secret = "" })
-            if (error.isNotBlank()) Note(error.replace("passphrase", "PIN"), PrismColors.Fault)
+            if (error.isNotBlank()) ErrorNote(error.replace("passphrase", "PIN"))
         } else if (!recovery) {
             SecretEntry(listOf(SecretSlot("Safe password", secret, { secret = it })), "Unlock", ready = secret.isNotEmpty(),
                 onDone = { cloud.unlockSafe(secret.toCharArray(), context); secret = "" })
-            if (error.isNotBlank()) Note(error.replace("passphrase", "password"), PrismColors.Fault)
+            if (error.isNotBlank()) ErrorNote(error.replace("passphrase", "password"))
         } else {
             SecretEntry(listOf(SecretSlot("Recovery key", code, { code = it }, hidden = false)), "Unlock", ready = code.length >= 32,
                 onDone = { cloud.unlockSafeWithRecovery(code) }, accept = { c -> c.uppercaseChar().takeIf { it in 'A'..'Z' || it in '0'..'9' || it == '-' } },
                 maxLength = 48, upper = true, monospace = true)
-            if (error.isNotBlank()) Note(error, PrismColors.Fault)
+            if (error.isNotBlank()) ErrorNote(error)
         }
+        if (!recovery) GlassButton(if (usePin) "Use password instead" else "Use PIN instead", { usePin = !usePin; secret = "" },
+            icon = if (usePin) R.drawable.ic_edit else R.drawable.ic_keypad, kind = ButtonKind.Chip)
         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
-            GlassButton(if (recovery) "Use the $word" else "Recovery key", { recovery = !recovery }, icon = if (recovery) null else R.drawable.ic_key, kind = ButtonKind.Quiet)
+            GlassButton(if (recovery) "Use the $word" else "Recovery key", { recovery = !recovery }, icon = if (recovery) null else R.drawable.ic_key, kind = ButtonKind.Link)
             Box(Modifier.weight(1f))
             ForgotSafe(cloud, word)
         }
@@ -793,7 +854,7 @@ private fun SafeLocked(cloud: Cloud, error: String) {
 private fun ForgotSafe(cloud: Cloud, word: String) {
     var asking by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
-    GlassButton("Forgot it?", { asking = true }, icon = dev.nostafobic.prism.R.drawable.ic_key, kind = ButtonKind.Quiet)
+    GlassButton("Forgot it?", { asking = true }, icon = dev.nostafobic.prism.R.drawable.ic_key, kind = ButtonKind.Link)
     if (asking) GlassDialog({ asking = false }, "Forgot the $word?", actions = {
         GlassButton("Cancel", { asking = false }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton("Delete the Safe", { asking = false; deleting = true }, kind = ButtonKind.Danger)
@@ -821,7 +882,7 @@ private fun DeleteSafeDialog(cloud: Cloud, close: () -> Unit) {
             }
         }, kind = ButtonKind.Danger, enabled = typed.trim() == "DELETE")
     }) {
-        Note("Every file in the Safe is deleted from your Telegram for good. Nobody can bring them back: not with the PIN, the password or the recovery key.", PrismColors.Fault)
+        ErrorNote("Every file in the Safe is deleted from your Telegram for good. Nobody can bring them back: not with the PIN, the password or the recovery key.")
         Note("Your main cloud isn't touched. Afterwards you can set up a new Safe.")
         GlassField(typed, { typed = it.take(12) }, Modifier.fillMaxWidth(), label = "Type DELETE to confirm",
             keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters, autoCorrectEnabled = false))
@@ -1340,7 +1401,7 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         if (!encrypted) item(key = "plain") {
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
                 PrismIcon(R.drawable.ic_lock_open_rot, null, size = 16.dp, tint = PrismColors.Caution)
-                Note("Files here are uploaded as they are, not encrypted.", PrismColors.Caution)
+                WarningNote("Files here are uploaded as they are, not encrypted.")
             }
         }
         item(key = "tools") {
@@ -1640,8 +1701,7 @@ private fun CloudFolderPicker(cloud: Cloud, space: CloudSpace, moving: List<Stri
                 items(folders, key = { it.id }) { f -> MenuRow(R.drawable.ic_folder, f.name) { at = f.id } }
             }
         }
-        if (space == CloudSpace.Cloud && nodes.any { !it.folder && index.encrypts(at) != it.encrypted }) Note(
-            "Files keep how they were uploaded: encrypted ones stay encrypted, others stay as they are. Upload again to change that.", PrismColors.Caution)
+        if (space == CloudSpace.Cloud && nodes.any { !it.folder && index.encrypts(at) != it.encrypted }) WarningNote("Files keep how they were uploaded: encrypted ones stay encrypted, others stay as they are. Upload again to change that.")
     }
     if (creating) NameDialog("New folder", "", "Create", { creating = false }) { name ->
         creating = false
@@ -1661,10 +1721,10 @@ private fun Transfers(list: List<CloudTransfer>, clear: () -> Unit) {
             PrismText("Transfers", Modifier.weight(1f), style = Prism.type.headline)
             if (active) GlassButton("Stop all", cloud::stopTransfers, kind = ButtonKind.Danger)
             if (list.any { it.state == CloudTransfer.State.Done || it.state == CloudTransfer.State.Failed })
-                GlassButton("Clear finished", clear, icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Quiet)
+                GlassButton("Clear finished", clear, icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Secondary)
         }
         // Telegram's own speed limit: PRISM waits it out and continues by itself.
-        if (until > now) Note("Telegram asked PRISM to slow down. Uploads continue in ${((until - now) / 1000).let { "%d:%02d".format(it / 60, it % 60) }}, by themselves.", PrismColors.Caution)
+        if (until > now) WarningNote("Telegram asked PRISM to slow down. Uploads continue in ${((until - now) / 1000).let { "%d:%02d".format(it / 60, it % 60) }}, by themselves.")
         list.takeLast(6).reversed().forEach { t ->
             Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
@@ -1682,7 +1742,7 @@ private fun Transfers(list: List<CloudTransfer>, clear: () -> Unit) {
                     })
                 }
                 if (t.state == CloudTransfer.State.Running) GlassProgress(t.fraction)
-                if (t.state == CloudTransfer.State.Failed && t.error.isNotBlank()) Note(t.error, PrismColors.Fault)
+                if (t.state == CloudTransfer.State.Failed && t.error.isNotBlank()) ErrorNote(t.error)
                 if (t.error == Cloud.SKIPPED) Note("Already in this folder, so it wasn't uploaded again.")
             }
         }
@@ -1700,8 +1760,7 @@ private fun NewFolderDialog(parentEncrypted: Boolean, safe: Boolean, dismiss: ()
         GlassField(name, { name = it.take(120) }, Modifier.fillMaxWidth(), placeholder = "Folder name")
         if (!safe) {
             ToggleRow("Encrypt files in this folder", "Recommended. Can't be changed later.", encrypted, { encrypted = it })
-            if (!encrypted) Note("Files in this folder are uploaded as they are. Anyone who gets into your Telegram account, and Telegram itself, can see them, and you can open them in Telegram's own apps. The folder's name stays private.",
-                PrismColors.Caution)
+            if (!encrypted) WarningNote("Files in this folder are uploaded as they are. Anyone who gets into your Telegram account, and Telegram itself, can see them, and you can open them in Telegram's own apps. The folder's name stays private.")
         }
     }
 }
@@ -1897,7 +1956,7 @@ private fun FolderBackupPanel(addFolder: () -> Unit) {
             if (status.running) GlassProgress(null)
         }
         if (!granted) {
-            Note("Folder backup needs \"All files access\" for PRISM.", PrismColors.Caution)
+            WarningNote("Folder backup needs \"All files access\" for PRISM.")
             GlassButton("Allow all files access", {
                 runCatching {
                     context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
@@ -2091,16 +2150,16 @@ private fun CloudSettingsContent(cloud: Cloud, addFolder: () -> Unit) {
             Note("Each change to your folders (new, renamed, moved, deleted) is a small note in the PRISM Cloud channel. Once a day PRISM replaces old notes with one encrypted summary, checked before anything is removed, so another phone opens your cloud sooner. Your files are never touched.")
             Note(if (tidy.at > 0) "Last tidied ${android.text.format.DateUtils.getRelativeTimeSpanString(tidy.at)} · ${tidy.removed} notes" else "Not tidied on this phone yet")
             GlassButton(if (tidy.running) "Tidying…" else "Tidy now", { cloud.tidyLog(manual = true) { toast.show(it) } }, Modifier.fillMaxWidth(),
-                icon = R.drawable.ic_clean, kind = ButtonKind.Quiet, enabled = !tidy.running)
+                icon = R.drawable.ic_clean, kind = ButtonKind.Secondary, enabled = !tidy.running)
         }
         GlassPanel {
             SectionTitle("This phone")
             // beta51: the phone maker's background switches, so the cloud stays connected while PRISM is in recents.
-            GlassButton("Keep PRISM connected", { guide = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_battery, kind = ButtonKind.Quiet)
+            GlassButton("Keep PRISM connected", { guide = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_battery, kind = ButtonKind.Secondary)
             GlassButton("Clear downloaded copies", {
                 java.io.File(context.cacheDir, "cloud-open").deleteRecursively()
                 toast.show("Copies of opened cloud files were removed from this phone")
-            }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Quiet)
+            }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Secondary)
             GlassButton("Sign out of Telegram", { logout = true }, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Danger)
             Note("Signing out forgets the Telegram session and the keys here. Your files stay in Telegram.")
         }

@@ -44,3 +44,14 @@ internal fun safeColours(p: PrismPalette): List<Color> {
 
 /** What the Safe card's lock sits in: the theme's accent, or its violet where the accent is near black. */
 internal fun safeKey(p: PrismPalette): Color = if (p.accent.luminance() < 0.08f) p.violet else p.accent
+
+/**
+ * The marker-pen colour of links (beta80): the theme's accent, or its violet where the accent is black, white or grey
+ * (Light and Dark), so the stroke always has a colour.
+ */
+internal fun markerColour(p: PrismPalette): Color {
+    val a = p.accent
+    val spread = maxOf(a.red, a.green, a.blue) - minOf(a.red, a.green, a.blue)
+    return if (spread < 0.2f) p.violet else a
+}
+

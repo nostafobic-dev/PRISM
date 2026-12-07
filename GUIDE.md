@@ -83,6 +83,8 @@ Your own Telegram account as cloud storage. There's no PRISM server: files go to
 - A second lock for private documents, audio and videos, with **its own passphrase and recovery key**. The cloud's passphrase doesn't open it, and the main cloud can't see what's inside.
 - **Add files** → **Move** removes each original from the phone once it's stored; **Copy** keeps the originals.
 - Photos open inside PRISM; videos and songs play in PRISM's player. Other kinds of files open in another app only after a warning, because that app gets a decrypted copy.
+- **Opening the Safe on another phone**: it shows the keyboard first; if your Safe has a 6-digit PIN, tap **Use PIN instead**.
+- **Forgot the cloud's passphrase?** On the unlock page, **Use my recovery key** opens it too. Lost both? **Forgot it?** → **Start over…** makes a new, empty cloud: you choose whether the old "PRISM Cloud" channel is deleted or kept in Telegram as "PRISM Cloud (old)" (files from normal folders can still be saved from it there), type DELETE and confirm with your screen lock. Encrypted files in the old cloud can't be opened by anyone.
 - **Safe settings**: **Unlock with fingerprint** (on this phone), **Ask for both** (passphrase and fingerprint every time), **Lock now**. The Safe also locks when you leave the Cloud tab, or two minutes after you leave PRISM. Screenshots are blocked while it's open.
 
 ### Photo albums

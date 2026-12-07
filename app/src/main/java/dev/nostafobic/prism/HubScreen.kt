@@ -86,6 +86,8 @@ import dev.nostafobic.prism.design.GlassStyle
 import dev.nostafobic.prism.design.GlassSurface
 import dev.nostafobic.prism.design.LocalToast
 import dev.nostafobic.prism.design.Note
+import dev.nostafobic.prism.design.WarningNote
+import dev.nostafobic.prism.design.ErrorNote
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismIcon
@@ -173,7 +175,7 @@ private fun HubSettingsPage(store: GrabStore, prefs: Preferences, snapshot: HubS
                 port = Preferences.HUB_PORT.toString()
                 store.setPreferences { it.copy(hubPort = Preferences.HUB_PORT) }
                 if (snapshot.running) { HubService.stop(context); HubService.start(context) }
-            }, icon = dev.nostafobic.prism.R.drawable.ic_reset, kind = ButtonKind.Quiet)
+            }, icon = dev.nostafobic.prism.R.drawable.ic_reset, kind = ButtonKind.Secondary)
             Note("Paired browsers need the new address after a change; scan the QR code on the Hub tab again.")
         }
         GlassPanel {
@@ -290,7 +292,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                             SectionTitle("Connect a device", "Pairing happens once. On a PRISM phone: Hub › Scan QR code. In a browser: open an address above, then type the code.")
                             dev.nostafobic.prism.design.ButtonRow {
                                 GlassButton("Pairing code", { pairing = true }, Modifier.weight(1f), icon = R.drawable.ic_shield, kind = ButtonKind.Primary, enabled = snapshot.ready)
-                                GlassButton("Browser setup", { open(HubInner.Browsers) }, Modifier.weight(1f), icon = R.drawable.ic_link)
+                                GlassButton("Browser setup", { open(HubInner.Browsers) }, Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Link)
                             }
                         } else JoinForm()
                     }
@@ -371,7 +373,7 @@ internal fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
     val url = snapshot.urls.firstOrNull { it == chosen } ?: snapshot.urls.firstOrNull().orEmpty()
     GlassDialog(onDismiss = onClose, title = "Pair a device", actions = { GlassButton("Done", onClose, kind = ButtonKind.Primary) }) {
         val ticket = code
-        if (url.isEmpty() || ticket == null || snapshot.fingerprint.isBlank()) Note("Join Wi-Fi or turn on this phone's hotspot first, so other devices can reach it.", PrismColors.Caution)
+        if (url.isEmpty() || ticket == null || snapshot.fingerprint.isBlank()) WarningNote("Join Wi-Fi or turn on this phone's hotspot first, so other devices can reach it.")
         else {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 QrImage(PhoneLink.of(url, snapshot.fingerprint, ticket.code), "QR code to connect a phone to this hub", Modifier.fillMaxWidth(0.62f))
@@ -436,7 +438,7 @@ private fun JoinForm() {
                 GlassField(code, { code = it.uppercase().filter { c -> c in 'A'..'Z' || c in '0'..'9' }.take(8) }, Modifier.fillMaxWidth(),
                     label = "Pairing code", placeholder = "8 characters",
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false))
-                if (s is PhoneSend.State.Failed) Note(s.message, PrismColors.Fault)
+                if (s is PhoneSend.State.Failed) ErrorNote(s.message)
                 GlassButton(if (connecting) "Connecting…" else "Connect", {
                     link?.let { PhoneSend.connect(context, it.copy(ca = it.ca ?: scannedCa), code) }
                 }, Modifier.fillMaxWidth(), icon = R.drawable.ic_link, kind = ButtonKind.Primary,
@@ -576,14 +578,14 @@ internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: 
         // moved below as the encrypted way (optional).
         GlassPanel {
             SectionTitle("1 · Open the address", "On the other device, open one of these in a browser.")
-            if (snapshot.urls.isEmpty()) Note(snapshot.error.ifBlank { "Join Wi-Fi or turn on this phone's hotspot to get a local address." }, PrismColors.Caution)
+            if (snapshot.urls.isEmpty()) WarningNote(snapshot.error.ifBlank { "Join Wi-Fi or turn on this phone's hotspot to get a local address." })
             snapshot.urls.forEach { url ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                     PrismText(url, Modifier.weight(1f), style = Prism.type.headline)
                     dev.nostafobic.prism.design.CopyButton(url, kind = ButtonKind.Quiet)
                 }
             }
-            if (snapshot.urls.any { it.startsWith("http://") }) Note(HubTrust.PLAIN, PrismColors.Caution)
+            if (snapshot.urls.any { it.startsWith("http://") }) WarningNote(HubTrust.PLAIN)
             GlassDivider()
             SectionTitle("2 · Enter a pairing code", "Codes work once and last two minutes.")
             GlassButton("Pairing code", { pairing = true }, icon = R.drawable.ic_shield, kind = ButtonKind.Primary, enabled = snapshot.ready)
@@ -637,8 +639,7 @@ internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: 
             HubTrust.secureAddresses(snapshot.urls).takeIf { it.isNotEmpty() }?.let { secure ->
                 Note("Then open the https:// address instead: " + secure.joinToString(", ") + ".")
             }
-            Note("Never tap through the browser warning on a network you don't trust. If the fingerprint doesn't match, don't install the file.",
-                PrismColors.Caution)
+            WarningNote("Never tap through the browser warning on a network you don't trust. If the fingerprint doesn't match, don't install the file.")
         }
     }
 }
@@ -677,7 +678,7 @@ private fun ClipboardPage(snapshot: HubSnapshot, model: HubViewModel, back: (() 
                         toast.show("Copied")
                     }, Modifier.weight(1f), icon = R.drawable.ic_copy)
                     normalizedLink(clip.text)?.takeIf { clip.text.trim().startsWith("http") }?.let { url ->
-                        GlassButton("Open", { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_chevron, kind = ButtonKind.Quiet)
+                        GlassButton("Open", { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_chevron, kind = ButtonKind.Secondary)
                     }
                     GlassButton("Remove", { model.removeClip(clip.id) }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_trash, kind = ButtonKind.Danger)
                 }
@@ -697,7 +698,7 @@ private fun NoWifiCard(hasAddress: Boolean, remote: () -> Unit) {
         dev.nostafobic.prism.design.ButtonRow {
             GlassButton("Wi-Fi", { openWifiSettings(context) }, Modifier.weight(1f), icon = R.drawable.ic_wifi)
             GlassButton("Hotspot", { openHotspotSettings(context) }, Modifier.weight(1f), icon = R.drawable.ic_hotspot)
-            GlassButton("Remote", remote, Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Quiet)
+            GlassButton("Remote", remote, Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
         }
     }
 }
@@ -778,7 +779,7 @@ internal fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?, findVpns: ()
             if (settings.vpn && vpnUrls.isNotEmpty()) FlowRowSpaced { vpnUrls.forEach { url -> GlassButton(url, { qr = url }, icon = R.drawable.ic_scan) } }
             GlassButton("Get Tailscale", {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://tailscale.com/download")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            }, icon = R.drawable.ic_link, kind = ButtonKind.Quiet)
+            }, icon = R.drawable.ic_link, kind = ButtonKind.Link)
         }
         // beta75 (owner: "remove the others", N-167): your own tunnel, bore and SSH are in removed_features/remote-tunnels/.
     }

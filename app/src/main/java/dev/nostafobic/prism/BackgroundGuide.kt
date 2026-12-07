@@ -175,7 +175,7 @@ internal fun GuideSteps(maker: PhoneMaker, steps: List<BackgroundStep>, done: Se
                 Note(if (unrestricted) "Off for PRISM. Android won't pause it to save battery." else "On for PRISM. In the list, choose All apps, then PRISM → Don't optimize.",
                     if (unrestricted) PrismColors.Success else PrismColors.Muted)
             }
-            if (!unrestricted) GlassButton("Open", openBattery, icon = dev.nostafobic.prism.R.drawable.ic_chevron, kind = ButtonKind.Quiet)
+            if (!unrestricted) GlassButton("Open", openBattery, icon = dev.nostafobic.prism.R.drawable.ic_chevron, kind = ButtonKind.Link)
         }
         Note("Only your phone's maker name is read, on this phone. PRISM asks for no extra permission; each step opens your phone's own settings.")
     }
@@ -197,7 +197,7 @@ private fun GuideStep(number: Int, step: BackgroundStep, checked: Boolean, onOpe
             Note(step.how)
             dev.nostafobic.prism.design.ButtonRow {
                 if (onOpen != null) GlassButton("Open", onOpen, Modifier.weight(1f), icon = R.drawable.ic_settings)
-                if (!checked) GlassButton(if (onOpen == null) "Done" else "Already on", onDone, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_check, kind = ButtonKind.Quiet)
+                if (!checked) GlassButton(if (onOpen == null) "Done" else "Already on", onDone, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_check, kind = ButtonKind.Secondary)
             }
         }
     }

@@ -2,6 +2,16 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta80: the owner's beta79 screenshots
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Error colours per theme that catch the eye; error and warning lines with a mark (`ErrorNote`, `WarningNote`) | ✅ code + test (`Beta80Test`, every theme; `Beta67Test` contrast) (N-183) |
+| 2 | Toasts in the theme's card colours, accent tick | ✅ code + test (`Beta80Test`, pixels in four themes) (N-184) |
+| 3 | Buttons by action: soft tint, red tint, plain text, marker links, chips; 59 buttons reassigned | ✅ code + test (`Beta80Test`, screenshots) (N-185) |
+| 4 | Safe: Use PIN instead; Cloud: Forgot it? → start over (keep renamed or delete, DELETE, screen lock) | ✅ code + test (`Beta80Test`, the flow up to the last confirm) (N-186) |
+| 5 | Player: Previous right after the time | ✅ code + test (`Beta80Test`, positions) (N-187) |
+
 ## 2.0.0-beta79: the owner's list after beta78
 
 | # | Item | Status |

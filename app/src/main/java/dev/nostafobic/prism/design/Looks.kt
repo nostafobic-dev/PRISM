@@ -23,6 +23,11 @@ import dev.nostafobic.prism.R
  * chosen per theme so they read on its cards (4.5:1 or better; Kiln's clay allows 4.5:1 only on its darker cards), stay
  * clearly green, amber and red, and keep away from the theme's own text, title and accent colours (Sorbet's errors lean
  * magenta, away from its cherry). Beta67Test checks the contrast.
+ *
+ * beta80 (owner: an error line "is normal colour… pick a colour that will catch the eyes, in that theme"): the errors of
+ * the dark and saturated themes are no longer pale pinks. Dark, Polar, Afterhours and Signal use a strong red away from
+ * their accent (orange-red beside Polar's coral, raspberry beside Afterhours' lava); on Kiln's clay and Voltage's cobalt,
+ * where no red reads, errors are a vivid yellow. Error lines also carry a red mark ([ErrorNote]).
  */
 
 /** How cards, fields and sheets are drawn. */
@@ -204,7 +209,7 @@ object PrismLooks {
             ink = Color(0xFFF2E8DC), secondary = Color(0xFFEFDFD2), muted = Color(0xFFEBD3C4), faint = Color(0xFFE3BBAA),
             accent = Color(0xFFB6FF2E), onAccent = Color(0xFF111111),
             hero = Color(0xFFF2E8DC), heroRaised = Color(0xFFD7CEC4), onHero = Color(0xFF111111),
-            success = Color(0xFF75FF79), fault = Color(0xFFFEDCD7), caution = Color(0xFFFFE35A),
+            success = Color(0xFF75FF79), fault = Color(0xFFFFE600), caution = Color(0xFFFFE35A),
             blue = Color(0xFFB6FF2E), violet = Color(0xFFF2E8DC), green = Color(0xFFB6FF2E), orange = Color(0xFFD3F93A), rose = Color(0xFFB6FF2E),
             title = Color(0xFFF2E8DC),
         ),
@@ -220,7 +225,7 @@ object PrismLooks {
             ink = Color(0xFFDCEBFF), secondary = Color(0xFFB5C3D7), muted = Color(0xFF98A4B8), faint = Color(0xFF717C90),
             accent = Color(0xFFFF5C7A), onAccent = Color(0xFF060D20),
             hero = Color(0xFFDCEBFF), heroRaised = Color(0xFFC2D0E4), onHero = Color(0xFF060D20),
-            success = Color(0xFF00E11A), fault = Color(0xFFFEAEA4), caution = Color(0xFFFEB412),
+            success = Color(0xFF00E11A), fault = Color(0xFFFF6A3D), caution = Color(0xFFFEB412),
             blue = Color(0xFFFF5C7A), violet = Color(0xFFDCEBFF), green = Color(0xFFB6FF2E), orange = Color(0xFFFF9768), rose = Color(0xFFFF5C7A),
             title = Color(0xFFDCEBFF),
         ),
@@ -236,7 +241,7 @@ object PrismLooks {
             ink = Color(0xFFF1ECFF), secondary = Color(0xFFC7C3D4), muted = Color(0xFFA7A3B3), faint = Color(0xFF7E7A88),
             accent = Color(0xFFFF5B1F), onAccent = Color(0xFF0A0910),
             hero = Color(0xFFC9B6FF), heroRaised = Color(0xFFB2A1E2), onHero = Color(0xFF0A0910),
-            success = Color(0xFF00D718), fault = Color(0xFFFEA19C), caution = Color(0xFFFDA70F),
+            success = Color(0xFF00D718), fault = Color(0xFFFF4F7B), caution = Color(0xFFFDA70F),
             blue = Color(0xFFFF5B1F), violet = Color(0xFFC9B6FF), green = Color(0xFFB6FF2E), orange = Color(0xFFFF9731), rose = Color(0xFFFF5B1F),
             title = Color(0xFFC9B6FF),
         ),
@@ -252,7 +257,7 @@ object PrismLooks {
             ink = Color(0xFFF2F4FA), secondary = Color(0xFFC8CAD0), muted = Color(0xFFA7A9AF), faint = Color(0xFF7E7F85),
             accent = Color(0xFFFF7A1A), onAccent = Color(0xFF090A10),
             hero = Color(0xFF2A62F0), heroRaised = Color(0xFF3F71F1), onHero = Color(0xFFFFFFFF),
-            success = Color(0xFF1BCF01), fault = Color(0xFFFE9589), caution = Color(0xFFD9B300),
+            success = Color(0xFF1BCF01), fault = Color(0xFFFF4A5E), caution = Color(0xFFD9B300),
             blue = Color(0xFFFF7A1A), violet = Color(0xFFF2F4FA), green = Color(0xFFB6FF2E), orange = Color(0xFFFFA92E), rose = Color(0xFFFF7A1A),
             title = Color(0xFFF2F4FA),
         ),
@@ -268,7 +273,7 @@ object PrismLooks {
             ink = Color(0xFFF6F4EE), secondary = Color(0xFFDEDEEF), muted = Color(0xFFC5C8F0), faint = Color(0xFFA4AAF1),
             accent = Color(0xFFD6FF3D), onAccent = Color(0xFF2A3BF5),
             hero = Color(0xFFF6F4EE), heroRaised = Color(0xFFDBD9D3), onHero = Color(0xFF111111),
-            success = Color(0xFF06E91E), fault = Color(0xFFFEB7AE), caution = Color(0xFFFEBE06),
+            success = Color(0xFF06E91E), fault = Color(0xFFFFD84D), caution = Color(0xFFFEBE06),
             blue = Color(0xFFD6FF3D), violet = Color(0xFFF6F4EE), green = Color(0xFFB6FF2E), orange = Color(0xFFE6F943), rose = Color(0xFFD6FF3D),
             title = Color(0xFFF6F4EE),
         ),

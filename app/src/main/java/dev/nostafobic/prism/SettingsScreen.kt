@@ -36,6 +36,7 @@ import dev.nostafobic.prism.design.GlassSegmented
 import dev.nostafobic.prism.design.GlassSlider
 import dev.nostafobic.prism.design.LocalToast
 import dev.nostafobic.prism.design.Note
+import dev.nostafobic.prism.design.ErrorNote
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismSpace
@@ -139,7 +140,7 @@ fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
                 }
                 toast.show(if (count == 0) "No old temporary files" else "Removed $count old temporary folders")
             }
-        }, icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Quiet)
+        }, icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Secondary)
         GlassButton("Done", { diagnostics = false }, kind = ButtonKind.Primary)
     }) {
         PrismText("Android ${Build.VERSION.RELEASE} · API ${Build.VERSION.SDK_INT}")
@@ -221,13 +222,13 @@ fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Dest
             GlassField(path, { path = it }, label = "Shared-storage folder", placeholder = "Movies/PRISM")
             if (listedPath.isNotBlank()) {
                 Note(listedPath)
-                GlassButton("Storage roots", { browse(null) }, icon = dev.nostafobic.prism.R.drawable.ic_storage, kind = ButtonKind.Quiet)
+                GlassButton("Storage roots", { browse(null) }, icon = dev.nostafobic.prism.R.drawable.ic_storage, kind = ButtonKind.Link)
             }
             children.take(30).forEach { directory ->
                 GlassButton(directory.name.ifBlank { directory.path }, { path = directory.path; browse(path) }, icon = R.drawable.ic_folder)
             }
         }
-        Note(problem, PrismColors.Fault)
+        ErrorNote(problem)
     }
 }
 

@@ -72,7 +72,7 @@ fun SecretEntry(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                 PrismIcon(R.drawable.ic_lock, null, size = 14.dp, tint = PrismColors.Success)
                 Note("No keyboard app sees this.", modifier = Modifier.weight(1f))
-                GlassButton("Phone keyboard", { phone = true; PhoneKeyboard.prefer(context, true) }, icon = dev.nostafobic.prism.R.drawable.ic_edit, kind = ButtonKind.Quiet)
+                GlassButton("Phone keyboard", { phone = true; PhoneKeyboard.prefer(context, true) }, icon = dev.nostafobic.prism.R.drawable.ic_edit, kind = ButtonKind.Chip)
             }
         } else {
             val keyboard = remember { PhoneKeyboard.current(context) }
@@ -83,12 +83,13 @@ fun SecretEntry(
                         capitalization = if (upper) KeyboardCapitalization.Characters else KeyboardCapitalization.None),
                     textStyle = if (monospace) Prism.type.body.copy(fontFamily = FontFamily.Monospace) else Prism.type.body)
             }
-            if (keyboard?.thirdParty == true) Note(
-                "Your keyboard, ${keyboard.name}, comes from another company. Keyboard apps can see everything you type, " +
-                    "including this. For the Safe, PRISM's own keyboard is safer.", PrismColors.Caution)
+            if (keyboard?.thirdParty == true) WarningNote("Your keyboard, ${keyboard.name}, comes from another company. Keyboard apps can see everything you type, " +
+                    "including this. For the Safe, PRISM's own keyboard is safer.")
             if (doneButton) GlassButton(doneLabel, onDone, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = ready)
-            GlassButton("Use PRISM's secure keyboard", { phone = false; PhoneKeyboard.prefer(context, false) }, Modifier.fillMaxWidth(),
-                icon = R.drawable.ic_lock, kind = if (keyboard?.thirdParty == true) ButtonKind.Secondary else ButtonKind.Quiet)
+            // beta80: a switch, so a chip; after the warning about a keyboard from another company, a full-width action.
+            val warned = keyboard?.thirdParty == true
+            GlassButton("Use PRISM's secure keyboard", { phone = false; PhoneKeyboard.prefer(context, false) }, if (warned) Modifier.fillMaxWidth() else Modifier,
+                icon = R.drawable.ic_lock, kind = if (warned) ButtonKind.Secondary else ButtonKind.Chip)
         }
     }
 }

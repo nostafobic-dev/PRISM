@@ -50,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -59,6 +60,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -115,6 +117,60 @@ fun Note(text: String, color: Color = PrismColors.Muted, modifier: Modifier = Mo
     if (text.isNotBlank()) PrismText(text, modifier, style = Prism.type.callout, color = color)
 }
 
+/** What a [StatusNote] says: something went wrong, or something to watch out for. */
+enum class StatusTone { Error, Warning }
+
+/** An error line: the theme's error colour after a red mark (beta80); shakes a little when it changes. Hidden when blank. */
+@Composable
+fun ErrorNote(text: String, modifier: Modifier = Modifier) = StatusNote(text, StatusTone.Error, modifier)
+
+/** A warning line: the theme's caution colour after a warning mark (beta80). Hidden when blank. */
+@Composable
+fun WarningNote(text: String, modifier: Modifier = Modifier) = StatusNote(text, StatusTone.Warning, modifier)
+
+/**
+ * beta80 (owner: the wrong phone number's error "is normal colour… make a custom coloured text for every theme"): a
+ * status line that can't be missed in any theme: a drawn mark (a red circle with "!" for errors, a caution triangle for
+ * warnings) and the text in the theme's error or caution colour, a little bolder than a note.
+ */
+@Composable
+fun StatusNote(text: String, tone: StatusTone, modifier: Modifier = Modifier) {
+    if (text.isBlank()) return
+    val p = Prism.palette
+    val colour = if (tone == StatusTone.Error) p.fault else p.caution
+    val shake = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+    val reduced = rememberReducedMotion()
+    androidx.compose.runtime.LaunchedEffect(text) {
+        if (tone == StatusTone.Error && !reduced) for (x in listOf(6f, -5f, 3f, -2f, 0f))
+            shake.animateTo(x, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 2200f))
+    }
+    Row(modifier.graphicsLayer { translationX = shake.value * density }.semantics(mergeDescendants = true) {
+        contentDescription = (if (tone == StatusTone.Error) "Error: " else "Warning: ") + text
+    }, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.Top) {
+        val mark = if (tone == StatusTone.Error) p.critical else p.caution
+        val glyph = if (tone == StatusTone.Error || mark.luminance() < 0.5f) Color.White else Color(0xFF14110A)
+        androidx.compose.foundation.Canvas(Modifier.padding(top = 2.dp).size(17.dp)) {
+            val w = size.width
+            if (tone == StatusTone.Error) drawCircle(mark)
+            else {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w / 2f, w * 0.06f); lineTo(w * 0.98f, w * 0.92f); lineTo(w * 0.02f, w * 0.92f); close()
+                }
+                drawPath(path, mark, style = androidx.compose.ui.graphics.drawscope.Fill)
+                drawPath(path, mark, style = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.12f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
+            val stroke = w * 0.13f
+            val top = if (tone == StatusTone.Error) w * 0.26f else w * 0.36f
+            val bottom = if (tone == StatusTone.Error) w * 0.58f else w * 0.66f
+            drawLine(glyph, androidx.compose.ui.geometry.Offset(w / 2f, top), androidx.compose.ui.geometry.Offset(w / 2f, bottom), stroke,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawCircle(glyph, stroke * 0.6f, androidx.compose.ui.geometry.Offset(w / 2f, if (tone == StatusTone.Error) w * 0.76f else w * 0.8f))
+        }
+        PrismText(text, Modifier.weight(1f, fill = false), style = Prism.type.callout.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+            color = colour)
+    }
+}
+
 @Composable
 fun GlassDivider(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxWidth().height(1.dp).background(PrismColors.Line))
@@ -139,7 +195,24 @@ fun EmptyState(@DrawableRes icon: Int, title: String, detail: String, modifier: 
 // Buttons
 // ---------------------------------------------------------------------------------------------
 
-enum class ButtonKind { Primary, Secondary, Danger, Quiet }
+/**
+ * What a button does, which decides how it looks (beta80, owner: borders on every button looked "messy … differentiate
+ * them by their action"; chose "by action, few borders" and "marker" links).
+ */
+enum class ButtonKind {
+    /** The main action: filled in the theme's accent; greyed out until it can be used. */
+    Primary,
+    /** Another action (Copy, Sort again, Clear finished…): a soft tint of the theme's text colour, no border. */
+    Secondary,
+    /** Risky (Stop, Delete, Sign out…): the theme's error colour on a faint tint of it. */
+    Danger,
+    /** Leaving or keeping things as they are (Cancel, Close, Not now, Keep): plain text with its icon. */
+    Quiet,
+    /** Reading something or another way in (Read the full policy, Recovery key, Forgot it?): a marker-pen link. */
+    Link,
+    /** Switching how something is done (Phone keyboard, Use PIN instead, Select all): a small chip. */
+    Chip,
+}
 
 /**
  * Content-sized glass button. [ButtonKind.Primary] is the polished silver call to action; use
@@ -157,26 +230,30 @@ fun GlassButton(
 ) {
     val source = remember { MutableInteractionSource() }
     val shape = RoundedCornerShape(PrismRadius.control)
+    val palette = Prism.palette
     val content = when {
         !enabled -> PrismColors.Faint
         kind == ButtonKind.Primary -> PrismColors.OnAccent
         kind == ButtonKind.Danger -> PrismColors.Fault
+        kind == ButtonKind.Chip -> PrismColors.Silver
         else -> PrismColors.White
     }
-    // beta25: bordered buttons show their edge on the light theme too (on a white sheet they used to vanish).
-    // beta79 (owner: "some buttons are borderless … differentiate them by their action"; chose four kinds): every button
-    // has a visible edge in every theme. Primary: filled in the accent (greyed until it can be used). Secondary: tinted,
-    // with an edge. Danger (Stop, Delete, Sign out…): a red edge and red text on a faint red tint. Quiet, the small
-    // helpers (Cancel, reset, setup…): an outline only, with an icon saying what they do.
-    val palette = Prism.palette
-    val edge = androidx.compose.ui.graphics.lerp(palette.line, palette.ink, if (palette.dark) 0.22f else 0.14f)
+    // beta79 gave every button an edge; beta80 (owner: "putting a border on every icon feels messy") tells them apart by
+    // what they do instead, with no borders: a fill for the main action, a soft tint for others, a red tint for risky
+    // ones, plain text for leaving, a marker stroke for links and a small chip for switches.
     val surface = when (kind) {
         ButtonKind.Primary -> Modifier.clip(shape).background(if (enabled) PrismColors.Accent else PrismColors.Well, shape)
-        ButtonKind.Quiet -> Modifier.clip(shape).border(1.dp, edge.copy(alpha = if (enabled) 1f else 0.5f), shape)
-        ButtonKind.Danger -> Modifier.clip(shape).background(PrismColors.Fault.copy(alpha = if (enabled) 0.1f else 0.04f), shape)
-            .border(1.dp, PrismColors.Fault.copy(alpha = if (enabled) 0.8f else 0.3f), shape)
-        ButtonKind.Secondary -> Modifier.glass(shape, Prism.glass).border(1.dp, edge, shape)
+        ButtonKind.Secondary -> Modifier.clip(shape).background(palette.ink.copy(alpha = (if (palette.dark) 0.1f else 0.065f) * (if (enabled) 1f else 0.6f)), shape)
+        ButtonKind.Danger -> Modifier.clip(shape).background(PrismColors.Fault.copy(alpha = if (enabled) 0.14f else 0.05f), shape)
+        ButtonKind.Quiet, ButtonKind.Link -> Modifier.clip(shape)
+        // The chip is drawn 36 dp tall inside the 48 dp it can be tapped in.
+        ButtonKind.Chip -> Modifier.clip(shape).drawBehind {
+            val inset = 6.dp.toPx()
+            drawRoundRect(palette.well, androidx.compose.ui.geometry.Offset(0f, inset), androidx.compose.ui.geometry.Size(size.width, size.height - 2 * inset),
+                androidx.compose.ui.geometry.CornerRadius((size.height - 2 * inset) / 2))
+        }
     }
+    val small = kind == ButtonKind.Chip || kind == ButtonKind.Link || kind == ButtonKind.Quiet
     Row(
         modifier
             .heightIn(min = MinTouch)
@@ -185,13 +262,42 @@ fun GlassButton(
             .then(surface)
             .then(if (fx != null) Modifier.prismFx(fx, shape) else Modifier)
             .clickable(interactionSource = source, indication = PressIndication, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = PrismSpace.l, vertical = PrismSpace.s + 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(PrismSpace.s, Alignment.CenterHorizontally),
+            .padding(horizontal = if (small) PrismSpace.m else PrismSpace.l, vertical = PrismSpace.s + 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (kind == ButtonKind.Chip) PrismSpace.xs + 2.dp else PrismSpace.s, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) PrismIcon(icon, null, size = 18.dp, tint = content)
-        PrismText(text, style = Prism.type.label, color = content, maxLines = 1)
+        if (kind == ButtonKind.Link) {
+            val marker = markerColour(palette)
+            if (icon != null) PrismIcon(icon, null, size = 18.dp, tint = if (enabled) marker else PrismColors.Faint)
+            MarkerText(text, marker, source, enabled)
+        } else {
+            if (icon != null) PrismIcon(icon, null, size = if (kind == ButtonKind.Chip) 16.dp else 18.dp, tint = content)
+            PrismText(text, style = if (kind == ButtonKind.Chip) Prism.type.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                else Prism.type.label, color = content, maxLines = 1)
+        }
     }
+}
+
+/**
+ * A link's words over a marker-pen stroke (beta80, owner's idea: "mark it by changing its colour … a marker style
+ * button"): the stroke covers the lower half of the words and fills them while pressed. Read in draw, so a press
+ * doesn't recompose the button.
+ */
+@Composable
+private fun MarkerText(text: String, marker: Color, source: MutableInteractionSource, enabled: Boolean) {
+    val pressed by source.collectIsPressedAsState()
+    val fill = androidx.compose.animation.core.animateFloatAsState(if (pressed) 1f else 0f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 900f), label = "Marker")
+    val dark = Prism.palette.dark
+    PrismText(text, Modifier.drawBehind {
+        if (!enabled) return@drawBehind
+        val f = fill.value
+        // Like a highlighter drawn across the words' lower half, a little past both ends.
+        val top = size.height * (0.4f - 0.32f * f)
+        val pad = 4.dp.toPx()
+        drawRoundRect(marker.copy(alpha = (if (dark) 0.4f else 0.32f) + 0.12f * f), androidx.compose.ui.geometry.Offset(-pad, top),
+            androidx.compose.ui.geometry.Size(size.width + 2 * pad, size.height * 0.9f - top), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+    }, style = Prism.type.label, color = if (enabled) PrismColors.White else PrismColors.Faint, maxLines = 1)
 }
 
 /** Round glass icon button with an accessible label. */

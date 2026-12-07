@@ -134,7 +134,7 @@ internal fun AlbumsSection(work: PhotoAlbums.Work, cards: List<AlbumCard>, where
         is PhotoAlbums.Work.Ready -> if (work.left > 0) Row(Modifier.fillMaxWidth().padding(horizontal = PrismSpace.xs),
             horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
             Note("${itemsLabel(work.left)} not in an album yet", modifier = Modifier.weight(1f))
-            GlassButton("Sort now", onSort, icon = dev.nostafobic.prism.R.drawable.ic_albums, kind = ButtonKind.Quiet)
+            GlassButton("Sort now", onSort, icon = dev.nostafobic.prism.R.drawable.ic_albums, kind = ButtonKind.Secondary)
         }
     }
     if (work != PhotoAlbums.Work.Off) {

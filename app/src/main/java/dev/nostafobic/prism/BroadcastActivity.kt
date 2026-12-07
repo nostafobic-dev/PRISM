@@ -64,6 +64,8 @@ import dev.nostafobic.prism.design.GlassSurface
 import dev.nostafobic.prism.design.GlassToastHost
 import dev.nostafobic.prism.design.LocalToast
 import dev.nostafobic.prism.design.Note
+import dev.nostafobic.prism.design.WarningNote
+import dev.nostafobic.prism.design.ErrorNote
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismSpace
@@ -242,7 +244,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                 if (mode == MODE_SCREEN) {
                     GlassSelect("Quality", quality, CastQuality.entries.map { it.name to it.label }, { quality = it })
                     ToggleRow("Share sound", "What apps play: videos, music, games. Never your microphone.", sound, { sound = it })
-                    ScreenCaster.lastError.takeIf { it.isNotBlank() && cast == null }?.let { Note(it, PrismColors.Fault) }
+                    ScreenCaster.lastError.takeIf { it.isNotBlank() && cast == null }?.let { ErrorNote(it) }
                     GlassButton("Share my screen", ::startCast, icon = R.drawable.ic_cast, kind = ButtonKind.Primary,
                         enabled = runtime.tls != null, modifier = Modifier.fillMaxWidth())
                     Note("Android asks before sharing starts and shows a sharing indicator the whole time. Notifications and passwords may be visible to viewers.")
@@ -266,7 +268,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                     }
                     broadcast.screen?.let { feed -> CastStats(feed, cast, tick) }
                     Note("Devices connected to this hub see it in their Broadcast tab and can join from there.")
-                    if (runtime.urls.isEmpty()) Note("Connect to Wi-Fi or turn on this phone's hotspot so connected devices can reach this phone.", PrismColors.Caution)
+                    if (runtime.urls.isEmpty()) WarningNote("Connect to Wi-Fi or turn on this phone's hotspot so connected devices can reach this phone.")
                     // beta53 (owner): more videos while it's on.
                     if (!broadcast.live) {
                         if (adding) { GlassProgress(null); Note("Adding videos…") }
@@ -349,10 +351,10 @@ private fun PartyPanel(hub: BroadcastHub, broadcast: Broadcast, tick: Int) {
                 onRelease = { dragging?.let { hub.controlParty(seekMs = (it * duration).toLong()) }; dragging = null })
             Note(clock(position) + if (duration > 0) " / ${clock(duration)}" else "")
             ButtonRow {
-                GlassButton("−10", { hub.controlParty(seekMs = (position - 10_000).coerceAtLeast(0)) }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_back10, kind = ButtonKind.Quiet)
+                GlassButton("−10", { hub.controlParty(seekMs = (position - 10_000).coerceAtLeast(0)) }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_back10, kind = ButtonKind.Secondary)
                 GlassButton(if (party.playing) "Pause" else "Play", { hub.controlParty(playing = !party.playing) }, Modifier.weight(1.4f),
                     icon = if (party.playing) null else R.drawable.ic_play, kind = ButtonKind.Primary)
-                GlassButton("+10", { hub.controlParty(seekMs = position + 10_000) }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_fwd10, kind = ButtonKind.Quiet)
+                GlassButton("+10", { hub.controlParty(seekMs = position + 10_000) }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_fwd10, kind = ButtonKind.Secondary)
                 GlassButton("End", { hub.stopParty() }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
             }
             GlassSelect("Switch file", party.itemId, broadcast.items.take(500).map { it.id to it.name }, { hub.startParty(it) })

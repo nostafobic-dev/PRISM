@@ -119,7 +119,7 @@ internal fun QueueScreen(jobs: List<DownloadJob>, store: GrabStore, requestNotif
                 GlassButton("Turn on", {
                     runCatching { context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }
-                }, icon = R.drawable.ic_settings, kind = ButtonKind.Quiet)
+                }, icon = R.drawable.ic_settings, kind = ButtonKind.Secondary)
             }
         }
         if (visible.isEmpty()) item(key = "empty", contentType = "empty") {
@@ -214,7 +214,7 @@ private fun JobCard(job: DownloadJob, highlighted: Boolean, onRemove: () -> Unit
                 GlassButton("Play", { onFile(false) }, icon = R.drawable.ic_play)
                 GlassIconButton(R.drawable.ic_link, "Share ${job.plan.title}", { onFile(true) })
                 if (job.missingCaptions) GlassButton(if (wait > 0) "Subtitles in ${durationText(wait)}" else "Retry subtitles",
-                    onCaptions, icon = R.drawable.ic_subtitles, kind = ButtonKind.Quiet, enabled = !job.addingCaptions && wait == 0L)
+                    onCaptions, icon = R.drawable.ic_subtitles, kind = ButtonKind.Secondary, enabled = !job.addingCaptions && wait == 0L)
             }
             JobState.FAILED, JobState.CANCELLED -> GlassButton("Retry", onRetry, icon = R.drawable.ic_history, kind = ButtonKind.Primary)
             else -> Unit

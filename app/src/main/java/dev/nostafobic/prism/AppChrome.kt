@@ -72,6 +72,7 @@ import dev.nostafobic.prism.design.GlassSegmented
 import dev.nostafobic.prism.design.GlassStyle
 import dev.nostafobic.prism.design.GlassTab
 import dev.nostafobic.prism.design.Note
+import dev.nostafobic.prism.design.ErrorNote
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismIcon
@@ -582,7 +583,7 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
             Column(Modifier.weight(1f)) {
                 PrismText(profile?.name?.ifBlank { null } ?: if (profile == null) "Not signed in" else "Telegram account", style = Prism.type.headline)
                 when {
-                    profile != null && problem != null -> Note(problem.detail(), PrismColors.Fault)
+                    profile != null && problem != null -> ErrorNote(problem.detail())
                     else -> Note(when {
                         profile == null -> "Connect your Telegram to use PRISM Cloud."
                         profile.username.isNotBlank() -> "${profile.username} · PRISM Cloud"
@@ -656,7 +657,7 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
             SectionTitle("Last error report", text.lineSequence().drop(1).firstOrNull().orEmpty())
             dev.nostafobic.prism.design.ButtonRow {
                 dev.nostafobic.prism.design.CopyButton(text, Modifier.weight(1f), label = "Copy report")
-                GlassButton("Clear", { CrashLog.clear(context); report = null }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Quiet)
+                GlassButton("Clear", { CrashLog.clear(context); report = null }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Secondary)
             }
         }
         if (PrismLog.available) BetaLogPanel()
@@ -705,8 +706,8 @@ internal fun BetaLogPanel() {
                 context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("PRISM beta log", text))
                 toast.show(if (text.isEmpty()) "The log is empty" else "Copied the newest part of the log")
             }
-        }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_copy, kind = ButtonKind.Quiet)
-        GlassButton("Clear", { PrismLog.clear(); size = 0; toast.show("Log cleared") }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Quiet)
+        }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_copy, kind = ButtonKind.Secondary)
+        GlassButton("Clear", { PrismLog.clear(); size = 0; toast.show("Log cleared") }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Secondary)
     }
 }
 

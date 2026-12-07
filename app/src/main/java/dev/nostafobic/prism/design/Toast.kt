@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.background
@@ -70,7 +71,11 @@ fun GlassToastHost(state: ToastState, modifier: Modifier = Modifier) {
                 .graphicsLayer { translationX = shake.value * density }
                 .shadowSafeFade(this)
                 .shadow(16.dp, shape, clip = false)
-                .background(p.hero, shape)
+                // beta80 (owner: the toast "is in white colour and doesn't follow the theme"; chose "theme's card
+                // colours"): the theme's card, a step lifted on dark themes, with a hairline edge (the error colour for
+                // errors). It used to be the theme's hero colour, near-white in Kiln, Polar, Afterhours and Voltage.
+                .background(toastSurface(p), shape)
+                .border(1.dp, if (shown.error) p.fault.copy(alpha = 0.7f) else androidx.compose.ui.graphics.lerp(p.line, p.ink, 0.12f), shape)
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .padding(start = PrismSpace.m, end = PrismSpace.xs),
             horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),
@@ -86,14 +91,18 @@ fun GlassToastHost(state: ToastState, modifier: Modifier = Modifier) {
                 .background(p.critical, CircleShape), contentAlignment = Alignment.Center) {
                 PrismIcon(dev.nostafobic.prism.R.drawable.ic_close, null, size = 15.dp, tint = Color.White)
             }
-            else DrawnCheck(true, Modifier.size(26.dp), color = p.onHero.copy(alpha = 0.9f), ink = p.hero, label = null)
+            else DrawnCheck(true, Modifier.size(26.dp), color = p.accent, ink = p.onAccent, label = null)
             PrismText(shown.text, Modifier.weight(1f, fill = false).padding(vertical = PrismSpace.m), style = Prism.type.callout,
-                color = p.onHero)
+                color = p.ink)
             if (shown.action != null) Box(Modifier.heightIn(min = 44.dp).clip(shape).prismClickable(label = shown.action, shape = shape) { shown.onAction?.invoke(); state.dismiss() }
-                .padding(horizontal = PrismSpace.l), contentAlignment = Alignment.Center) {
-                PrismText(shown.action, style = Prism.type.label, color = p.onHero)
+                .background(p.well, shape).padding(horizontal = PrismSpace.l), contentAlignment = Alignment.Center) {
+                PrismText(shown.action, style = Prism.type.label, color = p.ink)
             }
             if (shown.action == null) Box(Modifier.size(PrismSpace.s))
         }
     }
 }
+
+/** The toast's own colour (beta80): the theme's card, lifted a step toward its text on dark themes so it stands off the cards below. */
+internal fun toastSurface(p: PrismPalette): Color =
+    if (p.dark) androidx.compose.ui.graphics.lerp(p.surface, p.ink, 0.07f) else p.surface

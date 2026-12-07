@@ -109,6 +109,7 @@ internal object PhosphorIcons {
         R.drawable.ic_volume_off to intArrayOf(R.drawable.ph_light_volume_off, R.drawable.ph_regular_volume_off, R.drawable.ph_bold_volume_off, R.drawable.ph_fill_volume_off, R.drawable.ph_duotone_volume_off),
         R.drawable.ic_weight to intArrayOf(R.drawable.ph_light_weight, R.drawable.ph_regular_weight, R.drawable.ph_bold_weight, R.drawable.ph_fill_weight, R.drawable.ph_duotone_weight),
         R.drawable.ic_wifi to intArrayOf(R.drawable.ph_light_wifi, R.drawable.ph_regular_wifi, R.drawable.ph_bold_wifi, R.drawable.ph_fill_wifi, R.drawable.ph_duotone_wifi),
+        R.drawable.ic_keypad to intArrayOf(R.drawable.ph_light_keypad, R.drawable.ph_regular_keypad, R.drawable.ph_bold_keypad, R.drawable.ph_fill_keypad, R.drawable.ph_duotone_keypad),
     )
 
     /** [icon] drawn in [style]; PRISM's own icon for its own style and for icons Phosphor has no match for. */

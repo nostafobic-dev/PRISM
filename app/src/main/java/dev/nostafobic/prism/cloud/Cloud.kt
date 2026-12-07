@@ -1045,6 +1045,55 @@ class Cloud private constructor(private val context: Context) {
         }
     }
 
+    /**
+     * beta80 (owner: "If I forget the passphrase of my cloud and don't have a recovery key, then it's done for me. So,
+     * add 'Forget it' option like the safe. It'll delete the channel 'PRISM Cloud' and start over everything, but also
+     * add a strict warning"; chose to let the user choose whether the old channel stays): starts a new, empty cloud.
+     * With [keepOld] the old channel stays in Telegram, renamed "PRISM Cloud (old)" and without PRISM's marker, so PRISM
+     * never opens it again but files from normal folders can still be saved from it in Telegram; otherwise it's deleted
+     * with everything in it (the Safe too). Offered only at Unlock, where the channel was found but can't be opened.
+     * Other phones find the new cloud and ask for its passphrase.
+     */
+    fun startOver(keepOld: Boolean, done: (String?) -> Unit) {
+        val client = telegram
+        val chat = backend?.chatId ?: secrets.plain(CHANNEL)?.toLongOrNull()
+        if (client == null || chat == null || phaseState.value !is CloudPhase.Unlock) { done("Open the cloud's unlock page first."); return }
+        prepareJob?.cancel(); prepareJob = null
+        phaseState.value = CloudPhase.Preparing(if (keepOld) "Putting the old cloud aside" else "Deleting the old cloud")
+        scope.launch {
+            try {
+                if (keepOld) {
+                    client.send(TdApi.SetChatTitle(chat, OLD_CHANNEL_TITLE))
+                    client.send(TdApi.SetChatDescription(chat, "An old PRISM Cloud, replaced on ${java.time.LocalDate.now()}. PRISM no longer opens it. " +
+                        "Files from its normal folders can still be saved from here."))
+                } else client.send(TdApi.DeleteChat(chat))
+                PrismLog.i("cloud", if (keepOld) "Started over: the old channel is kept, renamed" else "Started over: the old channel is deleted")
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                PrismLog.e("cloud", "Starting over failed", e)
+                phaseState.value = CloudPhase.Unlock()
+                withContext(Dispatchers.Main) { done(authError(e)) }
+                return@launch
+            }
+            // Everything this phone kept for the old cloud goes; the Telegram session, the account and the app ID stay.
+            dropStreams()
+            lockSafe()
+            engine = null; keychain = null; backend = null; pendingMaster?.fill(0); pendingMaster = null
+            safeKeychain = null
+            watcher?.invoke(); watcher = null
+            secrets.clear(MASTER, INDEX, KEYCHAIN_SEEN, KEYCHAIN_AT, CHANNEL, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_RESETS, SAFE_KEY)
+            runCatching { dev.nostafobic.prism.photos.PhotoAlbums.forget(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) }
+            runCatching { SafeLock.forget() }
+            thumbs.evictAll()
+            transferState.value = emptyList()
+            safeState.value = SafePhase.Checking
+            File(context.cacheDir, "cloud-open").deleteRecursively()
+            withContext(Dispatchers.Main) { done(null) }
+            // No PRISM Cloud channel now: a new one is made and a new passphrase asked.
+            openCloud(client)
+        }
+    }
+
     /** Forgets the saved app ID too (when the user typed a wrong one). */
     fun forgetAppId() { secrets.clear(API_ID, API_HASH); phaseState.value = CloudPhase.AppId() }
 
@@ -1882,6 +1931,8 @@ class Cloud private constructor(private val context: Context) {
         fun transferKey(space: CloudSpace, id: String) = "${space.name}:$id"
         const val SKIPPED = "Already in this folder, skipped"
         const val MARKER = "[prism-cloud:v1]"
+        /** What a cloud put aside by [startOver] is renamed to. */
+        const val OLD_CHANNEL_TITLE = "PRISM Cloud (old)"
 
         @SuppressLint("StaticFieldLeak")
         @Volatile private var instance: Cloud? = null

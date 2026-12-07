@@ -105,6 +105,7 @@ import dev.nostafobic.prism.design.LevelPill
 import dev.nostafobic.prism.design.MediaButton
 import dev.nostafobic.prism.design.MediaTime
 import dev.nostafobic.prism.design.Note
+import dev.nostafobic.prism.design.ErrorNote
 import dev.nostafobic.prism.design.NowPlayingBars
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
@@ -457,7 +458,7 @@ private fun AudioLayout(view: PlayerView, clock: PlayerClock, actions: PlayerAct
                 PlayerChip(R.drawable.ic_moon, sleepText(view.sleep), view.sleep.active, openOptions)
                 if (view.audioTracks.size > 1) PlayerChip(R.drawable.ic_sound, "Audio track", false, LocalOpenTracks.current)
             }
-            if (view.error.isNotBlank()) Note(view.error, PrismColors.Fault, Modifier.padding(top = PrismSpace.m))
+            if (view.error.isNotBlank()) ErrorNote(view.error, Modifier.padding(top = PrismSpace.m))
             Spacer(Modifier.height(PrismSpace.xl))
         }
     }
@@ -913,10 +914,12 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         MediaTime({ clock.position }, ::mediaClock, color = Color.White)
                         PrismText("  /  ", style = Prism.type.caption, color = Color.White.copy(alpha = 0.5f))
                         MediaTime({ clock.duration }, ::mediaClock, color = Color.White.copy(alpha = 0.7f))
-                        Spacer(Modifier.weight(1f))
                         // beta79 (owner: "there is next button, but there is no previous button"): Previous restarts this video
-                        // when it's more than a few seconds in, else goes to the one before (as players do).
-                        if (view.queue.size > 1) MediaButton(R.drawable.ic_skip_prev, "Previous", { actions.previous(); poke++ }, iconSize = 22.dp, tint = Color.White)
+                        // when it's more than a few seconds in, else goes to the one before (as players do). beta80 (owner):
+                        // "right after time".
+                        if (view.queue.size > 1) MediaButton(R.drawable.ic_skip_prev, "Previous", { actions.previous(); poke++ },
+                            Modifier.padding(start = PrismSpace.xs), iconSize = 22.dp, tint = Color.White)
+                        Spacer(Modifier.weight(1f))
                         if (view.queue.size > 1) MediaButton(R.drawable.ic_skip_next, "Next", { actions.next(); poke++ }, iconSize = 22.dp, tint = Color.White)
                         Box(Modifier.size(44.dp).prismClickable(label = "Playback speed", depth = 0.86f, shape = CircleShape, onClick = openOptions)
                             .semantics { contentDescription = "Playback speed ${speedText(view.speed)}" }, contentAlignment = Alignment.Center) {

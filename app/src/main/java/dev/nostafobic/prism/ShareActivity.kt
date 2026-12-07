@@ -28,6 +28,7 @@ import dev.nostafobic.prism.design.GlassIconButton
 import dev.nostafobic.prism.design.GlassSegmented
 import dev.nostafobic.prism.design.GlassStyle
 import dev.nostafobic.prism.design.Note
+import dev.nostafobic.prism.design.ErrorNote
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismRadius
@@ -85,7 +86,7 @@ class ShareActivity : ComponentActivity() {
                     val format = if (audio) prefs.audioFormat else prefs.videoFormat
                     val destination = prefs.destination.forMedia(audio)
                     Note("${format.uppercase()} · ${destination.display}")
-                    Note(error, PrismColors.Fault)
+                    ErrorNote(error)
                     GlassButton("Add to queue", {
                         val title = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString()?.take(180)?.takeIf { it.isNotBlank() }
                         val plan = DownloadPlan(url, title ?: "", "", audio, format, prefs.videoHeight, prefs.audioBitrate, "",
