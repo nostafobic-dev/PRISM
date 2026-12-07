@@ -53,15 +53,142 @@
         android:theme="@style/Theme.Prism.Starting"
         android:usesCleartextTraffic="false">
 
+        <!-- beta85 (owner: theme-matching app icons): the app itself is PrismActivity; the launcher shows one of these
+             aliases, each with its own icon, and AppIcons enables one and disables the rest. The default keeps the old
+             name, .MainActivity, so a home-screen icon from before beta85 keeps working after the update. -->
         <activity
+            android:name=".PrismActivity"
+            android:exported="true"
+            android:launchMode="singleTop" />
+        <activity-alias
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop">
+            android:targetActivity=".PrismActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-        </activity>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconDark"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_dark"
+            android:roundIcon="@mipmap/ic_prism_dark"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconSorbet"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_sorbet"
+            android:roundIcon="@mipmap/ic_prism_sorbet"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconCrema"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_crema"
+            android:roundIcon="@mipmap/ic_prism_crema"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconLinen"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_linen"
+            android:roundIcon="@mipmap/ic_prism_linen"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconMatcha"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_matcha"
+            android:roundIcon="@mipmap/ic_prism_matcha"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconKiln"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_kiln"
+            android:roundIcon="@mipmap/ic_prism_kiln"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconPolar"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_polar"
+            android:roundIcon="@mipmap/ic_prism_polar"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconAfterhours"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_afterhours"
+            android:roundIcon="@mipmap/ic_prism_afterhours"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconSignal"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_signal"
+            android:roundIcon="@mipmap/ic_prism_signal"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconVoltage"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_voltage"
+            android:roundIcon="@mipmap/ic_prism_voltage"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity
             android:name=".BroadcastActivity"
             android:exported="false"

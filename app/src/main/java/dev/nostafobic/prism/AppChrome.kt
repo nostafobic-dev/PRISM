@@ -612,6 +612,9 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
         // beta65 (owner): the theme presets.
         ThemeGallery(store, prefs)
         GlassDivider()
+        // beta85 (owner): an app icon to match a theme, and Restore default icon.
+        AppIconSettings()
+        GlassDivider()
         // beta70 (owner): motion, icons and the tab bar, chosen like themes.
         SectionTitle("Style", "How PRISM moves, its icons and its tab bar. Each goes with any theme.")
         StylePicker(store, prefs)

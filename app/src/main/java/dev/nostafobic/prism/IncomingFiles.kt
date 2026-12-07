@@ -138,7 +138,7 @@ internal object IncomingNotice {
         val senders = waiting.map { it.second.ifBlank { "A connected device" } }.distinct()
         val title = senders.first() + (if (senders.size > 1) " and others" else "") +
             " wants to send you " + (if (waiting.size == 1) "a file" else "${waiting.size} files")
-        val open = PendingIntent.getActivity(context, ID, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        val open = PendingIntent.getActivity(context, ID, Intent(context, PrismActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         manager.notify(ID, Notification.Builder(context, "prism_incoming").setSmallIcon(R.drawable.ic_download)
             .setContentTitle(title).setContentText("Open PRISM to accept or decline.").setContentIntent(open)

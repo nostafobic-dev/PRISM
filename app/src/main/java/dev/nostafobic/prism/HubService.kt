@@ -74,7 +74,7 @@ class HubService : Service() {
     }
 
     private fun notification(text: String): Notification {
-        val open = PendingIntent.getActivity(this, 772, Intent(this, MainActivity::class.java).putExtra("hub", true),
+        val open = PendingIntent.getActivity(this, 772, Intent(this, PrismActivity::class.java).putExtra("hub", true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 773, Intent(this, HubService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, "prism_lan").setSmallIcon(R.drawable.ic_hub)

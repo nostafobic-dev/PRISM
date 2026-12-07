@@ -64,7 +64,7 @@ internal object IntroTimeline {
  * The opening (beta66: one for each theme, see IntroScenes.kt). One clock runs from 0 to [IntroTimeline.FINISH] and
  * every frame is drawn from it, so only the drawing repeats, nothing recomposes. Drawn, not a film: it follows the
  * theme and has nothing to decode. No tap-to-skip (F-15); reduced motion and TalkBack skip it before it starts
- * (MainActivity).
+ * (PrismActivity).
  */
 @Composable
 internal fun PrismIntro(look: PrismLook, onPrepare: () -> Unit, onFinish: () -> Unit) {

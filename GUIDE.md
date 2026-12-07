@@ -97,6 +97,8 @@ On the **Files** home (your phone) and the **Cloud** home (your cloud), under Ki
 - **Forget albums** (Files or Cloud → Settings) turns it off and deletes what was sorted. The Safe is never sorted.
 
 ### Settings
+**App icon** (beta85, You → App icon): pick any theme's icon, or **Restore default icon**. Picking a theme in You → Themes also offers its icon; **Keep current** leaves the icon alone. PRISM stays open while the icon changes; some launchers take the old icon off the home screen, so add PRISM again from the app drawer.
+
 **Glass intensity** moves the glass from Clear to Tinted. **Live blur** (Android 12+) blurs what scrolls under the top and tab bars; turn it off if scrolling feels slow. **Spectrum light** turns the color accents on and off (so does the RGB chip in the top bar). **Nearby → Fast phone-to-phone transfer** turns on the beta native transfer (off by default).
 
 ### Hub

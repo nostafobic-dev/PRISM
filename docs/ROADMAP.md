@@ -2,6 +2,14 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta85: theme-matching app icons
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Ten theme icons generated from the intros (`tools/logo/icons.py`); Light is the default | ✅ code + test (`Beta85Test`, the real adaptive icons drawn) (N-193) |
+| 2 | Launcher aliases per icon; the real activity renamed `PrismActivity`, `.MainActivity` kept as the default alias | ✅ code + test (`Beta85Test`, aliases resolve to `PrismActivity`) (N-193) |
+| 3 | Offered on theme pick (Keep current / Change icon), You › App icon picker, Restore default icon | ✅ code + test (`Beta85Test`, the whole flow, screenshots) (N-193) |
+
 ## 2.0.0-beta84: speed in the app, the tab bar's zoom
 
 | # | Item | Status |

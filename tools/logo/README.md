@@ -13,3 +13,5 @@ python3 /path/to/PRISM/tools/logo/emit.py . /path/to/PRISM   # writes PrismMark.
 Needs Python 3 with Pillow. Don't hand-edit the generated files; change the scripts and run them again.
 
 beta66: `geometry.py` replaced `gen.py` in the pipeline. The traced outlines followed the scanned artwork's pixels (lumpy corners, slightly bent edges, soft at the opening's size); `geometry.py` fits each piece as four straight sides with circular corners, within 0.24 units of the artwork (under a pixel at the opening's size). `gen.py` is kept for comparison. `PrismMark.kt.in` is the whole current `PrismMark.kt` with two placeholders; keep it in step when that file changes.
+
+beta85: `icons.py` writes the theme app icons (`mipmap-anydpi/ic_prism_<theme>.xml`, `drawable/ic_prism_launcher_<theme>.xml`, `values/app_icons.xml`) from the launcher foreground `emit.py` wrote, in the colours each theme's intro ends on: `python3 tools/logo/icons.py .`. Light's icon is the default (`ic_prism`).

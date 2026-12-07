@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2.0.0-beta85 · 2026-12-07
+
+The owner: "add theme matching app icon for prism … the icons are already there in the intros … confirm before changing the icon. If user wants to skip, keep the current icon/default one. Also after changing the icon, keep a button in the setting to restore default icon." The owner then chose: offered when a theme is picked plus a picker in You, following the theme you pick (never by itself at night), changed without closing PRISM, and the intros without a tile use their background as the tile (Signal without its corner dot).
+
+**Added**
+- **An app icon for every theme** (N-193), in the colours its intro ends on: Light (the default: dark tile, white mark), Dark, Sorbet, Crema, Linen, Matcha, Kiln, Polar (with its coral dot), Afterhours, Signal and Voltage.
+- **Offered when you pick a theme** (You → Themes): "Use the Kiln icon too?" shows the current and the new icon. **Keep current** leaves the icon as it is; **Change icon** changes it while PRISM stays open. Some launchers take the old icon off the home screen: add PRISM again from the app drawer.
+- **You → App icon**: every theme's icon to choose from, the one in use ringed, and **Restore default icon**.
+- Updating to beta85 keeps your home-screen icon working (the default icon keeps its old launcher name).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta85 (295)`. Your home-screen icon still opens PRISM after the update.
+- [ ] You → Themes: pick a theme: the question appears; **Keep current**: the icon doesn't change.
+- [ ] Pick another theme, **Change icon**: the launcher shows the new icon within a few seconds; PRISM stays open. Note whether your launcher kept it on the home screen.
+- [ ] You → App icon: pick another icon; **Restore default icon** brings the dark one back.
+- [ ] Notifications (a download, the hub, the cloud) still open PRISM.
+- [ ] Everything in beta84's and earlier **Test this** below.
+
 ## 2.0.0-beta84 · 2026-12-07
 
 The owner, with a screenshot of Share › Receive and two recordings: "there is no speed and time left meter in the send/receive section while sending/receiving the file. It exists in the web only. Add them in the app too. And … make a tab bar's selection bar zoom in effect like the reference video. Don't copy anything else (the glass effect, and others, its motion animation) … just implement a zoom effect while swiping."

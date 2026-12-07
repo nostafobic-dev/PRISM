@@ -43,7 +43,7 @@ import dev.nostafobic.prism.ui.shell.PrismScaffold
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
-class MainActivity : ComponentActivity() {
+class PrismActivity : ComponentActivity() {
     private var incoming by mutableStateOf(Incoming())
     private val notifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
@@ -80,7 +80,7 @@ class MainActivity : ComponentActivity() {
             val shownLook = dev.nostafobic.prism.design.rememberLook(preferences.dark, preferences.dayLook, preferences.nightLook)
             LaunchedEffect(shownLook.key) { window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(shownLook.palette.background.toArgb())) }
             LaunchedEffect(preferences.dark, preferences.dayLook, preferences.nightLook) {
-                SplashLooks.remember(this@MainActivity, preferences.dark, preferences.dayLook, preferences.nightLook)
+                SplashLooks.remember(this@PrismActivity, preferences.dark, preferences.dayLook, preferences.nightLook)
             }
             Box(Modifier.fillMaxSize()) {
                 if (!introActive || prepared) PrismApp(store, request, ::requestNotifications)
@@ -158,7 +158,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** What opened MainActivity: a shared link, the Queue (optionally a specific [job]), the Hub, or a copied link. */
+/** What opened PrismActivity: a shared link, the Queue (optionally a specific [job]), the Hub, or a copied link. */
 data class Incoming(val link: String? = null, val queue: Boolean = false, val event: Long = 0, val hub: Boolean = false,
     val job: String? = null, val clipboard: String? = null, val cloud: Boolean = false) {
     val utility get() = queue || hub || cloud

@@ -10,7 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import androidx.core.content.ContextCompat
-import dev.nostafobic.prism.MainActivity
+import dev.nostafobic.prism.PrismActivity
 import dev.nostafobic.prism.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,7 +52,7 @@ class CloudService : Service() {
     }
 
     private fun notification(text: String, progress: Float?, sub: String? = null): Notification {
-        val open = PendingIntent.getActivity(this, ID, Intent(this, MainActivity::class.java).putExtra("cloud", true)
+        val open = PendingIntent.getActivity(this, ID, Intent(this, PrismActivity::class.java).putExtra("cloud", true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_cloud)

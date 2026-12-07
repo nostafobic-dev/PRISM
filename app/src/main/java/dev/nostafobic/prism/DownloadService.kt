@@ -171,8 +171,8 @@ internal object DownloadNotifications {
         }
     }
 
-    /** Opens the Queue on [job] (MainActivity is singleTop, so an open app just switches tab). */
+    /** Opens the Queue on [job] (PrismActivity is singleTop, so an open app just switches tab). */
     private fun open(context: Context, job: String?, request: Int) = PendingIntent.getActivity(context, request,
-        Intent(context, MainActivity::class.java).putExtra("queue", true).putExtra("job", job),
+        Intent(context, PrismActivity::class.java).putExtra("queue", true).putExtra("job", job),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 }

@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,7 +56,12 @@ import dev.nostafobic.prism.design.prismClickable
 internal fun ThemeGallery(store: GrabStore, prefs: Preferences) {
     val toast = LocalToast.current
     val view = androidx.compose.ui.platform.LocalView.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // beta85 (owner): picking a theme offers its app icon too; Keep current leaves the icon as it is.
+    var offerIcon by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    offerIcon?.let { key -> AppIconDialog(key) { offerIcon = null } }
     fun pick(look: PrismLook) {
+        if (look.key != AppIcons.current(context)) offerIcon = look.key
         dev.nostafobic.prism.design.PrismHaptics.select(view)
         store.setPreferences { p ->
             val next = if (look.dark) p.copy(nightLook = look.key) else p.copy(dayLook = look.key)
