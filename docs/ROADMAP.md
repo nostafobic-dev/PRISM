@@ -2,6 +2,13 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta90: Up next and seek previews
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Up next between videos: pause at the end, 5 s countdown in the service, Play now / Cancel (`UpNext`) | ✅ code + test (`Beta90Test`: real playlist counts down, cancels, moves on; songs go straight on; the card) (N-208) |
+| 2 | Seek previews above the seek bar and in the swipe readout (`SeekPreviews`) | ✅ code + test (`Beta90Test`: picture above the time, 2 s steps; phone files only); real frames need a phone (N-209) |
+
 ## 2.0.0-beta89: motion, a seamless player, and what the player remembers
 
 | # | Item | Status |

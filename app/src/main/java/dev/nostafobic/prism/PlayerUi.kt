@@ -54,6 +54,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -173,6 +174,8 @@ internal data class PlayerView(
     val sleep: PlaybackService.Sleep = PlaybackService.Sleep(),
     /** beta89: where this file was resumed (the "Resumed at … · Start over" chip), or -1. */
     val resumedAt: Long = -1,
+    /** beta90: the next video and when it starts (uptime ms), while Up next counts down. */
+    val upNext: UpNext.Card? = null,
     val error: String = "",
     /** Whether there's an item after or before this one (shuffle and repeat included), for swiping between them. */
     val hasNext: Boolean = false,
@@ -241,6 +244,11 @@ internal interface PlayerActions {
     fun settled() {}
     /** beta89: back to the beginning of a file that was resumed where it was stopped. */
     fun startOver() {}
+    /** beta90: a small picture of the video at a time (seek previews); null when this file can't show them. */
+    val preview: (suspend (Long) -> ImageBitmap?)? get() = null
+    /** beta90: Up next's buttons. */
+    fun playNext() {}
+    fun cancelNext() {}
 }
 
 /** Opens the audio and subtitles sheet from anywhere in the player. */
@@ -394,6 +402,7 @@ internal fun PlayerUi(
             }
         }
         ResumeChip(view.resumedAt, actions::startOver, Modifier.align(Alignment.TopCenter))
+        UpNextCard(view.upNext, actions, Modifier.align(Alignment.BottomEnd))
         if (options) PlaybackOptions(view, actions) { options = false }
         if (tracks) TracksSheet(view, actions) { tracks = false }
     }
@@ -420,6 +429,58 @@ private fun ResumeChip(at: Long, startOver: () -> Unit, modifier: Modifier) {
                 .prismClickable(label = "Start over from the beginning", shape = RoundedCornerShape(50)) { startOver(); shown = false }
                 .padding(horizontal = PrismSpace.m, vertical = PrismSpace.xs)) {
                 PrismText("Start over", style = Prism.type.label, color = Color.White)
+            }
+        }
+    }
+}
+
+/**
+ * beta90 (owner): "Up next" when a video ends and another follows: its name, a ring counting down the 5 seconds, Play
+ * now and Cancel.
+ */
+@Composable
+private fun UpNextCard(card: UpNext.Card?, actions: PlayerActions, modifier: Modifier) {
+    var shown by remember { mutableStateOf<UpNext.Card?>(null) }
+    if (card != null) shown = card
+    val reduced = rememberReducedMotion()
+    androidx.compose.animation.AnimatedVisibility(card != null, modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(end = PrismSpace.l, bottom = 132.dp),
+        enter = androidx.compose.animation.fadeIn(tween(160)) + (if (reduced) androidx.compose.animation.EnterTransition.None
+            else androidx.compose.animation.slideInHorizontally(spring(dampingRatio = 0.82f, stiffness = 420f)) { it / 3 }),
+        exit = androidx.compose.animation.fadeOut(tween(160))) {
+        val c = shown ?: return@AnimatedVisibility
+        var left by remember(c) { mutableStateOf(1f) }
+        LaunchedEffect(c) {
+            while (true) {
+                left = ((c.at - android.os.SystemClock.uptimeMillis()).toFloat() / UpNext.COUNTDOWN_MS).coerceIn(0f, 1f)
+                if (left <= 0f) break
+                delay(50)
+            }
+        }
+        Column(Modifier.widthIn(max = 280.dp).background(Color(0xD9101114), RoundedCornerShape(PrismRadius.card)).padding(PrismSpace.m),
+            verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
+                val ring = dev.nostafobic.prism.design.brightAccent()
+                Box(Modifier.size(36.dp).drawBehind {
+                    val stroke = 3.dp.toPx()
+                    drawArc(Color.White.copy(alpha = 0.18f), 0f, 360f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke),
+                        topLeft = Offset(stroke / 2, stroke / 2), size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke))
+                    drawArc(ring, -90f, 360f * left, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                        topLeft = Offset(stroke / 2, stroke / 2), size = androidx.compose.ui.geometry.Size(size.width - stroke, size.height - stroke))
+                }, contentAlignment = Alignment.Center) {
+                    PrismText("${kotlin.math.ceil(left * UpNext.COUNTDOWN_MS / 1000f).toInt()}", style = Prism.type.label, color = Color.White)
+                }
+                Column(Modifier.weight(1f, fill = false)) {
+                    PrismText("Up next", style = Prism.type.caption, color = Color.White.copy(alpha = 0.7f))
+                    PrismText(c.title, style = Prism.type.label, color = Color.White, maxLines = 2)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                Box(Modifier.weight(1f).background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(50))
+                    .prismClickable(label = "Cancel up next", shape = RoundedCornerShape(50)) { actions.cancelNext() }
+                    .padding(vertical = PrismSpace.s), contentAlignment = Alignment.Center) { PrismText("Cancel", style = Prism.type.label, color = Color.White) }
+                Box(Modifier.weight(1f).background(Color.White, RoundedCornerShape(50))
+                    .prismClickable(label = "Play the next video now", shape = RoundedCornerShape(50)) { actions.playNext() }
+                    .padding(vertical = PrismSpace.s), contentAlignment = Alignment.Center) { PrismText("Play now", style = Prism.type.label, color = Color(0xFF0E0E10)) }
             }
         }
     }
@@ -1051,7 +1112,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     }
                     Box(Modifier.padding(end = PrismSpace.s).onGloballyPositioned { cueLift.seekTop = it.positionInRoot().y }) {
                         GlassSeekBar({ clock.position }, { clock.duration }, { actions.seekTo(it); poke++ }, buffered = { clock.buffered },
-                            onScrubbing = { scrubbing = it }, label = ::mediaClock, color = Color.White)
+                            onScrubbing = { scrubbing = it }, label = ::mediaClock, color = Color.White, preview = actions.preview)
                     }
                 }
             }
@@ -1064,7 +1125,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         }
 
         // beta43: while swiping sideways, how far and where to, in place of the middle buttons.
-        if (seeking) SeekReadout({ seekTo.longValue - seekFrom.longValue }, { seekTo.longValue }, clock.duration, Modifier.align(Alignment.Center))
+        if (seeking) SeekReadout({ seekTo.longValue - seekFrom.longValue }, { seekTo.longValue }, clock.duration, Modifier.align(Alignment.Center), actions.preview)
 
         // beta46 (owner, VLC's idea): locked, a tap shows what's playing, how far it is (the line only shows; it can't
         // be dragged) and a slider that only a swipe unlocks. It goes away by itself while nothing is touched.
@@ -1117,9 +1178,11 @@ private const val SWIPE_SEEK_SPAN_MS = 90_000L
 
 /** The sideways seek's readout (beta43): "+0:32" and where that lands. Reads its numbers here, so only this redraws. */
 @Composable
-private fun SeekReadout(delta: () -> Long, target: () -> Long, duration: Long, modifier: Modifier) {
+private fun SeekReadout(delta: () -> Long, target: () -> Long, duration: Long, modifier: Modifier, preview: (suspend (Long) -> ImageBitmap?)? = null) {
     Column(modifier.background(Color(0xB3000000), RoundedCornerShape(20.dp)).padding(horizontal = 20.dp, vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally) {
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // beta90: the picture at the time you'll land on.
+        if (preview != null) SeekPreview(preview, target)
         val d = delta()
         PrismText((if (d < 0) "−" else "+") + mediaClock(kotlin.math.abs(d)), style = Prism.type.title, color = Color.White)
         PrismText("${mediaClock(target())} / ${mediaClock(duration)}", style = Prism.type.caption, color = Color.White.copy(alpha = 0.75f))

@@ -23,6 +23,7 @@ class PlaybackService : MediaSessionService() {
     private val main = Handler(Looper.getMainLooper())
     private var fade: Runnable? = null
     private var keeper: PlaybackMemory.Keeper? = null
+    private var upNext: UpNext? = null
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
@@ -47,6 +48,8 @@ class PlaybackService : MediaSessionService() {
         // speed and audio track, put back when it's opened again (PlaybackMemory).
         PlaybackMemory.restore(this, player)
         keeper = PlaybackMemory.Keeper(this, player).also(player::addListener)
+        // beta90: "Up next" between videos (UpNext); songs play straight on.
+        upNext = UpNext(player, sleepsAtEnd = { sleepState.value.endOfItem }, onSleep = { clearSleep() }).also(player::addListener)
         // beta88 (owner: "the subtitles aren't working"): a subtitle track is turned on once each file's tracks are known.
         player.addListener(PlayerSubtitles.AutoOn(player, { playerPrefs.getString(PlayerSubtitles.KEY, null) }, { PlayerSubtitles.phoneLanguages(this) }))
         player.addListener(object : Player.Listener {
@@ -86,6 +89,7 @@ class PlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         keeper?.release()
+        upNext?.release()
         instance = null
         activeState.value = false
         secureState.value = false
@@ -134,6 +138,10 @@ class PlaybackService : MediaSessionService() {
         private val secureState = MutableStateFlow(false)
         /** Whether what's loaded comes from the Safe: it never shows in the mini player, outside the Safe. */
         val secure: StateFlow<Boolean> = secureState.asStateFlow()
+        /** beta90: Up next's Play now and Cancel. */
+        fun playNext() { instance?.upNext?.playNext() }
+        fun cancelNext() { instance?.upNext?.cancel() }
+
         fun markSecure(on: Boolean) { secureState.value = on; if (!on) SafeMedia.forget() }
 
         /** Sets the sleep timer: minutes > 0, 0 = off, -1 = at the end of the current item. */

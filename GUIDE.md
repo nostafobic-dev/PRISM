@@ -53,6 +53,8 @@ Everything PRISM saved in its download folder: filter by type, search, **Play al
 - **Minimize**: swipe down (in full screen, the middle of the screen) or press Back: the video shrinks into a floating box over the page. **Drag the box up** (or tap it) to open the player again; drag it sideways to move it to the other corner, down to close it.
 - **Resume**: a video (or long audio) opens where you stopped, with **Start over** for a few seconds. It keeps the audio track and speed you picked for it; repeat and shuffle stay too. Media → Settings → **Forget what you watched** clears this.
 - **Continue watching** at the top of the Library's Videos and Files → Videos; video cards show how far you got.
+- **Up next**: at the end of a video in a folder or series, the next one starts after 5 seconds; **Cancel** stays, **Play now** goes at once. Songs play straight on.
+- **Seek previews**: dragging the seek bar (or swiping sideways) shows a small picture of that moment, for videos on the phone.
 - **Subtitles** turn on by themselves, in your phone's language when the video has it (or the language you picked last). The **subtitles button** picks another track, **Off** (remembered for the next videos) or **Load a subtitle file**. Picture subtitles from Blu-ray and DVD rips show too.
 - **⋯ → Playback**: speed, repeat, shuffle and a **sleep timer** (15–60 min with a 10-second fade, or "end of item"). The "Up next" list is below the player.
 

@@ -51,6 +51,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -92,6 +94,8 @@ fun GlassSeekBar(
     label: (Long) -> String = { "" },
     /** Ink on the page (follows the theme); white over video. */
     color: Color = PrismColors.White,
+    /** beta90: a small picture of the video at a time, shown above the time while scrubbing (seek previews). */
+    preview: (suspend (Long) -> androidx.compose.ui.graphics.ImageBitmap?)? = null,
 ) {
     var scrub by remember { mutableStateOf<Float?>(null) }
     val grow by animateFloatAsState(if (scrub != null) 1f else 0f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow), label = "Seek grow")
@@ -175,6 +179,16 @@ fun GlassSeekBar(
                     .background(color, RoundedCornerShape(PrismRadius.chip))
                     .padding(horizontal = PrismSpace.m, vertical = PrismSpace.xs + 2.dp),
             ) { PrismText(text, style = Prism.type.label, color = if (color.luminance() > 0.5f) Color(0xFF0E0E10) else Color.White, maxLines = 1) }
+            // beta90: the picture at that time, above the time bubble (its own place, so it never covers the bar).
+            if (preview != null) Box(
+                Modifier
+                    .layout { measurable, constraints ->
+                        val p = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                        val x = ((scrub ?: 0f) * width.toPx() - p.width / 2f).roundToInt().coerceIn(0, (width.toPx() - p.width).roundToInt().coerceAtLeast(0))
+                        layout(constraints.maxWidth, 0) { p.placeRelative(x, -(p.height + 14.dp.roundToPx() + 66.dp.roundToPx())) }
+                    }
+                    .graphicsLayer { alpha = grow },
+            ) { SeekPreviewSlot(preview, { ((scrub ?: 0f) * duration()).toLong() }) }
         }
     }
 }
@@ -457,3 +471,18 @@ fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: St
         }
     }
 }
+
+/** beta90: the seek bubble's picture slot; the player fills it ([dev.nostafobic.prism.SeekPreview] does the reading). */
+@Composable
+internal fun SeekPreviewSlot(preview: suspend (Long) -> androidx.compose.ui.graphics.ImageBitmap?, ms: () -> Long) {
+    var shown by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    val bucket = ms() / 2_000L
+    LaunchedEffect(bucket) { preview(bucket * 2_000L)?.let { shown = it } }
+    val image = shown ?: return
+    val shape = RoundedCornerShape(10.dp)
+    androidx.compose.foundation.Image(image, null, Modifier.padding(bottom = PrismSpace.xs).width(160.dp)
+        .aspectRatio(image.width.toFloat() / image.height.coerceAtLeast(1)).then(Modifier.clipShape(shape)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+}
+
+
+private fun Modifier.clipShape(shape: androidx.compose.ui.graphics.Shape) = this.clip(shape)

@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2.0.0-beta90 · 2026-12-07
+
+The owner: "add those optional ideas" (suggested after beta89), before one last full test and the first stable release.
+
+**Added**
+- **Up next** (N-208): when a video in a folder or series ends and another follows, the player stops at its end and shows "Up next" with the next one's name, a ring counting down 5 seconds, **Play now** and **Cancel** (it stays at the end). The countdown runs in the background too (floating box, pop-up window, screen off). Songs and other files without a picture play straight on, as before; repeat-one and the sleep timer's "end of item" still work.
+- **Seek previews** (N-209): while you drag the seek bar, a small picture of the video at that moment shows above the time; swiping sideways to seek shows it too. For videos on the phone (read from the nearest keyframe, every 2 seconds of video); cloud videos stream, so they show the time alone, and the Safe's files are never read for it.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta90 (300)`.
+- [ ] Play a folder of videos (Files → a folder, or a series in the Library), skip near the end of one: Up next counts down and the next plays; Cancel stays at the end; Play now goes at once. Minimize it first: it still moves on.
+- [ ] Play two songs: they go straight on, with no card.
+- [ ] Drag the seek bar of a video on the phone: a picture shows above the time and follows your finger; swipe sideways on the video: the picture shows in the readout.
+- [ ] Everything in beta89's and earlier **Test this** below.
+
 ## 2.0.0-beta89 · 2026-12-07
 
 The bucket list's motion items (the owner chose them all, and "the ball should take the theme's own colour"), then the owner's recordings and list: minimizing a full-screen video flashed and opening from the floating box was "good but not the best"; the pop-up window's buttons were invisible; PRISM forgot where a video was stopped and which audio track was playing; "the spinning bar of the video player is old fashioned"; "look for these type of lacking all over the app". The owner chose, from options: resume with a Start over chip, the audio track kept per video and its language for others, the PRISM mark as the spinner, Previous · Play/Pause · Next in the pop-up window, drag the box up to open, and Continue watching, settings that stay, speed per video and reopening where you left. Subtitles stay as they are (the owner: some files place their own).
