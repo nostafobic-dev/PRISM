@@ -2,6 +2,20 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta89: motion, a seamless player, and what the player remembers
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Meniscus ball in each tab's theme colour (`meniscusColours`), blended as it rolls | ✅ code + test (`Beta89Test`, `Beta78Test` updated, screenshot) |
+| 2 | Dialogs and menus grow from the tap (`TapOrigin`) | ✅ code + test (`Beta89Test`, screenshots) |
+| 3 | Loading skeletons (`Skeleton.kt`) in Files, Apps, Large files, Search, Library, Cloud folders; progress bars ease near the end, never ahead (`progressSpring`) | ✅ code + test (`Beta89Test`: same height as the row, left-to-right sweep, progress timing) |
+| 4 | Seamless minimize/open: see-through player while shrinking/growing, upright before shrinking, full-screen pull, carried frame (`VideoHandoff`), drag the box up to open | ✅ code + test (`Beta89Test`: order upright → see-through → minimize, page shows, grow then settled); drag-up and the carried frame need a phone (N-200) |
+| 5 | Resume with Start over chip, audio track per video + language, speed per video, repeat/shuffle kept (`PlaybackMemory`) | ✅ code + test (`Beta89Test`: a real MKV with two audio tracks resumes at 40 s in Hindi at 1.5×) (N-201, N-202) |
+| 6 | PRISM-mark spinner | ✅ code + test (screenshot) (N-203) |
+| 7 | Continue watching + watched bars; Forget what you watched; policy 2026-12-07.4 | ✅ code + test (screenshot) (N-204) |
+| 8 | Pop-up window buttons (Previous, Play/Pause, Next, white) | ✅ code + test (icons white); the window itself needs a phone (N-205) |
+| 9 | Reopen on the last tab within six hours (`LastPlace`) | ✅ code + test (N-206) |
+
 ## 2.0.0-beta88: the Safe's moves and folders, one-tap background, subtitles
 
 | # | Item | Status |

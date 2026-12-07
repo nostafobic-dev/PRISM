@@ -115,7 +115,18 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     // recompose the app frame and whatever screen is open on every progress update.
     val active by remember(store) { store.downloads.map { jobs -> jobs.count { it.state.active } }.distinctUntilChanged() }
         .collectAsState(store.downloads.value.count { it.state.active })
-    var route by rememberSaveable { mutableStateOf(start.route) }
+    // beta89 (owner chose "reopen where you left"): PRISM opens on the side and tab it was last on, unless that was
+    // more than a few hours ago (LastPlace).
+    var route by rememberSaveable { mutableStateOf(if (start == Destination.Start) LastPlace.restore(context) ?: start.route else start.route) }
+    LaunchedEffect(route) { LastPlace.save(context, route) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(lifecycle) {
+        val watch = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) LastPlace.save(context, route)
+        }
+        lifecycle.lifecycle.addObserver(watch)
+        onDispose { lifecycle.lifecycle.removeObserver(watch) }
+    }
     // beta79 (owner chose "new photos at once"): while PRISM is open, photos that reach the cloud (from this phone or
     // another) are sorted into the cloud's albums within seconds, whatever screen is showing. Nothing runs collecting
     // until the cloud changes.
@@ -729,3 +740,25 @@ internal fun BetaLogPanel() {
  */
 internal fun oldBroadcastLink(text: String): Boolean =
     Regex("""^\s*(?:https://)?(?:[A-Za-z0-9.\-]+|\[[0-9a-fA-F:]+]):\d{2,5}/b/[A-Za-z0-9_-]{8,40}(?:[/#?\s]|$)""").containsMatchIn(text)
+
+/**
+ * beta89 (owner chose "reopen where you left"): the tab PRISM was last on, and when, on this phone only. Opening
+ * PRISM again within [FRESH_MS] goes back there; later, it starts on the first tab as before.
+ */
+internal object LastPlace {
+    private const val FRESH_MS = 6 * 60 * 60 * 1000L
+    private fun prefs(context: android.content.Context) = context.getSharedPreferences("prism.place", android.content.Context.MODE_PRIVATE)
+
+    fun save(context: android.content.Context, route: String, now: Long = System.currentTimeMillis()) {
+        prefs(context).edit().putString("route", route).putLong("at", now).apply()
+    }
+
+    fun restore(context: android.content.Context, now: Long = System.currentTimeMillis()): String? {
+        val p = prefs(context)
+        val route = p.getString("route", null) ?: return null
+        if (now - p.getLong("at", 0) > FRESH_MS) return null
+        // Only a tab that still exists.
+        return route.takeIf { Destination.entries.any { d -> d.route == it } }
+    }
+}
+

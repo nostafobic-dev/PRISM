@@ -120,7 +120,11 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
         // beta27: the same connection as the full player (PlayerLink), so neither can take the other's picture away.
         var connected: MediaController? = null
         var gone = false
-        val listener = object : Player.Listener { override fun onEvents(player: Player, events: Player.Events) { state = MiniState.next(state, player) } }
+        val listener = object : Player.Listener {
+            override fun onEvents(player: Player, events: Player.Events) { state = MiniState.next(state, player) }
+            // beta89: the picture has arrived in the floating box: the frame carried from the player can go.
+            override fun onRenderedFirstFrame() = VideoHandoff.drawn()
+        }
         PlayerLink.acquire(context) { c ->
             if (gone) return@acquire
             connected = c; c.addListener(listener); state = MiniState.of(c); controller = c
@@ -265,7 +269,32 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
     val appear = remember { Animatable(if (MiniBox.handedOver()) 1f else 0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 420f)) }
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-    val expand = { PrismHaptics.select(haptics); PlayerActivity.expand(context, bounds) }
+    var picture by remember { mutableStateOf<android.view.View?>(null) }
+    val screen = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
+    /**
+     * beta89 (owner: drag the box up to open the player, "the video growing under your finger"): how far a drag up has
+     * grown the box, 0 to 1 (1: as wide as the screen, about half way up).
+     */
+    fun rise(at: Offset): Float = if (at.y < 0f && -at.y > kotlin.math.abs(at.x)) (-at.y / (screen.height * 0.45f).coerceAtLeast(1f)).coerceIn(0f, 1f) else 0f
+    fun grownScale(r: Float) = 1f + ((screen.width - 32f * haptics.resources.displayMetrics.density) / bounds.width.coerceAtLeast(1f) - 1f).coerceAtLeast(0f) * r
+    /** Where the box is on the screen now, grown and moved by a drag (bottom-centre is where it grows from). */
+    fun shownRect(at: Offset): androidx.compose.ui.geometry.Rect {
+        val r = rise(at)
+        if (r <= 0f) return bounds
+        val s = grownScale(r)
+        val cx = bounds.center.x + (screen.width / 2f - bounds.center.x) * r
+        val bottom = bounds.bottom + at.y
+        return androidx.compose.ui.geometry.Rect(cx - bounds.width * s / 2f, bottom - bounds.height * s, cx + bounds.width * s / 2f, bottom)
+    }
+    // The box's last frame goes with it (VideoHandoff), so the player's picture never starts black.
+    val expand = { from: androidx.compose.ui.geometry.Rect ->
+        PrismHaptics.select(haptics)
+        val view = picture
+        if (view != null) VideoHandoff.capture(view, 640) { still -> VideoHandoff.keep(still); PlayerActivity.expand(context, from) }
+        else PlayerActivity.expand(context, from)
+        // Covered by the player by then: back in its corner for when the video comes back to it.
+        scope.launch { delay(700); drag.snapTo(Offset.Zero) }
+    }
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         val box = MiniBox.size(maxWidth, state.aspect)
         val travel = with(androidx.compose.ui.platform.LocalDensity.current) { (maxWidth - box.width).toPx() }
@@ -273,6 +302,18 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
         Box(Modifier.align(if (start) Alignment.BottomStart else Alignment.BottomEnd).size(box.width, box.height)
             .onGloballyPositioned { bounds = it.boundsInWindow() }
             .graphicsLayer {
+                val r = rise(drag.value)
+                if (r > 0f) {
+                    // Growing up out of its bottom edge towards the middle, under the finger.
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
+                    translationX = (screen.width / 2f - bounds.center.x) * r
+                    translationY = drag.value.y
+                    val g = grownScale(r)
+                    scaleX = g; scaleY = g
+                    this.shape = shape; clip = true
+                    shadowElevation = 14.dp.toPx()
+                    return@graphicsLayer
+                }
                 translationX = drag.value.x
                 translationY = drag.value.y + gone.value * box.height.toPx()
                 val s = 0.82f + 0.18f * appear.value
@@ -294,8 +335,9 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
                                     gone.animateTo(1f, tween(180))
                                     c.stop(); c.clearMediaItems()
                                 }
-                                // Up: back into the player.
-                                y < -box.height.toPx() * 0.45f -> { drag.animateTo(Offset.Zero, tween(120)); expand() }
+                                // Up far enough: the player opens from where the box has grown to; else it settles back.
+                                rise(drag.value) > 0.33f -> expand(shownRect(drag.value))
+                                y < 0f && -y > kotlin.math.abs(x) -> drag.animateTo(Offset.Zero, spring(dampingRatio = 0.8f, stiffness = 420f))
                                 // Past the middle: the other corner.
                                 kotlin.math.abs(x) > travel / 2 -> {
                                     val toStart = x < 0 && !start
@@ -315,15 +357,17 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
                 ) { change, delta ->
                     change.consume()
                     val next = drag.value + delta
-                    val over = next.y > box.height.toPx() * 0.55f || next.y < -box.height.toPx() * 0.45f || kotlin.math.abs(next.x) > travel / 2
+                    val over = next.y > box.height.toPx() * 0.55f || rise(next) > 0.33f || (kotlin.math.abs(next.x) > travel / 2 && rise(next) == 0f)
                     if (over != armed) { armed = over; PrismHaptics.threshold(haptics, over) }
                     scope.launch { drag.snapTo(next) }
                 }
             }
-            .pointerInput(c) { detectTapGestures(onTap = { expand() }) }
+            .pointerInput(c) { detectTapGestures(onTap = { expand(bounds) }) }
             .semantics { contentDescription = "Open the player: ${state.title}" }) {
             // beta39: only while this screen is in front; beta47: a TextureView, so the rounded corners hold.
-            VideoSurface(c, Modifier.fillMaxSize(), MINI, androidx.lifecycle.Lifecycle.State.RESUMED, texture = true)
+            VideoSurface(c, Modifier.fillMaxSize(), MINI, androidx.lifecycle.Lifecycle.State.RESUMED, texture = true, onView = { picture = it })
+            // beta89: the player's last frame, until the box has its own (no black moment after minimizing).
+            HandoffStill(Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent, Color(0x55000000)))))
             Box(Modifier.align(Alignment.Center).size(40.dp).background(Color(0x66000000), CircleShape)
                 .prismClickable(label = if (state.playing) "Pause" else "Play", shape = CircleShape) {

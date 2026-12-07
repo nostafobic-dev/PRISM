@@ -17,6 +17,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.prism.design.GlassTab
@@ -72,6 +77,8 @@ class Beta89Test {
             abs(android.graphics.Color.green(pixel) - android.graphics.Color.green(c)) < by &&
             abs(android.graphics.Color.blue(pixel) - android.graphics.Color.blue(c)) < by
     }
+
+    private fun shows(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
 
     private val tabs = listOf(GlassTab("home", "Home", R.drawable.ic_home), GlassTab("queue", "Queue", R.drawable.ic_queue),
         GlassTab("library", "Library", R.drawable.ic_library), GlassTab("settings", "Settings", R.drawable.ic_settings))
@@ -321,4 +328,286 @@ class Beta89Test {
         set(0.1f)
         assertTrue(drawn() <= 0.11f)
     }
+
+    // --- The player: memory, minimize and open, pop-up buttons, spinner -------------------------------------
+
+    private val noActions = object : PlayerActions {
+        val events = ArrayList<String>()
+        override fun playPause() {}
+        override fun seekTo(ms: Long) {}
+        override fun skip(ms: Long) {}
+        override fun next() {}
+        override fun previous() {}
+        override fun jump(index: Int) {}
+        override fun cycleRepeat() {}
+        override fun toggleShuffle() {}
+        override fun setSpeed(speed: Float) {}
+        override fun setSleep(minutes: Int) {}
+        override fun pip() {}
+        override fun close() {}
+        override fun fullscreen(on: Boolean) {}
+        override fun minimize() { events += "minimize" }
+        override fun see(through: Boolean) { events += "see:$through" }
+        override fun upright() { events += "upright" }
+        override fun settled() { events += "settled" }
+        override fun startOver() { events += "startOver" }
+    }
+
+    @Test fun whatTheMemoryResumesAndWhatItDoesnt() {
+        PlaybackMemory.reload()
+        val movie = PlaybackMemory.Entry("Movie.mkv", 1_011_000, 8_177_000, 0, video = true)
+        assertEquals(1_011_000L, movie.resumeAt)
+        // Into the credits (the last 5 %): finished, starts from the beginning.
+        assertEquals(null, movie.copy(position = 7_900_000).resumeAt)
+        assertTrue(movie.copy(position = 7_900_000).finished)
+        // Too early, too short, a song: not resumed.
+        assertEquals(null, movie.copy(position = 6_000).resumeAt)
+        assertEquals(null, movie.copy(duration = 45_000, position = 20_000).resumeAt)
+        assertEquals(null, PlaybackMemory.Entry("song.mp3", 60_000, 240_000, 0, video = false).resumeAt)
+        // A long talk or audiobook is.
+        assertEquals(600_000L, PlaybackMemory.Entry("talk.m4a", 600_000, 3_600_000, 0, video = false).resumeAt)
+        // Kept by name: the same file from Files, the Library or the cloud; only when it's as long as it was.
+        PlaybackMemory.savePosition(context, PlaybackMemory.key("Holiday.MP4"), "Holiday.MP4", "content://a/1", 95_000, 600_000, true)
+        assertEquals(95_000L, PlaybackMemory.forFile(context, "holiday.mp4", 600_500)?.resumeAt)
+        assertEquals(null, PlaybackMemory.forFile(context, "holiday.mp4", 300_000))
+        // A few seconds in and never before: nothing kept.
+        PlaybackMemory.savePosition(context, PlaybackMemory.key("short.mp4"), "short.mp4", "", 4_000, 600_000, true)
+        assertEquals(null, PlaybackMemory.forFile(context, "short.mp4"))
+        assertEquals(listOf("Holiday.MP4"), PlaybackMemory.unfinished(context).map { it.name })
+    }
+
+    private fun exo(): ExoPlayer = ExoPlayer.Builder(context)
+        .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context), PrismExtractors()))
+        .build()
+
+    private fun media(name: String): androidx.media3.common.MediaItem {
+        val uri = android.net.Uri.fromFile(File(javaClass.getResource("/subs/$name")!!.toURI()))
+        return androidx.media3.common.MediaItem.Builder().setUri(uri).setMediaId(uri.toString())
+            .setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setTitle(name).build()).build()
+    }
+
+    private fun idle(until: () -> Boolean = { false }, max: Int = 120) {
+        var n = 0
+        while (n++ < max) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50)); Thread.sleep(3); if (until()) return }
+    }
+
+    private fun audioLanguage(p: ExoPlayer) = p.currentTracks.groups.filter { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO && it.isSelected }
+        .map { it.getTrackFormat((0 until it.length).first { t -> it.isTrackSelected(t) }).language }.firstOrNull()
+
+    @Test fun aVideoOpensWhereItWasStoppedInItsAudioTrackAndSpeed() {
+        PlaybackMemory.reload()
+        // First time: Hindi picked, 1.5x, stopped at 40 s.
+        val first = exo()
+        PlaybackMemory.restore(context, first)
+        val keeper = PlaybackMemory.Keeper(context, first).also(first::addListener)
+        first.setMediaItem(media("twoaudio.mkv")); first.prepare()
+        idle({ first.playbackState == androidx.media3.common.Player.STATE_READY })
+        assertEquals("the file's own first track to begin with", "en", audioLanguage(first))
+        PlaybackMemory.saveAudio(context, PlaybackMemory.key("twoaudio.mkv"), "twoaudio.mkv", "hi", "Hindi")
+        assertTrue(PlaybackMemory.pickAudio(first, "hi", "Hindi"))
+        first.setPlaybackSpeed(1.5f)
+        first.seekTo(40_000)
+        idle({ first.playbackState == androidx.media3.common.Player.STATE_READY && audioLanguage(first) == "hi" }, 40)
+        keeper.release(); first.release()
+
+        // PRISM closed and opened again: the same file carries on at 40 s, in Hindi, at 1.5x, and says so.
+        PlaybackMemory.reload()
+        val again = exo()
+        PlaybackMemory.restore(context, again)
+        again.addListener(PlaybackMemory.Keeper(context, again))
+        again.setMediaItem(media("twoaudio.mkv")); again.prepare()
+        idle({ again.playbackState == androidx.media3.common.Player.STATE_READY && audioLanguage(again) == "hi" })
+        assertEquals(40_000f, again.currentPosition.toFloat(), 1_500f)
+        assertEquals("hi", audioLanguage(again))
+        assertEquals(1.5f, again.playbackParameters.speed)
+        assertEquals(40_000L, PlaybackMemory.resumed.value?.position)
+        // Another file has no speed of its own: the last one picked. Set it back to 1x there...
+        again.setMediaItem(media("subonly-default.mkv")); again.prepare()
+        idle({ again.playbackState == androidx.media3.common.Player.STATE_READY })
+        assertEquals(1.5f, again.playbackParameters.speed)
+        again.setPlaybackSpeed(1f)
+        idle(max = 4)
+        // ...and the first file still opens at its own 1.5x.
+        again.setMediaItem(media("twoaudio.mkv")); again.prepare()
+        idle({ again.playbackState == androidx.media3.common.Player.STATE_READY })
+        assertEquals(1.5f, again.playbackParameters.speed)
+        again.release()
+    }
+
+    @Test fun repeatAndShuffleStayAfterPrismCloses() {
+        val p = exo()
+        PlaybackMemory.restore(context, p)
+        p.addListener(PlaybackMemory.Keeper(context, p))
+        p.repeatMode = androidx.media3.common.Player.REPEAT_MODE_ALL; p.shuffleModeEnabled = true
+        idle(max = 4); p.release()
+        val next = exo()
+        PlaybackMemory.restore(context, next)
+        assertEquals(androidx.media3.common.Player.REPEAT_MODE_ALL, next.repeatMode)
+        assertTrue(next.shuffleModeEnabled)
+        next.release()
+    }
+
+    @Test fun thePopUpWindowHasItsOwnWhiteButtons() {
+        assertEquals(listOf("Previous", "Pause", "Next"), pipKeys(hasPrevious = true, playing = true, hasNext = true).map { it.second })
+        assertEquals(listOf("Play", "Next"), pipKeys(hasPrevious = false, playing = false, hasNext = true).map { it.second })
+        assertEquals(listOf("Pause"), pipKeys(hasPrevious = false, playing = true, hasNext = false).map { it.second })
+        // Each icon is drawn white (Android's own, which HyperOS drew invisibly, aren't used).
+        for ((icon, name, _) in pipKeys(true, true, true) + pipKeys(true, false, true)) {
+            val b = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+            context.getDrawable(icon)!!.apply { setBounds(0, 0, 96, 96) }.draw(Canvas(b))
+            var ink = 0; var white = 0
+            for (y in 0 until 96) for (x in 0 until 96) { val px = b.getPixel(x, y); if (android.graphics.Color.alpha(px) > 200) { ink++; if (near(px, Color.White, 10)) white++ } }
+            assertTrue("$name drawn", ink > 300)
+            assertEquals("$name white", ink, white)
+        }
+    }
+
+    @Test fun minimizingSidewaysTurnsUprightThenShrinksOverThePage() {
+        var fullscreen by mutableStateOf(true)
+        compose.mainClock.autoAdvance = false
+        val clock = PlayerClock().apply { position = 83_000; duration = 214_000 }
+        compose.setContent {
+            PrismTheme(dark = true) {
+                // The page behind the see-through player.
+                Box(Modifier.fillMaxSize().background(Color(0xFFE04030))) {
+                    PlayerUi(PlayerView("Movie", playing = true, video = true, shaped = true, aspect = 16f / 9, index = 0,
+                        queue = listOf(QueueEntry(android.net.Uri.parse("content://media/1"), "Movie.mkv"))), clock, noActions, null, null, fullscreen, { null }) { m ->
+                        Box(m.background(Color(0xFF203050)))
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(1_000)
+        noActions.events.clear()
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        compose.mainClock.advanceTimeBy(100)
+        // Sideways: first upright, nothing see-through yet (the page behind is upright).
+        assertEquals(listOf("upright"), noActions.events)
+        fullscreen = false
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeBy(200)
+        assertEquals(listOf("upright", "see:true"), noActions.events)
+        // Half-way, the page shows behind the shrinking picture (not a blank page in the theme's colour).
+        compose.mainClock.advanceTimeBy(160)
+        val red = Color(0xFFE04030)
+        val mid = frame()
+        var page = 0
+        for (y in 0 until mid.height step 8) for (x in 0 until mid.width step 8) if (near(mid.getPixel(x, y), red, 60)) page++
+        assertTrue("the page shows through ($page)", page > 200)
+        save(mid, "beta89-minimize-midway")
+        compose.mainClock.advanceTimeBy(600)
+        assertEquals(listOf("upright", "see:true", "minimize"), noActions.events)
+    }
+
+    @Test fun openingFromTheBoxGrowsOverThePageThenSettles() {
+        compose.mainClock.autoAdvance = false
+        val density = context.resources.displayMetrics.density
+        val box = androidx.compose.ui.geometry.Rect(200 * density, 600 * density, 395 * density, 710 * density)
+        compose.setContent {
+            PrismTheme(dark = true) {
+                Box(Modifier.fillMaxSize().background(Color(0xFFE04030))) {
+                    PlayerUi(PlayerView("Movie", playing = true, video = true, shaped = true, aspect = 16f / 9, index = 0,
+                        queue = listOf(QueueEntry(android.net.Uri.parse("content://media/1"), "Movie.mkv"))), PlayerClock(), noActions, null, null, false, { null },
+                        fromMini = box) { m -> Box(m.background(Color(0xFF203050))) }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(16)
+        val red = Color(0xFFE04030)
+        fun page(b: Bitmap): Int { var n = 0; for (y in 0 until b.height step 8) for (x in 0 until b.width step 8) if (near(b.getPixel(x, y), red, 60)) n++; return n }
+        val start = frame()
+        assertTrue("it starts over the page, where the box was", page(start) > 1_000)
+        assertTrue(!noActions.events.contains("settled"))
+        compose.mainClock.advanceTimeBy(1_200)
+        val end = frame()
+        assertEquals("then covers it", 0, page(end))
+        assertTrue(noActions.events.contains("settled"))
+        val sheet = Bitmap.createBitmap(start.width / 3 * 2, start.height / 3, Bitmap.Config.ARGB_8888)
+        Canvas(sheet).apply {
+            drawBitmap(Bitmap.createScaledBitmap(start, start.width / 3, start.height / 3, true), 0f, 0f, null)
+            drawBitmap(Bitmap.createScaledBitmap(end, start.width / 3, start.height / 3, true), start.width / 3f, 0f, null)
+        }
+        save(sheet, "beta89-open-from-box")
+    }
+
+    @Test fun theResumeChipSaysWhereItCarriesOn() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            PrismTheme(dark = true) {
+                PlayerUi(PlayerView("The Amazing Spider-Man", playing = true, video = true, shaped = true, aspect = 16f / 9, index = 0, resumedAt = 1_011_000,
+                    queue = listOf(QueueEntry(android.net.Uri.parse("content://media/1"), "Movie.mkv"))), PlayerClock().apply { position = 1_011_000; duration = 8_177_000 },
+                    noActions, null, null, false, { null }) { m -> Box(m.background(Color(0xFF203050))) }
+            }
+        }
+        compose.mainClock.advanceTimeBy(600)
+        assertTrue(shows("Resumed at 16:51"))
+        save(frame(), "beta89-resume-chip")
+        compose.onNodeWithText("Start over").performSemanticsAction(SemanticsActions.OnClick)
+        assertTrue(noActions.events.contains("startOver"))
+        compose.mainClock.advanceTimeBy(6_000)
+        assertTrue(!shows("Resumed at"))
+    }
+
+    @Test fun theSpinnerIsThePrismMarkLitInTurn() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            PrismTheme(dark = false) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF203050)), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                    dev.nostafobic.prism.design.PrismSpinner(size = 160.dp)
+                }
+            }
+        }
+        // Light's accent is black, too dark over a picture: its blue lights the pieces.
+        val lit = PrismLooks.of("light").palette.blue
+        // The light: pixels close to the lit colour (it blends in and out of each piece as it passes).
+        fun litCentre(b: Bitmap): android.graphics.PointF {
+            var n = 0; var sx = 0f; var sy = 0f
+            for (y in 0 until b.height step 2) for (x in 0 until b.width step 2) if (near(b.getPixel(x, y), lit, 70)) { n++; sx += x; sy += y }
+            assertTrue("lit piece drawn ($n)", n > 50)
+            return android.graphics.PointF(sx / n, sy / n)
+        }
+        compose.mainClock.advanceTimeBy(300)
+        val a = frame()
+        compose.mainClock.advanceTimeBy(300)
+        val b = frame()
+        val pa = litCentre(a); val pb = litCentre(b)
+        assertTrue("the light moved to another piece", kotlin.math.hypot(pa.x - pb.x, pa.y - pb.y) > 40)
+        val crop = { f: Bitmap -> Bitmap.createBitmap(f, f.width / 2 - 300, f.height / 2 - 300, 600, 600) }
+        val sheet = Bitmap.createBitmap(1200, 600, Bitmap.Config.ARGB_8888)
+        Canvas(sheet).apply { drawBitmap(crop(a), 0f, 0f, null); drawBitmap(crop(b), 600f, 0f, null) }
+        save(sheet, "beta89-spinner")
+    }
+
+    @Test fun continueWatchingShowsWhereYouStopped() {
+        PlaybackMemory.reload()
+        fun item(n: Int, name: String) = LibraryItem(android.net.Uri.parse("content://media/external/video/$n"), name, "video/mp4", 900_000_000, 0, "", 1920, 1080, 6_000_000)
+        val items = listOf(item(1, "John Wick Chapter 2.mkv"), item(2, "The Amazing Spider-Man.mkv"), item(3, "Scene.mkv"))
+        PlaybackMemory.savePosition(context, PlaybackMemory.key(items[0].name), items[0].name, "", 2_400_000, 6_000_000, true)
+        Thread.sleep(5)
+        PlaybackMemory.savePosition(context, PlaybackMemory.key(items[1].name), items[1].name, "", 1_011_000, 6_000_000, true)
+        val going = continuing(context, items)
+        assertEquals("newest first, only the ones stopped part-way", listOf(items[1], items[0]), going)
+        compose.setContent {
+            PrismTheme(dark = true) {
+                Column(Modifier.fillMaxSize().background(PrismColors.Background).padding(16.dp)) { ContinueWatching(going) {} }
+            }
+        }
+        compose.waitForIdle()
+        assertTrue(shows("Continue watching"))
+        val shot = frame()
+        save(shot, "beta89-continue-watching")
+        val bar = PrismLooks.of("dark").palette.accent
+        var n = 0
+        for (y in 0 until shot.height / 2) for (x in 0 until shot.width step 2) if (near(shot.getPixel(x, y), bar, 20)) n++
+        assertTrue("the watched bars ($n)", n > 40)
+    }
+
+    @Test fun prismReopensWhereYouLeftUnlessItWasHoursAgo() {
+        LastPlace.save(context, "library", now = 1_000_000)
+        assertEquals("library", LastPlace.restore(context, now = 1_000_000 + 60_000))
+        assertEquals(null, LastPlace.restore(context, now = 1_000_000 + 7 * 3_600_000L))
+        LastPlace.save(context, "no-such-tab", now = 1_000_000)
+        assertEquals(null, LastPlace.restore(context, now = 1_000_000))
+    }
 }
+

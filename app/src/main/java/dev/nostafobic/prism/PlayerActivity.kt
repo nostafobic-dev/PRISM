@@ -62,6 +62,12 @@ import kotlinx.coroutines.withContext
  * full screen in landscape. The screen itself is [PlayerUi]; this activity connects it to the media session.
  */
 class PlayerActivity : ComponentActivity() {
+    /** beta89: where each touch lands, so a dialog or menu it opens grows from there ([dev.nostafobic.prism.design.TapOrigin]). */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) dev.nostafobic.prism.design.TapOrigin.down(ev.rawX, ev.rawY)
+        return super.dispatchTouchEvent(ev)
+    }
+
     private var controller by mutableStateOf<MediaController?>(null)
     private var pip by mutableStateOf(false)
     private var view by mutableStateOf(PlayerView())
@@ -82,6 +88,11 @@ class PlayerActivity : ComponentActivity() {
     private var fixJob: kotlinx.coroutines.Job? = null
     /** beta38: music or video screen, from what the player has reported for the current item only. */
     private val kind = ScreenKind()
+    /**
+     * beta89: growing out of the floating box: see-through until it covers the screen, and not turned sideways until
+     * then (the page behind would turn too).
+     */
+    private var growing by mutableStateOf(false)
     /** beta38: the type Android gives content addresses whose name says nothing, asked once per item. */
     private val types = HashMap<String, String>()
 
@@ -109,6 +120,7 @@ class PlayerActivity : ComponentActivity() {
         val names = intent.getStringArrayListExtra("names").orEmpty()
         val subtitles = intent.getStringArrayListExtra("subtitles").orEmpty()
         val start = intent.getIntExtra("start", 0)
+        growing = savedInstanceState == null && intent.hasExtra(FROM_MINI)
         // beta27: the app's one shared connection (see PlayerLink), so the mini player can't blank this picture.
         PlayerLink.acquire(this) { c ->
             if (isDestroyed) return@acquire
@@ -141,6 +153,13 @@ class PlayerActivity : ComponentActivity() {
             ?.let { androidx.compose.ui.geometry.Rect(it[0], it[1], it[2], it[3]) } else null
         val store = GrabStore.get(this)
         lifecycleScope.launch { PlaybackService.sleep.collect { view = view.copy(sleep = it) } }
+        // beta89: a file that was resumed where it was stopped: the chip says so (only for a fresh resume, not an old one).
+        lifecycleScope.launch {
+            PlaybackMemory.resumed.collect { r ->
+                val fresh = r != null && android.os.SystemClock.uptimeMillis() - r.at < 4_000
+                view = view.copy(resumedAt = if (fresh) r!!.position else -1L)
+            }
+        }
         setContent { dev.nostafobic.prism.AppLockGate {
             val prefs by store.settings.collectAsState()
             val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -152,7 +171,8 @@ class PlayerActivity : ComponentActivity() {
                 if (!pip) dev.nostafobic.prism.design.PrismSystemBars()
                 val c = controller
                 when {
-                    c == null -> Box(Modifier.fillMaxSize().background(Color.Black))
+                    // beta89: growing out of the floating box, nothing covers the page until the picture is there.
+                    c == null -> Box(Modifier.fillMaxSize().then(if (growing) Modifier else Modifier.background(Color.Black)))
                     // beta39: the full player's picture wins over the mini player's while this screen is started (PiP too).
                     pip -> VideoSurface(c, Modifier.fillMaxSize().background(Color.Black), FULL, androidx.lifecycle.Lifecycle.State.STARTED)
                     else -> PlayerUi(view, clock, actions, art, tint, fullscreen, ::thumbnail, rotation = rotation, fromMini = fromMini) { modifier ->
@@ -161,6 +181,10 @@ class PlayerActivity : ComponentActivity() {
                 }
             }
         } }
+        // beta89: the window is see-through only while shrinking into the floating box or growing out of it.
+        if (!growing) runCatching { setTranslucent(false) }
+        androidx.core.content.ContextCompat.registerReceiver(this, pipReceiver, android.content.IntentFilter(PIP_ACTION),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     /** Copies what the screen shows out of the player; the queue is rebuilt only when the playlist changes. */
@@ -202,7 +226,7 @@ class PlayerActivity : ComponentActivity() {
         )
         // beta21: each video plays in its own shape: wide ones sideways and full screen, upright ones upright.
         // beta38: only by its own size, not the one the last video left behind.
-        if (video && shaped && id != null && id != fitted && !pip) {
+        if (video && shaped && id != null && id != fitted && !pip && !growing) {
             fitted = id
             // beta46: not with the rotate lock on; the player keeps the mode it's in.
             if (PlayerRotation.fitsVideo(rotationLocked)) {
@@ -365,9 +389,16 @@ class PlayerActivity : ComponentActivity() {
         })
         override fun minimize() {
             // Safe files never play outside the Safe: shrinking the player closes them instead.
-            if (secure) { controller?.run { stop(); clearMediaItems() } }
-            finish()
-            leave(R.anim.player_minimize)
+            if (secure) { controller?.run { stop(); clearMediaItems() }; finish(); leave(R.anim.player_minimize); return }
+            // beta89: the picture has landed on the floating box's place over the page; its last frame goes with it, so
+            // the box shows it until the player draws there, and the window goes without an animation of its own.
+            val picture = VideoHandoff.findPicture(window.decorView)
+            if (picture == null || !view.video) { finish(); leave(R.anim.player_minimize); return }
+            VideoHandoff.capture(picture, 640) { still ->
+                VideoHandoff.keep(still)
+                finish()
+                leave(0)
+            }
         }
         override fun stop() {
             controller?.run { stop(); clearMediaItems() }
@@ -382,6 +413,15 @@ class PlayerActivity : ComponentActivity() {
         override fun pip() = enterPip()
         override fun close() = finish()
         override fun fullscreen(on: Boolean) = lockOrientation(on)
+        override fun see(through: Boolean) { runCatching { setTranslucent(through) } }
+        override fun upright() = lockOrientation(false)
+        override fun settled() {
+            if (!growing) return
+            growing = false
+            see(false)
+            // A moment for the page behind to be covered before the screen may turn sideways for a wide video.
+            lifecycleScope.launch { delay(250); controller?.let { refresh(it, null) } }
+        }
         override fun toggleRotationLock() {
             rotationLocked = !rotationLocked
             playerPrefs.edit().putBoolean(ROTATION_LOCKED, rotationLocked).apply()
@@ -403,7 +443,20 @@ class PlayerActivity : ComponentActivity() {
             audio.run { setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(level * getStreamMaxVolume(AudioManager.STREAM_MUSIC)), 0) }
         }
 
-        override fun selectAudio(id: String) = choose(C.TRACK_TYPE_AUDIO, id)
+        override fun selectAudio(id: String) {
+            choose(C.TRACK_TYPE_AUDIO, id)
+            // beta89 (owner: "it doesn't remember which audio track was played last time"): kept for this file, and its
+            // language becomes the one other files start in.
+            val c = controller ?: return
+            val (g, t) = id.split(':').mapNotNull(String::toIntOrNull).takeIf { it.size == 2 } ?: return
+            val format = c.currentTracks.groups.getOrNull(g)?.takeIf { t < it.length }?.getTrackFormat(t) ?: return
+            val item = c.currentMediaItem
+            PlaybackMemory.saveAudio(this@PlayerActivity, PlaybackMemory.keyOf(item), item?.mediaMetadata?.title?.toString().orEmpty(), format.language, format.label)
+            format.language?.takeIf { it.isNotBlank() && it != "und" }?.let { language ->
+                c.trackSelectionParameters = c.trackSelectionParameters.buildUpon().setPreferredAudioLanguages(language).build()
+            }
+        }
+        override fun startOver() { c?.seekTo(0); PlaybackMemory.clearResumed() }
         override fun selectSubtitle(id: String?) {
             val c = controller ?: return
             // beta88: remembered for the next videos: Off keeps them off; a track, its language first.
@@ -518,7 +571,7 @@ class PlayerActivity : ComponentActivity() {
         val ratio = Rational((view.aspect * 1000).toInt(), 1000).let {
             if (it.toFloat() > 2.39f) Rational(239, 100) else if (it.toFloat() < 0.42f) Rational(42, 100) else it
         }
-        return PictureInPictureParams.Builder().setAspectRatio(ratio).apply {
+        return PictureInPictureParams.Builder().setAspectRatio(ratio).setActions(pipActions()).apply {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 // Swiping home while a video plays floats it, without waiting for onUserLeaveHint.
                 setAutoEnterEnabled(view.video && view.playing)
@@ -528,6 +581,31 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private fun updatePip() { if (view.video) runCatching { setPictureInPictureParams(pipParams()) } }
+
+    /**
+     * beta89 (owner: the pop-up window's buttons were invisible; YouTube's show): PRISM's own Previous, Play/Pause and
+     * Next in the pop-up window, white. Without them Android made its own from the media session, which some phones
+     * (HyperOS) draw invisibly. Previous and Next show only when there's an item before or after.
+     */
+    private fun pipActions(): List<android.app.RemoteAction> {
+        fun action(icon: Int, title: String, what: Int) = android.app.RemoteAction(
+            android.graphics.drawable.Icon.createWithResource(this, icon).setTint(android.graphics.Color.WHITE), title, title,
+            android.app.PendingIntent.getBroadcast(this, what, Intent(PIP_ACTION).setPackage(packageName).putExtra(PIP_WHAT, what),
+                android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
+        return pipKeys(view.hasPrevious, view.playing, view.hasNext).map { (icon, title, what) -> action(icon, title, what) }
+    }
+
+    /** The pop-up window's buttons, sent back to this screen (only from PRISM itself: the receiver isn't exported). */
+    private val pipReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val c = controller ?: return
+            when (intent.getIntExtra(PIP_WHAT, 0)) {
+                PIP_PREVIOUS -> c.seekToPreviousMediaItem()
+                PIP_NEXT -> c.seekToNextMediaItem()
+                PIP_PLAY_PAUSE -> if (c.isPlaying) c.pause() else { if (c.playbackState == Player.STATE_ENDED) c.seekTo(0); c.play() }
+            }
+        }
+    }
 
     private fun enterPip() {
         if (!view.video) return
@@ -546,6 +624,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        runCatching { unregisterReceiver(pipReceiver) }
         orientationWatch?.disable()
         controller?.removeListener(listener)
         controller = null
@@ -555,6 +634,8 @@ class PlayerActivity : ComponentActivity() {
 
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = refresh(player, events)
+        // beta89: the picture has arrived on this screen's surface: the carried frame can go.
+        override fun onRenderedFirstFrame() = VideoHandoff.drawn()
         override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
             view = view.copy(cue = cueGroup.cues.mapNotNull { it.text?.toString()?.trim() }.filter { it.isNotEmpty() }.joinToString("\n"),
                 // beta88: picture subtitles (PGS, VobSub, DVB) have no text; they're drawn where the file places them.
@@ -582,12 +663,18 @@ class PlayerActivity : ComponentActivity() {
 
         /** beta47: opens the player growing out of the floating mini player at [from] (window pixels). */
         fun expand(context: Context, from: androidx.compose.ui.geometry.Rect) {
+            // beta89: no window animation: the player's first frame is the box itself, and it grows from there over the page.
             val intent = Intent(context, PlayerActivity::class.java).putExtra(FROM_MINI, floatArrayOf(from.left, from.top, from.right, from.bottom))
-            val fade = runCatching { android.app.ActivityOptions.makeCustomAnimation(context, R.anim.player_fade_in, R.anim.player_stay).toBundle() }.getOrNull()
-            context.startActivity(intent, fade)
+                .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            context.startActivity(intent)
         }
 
         internal const val FROM_MINI = "fromMini"
+        private const val PIP_ACTION = "dev.nostafobic.prism.PIP"
+        private const val PIP_WHAT = "what"
+        internal const val PIP_PREVIOUS = 1
+        internal const val PIP_PLAY_PAUSE = 2
+        internal const val PIP_NEXT = 3
 
         private fun rise(context: Context): Bundle? =
             runCatching { android.app.ActivityOptions.makeCustomAnimation(context, R.anim.player_open, R.anim.player_stay).toBundle() }.getOrNull()
@@ -680,3 +767,14 @@ internal object PlayerRotation {
 }
 
 private const val ROTATION_LOCKED = "rotationLocked"
+
+/**
+ * beta89: the pop-up window's buttons, left to right: Previous (when there's an item before), Play or Pause, Next (when
+ * there's one after), as (icon, name, what).
+ */
+internal fun pipKeys(hasPrevious: Boolean, playing: Boolean, hasNext: Boolean): List<Triple<Int, String, Int>> = listOfNotNull(
+    if (hasPrevious) Triple(R.drawable.ic_skip_prev, "Previous", PlayerActivity.PIP_PREVIOUS) else null,
+    if (playing) Triple(R.drawable.ic_pause, "Pause", PlayerActivity.PIP_PLAY_PAUSE) else Triple(R.drawable.ic_play, "Play", PlayerActivity.PIP_PLAY_PAUSE),
+    if (hasNext) Triple(R.drawable.ic_skip_next, "Next", PlayerActivity.PIP_NEXT) else null,
+)
+

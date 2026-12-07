@@ -22,6 +22,7 @@ class PlaybackService : MediaSessionService() {
     private var session: MediaSession? = null
     private val main = Handler(Looper.getMainLooper())
     private var fade: Runnable? = null
+    private var keeper: PlaybackMemory.Keeper? = null
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     override fun onCreate() {
@@ -42,6 +43,10 @@ class PlaybackService : MediaSessionService() {
         val playerPrefs = getSharedPreferences("prism.player", MODE_PRIVATE)
         player.trackSelectionParameters = PlayerSubtitles.preferences(player.trackSelectionParameters,
             playerPrefs.getString(PlayerSubtitles.KEY, null), PlayerSubtitles.phoneLanguages(this))
+        // beta89 (owner): speed, repeat, shuffle and the audio language kept from before; where each file was stopped, its
+        // speed and audio track, put back when it's opened again (PlaybackMemory).
+        PlaybackMemory.restore(this, player)
+        keeper = PlaybackMemory.Keeper(this, player).also(player::addListener)
         // beta88 (owner: "the subtitles aren't working"): a subtitle track is turned on once each file's tracks are known.
         player.addListener(PlayerSubtitles.AutoOn(player, { playerPrefs.getString(PlayerSubtitles.KEY, null) }, { PlayerSubtitles.phoneLanguages(this) }))
         player.addListener(object : Player.Listener {
@@ -80,6 +85,7 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        keeper?.release()
         instance = null
         activeState.value = false
         secureState.value = false

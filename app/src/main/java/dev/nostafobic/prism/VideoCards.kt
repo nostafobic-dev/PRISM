@@ -29,6 +29,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.prism.design.GlassStyle
@@ -71,7 +74,7 @@ internal fun <T> LazyListScope.videoRows(items: List<T>, key: (T) -> String, car
 @Composable
 internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifier: Modifier, resolution: String? = null, corner: String? = null,
     number: Int = 0, stacked: Boolean = false, selected: Boolean? = null, label: String = "Play $title", longLabel: String = "Share",
-    onClick: () -> Unit, onHold: (() -> Unit)?) {
+    watched: Float = 0f, onClick: () -> Unit, onHold: (() -> Unit)?) {
     val shape = RoundedCornerShape(PrismRadius.media)
     val pick by animateFloatAsState(if (selected == true) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 520f), label = "Pick")
     val ring by animateFloatAsState(if (selected != null) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "Ring")
@@ -93,6 +96,14 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
                 .glass(shape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
                 PrismIcon(R.drawable.ic_video, null, tint = PrismColors.Muted)
                 thumb?.let { dev.nostafobic.prism.design.FadeInImage(it, Modifier.fillMaxSize()) }
+                // beta89 (owner chose "Continue watching"): how far you got, along the picture's bottom edge.
+                if (watched > 0.005f) {
+                    val bar = dev.nostafobic.prism.design.brightAccent()
+                    Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(3.dp).background(Color.White.copy(alpha = 0.32f))
+                        .semantics { stateDescription = if (watched >= 1f) "Watched" else "${(watched * 100).toInt()}% watched" }) {
+                        Box(Modifier.fillMaxWidth(watched.coerceIn(0f, 1f)).fillMaxHeight().background(bar))
+                    }
+                }
                 val badge = Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
                 resolution?.let { PrismText(it, Modifier.align(Alignment.TopStart).padding(PrismSpace.xs).then(badge), style = Prism.type.caption, color = Color.White) }
                 corner?.let { PrismText(it, Modifier.align(Alignment.BottomEnd).padding(PrismSpace.xs).then(badge), style = Prism.type.caption, color = Color.White) }
@@ -111,3 +122,29 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
         Note(note)
     }
 }
+
+/**
+ * beta89 (owner chose "Continue watching"): the videos you stopped part-way, newest first, as a row of cards that
+ * scrolls sideways; a tap carries on where you were. Nothing shows when there are none.
+ */
+@Composable
+internal fun ContinueWatching(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit) {
+    if (items.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+        GroupLabel("Continue watching")
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
+            rowItems(items, key = { it.uri.toString() }) { item ->
+                VideoCard(item, Modifier.width(196.dp), onClick = { onOpen(item) }, onHold = null)
+            }
+        }
+    }
+}
+
+/** The videos among [all] that were stopped part-way (PlaybackMemory), newest first. */
+internal fun continuing(context: android.content.Context, all: List<LibraryItem>): List<LibraryItem> {
+    val byName = all.filter { it.kind == LibraryKind.Video }.groupBy { PlaybackMemory.key(it.name) }
+    return PlaybackMemory.unfinished(context).mapNotNull { e ->
+        byName[PlaybackMemory.key(e.name)]?.firstOrNull { it.durationMs <= 0 || e.duration <= 0 || kotlin.math.abs(it.durationMs - e.duration) < 3_000 }
+    }.distinctBy { it.uri }.take(12)
+}
+

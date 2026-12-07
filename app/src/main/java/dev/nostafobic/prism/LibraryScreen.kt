@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -310,6 +311,12 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                     if (playable.size > 1) GlassButton("Play all", { onPlay(playable, 0) }, icon = R.drawable.ic_play, kind = ButtonKind.Primary)
                 }
             }
+            // beta89 (owner chose "Continue watching"): the videos you stopped part-way, above the rest.
+            if (kind == LibraryKind.Video && media != null && query.isBlank()) item(key = "continue", contentType = "continue") {
+                val memory by PlaybackMemory.version.collectAsState()
+                val going = remember(media, memory) { continuing(context, media) }
+                ContinueWatching(going) { item -> if (item in playable) onPlay(playable, playable.indexOf(item)) else onPlay(listOf(item), 0) }
+            }
             if (kind == LibraryKind.Video && media != null && shown.size > 1) item(key = "grouping", contentType = "grouping") {
                 dev.nostafobic.prism.design.GlassChoiceChip("Group series", grouping, {
                     grouping = !grouping
@@ -392,7 +399,12 @@ internal fun VideoCard(item: LibraryItem, modifier: Modifier, group: VideoGroups
     var info by remember(item.uri, item.modified) { mutableStateOf(Thumbnails.peekInfo(item)) }
     if (info == null) LaunchedEffect(item.uri, item.modified) { info = Thumbnails.info(context, item) }
     val title = group?.title ?: item.name.substringBeforeLast('.')
-    VideoTile(title,
+    // beta89: how far you got in it (a single video; a group card shows none).
+    val memory by PlaybackMemory.version.collectAsState()
+    val watched = remember(item.name, item.durationMs, memory, group) {
+        if (group != null) 0f else PlaybackMemory.forFile(context, item.name, item.durationMs)?.let { if (it.finished) 1f else it.progress } ?: 0f
+    }
+    VideoTile(title, watched = watched,
         note = if (group != null) Formatter.formatShortFileSize(context, group.items.sumOf { it.size })
             else listOfNotNull(Formatter.formatShortFileSize(context, item.size), DateUtils.getRelativeTimeSpanString(item.modified).toString()).joinToString(" · "),
         thumb = thumb, modifier = modifier,

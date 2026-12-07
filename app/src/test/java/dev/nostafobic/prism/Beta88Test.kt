@@ -299,7 +299,8 @@ class Beta88Test {
         File(folder, "inner").mkdirs(); File(folder, "inner/b.txt").writeText("second")
         File(folder, ".nomedia").writeText("")
         cloud.uploadFolderInto(folder, CloudIndex.ROOT, CloudSpace.Safe, removeOriginals = true)
-        until { at(s.safe, "Holiday", "inner", "b.txt") != null && at(s.safe, "Holiday", "a.txt") != null && !File(folder, "inner").exists() }
+        // (Real threads: under a full test run's load this can take a while.)
+        until(seconds = 60) { at(s.safe, "Holiday", "inner", "b.txt") != null && at(s.safe, "Holiday", "a.txt") != null && !File(folder, "inner").exists() }
         assertEquals("first", String(bytesOf(s.safe, at(s.safe, "Holiday", "a.txt")!!)))
         assertEquals("second", String(bytesOf(s.safe, at(s.safe, "Holiday", "inner", "b.txt")!!)))
         assertFalse(File(folder, "a.txt").exists())

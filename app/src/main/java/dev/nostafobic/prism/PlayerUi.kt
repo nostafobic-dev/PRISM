@@ -54,6 +54,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -121,6 +122,7 @@ import dev.nostafobic.prism.design.glass
 import dev.nostafobic.prism.design.prismClickable
 import dev.nostafobic.prism.design.rememberReducedMotion
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /*
@@ -169,6 +171,8 @@ internal data class PlayerView(
     val shuffle: Boolean = false,
     val speed: Float = 1f,
     val sleep: PlaybackService.Sleep = PlaybackService.Sleep(),
+    /** beta89: where this file was resumed (the "Resumed at … · Start over" chip), or -1. */
+    val resumedAt: Long = -1,
     val error: String = "",
     /** Whether there's an item after or before this one (shuffle and repeat included), for swiping between them. */
     val hasNext: Boolean = false,
@@ -229,6 +233,14 @@ internal interface PlayerActions {
     val fixSeeking: (() -> Unit)? get() = null
     /** beta46: turns the rotate lock on or off (see [PlayerView.rotationLocked]). */
     fun toggleRotationLock() {}
+    /** beta89: the window lets the page behind show (while shrinking into the floating box or growing out of it), or not. */
+    fun see(through: Boolean) {}
+    /** beta89: turns the screen upright (a sideways video minimizes upright, so the page behind is never shown sideways). */
+    fun upright() {}
+    /** beta89: the player has grown out of the floating box and covers the screen: it can turn sideways now if the video is wide. */
+    fun settled() {}
+    /** beta89: back to the beginning of a file that was resumed where it was stopped. */
+    fun startOver() {}
 }
 
 /** Opens the audio and subtitles sheet from anywhere in the player. */
@@ -280,15 +292,31 @@ internal fun PlayerUi(
         }
     }
     // beta47: a video shrinks onto the floating mini player (1 = there); it starts there when opened from it.
+    // beta89 (owner: "the screen flashes between switches"): the page behind shows through while it shrinks or grows
+    // (the window is see-through then), instead of a blank page in the theme's colour; sideways, it turns upright
+    // first, so that page is never shown on its side.
     val shrink = remember { Animatable(if (fromMini != null) 1f else 0f) }
-    LaunchedEffect(Unit) { if (shrink.value > 0f) shrink.animateTo(0f, tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    LaunchedEffect(Unit) {
+        if (shrink.value > 0f) shrink.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 260f))
+        actions.settled()
+    }
+    // beta89: full screen, a swipe down pulls the picture down and in under the finger; let go far enough and it minimizes.
+    val pull = remember { Animatable(0f) }
+    val latestFullscreen by androidx.compose.runtime.rememberUpdatedState(fullscreen)
     var leaving by remember { mutableStateOf(false) }
     val minimizeVideo: () -> Unit = {
         if (!leaving) {
             leaving = true
             PrismHaptics.select(haptics)
             scope.launch {
-                shrink.animateTo(1f, tween(((1f - shrink.value) * 300).toInt().coerceAtLeast(120), easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                if (latestFullscreen && view.video) {
+                    actions.upright()
+                    kotlinx.coroutines.withTimeoutOrNull(1_500) { androidx.compose.runtime.snapshotFlow { latestFullscreen }.first { !it } }
+                    launch { pull.animateTo(0f, tween(260)) }
+                    delay(90)
+                }
+                actions.see(true)
+                shrink.animateTo(1f, tween(((1f - shrink.value) * 360).toInt().coerceAtLeast(140), easing = androidx.compose.animation.core.FastOutSlowInEasing))
                 MiniBox.handoff = android.os.SystemClock.uptimeMillis()
                 actions.minimize()
             }
@@ -298,16 +326,34 @@ internal fun PlayerUi(
     val minimizer = remember {
         VideoMinimizer(
             step = { change, dy, reach ->
-                if (dy > 0 || shrink.value > 0f) {
+                if (latestFullscreen) {
+                    // Sideways the page behind isn't shown (it's upright): the picture is pulled down and in, under the finger.
+                    if (dy > 0 || pull.value > 0f) {
+                        change.consume()
+                        val next = (pull.value + dy / reach).coerceIn(0f, 1f)
+                        val over = next > 0.2f
+                        if (over != armed[0]) { armed[0] = over; PrismHaptics.threshold(haptics, over) }
+                        scope.launch { pull.snapTo(next) }
+                    }
+                } else if (dy > 0 || shrink.value > 0f) {
                     change.consume()
+                    if (shrink.value == 0f) actions.see(true)
                     val next = (shrink.value + dy / reach).coerceIn(0f, 1f)
                     val over = next > 0.2f
                     if (over != armed[0]) { armed[0] = over; PrismHaptics.threshold(haptics, over) }
                     scope.launch { shrink.snapTo(next) }
                 }
             },
-            end = { if (shrink.value > 0.2f) minimizeVideo() else scope.launch { shrink.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) } },
-            cancel = { scope.launch { shrink.animateTo(0f) } },
+            end = {
+                when {
+                    latestFullscreen && pull.value > 0.2f -> minimizeVideo()
+                    latestFullscreen -> scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) }
+                    shrink.value > 0.2f -> minimizeVideo()
+                    // Let go early: it settles back and the window covers the page again.
+                    else -> scope.launch { shrink.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)); if (!leaving) actions.see(false) }
+                }
+            },
+            cancel = { scope.launch { pull.animateTo(0f); shrink.animateTo(0f); if (!leaving) actions.see(false) } },
         )
     }
     val videoDrag = Modifier.pointerInput(Unit) {
@@ -316,8 +362,20 @@ internal fun PlayerUi(
     }
     androidx.activity.compose.BackHandler(enabled = view.video && !leaving) { minimizeVideo() }
     androidx.compose.runtime.CompositionLocalProvider(LocalOpenTracks provides { tracks = true }) {
-    Box(Modifier.fillMaxSize().background(if (view.video) Color.Black else PrismColors.Background)) {
+    // beta89: a video's black backdrop is drawn by its stage, fading as it shrinks, so the page can show behind it.
+    Box(Modifier.fillMaxSize().then(if (view.video) Modifier else Modifier.background(PrismColors.Background))) {
         Box(Modifier.fillMaxSize().graphicsLayer {
+            if (view.video) {
+                // beta89: full screen, the swipe down's pull: down and in, rounding at the corners.
+                val p = pull.value
+                if (p > 0f) {
+                    translationY = size.height * 0.32f * p
+                    val s = 1f - 0.22f * p
+                    scaleX = s; scaleY = s
+                    shape = RoundedCornerShape(24.dp * (p / 0.3f).coerceAtMost(1f)); clip = true
+                }
+                return@graphicsLayer
+            }
             val t = (drop.value / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
             translationY = drop.value * 0.55f
             val s = 1f - 0.45f * t
@@ -335,9 +393,35 @@ internal fun PlayerUi(
                 AudioLayout(view, clock, actions, art, drag) { options = true }
             }
         }
+        ResumeChip(view.resumedAt, actions::startOver, Modifier.align(Alignment.TopCenter))
         if (options) PlaybackOptions(view, actions) { options = false }
         if (tracks) TracksSheet(view, actions) { tracks = false }
     }
+    }
+}
+
+/**
+ * beta89 (owner chose "resume, with Start over"): "Resumed at 16:51 · Start over" for a few seconds after a file opens
+ * where it was stopped; Start over goes back to the beginning.
+ */
+@Composable
+private fun ResumeChip(at: Long, startOver: () -> Unit, modifier: Modifier) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(at) { shown = at >= 0; if (at >= 0) { delay(5_500); shown = false } }
+    val reduced = rememberReducedMotion()
+    androidx.compose.animation.AnimatedVisibility(shown, modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 64.dp),
+        enter = if (reduced) androidx.compose.animation.fadeIn() else androidx.compose.animation.fadeIn(tween(160)) +
+            androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.8f, stiffness = 520f)) { -it / 2 },
+        exit = androidx.compose.animation.fadeOut(tween(180))) {
+        Row(Modifier.background(Color(0xB3000000), RoundedCornerShape(50)).padding(start = PrismSpace.l, end = PrismSpace.xs, top = PrismSpace.xxs, bottom = PrismSpace.xxs),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            PrismText("Resumed at ${mediaClock(at)}", style = Prism.type.label, color = Color.White)
+            Box(Modifier.background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
+                .prismClickable(label = "Start over from the beginning", shape = RoundedCornerShape(50)) { startOver(); shown = false }
+                .padding(horizontal = PrismSpace.m, vertical = PrismSpace.xs)) {
+                PrismText("Start over", style = Prism.type.label, color = Color.White)
+            }
+        }
     }
 }
 
@@ -732,9 +816,9 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         wash.job = scope.launch { wash.alpha.snapTo(1f); delay(600); wash.alpha.animateTo(0f, tween(300)) }
     }
 
-    val pageColor = PrismColors.Background
     BoxWithConstraints(
-        modifier.drawBehind { drawRect(androidx.compose.ui.graphics.lerp(Color.Black, pageColor, shrink().coerceIn(0f, 1f))) }
+        // beta89: black over the page, fading as the picture shrinks so the real page shows (the window is see-through then).
+        modifier.drawBehind { drawRect(Color.Black, alpha = (1f - shrink()).coerceIn(0f, 1f)) }
             .then(if (locked) Modifier.pointerInput("locked") {
                 // beta43: locked, a tap only brings up the unlock button.
                 // beta47: a tap shows or hides the overlay; a swipe only shows it; the slider's own touches are its own.
@@ -857,6 +941,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
             }
             val show = animateFloatAsState(if (hidden) 0f else 1f, tween(if (hidden) 0 else 220), label = "Picture shown")
             Box(Modifier.fillMaxSize().graphicsLayer { alpha = show.value }) { surface(Modifier.fillMaxSize()) }
+            // beta89: the floating box's last frame, until the player has drawn on this screen (no black moment).
+            HandoffStill(Modifier.fillMaxSize())
             // beta43: the subtitles move up out of the way only when the controls cover the bottom of the picture.
             // beta79 (owner: "the subtitle goes up almost to the middle … it should be positioned a little up from the seek
             // bar"): they rise only as far as needed to clear the seek bar, measured, and settle back when it goes.

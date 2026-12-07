@@ -2303,8 +2303,14 @@ private fun CloudVideoCard(cloud: Cloud, node: CloudNode, space: CloudSpace, mod
         value = if (node.thumb == null) null else runCatching { cloud.thumbnail(node, space) }.getOrNull()?.asImageBitmap()
     }
     val title = node.name.substringBeforeLast('.')
-    VideoTile(title, listOf(Formatter.formatShortFileSize(context, node.size), android.text.format.DateUtils.getRelativeTimeSpanString(cloudDate(node)).toString()).joinToString(" · "),
-        thumb, modifier, resolution = resolutionLabel(node.width, node.height), corner = if (node.durationMs > 0) mediaClock(node.durationMs) else null,
+    // beta89: how far you got in it (never for the Safe's videos, which aren't remembered).
+    val memory by dev.nostafobic.prism.PlaybackMemory.version.collectAsState()
+    val watched = remember(node.name, node.durationMs, memory, space) {
+        if (space == CloudSpace.Safe) 0f
+        else dev.nostafobic.prism.PlaybackMemory.forFile(context, node.name, node.durationMs)?.let { if (it.finished) 1f else it.progress } ?: 0f
+    }
+    VideoTile(title, watched = watched, note = listOf(Formatter.formatShortFileSize(context, node.size), android.text.format.DateUtils.getRelativeTimeSpanString(cloudDate(node)).toString()).joinToString(" · "),
+        thumb = thumb, modifier = modifier, resolution = resolutionLabel(node.width, node.height), corner = if (node.durationMs > 0) mediaClock(node.durationMs) else null,
         selected = selected, longLabel = "Select", onClick = onClick, onHold = onHold)
 }
 

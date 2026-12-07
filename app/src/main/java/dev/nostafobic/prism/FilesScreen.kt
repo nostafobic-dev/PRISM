@@ -497,6 +497,12 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                 if (folder != null) ({ newFolder = true }) else null)
         }
         val list = files
+        // beta89 (owner chose "Continue watching"): the phone's videos you stopped part-way, above the rest.
+        if (videos && list != null && !selecting) item(key = "continue") {
+            val memory by PlaybackMemory.version.collectAsState()
+            val going = remember(list, memory) { continuing(context, list.map { it.asLibraryItem() }) }
+            ContinueWatching(going) { item -> list.firstOrNull { it.asLibraryItem().uri == item.uri }?.let { tap(it) } }
+        }
         when {
             // beta89 (owner): rows (or video cards) shaped like what's coming stand in while it loads.
             list == null -> if (videos) items(3, key = { "loading-$it" }) { SkeletonVideoCards(it) }

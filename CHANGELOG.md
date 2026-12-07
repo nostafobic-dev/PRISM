@@ -2,6 +2,42 @@
 
 Newest first.
 
+## 2.0.0-beta89 · 2026-12-07
+
+The bucket list's motion items (the owner chose them all, and "the ball should take the theme's own colour"), then the owner's recordings and list: minimizing a full-screen video flashed and opening from the floating box was "good but not the best"; the pop-up window's buttons were invisible; PRISM forgot where a video was stopped and which audio track was playing; "the spinning bar of the video player is old fashioned"; "look for these type of lacking all over the app". The owner chose, from options: resume with a Start over chip, the audio track kept per video and its language for others, the PRISM mark as the spinner, Previous · Play/Pause · Next in the pop-up window, drag the box up to open, and Continue watching, settings that stay, speed per video and reopening where you left. Subtitles stay as they are (the owner: some files place their own).
+
+**Changed**
+- **Minimizing is seamless** (N-200): the video shrinks onto the floating box over the real page (no blank page in the theme's colour, no flash). In full screen it first turns upright with the phone, then shrinks, so the page is never shown on its side. Swiping down in full screen pulls the picture down under your finger; let go far enough and it minimizes. The picture's last frame goes with it, so the box never starts black.
+- **Opening from the box** grows the video out of the box over the page, and a wide video turns sideways only once it fills the screen. **Drag the box up**: it grows with your finger; let go past about a third and the player opens from there, otherwise it drops back. A tap still opens it; sideways still moves it to the other corner.
+- **The loading spinner** (player and picture viewer) is the PRISM mark: its four pieces light up one after another in your theme's accent on a soft glass disc (N-203).
+- **The Meniscus ball** takes each tab's own colour from your theme (the first tab keeps the accent) and blends between them as it rolls; its drop, glow and shadow follow (N-196 in beta89's motion part, see DECISIONS).
+- **Pop-ups grow from the button you tapped**: dialogs and menus come out of where your finger was, and go back to rising when PRISM asks by itself.
+- **Loading** shows grey shapes like the rows, tiles and cards that are coming (Files, Apps, Large files, Search, the Library, the Cloud's folder lists), with a soft light sweeping left to right, instead of a thin bar.
+- **Progress bars** move calmly early on and quicker near the end, drawn from the real progress: never ahead of it.
+
+**Added**
+- **Resume where you stopped** (N-201): a video a minute or longer (or audio 20 minutes or longer) opens where you left it, with "Resumed at 16:51 · Start over" for a few seconds. A file you'd almost finished (into the credits) starts from the beginning. It works whether you open it from Files, the Library or the cloud.
+- **Audio track memory** (N-201): the track you picked (Hindi on a Hindi/English movie) is kept for that video, and its language is used first for other videos.
+- **Speed per video, and settings that stay** (N-202): a video keeps its own speed; others use the last speed you picked; repeat and shuffle stay after PRISM closes.
+- **Continue watching** (N-204): a row at the top of the Library's Videos and Files → Videos, and a thin bar on every video card (Library, Files, Cloud) showing how far you got.
+- **Pop-up window buttons** (N-205): PRISM's own Previous, Play/Pause and Next, in white (Android's own were invisible on HyperOS). Previous and Next show when there's something before or after.
+- **Reopen where you left** (N-206): PRISM opens on the side and tab you were last on, unless that was more than six hours ago.
+- **Media → Settings → Player memory**: how many videos are part-watched, and **Forget what you watched**. Privacy policy **2026-12-07.4** says what's remembered (PRISM shows it once).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta89 (299)`; the privacy policy (2026-12-07.4) shows once.
+- [ ] A wide video in full screen: swipe down in the middle (or Back): it pulls down, turns upright, shrinks onto the box over the page, with no flash and no black box.
+- [ ] Upright: swipe down slowly and let go early: it settles back; far enough: it lands in the box.
+- [ ] Tap the box: the video grows over the page and turns sideways once it fills the screen. Drag the box up: it grows with your finger; let go early and it drops back.
+- [ ] Go home while a video plays: the pop-up window shows Previous, Pause and Next in white, and they work.
+- [ ] Stop a movie half-way, close PRISM (swipe it away), open the movie again from Files or the Library: it resumes, says "Resumed at …", Start over goes to 0:00. Pick another audio track first: it opens in that track again.
+- [ ] Set a lecture to 1.5×, open another video, then the lecture again: the lecture is 1.5×. Repeat/shuffle stay after closing PRISM.
+- [ ] The Library's Videos and Files → Videos show Continue watching; video cards show how far you got. Media → Settings → Forget what you watched clears them.
+- [ ] Leave PRISM on Cloud → Backup, open it again within a few hours: it opens there.
+- [ ] Buffering shows the PRISM mark lighting piece by piece; Light theme: in blue (its black accent wouldn't show on video).
+- [ ] The Meniscus bar: each tab's ball in its own colour; dialogs and menus grow from where you tapped; loading lists show grey rows; progress bars don't jump ahead.
+- [ ] Everything in beta88's and earlier **Test this** below.
+
 ## 2.0.0-beta88 · 2026-12-07
 
 The owner, from the bucket list and two new gaps: "there is no option to move a folder/file from cloud → private safe in the cloud explorer. Also, there's no folder back uploading option in the safe" (chose Move, "but let the user know what's happening", both ways, and a folder upload with its sub-folders), the one-tap background permission (the owner agreed to the permission and the privacy policy change), and later "the subtitles aren't working in the video player. Fix it too." The bucket list's motion items come in beta89.

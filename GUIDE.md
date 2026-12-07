@@ -32,6 +32,8 @@ Everything works on Android 11 and newer. A few effects need newer system featur
 
 The tabs are **Download · Queue · Library · Cloud · Hub**. Settings is the gear in the top bar.
 
+**Opening PRISM again** (beta89): within six hours it opens on the tab you left; later, on the first one.
+
 **Moving around** (beta78): swipe left or right anywhere on a page for the next or previous tab, or drag along the tab bar and let go over a tab. On a tab with two or three views (Broadcast: Go live / Watch, Share: Send / Receive, Files → Clean), tap the switch under the title or drag its highlight across.
 
 ### Download
@@ -47,7 +49,10 @@ Everything PRISM saved in its download folder: filter by type, search, **Play al
 - Songs show their cover large, and its colours light the screen. Drag the seek bar: a bubble shows the time under your finger.
 - Audio keeps playing after you leave the app, with lock-screen controls.
 - Videos: **tap** to show or hide the controls, **double-tap** the left or right side to skip 10 s (keep tapping to add more), the middle to play or pause. **Swipe up or down** on the left for brightness, on the right for volume. **Full screen** turns the phone sideways; turn it back by hand to leave.
-- A video floats in picture-in-picture when you go home.
+- A video floats in picture-in-picture when you go home, with Previous, Play/Pause and Next.
+- **Minimize**: swipe down (in full screen, the middle of the screen) or press Back: the video shrinks into a floating box over the page. **Drag the box up** (or tap it) to open the player again; drag it sideways to move it to the other corner, down to close it.
+- **Resume**: a video (or long audio) opens where you stopped, with **Start over** for a few seconds. It keeps the audio track and speed you picked for it; repeat and shuffle stay too. Media → Settings → **Forget what you watched** clears this.
+- **Continue watching** at the top of the Library's Videos and Files → Videos; video cards show how far you got.
 - **Subtitles** turn on by themselves, in your phone's language when the video has it (or the language you picked last). The **subtitles button** picks another track, **Off** (remembered for the next videos) or **Load a subtitle file**. Picture subtitles from Blu-ray and DVD rips show too.
 - **⋯ → Playback**: speed, repeat, shuffle and a **sleep timer** (15–60 min with a 10-second fade, or "end of item"). The "Up next" list is below the player.
 

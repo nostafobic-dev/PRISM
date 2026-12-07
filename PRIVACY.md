@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-07.3 · applies to PRISM 2.0.0-beta88 and later
+Version 2026-12-07.4 · applies to PRISM 2.0.0-beta89 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -34,6 +34,7 @@ PRISM sends nothing anywhere else.
 - **Your Telegram name, @username and profile photo**, to show on the profile button. Kept in PRISM's private storage (name and username encrypted) and removed when you sign out. If the session is ended from another device, they are removed from storage too; the profile button keeps showing them, marked "Signed out", only until you sign in again or PRISM closes.
 - **Last error report.** If PRISM closes unexpectedly, or a background job fails in a way it shouldn't, PRISM saves that error's technical details (which can include a file name), the PRISM and Android versions and the phone model in its private storage, so you can copy them into a bug report from You → Last error report. It's never sent anywhere; Clear removes it.
 - **Photo albums** (only after you tap Sort photos): which album each photo was sorted into and the folder it was in, your album names, the folders you chose to fill your own albums, and the photos you moved. In PRISM's private storage; the cloud's are encrypted with a key held by Android's Keystore.
+- **What the player remembers** (beta89): for videos a minute or longer and audio 20 minutes or longer that you play in PRISM's player, the file's name, its length, where you stopped, and the speed and audio track you picked for it; also your speed, repeat and shuffle, the audio language you picked last, and the tab PRISM was last on. It's how a file resumes where you stopped and how Continue watching works. In PRISM's private storage; files from the Safe are never remembered. Media → Settings → **Forget what you watched** clears it.
 - Android app backups are turned off for PRISM, so none of this goes into a phone or Google backup.
 
 ## Beta log (test builds only)
@@ -116,6 +117,7 @@ PRISM isn't directed at children and doesn't knowingly collect anything from any
 
 - Sign out of Telegram in PRISM to remove the session and keys from the phone (your files stay in your Telegram until you delete them there or in PRISM).
 - Turn off camera-roll backup, remote access or any hub feature at any time.
+- Media → Settings → **Forget what you watched** clears where you stopped in each file and the speeds and audio tracks picked for them.
 - Forget photo albums (Files or Cloud → Settings) to turn them off and delete what PRISM sorted.
 - **Start over** (Cloud → Forgot it?, when the passphrase and the recovery key are both lost): after a warning, typing DELETE and your phone's screen lock, PRISM either deletes the "PRISM Cloud" channel with everything in it (the Safe too), or keeps it in your Telegram renamed "PRISM Cloud (old)" if you choose, and makes a new, empty one. A kept channel is no longer opened by PRISM; files from its unencrypted folders can still be saved from it in Telegram.
 - Take back the camera permission in Android's settings at any time; the QR scanner then uses your camera app instead.

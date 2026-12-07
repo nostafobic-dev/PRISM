@@ -13,6 +13,13 @@
     </style>
 
 
+    <!-- beta89 (owner: minimizing "flashes"): the player can be see-through while it shrinks into the floating box or
+         grows out of it, so the real page shows behind it; it's opaque the rest of the time (Activity.setTranslucent). -->
+    <style name="Theme.Prism.Player" parent="Theme.Prism">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+
     <style name="Theme.Prism.Starting" parent="Theme.SplashScreen">
         <!-- Same colour as the window and the drawn opening, so launch has no black flash. -->
         <item name="windowSplashScreenBackground">@color/prism_window</item>

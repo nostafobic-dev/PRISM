@@ -45,7 +45,8 @@ fun Modifier.skeleton(shape: Shape = RoundedCornerShape(8.dp)): Modifier {
     val reduced = rememberReducedMotion()
     val sweep = remember { mutableFloatStateOf(-1f) }
     if (!reduced) androidx.compose.runtime.LaunchedEffect(Unit) {
-        while (true) androidx.compose.runtime.withFrameMillis { sweep.floatValue = (it % SWEEP_MS) / SWEEP_MS.toFloat() }
+        // An infinite animation as such, so it pauses where Android (or a test) holds those.
+        while (true) androidx.compose.animation.core.withInfiniteAnimationFrameMillis { sweep.floatValue = (it % SWEEP_MS) / SWEEP_MS.toFloat() }
     }
     val base = PrismColors.Well
     val light = if (Prism.palette.dark) Color.White.copy(alpha = 0.07f) else Color.White.copy(alpha = 0.55f)

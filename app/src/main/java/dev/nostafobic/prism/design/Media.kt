@@ -50,6 +50,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
@@ -262,21 +264,59 @@ fun MediaButton(
     }
 }
 
-/** A thin spinning arc for buffering. Still (a full faint ring) with reduced motion. */
+/**
+ * Loading, for the player and the picture viewer. beta89 (owner: "the spinning bar of the video player is old fashioned";
+ * chose the PRISM mark): the mark's four pieces on a soft glass disc, lit one after another clockwise in the theme's
+ * accent (its next bright colour where the accent is too dark to read over a picture, like Light's black), each
+ * swelling a little as the light reaches it. [color] is the unlit pieces'. With reduced motion it's the still mark.
+ */
 @Composable
 fun PrismSpinner(modifier: Modifier = Modifier, size: Dp = 44.dp, color: Color = Color.White) {
     val reduced = rememberReducedMotion()
-    val turn = if (reduced) null else rememberInfiniteTransition(label = "Spinner").animateFloat(
-        0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "Spin",
+    val palette = Prism.palette
+    val lit = brightAccent()
+    val light = if (reduced) null else rememberInfiniteTransition(label = "Spinner").animateFloat(
+        0f, 4f, infiniteRepeatable(tween(SPIN_MS, easing = LinearEasing)), label = "Light",
     )
-    Canvas(modifier.size(size)) {
-        val stroke = 3.dp.toPx()
-        val inset = stroke / 2
-        drawArc(color.copy(alpha = 0.18f), 0f, 360f, false, Offset(inset, inset), Size(this.size.width - stroke, this.size.height - stroke), style = Stroke(stroke))
-        drawArc(color, (turn?.value ?: 0f) - 90f, 90f, false, Offset(inset, inset), Size(this.size.width - stroke, this.size.height - stroke),
-            style = Stroke(stroke, cap = StrokeCap.Round))
+    Canvas(modifier.size(size).semantics { contentDescription = "Loading" }) {
+        val r = this.size.minDimension / 2f
+        // The disc: a soft dark glass so the mark reads over any picture, with a faint rim.
+        drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Black.copy(alpha = 0.26f)), center, r), r)
+        drawCircle(Color.White.copy(alpha = 0.12f), r - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
+        val glyph = this.size.minDimension * 0.54f
+        val unit = glyph / 100f
+        val origin = Offset((this.size.width - glyph) / 2f, (this.size.height - glyph) / 2f)
+        val at = light?.value ?: -1f
+        translate(origin.x, origin.y) {
+            PrismMark.clockwise.forEachIndexed { c, piece ->
+                val on = if (at < 0f) 0.5f else sideLight(at, c).let { it * it * (3f - 2f * it) }
+                val centroid = PrismMark.centroids[piece]
+                val away = (centroid - Offset(50f, 50f)) * (0.07f * on)
+                val grow = 1f + 0.12f * on
+                withTransform({
+                    translate(away.x * unit, away.y * unit)
+                    scale(unit, unit, pivot = Offset.Zero)
+                    scale(grow, grow, pivot = centroid)
+                }) { drawPath(PrismMark.paths[piece], androidx.compose.ui.graphics.lerp(color.copy(alpha = 0.32f), lit, on)) }
+            }
+        }
     }
 }
+
+/**
+ * beta89: the theme's accent where it reads over a picture, else its next bright colour (Light's accent is black):
+ * for the spinner and the watched bar on video cards.
+ */
+@Composable
+fun brightAccent(): Color {
+    val palette = Prism.palette
+    return remember(palette) {
+        listOf(palette.accent, palette.blue, palette.violet, palette.orange, palette.rose).firstOrNull { it.luminance() > 0.2f } ?: Color.White
+    }
+}
+
+/** One turn of the light round the mark's four pieces. */
+private const val SPIN_MS = 1_200
 
 /** Four bouncing bars that mark the item that's playing; they rest when paused or with reduced motion. */
 @Composable
