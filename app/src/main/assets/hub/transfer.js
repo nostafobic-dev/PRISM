@@ -1,6 +1,7 @@
 import {by,node,button,busy,notify,message,row,rows,bytes,setOptions,readCode,wireCode,credential,showPlayer,idPath} from "./ui.js";
 
-const chunkSize = 1024 * 1024;
+// beta83: 8 MiB pieces (from 1 MiB), so a browser makes eight times fewer round trips.
+const chunkSize = 8 * 1024 * 1024;
 const active = status => ["accepted","uploading","transferring"].includes(status);
 const done = status => ["complete","completed","ready"].includes(status);
 const waiting = status => ["pending","offered"].includes(status);
@@ -8,6 +9,8 @@ const statusOf = item => String(item.status || "pending").toLowerCase();
 
 export function createTransfers(api) {
   const sources = new Map(), codes = new Map(), workers = new Set(), inflight = new Map(), paused = new Map();
+  // beta83 (owner: the sender couldn't see the progress): what this page has sent of each upload, painted per piece.
+  const live = new Map();
   // beta53 (owner): what this device is sending sits under the form; everything sent to it is on the Receive page.
   const target = by("sending"), inbox = by("incoming");
   const form = by("offer-form");
@@ -17,9 +20,11 @@ export function createTransfers(api) {
   let sourceSession = "";
 
   function digest(input, progress) {
-    return new Promise((resolve, reject) => {
+    let stop = () => {};
+    const promise = new Promise((resolve, reject) => {
       const worker = new Worker(new URL("./digest.js", import.meta.url));
       const job = {worker, stop: () => finish(reject, new DOMException("Stopped", "AbortError"))};
+      stop = job.stop;
       function finish(callback, value) { workers.delete(job); worker.terminate(); callback(value); }
       workers.add(job);
       worker.onmessage = ({data}) => {
@@ -30,6 +35,56 @@ export function createTransfers(api) {
       worker.onerror = () => finish(reject, Error("Could not read the selected file."));
       worker.postMessage(input);
     });
+    promise.stop = () => stop();
+    return promise;
+  }
+
+  /**
+   * beta83 (owner: "it first checks the integrity, and then sends … it takes twice"): the file's SHA-256 is worked out
+   * in the background from the moment it's offered, while the recipient accepts and the bytes go up; the hub hashes
+   * what arrives and compares the two at the end, so the check is as strict as before without its own wait.
+   */
+  function fingerprint(file) {
+    const source = {file, hashed: 0, id: ""};
+    source.hash = digest({blob:file}, read => { source.hashed = read; if (source.id) paint(source.id); });
+    source.hash.catch(() => {});
+    return source;
+  }
+
+  /** Forgets a file this page was sending, and stops checking it if that's still going (beta83). */
+  function drop(key) {
+    sources.get(key)?.hash?.stop?.();
+    sources.delete(key); live.delete(key);
+  }
+
+  /** Updates an upload's row in place (bar, numbers, speed), without rebuilding it. */
+  function paint(id) {
+    const tile = target.querySelector('[data-id="' + CSS.escape(id) + '"]');
+    const item = api.state()?.offers.find(offer => String(offer.id) === id);
+    if (!tile || !item) return;
+    const bar = tile.querySelector("progress"), text = tile.querySelector(".transfer-progress");
+    const now = progressOf(item);
+    if (bar) { bar.max = Math.max(1, Number(item.size)); bar.value = now.done; }
+    if (text) text.textContent = now.text;
+  }
+
+  /** How far an upload of this page's is, in bytes and words: sent, speed, time left, then the final check. */
+  function progressOf(item) {
+    const id = String(item.id), size = Number(item.size), state = live.get(id), source = sources.get(id);
+    const done = Math.max(Number(item.offset || 0), state?.sent || 0);
+    if (state?.checking) {
+      const left = source && size > 0 && source.hashed < size ? " · " + Math.floor(100 * source.hashed / size) + "%" : "";
+      return {done: size, text: "Checking the file" + left + "…"};
+    }
+    let text = bytes(done) + " of " + bytes(size);
+    if (state && state.sent > state.from) {
+      const seconds = (performance.now() - state.started) / 1000;
+      const rate = (state.sent - state.from) / Math.max(seconds, 0.25);
+      text += " · " + bytes(rate) + "/s";
+      const left = (size - done) / Math.max(rate, 1);
+      if (done < size && seconds > 1.5) text += " · " + (left < 60 ? Math.max(1, Math.round(left)) + " s" : Math.round(left / 60) + " min") + " left";
+    }
+    return {done, text};
   }
 
 
@@ -43,14 +98,16 @@ export function createTransfers(api) {
       // Files are sent from this device only; the shared library was removed in beta10 (it duplicated sending).
       const file = by("send-file").files[0];
       if (!file) throw Error("Choose a file to send.");
-      message(by("offer-progress"), "Checking file integrity…");
-      const hash = await digest({blob:file}, (read,size) => message(by("offer-progress"), "Checking file integrity · " + bytes(read) + " of " + bytes(size)));
-      if (version !== generation) return;
-      const result = await api.action("offer", {to, name:file.name, size:file.size, mime:file.type || "application/octet-stream", sha256:hash});
-      if (version !== generation) return;
-      if (!result.id) throw Error("The host could not create this offer.");
+      // beta83: offered at once; the integrity check runs beside the upload (see fingerprint).
+      const source = fingerprint(file);
+      let result;
+      try { result = await api.action("offer", {to, name:file.name, size:file.size, mime:file.type || "application/octet-stream", sha256:""}); }
+      catch (error) { source.hash.stop(); throw error; }
+      if (version !== generation) { source.hash.stop(); return; }
+      if (!result.id) { source.hash.stop(); throw Error("The host could not create this offer."); }
       const id = String(result.id);
-      if (file) sources.set(id, {file,hash});
+      source.id = id;
+      sources.set(id, source);
       by("send-file").value = "";
       // beta55 (owner): no transfer code; the recipient is asked and accepts.
       message(by("offer-progress"), "Sent. Waiting for " + recipient.name + " to accept.");
@@ -67,6 +124,9 @@ export function createTransfers(api) {
     try {
       let offset = Number(item.offset || 0);
       if (!Number.isSafeInteger(offset) || offset < 0 || offset > source.file.size) throw Error("Host returned an invalid resume position.");
+      live.set(id, {sent: offset, from: offset, started: performance.now(), checking: false});
+      // The form's line said "waiting to accept"; the row under it shows the upload now.
+      message(by("offer-progress"));
       while (offset < source.file.size) {
         const end = Math.min(offset + chunkSize, source.file.size);
         const result = await api.request("/api/chunk/" + idPath(id) + "?offset=" + offset, {
@@ -74,9 +134,13 @@ export function createTransfers(api) {
         });
         if (Number(result.offset) !== end) throw Error("The file position changed. Resume to synchronize with the host.");
         offset = end;
+        live.get(id).sent = end; paint(id);
       }
       if (abort.signal.aborted || version !== generation) return;
-      await api.action("finish", {id, sha256:source.hash});
+      live.get(id).checking = true; paint(id);
+      const hash = await source.hash;
+      if (abort.signal.aborted || version !== generation) return;
+      await api.action("finish", {id, sha256:hash});
       notify("Transfer complete · " + item.name);
       sources.delete(id); paused.delete(id);
     } catch (error) {
@@ -86,23 +150,31 @@ export function createTransfers(api) {
       }
     } finally {
       if (inflight.get(id) === abort) inflight.delete(id);
+      live.delete(id);
       if (version === generation) await api.refresh().catch(() => {});
     }
   }
 
   async function reattach(file, item) {
     if (!file || file.size !== Number(item.size)) throw Error("Choose the original file with the same size.");
-    const hash = await digest({blob:file});
-    if (!/^[a-f0-9]{64}$/.test(String(item.sha256).toLowerCase())) throw Error("Create a new offer to verify this file.");
-    if (hash !== String(item.sha256).toLowerCase()) throw Error("The selected file has a different SHA-256 digest.");
-    sources.set(String(item.id), {file,hash}); paused.delete(String(item.id));
+    const id = String(item.id);
+    if (/^[a-f0-9]{64}$/i.test(String(item.sha256 || ""))) {
+      // Offered with its digest (before beta83): check it's the same file before going on.
+      const hash = await digest({blob:file});
+      if (hash !== String(item.sha256).toLowerCase()) throw Error("The selected file has a different SHA-256 digest.");
+      sources.set(id, {file, hash: Promise.resolve(hash), hashed: file.size, id});
+    } else {
+      // beta83: checked at the end with the rest; a different file of the same size fails there.
+      const source = fingerprint(file); source.id = id; sources.set(id, source);
+    }
+    paused.delete(id);
     await api.refresh();
   }
   function statusText(item, mine) {
     const status = statusOf(item);
     if (waiting(status)) return mine ? "Waiting for them to accept" : "Wants to send you this";
     if (done(status)) return "Verified by host";
-    if (active(status)) return bytes(Number(item.offset || 0)) + " of " + bytes(Number(item.size));
+    if (active(status)) return mine ? "Sending" : bytes(Number(item.offset || 0)) + " of " + bytes(Number(item.size));
     return ({declined:"Declined",expired:"Expired",failed:"Failed",cancelled:"Cancelled",canceled:"Cancelled"})[status] || status;
   }
 
@@ -122,8 +194,11 @@ export function createTransfers(api) {
     }
     if (active(status)) {
       const bar = node("progress");
-      bar.max = Math.max(1, Number(item.size)); bar.value = Number(item.offset || 0);
-      bar.setAttribute("aria-label", "File transfer progress"); tile.body.append(bar);
+      const now = mine ? progressOf(item) : {done: Number(item.offset || 0)};
+      bar.max = Math.max(1, Number(item.size)); bar.value = now.done;
+      bar.setAttribute("aria-label", "File transfer progress"); tile.body.insertBefore(bar, tile.controls);
+      // beta83: the sender's own numbers, updated with every piece (speed and time left), above the buttons.
+      if (mine) { const text = node("p", now.text, "transfer-progress"); text.setAttribute("aria-live", "polite"); tile.body.insertBefore(text, tile.controls); }
       if (mine && !item.fileId && !item.sourceFileId) {
         if (!sources.has(id)) {
           const pick = node("input"); pick.type = "file"; pick.setAttribute("aria-label", "Choose original file to resume");
@@ -167,11 +242,11 @@ export function createTransfers(api) {
     for (const item of state.offers) {
       const status = statusOf(item), key = String(item.id);
       if (!waiting(status)) codes.delete(key);
-      if (!waiting(status) && !active(status)) { inflight.get(key)?.abort(); sources.delete(key); paused.delete(key); }
+      if (!waiting(status) && !active(status)) { inflight.get(key)?.abort(); drop(key); paused.delete(key); }
     }
     const available = new Set(state.offers.map(item=>String(item.id)));
     for (const key of observed) {
-      if (!available.has(key)) { inflight.get(key)?.abort(); sources.delete(key); paused.delete(key); codes.delete(key); }
+      if (!available.has(key)) { inflight.get(key)?.abort(); drop(key); paused.delete(key); codes.delete(key); }
     }
     observed = available;
     const signature = item => JSON.stringify([{...item, ttlMs: undefined},codes.has(String(item.id)),sources.has(String(item.id)),paused.get(String(item.id))]);

@@ -329,6 +329,9 @@ button:active:not(:disabled),a.button:active,.button:active,[role=button]:active
 .rows>.empty{animation:pane-in .4s cubic-bezier(.2,.8,.2,1) both}
 .sending:not(:empty){margin-top:1rem}
 .row progress{transition:all .4s}
+/* beta83: the sender's own progress: a bar you can see and its numbers (sent, speed, time left) under it. */
+.sending progress{height:6px}
+.row-text p.transfer-progress{color:var(--ink);font-variant-numeric:tabular-nums;margin-top:.35rem}
 @media (prefers-color-scheme: light){
   .rail-glow{background:#0e0e10;border-color:#0e0e10;box-shadow:none}
   .rail.has-glow button[aria-current=page]{background:transparent;border-color:transparent;color:#fff}

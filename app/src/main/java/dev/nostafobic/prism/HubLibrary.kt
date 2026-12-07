@@ -29,6 +29,13 @@ internal class FileOffer(val id: String, val name: String, val mime: String, val
     @Volatile var collected = false
     /** It reached the recipient: saved on the host phone, or taken whole by a PRISM phone. */
     val delivered get() = saved.isNotEmpty() || collected
+    /**
+     * beta83: the uploaded bytes hashed as they arrive (chunks come in order), so finishing doesn't read the whole file
+     * again. [hashedTo] is how far it got; once it reaches the size, [received] holds the digest.
+     */
+    internal val running: java.security.MessageDigest = java.security.MessageDigest.getInstance("SHA-256")
+    internal var hashedTo = 0L
+    internal var received: String? = null
     fun fetchedTo(at: Long) { if (at > fetched) fetched = at.coerceAtMost(size.coerceAtLeast(0)) }
     /** [now] makes the lifetime relative, so the browser's clock does not matter. */
     fun json(now: Long = System.currentTimeMillis()) = obj("id" to id, "name" to name, "mime" to mime, "size" to size,
@@ -49,7 +56,11 @@ internal fun fileScope(itemId: String) = "file:$itemId"
 
 internal class HubLibrary(private val root: File, private val access: HubAccess, private val clock: () -> Long = System::currentTimeMillis) {
     /** How long an offer waits for the recipient's yes (beta55: five minutes, as a person now answers a pop-up). */
-    companion object { const val OFFER_LIFETIME = 300_000L }
+    companion object {
+        const val OFFER_LIFETIME = 300_000L
+        /** The largest piece of an upload (beta83: 8 MiB, from 1 MiB, so a browser makes fewer round trips). */
+        const val MAX_CHUNK = 8 * 1024 * 1024
+    }
     private val items = linkedMapOf<String, HubItem>()
     private val offers = linkedMapOf<String, FileOffer>()
     private var closed = false
@@ -179,14 +190,19 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
         val o = find(id)
         synchronized(o) {
             insist(access.live(who) && o.from.id == who && o.status in setOf("accepted","transferring"), 403, "Recipient approval required.")
-            insist(o.offset == offset && data.isNotEmpty() && data.size <= 1024 * 1024 && offset + data.size <= o.size,
+            insist(o.offset == offset && data.isNotEmpty() && data.size <= MAX_CHUNK && offset + data.size <= o.size,
                 409, "Offset changed. Resume from the current byte count.")
             RandomAccessFile(o.file, "rw").use { output -> output.seek(offset); output.write(data) }
             synchronized(this) {
                 insist(!closed && access.live(who) && access.live(o.to.id) && o.status in setOf("accepted","transferring"), 410, "Transfer ended.")
                 o.status = "transferring"; o.offset += data.size
-                return o.offset
             }
+            // Counted only once the piece is in, so a refused piece sent again isn't hashed twice.
+            if (o.hashedTo == offset) {
+                o.running.update(data); o.hashedTo += data.size
+                if (o.hashedTo == o.size) o.received = hex(o.running.digest())
+            }
+            return o.offset
         }
     }
     /**
@@ -201,7 +217,8 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
             insist(o.status in setOf("accepted","transferring") && o.offset == o.size, 409, "Resume the incomplete upload.")
             insist(digest.matches(Regex("[A-Fa-f0-9]{64}")), 400, "Enter a SHA-256 digest.")
             if (o.size == 0L) o.file.createNewFile()
-            val actual = streamed?.lowercase() ?: MessageDigest.getInstance("SHA-256").let { hash ->
+            // beta83: the digest of the bytes as they arrived; a whole re-read only if that couldn't be kept.
+            val actual = streamed?.lowercase() ?: o.received ?: MessageDigest.getInstance("SHA-256").let { hash ->
                 o.file.inputStream().use { input ->
                     val buffer = ByteArray(128 * 1024)
                     while (true) {

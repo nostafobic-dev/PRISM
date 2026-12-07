@@ -2,6 +2,14 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta83: faster browser → phone sending, the sender's progress
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Offer at once; SHA-256 in the background beside the upload; hub hashes pieces as they arrive (no re-read); 8 MiB pieces | ✅ code + test (`Beta83Test`; `tools/hub/send-check.mjs` in Chromium) (N-190) |
+| 2 | Faster JS SHA-256 (int32 locals, whole blocks in one loop): 33 → 141 MB/s in V8 | ✅ checked against Node's SHA-256 on awkward sizes (N-190) |
+| 3 | Sender's live progress: bar, sent, speed, time left, "Checking the file" | ✅ code + test (`send-check.mjs`, screenshot) (N-190) |
+
 ## 2.0.0-beta82: no certificate warning when the address is typed without http://
 
 | # | Item | Status |

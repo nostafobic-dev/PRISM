@@ -2,6 +2,26 @@
 
 Newest first.
 
+## 2.0.0-beta83 · 2026-12-07
+
+The owner: sending a file from a browser to the PRISM app "first checks the integrity, and then sends the file … it takes twice the transfer speed. Is there a way to get the job done faster? And the sender can't see the transfer progress, but the receiver can."
+
+**Faster**
+- **No wait before sending** (N-190). The browser offers the file at once; its SHA-256 integrity check runs in the background while the recipient accepts and the bytes go up, instead of reading the whole file first. The check is as strict as before: the hub compares it with what arrived.
+- **No wait at the end either**: the phone checks the pieces as they arrive, so it no longer reads the whole file again after the last one.
+- **Fewer round trips**: the browser sends 8 MB pieces instead of 1 MB.
+- **The integrity check itself is about four times faster** in the browser (a rewritten SHA-256; plain `http://` pages can't use the browser's built-in one).
+
+**Fixed**
+- **The sender sees the progress**: under the file, a bar and "120 MiB of 2.4 GiB · 9.8 MiB/s · 4 min left", updated with every piece; then "Checking the file…" if the check is still finishing. The bar was there before, but thin, refreshed every 2 seconds, under a line that still said it was waiting for the recipient.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta83 (293)`.
+- [ ] From a browser (another device, or this phone's browser at the hub's address), send a big file to the PRISM app: it starts as soon as you accept it in PRISM, with no "Checking file integrity" first.
+- [ ] In the browser: the bar, the amount sent, the speed and the time left move as it goes. Note the speed compared with beta82 (you saw about 10 MB/s).
+- [ ] When it ends: "Transfer complete" in the browser, and the file in PRISM's Received.
+- [ ] Everything in beta82's and earlier **Test this** below.
+
 ## 2.0.0-beta82 · 2026-12-07
 
 The owner, with screenshots: `http://192.168.69.103:7743` opened the hub, but typing `192.168.69.103:7743` made Brave try `https://` and show "Your connection is not private". The owner's idea: browsers always use http, apps use https, and the app silently sends a text before connecting so the hub knows it's PRISM. The owner then chose a fixed hello and to keep encrypted browsers as a switch.
