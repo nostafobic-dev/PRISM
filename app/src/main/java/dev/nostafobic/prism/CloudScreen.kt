@@ -2144,7 +2144,8 @@ internal fun PhoneFolderPage(title: String, intro: String, chosen: Set<String>, 
             if (isChosen) item(key = "already") { Note(chosenNote) }
             val list = folders
             when {
-                list == null -> item(key = "loading") { GlassProgress(null, Modifier.fillMaxWidth()) }
+                // beta89 (owner): rows shaped like folders stand in while they load.
+                list == null -> items(6, key = { "loading-$it" }) { dev.nostafobic.prism.design.SkeletonRow(it) }
                 list.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_folder, "No folders inside", "Choose this folder, or go back up.") }
                 else -> items(list, key = { it.path }) { folder ->
                     Box(Modifier.animateItem()) {

@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -60,6 +61,10 @@ import kotlin.math.roundToInt
  * out"; chose "drop and ripple"): the ball pulls out of its dip as a drop, stretched with a tail behind it, and lands in
  * the new dip with a splash: the dip sinks and wobbles, a ripple runs out along the bar's edge, a ring spreads, the
  * ball squashes and settles, and the tab's icon pops in and lights up. With reduced motion it just moves.
+ *
+ * beta89 (owner, from the bucket list: the ball "should take the theme's own colour"): each tab has a colour of its
+ * own from the theme's palette ([meniscusColours]: the first tab the accent, then the theme's other colours that stand
+ * out on the bar), and the ball, its drop, glow and shadow blend from one to the next as it rolls.
  */
 @Composable
 fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
@@ -73,8 +78,7 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
     // A dark bar: the theme's hero colour where it's dark (Sorbet's cherry, Crema's espresso…), else near-black.
     val bar = if (p.hero.luminance() < 0.3f) p.hero else Color(0xFF141518)
     val ink = if (p.hero.luminance() < 0.3f) p.onHero else Color.White
-    val ball = p.accent
-    val onBall = p.onAccent
+    val colours = remember(p, bar) { meniscusColours(p, bar) }
     BoxWithConstraints(modifier.fillMaxWidth().height(BarHeight + Rise).selectableGroup()) {
         val width = with(density) { maxWidth.toPx() }
         // beta76 (owner: the end tabs looked broken): the first and last tab sit far enough from the bar's rounded ends
@@ -85,6 +89,13 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
         fun centre(i: Int) = if (tabs.size > 1) gap + spacing * i else width / 2f
         val index = tabs.indexOfFirst { it.key == selected }.coerceAtLeast(0)
         val x = remember { Animatable(centre(index)) }
+        /** The ball's colour at [at]: the two nearest tabs' colours, blended by how far between them it is (read while drawing). */
+        fun colourAt(at: Float): Color {
+            if (tabs.size < 2) return colours[0]
+            val f = ((at - gap) / spacing).coerceIn(0f, tabs.lastIndex.toFloat())
+            val i = f.toInt().coerceAtMost(tabs.lastIndex - 1)
+            return androidx.compose.ui.graphics.lerp(colours[i % colours.size], colours[(i + 1) % colours.size], f - i)
+        }
         val scope = rememberCoroutineScope()
         val drop = remember { Drop() }
         // A finger that stops while dragging: the drop rounds up again.
@@ -143,6 +154,7 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
         Canvas(Modifier.fillMaxSize()) {
             val bx = x.value
             val t = drop.land.value
+            val ball = colourAt(bx)
             // The glow under the bar, where the ball is.
             drawCircle(Brush.radialGradient(listOf(ball.copy(alpha = 0.32f), Color.Transparent), Offset(bx, top + barH), ballR * 3.2f),
                 ballR * 3.2f, Offset(bx, top + barH))
@@ -185,20 +197,28 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
                     scaleX = (1f + 0.14f * stretch) * (1f + 0.06f * bump)
                     scaleY = (1f - 0.08f * stretch) * (1f - 0.07f * bump)
                 }
-                .size(BallSize).shadow(10.dp, CircleShape, ambientColor = ball, spotColor = ball).clip(CircleShape).background(ball),
+                .size(BallSize)
+                .graphicsLayer {
+                    val c = colourAt(x.value)
+                    shadowElevation = 10.dp.toPx(); shape = CircleShape; clip = true
+                    ambientShadowColor = c; spotShadowColor = c
+                }
+                .drawBehind { drawRect(colourAt(x.value)) },
             contentAlignment = Alignment.Center,
         ) {
             // beta76 (owner's crash log): the changing icon carries its own drawable. It used to look its key up in the tabs,
             // which crashed when the side changed while the old side's icon was still going.
             // beta78 (owner): each tab's icon pops in (from small, past its size, settling) instead of fading.
-            androidx.compose.animation.AnimatedContent(shownIcon.key to shownIcon.icon, transitionSpec = {
+            val shownColour = colours[shownIndex.coerceIn(0, tabs.lastIndex) % colours.size]
+            val onBall = if (shownIndex % colours.size == 0) p.onAccent else meniscusInk(shownColour)
+            androidx.compose.animation.AnimatedContent(Triple(shownIcon.key, shownIcon.icon, onBall), transitionSpec = {
                 if (reduced) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(90)) togetherWith
                     androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90))
                 else (androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.42f, stiffness = 520f), initialScale = 0.3f) +
                     androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(80))) togetherWith
                     (androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(100), targetScale = 0.5f) +
                         androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100)))
-            }, contentAlignment = Alignment.Center, label = "Ball icon") { (_, icon) ->
+            }, contentAlignment = Alignment.Center, label = "Ball icon") { (_, icon, onBall) ->
                 // As it lands the icon grows a little more and settles with the ball.
                 PrismIcon(icon, null, size = 24.dp, tint = onBall,
                     modifier = Modifier.graphicsLayer { val pop = 1f + 0.1f * splash(drop.land.value).coerceAtLeast(0f); scaleX = pop; scaleY = pop })
@@ -214,6 +234,34 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
         }
     }
 }
+
+/**
+ * beta89: the ball's colour on each tab, from the theme's own palette: the accent first, then its blue, violet, green,
+ * orange, rose and title colours where they stand out on the [bar] and differ from the ones already taken (themes
+ * repeat colours across those roles); a theme left with fewer than three also uses its page colour.
+ * Tab i takes colour i, starting over after the last.
+ */
+internal fun meniscusColours(p: PrismPalette, bar: Color): List<Color> {
+    val out = mutableListOf(p.accent)
+    fun take(c: Color) { if (contrast(c, bar) >= 2f && out.none { distance(it, c) < 0.16f }) out += c }
+    // Not the status colours: green and amber on a tab would read as "done" or "careful".
+    listOf(p.blue, p.violet, p.green, p.orange, p.rose, p.title).forEach(::take)
+    // A theme with few colours of its own (Crema: blue on espresso) also uses its paper.
+    if (out.size < 3) take(p.background)
+    return out
+}
+
+/** What reads on a ball of colour [c]: near-black or white, whichever stands out more. */
+internal fun meniscusInk(c: Color): Color =
+    if (contrast(c, Color(0xFF111111)) >= contrast(c, Color.White)) Color(0xFF111111) else Color.White
+
+private fun contrast(a: Color, b: Color): Float {
+    val x = a.luminance() + 0.05f; val y = b.luminance() + 0.05f
+    return kotlin.math.max(x, y) / kotlin.math.min(x, y)
+}
+
+private fun distance(a: Color, b: Color): Float =
+    kotlin.math.sqrt((a.red - b.red).let { it * it } + (a.green - b.green).let { it * it } + (a.blue - b.blue).let { it * it })
 
 private val BarHeight = 64.dp
 private val BallSize = 50.dp

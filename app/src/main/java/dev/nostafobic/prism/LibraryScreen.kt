@@ -317,7 +317,9 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                 })
             }
             when {
-                media == null -> item(key = "loading", contentType = "loading") { GlassProgress(null) }
+                // beta89 (owner): cards or rows shaped like the Library's stand in while it loads.
+                media == null -> if (kind == LibraryKind.Video) items(3, key = { "loading-$it" }, contentType = { "loading" }) { dev.nostafobic.prism.design.SkeletonVideoCards(it) }
+                    else items(8, key = { "loading-$it" }, contentType = { "loading" }) { dev.nostafobic.prism.design.SkeletonRow(it, thumb = 56.dp, padding = PrismSpace.m) }
                 shown.isEmpty() -> item(key = "empty", contentType = "empty") {
                     val none = media.none { it.kind == kind }
                     EmptyState(if (kind == LibraryKind.Audio) R.drawable.ic_music else R.drawable.ic_video,

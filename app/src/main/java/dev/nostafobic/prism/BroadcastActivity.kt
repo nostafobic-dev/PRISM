@@ -93,6 +93,12 @@ import kotlinx.coroutines.withContext
  * this screen or locking the phone keeps the broadcast running. Only Stop ends it.
  */
 class BroadcastActivity : ComponentActivity() {
+    /** beta89: where each touch lands, so a dialog or menu it opens grows from there ([dev.nostafobic.prism.design.TapOrigin]). */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) dev.nostafobic.prism.design.TapOrigin.down(ev.rawX, ev.rawY)
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))

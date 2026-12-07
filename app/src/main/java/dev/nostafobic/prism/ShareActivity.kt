@@ -47,6 +47,12 @@ val bitrates = listOf("", "320", "256", "192", "128")
 
 /** Share-sheet quick download: a floating glass sheet over the app the link came from, which stays blurred behind it. */
 class ShareActivity : ComponentActivity() {
+    /** beta89: where each touch lands, so a dialog or menu it opens grows from there ([dev.nostafobic.prism.design.TapOrigin]). */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) dev.nostafobic.prism.design.TapOrigin.down(ev.rawX, ev.rawY)
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val shared = intent?.takeIf { it.action == Intent.ACTION_SEND && it.type == "text/plain" }

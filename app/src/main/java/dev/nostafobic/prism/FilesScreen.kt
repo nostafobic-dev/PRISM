@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -51,6 +52,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import dev.nostafobic.prism.design.toneCard
+import dev.nostafobic.prism.design.SkeletonRow
+import dev.nostafobic.prism.design.SkeletonVideoCards
+import dev.nostafobic.prism.design.skeleton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -468,7 +472,8 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             }
             val list = files
             when {
-                list == null -> item(key = "loading", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { GlassProgress(null, Modifier.fillMaxWidth()) }
+                // beta89 (owner): tiles shaped like the photos stand in while they load.
+                list == null -> items(18, key = { "loading-$it" }) { Box(Modifier.aspectRatio(1f).skeleton(RoundedCornerShape(12.dp))) }
                 list.isEmpty() -> item(key = "empty", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                     if (album != null) EmptyState(albumIcon(album), "Nothing here yet",
                         "Photos and videos sorted into this album appear here. To add one, hold it in another album, then More → Move to album.")
@@ -493,7 +498,9 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         }
         val list = files
         when {
-            list == null -> item(key = "loading") { GlassProgress(null, Modifier.fillMaxWidth()) }
+            // beta89 (owner): rows (or video cards) shaped like what's coming stand in while it loads.
+            list == null -> if (videos) items(3, key = { "loading-$it" }) { SkeletonVideoCards(it) }
+                else items(8, key = { "loading-$it" }) { SkeletonRow(it) }
             list.isEmpty() && videos -> item(key = "empty") { EmptyState(R.drawable.ic_video, "Nothing here", "Videos on this phone appear here.") }
             list.isEmpty() -> item(key = "empty") {
                 EmptyState(if (place == "starred") R.drawable.ic_star else R.drawable.ic_folder,
@@ -806,7 +813,7 @@ private fun FilesSearchPage(prefs: Preferences) {
         }
         val list = results
         when {
-            list == null -> item(key = "busy") { GlassProgress(null, Modifier.fillMaxWidth()) }
+            list == null -> items(6, key = { "busy-$it" }) { SkeletonRow(it) }
             text.trim().length < 2 -> item(key = "hint") { EmptyState(R.drawable.ic_search, "Search your phone", "Type at least two letters of a file's name.") }
             list.isEmpty() -> item(key = "none") { EmptyState(R.drawable.ic_search, "No matches", "Nothing on this phone is called anything like \"$text\".") }
             else -> {
@@ -869,7 +876,7 @@ private fun LargeFiles(prefs: Preferences) {
             }
         }
         val list = files
-        if (list == null) item(key = "busy") { GlassProgress(null, Modifier.fillMaxWidth()) }
+        if (list == null) items(8, key = { "busy-$it" }) { SkeletonRow(it) }
         else if (list.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_weight, "No large files", "Nothing on this phone is over ${prefs.largeMb} MB.") }
         else items(list, key = { it.path }) { file ->
             // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
@@ -1099,7 +1106,7 @@ private fun AppsPage(prefs: Preferences) {
             }
         }
         val list = apps
-        if (list == null) item(key = "busy") { GlassProgress(null, Modifier.fillMaxWidth()) }
+        if (list == null) items(8, key = { "busy-$it" }) { SkeletonRow(it) }
         else if (shown.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_apps, "No apps", if (text.isBlank()) "No apps to show." else "No app matches \"$text\".") }
         else items(shown, key = { it.pkg }) { app ->
             // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.

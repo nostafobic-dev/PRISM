@@ -27,6 +27,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -181,6 +183,37 @@ class Beta78Test {
         return if (first < 0) 0 else last - first + 1
     }
 
+    /**
+     * beta89: the Meniscus ball takes each tab's own colour and blends between them as it rolls, so it's found by any
+     * colour on that path (the Light theme's tab colours, in order).
+     */
+    private val ballPath by lazy {
+        val p = dev.nostafobic.prism.design.PrismLooks.of("light").palette
+        dev.nostafobic.prism.design.meniscusColours(p, if (p.hero.luminance() < 0.3f) p.hero else androidx.compose.ui.graphics.Color(0xFF141518))
+            .map { it.toArgb() }
+    }
+
+    private fun onBallPath(p: Int): Boolean = ballPath.zipWithNext().any { (a, b) ->
+        // The nearest point to p on the straight line from colour a to colour b.
+        val ar = (a shr 16 and 255).toFloat(); val ag = (a shr 8 and 255).toFloat(); val ab = (a and 255).toFloat()
+        val dr = (b shr 16 and 255) - ar; val dg = (b shr 8 and 255) - ag; val db = (b and 255) - ab
+        val pr = (p shr 16 and 255) - ar; val pg = (p shr 8 and 255) - ag; val pb = (p and 255) - ab
+        val t = ((pr * dr + pg * dg + pb * db) / (dr * dr + dg * dg + db * db).coerceAtLeast(1f)).coerceIn(0f, 1f)
+        kotlin.math.abs(pr - dr * t) + kotlin.math.abs(pg - dg * t) + kotlin.math.abs(pb - db * t) < 40
+    }
+
+    private fun ballExtent(b: Bitmap, y: Int): Int {
+        var first = -1; var last = -1
+        for (x in 0 until b.width) if (onBallPath(b.getPixel(x, y))) { if (first < 0) first = x; last = x }
+        return if (first < 0) 0 else last - first + 1
+    }
+
+    private fun ballRun(b: Bitmap, y: Int): Int {
+        var best = 0; var now = 0
+        for (x in 0 until b.width) { if (onBallPath(b.getPixel(x, y))) { now++; best = maxOf(best, now) } else now = 0 }
+        return best
+    }
+
     /** The longest run of pixels along row [y] that are close to [color]. */
     private fun run(b: Bitmap, y: Int, color: Int, from: Int = 0, to: Int = b.width): Int {
         var best = 0; var now = 0
@@ -242,18 +275,16 @@ class Beta78Test {
         val cy = (first.top + 1f * density).toInt()
         val rowY = (cy - 25f * density * 0.3f).toInt()
         val rest = frame()
-        // The ball's own colour, beside its icon.
-        val ballColor = rest.getPixel(((first.left + first.right) / 2f - 25f * density * 0.75f).toInt(), rowY)
-        val restRun = run(rest, rowY, ballColor)
+        val restRun = ballRun(rest, rowY)
         val frames = mutableListOf(rest)
         compose.onNode(androidx.compose.ui.test.hasContentDescription("Settings") and
             androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Tab)).performClick()
         var longest = 0
-        val runs = mutableListOf(extent(rest, rowY, ballColor))
+        val runs = mutableListOf(ballExtent(rest, rowY))
         repeat(28) {
             compose.mainClock.advanceTimeBy(16); compose.waitForIdle()
             val f = frame(); if (it % 2 == 1) frames += f
-            val r = extent(f, rowY, ballColor)
+            val r = ballExtent(f, rowY)
             runs += r
             longest = maxOf(longest, r)
         }
@@ -268,7 +299,7 @@ class Beta78Test {
         // Mid-way the ball is a drop: stretched, with its tail behind, longer than the round ball.
         assertTrue("drop $longest vs ball $restRun", longest > restRun * 1.25f)
         val end = frames.last()
-        val endRun = run(end, rowY, ballColor)
+        val endRun = ballRun(end, rowY)
         assertTrue("it landed round again: $endRun vs $restRun", kotlin.math.abs(endRun - restRun) <= restRun * 0.08f + 2)
         assertTrue(shows("Where downloads go"))
     }

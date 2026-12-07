@@ -698,7 +698,10 @@ fun GlassProgress(progress: Float?, modifier: Modifier = Modifier) {
             shimmer.animateTo(1f, androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.LinearEasing))
         }
     }
-    val shown by animateFloatAsState((progress ?: 0f).coerceIn(0f, 1f), label = "Progress")
+    // beta89 (owner, from the bucket list): drawn from the real progress, calm and smooth early on and quicker towards
+    // the end (the spring stiffens as it nears 1), never ahead of it: no overshoot, and never past the real value.
+    val target = (progress ?: 0f).coerceIn(0f, 1f)
+    val shown by animateFloatAsState(target, progressSpring(target), label = "Progress")
     val shape = RoundedCornerShape(50)
     val accent = PrismColors.Accent
     Box(
@@ -707,7 +710,7 @@ fun GlassProgress(progress: Float?, modifier: Modifier = Modifier) {
             .drawWithCache {
                 val fill = androidx.compose.ui.graphics.SolidColor(accent)
                 onDrawBehind {
-                    if (progress != null) drawRect(fill, size = size.copy(width = size.width * shown))
+                    if (progress != null) drawRect(fill, size = size.copy(width = size.width * minOf(shown, target)))
                     else {
                         val w = size.width * 0.35f
                         val x = -w + (size.width + w) * shimmer.value
@@ -717,6 +720,10 @@ fun GlassProgress(progress: Float?, modifier: Modifier = Modifier) {
             },
     )
 }
+
+/** beta89: how a progress bar follows [target]: critically damped (never overshoots), stiffer near the end. */
+internal fun progressSpring(target: Float) =
+    spring<Float>(dampingRatio = 1f, stiffness = 140f + 1500f * target * target * target)
 
 /** Glass slider for 0..1 values (glass intensity). */
 @Composable
@@ -798,14 +805,28 @@ fun GlassDialog(
         }
         val appear = remember { androidx.compose.animation.core.Animatable(0f) }
         val reduced = rememberReducedMotion()
-        LaunchedEffect(Unit) { if (reduced) appear.snapTo(1f) else appear.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 600f)) }
+        // beta89 (owner): opened by a tap, the sheet grows out of where the finger was (the button), else rises as before.
+        val tap = remember { TapOrigin.recent() }
+        var card by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+        LaunchedEffect(Unit) {
+            if (reduced) appear.snapTo(1f)
+            else appear.animateTo(1f, if (tap != null) spring(dampingRatio = 0.78f, stiffness = 420f) else spring(dampingRatio = 0.8f, stiffness = 600f))
+        }
         Column(
             modifier.padding(PrismSpace.l).widthIn(max = 520.dp).fillMaxWidth()
+                .screenBounds { card = it }
+                .noteTaps()
                 // Sheets rise and settle with a soft spring.
                 .graphicsLayer {
                     val t = appear.value
-                    alpha = t.coerceIn(0f, 1f); val s = 0.92f + 0.08f * t; scaleX = s; scaleY = s
-                    translationY = (1f - t) * 24.dp.toPx()
+                    val from = TapOrigin.origin(tap, card)
+                    if (from != null) {
+                        alpha = (t * 1.8f).coerceIn(0f, 1f); val s = 0.25f + 0.75f * t; scaleX = s; scaleY = s
+                        transformOrigin = from
+                    } else {
+                        alpha = t.coerceIn(0f, 1f); val s = 0.92f + 0.08f * t; scaleX = s; scaleY = s
+                        translationY = (1f - t) * 24.dp.toPx()
+                    }
                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha // beta37: keeps the shadow whole while it fades in
                 }
                 .shadow(24.dp, RoundedCornerShape(PrismRadius.sheet), clip = false)
@@ -939,6 +960,9 @@ class MenuItem(@DrawableRes val icon: Int, val label: String, val danger: Boolea
 fun GlassMenu(items: List<MenuItem>, onDismiss: () -> Unit, alignment: Alignment = Alignment.BottomEnd, bottom: Dp = 96.dp) {
     val view = LocalView.current
     val appear = remember { androidx.compose.animation.core.Animatable(0f) }
+    // beta89 (owner): it grows out of the button that opened it (where the finger was), else out of its corner.
+    val tap = remember { TapOrigin.recent() }
+    var card by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val reduced = rememberReducedMotion()
     LaunchedEffect(Unit) {
         PrismHaptics.pop(view)
@@ -952,10 +976,14 @@ fun GlassMenu(items: List<MenuItem>, onDismiss: () -> Unit, alignment: Alignment
         val shape = RoundedCornerShape(PrismRadius.card)
         Column(
             Modifier.navigationBarsPadding().padding(end = PrismSpace.l, start = PrismSpace.l, bottom = bottom).widthIn(min = 200.dp, max = 260.dp)
+                .screenBounds { card = it }
+                .noteTaps()
                 .graphicsLayer {
                     val t = appear.value
-                    alpha = t.coerceIn(0f, 1f); val s = 0.7f + 0.3f * t; scaleX = s; scaleY = s
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(if (alignment == Alignment.BottomStart) 0f else 1f, 1f)
+                    val from = TapOrigin.origin(tap, card)
+                    alpha = (t * if (from != null) 1.6f else 1f).coerceIn(0f, 1f)
+                    val s = if (from != null) 0.3f + 0.7f * t else 0.7f + 0.3f * t; scaleX = s; scaleY = s
+                    transformOrigin = from ?: androidx.compose.ui.graphics.TransformOrigin(if (alignment == Alignment.BottomStart) 0f else 1f, 1f)
                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha // beta37: keeps the shadow whole while it fades in
                 }
                 .shadow(20.dp, shape, clip = false)

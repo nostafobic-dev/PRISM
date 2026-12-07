@@ -117,6 +117,12 @@ private sealed interface Step {
  * codes; and a watch party follows the host live, with no controls but a LIVE mark, the time, full screen and leave.
  */
 class WatchActivity : ComponentActivity() {
+    /** beta89: where each touch lands, so a dialog or menu it opens grows from there ([dev.nostafobic.prism.design.TapOrigin]). */
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) dev.nostafobic.prism.design.TapOrigin.down(ev.rawX, ev.rawY)
+        return super.dispatchTouchEvent(ev)
+    }
+
     private var client: WatchClient? = null
     @Volatile private var onScreen = false
 
