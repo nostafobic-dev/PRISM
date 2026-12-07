@@ -153,7 +153,8 @@ internal fun vpnsCarryingEverything(context: Context): Set<String> {
             val caps = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
             if (!caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) return@mapNotNull null
             val link = connectivity.getLinkProperties(network) ?: return@mapNotNull null
-            val routes = link.routes.filter { it.type == android.net.RouteInfo.RTN_UNICAST }
+            // Android 13+ also lists routes a VPN excludes (THROW); before that every route it reports is a real one.
+            val routes = link.routes.filter { android.os.Build.VERSION.SDK_INT < 33 || it.type == android.net.RouteInfo.RTN_UNICAST }
                 .mapNotNull { r -> r.destination?.let { (it.address.hostAddress ?: return@let null) to it.prefixLength } }
             link.interfaceName?.takeIf { carriesEverything(routes) }
         }.toSet()
