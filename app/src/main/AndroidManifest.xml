@@ -19,6 +19,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- beta88 (owner approved): Allow in the background guide asks Android's own question, so PRISM isn't paused to
+         save battery (uploads, Cloud's connection, the hub). Asked only when tapped; can be changed back in Android's settings. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Fingerprint, face or screen lock for the Safe and the app lock: without it Android refuses every check (beta12). -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />

@@ -2,6 +2,16 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta88: the Safe's moves and folders, one-tap background, subtitles
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Cloud Explorer → More → Move to the Safe / Move to the cloud: folder picker in the other space, explanation first, download + upload with the other key, original deleted after; rows on Backup | ✅ code + test (`Beta88Test`: moves both ways, a failure keeps the original, the flow's dialogs, screenshots) (N-196) |
+| 2 | The Safe's Add here: PRISM's Files browser with whole folders, Copy or Move | ✅ code + test (`Beta88Test`: a folder with sub-folders moved in, originals gone, hidden files kept) (N-197) |
+| 3 | Safe transfers finish when the Safe locks, then the key is wiped (was: carried on with a wiped key) | ✅ code + test (`Beta88Test`: lock mid-move, all stored with the real key, key zeroed after) (N-196) |
+| 4 | Allow in the background guide: Android's REQUEST_IGNORE_BATTERY_OPTIMIZATIONS question; privacy policy 2026-12-07.3 | ✅ code + test (`Beta88Test`, screenshot) (N-198) |
+| 5 | Subtitles on without the file's "default" mark (phone's language or last pick, else the first track), Off remembered; picture subtitles drawn | ✅ code + test (`Beta88Test`: real MKVs through PRISM's player setup, picture cue placement, screenshot) (N-199) |
+
 ## 2.0.0-beta87: the app icon and Day / Night
 
 | # | Item | Status |

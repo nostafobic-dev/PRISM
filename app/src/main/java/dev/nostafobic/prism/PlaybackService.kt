@@ -37,6 +37,13 @@ class PlaybackService : MediaSessionService() {
                 androidx.media3.datasource.DefaultDataSource.Factory(this, dev.nostafobic.prism.cloud.PrismNetworkDataSource.Factory(this)),
                 PrismExtractors()))
             .build()
+        // beta88: subtitles in your language (or the one you picked last) from the first line; Off stays off, even after
+        // PRISM was closed (see PlayerSubtitles).
+        val playerPrefs = getSharedPreferences("prism.player", MODE_PRIVATE)
+        player.trackSelectionParameters = PlayerSubtitles.preferences(player.trackSelectionParameters,
+            playerPrefs.getString(PlayerSubtitles.KEY, null), PlayerSubtitles.phoneLanguages(this))
+        // beta88 (owner: "the subtitles aren't working"): a subtitle track is turned on once each file's tracks are known.
+        player.addListener(PlayerSubtitles.AutoOn(player, { playerPrefs.getString(PlayerSubtitles.KEY, null) }, { PlayerSubtitles.phoneLanguages(this) }))
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 // "End of item" sleep: stop when the item that was playing finishes.

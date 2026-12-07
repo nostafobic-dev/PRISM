@@ -22,6 +22,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -129,6 +130,8 @@ data class CloudTransfer(
     val state: State = State.Waiting, val error: String = "",
     /** beta51: the file a download to open is for ([Cloud.transferKey]), so its row can show the progress. */
     val node: String = "",
+    /** beta88: where a file is moving ("the Safe", "the cloud"): down here and up there, in one row. */
+    val moveTo: String = "",
 ) {
     enum class State { Waiting, Running, Done, Failed }
     val fraction: Float? get() = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
@@ -1308,8 +1311,9 @@ class Cloud private constructor(private val context: Context) {
 
     /** Forgets everything this phone keeps about the Safe: keys, fingerprint unlock, its list and previews (beta19). */
     private fun forgetSafe() {
+        val open = safeEngine
         safeEngine = null
-        safeKey?.fill(0); safeKey = null
+        dropSafeKey(open, stop = true)
         pendingSafe?.fill(0); pendingSafe = null
         safeKeychain = null
         secrets.clear(SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_KEY, SAFE_TYPE, SAFE_FINGER_OFF)
@@ -1352,12 +1356,23 @@ class Cloud private constructor(private val context: Context) {
         }
     }
 
+    /** Tests only (beta88): the cloud's [cloud] engine and an open Safe ([safe] with its [key]), without Telegram. */
+    @androidx.annotation.VisibleForTesting
+    internal fun openForTest(cloud: CloudEngine?, safe: CloudEngine?, key: ByteArray?) {
+        engine = cloud
+        safeEngine = safe
+        safeKey = key
+        if (safe != null) safeState.value = SafePhase.Open
+        versionState.update { it + 1 }
+    }
+
     /** Locks the Safe: forgets its key, its previews and any file opened from it. */
     fun lockSafe() {
         dropStreams(CloudSpace.Safe)
         val wasOpen = safeEngine != null
+        val open = safeEngine
         safeEngine = null
-        safeKey?.fill(0); safeKey = null
+        dropSafeKey(open, stop = false)
         pendingSafe?.fill(0); pendingSafe = null
         safeThumbs.evictAll()
         File(context.cacheDir, "safe-open").deleteRecursively()
@@ -1393,9 +1408,10 @@ class Cloud private constructor(private val context: Context) {
         transferState.update { it + twice.map { (t, _) -> t.copy(state = CloudTransfer.State.Done, done = t.total, error = SKIPPED) } + items.map { (t, _) -> t } }
         if (items.isEmpty()) return
         CloudService.start(context)
-        jobs += scope.launch {
+        transferJob(items.map { it.first.id }, space == CloudSpace.Safe) {
             var kept = 0
             for ((transfer, uri) in items) {
+                ensureActive()
                 queue.withLock {
                     set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
                     // The same file (by content) anywhere in this space isn't uploaded again (beta18); the phone copy stays.
@@ -1412,6 +1428,7 @@ class Cloud private constructor(private val context: Context) {
                         changed(space)
                         if (removeOriginals && !removeOriginal(uri)) kept++
                     }.onFailure { e ->
+                        if (e is CancellationException) throw e
                         PrismLog.w("cloud", "Upload failed (${transfer.total} bytes): ${authError(e)}", e)
                         set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(e)) }
                     }
@@ -1432,15 +1449,20 @@ class Cloud private constructor(private val context: Context) {
      * once it's done, uploaded or not, so temporary copies can be removed.
      */
     fun uploadFiles(files: List<File>, parent: String, space: CloudSpace = CloudSpace.Cloud, after: (File, Boolean) -> Unit = { _, _ -> }) {
-        val engine = engineFor(space) ?: return
+        uploadFilesIn(engineFor(space) ?: return, files, parent, space, after)
+    }
+
+    /** [uploadFiles] with [engine] itself (beta88: a folder going into the Safe keeps the engine it started with). */
+    private fun uploadFilesIn(engine: CloudEngine, files: List<File>, parent: String, space: CloudSpace, after: (File, Boolean) -> Unit) {
         val all = files.filter { it.isFile }.map { CloudTransfer(CloudOp.newId(), it.name, upload = true, total = it.length()) to it }
         val (twice, items) = all.partition { (t, _) -> duplicate(engine, parent, t.name, t.total) }
         transferState.update { it + twice.map { (t, _) -> t.copy(state = CloudTransfer.State.Done, done = t.total, error = SKIPPED) } + items.map { (t, _) -> t } }
         twice.forEach { (_, f) -> after(f, true) }
         if (items.isEmpty()) return
         CloudService.start(context)
-        jobs += scope.launch {
+        transferJob(items.map { it.first.id }, space == CloudSpace.Safe) {
             for ((transfer, file) in items) queue.withLock {
+                ensureActive()
                 set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
                 alreadyThere(engine, space, transfer.total) { file.inputStream() }?.let { note ->
                     set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total, error = note) }
@@ -1448,6 +1470,7 @@ class Cloud private constructor(private val context: Context) {
                     return@withLock
                 }
                 val result = runCatching { engine.upload(fileSource(file), parent) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } } }
+                (result.exceptionOrNull() as? CancellationException)?.let { throw it }
                 if (result.isSuccess) { set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed(space) }
                 else {
                     PrismLog.w("cloud", "Upload failed (${transfer.total} bytes): ${authError(result.exceptionOrNull()!!)}", result.exceptionOrNull())
@@ -1466,18 +1489,21 @@ class Cloud private constructor(private val context: Context) {
      * a file already in its cloud folder (same name and size) is skipped, so sending a folder again adds only what's
      * new. Returns how many files were queued.
      */
-    suspend fun uploadFolder(folder: File, under: List<String>, from: String = CloudIndex.ROOT): Int {
+    suspend fun uploadFolder(folder: File, under: List<String>, from: String = CloudIndex.ROOT, space: CloudSpace = CloudSpace.Cloud,
+        after: (File, Boolean) -> Unit = { _, _ -> }): Int {
         val files = kotlinx.coroutines.withContext(Dispatchers.IO) {
             folder.walkTopDown().onEnter { it == folder || !it.name.startsWith(".") }
                 .filter { it.isFile && !it.name.startsWith(".") }.toList()
         }
         // beta72: new folders inside a cloud folder follow it (encrypted or not); at the top they're encrypted, as before.
-        val encrypted = engine?.encrypts(from) ?: true
-        if (files.isEmpty()) { ensureFolder(under + folder.name, encrypted, from); return 0 }
+        // beta88: also into the Safe, where everything is encrypted with the Safe's key (kept to the end if it locks).
+        val engine = engineFor(space) ?: throw CloudTransferException(if (space == CloudSpace.Safe) "The Safe is locked." else "The cloud is locked.")
+        val encrypted = engine.encrypts(from)
+        if (files.isEmpty()) { ensureFolderIn(engine, under + folder.name, encrypted, from); return 0 }
         val byFolder = files.groupBy { it.parentFile!!.relativeTo(folder).path }.toSortedMap()
         for ((inside, list) in byFolder) {
-            val parent = ensureFolder(under + folder.name + inside.split(File.separatorChar).filter { it.isNotBlank() }, encrypted, from)
-            uploadFiles(list, parent)
+            val parent = ensureFolderIn(engine, under + folder.name + inside.split(File.separatorChar).filter { it.isNotBlank() }, encrypted, from)
+            uploadFilesIn(engine, list, parent, space, after)
         }
         PrismLog.i("cloud", "Folder queued for upload (${files.size} files in ${byFolder.size} folders)")
         return files.size
@@ -1495,13 +1521,103 @@ class Cloud private constructor(private val context: Context) {
      * beta72: [folder] from the phone goes up whole into the cloud folder [parent] (the Cloud's Upload picker), off the
      * screen's lifetime so leaving the picker doesn't stop it.
      */
-    fun uploadFolderInto(folder: File, parent: String) {
-        scope.launch { runCatching { uploadFolder(folder, emptyList(), parent) }.onFailure { e -> PrismLog.w("cloud", "Folder upload: ${e.javaClass.simpleName}") } }
+    fun uploadFolderInto(folder: File, parent: String, space: CloudSpace = CloudSpace.Cloud, removeOriginals: Boolean = false) {
+        // beta88 (owner: "no folder uploading option in the safe"): into the Safe too. With [removeOriginals] (Move),
+        // each file is deleted from the phone once it's stored, then the folders it leaves empty.
+        val after: (File, Boolean) -> Unit = if (!removeOriginals) { _, _ -> } else { file, stored -> if (stored) runCatching { dev.nostafobic.prism.files.PhoneFiles.delete(context, file) } }
+        // A job of its own too, so the Safe locking while its folders are being made waits for it.
+        transferJob(emptyList(), space == CloudSpace.Safe) {
+            runCatching { uploadFolder(folder, emptyList(), parent, space, after) }.onFailure { e ->
+                if (e is CancellationException) throw e
+                PrismLog.w("cloud", "Folder upload: ${e.javaClass.simpleName}")
+            }
+            if (removeOriginals) transferJob(emptyList(), space == CloudSpace.Safe) {
+                // After the last of its files (uploads run one at a time on the same queue).
+                queue.withLock { }
+                folder.walkBottomUp().filter { it.isDirectory }.forEach { dir -> if (dir.listFiles().isNullOrEmpty()) runCatching { dir.delete() } }
+            }
+        }
+    }
+
+    /**
+     * beta88 (owner: "there is no option to move a folder/file from cloud → private safe in the cloud explorer"; chose
+     * Move, and the other way too; "let the user know what's happening"): moves [ids] (files and folders) from [from]
+     * into the folder [parent] of [to]. Telegram can't change how a file is encrypted where it is, so each file is
+     * downloaded into PRISM's private cache, uploaded into the other space (with its key), and deleted from where it was
+     * only after that upload is stored. Folders keep their structure; a folder goes once nothing is left in it. Runs on
+     * the transfer queue, one file at a time, each as one row ("Moving to the Safe"); [done] gets how many moved and
+     * how many failed (those stay where they were).
+     */
+    fun moveAcross(ids: List<String>, from: CloudSpace, to: CloudSpace, parent: String, done: (moved: Int, failed: Int) -> Unit = { _, _ -> }) {
+        val source = engineFor(from) ?: return done(0, ids.size)
+        val target = engineFor(to) ?: return done(0, ids.size)
+        val where = if (to == CloudSpace.Safe) "the Safe" else "the cloud"
+        // Every file to move, with the folders above it (from the selected item down); empty folders go as folders.
+        val work = ArrayList<Pair<CloudNode, List<String>>>()
+        val folders = ArrayList<String>()
+        for (id in ids) {
+            val node = source.index.get(id) ?: continue
+            if (!node.folder) { work += node to emptyList(); continue }
+            folders += node.id
+            val start = source.index.path(node.id).size - 1
+            (listOf(node.id) + source.index.descendants(node.id)).mapNotNull { source.index.get(it) }
+                .filter { !it.folder || source.index.children(it.id).isEmpty() }
+                .forEach { item -> work += item to source.index.path(item.parent).map { it.name }.drop(start) }
+        }
+        val items = work.map { (node, path) -> CloudTransfer(CloudOp.newId(), node.name, upload = true, total = if (node.folder) 0 else node.size * 2, moveTo = where) to (node to path) }
+        if (items.isEmpty()) return done(0, 0)
+        transferState.update { it + items.map { (t, _) -> t } }
+        CloudService.start(context)
+        transferJob(items.map { it.first.id }, from == CloudSpace.Safe || to == CloudSpace.Safe) {
+            var moved = 0
+            var failed = 0
+            val cache = File(context.cacheDir, "move").apply { mkdirs() }
+            for ((transfer, item) in items) queue.withLock {
+                ensureActive()
+                val (node, path) = item
+                set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
+                val result = runCatching {
+                    val encrypted = target.encrypts(parent)
+                    if (node.folder) { ensureFolderIn(target, path + node.name, encrypted, parent); return@runCatching }
+                    // Room for one copy on the phone at a time (it's deleted before the next file).
+                    if (cache.usableSpace < node.size + (64L shl 20)) throw CloudTransferException(
+                        "Not enough free space on this phone to move it (it needs ${android.text.format.Formatter.formatShortFileSize(context, node.size)} for a moment).")
+                    val into = ensureFolderIn(target, path, encrypted, parent)
+                    // Under its own name in a folder of its own, so the upload keeps the name and type.
+                    val dir = File(cache, transfer.id).apply { mkdirs() }
+                    val copy = File(dir, node.name)
+                    try {
+                        copy.outputStream().use { out -> source.download(node, out) { d, _ -> set(transfer.id) { it.copy(done = d) } } }
+                        if (node.modified > 0) copy.setLastModified(node.modified)
+                        target.upload(fileSource(copy), into) { d, _ -> set(transfer.id) { it.copy(done = node.size + d) } }
+                    } finally { dir.deleteRecursively() }
+                    // Stored over there: now it can go from here.
+                    source.delete(node.id)
+                }
+                (result.exceptionOrNull() as? CancellationException)?.let { throw it }
+                if (result.isSuccess) { moved++; set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) } }
+                else {
+                    failed++
+                    PrismLog.w("cloud", "Move to $where failed: ${authError(result.exceptionOrNull()!!)}", result.exceptionOrNull())
+                    set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(result.exceptionOrNull()!!)) }
+                }
+                changed(from); changed(to)
+            }
+            // The selected folders go once everything in them has moved (a failure keeps the folder and what's left).
+            for (id in folders) if (source.index.descendants(id).none { source.index.get(it)?.folder == false }) runCatching { source.delete(id) }
+            changed(from); changed(to)
+            sendPreviews()
+            settle()
+            withContext(Dispatchers.Main) { done(moved, failed) }
+        }
     }
 
     /** The folder at [names] under [from] (the top of the cloud), made where missing (encrypted unless [encrypted] is false). */
-    suspend fun ensureFolder(names: List<String>, encrypted: Boolean = true, from: String = CloudIndex.ROOT): String {
-        val engine = engine ?: throw CloudTransferException("The cloud is locked.")
+    suspend fun ensureFolder(names: List<String>, encrypted: Boolean = true, from: String = CloudIndex.ROOT, space: CloudSpace = CloudSpace.Cloud): String =
+        ensureFolderIn(engineFor(space) ?: throw CloudTransferException(if (space == CloudSpace.Safe) "The Safe is locked." else "The cloud is locked."), names, encrypted, from)
+
+    /** [ensureFolder] in [engine] itself (beta88: a transfer keeps the engine it started with, even if the Safe locks). */
+    private suspend fun ensureFolderIn(engine: CloudEngine, names: List<String>, encrypted: Boolean, from: String): String {
         var parent = from
         for (name in names.filter { it.isNotBlank() }) {
             parent = engine.index.children(parent).firstOrNull { it.folder && it.name == name }?.id ?: engine.makeFolder(parent, name, encrypted).id
@@ -1735,6 +1851,56 @@ class Cloud private constructor(private val context: Context) {
         }.also { d -> jobs += d; d.invokeOnCompletion { jobs.remove(d) } }.await()
 
     private val jobs = java.util.concurrent.CopyOnWriteArrayList<Job>()
+    /** beta88: transfers into or out of the Safe, with their rows, so the Safe locking stops them first. */
+    private val safeJobs = java.util.concurrent.CopyOnWriteArrayList<Pair<Job, List<String>>>()
+
+    /**
+     * Runs a transfer of [rows] on PRISM's scope, stopped by Stop all. One that touches the Safe ([safe]) is also
+     * stopped when the Safe locks (see [dropSafeKey]).
+     */
+    private fun transferJob(rows: List<String>, safe: Boolean, block: suspend CoroutineScope.() -> Unit) {
+        val job = scope.launch(block = block)
+        jobs += job
+        if (safe) { val entry = job to rows; safeJobs += entry; job.invokeOnCompletion { safeJobs.remove(entry) } }
+        job.invokeOnCompletion { jobs.remove(job) }
+    }
+
+    /**
+     * beta88: forgets the Safe's key. The Safe's engine encrypts with this very array, so it is never wiped while a
+     * transfer into or out of the Safe still runs: before, one carried on with an all-zero key. The owner chose "finish,
+     * then forget": the Safe's screen locks at once, transfers already running finish with the key they started with
+     * (sending their previews and saving the Safe's list), and then it's wiped. [stop] (the Safe being reset) stops
+     * them instead. Nothing new can be opened from the Safe until it's unlocked again.
+     */
+    private fun dropSafeKey(engine: CloudEngine?, stop: Boolean) {
+        val key = safeKey ?: return
+        safeKey = null
+        if (safeJobs.none { it.first.isActive }) { key.fill(0); return }
+        if (stop) {
+            val running = safeJobs.filter { it.first.isActive }
+            val rows = running.flatMap { it.second }.toSet()
+            transferState.update { list ->
+                list.map { if (it.id in rows && (it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running))
+                    it.copy(state = CloudTransfer.State.Failed, error = "Stopped") else it }
+            }
+            running.forEach { it.first.cancel() }
+        }
+        scope.launch {
+            // Jobs a running one starts (a folder's files) are waited for too.
+            while (true) {
+                val active = safeJobs.filter { it.first.isActive }
+                if (active.isEmpty()) break
+                active.forEach { it.first.join() }
+            }
+            if (!stop && engine != null && safeEngine == null) {
+                runCatching { if (engine.previewsWaiting()) engine.flushPreviews() }
+                    .onFailure { PrismLog.w("safe", "The Safe's previews couldn't be sent after it locked", it) }
+                runCatching { secrets.putPlain(SAFE_INDEX, CloudCrypto.b64(CloudCrypto.seal(key, engine.index.json().toString().toByteArray(), SAFE_INDEX_PURPOSE))) }
+            }
+            key.fill(0)
+            settle()
+        }
+    }
 
     /** A note for a file whose content is already in [space], or null (beta18). Never stops an upload if the check fails. */
     private suspend fun alreadyThere(engine: CloudEngine, space: CloudSpace, size: Long, open: () -> java.io.InputStream): String? {

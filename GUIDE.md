@@ -48,6 +48,7 @@ Everything PRISM saved in its download folder: filter by type, search, **Play al
 - Audio keeps playing after you leave the app, with lock-screen controls.
 - Videos: **tap** to show or hide the controls, **double-tap** the left or right side to skip 10 s (keep tapping to add more), the middle to play or pause. **Swipe up or down** on the left for brightness, on the right for volume. **Full screen** turns the phone sideways; turn it back by hand to leave.
 - A video floats in picture-in-picture when you go home.
+- **Subtitles** turn on by themselves, in your phone's language when the video has it (or the language you picked last). The **subtitles button** picks another track, **Off** (remembered for the next videos) or **Load a subtitle file**. Picture subtitles from Blu-ray and DVD rips show too.
 - **⋯ → Playback**: speed, repeat, shuffle and a **sleep timer** (15–60 min with a 10-second fade, or "end of item"). The "Up next" list is below the player.
 
 ### Queue
@@ -70,6 +71,7 @@ Your own Telegram account as cloud storage. There's no PRISM server: files go to
 - **⋯** on any item: **Open on this phone**, **Save to phone** (Downloads / PRISM / Cloud), **Rename**, **Move to…**, **Delete** (removes it from your Telegram for good).
 - Encrypted files show a small lock. Telegram only ever receives scrambled data for them, with random names. Folder names are always private, even for unencrypted folders.
 - Uploads and downloads keep going in the background, with a notification. Files over 2 GB are split into parts automatically.
+- **Keep PRISM connected** (the card on the Cloud home, **Set up** or **Background**): **Allow** asks Android's own question to stop pausing PRISM to save battery; the steps above it open your phone maker's own switches.
 - **Another phone**: sign in to the same Telegram account in PRISM and unlock with the passphrase (or recovery key) to see the same cloud.
 - **Sign out of Telegram** forgets the session and the cloud's key on this phone. Your files stay in Telegram.
 
@@ -81,11 +83,12 @@ Your own Telegram account as cloud storage. There's no PRISM server: files go to
 
 **Safe** (switch at the top of the Cloud tab)
 - A second lock for private documents, audio and videos, with **its own passphrase and recovery key**. The cloud's passphrase doesn't open it, and the main cloud can't see what's inside.
-- **Add files** → **Move** removes each original from the phone once it's stored; **Copy** keeps the originals.
+- **Add here** opens PRISM's own Files browser: tap files, or hold a folder to add all of it with its folders inside, then **Add** → **Move** (each original leaves the phone once it's stored) or **Copy** (the originals stay). **From another app** uses Android's picker.
+- **Moving between the cloud and the Safe**: hold files or folders → **More → Move to the Safe** (in the Safe: **Move to the cloud**), pick the folder, read what will happen, **Move**. Each file is downloaded to the phone and uploaded again with the other key, so it takes about as long as both; the original is deleted only once the new copy is stored. Follow it on **Backup**. If the Safe is locked, PRISM opens it first.
 - Photos open inside PRISM; videos and songs play in PRISM's player. Other kinds of files open in another app only after a warning, because that app gets a decrypted copy.
 - **Opening the Safe on another phone**: it shows the keyboard first; if your Safe has a 6-digit PIN, tap **Use PIN instead**.
 - **Forgot the cloud's passphrase?** On the unlock page, **Use my recovery key** opens it too. Lost both? **Forgot it?** → **Start over…** makes a new, empty cloud: you choose whether the old "PRISM Cloud" channel is deleted or kept in Telegram as "PRISM Cloud (old)" (files from normal folders can still be saved from it there), type DELETE and confirm with your screen lock. Encrypted files in the old cloud can't be opened by anyone.
-- **Safe settings**: **Unlock with fingerprint** (on this phone), **Ask for both** (passphrase and fingerprint every time), **Lock now**. The Safe also locks when you leave the Cloud tab, or two minutes after you leave PRISM. Screenshots are blocked while it's open.
+- **Safe settings**: **Unlock with fingerprint** (on this phone), **Ask for both** (passphrase and fingerprint every time), **Lock now**. The Safe also locks when you leave the Cloud tab, or two minutes after you leave PRISM; uploads and moves already running finish first. Screenshots are blocked while it's open.
 
 ### Photo albums
 On the **Files** home (your phone) and the **Cloud** home (your cloud), under Kinds.

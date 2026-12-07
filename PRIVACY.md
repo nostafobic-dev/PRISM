@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-07.2 · applies to PRISM 2.0.0-beta82 and later
+Version 2026-12-07.3 · applies to PRISM 2.0.0-beta88 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -52,6 +52,8 @@ Test builds of PRISM, like the ones shared for testing, keep a detailed log on t
 - **Unencrypted folders** (only if you choose this for a folder) are stored as they are, so Telegram and anyone with access to your account can see their contents. Folder names stay encrypted.
 - **Safe PIN or password.** You open the Safe with a 6-digit PIN or a password; either is turned into a key on the phone with Argon2id, like the passphrase. A PIN is quicker but much easier to guess than a password for someone who gets into your Telegram account, because the Safe's locked keys are stored there.
 - **PRISM's own keypad and keyboard.** The Safe's PIN, password and recovery key are typed on PRISM's own number pad and keyboard, so no keyboard app sees them. If you switch to your phone's keyboard, PRISM checks which keyboard app is in use, only to warn you when it's from another company; that check stays on the phone.
+- **When the Safe locks** (when you leave the Cloud tab, 2 minutes after PRISM goes to the background, or with Lock now), its screen closes at once and nothing in it can be opened until you unlock it again. Uploads and moves into or out of the Safe that are already running finish first, using the Safe's key in PRISM's memory until they're done; then the key is wiped from memory. Stop all in Backup stops them at once.
+- **Moving between the cloud and the Safe.** Telegram can't change how a file is encrypted where it is, so a move downloads each file into PRISM's private storage on the phone, uploads it again encrypted with the other key, deletes the temporary copy, and deletes the original only once the new copy is stored.
 - **Fingerprint unlock** for the Safe uses Android's biometric system: only a strong fingerprint (or face) opens it, never the phone's screen lock; otherwise the Safe's own PIN or password. Deleting a Safe whose code is lost asks for your screen lock. PRISM never sees your fingerprint, face or screen-lock PIN; Android only tells PRISM that it matched.
 - **Telegram's own terms and privacy policy** apply to everything stored in your Telegram account. PRISM isn't made by or affiliated with Telegram.
 
@@ -103,6 +105,7 @@ PRISM can install an app file (.apk, .apks or .xapk) that you tap in Files or in
 - **Record audio:** only for sharing other apps' sound during screen sharing.
 - **Biometrics** (USE_BIOMETRIC): to ask Android for your fingerprint, face or screen lock when you open the Safe or use the app lock. Android does the check; PRISM never sees your fingerprint, face or screen-lock PIN.
 - **Wake lock:** keeps the phone awake during long transfers and broadcasts.
+- **Ignore battery optimizations** (REQUEST_IGNORE_BATTERY_OPTIMIZATIONS): only when you tap **Allow** in the background guide (Keep PRISM connected), PRISM asks Android's own question whether it may run in the background without battery limits, so uploads, Cloud's connection and the hub aren't paused. You answer in Android's dialog, and can change it back in Android's battery settings at any time. Nothing is read or sent.
 - **Camera** (CAMERA): only for the live QR scanner, asked the first time you open it. PRISM reads the camera picture on the phone, frame by frame, to find a QR code and stops the camera as soon as it finds one or you close the scanner. It saves no photo or video and sends nothing anywhere. If you don't allow it, PRISM asks your camera app to take one photo instead (or you pick a screenshot), reads the code on the phone and deletes the photo straight away.
 
 ## Children

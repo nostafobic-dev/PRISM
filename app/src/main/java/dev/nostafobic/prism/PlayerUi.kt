@@ -153,6 +153,8 @@ internal data class PlayerView(
     val textTracks: List<TrackOption> = emptyList(),
     /** The subtitle line(s) to show now. */
     val cue: String = "",
+    /** beta88: picture subtitles to show now, placed on the picture. */
+    val cueImages: List<CueImage> = emptyList(),
     val playing: Boolean = false,
     val buffering: Boolean = false,
     val video: Boolean = false,
@@ -381,6 +383,29 @@ private fun Cues(text: String, fullscreen: Boolean, lift: CueLift, rise: () -> F
         PrismText(text, style = Prism.type.body.copy(fontSize = if (fullscreen) 20.sp else 16.sp, lineHeight = if (fullscreen) 26.sp else 21.sp,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             shadow = androidx.compose.ui.graphics.Shadow(Color.Black.copy(alpha = 0.9f), Offset(0f, d), blurRadius = 5f * d)), color = Color.White)
+    }
+}
+
+/**
+ * beta88: picture subtitles (PGS, VobSub, DVB), drawn on the picture where the file places them. While the controls
+ * show they rise just enough to clear the seek bar, like text subtitles.
+ */
+@Composable
+private fun CueImages(images: List<CueImage>, lift: CueLift, rise: () -> Float) {
+    if (images.isEmpty()) return
+    var frameTop by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { 8.dp.toPx() }
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()
+        .onGloballyPositioned { frameTop = it.positionInRoot().y }
+        .graphicsLayer {
+            val bottom = frameTop + size.height * images.maxOf { it.top + it.height }
+            translationY = if (lift.seekTop.isNaN()) 0f else -((bottom - (lift.seekTop - gap)).coerceAtLeast(0f) * rise())
+        }) {
+        images.forEach { cue ->
+            drawImage(cue.image,
+                dstOffset = androidx.compose.ui.unit.IntOffset((cue.left * size.width).roundToInt(), (cue.top * size.height).roundToInt()),
+                dstSize = androidx.compose.ui.unit.IntSize((cue.width * size.width).roundToInt().coerceAtLeast(1), (cue.height * size.height).roundToInt().coerceAtLeast(1)))
+        }
     }
 }
 
@@ -837,6 +862,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
             // bar"): they rise only as far as needed to clear the seek bar, measured, and settle back when it goes.
             val rise by animateFloatAsState(if (showChrome) 1f else 0f, tween(220), label = "Cue lift")
             Cues(view.cue, fullscreen, cueLift, { rise }, Modifier.align(Alignment.BottomCenter))
+            CueImages(view.cueImages, cueLift, { rise })
         }
         }
 

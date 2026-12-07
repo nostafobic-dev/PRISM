@@ -61,6 +61,13 @@ internal object BackgroundSteps {
 
     fun appInfo(context: Context) = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
 
+    /**
+     * beta88 (owner: "one-tap background permission"; approved the permission): Android's own question "Let PRISM always
+     * run in the background?", answered in one tap (needs REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).
+     */
+    @android.annotation.SuppressLint("BatteryLife")
+    fun askUnrestricted(context: Context) = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.fromParts("package", context.packageName, null))
+
     /** What [maker] needs, in the order to do it. */
     fun of(maker: PhoneMaker, context: Context): List<BackgroundStep> {
         val pkg = context.packageName

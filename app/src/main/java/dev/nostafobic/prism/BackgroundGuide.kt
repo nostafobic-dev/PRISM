@@ -151,7 +151,10 @@ internal fun BackgroundGuide(dismiss: () -> Unit) {
             },
             markDone = { key -> BackgroundSteps.markDone(context, key); done = BackgroundSteps.done(context) },
             openBattery = {
-                runCatching { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                // beta88 (owner approved the permission): Android's own one-tap question; the settings list, or PRISM's
+                // App info, where a phone doesn't have it.
+                runCatching { context.startActivity(BackgroundSteps.askUnrestricted(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    .recoverCatching { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     .onFailure { runCatching { context.startActivity(BackgroundSteps.appInfo(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             })
     }
@@ -172,12 +175,12 @@ internal fun GuideSteps(maker: PhoneMaker, steps: List<BackgroundStep>, done: Se
         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
                 PrismText("Android battery optimization", style = Prism.type.label)
-                Note(if (unrestricted) "Off for PRISM. Android won't pause it to save battery." else "On for PRISM. In the list, choose All apps, then PRISM → Don't optimize.",
+                Note(if (unrestricted) "Off for PRISM. Android won't pause it to save battery." else "On for PRISM. Tap Allow, then Allow in Android's question.",
                     if (unrestricted) PrismColors.Success else PrismColors.Muted)
             }
-            if (!unrestricted) GlassButton("Open", openBattery, icon = dev.nostafobic.prism.R.drawable.ic_chevron, kind = ButtonKind.Link)
+            if (!unrestricted) GlassButton("Allow", openBattery, icon = R.drawable.ic_battery, kind = ButtonKind.Primary)
         }
-        Note("Only your phone's maker name is read, on this phone. PRISM asks for no extra permission; each step opens your phone's own settings.")
+        Note("Only your phone's maker name is read, on this phone. Allow asks Android's own question, which you can change back in Android's battery settings; each step opens your phone's own settings.")
     }
 }
 

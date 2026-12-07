@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 2.0.0-beta88 · 2026-12-07
+
+The owner, from the bucket list and two new gaps: "there is no option to move a folder/file from cloud → private safe in the cloud explorer. Also, there's no folder back uploading option in the safe" (chose Move, "but let the user know what's happening", both ways, and a folder upload with its sub-folders), the one-tap background permission (the owner agreed to the permission and the privacy policy change), and later "the subtitles aren't working in the video player. Fix it too." The bucket list's motion items come in beta89.
+
+**Added**
+- **Move to the Safe / Move to the cloud** (N-196): in the Cloud Explorer, hold files or folders → **More → Move to the Safe** (and in the Safe, **Move to the cloud**). Pick the folder there, then PRISM says what will happen before anything does: Telegram can't change how a file is encrypted where it is, so each file is downloaded to the phone, uploaded again with the other key, and the original is deleted only once the new copy is stored; how many files and how big; that it carries on if you leave. Each file is a row on **Backup** ("Moving to the Safe"); a file that can't move stays where it was, and the toast says how many did. Folders go with what's inside (empty ones too). If the Safe is locked or not set up, PRISM opens it first and asks where once it's open. Moving out of the Safe into a folder that doesn't encrypt warns first.
+- **Whole folders into the Safe** (N-197): the Safe's **Add here** opens PRISM's own Files browser (as the cloud's Upload does): tap files, or hold a folder to add all of it with its folders inside, then **Copy** or **Move** (Move deletes each original once it's stored, then the folders it leaves empty). **From another app** (Android's picker) stays there too.
+- **Allow in one tap** (N-198): the background guide (Keep PRISM connected) asks Android's own question, "Let PRISM always run in the background?", with **Allow**, instead of a trip through the battery settings list. Adds the permission REQUEST_IGNORE_BATTERY_OPTIMIZATIONS; privacy policy **2026-12-07.3** (PRISM shows it once).
+
+**Fixed**
+- **Subtitles** (N-199): Media3 turns a subtitle track on only when the file marks it "default", and most files don't (most MKVs, and anything ffmpeg makes), so nothing showed. Now subtitles in your phone's language (or the language you picked last time) are on from the first line, and otherwise the first track turns on once the video's tracks are known. **Off** in Audio and subtitles stays off for the next videos, even after PRISM closes; picking a track remembers its language. A subtitle file you load is shown even after a track was picked.
+- **Picture subtitles** (PGS from Blu-ray rips, VobSub from DVDs, DVB) now show: PRISM drew only text subtitles, and these are pictures. They're placed where the file says, and rise above the seek bar with the controls like text ones.
+- **The Safe locking during an upload** (found while building the moves): the Safe's key was wiped while an upload into it was still running, so the rest was encrypted with a blank key (unreadable later, and with Move the originals were deleted). Now the owner's choice: the Safe's screen locks at once, but uploads and moves already running **finish first**, with the key they started with, and then it's wiped from memory. Stop all still stops them at once.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta88 (298)`; the privacy policy (2026-12-07.3) shows once.
+- [ ] Cloud Explorer: hold a folder and a file → More → **Move to the Safe** → pick a folder → read the explanation → **Move**. Watch **Backup** ("Moving to the Safe"), then open the Safe: same folders and files, open them; they're gone from the cloud.
+- [ ] With the Safe locked: More → Move to the Safe opens the Safe's lock; unlock: asked where; the move runs.
+- [ ] In the Safe: hold something → More → **Move to the cloud** → a folder → Move. Try an unencrypted cloud folder: it warns first.
+- [ ] Start a big move to the Safe, then switch to Backup (the Safe locks): the move finishes; the files open in the Safe after unlocking.
+- [ ] The Safe → **Add here** → hold a folder (with sub-folders) → **Add** → **Move**: it arrives with its folders; the originals leave the phone. Copy keeps them.
+- [ ] Cloud → Settings or the connection card → **Set up** / Background → **Allow** → Android's question → Allow: the line turns green ("Off for PRISM").
+- [ ] Play an MKV with subtitles that didn't show before: they show. Audio and subtitles → Off; open another video: no subtitles. Pick a track again: on for the next videos too.
+- [ ] A movie with picture subtitles (PGS/VobSub): they show at the bottom of the picture, and rise above the seek bar when you tap.
+- [ ] Everything in beta87's and earlier **Test this** below.
+
 ## 2.0.0-beta87 · 2026-12-07
 
 The owner, with a recording (Day at the top turned PRISM to the day theme, but the Kiln icon stayed): "the icon isn't changing if I change the theme (switch to light mode). Can you make it like it'll automatically switch, or, while switch to light mode pops up a confirmation. And in the system default mode, it'll ask to change the app icon automatically or not." The owner chose: ask on a Day/Night tap, ask once when Auto is chosen, and change the icon while PRISM is open.

@@ -661,6 +661,9 @@ private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String) {
     LaunchedEffect(wanted) { wanted?.let { cloudPlace.value = dirPlace(it); space = CloudSpace.Cloud; CloudNav.folder.value = null } }
     val safe by cloud.safe.collectAsState()
     BackHandler(space == CloudSpace.Safe) { space = CloudSpace.Cloud }
+    // beta88: files from the cloud waiting to move into the Safe while it's unlocked (or set up) for them.
+    var waiting by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(space) { if (space == CloudSpace.Cloud) waiting = emptyList() }
     var info by remember { mutableStateOf(false) }
     // beta21: the Safe's setup and unlock pages keep the title short, so the pad fits; the (i) explains the Safe.
     val lockedTop: @Composable () -> Unit = {
@@ -702,12 +705,15 @@ private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String) {
         onDispose { if (secure) window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
     }
     // beta27: the cloud only; the phone's files are the Files side's job. beta34: the Files side's explorer.
-    if (space == CloudSpace.Cloud) CloudFiles(cloud, prefs, CloudSpace.Cloud, account, cloudPlace, openSafe = { space = CloudSpace.Safe })
+    if (space == CloudSpace.Cloud) CloudFiles(cloud, prefs, CloudSpace.Cloud, account, cloudPlace, openSafe = { space = CloudSpace.Safe },
+        moveToSafe = { waiting = it; space = CloudSpace.Safe })
     else if (safe == SafePhase.Open) CloudFiles(cloud, prefs, CloudSpace.Safe, account, safePlace, leave = { space = CloudSpace.Cloud })
     else PrismPage {
         lockedTop()
         SafeGate(cloud, safe)
     }
+    if (waiting.isNotEmpty() && space == CloudSpace.Safe && safe == SafePhase.Open)
+        MoveAcross(cloud, waiting, CloudSpace.Cloud, CloudSpace.Safe, close = { waiting = emptyList() })
 }
 
 private fun kotlinx.coroutines.CoroutineScope.cancel() = coroutineContext[kotlinx.coroutines.Job]?.cancel()
@@ -939,15 +945,23 @@ private const val UPLOAD = "upload:"
  * the cloud folder [target]. A tap picks a file, holding a folder picks all of it, and Upload sends them there; then
  * [close] returns to the folder. Android's own picker stays one tap away (From another app) for files PRISM's browser
  * can't reach (other apps' storage, a memory card, Drive), and is all there is while "All files access" is off.
+ * beta88 (owner: "no folder uploading option in the safe"): the Safe's Add here is the same picker, folders and their
+ * sub-folders too, with Copy or Move (the originals leave the phone once they're stored in the Safe).
  */
 @Composable
-private fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String, close: () -> Unit) {
+private fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String, space: CloudSpace, close: () -> Unit) {
+    val context = LocalContext.current
     val toast = LocalToast.current
     val fly = dev.nostafobic.prism.design.LocalFlyFx.current
     val granted = dev.nostafobic.prism.rememberFilesAccess()
-    val where = if (target == CloudIndex.ROOT) "the top of your cloud" else cloud.engine?.index?.get(target)?.name ?: "this folder"
+    val safe = space == CloudSpace.Safe
+    val where = if (target == CloudIndex.ROOT) (if (safe) "the top of the Safe" else "the top of your cloud")
+        else cloud.engineFor(space)?.index?.get(target)?.name ?: "this folder"
+    var pickedUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var pickedFiles by remember { mutableStateOf<Pair<List<java.io.File>, List<java.io.File>>?>(null) }
     val other = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
+        if (safe) { pickedUris = uris; return@rememberLauncherForActivityResult }
         cloud.upload(uris, target)
         fly.fly(R.drawable.ic_cloud_upload, "tab:cloud-backup")
         toast.show(if (uris.size == 1) "Uploading 1 file" else "Uploading ${uris.size} files")
@@ -956,13 +970,61 @@ private fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String, 
     val fromApps: @Composable () -> Unit = {
         GlassButton("From another app", { other.launch(arrayOf("*/*")) }, icon = R.drawable.ic_apps, kind = ButtonKind.Secondary)
     }
-    if (!granted) dev.nostafobic.prism.AccessGate("Upload", onBack = close, extra = fromApps)
-    else dev.nostafobic.prism.PhoneBrowser(prefs, "Upload", "To $where. Tap files to pick them, or hold a folder to send all of it.",
+    val title = if (safe) "Add to the Safe" else "Upload"
+    if (!granted) dev.nostafobic.prism.AccessGate(title, onBack = close, extra = fromApps)
+    else dev.nostafobic.prism.PhoneBrowser(prefs, title,
+        if (safe) "To $where. Tap files to pick them, or hold a folder to add all of it, with its folders inside."
+        else "To $where. Tap files to pick them, or hold a folder to send all of it.",
         upload = { files, folders ->
-            if (files.isNotEmpty()) cloud.uploadFiles(files, target)
-            folders.forEach { cloud.uploadFolderInto(it, target) }
-            close()
-        }, uploadLabel = "Upload", onBack = close, homeExtra = fromApps)
+            if (safe) pickedFiles = files to folders
+            else {
+                if (files.isNotEmpty()) cloud.uploadFiles(files, target)
+                folders.forEach { cloud.uploadFolderInto(it, target) }
+                close()
+            }
+        }, uploadLabel = if (safe) "Add" else "Upload", onBack = close, homeExtra = fromApps)
+
+    if (pickedUris.isNotEmpty()) SafeCopyOrMove(if (pickedUris.size == 1) "1 file" else "${pickedUris.size} files", { pickedUris = emptyList() },
+        copy = { cloud.upload(pickedUris, target, space) },
+        move = {
+            cloud.upload(pickedUris, target, space, removeOriginals = true) { kept ->
+                if (kept > 0) toast.show("Added. $kept original${if (kept == 1) "" else "s"} couldn't be removed from the phone; delete ${if (kept == 1) "it" else "them"} yourself.")
+            }
+        }, done = { pickedUris = emptyList(); fly.fly(R.drawable.ic_lock, "tab:cloud-backup"); close() })
+    pickedFiles?.let { (files, folders) ->
+        val what = listOfNotNull(
+            files.size.takeIf { it > 0 }?.let { "$it file${if (it == 1) "" else "s"}" },
+            folders.size.takeIf { it > 0 }?.let { "$it folder${if (it == 1) "" else "s"}" },
+        ).joinToString(" and ")
+        SafeCopyOrMove(what, { pickedFiles = null },
+            copy = {
+                if (files.isNotEmpty()) cloud.uploadFiles(files, target, space)
+                folders.forEach { cloud.uploadFolderInto(it, target, space) }
+            },
+            move = {
+                if (files.isNotEmpty()) cloud.uploadFiles(files, target, space) { file, stored -> if (stored) PhoneFiles.delete(context, file) }
+                folders.forEach { cloud.uploadFolderInto(it, target, space, removeOriginals = true) }
+            }, folders = folders.isNotEmpty(),
+            done = {
+                pickedFiles = null
+                fly.fly(R.drawable.ic_lock, "tab:cloud-backup")
+                toast.show("Adding $what to the Safe")
+                close()
+            })
+    }
+}
+
+/** Copy or Move into the Safe (beta23; beta88 for folders too): Move removes each original once it's stored. */
+@Composable
+internal fun SafeCopyOrMove(what: String, dismiss: () -> Unit, copy: () -> Unit, move: () -> Unit, done: () -> Unit, folders: Boolean = false) {
+    GlassDialog(dismiss, "Add $what to the Safe", actions = {
+        GlassButton("Cancel", dismiss, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton("Copy", { copy(); done() })
+        GlassButton("Move", { move(); done() }, kind = ButtonKind.Primary)
+    }) {
+        Note("Move removes each original from the phone once it's safely stored in the Safe. Copy leaves the originals where they are.")
+        if (folders) Note("Folders keep their folders inside. Hidden files are left out.")
+    }
 }
 
 /**
@@ -975,7 +1037,7 @@ private fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String, 
  */
 @Composable
 private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, account: String, placeState: MutableState<String>,
-    openSafe: () -> Unit = {}, leave: () -> Unit = {}) {
+    openSafe: () -> Unit = {}, leave: () -> Unit = {}, moveToSafe: (List<String>) -> Unit = {}) {
     var place by placeState
     val safe = space == CloudSpace.Safe
     // beta72 (owner: the Cloud side shows only the cloud): Upload opens the Files browser as a picker ("upload:<folder id>"),
@@ -1005,11 +1067,11 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, acco
     dev.nostafobic.prism.design.PageSwitch(place, label = "Cloud place", forward = { from, to -> depth(to) >= depth(from) }) { current ->
         when {
             current == HOME -> CloudHomePage(cloud, account, openSafe) { go(current, it) }
-            current.startsWith(UPLOAD) -> CloudUploadPicker(cloud, prefs, current.removePrefix(UPLOAD)) { place = returnTo }
+            current.startsWith(UPLOAD) -> CloudUploadPicker(cloud, prefs, current.removePrefix(UPLOAD), space) { place = returnTo }
             // beta77: photo albums' Edit albums and Look-alikes, from the home's Albums section.
             current == ALBUMS_EDIT -> CloudAlbumsEdit(cloud) { place = HOME }
             current == DUPLICATES -> CloudDuplicates(cloud) { place = HOME }
-            else -> CloudBrowse(cloud, prefs, space, current, open = { go(current, it) }, up = { up(current) })
+            else -> CloudBrowse(cloud, prefs, space, current, open = { go(current, it) }, up = { up(current) }, moveToSafe = moveToSafe)
         }
     }
 }
@@ -1145,7 +1207,8 @@ internal fun CloudEntryRow(node: CloudNode, items: Int, space: CloudSpace, selec
  * More (Open in another app, Rename, Details, Invert selection). Photos & videos is the photo grid.
  */
 @Composable
-private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, place: String, open: (String) -> Unit, up: () -> Unit) {
+private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, place: String, open: (String) -> Unit, up: () -> Unit,
+    moveToSafe: (List<String>) -> Unit = {}) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
@@ -1201,7 +1264,7 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
     var details by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf<List<CloudNode>>(emptyList()) }
     var external by remember { mutableStateOf<CloudNode?>(null) }
-    var picked by remember { mutableStateOf<List<Uri>>(emptyList()) }
+    var across by remember { mutableStateOf<List<String>>(emptyList()) }
     var safeSettings by remember { mutableStateOf(false) }
     fun stop() { selecting = false; selected.clear() }
     fun toggle(id: String) {
@@ -1219,15 +1282,6 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
     // beta27: what an action did flies to where it shows: transfers to the Backup tab.
     val fly = dev.nostafobic.prism.design.LocalFlyFx.current
     val here = folderId ?: CloudIndex.ROOT
-    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        if (safe) picked = uris
-        else {
-            cloud.upload(uris, here)
-            fly.fly(R.drawable.ic_cloud_upload, "tab:cloud-backup")
-            toast.show(if (uris.size == 1) "Uploading 1 file" else "Uploading ${uris.size} files")
-        }
-    }
 
     // beta51 (owner): files being fetched to open (true once they're here), so their rows show it.
     val opening = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
@@ -1361,7 +1415,7 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
     }
     val tools = when {
         folderId == null -> emptyList()
-        safe -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Add files") { pick.launch(arrayOf("*/*")) },
+        safe -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Add here") { open(UPLOAD + folderId) },
             ExplorerTool(R.drawable.ic_settings, "Safe settings") { safeSettings = true })
         else -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Upload here") { open(UPLOAD + folderId) })
     }
@@ -1460,6 +1514,18 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
             // beta77: with the cloud's albums on, photos and videos can be put in another album (or a new one).
             if (!safe && albumsWork != dev.nostafobic.prism.photos.PhotoAlbums.Work.Off && nodes().any { it.kind == CloudNode.Kind.Image })
                 dev.nostafobic.prism.design.MenuItem(R.drawable.ic_albums, "Move to album") { movingTo = true } else null,
+            // beta88 (owner): files and folders move between the cloud and the Safe (down to this phone, up with the other key).
+            dev.nostafobic.prism.design.MenuItem(if (safe) R.drawable.ic_cloud_upload else R.drawable.ic_lock_folder, if (safe) "Move to the cloud" else "Move to the Safe") {
+                val ids = selected.toList()
+                when {
+                    safe || cloud.engineFor(CloudSpace.Safe) != null -> across = ids
+                    else -> {
+                        stop()
+                        toast.show(if (cloud.safe.value == SafePhase.NotSetUp) "Set up the Safe first; then pick where they go." else "Unlock the Safe; then pick where they go.")
+                        moveToSafe(ids)
+                    }
+                }
+            },
             dev.nostafobic.prism.design.MenuItem(R.drawable.ic_info, "Details") { details = true },
             dev.nostafobic.prism.design.MenuItem(R.drawable.ic_invert, "Invert selection") {
                 val now = entries.map { it.id }.filter { it !in selected }
@@ -1467,6 +1533,7 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
             },
         ), onDismiss = { more = false })
     }
+    if (across.isNotEmpty()) MoveAcross(cloud, across, space, if (safe) CloudSpace.Cloud else CloudSpace.Safe, close = { across = emptyList() }, started = { stop() })
     if (movingTo) MoveToAlbumMenu(album, { movingTo = false }) { key ->
         movingTo = false
         val media = nodes().filter { it.kind == CloudNode.Kind.Image }.map { it.id }
@@ -1522,19 +1589,6 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
             GlassButton("Cancel", { external = null }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
             GlassButton("Open", { external = null; openExternally(node) }, kind = ButtonKind.Primary)
         }) { Note("PRISM can't show this kind of file itself. Opening it gives the other app a decrypted copy, which stays on this phone until the Safe locks.") }
-    }
-    if (picked.isNotEmpty()) GlassDialog({ picked = emptyList() }, "Add ${if (picked.size == 1) "1 file" else "${picked.size} files"} to the Safe", actions = {
-        GlassButton("Cancel", { picked = emptyList() }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton("Copy", { cloud.upload(picked, here, space); picked = emptyList(); fly.fly(R.drawable.ic_lock, "tab:cloud-backup") })
-        GlassButton("Move", {
-            fly.fly(R.drawable.ic_lock, "tab:cloud-backup")
-            cloud.upload(picked, here, space, removeOriginals = true) { kept ->
-                if (kept > 0) toast.show("Added. $kept original${if (kept == 1) "" else "s"} couldn't be removed from the phone; delete ${if (kept == 1) "it" else "them"} yourself.")
-            }
-            picked = emptyList()
-        }, kind = ButtonKind.Primary)
-    }) {
-        Note("Move removes each original from the phone once it's safely stored in the Safe. Copy leaves the originals where they are.")
     }
 }
 
@@ -1669,9 +1723,57 @@ internal fun cloudDuplicates(nodes: Collection<CloudNode>): List<List<CloudNode>
         .groupBy { it.sha256 to it.size }.values.filter { it.size > 1 }
         .sortedByDescending { it.first().size * (it.size - 1) }
 
+/**
+ * beta88 (owner: "there is no option to move a folder/file from cloud → private safe in the cloud explorer"; chose Move,
+ * the other way too, "but let the user know what's happening"): [ids] from [from] into a folder of [to]. First the
+ * folder there, then what will happen (each file comes down to this phone and goes up again with the other key; the
+ * original is deleted only after), then it runs as transfers, shown on Backup.
+ */
+@Composable
+internal fun MoveAcross(cloud: Cloud, ids: List<String>, from: CloudSpace, to: CloudSpace, close: () -> Unit, started: () -> Unit = {}) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val fly = dev.nostafobic.prism.design.LocalFlyFx.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val toSafe = to == CloudSpace.Safe
+    var into by remember { mutableStateOf<String?>(null) }
+    val index = cloud.engineFor(from)?.index
+    // What's moving: every file, in folders too, and how big they are together.
+    val files = remember(ids) {
+        ids.mapNotNull { index?.get(it) }.flatMap { n -> if (n.folder) index?.descendants(n.id).orEmpty().mapNotNull { index?.get(it) } else listOf(n) }.filter { !it.folder }
+    }
+    val label = ids.singleOrNull()?.let { index?.get(it)?.name } ?: "${ids.size} items"
+    val place = if (toSafe) "the Safe" else "your cloud"
+    val target = into
+    if (target == null) {
+        CloudFolderPicker(cloud, to, emptyList(), CloudIndex.ROOT, close, title = if (toSafe) "Move to the Safe" else "Move to the cloud", across = true) { into = it }
+        return
+    }
+    val plain = !toSafe && cloud.engineFor(to)?.index?.encrypts(target) == false
+    GlassDialog(close, "Move $label to $place?", actions = {
+        GlassButton("Back", { into = null }, icon = R.drawable.ic_chevron_back, kind = ButtonKind.Quiet)
+        GlassButton("Move", {
+            close(); started()
+            fly.fly(if (toSafe) R.drawable.ic_lock else R.drawable.ic_cloud_upload, "tab:cloud-backup")
+            toast.show("Moving $label to $place. Backup shows how far it's got.")
+            cloud.moveAcross(ids, from, to, target) { moved, failed ->
+                if (failed == 0) { dev.nostafobic.prism.design.PrismHaptics.confirm(view); toast.show("Moved $label to $place") }
+                else toast.show("Moved $moved. $failed couldn't move and stayed where ${if (failed == 1) "it was" else "they were"}; Backup says why.", error = true)
+            }
+        }, kind = ButtonKind.Primary)
+    }) {
+        Note(if (toSafe) "Telegram can't change how a file is locked where it is. So PRISM downloads each file to this phone, uploads it again encrypted with the Safe's key, and only then deletes it from your cloud."
+            else "PRISM downloads each file from the Safe to this phone, uploads it again into your cloud, and only then deletes it from the Safe.")
+        if (plain) WarningNote("The folder you picked keeps files as they are: they won't be encrypted in your cloud.")
+        if (files.isNotEmpty()) Note("${if (files.size == 1) "1 file" else "${files.size} files"}, ${Formatter.formatShortFileSize(context, files.sumOf { it.size })}: it takes about as long as downloading and uploading ${if (files.size == 1) "it" else "them"}. It carries on if you leave this screen or PRISM.")
+        Note("A file that can't move stays where it was. Folders come along with what's inside.")
+    }
+}
+
 /** Picks a cloud folder to move into (beta34), like the Files side's: open folders, go up, make a new one. */
 @Composable
-private fun CloudFolderPicker(cloud: Cloud, space: CloudSpace, moving: List<String>, start: String, dismiss: () -> Unit, pick: (String) -> Unit) {
+private fun CloudFolderPicker(cloud: Cloud, space: CloudSpace, moving: List<String>, start: String, dismiss: () -> Unit,
+    title: String = "Move to", across: Boolean = false, pick: (String) -> Unit) {
     val index = cloud.engineFor(space)?.index ?: return
     val version by cloud.version.collectAsState()
     val toast = LocalToast.current
@@ -1683,9 +1785,9 @@ private fun CloudFolderPicker(cloud: Cloud, space: CloudSpace, moving: List<Stri
     // A folder can't go inside itself.
     val blocked = moving.any { id -> index.get(id)?.folder == true && index.isInside(at, id) && at != CloudIndex.ROOT }
     val nodes = remember(moving) { moving.mapNotNull { index.get(it) } }
-    GlassDialog(dismiss, "Move to", actions = {
+    GlassDialog(dismiss, title, actions = {
         GlassButton("Cancel", dismiss, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton("Move here", { pick(at) }, kind = ButtonKind.Primary, enabled = !blocked)
+        GlassButton(if (across) "Here" else "Move here", { pick(at) }, kind = ButtonKind.Primary, enabled = !blocked)
     }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
             if (at != CloudIndex.ROOT) GlassIconButton(R.drawable.ic_chevron_back, "Up", { at = path.dropLast(1).lastOrNull()?.id ?: CloudIndex.ROOT })
@@ -1696,12 +1798,14 @@ private fun CloudFolderPicker(cloud: Cloud, space: CloudSpace, moving: List<Stri
             GlassIconButton(R.drawable.ic_folder_add, "New folder", { creating = true }, tint = PrismColors.Muted)
         }
         Box(Modifier.fillMaxWidth().height(300.dp)) {
-            if (folders.isEmpty()) Note("No folders inside. Tap Move here to put them here.")
+            if (folders.isEmpty()) Note(if (across) "No folders inside. Tap Here to put them here." else "No folders inside. Tap Move here to put them here.")
             else androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
                 items(folders, key = { it.id }) { f -> MenuRow(R.drawable.ic_folder, f.name) { at = f.id } }
             }
         }
-        if (space == CloudSpace.Cloud && nodes.any { !it.folder && index.encrypts(at) != it.encrypted }) WarningNote("Files keep how they were uploaded: encrypted ones stay encrypted, others stay as they are. Upload again to change that.")
+        // beta88: from the Safe, a folder that keeps files as they are would store them unencrypted.
+        if (across) { if (space == CloudSpace.Cloud && !index.encrypts(at)) WarningNote("Files here are stored as they are, not encrypted.") }
+        else if (space == CloudSpace.Cloud && nodes.any { !it.folder && index.encrypts(at) != it.encrypted }) WarningNote("Files keep how they were uploaded: encrypted ones stay encrypted, others stay as they are. Upload again to change that.")
     }
     if (creating) NameDialog("New folder", "", "Create", { creating = false }) { name ->
         creating = false

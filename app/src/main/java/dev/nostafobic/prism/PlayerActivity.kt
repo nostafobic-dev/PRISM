@@ -406,8 +406,11 @@ class PlayerActivity : ComponentActivity() {
         override fun selectAudio(id: String) = choose(C.TRACK_TYPE_AUDIO, id)
         override fun selectSubtitle(id: String?) {
             val c = controller ?: return
-            if (id == null) c.trackSelectionParameters = c.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
-            else choose(C.TRACK_TYPE_TEXT, id)
+            // beta88: remembered for the next videos: Off keeps them off; a track, its language first.
+            val remembered = PlayerSubtitles.remembered(c, id)
+            playerPrefs.edit().putString(PlayerSubtitles.KEY, remembered).apply()
+            c.trackSelectionParameters = PlayerSubtitles.preferences(c.trackSelectionParameters, remembered, PlayerSubtitles.phoneLanguages(this@PlayerActivity))
+            if (id != null) choose(C.TRACK_TYPE_TEXT, id)
         }
         override fun loadSubtitle() { runCatching { subtitlePicker.launch(arrayOf("*/*")) } }
     }
@@ -442,7 +445,10 @@ class PlayerActivity : ComponentActivity() {
         val playing = c.playWhenReady
         val existing = item.localConfiguration?.subtitleConfigurations.orEmpty()
         c.replaceMediaItem(c.currentMediaItemIndex, item.buildUpon().setSubtitleConfigurations(existing + subtitle).build())
-        c.trackSelectionParameters = c.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false).build()
+        // beta88: a file you load is shown, over a track picked before (and turns subtitles back on after Off).
+        if (playerPrefs.getString(PlayerSubtitles.KEY, null) == PlayerSubtitles.OFF) playerPrefs.edit().putString(PlayerSubtitles.KEY, PlayerSubtitles.ANY).apply()
+        c.trackSelectionParameters = c.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .clearOverridesOfType(C.TRACK_TYPE_TEXT).build()
         c.seekTo(position)
         c.playWhenReady = playing
     }
@@ -550,7 +556,9 @@ class PlayerActivity : ComponentActivity() {
     private val listener = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) = refresh(player, events)
         override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
-            view = view.copy(cue = cueGroup.cues.mapNotNull { it.text?.toString()?.trim() }.filter { it.isNotEmpty() }.joinToString("\n"))
+            view = view.copy(cue = cueGroup.cues.mapNotNull { it.text?.toString()?.trim() }.filter { it.isNotEmpty() }.joinToString("\n"),
+                // beta88: picture subtitles (PGS, VobSub, DVB) have no text; they're drawn where the file places them.
+                cueImages = cueGroup.cues.mapNotNull { CueImage.of(it, view.aspect) })
         }
     }
 
