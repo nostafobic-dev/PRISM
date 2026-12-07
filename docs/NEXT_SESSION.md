@@ -14,7 +14,8 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 ### Now
 
 - **beta73 (tabs glide):** done and pushed by session `011tLBP4`; waiting for the owner's phone test.
-- **beta84 (speed in the app's Share rows, the Glass tab bar's zoom while swiping):** done and pushed by session `011tLBP4`; waiting for the owner's phone test. Next: versionCode **295**, decisions from **N-193**.
+- **beta85 (theme-matching app icons):** in progress, session `011tLBP4`. versionCode **295**, decisions from **N-193**.
+- **beta84 (speed in the app's Share rows, the Glass tab bar's zoom while swiping):** done and pushed by session `011tLBP4`; the owner said "Perfect". Next: versionCode **295**, decisions from **N-193**.
 - **beta83 (faster browser → phone sending, sender's progress):** done and pushed by session `011tLBP4`; the owner tested it (2.5 GB received in the app).
 - **beta82 (no warning when the hub's address is typed without http://):** done and pushed by session `011tLBP4`; waiting for the owner's phone test. Next: versionCode **293**, decisions from **N-190**.
 - **beta81 (a note for non-private VPNs on Remote access):** done and pushed by session `011tLBP4`; the owner tested it with several VPN apps: works.
@@ -30,6 +31,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 ### Entries
 
+- 2026-12-07 07:45 · `011tLBP4` · beta85 · Started. Owner: app icons that match the themes, taken from the intros; confirm before changing; keep the current icon if skipped; a Restore default icon button in settings. Owner chose: offered on theme pick plus an App icon picker; follows the theme you pick (never by itself at sunset); change without closing PRISM (warn that launchers may drop the home-screen icon); tile-less intros use their background as the tile, no Signal dot. Plan: rename the real activity to `PrismActivity`, keep `.MainActivity` as the default launcher alias (home-screen icon survives the update), one alias per theme icon.
 - 2026-12-07 07:26 · `011tLBP4` · beta84 · **Done and pushed.** Full suite 478 tests (2 skipped, 0 failed); lint and assembleOptimized pass; APK versionCode 294, 16 KB aligned. Sent `PRISM-2.0.0-beta84-294-arm64-v8a-optimized.apk` and the tab bar's rest / dragging / released frames. Untested off a phone: the zoom's feel at 60/120 Hz with a real finger. Next: the owner's test; versionCode 295, decisions from N-193.
 - 2026-12-07 07:12 · `011tLBP4` · beta84 · Owner (screenshot of Share › Receive at 1.7 of 2.5 GB, a reference recording of another app's tab bar, a recording of PRISM's): no speed/time left in the app's Send/Receive; make the tab bar's selection zoom while swiping, nothing else copied. Done: `TransferMeter`/`TransferRateNote` (N-191), Glass pill zoom while dragging (N-192); `Beta84Test` 3/3; docs. Running the full suite.
 - 2026-12-07 06:50 · `011tLBP4` · beta83 · **Done and pushed.** Full suite 475 tests (2 skipped, 0 failed); lint and assembleOptimized pass; APK versionCode 293 with the new hub page files, 16 KB aligned. Sent `PRISM-2.0.0-beta83-293-arm64-v8a-optimized.apk` and the sender-progress screenshot. Untested off a phone: real speed over Wi-Fi and in a phone browser. Next: the owner's test; versionCode 294, decisions from N-191.
