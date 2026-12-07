@@ -157,7 +157,7 @@ PRISM has no cloud service or relay of its own. To reach the hub when you're not
 2. In PRISM, **Hub → Remote access → Listen on VPN networks**. The page shows the hub's Tailscale address, for example `http://100.101.102.103:7743`.
 3. On the other device, open that address in a browser and pair with the code from the phone (Tailscale already encrypts the way, so there's no certificate step), or join from a second PRISM phone.
 
-Only devices in your own Tailscale network can reach the hub; nothing is opened to the internet. ZeroTier and WireGuard work the same way. (Before beta07 PRISM deliberately ignored VPN networks; now it's your choice, and still off by default.)
+Only devices in your own Tailscale network can reach the hub; nothing is opened to the internet. ZeroTier and WireGuard work the same way. VPNs that only protect your traffic on the internet (1.1.1.1, Proton, Nord…) can't be used for this: other devices can't reach the phone through them, and Remote access says so when one is on. Downloads, the Cloud and the hub on Wi-Fi work with any VPN. (Before beta07 PRISM deliberately ignored VPN networks; now it's your choice, and still off by default.)
 
 **Good to know**
 - **Never open or forward a router port to the hub** (and don't let UPnP do it).

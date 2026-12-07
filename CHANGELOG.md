@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2.0.0-beta81 · 2026-12-07
+
+The owner asked whether PRISM works with any VPN, like 1.1.1.1. Downloads, the Cloud and the hub on Wi-Fi work through any VPN; Remote access needs one that puts your devices in a private network. The owner: "show a note for non-private VPNs".
+
+**Added**
+- **Hub → Remote access** notices VPNs for the internet (N-188). **1.1.1.1 (WARP)** is recognised for sure: a note says it only protects your traffic on its way to the internet, so other devices can't reach the phone through it, and its address isn't offered. Any other VPN that sends all of the phone's traffic through it (Proton, Nord and the like) gets a note saying it looks like one of those, and that a WireGuard server of your own can still work. Tailscale, ZeroTier and WireGuard show as before.
+- The "no VPN connected" line now says which VPNs work ("Tailscale, ZeroTier or WireGuard isn't connected on this phone") and has the warning mark.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta81 (291)`.
+- [ ] Turn on 1.1.1.1 (WARP), then Hub → Remote access → Listen on VPN networks: the 1.1.1.1 note, no address for it.
+- [ ] Another VPN app if you have one (Proton, Nord…): its note.
+- [ ] Tailscale: shows as connected, no note.
+- [ ] Everything in beta80's and earlier **Test this** below.
+
 ## 2.0.0-beta80 · 2026-12-07
 
 The owner, with seven screenshots of beta79: "position the previous button of video player right after time. And the dark grey in dark theme is fine"; "the toast message is in white colour and doesn't follow the theme colour presets"; "I set 6 digit pin for the safe, but it asks for password … add a 'Use pin instead' option"; "if I forget the passphrase of my cloud and don't have a recovery key, then it's done for me. So, add 'Forget it' option like the safe … but also add a strict warning"; "the error message is normal colour … make a custom coloured text for every theme (pick a colour that will catch the eyes, in that theme environment), also check this type of similar things"; "putting a border on every icon feels messy … the policy button shows a policy note, so using a marker style button works there". The owner then chose: buttons by action with few borders, marker links, toasts in the theme's card colours, and a start-over that lets you keep the old channel.

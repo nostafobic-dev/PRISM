@@ -749,7 +749,7 @@ private fun rememberOnWifi(): Boolean {
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-internal fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?, findVpns: () -> List<VpnLink> = ::vpnLinks) {
+internal fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?, findVpns: (() -> List<VpnLink>)? = null) {
     val context = LocalContext.current
     val settings by RemoteAccess.settings.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { RemoteAccess.load(context) }
@@ -761,19 +761,29 @@ internal fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?, findVpns: ()
     var links by remember { mutableStateOf(emptyList<VpnLink>()) }
     LaunchedEffect(Unit) {
         while (true) {
-            links = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { findVpns() }.getOrDefault(emptyList()) }
+            links = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { findVpns?.invoke() ?: vpnLinks(vpnsCarryingEverything(context)) }.getOrDefault(emptyList())
+            }
             delay(2_000)
         }
     }
-    val vpnUrls = links.map { "http://${it.address}:$port" }.filter { it in snapshot.urls }
+    // beta81: 1.1.1.1 can't be a way in at all, so it counts as no VPN here and its address isn't offered.
+    val usable = links.filter { it.name != WARP_NAME }
+    val vpnUrls = usable.map { "http://${it.address}:$port" }.filter { it in snapshot.urls }
     PrismPage {
         LargeTitle("Remote access", "Reach this hub away from home. Every device still needs the pairing code from this phone.", onBack = back)
         GlassPanel {
             SectionTitle("Tailscale", "Your own devices, anywhere")
             Note("Install Tailscale on this phone and on the device you'll use, sign in to both with the same account, then turn this on. Only devices in your own Tailscale network can reach the hub, and Tailscale encrypts everything between them, so browsers use its plain http:// address. ZeroTier and WireGuard work the same way.")
             ToggleRow("Listen on VPN networks", "Tailscale, ZeroTier or WireGuard on this phone", settings.vpn, { RemoteAccess.save(context, settings.copy(vpn = it)) })
-            vpnNote(links, settings.vpn, snapshot.running, vpnUrls.isNotEmpty())?.let { (text, tone) ->
-                Note(text, when (tone) { NoteTone.Good -> PrismColors.Success; NoteTone.Hint -> PrismColors.Muted; NoteTone.Problem -> PrismColors.Caution })
+            val internet = links.filter { it.internet }
+            internet.forEach { WarningNote(internetVpnNote(it)) }
+            // The status line counts private networks only: a VPN for the internet gets the note above instead of
+            // "connected", and the note already says which VPNs work, so "isn't connected" isn't repeated under it.
+            vpnNote(links.filterNot { it.internet }, settings.vpn, snapshot.running, vpnUrls.isNotEmpty())
+                ?.takeUnless { (_, tone) -> tone == NoteTone.Problem && internet.isNotEmpty() }?.let { (text, tone) ->
+                if (tone == NoteTone.Problem) WarningNote(text)
+                else Note(text, if (tone == NoteTone.Good) PrismColors.Success else PrismColors.Muted)
                 if (tone == NoteTone.Good && !snapshot.running) GlassButton("Start hub", { startHub(context) }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
             }
             if (settings.vpn && vpnUrls.isNotEmpty()) FlowRowSpaced { vpnUrls.forEach { url -> GlassButton(url, { qr = url }, icon = R.drawable.ic_scan) } }

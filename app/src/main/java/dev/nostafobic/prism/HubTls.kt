@@ -102,18 +102,68 @@ internal fun vpnAddress(address: InetAddress): Boolean {
 /** The phone's current VPN addresses (shown on the Remote access page). */
 internal fun vpnAddresses(): Set<String> = vpnLinks().mapTo(linkedSetOf()) { it.address }
 
-/** A VPN this phone is connected to: which one, if its address or interface says so, and its address there. */
-internal data class VpnLink(val name: String, val address: String)
+/**
+ * A VPN this phone is connected to: which one, if its address or interface says so, and its address there.
+ * [internet] (beta81): it looks like a VPN for the internet (1.1.1.1, Proton, Nord…), not a private network of your
+ * devices, so other devices most likely can't reach this phone through it.
+ */
+internal data class VpnLink(val name: String, val address: String, val internet: Boolean = false)
+
+/** What 1.1.1.1's VPN (Cloudflare WARP) is called on the Remote access page. */
+internal const val WARP_NAME = "1.1.1.1 (WARP)"
 
 /**
  * The VPNs on this phone right now (beta60, owner: Remote access only saw them while the hub was on). Read straight
  * from the phone's network interfaces, so it works with the hub off. Tailscale is known by its 100.64/10 address;
  * ZeroTier (`zt`) and WireGuard (`wg`) by their interface where it's named; on Android most VPN apps share `tun`.
  */
-internal fun vpnLinks(): List<VpnLink> = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+internal fun vpnLinks(carryingEverything: Set<String> = emptySet()): List<VpnLink> = NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
     .filter { vpnInterface(it.name, it.isUp, it.isLoopback) }
-    .flatMap { d -> d.inetAddresses.toList().filter(::vpnAddress).mapNotNull { a -> a.hostAddress?.let { VpnLink(vpnName(d.name, a), it) } } }
+    .flatMap { d ->
+        val all = d.inetAddresses.toList()
+        // beta81 (owner: "show a note for non-private VPNs"): 1.1.1.1 is known for sure by its Cloudflare address; other
+        // VPNs that send all the phone's traffic through them look like Proton, Nord and the like. Tailscale, ZeroTier
+        // and WireGuard, when named, are private networks whatever their routes (Tailscale with an exit node too).
+        val warp = all.any(::cloudflareAddress)
+        all.filter(::vpnAddress).mapNotNull { a ->
+            a.hostAddress?.let { address ->
+                val name = if (warp) WARP_NAME else vpnName(d.name, a)
+                VpnLink(name, address, internet = warp || (name == "A VPN" && d.name in carryingEverything))
+            }
+        }
+    }
     .distinctBy { it.address }
+
+/** An address in Cloudflare's 2606:4700::/32, which 1.1.1.1's VPN (WARP) gives the phone. */
+internal fun cloudflareAddress(address: InetAddress): Boolean {
+    val b = address.address
+    return address is java.net.Inet6Address && b[0] == 0x26.toByte() && b[1] == 0x06.toByte() && b[2] == 0x47.toByte() && b[3] == 0x00.toByte()
+}
+
+/**
+ * The VPNs (by interface) that send all of this phone's traffic through them (beta81), from the routes Android
+ * reports: a default route, or OpenVPN's two halves 0.0.0.0/1 and 128.0.0.0/1. Private networks route only their own
+ * addresses (Tailscale 100.64.0.0/10, a ZeroTier or WireGuard subnet).
+ */
+@Suppress("DEPRECATION") // allNetworks: a one-off look, no callback needed
+internal fun vpnsCarryingEverything(context: Context): Set<String> {
+    val connectivity = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return emptySet()
+    return runCatching {
+        connectivity.allNetworks.mapNotNull { network ->
+            val caps = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
+            if (!caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) return@mapNotNull null
+            val link = connectivity.getLinkProperties(network) ?: return@mapNotNull null
+            val routes = link.routes.filter { it.type == android.net.RouteInfo.RTN_UNICAST }
+                .mapNotNull { r -> r.destination?.let { (it.address.hostAddress ?: return@let null) to it.prefixLength } }
+            link.interfaceName?.takeIf { carriesEverything(routes) }
+        }.toSet()
+    }.getOrDefault(emptySet())
+}
+
+/** Whether these routes (address, prefix length) send all traffic: a default route, or both halves of IPv4. */
+internal fun carriesEverything(routes: List<Pair<String, Int>>): Boolean =
+    routes.any { (address, length) -> length == 0 } ||
+        (("0.0.0.0" to 1) in routes && ("128.0.0.0" to 1) in routes)
 
 internal fun vpnName(interfaceName: String, address: InetAddress): String {
     val b = address.address.map { it.toInt() and 0xFF }

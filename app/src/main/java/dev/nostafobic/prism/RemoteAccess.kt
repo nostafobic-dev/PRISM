@@ -69,10 +69,23 @@ internal fun vpnNote(links: List<VpnLink>, listening: Boolean, hubOn: Boolean, h
     val where = if (name == "A VPN") "on that network" else "in your $name network"
     val addresses = links.joinToString(", ") { it.address }
     return when {
-        first == null -> if (listening) "No VPN is connected on this phone. Open Tailscale (or ZeroTier or WireGuard) and connect it." to NoteTone.Problem else null
+        first == null -> if (listening) "Tailscale, ZeroTier or WireGuard isn't connected on this phone. Open one and connect it." to NoteTone.Problem else null
         !listening -> "$name is connected on this phone. Turn this on to reach the hub over it." to NoteTone.Hint
         !hubOn -> "$name is connected on this phone ($addresses). Start the hub so devices $where can reach it." to NoteTone.Good
         !hubHasThem -> "$name is connected. The hub adds its address there in a moment." to NoteTone.Good
         else -> null
     }
 }
+
+/**
+ * beta81 (owner: "show a note for non-private VPNs"): what Remote access says about a VPN for the internet. 1.1.1.1 is
+ * known for sure; any other VPN that sends all of the phone's traffic through it only looks like one (a WireGuard
+ * server of your own can do that too), so its note says so.
+ */
+internal fun internetVpnNote(link: VpnLink): String =
+    if (link.name == WARP_NAME) "1.1.1.1 (WARP) is on. It only protects this phone's traffic on its way to the internet: your other devices can't " +
+        "reach this phone through it, so Remote access won't work over it. Use Tailscale, ZeroTier or your own WireGuard server."
+    else "This VPN (${link.address}) sends all of this phone's internet traffic through it, like 1.1.1.1, Proton or Nord. VPNs like those only " +
+        "protect your traffic on the internet: your other devices can't reach this phone through them. Use Tailscale, ZeroTier or your own " +
+        "WireGuard server. (If this is your own WireGuard server, devices in its network can still reach the hub.)"
+

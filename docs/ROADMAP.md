@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta81: a note for non-private VPNs
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Remote access tells 1.1.1.1 (Cloudflare address) and VPNs that carry all traffic (default route) from private networks; notes, no address for 1.1.1.1 | ✅ code + test (`Beta81Test`) (N-188) |
+
 ## 2.0.0-beta80: the owner's beta79 screenshots
 
 | # | Item | Status |
