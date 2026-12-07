@@ -10,6 +10,7 @@ import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -82,17 +83,60 @@ internal fun IncomingFiles() {
         } else if (!yes) { dev.nostafobic.prism.design.PrismHaptics.tick(view); toast.show("Declined") }
     }
     val count = request?.files?.size ?: 0
+    // beta91 (owner): a text from another device, or a broadcast starting, comes the same way, after any files.
+    val notices by RoomNotices.shown.collectAsStateWithLifecycle()
+    val notice = if (request == null) notices.firstOrNull() else null
     TopBanner(
-        key = request?.let { it.from + it.files.joinToString { f -> f.id } },
-        icon = R.drawable.ic_download,
-        title = if (count == 1) "Receive a file?" else "Receive $count files?",
-        detail = request?.let { "${senderName(it.from, it.fromName)} wants to send you ${if (count == 1) "this" else "these"}" }.orEmpty(),
-        onLater = { request?.let { r -> later = later + r.files.map { it.id } } },
+        key = request?.let { it.from + it.files.joinToString { f -> f.id } } ?: notice?.key,
+        icon = when (notice) { is RoomNotices.Text -> R.drawable.ic_clipboard; is RoomNotices.Live -> R.drawable.ic_cast; null -> R.drawable.ic_download },
+        title = when (notice) {
+            is RoomNotices.Text -> "Text from ${notice.fromName}"
+            is RoomNotices.Live -> "${notice.who} is live"
+            null -> if (count == 1) "Receive a file?" else "Receive $count files?"
+        },
+        detail = when (notice) {
+            is RoomNotices.Text -> "Copy it to paste anywhere"
+            is RoomNotices.Live -> "${notice.title} · ${notice.detail}"
+            null -> request?.let { "${senderName(it.from, it.fromName)} wants to send you ${if (count == 1) "this" else "these"}" }.orEmpty()
+        },
+        onLater = { request?.let { r -> later = later + r.files.map { it.id } } ?: notice?.let { RoomNotices.dismiss(it.key) } },
     ) {
         request?.let { shown ->
             IncomingRequestContent(shown, accept = { answer(shown, true) }, decline = { answer(shown, false) })
             if (waiting > 1) Note("${waiting - 1} more ${if (waiting == 2) "device wants" else "devices want"} to send you files.")
+        } ?: notice?.let { NoticeContent(it) }
+    }
+}
+
+/** A text (Copy, and Open for a link) or a broadcast (Watch), with nothing to accept (beta91). */
+@Composable
+private fun NoticeContent(notice: RoomNotices.Notice) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    when (notice) {
+        is RoomNotices.Text -> Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
+            PrismText(notice.text, style = Prism.type.body, maxLines = 6)
+            ButtonRow {
+                RoomNotices.link(notice.text)?.let { url ->
+                    GlassButton("Open", {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url)) }
+                        RoomNotices.dismiss(notice.key)
+                    }, Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Quiet)
+                }
+                GlassButton("Copy", {
+                    context.getSystemService(android.content.ClipboardManager::class.java)
+                        ?.setPrimaryClip(android.content.ClipData.newPlainText("PRISM", notice.text))
+                    dev.nostafobic.prism.design.PrismHaptics.confirm(view)
+                    toast.show("Copied")
+                    RoomNotices.dismiss(notice.key)
+                }, Modifier.weight(1f), icon = R.drawable.ic_copy, kind = ButtonKind.Primary)
+            }
         }
+        is RoomNotices.Live -> GlassButton("Watch", {
+            dev.nostafobic.prism.watch.WatchActivity.open(context, notice.broadcast)
+            RoomNotices.dismiss(notice.key)
+        }, Modifier.fillMaxWidth(), icon = R.drawable.ic_play, kind = ButtonKind.Primary)
     }
 }
 

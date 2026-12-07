@@ -11,6 +11,8 @@
   <title>PRISM · Local Hub</title>
   <link rel="icon" href="./brand.png">
   <link rel="stylesheet" href="./hub.css">
+  <!-- beta91: the phone's day and night themes (served by the phone; empty for plain Light and Dark). -->
+  <link rel="stylesheet" href="/theme.css">
   <script type="module" src="./hub.js"></script>
 </head>
 <body>
@@ -51,10 +53,17 @@
         <button type="button" data-view="transfers" aria-current="page"><i class="nav-icon icon-send" aria-hidden="true"></i>Send</button>
         <button type="button" data-view="receive"><i class="nav-icon icon-receive" aria-hidden="true"></i>Receive<span id="receive-badge" class="nav-badge" hidden></span></button>
         <button type="button" data-view="clipboard"><i class="nav-icon icon-list" aria-hidden="true"></i>Clipboard</button>
-        <button type="button" data-view="live"><i class="nav-icon icon-live" aria-hidden="true"></i>Broadcast</button>
+        <button type="button" data-view="live"><i class="nav-icon icon-live" aria-hidden="true"></i>Broadcast<span id="live-dot" class="nav-dot" hidden></span></button>
         <button type="button" data-view="devices" class="host-only" hidden><i class="nav-icon icon-devices" aria-hidden="true"></i>Devices</button>
       </nav>
       <div class="content">
+        <!-- beta91 (owner): a broadcast that starts is announced wherever you are, like a file. -->
+        <div id="live-banner" class="glass live-banner" role="status" hidden>
+          <span class="broadcast-glyph on" aria-hidden="true"><i></i></span>
+          <div class="live-banner-text"><strong id="live-banner-title"></strong><span id="live-banner-detail"></span></div>
+          <a id="live-banner-watch" class="button silver" href="/">Watch</a>
+          <button type="button" id="live-banner-close" class="icon-button" aria-label="Dismiss">×</button>
+        </div>
         <section data-pane="transfers" class="pane">
           <div class="page-head"><h1 tabindex="-1">Send</h1><p>Choose who gets it; they're asked and accept it on their side.</p></div>
           <form id="offer-form" class="glass panel">
@@ -69,8 +78,11 @@
         </section>
 
         <section data-pane="receive" class="pane" hidden>
-          <div class="page-head"><h1 tabindex="-1">Receive</h1><p>Files sent to this device. Accept or decline each one, then save or play it.</p></div>
+          <div class="page-head"><h1 tabindex="-1">Receive</h1><p>Files and texts sent to this device. Accept or decline each file, then save or play it.</p></div>
           <div id="incoming" class="rows"></div>
+          <!-- beta91 (owner): texts from the phone and other devices come here too, counted on the tab like files. -->
+          <h2 id="texts-head" class="subhead" hidden>Texts</h2>
+          <div id="received-texts" class="rows"></div>
         </section>
 
         <section data-pane="live" class="pane" hidden>

@@ -2,6 +2,18 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta91: the owner's last test before stable
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Seek previews removed; Continue watching as an edge-to-edge tinted band | ✅ code + test (`Beta91Test`: band reaches both edges, cards past the margin, screenshot) (N-210) |
+| 2 | Group series in Files and Cloud videos; Player memory in Files → Settings; Apps' system switch removed | ✅ code; grouping uses the Library's tested `VideoGroups` (N-211) |
+| 3 | Sharper previews: phone 420 px, cloud 720 px, sharp previews kept on view | ✅ code + test (`Beta91Test`: sizes, 4000×3000 → 720×540) (N-212) |
+| 4 | Back up now says what happened | ✅ code; needs a phone with camera backup on |
+| 5 | Transfer ring, texts and broadcasts announced, Saved to Received · Open, Retry | ✅ code + test (`Beta91Test`: totals, ring and tap, notices in PRISM and as notifications, Copy, hub phone hears texts, saved notice, retry) (N-213) |
+| 6 | Send with PRISM Hub (share sheet) | ✅ code + test (`Beta91ShareSheetTest`: another app's file sent, PRISM's own and raw paths refused) (N-216) |
+| 7 | Web pages in the phone's day/night themes, PRISM spinner, ±10 s that turn and count | ✅ code + test (`Beta91Test`, `Beta91HubTest`: CSS per mode, fonts served, nothing else); checked in Chromium in light and dark (N-214, N-215) |
+
 ## 2.0.0-beta90: Up next and seek previews
 
 | # | Item | Status |

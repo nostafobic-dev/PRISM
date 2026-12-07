@@ -258,8 +258,8 @@ export function createTransfers(api) {
     // A badge on Receive while a file waits for its code there, and a nudge when a new one arrives elsewhere.
     const pending = incoming.filter(item => waiting(statusOf(item)));
     // (beta55) Accept right on the row; no code.
-    const badge = by("receive-badge");
-    badge.hidden = pending.length === 0; badge.textContent = String(pending.length);
+    // beta91: hub.js adds the texts that came in and shows the total on the tab.
+    api.pendingFiles = pending.length;
     for (const item of pending) if (!announced.has(String(item.id))) {
       announced.add(String(item.id));
       if (api.view() !== "receive") notify((item.fromName || "A device") + " wants to send you a file · open Receive to accept it.");
@@ -275,7 +275,7 @@ export function createTransfers(api) {
     for (const task of workers) task.stop();
     for (const transfer of inflight.values()) transfer.abort();
     inflight.clear(); sources.clear(); paused.clear(); codes.clear(); observed.clear();
-    form.reset(); target.replaceChildren(); inbox.replaceChildren(); announced.clear(); by("receive-badge").hidden = true; message(by("offer-progress"));
+    form.reset(); target.replaceChildren(); inbox.replaceChildren(); announced.clear(); api.pendingFiles = 0; by("receive-badge").hidden = true; message(by("offer-progress"));
   }
   return {render,reset};
 }

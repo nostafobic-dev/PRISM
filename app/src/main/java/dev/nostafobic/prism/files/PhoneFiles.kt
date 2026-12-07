@@ -346,13 +346,18 @@ object PhoneFiles {
     private fun rescan(context: Context, vararg paths: String) =
         android.media.MediaScannerConnection.scanFile(context, paths, null, null)
 
-    private val thumbs = LruCache<String, Bitmap>(8 * 1024 * 1024)
+    // beta91: counted in bytes (it used to count pictures, so it never let any go), now that the previews are sharper.
+    private val thumbs = object : LruCache<String, Bitmap>(48 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
 
     /** A small preview for images, videos and APKs, cached in memory. */
     suspend fun thumbnail(context: Context, file: PhoneFile): Bitmap? {
         thumbs.get(file.path)?.let { return it }
         return withContext(Dispatchers.IO) {
-            val size = Size(144, 144)
+            // beta91 (owner: "the preview image quality are pretty low"): the grid's tiles are about 400 px wide, so the
+            // previews are made that big (they were 144 px).
+            val size = Size(THUMB_PX, THUMB_PX)
             val bitmap = runCatching {
                 when (file.kind) {
                     FileKind.Image -> android.media.ThumbnailUtils.createImageThumbnail(file.file, size, null)
@@ -367,6 +372,9 @@ object PhoneFiles {
             bitmap?.also { thumbs.put(file.path, it) }
         }
     }
+
+    /** beta91 (owner: previews "pretty low"): tiles are drawn from a picture this big (was 144 px). */
+    internal const val THUMB_PX = 420
 
     private val DOCUMENTS = listOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "txt", "rtf", "md", "csv", "epub", "json", "xml", "html")
     private val ARCHIVES = listOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst")

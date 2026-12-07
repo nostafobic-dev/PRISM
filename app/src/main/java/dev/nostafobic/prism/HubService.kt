@@ -23,7 +23,7 @@ class HubService : Service() {
         val runtime = HubRuntime(applicationContext, port = GrabStore.get(applicationContext).settings.value.hubPort)
         current.value = runtime
         // beta59: the Share tab sends and receives through this hub while it runs.
-        Sharing.hosting(HostRoom(runtime.access, runtime.library))
+        Sharing.hosting(HostRoom(runtime.access, runtime.library, runtime.board))
         PrismLog.i("hub", "Hub started on port ${runtime.port}")
         // Wi-Fi Direct (the Nearby tab) left in beta11 (owner): phones share over Wi-Fi or a hotspot instead.
         scope.launch {

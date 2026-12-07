@@ -51,10 +51,9 @@ Everything PRISM saved in its download folder: filter by type, search, **Play al
 - Videos: **tap** to show or hide the controls, **double-tap** the left or right side to skip 10 s (keep tapping to add more), the middle to play or pause. **Swipe up or down** on the left for brightness, on the right for volume. **Full screen** turns the phone sideways; turn it back by hand to leave.
 - A video floats in picture-in-picture when you go home, with Previous, Play/Pause and Next.
 - **Minimize**: swipe down (in full screen, the middle of the screen) or press Back: the video shrinks into a floating box over the page. **Drag the box up** (or tap it) to open the player again; drag it sideways to move it to the other corner, down to close it.
-- **Resume**: a video (or long audio) opens where you stopped, with **Start over** for a few seconds. It keeps the audio track and speed you picked for it; repeat and shuffle stay too. Media → Settings → **Forget what you watched** clears this.
-- **Continue watching** at the top of the Library's Videos and Files → Videos; video cards show how far you got.
+- **Resume**: a video (or long audio) opens where you stopped, with **Start over** for a few seconds. It keeps the audio track and speed you picked for it; repeat and shuffle stay too. Files → Settings → **Player memory** → **Forget what you watched** clears this.
+- **Continue watching** at the top of the Library's Videos and Files → Videos, in a band of your theme's colour; video cards show how far you got. **Group series** (Library, Files → Videos, the Cloud's videos) puts a show's episodes together.
 - **Up next**: at the end of a video in a folder or series, the next one starts after 5 seconds; **Cancel** stays, **Play now** goes at once. Songs play straight on.
-- **Seek previews**: dragging the seek bar (or swiping sideways) shows a small picture of that moment, for videos on the phone.
 - **Subtitles** turn on by themselves, in your phone's language when the video has it (or the language you picked last). The **subtitles button** picks another track, **Off** (remembered for the next videos) or **Load a subtitle file**. Picture subtitles from Blu-ray and DVD rips show too.
 - **⋯ → Playback**: speed, repeat, shuffle and a **sleep timer** (15–60 min with a 10-second fade, or "end of item"). The "Up next" list is below the player.
 
@@ -133,7 +132,10 @@ Open **Hub → Start**. The home screen is a grid; each tile opens its own page:
   - **Done** just closes the sheet; the code keeps working until it expires. **Cancel code** is the only thing that kills it.
   - **Stop sharing** (with confirmation) removes the copy. **Save a copy** keeps it in *Received*.
 - **Broadcast**: opens the broadcast studio.
-- **Clipboard**: type or paste text or a link and **Send to devices**. It appears on the phone and in every paired browser (the browser hub has a Clipboard pane too), where anyone can **Copy** or **Open** it. Cleared when the hub stops.
+- **Clipboard**: type or paste text or a link and **Send to devices**. It appears on the phone and in every paired browser (the browser hub has a Clipboard pane too), where anyone can **Copy** or **Open** it. Cleared when the hub stops. A text from another device is announced (beta91): a notice with **Copy** in PRISM, a notification outside it; in a browser it counts on **Receive** and shows there.
+- **The ring next to Hub** in the top bar fills while files move between devices (a number when several); tap it to open Share. **Retry** sends a failed or stopped file again. A saved file says **Saved to Received · Open**.
+- **Send with PRISM Hub**: in any app, Share → Send with PRISM Hub, pick who, Send. A text goes on the hub's clipboard.
+- **Web pages in your theme**: a browser in light mode shows your Day theme, in dark mode your Night theme.
 - **Devices**: paired browsers. **End session** disconnects one.
 
 ### Broadcast

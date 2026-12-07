@@ -441,6 +441,17 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     // beta50 (owner): videos two to a row, like the Library's.
     val grid = place == "cat:Images" || album != null
     val videos = place == "cat:Videos"
+    // beta91 (owner: "the group series option … should be across the app"; chose the Videos views): series and sets of
+    // movies as one card, as in the Library, with the same switch (kept for Files) and a page per group.
+    val groupPrefs = remember { context.getSharedPreferences("prism.files", android.content.Context.MODE_PRIVATE) }
+    var grouping by remember { mutableStateOf(groupPrefs.getBoolean("group", true)) }
+    var openGroup by rememberSaveable(place) { mutableStateOf<String?>(null) }
+    val groupEntries = remember(files, grouping, videos) {
+        val all = files.orEmpty()
+        if (!videos) emptyList() else if (grouping) VideoGroups.group(all) { it.name } else all.map { VideoGroups.Entry.Single(it) }
+    }
+    val shownGroup = groupEntries.firstNotNullOfOrNull { e -> (e as? VideoGroups.Entry.Group)?.takeIf { it.title == openGroup } }
+    BackHandler(shownGroup != null && !selecting) { openGroup = null }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val touch = remember { MediaGridTouch(gridState, scope) }
     gridTouch = touch
@@ -498,7 +509,13 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         }
         val list = files
         // beta89 (owner chose "Continue watching"): the phone's videos you stopped part-way, above the rest.
-        if (videos && list != null && !selecting) item(key = "continue") {
+        if (videos && list != null && list.size > 1 && shownGroup == null) item(key = "grouping") {
+            dev.nostafobic.prism.design.GlassChoiceChip("Group series", grouping, {
+                grouping = !grouping
+                groupPrefs.edit().putBoolean("group", grouping).apply()
+            })
+        }
+        if (videos && list != null && !selecting && shownGroup == null) item(key = "continue") {
             val memory by PlaybackMemory.version.collectAsState()
             val going = remember(list, memory) { continuing(context, list.map { it.asLibraryItem() }) }
             ContinueWatching(going) { item -> list.firstOrNull { it.asLibraryItem().uri == item.uri }?.let { tap(it) } }
@@ -513,10 +530,35 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                     if (place == "starred") "Nothing starred yet" else "Nothing here",
                     if (place == "starred") "Hold a file, then More → Star, to keep it close." else "This place has no files.")
             }
-            videos -> videoRows(list, { it.path }) { file, modifier, _ ->
-                VideoCard(file.asLibraryItem(), modifier, selected = if (selecting) file.path in selected else null, longLabel = "Select",
-                    onClick = { tap(file) },
-                    onHold = { if (!selecting) { selecting = true; selected.add(file.path) } else toggle(file) })
+            videos && shownGroup != null -> {
+                // One series or set of movies, in watching order; playing goes on to the next.
+                val group = shownGroup
+                item(key = "group-title") {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                        dev.nostafobic.prism.design.GlassIconButton(R.drawable.ic_chevron_back, "Back to all videos", { openGroup = null })
+                        Column(Modifier.weight(1f)) {
+                            PrismText(group.title, style = Prism.type.title, maxLines = 2)
+                            Note("${group.items.size} videos · ${Formatter.formatShortFileSize(context, group.items.sumOf { it.size })}")
+                        }
+                    }
+                }
+                videoRows(group.items, { it.path }) { file, modifier, index ->
+                    VideoCard(file.asLibraryItem(), modifier, number = index + 1, selected = if (selecting) file.path in selected else null, longLabel = "Select",
+                        onClick = {
+                            if (selecting) toggle(file)
+                            else PlayerActivity.open(context, group.items.map { GrabFiles.uriFor(context, it.file) }, group.items.map { it.name }, index)
+                        },
+                        onHold = { if (!selecting) { selecting = true; selected.add(file.path) } else toggle(file) })
+                }
+            }
+            videos -> videoRows(groupEntries, { e -> when (e) { is VideoGroups.Entry.Single -> e.item.path; is VideoGroups.Entry.Group -> "group:" + e.title } }) { e, modifier, _ ->
+                when (e) {
+                    is VideoGroups.Entry.Single -> VideoCard(e.item.asLibraryItem(), modifier, selected = if (selecting) e.item.path in selected else null, longLabel = "Select",
+                        onClick = { tap(e.item) },
+                        onHold = { if (!selecting) { selecting = true; selected.add(e.item.path) } else toggle(e.item) })
+                    is VideoGroups.Entry.Group -> VideoCard(e.items.first().asLibraryItem(), modifier,
+                        group = VideoGroups.Entry.Group(e.title, e.items.map { it.asLibraryItem() }), onClick = { openGroup = e.title }, onHold = null)
+                }
             }
             else -> items(list, key = { it.path }) { file ->
                 // beta27: rows slide into place, and out when they're deleted or moved.
@@ -1064,11 +1106,11 @@ private fun AppsPage(prefs: Preferences) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
-    var system by rememberSaveable { mutableStateOf(false) }
     var text by rememberSaveable { mutableStateOf("") }
     val selected = remember { mutableStateListOf<String>() }
     var working by remember { mutableStateOf<String?>(null) }
-    val apps by produceState<List<InstalledApp>?>(null, system) { value = AppBackup.apps(context, system) }
+    // beta91 (owner): only the apps you installed; the "Show system apps" switch showed nothing and is gone.
+    val apps by produceState<List<InstalledApp>?>(null) { value = AppBackup.apps(context, false) }
     val shown = apps.orEmpty().filter { text.isBlank() || text.trim().lowercase() in it.label.lowercase() || text.trim().lowercase() in it.pkg }
     val cloudOn = cloudReady(context)
 
@@ -1101,7 +1143,6 @@ private fun AppsPage(prefs: Preferences) {
         item(key = "tools") {
             GlassPanel {
                 GlassField(text, { text = it.take(60) }, Modifier.fillMaxWidth(), placeholder = "Find an app", leading = R.drawable.ic_search)
-                ToggleRow("Show system apps", "Apps that came with the phone.", system, { system = it; selected.clear() })
                 val w = working
                 if (w != null) { Note(w); GlassProgress(null, Modifier.fillMaxWidth()) }
                 else if (selected.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
@@ -1157,6 +1198,7 @@ private fun AppRow(app: InstalledApp, selected: Boolean, onClick: () -> Unit) {
 @Composable
 private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boolean) {
     val context = LocalContext.current
+    val toast = LocalToast.current
     PrismPage {
         LargeTitle("Settings", "How the Files side shows and cleans your phone.")
         GlassPanel {
@@ -1180,6 +1222,18 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
                 dev.nostafobic.prism.photos.PhotoAlbums.phoneItems(context, prefs.showHidden)
             }
         })
+        // beta89: what the player remembers (where you stopped, speeds, audio tracks), and a way to forget it. beta91 (owner):
+        // here in Files → Settings, not Media's.
+        GlassPanel {
+            val memory by PlaybackMemory.version.collectAsState()
+            val going = remember(memory) { PlaybackMemory.unfinished(context).size }
+            SectionTitle("Player memory", if (going == 0) "Nothing part-watched" else "$going part-watched")
+            Note("The player remembers where you stopped in each video (and long audio), the speed and audio track you picked for it, and your speed, repeat and shuffle. Only on this phone; never for the Safe.")
+            GlassButton("Forget what you watched", {
+                PlaybackMemory.forgetAll(context)
+                toast.show("The player forgot what you watched")
+            }, icon = R.drawable.ic_clean, kind = ButtonKind.Secondary)
+        }
         GlassPanel {
             SectionTitle("Cleaning")
             GlassSelect("Large file size", prefs.largeMb.toString(), listOf(50, 100, 250, 500, 1024).map { it.toString() to if (it >= 1024) "${it / 1024} GB" else "$it MB" },

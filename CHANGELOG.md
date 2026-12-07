@@ -2,6 +2,49 @@
 
 Newest first.
 
+## 2.0.0-beta91 · 2026-12-08
+
+The owner's last test before the first stable release: drop the seek previews, a Continue watching band "like YouTube", series grouping and sharper previews everywhere, a few small fixes, and sharing that keeps you posted (the owner: "if I'm in other tabs, I can't track the progress"; "none of these happens if a broadcast or clipboard text is sent").
+
+**Changed**
+- **Seek previews are gone** (the owner: "drop it"); the seek bar and the sideways swipe show the time as before (N-209 withdrawn).
+- **Continue watching** is a band tinted in your theme's colour that runs to both edges of the screen; its cards scroll past the edge instead of stopping at the page's margin (N-210).
+- **Group series** is in Files → Videos and the Cloud's videos too, not only the Library (N-211).
+- **Player memory** (and **Forget what you watched**) moved from Media → Settings to **Files → Settings**.
+- **Sharper previews** (N-212): the phone's tiles are drawn from a 420 px picture (was 144 px), with a cache sized by memory instead of a count. New cloud photos and videos store a 720 px preview (was 320 px); an older cloud photo gets a sharp preview the first time you open it full screen, kept on the phone (sealed; the newest 800; deleted on sign-out).
+- **Back up now** (Cloud → Settings) says what really happened: "Nothing new to back up. Everything is in your cloud." or "Backing up 12 new files", not "Backing up your folders" every time.
+- **The hub's web pages follow your phone's theme** (N-214): in a browser in light mode they take your day theme's colours and fonts, in dark mode your night theme's (Light and Dark keep the pages as they were).
+- **The web player** loads with the PRISM mark (its pieces lighting in turn, as in the app), and **+10 s / −10 s** no longer float "10 seconds" over the button: the arrow turns and springs back, and quick taps add up inside it (20, 30…) (N-215).
+
+**Removed**
+- Files → Apps → **Show system apps** (it showed nothing useful).
+
+**Added**
+- **A transfer ring** next to the hub mark in the top bar (N-213): it fills as files go between devices, both ways; with several at once it shows how many. Tap it to open Share on Receive or Send. A tick when they're done.
+- **Texts and broadcasts are announced like files** (N-213), with nothing to accept. In PRISM a notice slides down: "Text from Laptop" with **Copy** (and **Open** for a link), or "Pixel is live" with **Watch**. Outside PRISM, a notification does the same (the lock screen shows only who sent it). On the web page, a new text counts on **Receive** and shows there with Copy; a broadcast puts a dot on **Broadcast** and a **Watch** banner over the other pages. Share → Receive in the app lists the texts too.
+- **Saved to Received · Open**: a notification once a received file is saved; several within a minute are counted.
+- **Retry** on a send that failed or that you stopped (Share → Send), to the same devices.
+- **Send with PRISM Hub** in Android's share sheet (N-216): share files (one or many) or a text from any app, pick who gets them, Send. Files are copied into PRISM first and the copies deleted once sent.
+- Privacy policy **2026-12-08.1** (PRISM shows it once): texts in notifications, share-sheet copies, sharp cloud previews kept on the phone, the theme the pages ask for.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta91 (301)`; the new privacy policy shows once.
+- [ ] Library → Videos and Files → Videos: Continue watching is a tinted band edge to edge, the cards go past the right edge and scroll.
+- [ ] Files → Videos and Cloud → a folder's videos: **Group series** groups a show's episodes; opening a group lists them; Back returns.
+- [ ] Files → Settings has **Player memory** with Forget what you watched; Media → Settings no longer does.
+- [ ] Files → Images/Videos and the Cloud: tiles look sharp. Open an old cloud photo full screen, go back: its tile is sharp now.
+- [ ] Files → Apps: no Show system apps switch.
+- [ ] Cloud → Settings → Back up now with nothing new: "Nothing new to back up…"; take a photo, tap again: "Backing up 1 new file".
+- [ ] Send a big file between two devices and go to another side: the ring next to Hub fills; tap it: Share opens on the right tab.
+- [ ] From the browser, put a text on the Clipboard: the phone shows "Text from …" (in PRISM, a notice with Copy; outside, a notification with Copy). Copy pastes it. Share → Receive lists it.
+- [ ] From the phone, put a text on the Clipboard: the browser's Receive tab shows 1, and the text is there with Copy.
+- [ ] Start a broadcast: a joined phone shows "… is live · Watch" (notice or notification); the browser shows a dot on Broadcast and a Watch banner.
+- [ ] Receive a file with PRISM in the background: "Saved to Received" with Open opens it.
+- [ ] Send a file and stop it: **Retry** sends it again.
+- [ ] In Gallery (or any app), Share → **Send with PRISM Hub** → pick a device → Send: it arrives. Share a text: it lands on the hub's clipboard. With no hub: it says to connect first.
+- [ ] Open the hub in a browser in light and in dark mode with a theme picked for Day and Night: the page takes each theme's colours and fonts. Play a broadcast: the loading mark is PRISM's; tap +10 s three times quickly: the icon turns and reads 30, no floating text.
+- [ ] Everything in beta90's and earlier **Test this** below.
+
 ## 2.0.0-beta90 · 2026-12-07
 
 The owner: "add those optional ideas" (suggested after beta89), before one last full test and the first stable release.

@@ -366,3 +366,20 @@ button:active:not(:disabled),a.button:active,.button:active,[role=button]:active
 .row-text h3{overflow-wrap:anywhere;word-break:break-word}
 .row .actions{display:flex;flex-wrap:wrap;gap:.45rem}
 .code-boxes{flex-wrap:wrap}
+
+/* beta91 (owner): texts and broadcasts are announced like files. A dot on Broadcast until you look; a Watch banner
+   over the other pages until you open or dismiss it; new texts on Receive stand out until you've seen them. */
+.nav-dot{margin-left:auto;width:8px;height:8px;border-radius:50%;flex:none;background:#ff4d6d;box-shadow:0 0 0 3px rgba(255,77,109,.22);animation:badge-in .45s cubic-bezier(.3,1.6,.5,1) both}
+.live-banner{display:flex;align-items:center;gap:.85rem;padding:.8rem .9rem .8rem 1rem;margin:0 0 1.2rem;border-radius:22px;animation:pane-in .42s cubic-bezier(.2,.8,.2,1) both}
+.live-banner .broadcast-glyph{margin:0;flex:none;width:40px;height:30px}
+.live-banner .broadcast-glyph:before{width:28px;height:28px}.live-banner .broadcast-glyph:after{width:17px;height:17px}
+.live-banner-text{flex:1;min-width:0;display:grid;gap:.1rem}
+.live-banner-text strong{font-weight:620;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.live-banner-text span{font-size:.86rem;color:var(--muted)}
+.live-banner .button{min-height:40px;padding:0 16px}
+.live-banner .icon-button{width:40px;min-height:40px;border-radius:50%}
+#texts-head{margin:1.6rem 0 .8rem}
+.row.unseen{box-shadow:inset 3px 0 0 #82e0ff,inset 0 1px #ffffff09,0 7px 20px #0005}
+@media(max-width:650px){.nav-dot{margin-left:.4rem}.live-banner{flex-wrap:wrap}.live-banner-text{flex-basis:calc(100% - 110px)}}
+@media(max-width:350px){.nav-dot{margin-left:.25rem;align-self:flex-start;margin-top:.2rem}}
+@media (prefers-color-scheme: light){.row.unseen{box-shadow:inset 3px 0 0 #0e0e10,0 1px 2px #0000000d}}

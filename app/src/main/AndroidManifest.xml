@@ -221,6 +221,26 @@
             </intent-filter>
         </activity>
 
+        <!-- beta91 (owner: "Send from any app"): files and text from Android's share sheet, to devices in the hub. -->
+        <activity
+            android:name=".HubSendActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="Send with PRISM Hub"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Prism.QuickShare">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".PlaybackService"
             android:exported="true"
@@ -252,5 +272,6 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@style/Theme.Prism" />
         <receiver android:name=".files.InstallReceiver" android:exported="false" />
+        <receiver android:name=".ShareActionReceiver" android:exported="false" />
     </application>
 </manifest>

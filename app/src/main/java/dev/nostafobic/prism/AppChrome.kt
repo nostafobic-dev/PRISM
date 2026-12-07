@@ -222,6 +222,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                     Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
                         // beta59 (owner): while the hub is on (or this phone joined one), a small mark on every side.
                         HubIndicator { go(Destination.Hub) }
+                        // beta91 (owner): files going between devices, both ways, as a ring that fills; a tap opens Share.
+                        TransferRing { receiving -> ShareNav.receive.value = receiving; go(Destination.HubShare) }
                         // beta25: day, night or follow the phone, right in the top bar.
                         ThemeSwitch(prefs.theme) { value ->
                             store.setPreferences { it.copy(theme = value) }

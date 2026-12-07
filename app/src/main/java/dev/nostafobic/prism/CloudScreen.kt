@@ -138,6 +138,7 @@ import dev.nostafobic.prism.ui.shell.LargeTitle
 import dev.nostafobic.prism.ui.shell.PrismLazyPage
 import dev.nostafobic.prism.ui.shell.PrismPage
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 /** The Cloud tab (decision N-31): connect Telegram, set up the cloud's keys, then a file manager. */
 @Composable
@@ -1337,7 +1338,15 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         val pictures = entries.filter { it.kind == CloudNode.Kind.Image }
         viewer.show(pictures.map { n ->
             ViewerItem(n.id, n.name, cloudDate(n),
-                load = { max -> if (safe) cloud.safeImage(n) else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { decodePicture(cloud.fetchToCache(n, space), max) } },
+                load = { max ->
+                    if (safe) cloud.safeImage(n)
+                    else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        val file = cloud.fetchToCache(n, space)
+                        // beta91: a photo with an old, small preview gets a sharp one kept on this phone.
+                        cloud.keepSharpPreview(n, file)
+                        decodePicture(file, max)
+                    }
+                },
                 openElsewhere = if (safe) null else ({ scope.launch { runCatching { openElsewhere(context, GrabFiles.uriFor(context, cloud.fetchToCache(n, space)), n.name) } } }),
                 save = if (safe) null else ({
                     fly.fly(R.drawable.ic_download, "tab:cloud-backup")
@@ -1406,6 +1415,16 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
     // beta50 (owner): videos are their own kind, two to a row like the Library's.
     val grid = kind == "photos" || album != null
     val videos = kind == "videos"
+    // beta91 (owner: "the group series option … should be across the app"; chose the Videos views): series and sets of
+    // movies as one card, as in the Library, with the same switch (kept for the cloud) and a page per group.
+    val groupPrefs = remember { context.getSharedPreferences("prism.cloud.view", android.content.Context.MODE_PRIVATE) }
+    var grouping by remember { mutableStateOf(groupPrefs.getBoolean("group", true)) }
+    var openGroup by rememberSaveable(place) { mutableStateOf<String?>(null) }
+    val groupEntries = remember(entries, grouping, videos) {
+        if (!videos) emptyList() else if (grouping) VideoGroups.group(entries) { it.name } else entries.map { VideoGroups.Entry.Single(it) }
+    }
+    val shownGroup = groupEntries.firstNotNullOfOrNull { e -> (e as? VideoGroups.Entry.Group)?.takeIf { it.title == openGroup } }
+    BackHandler(shownGroup != null && !selecting) { openGroup = null }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val touch = remember { MediaGridTouch(gridState, scope) }
     gridTouch = touch
@@ -1462,6 +1481,12 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
             SortBar(sort, { sortKey = it.key }, selecting, { if (it) selecting = true else stop() },
                 if (folderId != null) ({ newFolder = true }) else null, tools)
         }
+        if (videos && entries.size > 1 && shownGroup == null) item(key = "grouping") {
+            dev.nostafobic.prism.design.GlassChoiceChip("Group series", grouping, {
+                grouping = !grouping
+                groupPrefs.edit().putBoolean("group", grouping).apply()
+            })
+        }
         when {
             entries.isEmpty() -> item(key = "empty") {
                 when {
@@ -1471,10 +1496,34 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
                     else -> EmptyState(R.drawable.ic_folder, "Your cloud is empty", "Tap the upload button above to add files, or make a folder.")
                 }
             }
-            videos -> videoRows(entries, { it.id }) { node, modifier, _ ->
-                CloudVideoCard(cloud, node, space, modifier, if (selecting) node.id in selected else null,
-                    onClick = { if (selecting) toggle(node.id) else openNode(node) },
-                    onHold = { if (!selecting) { selecting = true; selected.add(node.id) } else toggle(node.id) })
+            videos && shownGroup != null -> {
+                val group = shownGroup
+                item(key = "group-title") {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                        GlassIconButton(R.drawable.ic_chevron_back, "Back to all videos", { openGroup = null })
+                        Column(Modifier.weight(1f)) {
+                            PrismText(group.title, style = Prism.type.title, maxLines = 2)
+                            Note("${group.items.size} videos · ${Formatter.formatShortFileSize(context, group.items.sumOf { it.size })}")
+                        }
+                    }
+                }
+                videoRows(group.items, { it.id }) { node, modifier, index ->
+                    CloudVideoCard(cloud, node, space, modifier, if (selecting) node.id in selected else null,
+                        onClick = {
+                            if (selecting) toggle(node.id)
+                            else PlayerActivity.open(context, group.items.map { dev.nostafobic.prism.cloud.CloudStreams.uri(space, it) }, group.items.map { it.name }, index, secure = safe)
+                        },
+                        onHold = { if (!selecting) { selecting = true; selected.add(node.id) } else toggle(node.id) })
+                }
+            }
+            videos -> videoRows(groupEntries, { e -> when (e) { is VideoGroups.Entry.Single -> e.item.id; is VideoGroups.Entry.Group -> "group:" + e.title } }) { e, modifier, _ ->
+                when (e) {
+                    is VideoGroups.Entry.Single -> CloudVideoCard(cloud, e.item, space, modifier, if (selecting) e.item.id in selected else null,
+                        onClick = { if (selecting) toggle(e.item.id) else openNode(e.item) },
+                        onHold = { if (!selecting) { selecting = true; selected.add(e.item.id) } else toggle(e.item.id) })
+                    is VideoGroups.Entry.Group -> CloudVideoCard(cloud, e.items.first(), space, modifier, null,
+                        onClick = { openGroup = e.title }, onHold = {}, group = e)
+                }
             }
             else -> items(entries, key = { it.id }) { node ->
                 // beta27: rows slide into place, and out when they're deleted or moved.
@@ -2090,8 +2139,29 @@ private fun FolderBackupPanel(addFolder: () -> Unit) {
             ToggleRow("Wi-Fi only", "Don't use mobile data.", settings.wifiOnly, { update(settings.copy(wifiOnly = it)) })
             ToggleRow("Only while charging", null, settings.charging, { update(settings.copy(charging = it)) })
             val fly = dev.nostafobic.prism.design.LocalFlyFx.current
-            GlassButton("Back up now", { CameraBackup.runNow(context); fly.fly(R.drawable.ic_cloud_upload, "tab:cloud-backup"); toast.show("Backing up your folders") },
-                Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud_upload)
+            val scope = rememberCoroutineScope()
+            // beta91 (owner: it said "Backing up your folders" even with nothing to back up): it says it's checking, then
+            // what the run found: how many new files are going up, or that there's nothing new.
+            GlassButton("Back up now", {
+                val asked = System.currentTimeMillis()
+                CameraBackup.runNow(context)
+                toast.show(if (settings.wifiOnly) "Checking for new files (on Wi-Fi)…" else "Checking for new files…")
+                scope.launch {
+                    val found = kotlinx.coroutines.withTimeoutOrNull(120_000) {
+                        // The first report of the run that just started.
+                        CameraBackup.status.first { it.lastRun >= asked && (it.running || it.message.isNotBlank()) }
+                    } ?: return@launch
+                    when {
+                        found.running && found.waiting + found.uploaded > 0 -> {
+                            val n = found.waiting + found.uploaded
+                            fly.fly(R.drawable.ic_cloud_upload, "tab:cloud-backup")
+                            toast.show(if (n == 1) "Backing up 1 new file" else "Backing up $n new files")
+                        }
+                        found.uploaded == 0 && found.waiting <= 0 -> toast.show("Nothing new to back up. Everything is in your cloud.")
+                        else -> toast.show(found.message)
+                    }
+                }
+            }, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud_upload)
         }
     }
 }
@@ -2297,17 +2367,24 @@ private fun kindOf(node: CloudNode) = when (node.kind) {
 
 /** beta50: a cloud video as the Library's card: its preview, resolution and length from what was saved with it. */
 @Composable
-private fun CloudVideoCard(cloud: Cloud, node: CloudNode, space: CloudSpace, modifier: Modifier, selected: Boolean?, onClick: () -> Unit, onHold: () -> Unit) {
+private fun CloudVideoCard(cloud: Cloud, node: CloudNode, space: CloudSpace, modifier: Modifier, selected: Boolean?, onClick: () -> Unit, onHold: () -> Unit,
+    group: VideoGroups.Entry.Group<CloudNode>? = null) {
     val context = LocalContext.current
     val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, node.id, node.thumb) {
         value = if (node.thumb == null) null else runCatching { cloud.thumbnail(node, space) }.getOrNull()?.asImageBitmap()
     }
-    val title = node.name.substringBeforeLast('.')
+    val title = group?.title ?: node.name.substringBeforeLast('.')
     // beta89: how far you got in it (never for the Safe's videos, which aren't remembered).
     val memory by dev.nostafobic.prism.PlaybackMemory.version.collectAsState()
     val watched = remember(node.name, node.durationMs, memory, space) {
-        if (space == CloudSpace.Safe) 0f
+        if (space == CloudSpace.Safe || group != null) 0f
         else dev.nostafobic.prism.PlaybackMemory.forFile(context, node.name, node.durationMs)?.let { if (it.finished) 1f else it.progress } ?: 0f
+    }
+    // beta91: a series or set of movies: its count, and the stacked edge behind.
+    if (group != null) {
+        VideoTile(title, note = Formatter.formatShortFileSize(context, group.items.sumOf { it.size }), thumb = thumb, modifier = modifier,
+            corner = "${group.items.size} videos", stacked = true, label = "Open $title", onClick = onClick, onHold = null)
+        return
     }
     VideoTile(title, watched = watched, note = listOf(Formatter.formatShortFileSize(context, node.size), android.text.format.DateUtils.getRelativeTimeSpanString(cloudDate(node)).toString()).joinToString(" · "),
         thumb = thumb, modifier = modifier, resolution = resolutionLabel(node.width, node.height), corner = if (node.durationMs > 0) mediaClock(node.durationMs) else null,
@@ -2340,3 +2417,4 @@ private fun ChangeSafeSecret(cloud: Cloud, pin: Boolean, dismiss: () -> Unit) {
         Note("The Safe's files stay as they are, and your recovery key keeps working.")
     }
 }
+

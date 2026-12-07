@@ -150,6 +150,12 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
         return GrabFiles.publish(context, item.file, store.settings.value.destination.copy(section = "Received"), item.name)
     }
     override fun asset(name: String) = runCatching { context.assets.open("hub/$name") }.getOrNull()
+    private val themedRules by lazy { runCatching { context.assets.open("hub/themed.css").bufferedReader().use { it.readText() } }.getOrDefault("") }
+    override fun theme(): String {
+        val prefs = store.settings.value
+        return WebThemes.css(dev.nostafobic.prism.design.PrismLooks.of(prefs.dayLook), dev.nostafobic.prism.design.PrismLooks.of(prefs.nightLook), themedRules)
+    }
+    override fun font(name: String) = WebThemes.fonts[name]?.let { runCatching { context.resources.openRawResource(it) }.getOrNull() }
 
     /** What paired devices learn about a running broadcast: enough to open and join it (beta69: they're the only viewers). */
     private fun broadcastSummary() = broadcast.current?.let { obj("active" to true, "id" to it.id, "title" to it.title,
@@ -227,6 +233,8 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
             val saved = GrabFiles.publish(context, offer.file, store.settings.value.destination.copy(section = "Received"), offer.name)
             offer.saved = saved.name
             runCatching { offer.file.delete() }
+            // beta91 (owner): "Saved to Received · Open".
+            runCatching { ReceivedNotice.saved(context, saved) }
         } catch (e: Exception) {
             offer.saveError = userError(e)
         } finally { offer.saving = false }

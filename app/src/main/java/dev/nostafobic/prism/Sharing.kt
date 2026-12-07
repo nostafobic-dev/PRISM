@@ -46,8 +46,12 @@ internal data class RoomOffer(val id: String, val name: String, val mime: String
 /** The broadcast running on the hub this phone joined (beta69: connected devices watch it from Broadcast › Watch). */
 internal data class RoomBroadcast(val id: String, val title: String, val files: Int, val screen: Boolean, val party: Boolean)
 
+/** A text or link on the hub's shared clipboard (beta91: announced like files, with Copy). */
+internal data class RoomClip(val id: String, val from: String, val fromName: String, val text: String)
+
 /** What the room looks like from this phone: who it is there, who else is in, and the offers to and from it. */
-internal data class RoomState(val me: String, val devices: List<ShareDevice>, val offers: List<RoomOffer>, val broadcast: RoomBroadcast? = null)
+internal data class RoomState(val me: String, val devices: List<ShareDevice>, val offers: List<RoomOffer>, val broadcast: RoomBroadcast? = null,
+    val clips: List<RoomClip> = emptyList())
 
 /** The room this phone is in: its own hub ([HostRoom]) or another phone's that it joined ([JoinedRoom]). */
 internal interface ShareRoom {
@@ -63,14 +67,17 @@ internal interface ShareRoom {
     /** Downloads an accepted file sent to this phone (a joined phone; the hub phone saves its own as they arrive). */
     suspend fun fetch(id: String, into: File, progress: (Long) -> Unit)
     suspend fun collected(id: String)
+    /** Puts [text] on the hub's shared clipboard (beta91: from Android's share sheet). */
+    suspend fun clip(text: String)
 }
 
 /** This phone's own hub: offers go straight into its library, and its files are shared where they are, never copied. */
-internal class HostRoom(private val access: HubAccess, private val library: HubLibrary) : ShareRoom {
+internal class HostRoom(private val access: HubAccess, private val library: HubLibrary, private val board: HubBoard? = null) : ShareRoom {
     override val me = "host"
     override suspend fun look() = RoomState(me,
         access.peers().filter { it.id != me }.map { ShareDevice(it.id, it.name, false, it.app) },
-        library.offered(me).map { it.row() })
+        library.offered(me).map { it.row() },
+        clips = board?.list().orEmpty().map { RoomClip(it.id, it.fromId, it.fromName, it.text) })
     override suspend fun offer(to: String, file: ShareFile): String = withContext(Dispatchers.IO) {
         val source = file.file()
         // The offer points at the file itself; an offer for an existing file never deletes it.
@@ -82,6 +89,9 @@ internal class HostRoom(private val access: HubAccess, private val library: HubL
     override suspend fun withdraw(id: String) { runCatching { library.decline(id, me) } }
     override suspend fun fetch(id: String, into: File, progress: (Long) -> Unit) = throw IOException("The hub phone saves its own files.")
     override suspend fun collected(id: String) = Unit
+    override suspend fun clip(text: String) {
+        (board ?: throw IOException("The hub isn't running.")).post(access.host, text)
+    }
 }
 
 internal fun FileOffer.row() = RoomOffer(id, name, mime, size, from.id, from.name, to.id, to.name, status, offset, fetched, delivered, saveError)
@@ -106,6 +116,10 @@ internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
             },
             state.optJSONObject("broadcast")?.takeIf { it.optBoolean("active") }?.let { b ->
                 RoomBroadcast(b.optString("id"), b.optString("title"), b.optInt("files"), b.optBoolean("screen"), b.optBoolean("party"))
+            },
+            state.optJSONArray("clips").let { clips ->
+                (0 until (clips?.length() ?: 0)).map { clips!!.getJSONObject(it) }
+                    .map { RoomClip(it.optString("id"), it.optString("from"), it.optString("fromName"), it.optString("text")) }
             })
     }
 
@@ -175,6 +189,9 @@ internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
     override suspend fun collected(id: String) {
         runCatching { PhoneSend.call(link, "POST", "/api/action", JSONObject().put("op", "collected").put("id", id)) }
     }
+    override suspend fun clip(text: String) {
+        PhoneSend.call(link, "POST", "/api/action", JSONObject().put("op", "clip").put("text", text))
+    }
 }
 
 /**
@@ -220,6 +237,12 @@ internal object Sharing {
     private val broadcastFlow = MutableStateFlow<RoomBroadcast?>(null)
     /** The broadcast on the hub this phone joined, or null (none, or this phone is the hub). */
     val broadcast: StateFlow<RoomBroadcast?> = broadcastFlow.asStateFlow()
+    private val clipsFlow = MutableStateFlow<List<RoomClip>>(emptyList())
+    /** The hub's shared clipboard, newest first (beta91: the Receive view shows what others sent). */
+    val clips: StateFlow<List<RoomClip>> = clipsFlow.asStateFlow()
+    /** This phone's id in the room ("host" on the hub phone), once it has looked. */
+    @Volatile var me = ""
+        private set
 
     /** Where a joined phone keeps files while they download, and how it saves them into Received. Set by [attach]. */
     @Volatile internal var inbox: File? = null
@@ -264,7 +287,11 @@ internal object Sharing {
         val c = app.applicationContext
         context = c
         inbox = File(c.cacheDir, "share-in")
-        save = { file, name -> GrabFiles.publish(c, file, GrabStore.get(c).settings.value.destination.copy(section = "Received"), name).name }
+        save = { file, name ->
+            GrabFiles.publish(c, file, GrabStore.get(c).settings.value.destination.copy(section = "Received"), name)
+                // beta91 (owner): "Saved to Received · Open" when it's in.
+                .also { runCatching { ReceivedNotice.saved(c, it) } }.name
+        }
     }
 
     /** The hub phone's own hub, while it runs (set by HubService). */
@@ -351,13 +378,44 @@ internal object Sharing {
         tidy()
     }
 
+    /** Puts [text] on the hub's shared clipboard, for every connected device (beta91). */
+    suspend fun postText(text: String) = withContext(Dispatchers.IO) {
+        val room = roomFlow.value ?: throw IOException("Connect to a hub first.")
+        room.clip(text)
+        runCatching { poll(room) }
+        Unit
+    }
+
     fun clearFinished() { outgoingFlow.update { all -> all.filter { it.phase.active } }; tidy() }
+
+    /** Whether [batch] can be sent again: it failed or was stopped, and its file is still at hand. */
+    fun canRetry(rows: List<Outgoing>): Boolean =
+        rows.any { it.phase in RETRY } && rows.none { it.phase.active } && sources.containsKey(rows.first().batch) && roomFlow.value != null
+
+    /**
+     * beta91 (owner: "Retry a failed transfer"): sends [batch]'s failed or stopped rows again, from the start, to the same
+     * devices (by name, if one came back with a new id). Returns false when the file is gone (it was cleared).
+     */
+    fun retry(batch: Long): Boolean {
+        if (roomFlow.value == null || !sources.containsKey(batch)) return false
+        val now = devicesFlow.value
+        outgoingFlow.update { all ->
+            all.map { row ->
+                if (row.batch != batch || row.phase !in RETRY) return@map row
+                val to = now.firstOrNull { it.id == row.to.id } ?: now.firstOrNull { it.name == row.to.name } ?: row.to
+                row.copy(phase = Phase.Waiting, done = 0, message = "", offer = "", to = to)
+            }
+        }
+        PrismLog.i("share", "Sending a file again")
+        if (sender?.isActive != true) sender = scope.launch { run() }
+        return true
+    }
 
     private fun mark(key: Long, change: (Outgoing) -> Outgoing) = outgoingFlow.update { all -> all.map { if (it.key == key) change(it) else it } }
 
-    /** Deletes temporary files (an app's APK) once nothing is sending them any more. */
+    /** Deletes temporary files (an app's APK) once nothing is sending them any more, nor can send them again. */
     private fun tidy() {
-        val busy = outgoingFlow.value.filter { it.phase.active }.map { it.batch }.toSet()
+        val busy = outgoingFlow.value.filter { it.phase.active || it.phase in RETRY }.map { it.batch }.toSet()
         sources.entries.removeAll { (batch, file) ->
             (batch !in busy).also { done -> if (done && file.temp) scope.launch { runCatching { file.file().delete() } } }
         }
@@ -411,6 +469,10 @@ internal object Sharing {
         val state = room.look()
         devicesFlow.value = state.devices
         broadcastFlow.value = state.broadcast
+        clipsFlow.value = state.clips
+        me = state.me
+        // beta91 (owner): texts and a broadcast starting are announced like files, with nothing to accept.
+        runCatching { RoomNotices.look(context, room, state) }
         val offers = state.offers.associateBy { it.id }
         // What this phone is sending.
         outgoingFlow.update { all ->
@@ -521,6 +583,7 @@ internal object Sharing {
     private fun left() {
         devicesFlow.value = emptyList()
         broadcastFlow.value = null
+        clipsFlow.value = emptyList()
         outgoingFlow.update { all -> all.map { if (it.phase.active) it.copy(phase = Phase.Failed, message = "Disconnected") else it } }
         incomingFlow.update { all -> all.filter { !it.phase.active || it.phase == InPhase.Saving }.map { kept[it.id] ?: it } }
         accepted.clear()
@@ -530,8 +593,12 @@ internal object Sharing {
     /** For tests: forget everything. */
     internal fun reset() {
         stop(); sender?.cancel(); fetcher?.cancel()
-        outgoingFlow.value = emptyList(); incomingFlow.value = emptyList(); kept.clear(); hidden.clear(); accepted.clear(); sources.clear()
+        outgoingFlow.value = emptyList(); incomingFlow.value = emptyList(); clipsFlow.value = emptyList(); kept.clear(); hidden.clear(); accepted.clear(); sources.clear()
+        RoomNotices.reset()
     }
+
+    /** What can be sent again ([retry]). */
+    private val RETRY = setOf(Phase.Failed, Phase.Stopped)
 
     /** A row whose offer was accepted and waits for its upload. */
     private const val READY = "ready"

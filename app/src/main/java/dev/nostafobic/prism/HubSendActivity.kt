@@ -1,0 +1,238 @@
+package dev.nostafobic.prism
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.OpenableColumns
+import android.text.format.Formatter
+import android.view.WindowManager
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import dev.nostafobic.prism.design.ButtonKind
+import dev.nostafobic.prism.design.ErrorNote
+import dev.nostafobic.prism.design.GlassButton
+import dev.nostafobic.prism.design.GlassChoiceChip
+import dev.nostafobic.prism.design.GlassIconButton
+import dev.nostafobic.prism.design.GlassProgress
+import dev.nostafobic.prism.design.GlassStyle
+import dev.nostafobic.prism.design.Note
+import dev.nostafobic.prism.design.Prism
+import dev.nostafobic.prism.design.PrismColors
+import dev.nostafobic.prism.design.PrismRadius
+import dev.nostafobic.prism.design.PrismSpace
+import dev.nostafobic.prism.design.PrismText
+import dev.nostafobic.prism.design.PrismTheme
+import dev.nostafobic.prism.design.glass
+import dev.nostafobic.prism.design.prismFx
+import dev.nostafobic.prism.design.rememberPrismFx
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * beta91 (owner: "Send from any app"): PRISM in Android's share sheet for files (any kind, one or many) and text. It
+ * sends them to devices in the hub this phone runs or joined, like Share › Send: choose who, then Send. The files are
+ * copied into PRISM first (the app that shared them only lends them while this sheet is open) and the copies are deleted
+ * once they're sent, or cleared. A text or link goes on the hub's shared clipboard.
+ */
+class HubSendActivity : ComponentActivity() {
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) dev.nostafobic.prism.design.TapOrigin.down(ev.rawX, ev.rawY)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    /** One shared file: where it is and what it's called. */
+    internal data class Shared(val uri: Uri, val name: String, val size: Long, val mime: String)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Sharing.attach(applicationContext)
+        val files = shared(intent)
+        val text = if (files.isEmpty()) intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty() else ""
+        if (files.isEmpty() && text.isEmpty()) {
+            Toast.makeText(this, "Nothing to send.", Toast.LENGTH_SHORT).show(); finish(); return
+        }
+        window.setLayout((resources.displayMetrics.widthPixels * .94).toInt().coerceAtMost((480 * resources.displayMetrics.density).toInt()),
+            WindowManager.LayoutParams.WRAP_CONTENT)
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+            window.attributes = window.attributes.apply { blurBehindRadius = 56 }
+            window.setDimAmount(.25f)
+        } else window.setDimAmount(.55f)
+        setFinishOnTouchOutside(true)
+        val store = GrabStore.get(this)
+        setContent {
+            val prefs by store.settings.collectAsState()
+            val fx = rememberPrismFx()
+            PrismTheme(glass = GlassStyle(prefs.glassIntensity), look = dev.nostafobic.prism.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
+                Column(
+                    Modifier.fillMaxWidth().glass(RoundedCornerShape(PrismRadius.sheet), GlassStyle.Tinted).prismFx(fx, RoundedCornerShape(PrismRadius.sheet)).padding(PrismSpace.xl),
+                    verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s + 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PrismLogo(Modifier.size(34.dp))
+                        PrismText("Send with PRISM Hub", Modifier.weight(1f), style = Prism.type.title)
+                        GlassIconButton(R.drawable.ic_close, "Dismiss", ::finish, tint = PrismColors.Muted)
+                    }
+                    SendSheet(files, text, onDone = { message ->
+                        runOnUiThread { fx.success(); Toast.makeText(this@HubSendActivity, message, Toast.LENGTH_SHORT).show(); finish() }
+                    }, onFailed = { runOnUiThread { fx.failure() } }, openApp = {
+                            startActivity(Intent(this@HubSendActivity, PrismActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                            finish()
+                        })
+                }
+            }
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun SendSheet(files: List<Shared>, text: String, onDone: (String) -> Unit, onFailed: () -> Unit, openApp: () -> Unit) {
+        val room by Sharing.room.collectAsState()
+        val devices by Sharing.devices.collectAsState()
+        val scope = rememberCoroutineScope()
+        var chosen by remember { mutableStateOf(emptyList<String>()) }
+        var copying by remember { mutableStateOf<Float?>(null) }
+        var error by remember { mutableStateOf("") }
+        val total = files.sumOf { it.size.coerceAtLeast(0) }
+        PrismText(when {
+            files.isEmpty() -> text
+            files.size == 1 -> files.first().name
+            else -> "${files.size} files"
+        }, style = Prism.type.callout, color = PrismColors.Muted, maxLines = 3)
+        if (files.isNotEmpty() && total > 0) Note(Formatter.formatShortFileSize(this, total))
+        if (room == null) {
+            Note("Connect first: start this phone's hub, or join the hub on another phone, in PRISM › Hub. Then share again.")
+            GlassButton("Open PRISM", openApp, Modifier.fillMaxWidth(), icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
+            return
+        }
+        if (files.isEmpty()) {
+            // A text or link: on the hub's clipboard, for every device.
+            Note("It goes on the hub's shared clipboard, for every connected device.")
+            ErrorNote(error)
+            GlassButton("Send to devices", {
+                scope.launch {
+                    runCatching { Sharing.postText(text) }.onSuccess { onDone("Shared with your devices.") }
+                        .onFailure { e -> error = userError(e); onFailed() }
+                }
+            }, Modifier.fillMaxWidth(), icon = R.drawable.ic_clipboard, kind = ButtonKind.Primary)
+            return
+        }
+        if (devices.isEmpty()) {
+            Note("Nobody else is in the hub yet. Pair a device in PRISM › Hub; it shows here once it's connected.")
+            return
+        }
+        val everyone = chosen.isEmpty() || devices.size == 1
+        PrismText("Send to", style = Prism.type.label)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            if (devices.size > 1) GlassChoiceChip("Everyone · ${devices.size}", everyone, { chosen = emptyList() })
+            devices.forEach { device ->
+                val on = !everyone && device.id in chosen || devices.size == 1
+                GlassChoiceChip(senderName(device.id, device.name), on, { if (devices.size > 1) chosen = if (device.id in chosen) chosen - device.id else chosen + device.id })
+            }
+        }
+        copying?.let { GlassProgress(it); Note("Getting the files ready…") }
+        ErrorNote(error)
+        GlassButton(if (files.size == 1) "Send" else "Send ${files.size} files", {
+            if (copying != null) return@GlassButton
+            val to = if (everyone) devices else devices.filter { it.id in chosen }
+            scope.launch {
+                copying = 0f
+                val ready = runCatching { copyIn(files) { copying = it } }
+                copying = null
+                ready.onSuccess { picked ->
+                    Sharing.send(picked, to)
+                    onDone(if (to.size == 1) "Sending to ${senderName(to.first().id, to.first().name)}. Follow it in PRISM › Share."
+                        else "Sending to ${to.size} devices. Follow it in PRISM › Share.")
+                }.onFailure { e -> error = userError(e); onFailed() }
+            }
+        }, Modifier.fillMaxWidth(), icon = R.drawable.ic_share, kind = ButtonKind.Primary, enabled = copying == null)
+    }
+
+    /** Copies the shared files into PRISM's own space ([ShareFile.temp]: deleted once sent or cleared). */
+    private suspend fun copyIn(files: List<Shared>, progress: (Float) -> Unit): List<ShareFile> = withContext(Dispatchers.IO) {
+        val folder = File(cacheDir, "share-sheet/${System.currentTimeMillis()}").apply { mkdirs() }
+        val total = files.sumOf { it.size.coerceAtLeast(0) }.coerceAtLeast(1)
+        var copied = 0L
+        var shown = -1
+        try { files.mapIndexed { index, f ->
+            val target = File(folder, "$index-${sanitizeName(f.name)}")
+            val input = contentResolver.openInputStream(f.uri) ?: throw java.io.IOException("${f.name} can't be read.")
+            input.use { inp ->
+                target.outputStream().use { out ->
+                    val buffer = ByteArray(256 * 1024)
+                    while (true) {
+                        val n = inp.read(buffer)
+                        if (n < 0) break
+                        out.write(buffer, 0, n); copied += n
+                        val percent = (copied * 100 / total).toInt()
+                        if (percent != shown) { shown = percent; withContext(Dispatchers.Main) { progress((copied.toFloat() / total).coerceIn(0f, 1f)) } }
+                        ensureActive()
+                    }
+                }
+            }
+            ShareFile(f.name, target.length(), f.mime, temp = true) { target }
+        } } catch (e: Throwable) {
+            // Stopped (the sheet closed) or failed: nothing half-copied stays behind.
+            folder.deleteRecursively(); throw e
+        }
+    }
+
+    /** The files in a SEND or SEND_MULTIPLE, with their names and sizes. */
+    private fun shared(intent: Intent?): List<Shared> {
+        intent ?: return emptyList()
+        val uris = when (intent.action) {
+            Intent.ACTION_SEND -> listOfNotNull(stream(intent))
+            Intent.ACTION_SEND_MULTIPLE -> streams(intent)
+            else -> emptyList()
+        }
+        // Only files another app lends through its own content provider: never a raw file path, nor PRISM's own files
+        // (an app can't use this sheet to send what's private to PRISM).
+        return uris.filter { it.scheme == "content" && it.authority?.startsWith(packageName) == false }.take(MOST).mapNotNull { uri ->
+            runCatching {
+                var name = uri.lastPathSegment?.substringAfterLast('/') ?: "file"
+                var size = -1L
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) {
+                        c.getString(0)?.takeIf { it.isNotBlank() }?.let { name = it }
+                        if (!c.isNull(1)) size = c.getLong(1)
+                    }
+                }
+                Shared(uri, sanitizeName(name), size, contentResolver.getType(uri) ?: GrabFiles.mimeType(name))
+            }.getOrNull()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun stream(intent: Intent): Uri? =
+        if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java) else intent.getParcelableExtra(Intent.EXTRA_STREAM)
+
+    @Suppress("DEPRECATION")
+    private fun streams(intent: Intent): List<Uri> =
+        (if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        else intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)).orEmpty()
+
+    private companion object {
+        /** At most this many files in one share (as in Share › Send). */
+        const val MOST = 1000
+    }
+}

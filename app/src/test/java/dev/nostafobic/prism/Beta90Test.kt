@@ -47,7 +47,7 @@ import kotlin.math.abs
 
 /**
  * beta90 (owner: "add those optional ideas"): Up next between videos, with a 5-second countdown (Play now, Cancel),
- * and small pictures above the seek bar while scrubbing. Pictures: app/build/screenshots/beta90-*.png.
+ * (beta91: the seek previews were dropped at the owner's word). Pictures: app/build/screenshots/beta90-*.png.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -160,39 +160,4 @@ class Beta90Test {
         assertTrue(played); assertTrue(cancelled)
     }
 
-    @Test fun scrubbingShowsAPictureOfTheVideo() {
-        val magenta = android.graphics.Color.rgb(255, 0, 255)
-        val picture = Bitmap.createBitmap(320, 180, Bitmap.Config.ARGB_8888).apply { eraseColor(magenta) }.asImageBitmap()
-        val asked = ArrayList<Long>()
-        compose.setContent {
-            PrismTheme(dark = true) {
-                Box(Modifier.fillMaxSize().background(Color(0xFF101114)), contentAlignment = Alignment.BottomCenter) {
-                    GlassSeekBar({ 600_000 }, { 3_600_000 }, {}, Modifier.padding(24.dp).fillMaxWidth().testTag("seek"), label = ::mediaClock, color = Color.White,
-                        preview = { ms -> asked += ms; picture })
-                }
-            }
-        }
-        compose.onNodeWithTag("seek").performTouchInput { down(Offset(width * 0.5f, height / 2f)); moveBy(Offset(10f, 0f)) }
-        compose.waitForIdle()
-        val shot = frame()
-        save(shot, "beta90-seek-preview")
-        var n = 0
-        for (y in 0 until shot.height step 3) for (x in 0 until shot.width step 3) {
-            val px = shot.getPixel(x, y)
-            if (abs(android.graphics.Color.red(px) - 255) < 20 && android.graphics.Color.green(px) < 30 && abs(android.graphics.Color.blue(px) - 255) < 20) n++
-        }
-        assertTrue("the picture shows above the time ($n)", n > 200)
-        // Asked for the time under the finger (a little past the middle of an hour: about 30 min), in 2-second steps.
-        assertTrue("asked $asked", asked.any { abs(it - 1_800_000) <= 40_000 && it % 2_000 == 0L })
-        compose.onNodeWithTag("seek").performTouchInput { up() }
-    }
-
-    @Test fun onlyFilesOnThePhoneHavePictures() {
-        val p = SeekPreviews(context)
-        assertTrue(p.usable(Uri.parse("content://media/external/video/1")))
-        assertTrue(p.usable(Uri.parse("file:///sdcard/Movies/a.mkv")))
-        assertTrue(!p.usable(Uri.parse("prism-cloud://cloud/abc")))
-        assertTrue(!p.usable(Uri.parse("https://example.com/a.mp4")))
-        assertTrue(!p.usable(null))
-    }
 }

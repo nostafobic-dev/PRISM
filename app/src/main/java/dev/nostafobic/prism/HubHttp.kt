@@ -23,6 +23,10 @@ internal interface HubRoutes {
     fun state(peer: HubPeer): JSONObject
     fun action(peer: HubPeer, data: JSONObject): JSONObject
     fun asset(name: String): InputStream?
+    /** beta91: the pages in the phone's themes ([WebThemes]); "" keeps their own look. */
+    fun theme(): String = ""
+    /** beta91: one of the themes' font files, by name ([WebThemes.fonts]). */
+    fun font(name: String): InputStream? = null
     /** Changes whenever bundled web assets change, for ETag revalidation. */
     val assetVersion: String get() = "1"
 }
@@ -271,6 +275,24 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             path == "/" -> "index.html"
             Regex("/b/[A-Za-z0-9_-]{8,40}/?").matches(path) -> "watch.html"
             else -> path.removePrefix("/")
+        }
+        // beta91: the phone's themes for the pages, and their fonts.
+        if (name == "theme.css") {
+            val css = routes.theme()
+            val tag = "\"theme-${css.hashCode().toUInt().toString(16)}\""
+            if (req.headers["if-none-match"] == tag) return notModified(tag, "no-cache")
+            return newFixedLengthResponse(Response.Status.OK, "text/css; charset=utf-8", css).also {
+                it.addHeader("ETag", tag); it.addHeader("Cache-Control", "no-cache")
+            }
+        }
+        if (name.startsWith("font/") && name.endsWith(".ttf")) {
+            val file = name.removePrefix("font/").removeSuffix(".ttf")
+            val tag = "\"${routes.assetVersion}-$file\""
+            if (req.headers["if-none-match"] == tag) return notModified(tag, "max-age=86400")
+            val input = WebThemes.fonts[file]?.let { routes.font(file) } ?: throw HubError(404, "Font unavailable.")
+            return newChunkedResponse(Response.Status.OK, "font/ttf", input).also {
+                it.addHeader("ETag", tag); it.addHeader("Cache-Control", "max-age=86400")
+            }
         }
         val mime = STATIC[name] ?: throw HubError(404, "Page unavailable.")
         val tag = "\"${routes.assetVersion}-$name\""

@@ -93,7 +93,10 @@ import java.io.File
 @Composable
 internal fun ShareTab(go: (Destination) -> Unit) {
     val room by Sharing.room.collectAsStateWithLifecycle()
-    var receiving by rememberSaveable { mutableStateOf(false) }
+    var receiving by rememberSaveable { mutableStateOf(ShareNav.receive.value ?: false) }
+    // beta91: the top bar's transfer ring opens Share on the view that has the files moving.
+    val asked by ShareNav.receive.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(asked) { asked?.let { receiving = it; ShareNav.receive.value = null } }
     if (room == null) { ConnectFirst(go); return }
     SubTabs(listOf(false to "Send", true to "Receive"), receiving, { receiving = it }) { receive ->
         if (receive) ReceivePage() else SendPage(null)
@@ -327,6 +330,7 @@ private fun SendBar(count: Int, picks: List<Pick>, to: List<ShareDevice>, clear:
 @Composable
 private fun SendingPanel(outgoing: List<Sharing.Outgoing>) {
     val context = LocalContext.current
+    val toast = dev.nostafobic.prism.design.LocalToast.current
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes.coerceAtLeast(0))
     GlassPanel {
         val active = outgoing.count { it.phase.active }
@@ -339,6 +343,10 @@ private fun SendingPanel(outgoing: List<Sharing.Outgoing>) {
                     if (rows.all { it.phase == Sharing.Phase.Done }) dev.nostafobic.prism.design.DrawnCheck(true, Modifier.size(22.dp), color = PrismColors.Mint,
                         ink = PrismColors.Background, label = "Delivered")
                     else if (rows.any { it.phase.active }) GlassButton("Stop", { Sharing.stop(batch) }, icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
+                    // beta91 (owner: "Retry a failed transfer"): failed or stopped, it can go again from the start.
+                    else if (Sharing.canRetry(rows)) GlassButton("Retry", {
+                        if (!Sharing.retry(batch)) toast.show("That file was cleared. Pick it again to send it.")
+                    }, icon = R.drawable.ic_share, kind = ButtonKind.Secondary)
                 }
                 rows.forEach { row ->
                     val who = senderName(row.to.id, row.to.name)
@@ -444,8 +452,43 @@ private fun ReceivedList(onAdd: () -> Unit) {
                 }
                 if (incoming.any { !it.phase.active }) GlassButton("Clear finished", Sharing::clearReceived, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Secondary)
             }
+            ReceivedTexts()
         }
         GlassFab(R.drawable.ic_add, "Send files", onAdd, Modifier.align(Alignment.BottomEnd)
             .padding(end = PrismSpace.l, bottom = dev.nostafobic.prism.design.LocalPullBottomInset.current))
+    }
+}
+
+/**
+ * beta91 (owner: texts sent from the hub are announced like files): what other devices put on the hub's clipboard, under
+ * the files, newest first, with Copy (and Open for a link). Kept while the hub runs, as on the web page.
+ */
+@Composable
+private fun ReceivedTexts() {
+    val context = LocalContext.current
+    val toast = dev.nostafobic.prism.design.LocalToast.current
+    val clips by Sharing.clips.collectAsStateWithLifecycle()
+    val theirs = clips.filter { it.from != Sharing.me }
+    if (theirs.isEmpty()) return
+    GlassPanel {
+        SectionTitle("Texts", "${theirs.size} from your devices")
+        theirs.take(10).forEachIndexed { index, clip ->
+            if (index > 0) GlassDivider()
+            Column(Modifier.entrance(), verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
+                Note("From ${senderName(clip.from, clip.fromName)}")
+                PrismText(clip.text, style = Prism.type.body, maxLines = 6)
+                ButtonRow {
+                    GlassButton("Copy", {
+                        context.getSystemService(android.content.ClipboardManager::class.java)
+                            ?.setPrimaryClip(android.content.ClipData.newPlainText("PRISM", clip.text))
+                        toast.show("Copied")
+                    }, Modifier.weight(1f), icon = R.drawable.ic_copy, kind = ButtonKind.Secondary)
+                    RoomNotices.link(clip.text)?.let { url ->
+                        GlassButton("Open", { runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, url)) } },
+                            Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Quiet)
+                    }
+                }
+            }
+        }
     }
 }

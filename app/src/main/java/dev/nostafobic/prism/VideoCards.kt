@@ -29,6 +29,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items as rowItems
@@ -126,18 +129,48 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
 /**
  * beta89 (owner chose "Continue watching"): the videos you stopped part-way, newest first, as a row of cards that
  * scrolls sideways; a tap carries on where you were. Nothing shows when there are none.
+ * beta91 (owner: "make a highlight style effect … so it catches the user's eye and feels like a different section";
+ * the cards were cut before the screen's edge): a band in the theme's accent tint across the whole width, the title
+ * with a play mark, and the cards running to the screen's edge, cut there like YouTube's.
  */
 @Composable
 internal fun ContinueWatching(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit) {
     if (items.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-        GroupLabel("Continue watching")
-        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
+    val pad = dev.nostafobic.prism.ui.shell.LocalPagePadding.current
+    val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val start = pad.calculateStartPadding(direction)
+    val end = pad.calculateEndPadding(direction)
+    val tint = dev.nostafobic.prism.design.brightAccent()
+    Column(
+        Modifier.bleedSides(start, end)
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint.copy(alpha = 0.2f), tint.copy(alpha = 0.07f))))
+            .padding(top = PrismSpace.m, bottom = PrismSpace.l),
+        verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
+    ) {
+        Row(Modifier.padding(start = start, end = end), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            Box(Modifier.size(26.dp).background(tint, CircleShape), contentAlignment = Alignment.Center) {
+                PrismIcon(R.drawable.ic_play, null, size = 13.dp, tint = dev.nostafobic.prism.design.meniscusInk(tint))
+            }
+            PrismText("Continue watching", style = Prism.type.headline)
+            PrismText("${items.size}", style = Prism.type.label, color = PrismColors.Muted)
+        }
+        androidx.compose.foundation.lazy.LazyRow(
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(start = start, end = end),
+            horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
+        ) {
             rowItems(items, key = { it.uri.toString() }) { item ->
-                VideoCard(item, Modifier.width(196.dp), onClick = { onOpen(item) }, onHold = null)
+                VideoCard(item, Modifier.width(212.dp), onClick = { onOpen(item) }, onHold = null)
             }
         }
     }
+}
+
+/** Lets this reach [start] and [end] further out to the sides (past the page's padding) while its place stays the same. */
+private fun Modifier.bleedSides(start: androidx.compose.ui.unit.Dp, end: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
+    val left = start.roundToPx(); val right = end.roundToPx()
+    val wider = if (constraints.hasBoundedWidth) constraints.copy(minWidth = constraints.maxWidth + left + right, maxWidth = constraints.maxWidth + left + right) else constraints
+    val p = measurable.measure(wider)
+    layout((p.width - left - right).coerceAtLeast(0), p.height) { p.place(-left, 0) }
 }
 
 /** The videos among [all] that were stopped part-way (PlaybackMemory), newest first. */

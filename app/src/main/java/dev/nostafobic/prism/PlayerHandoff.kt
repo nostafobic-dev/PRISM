@@ -22,11 +22,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.border
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.dp
 
 /**
  * beta89 (owner's recordings: "the screen flashes between switches"): moving a video between the full player and the
@@ -96,48 +91,3 @@ internal fun HandoffStill(modifier: Modifier = Modifier) {
     if (alpha > 0f) Image(image, null, modifier.graphicsLayer { this.alpha = alpha }, contentScale = ContentScale.FillBounds)
 }
 
-/**
- * beta90 (owner: "add those optional ideas"): small pictures of the video while you drag the seek bar or swipe to seek,
- * read from the file itself at the nearest keyframe (fast), every 2 s of the video, a few dozen kept. Only files on
- * the phone: a cloud video streams, so it shows the time alone, and the Safe's files are never read here.
- */
-internal class SeekPreviews(private val context: android.content.Context) {
-    private var uri: android.net.Uri? = null
-    private var retriever: android.media.MediaMetadataRetriever? = null
-    private val cache = android.util.LruCache<Long, ImageBitmap>(48)
-    private val lock = kotlinx.coroutines.sync.Mutex()
-
-    fun usable(uri: android.net.Uri?) = uri != null && (uri.scheme == "content" || uri.scheme == "file")
-
-    suspend fun frame(uri: android.net.Uri, ms: Long): ImageBitmap? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        lock.lock()
-        try {
-            if (uri != this@SeekPreviews.uri) { runCatching { retriever?.release() }; retriever = null; cache.evictAll(); this@SeekPreviews.uri = uri }
-            val at = ms.coerceAtLeast(0) / BUCKET_MS * BUCKET_MS
-            cache.get(at)?.let { return@withContext it }
-            val r = retriever ?: runCatching { android.media.MediaMetadataRetriever().also { it.setDataSource(context, uri) } }.getOrNull()?.also { retriever = it }
-                ?: return@withContext null
-            runCatching { r.getScaledFrameAtTime(at * 1000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 180) }.getOrNull()
-                ?.asImageBitmap()?.also { cache.put(at, it) }
-        } finally { lock.unlock() }
-    }
-
-    fun release() { runCatching { retriever?.release() }; retriever = null; cache.evictAll() }
-
-    companion object { const val BUCKET_MS = 2_000L }
-}
-
-/** The picture at [ms] from [preview] (the last one stays while the next is read), for the seek bubble and the swipe. */
-@Composable
-internal fun SeekPreview(preview: suspend (Long) -> ImageBitmap?, ms: () -> Long, modifier: Modifier = Modifier) {
-    var shown by remember { mutableStateOf<ImageBitmap?>(null) }
-    val bucket = ms() / SeekPreviews.BUCKET_MS
-    LaunchedEffect(bucket) { preview(bucket * SeekPreviews.BUCKET_MS)?.let { shown = it } }
-    val image = shown ?: return
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
-    Image(image, null, modifier
-        .width(168.dp)
-        .aspectRatio(image.width.toFloat() / image.height.coerceAtLeast(1))
-        .clip(shape)
-        .border(1.5.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f), shape), contentScale = ContentScale.Crop)
-}

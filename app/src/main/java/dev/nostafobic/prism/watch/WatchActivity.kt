@@ -395,9 +395,10 @@ class WatchActivity : ComponentActivity() {
     companion object {
         private const val BROADCAST = "broadcast"
         /** Watches broadcast [id] on the hub this phone joined. */
-        fun open(context: Context, id: String) {
-            context.startActivity(Intent(context, WatchActivity::class.java).putExtra(BROADCAST, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
+        fun open(context: Context, id: String) = context.startActivity(intent(context, id))
+        /** beta91: also what the "… is live" notification opens. */
+        fun intent(context: Context, id: String): Intent =
+            Intent(context, WatchActivity::class.java).putExtra(BROADCAST, id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 }
 

@@ -11,6 +11,8 @@
   <title>PRISM · Broadcast</title>
   <link rel="icon" href="/brand.png">
   <link rel="stylesheet" href="/watch.css">
+  <!-- beta91: the phone's day and night themes (served by the phone; empty for plain Light and Dark). -->
+  <link rel="stylesheet" href="/theme.css">
   <script type="module" src="/watch.js"></script>
 </head>
 <body>
@@ -21,6 +23,8 @@
     <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="M5.9 6.2C5 5.6 4 6.2 4 7.2v9.6c0 1 1 1.6 1.9 1l7.3-4.8c.8-.5.8-1.5 0-2z"/><rect fill="currentColor" x="15.5" y="5.5" width="3.5" height="13" rx="1"/></symbol>
     <symbol id="i-prev" viewBox="0 0 24 24"><path fill="currentColor" d="M18.1 6.2c.9-.6 1.9 0 1.9 1v9.6c0 1-1 1.6-1.9 1L10.8 13c-.8-.5-.8-1.5 0-2z"/><rect fill="currentColor" x="5" y="5.5" width="3.5" height="13" rx="1"/></symbol>
     <symbol id="i-back10" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 9.2A8 8 0 1 1 4 12.8"/><path d="M4.2 4.8v4.6h4.6"/><path d="M9.6 10.2l1-.6v5.6" stroke-width="1.6"/><ellipse cx="14.3" cy="12.4" rx="1.7" ry="2.8" stroke-width="1.6"/></g></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.6 9.2A8 8 0 1 1 4 12.8"/><path d="M4.2 4.8v4.6h4.6"/></g></symbol>
+    <symbol id="i-fwd" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 9.2A8 8 0 1 0 20 12.8"/><path d="M19.8 4.8v4.6h-4.6"/></g></symbol>
     <symbol id="i-fwd10" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19.4 9.2A8 8 0 1 0 20 12.8"/><path d="M19.8 4.8v4.6h-4.6"/><path d="M8.4 10.2l1-.6v5.6" stroke-width="1.6"/><ellipse cx="13.1" cy="12.4" rx="1.7" ry="2.8" stroke-width="1.6"/></g></symbol>
     <symbol id="i-volume" viewBox="0 0 24 24"><path fill="currentColor" d="M4.5 9h3.1l3.7-3.1c.6-.5 1.5-.1 1.5.7v10.8c0 .8-.9 1.2-1.5.7L7.6 15H4.5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"/><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M15.6 9.2a4 4 0 0 1 0 5.6"/><path d="M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></g></symbol>
     <symbol id="i-volume-low" viewBox="0 0 24 24"><path fill="currentColor" d="M4.5 9h3.1l3.7-3.1c.6-.5 1.5-.1 1.5.7v10.8c0 .8-.9 1.2-1.5.7L7.6 15H4.5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z"/><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M15.6 9.2a4 4 0 0 1 0 5.6"/></symbol>
@@ -111,7 +115,8 @@
           <div class="flash" id="flash" aria-hidden="true"><svg><use href="#i-play"/></svg></div>
           <div class="seek-ripple left" id="ripple-left" aria-hidden="true"><svg><use href="#i-back10"/></svg><span>10 seconds</span></div>
           <div class="seek-ripple right" id="ripple-right" aria-hidden="true"><svg><use href="#i-fwd10"/></svg><span>10 seconds</span></div>
-          <div class="spinner" id="spinner" hidden aria-hidden="true"></div>
+          <!-- beta91 (owner): the loading mark of the app's player: the PRISM mark's four pieces, lit one after another. -->
+          <div class="spinner" id="spinner" hidden aria-hidden="true"><svg viewBox="-6 -6 112 112"><path class="top" d="M41.67,5.2C41.27,1.21 45.71,-1.42 49.02,0.84L90.29,29.08C92.75,30.77 92.12,34.56 89.24,35.36L66.84,41.56C64.62,42.17 62.24,41.8 60.31,40.52L46.88,31.61C45.16,30.47 44.04,28.62 43.83,26.57Z"/><path class="left" d="M10.56,65.05C5.65,67.22 0.71,62.04 3.12,57.24L5.46,52.54C5.76,51.94 6.08,51.35 6.41,50.77L30.14,8.71C31.79,5.78 36.24,6.68 36.61,10.03L40.72,46.75C41.03,49.58 39.47,52.29 36.87,53.44Z"/><path class="right" d="M60.68,55.05C60.68,52.36 62.39,49.97 64.93,49.1L90.57,40.3C94.9,38.81 98.85,43.33 96.8,47.42L96.12,48.79C95.5,50.03 94.78,51.21 93.97,52.33L66.99,89.68C65.01,92.42 60.68,91.02 60.68,87.64Z"/><path class="bottom" d="M12.65,76.99C9.87,75.23 10.29,71.05 13.37,69.87L48.16,56.57C48.81,56.32 49.5,56.19 50.2,56.19L50.59,56.19C53.17,56.19 55.26,58.29 55.26,60.87L55.26,95.24C55.26,99.05 51.06,101.36 47.84,99.32Z"/></svg></div>
           <div class="live-top" id="live-top" hidden><span class="live-badge"><i></i>LIVE</span><span id="live-stats" class="live-stats"></span></div>
           <button id="live-sound" type="button" class="button primary small live-sound" hidden><svg><use href="#i-volume"/></svg><span>Tap for sound</span></button>
           <button id="party-sound" type="button" class="button primary small live-sound" hidden><svg><use href="#i-volume"/></svg><span>Tap for sound</span></button>
@@ -144,9 +149,9 @@
                 <!-- beta11: play sits in the middle with the skip buttons, compact. -->
                 <div class="group transport">
                   <button id="prev" type="button" class="icon-button media-only" aria-label="Previous (Shift+N)"><svg><use href="#i-prev"/></svg></button>
-                  <button id="back" type="button" class="icon-button media-only" aria-label="Back 10 seconds (J)"><svg><use href="#i-back10"/></svg></button>
+                  <button id="back" type="button" class="icon-button media-only skip-button" aria-label="Back 10 seconds (J)"><svg><use href="#i-back"/></svg><b class="skip-count">10</b></button>
                   <button id="play" type="button" class="icon-button play" aria-label="Play (Space)"><svg><use href="#i-play"/></svg></button>
-                  <button id="ahead" type="button" class="icon-button media-only" aria-label="Forward 10 seconds (L)"><svg><use href="#i-fwd10"/></svg></button>
+                  <button id="ahead" type="button" class="icon-button media-only skip-button" aria-label="Forward 10 seconds (L)"><svg><use href="#i-fwd"/></svg><b class="skip-count">10</b></button>
                   <button id="next" type="button" class="icon-button media-only" aria-label="Next (N)"><svg><use href="#i-next"/></svg></button>
                 </div>
                 <div class="group">

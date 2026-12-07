@@ -5,7 +5,11 @@ let current = null, sessionEpoch = 0, pendingRefresh = null, refreshAgain = fals
 // Downloads, the queue, the shared library and the converter were removed in beta10: downloading belongs in the
 // PRISM app, and the library duplicated sending a file.
 let view = "transfers";
-const api = {request,action,state:()=>current,refresh,view:()=>view};
+const api = {request,action,state:()=>current,refresh,view:()=>view,pendingFiles:0};
+// beta91 (owner): texts and a broadcast starting are announced like files. What this page has already seen: the texts
+// (those on the clipboard when it paired aren't news) and the broadcast it was told about or dismissed.
+let seenTexts = null, liveSeen = "", liveDismissed = "";
+const toldTexts = new Set();
 const transfers = createTransfers(api);
 
 function sessionState(label, state = "") {
@@ -23,6 +27,8 @@ function resetSession(ended) {
   by("devices").replaceChildren(); by("credential-value").replaceChildren();
   setOptions(by("recipient"),[]);
   view = "transfers";
+  seenTexts = null; toldTexts.clear(); liveSeen = ""; liveDismissed = ""; by("live-banner").hidden = true; by("live-dot").hidden = true;
+  by("received-texts").replaceChildren(); by("texts-head").hidden = true;
   sessionState("Awaiting pairing");
   if (ended) {message(by("pair-message"),"Your session ended. Get a new pairing code from the host."); by("pair-code").focus();}
 }
@@ -87,6 +93,7 @@ function selectView(name, focus = false) {
     else nav.removeAttribute("aria-current");
   }
   moveGlow();
+  if (current) { renderTexts(current); renderBroadcast(current); }
   if (focus) {
     const heading = document.querySelector('[data-pane="' + name + '"] h1');
     heading?.focus({preventScroll:true});
@@ -141,6 +148,8 @@ by("pair-form").addEventListener("submit",event=>{
 by("credential-close").addEventListener("click",()=>by("credential-dialog").close());
 by("credential-dialog").addEventListener("close",()=>by("credential-value").replaceChildren());
 by("player-close").addEventListener("click",()=>by("player").close());
+by("live-banner-close").addEventListener("click",()=>{ liveDismissed = current?.broadcast?.id || ""; by("live-banner").hidden = true; });
+by("live-banner-watch").addEventListener("click",()=>{ liveDismissed = liveSeen = current?.broadcast?.id || ""; });
 by("player").addEventListener("close",()=>turnOffPlayer());
 
 function renderDevices(state) {
@@ -176,13 +185,39 @@ by("clip-form").addEventListener("submit", event => {
     await action("clip", {text}); by("clip-text").value = ""; await refresh(); notify("Shared with your devices.");
   });
 });
+/** Texts from the phone and other devices on Receive, newest first, with Copy; unseen ones count on the tab. */
+function renderTexts(state) {
+  const self = String(state.self.id);
+  const theirs = (state.clips || []).filter(item => String(item.from) !== self);
+  if (seenTexts === null) seenTexts = new Set(theirs.map(item => item.id));
+  const fresh = theirs.filter(item => !seenTexts.has(item.id));
+  for (const item of fresh) {
+    if (view === "receive" && !document.hidden) seenTexts.add(item.id);
+    else if (!toldTexts.has(item.id)) { toldTexts.add(item.id); notify("Text from " + (item.from === "host" ? "the host phone" : item.fromName || "a device") + " · open Receive to copy it."); }
+  }
+  const unseen = theirs.filter(item => !seenTexts.has(item.id));
+  const badge = by("receive-badge"), total = (api.pendingFiles || 0) + unseen.length;
+  badge.hidden = total === 0; badge.textContent = String(total);
+  by("texts-head").hidden = theirs.length === 0;
+  rows(by("received-texts"), theirs.slice(0, 20), item => JSON.stringify([item.id, item.text, unseen.includes(item)]), item => {
+    const tile = row(item.from === "host" ? "From the host phone" : "From " + (item.fromName || "a device"), "", "list");
+    if (unseen.includes(item)) tile.wrap.classList.add("unseen");
+    tile.body.insertBefore(node("p", item.text, "clip-text"), tile.controls);
+    tile.controls.append(button("Copy", async () => { await copyText(item.text); notify("Copied."); }));
+    if (/^https?:\/\/\S+$/i.test(item.text.trim())) {
+      const open = node("a", "Open", "button neutral"); open.href = item.text.trim(); open.target = "_blank"; open.rel = "noopener noreferrer";
+      tile.controls.append(open);
+    }
+    return tile.wrap;
+  }, "", "");
+}
 function render(state) {
   const first = by("workspace").hidden;
   by("gate").hidden=true; by("workspace").hidden=false;
   if (first) requestAnimationFrame(moveGlow);
   sessionState(state.self.host ? "Host phone" : state.self.name || "Paired", "online");
   for(const item of document.querySelectorAll(".host-only")) item.hidden=!state.self.host;
-  selectView(view); transfers.render(state); renderBroadcast(state); renderClips(state);
+  selectView(view); transfers.render(state); renderBroadcast(state); renderClips(state); renderTexts(state);
   if(state.self.host) renderDevices(state);
 }
 /** A running broadcast opens in its own player page; this paired browser joins it as it is (beta69: no codes, no links). */
@@ -190,7 +225,17 @@ function renderBroadcast(state) {
   const b = state.broadcast || {};
   by("broadcast-idle").hidden = !!b.active;
   by("broadcast-live").hidden = !b.active;
+  // beta91: a dot on Broadcast until you look, and a Watch banner on the other pages until you dismiss it.
+  if (b.active && view === "live") liveSeen = b.id;
+  by("live-dot").hidden = !b.active || liveSeen === b.id || state.self.host;
+  const banner = by("live-banner");
+  banner.hidden = !b.active || state.self.host || view === "live" || liveDismissed === b.id;
   if (!b.active) return;
+  if (!banner.hidden) {
+    by("live-banner-title").textContent = (b.screen ? "The host phone is live" : "A broadcast started") + " · " + (b.title || "Broadcast");
+    by("live-banner-detail").textContent = b.screen ? "Live screen" : b.party ? "Watch party" : b.files + (b.files === 1 ? " video" : " videos");
+    by("live-banner-watch").href = "/b/" + encodeURIComponent(b.id);
+  }
   by("broadcast-title").textContent = b.title || "Broadcast";
   by("broadcast-detail").textContent = [b.screen ? "Live screen" : b.files + (b.files === 1 ? " file" : " files"),
     b.party ? "Watch party on" : "For devices paired with this hub"].join(" · ");

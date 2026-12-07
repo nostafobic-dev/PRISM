@@ -86,17 +86,6 @@ fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
             Note("Video downloads go in Video, audio in Audio, received files in Received.")
             GlassButton("Change folder", { chooseFolder = true }, icon = R.drawable.ic_folder)
         }
-        // beta89: what the player remembers (where you stopped, speeds, audio tracks), and a way to forget it.
-        GlassPanel {
-            val memory by PlaybackMemory.version.collectAsState()
-            val going = remember(memory) { PlaybackMemory.unfinished(context).size }
-            SectionTitle("Player memory", if (going == 0) "Nothing part-watched" else "$going part-watched")
-            Note("The player remembers where you stopped in each video (and long audio), the speed and audio track you picked for it, and your speed, repeat and shuffle. Only on this phone; never for the Safe.")
-            GlassButton("Forget what you watched", {
-                PlaybackMemory.forgetAll(context)
-                toast.show("The player forgot what you watched")
-            }, icon = R.drawable.ic_clean, kind = ButtonKind.Secondary)
-        }
         GlassPanel {
             SectionTitle("Downloads")
             ToggleRow("Offer copied links", "When you open PRISM after copying a link, offer to download it. Android shows a short notice when PRISM reads the clipboard.",

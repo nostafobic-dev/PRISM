@@ -464,8 +464,32 @@ function flash(name) {
   const f = by("flash"); setIcon(f, name);
   f.classList.remove("go"); void f.offsetWidth; f.classList.add("go");
 }
+// beta91 (owner: a "+10 seconds" text popped over the button): the skip buttons answer on their own. The arrow turns a
+// quarter and springs back, and quick taps add up in the icon (10, 20, 30…) until you pause. Double taps on the picture
+// keep their side flash, which counts up the same way.
+const runs = {};
+function run(name, change) {
+  const r = runs[name] || (runs[name] = {total: 0, timer: 0});
+  r.total += 10; change(r.total);
+  clearTimeout(r.timer);
+  r.timer = setTimeout(() => { r.total = 0; change(0); }, 900);
+}
+function skipButton(side) {
+  if (liveMode || party) return;
+  skip(side * 10);
+  const button = by(side < 0 ? "back" : "ahead"), count = button.querySelector(".skip-count");
+  run(side < 0 ? "back" : "ahead", total => {
+    count.textContent = String(total || 10);
+    if (!total) { button.classList.remove("turn"); return; }
+    button.classList.remove("turn"); void button.offsetWidth; button.classList.add("turn");
+    button.setAttribute("aria-label", (side < 0 ? "Back " : "Forward ") + "10 seconds (" + (side < 0 ? "J" : "L") + ")");
+  });
+}
 function ripple(side) {
   const r = by(side < 0 ? "ripple-left" : "ripple-right");
+  run(side < 0 ? "ripple-left" : "ripple-right", total => {
+    if (total) r.querySelector("span").textContent = total + " seconds";
+  });
   r.classList.remove("go"); void r.offsetWidth; r.classList.add("go");
 }
 
@@ -581,8 +605,8 @@ stage.addEventListener("click", e => {
 stage.addEventListener("dblclick", e => { if (!touch && !e.target.closest(".controls, .seek, button")) toggleFullscreen(); });
 
 by("play").addEventListener("click", playPause);
-by("back").addEventListener("click", () => { skip(-10); ripple(-1); });
-by("ahead").addEventListener("click", () => { skip(10); ripple(1); });
+by("back").addEventListener("click", () => skipButton(-1));
+by("ahead").addEventListener("click", () => skipButton(1));
 by("next").addEventListener("click", next);
 by("prev").addEventListener("click", prev);
 
@@ -830,7 +854,7 @@ document.addEventListener("keydown", e => {
   if (e.target.closest("input,select,textarea,#menu") || e.metaKey || e.ctrlKey || e.altKey || by("room").hidden) return;
   const k = e.key.toLowerCase();
   const actions = {
-    " ": playPause, k: playPause, j: () => { skip(-10); ripple(-1); }, arrowleft: () => skip(-5), l: () => { skip(10); ripple(1); }, arrowright: () => skip(5),
+    " ": playPause, k: playPause, j: () => skipButton(-1), arrowleft: () => skip(-5), l: () => skipButton(1), arrowright: () => skip(5),
     arrowup: () => nudgeVolume(.05), arrowdown: () => nudgeVolume(-.05),
     f: toggleFullscreen, m: () => by("mute").click(), p: () => by("pip").click(), c: () => by("captions").click(),
     n: () => (e.shiftKey ? prev() : next()), "?": () => by("keys").showModal(),

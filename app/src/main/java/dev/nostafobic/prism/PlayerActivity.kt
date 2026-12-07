@@ -93,8 +93,6 @@ class PlayerActivity : ComponentActivity() {
      * then (the page behind would turn too).
      */
     private var growing by mutableStateOf(false)
-    /** beta90: pictures for the seek bar and the swipe (files on the phone only). */
-    private val previews by lazy { SeekPreviews(this) }
     /** beta38: the type Android gives content addresses whose name says nothing, asked once per item. */
     private val types = HashMap<String, String>()
 
@@ -461,11 +459,6 @@ class PlayerActivity : ComponentActivity() {
             }
         }
         override fun startOver() { c?.seekTo(0); PlaybackMemory.clearResumed() }
-        override val preview: (suspend (Long) -> ImageBitmap?)?
-            get() {
-                val uri = view.queue.getOrNull(view.index)?.uri
-                return if (view.video && !secure && previews.usable(uri)) ({ ms -> previews.frame(uri!!, ms) }) else null
-            }
         override fun playNext() = PlaybackService.playNext()
         override fun cancelNext() = PlaybackService.cancelNext()
         override fun selectSubtitle(id: String?) {
@@ -636,7 +629,6 @@ class PlayerActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(pipReceiver) }
-        previews.release()
         orientationWatch?.disable()
         controller?.removeListener(listener)
         controller = null

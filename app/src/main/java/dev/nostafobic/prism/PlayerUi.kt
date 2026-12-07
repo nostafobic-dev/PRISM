@@ -244,8 +244,6 @@ internal interface PlayerActions {
     fun settled() {}
     /** beta89: back to the beginning of a file that was resumed where it was stopped. */
     fun startOver() {}
-    /** beta90: a small picture of the video at a time (seek previews); null when this file can't show them. */
-    val preview: (suspend (Long) -> ImageBitmap?)? get() = null
     /** beta90: Up next's buttons. */
     fun playNext() {}
     fun cancelNext() {}
@@ -1112,7 +1110,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     }
                     Box(Modifier.padding(end = PrismSpace.s).onGloballyPositioned { cueLift.seekTop = it.positionInRoot().y }) {
                         GlassSeekBar({ clock.position }, { clock.duration }, { actions.seekTo(it); poke++ }, buffered = { clock.buffered },
-                            onScrubbing = { scrubbing = it }, label = ::mediaClock, color = Color.White, preview = actions.preview)
+                            onScrubbing = { scrubbing = it }, label = ::mediaClock, color = Color.White)
                     }
                 }
             }
@@ -1125,7 +1123,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         }
 
         // beta43: while swiping sideways, how far and where to, in place of the middle buttons.
-        if (seeking) SeekReadout({ seekTo.longValue - seekFrom.longValue }, { seekTo.longValue }, clock.duration, Modifier.align(Alignment.Center), actions.preview)
+        if (seeking) SeekReadout({ seekTo.longValue - seekFrom.longValue }, { seekTo.longValue }, clock.duration, Modifier.align(Alignment.Center))
 
         // beta46 (owner, VLC's idea): locked, a tap shows what's playing, how far it is (the line only shows; it can't
         // be dragged) and a slider that only a swipe unlocks. It goes away by itself while nothing is touched.
@@ -1178,11 +1176,9 @@ private const val SWIPE_SEEK_SPAN_MS = 90_000L
 
 /** The sideways seek's readout (beta43): "+0:32" and where that lands. Reads its numbers here, so only this redraws. */
 @Composable
-private fun SeekReadout(delta: () -> Long, target: () -> Long, duration: Long, modifier: Modifier, preview: (suspend (Long) -> ImageBitmap?)? = null) {
+private fun SeekReadout(delta: () -> Long, target: () -> Long, duration: Long, modifier: Modifier) {
     Column(modifier.background(Color(0xB3000000), RoundedCornerShape(20.dp)).padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        // beta90: the picture at the time you'll land on.
-        if (preview != null) SeekPreview(preview, target)
         val d = delta()
         PrismText((if (d < 0) "−" else "+") + mediaClock(kotlin.math.abs(d)), style = Prism.type.title, color = Color.White)
         PrismText("${mediaClock(target())} / ${mediaClock(duration)}", style = Prism.type.caption, color = Color.White.copy(alpha = 0.75f))

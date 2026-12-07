@@ -1,0 +1,98 @@
+/* beta91 (owner: "redesign the webpage for each theme with the colour presets"; chose "Follow the phone"). The rules the
+   pages take on in one of the phone's themes. The phone serves them at /theme.css inside a light or dark media query,
+   with the theme's colours and fonts as variables (WebThemes.kt), so a browser in light mode shows the phone's day
+   theme and one in dark mode its night theme. Light and Dark keep the pages as they were. Same layout on both pages;
+   only colours, fonts and surfaces change. */
+:root{font-family:var(--font-text),Geist,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+html,body{background:var(--ground);color:var(--ink)}
+body:before,.field{background:
+  radial-gradient(ellipse at 92% -4%,color-mix(in srgb,var(--accent) 26%,transparent),transparent 44%),
+  radial-gradient(ellipse at -10% 40%,color-mix(in srgb,var(--title) 14%,transparent),transparent 40%),
+  radial-gradient(ellipse at 105% 82%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 38%),var(--ground)}
+h1,h2,.page-head h1,.intro h1,.dialog-head h2,.room-title,.hero-title{font-family:var(--font-display),var(--font-text),Geist,sans-serif;
+  font-weight:var(--display-weight);text-transform:var(--caps);letter-spacing:var(--tracking);color:var(--title)}
+h3,strong{color:var(--ink)}
+.intro h1 span{color:var(--accent)}
+:focus-visible,button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline-color:var(--accent)}
+.skip{background:var(--accent);color:var(--on-accent)}
+
+/* Header, cards, dialogs: the theme's cards (flat blocks or tinted glass). */
+.mast{background:var(--card);border:1px solid var(--line)}
+.mini-mark img,.art img{filter:var(--mark-filter)}
+.identity strong{color:var(--title)}
+.product,.connection{color:var(--muted)}
+.brand-divider{background:var(--line)}
+.glass,dialog{background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(var(--line),var(--line)) border-box;border-color:transparent;box-shadow:var(--card-shadow)}
+.glass:before,.glass:after{display:var(--glass-shine)}
+.row.glass{background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(var(--line),var(--line)) border-box;box-shadow:none}
+.pairing:before{background:linear-gradient(90deg,transparent,var(--accent),transparent)}
+.empty{background:var(--card);border-color:var(--line)}
+.credential,.notices p{background:var(--well);border-color:var(--line);color:var(--ink)}
+dialog::backdrop{background:color-mix(in srgb,var(--ground) 78%,transparent)}
+#toast{background:var(--hero);color:var(--on-hero);border-color:transparent}
+#toast.error{background:var(--hero);color:var(--error-on-hero)}
+
+/* Tabs: the current page sits on the accent, as in the app. */
+.rail{background:var(--card);border-color:var(--line)}
+.rail button{color:var(--muted)}
+.rail button:hover{color:var(--ink)}
+.rail button[aria-current=page],.rail-glow{background:var(--accent);border-color:var(--accent);box-shadow:none}
+.rail button[aria-current=page],.rail.has-glow button[aria-current=page]{color:var(--on-accent)}
+.nav-icon{color:inherit}
+.nav-badge{background:var(--hero);color:var(--on-hero)}
+.rail.has-glow button[aria-current=page] .nav-badge{background:var(--on-accent);color:var(--accent)}
+.nav-dot{background:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+.rail button[aria-current=page] .nav-dot{background:var(--on-accent)}
+
+/* Buttons: the main one in the accent; the rest quiet, in the theme's well colour. */
+.silver,a.silver,.button.silver,.button.primary{background:var(--accent);color:var(--on-accent);border:1px solid var(--accent);box-shadow:none}
+.neutral,a.neutral,.icon-button,.button.secondary{background:var(--well);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.button.ghost{color:var(--ink)}
+
+/* Fields and text. */
+label,legend{color:var(--ink)}
+.hint,.optional,.form-message,.row-text p,.empty p,.page-head p,.intro>p,.live-banner-text span{color:var(--muted)}
+.form-message.error,.fault,.message{color:var(--error)}
+input:not([type=checkbox]):not([type=range]),select,textarea,.input,.search{background:var(--well);border-color:var(--line);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+input::placeholder,textarea::placeholder{color:var(--dim)}
+::file-selector-button{background:var(--surface);color:var(--ink);border-color:var(--line)}
+.otp-boxes span{background:var(--well);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.otp-boxes span.filled{box-shadow:inset 0 0 0 1px var(--accent)}
+.otp-boxes i{background:var(--dim)}
+.tool-icon,.tile-icon{background:var(--well);border-color:var(--line);box-shadow:none;color:var(--title)}
+.connection.online i{background:var(--mint);box-shadow:none}
+.clip-text{color:var(--ink)}
+.row.unseen{box-shadow:inset 3px 0 0 var(--accent)}
+.plain-note{background:color-mix(in srgb,var(--caution) 14%,transparent);border-color:color-mix(in srgb,var(--caution) 45%,transparent);color:var(--ink)}
+.plain-note strong{color:var(--ink)}
+
+/* Progress and broadcast marks in the accent. */
+progress,progress::-webkit-progress-bar{background:var(--well)}
+progress::-webkit-progress-value{background:var(--accent)}
+progress::-moz-progress-bar{background:var(--accent)}
+.broadcast-glyph{color:var(--title)}
+.broadcast-glyph.on i{background:var(--accent)}
+.orbit{border-color:color-mix(in srgb,var(--title) 28%,transparent);box-shadow:none}
+.light-line{background:linear-gradient(90deg,transparent,var(--accent) 40%,transparent);box-shadow:none}
+.art:before{background:radial-gradient(ellipse closest-side at 49% 75%,color-mix(in srgb,var(--accent) 24%,transparent),transparent 73%)}
+
+/* The broadcast player page: its panels, lists and controls in the theme; the picture's own controls stay light on
+   the dark shade over the video, with the seek bar and the loading mark in the theme's bright colour. */
+:root{--silver:var(--ink);--faint:var(--dim);--fault:var(--error);--cyan:var(--lit);--violet:var(--title);--rose:var(--accent);
+  --spectrum:linear-gradient(90deg,var(--accent),var(--title));--glass:var(--card);--glass-solid:var(--surface);--rim:linear-gradient(var(--line),var(--line))}
+.tile{background:var(--card)}
+.tile:hover{background:var(--surface)}
+.tile.selected{box-shadow:inset 0 0 0 2px var(--accent);background:var(--well)}
+.thumb,.upnext-list .mini{background:var(--well)}
+.upnext-list li:hover,.crumbs button:hover{background:var(--well)}
+.upnext-list li.current,.segmented button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+.segmented{background:var(--well)}
+.viewer-chip{background:var(--well);color:var(--ink)}
+.played{background:var(--lit)}
+.knob{background:var(--lit)}
+input[type=range]::-moz-range-progress,input[type=range]::-webkit-slider-thumb,input[type=range]::-moz-range-thumb{background:var(--lit)}
+.icon-button[aria-pressed="true"]:after{background:var(--lit)}
+.eyebrow{background:var(--spectrum);-webkit-background-clip:text;background-clip:text}
+.controls .icon-button,.chrome-top,.chrome-bottom{color:#fff}
+.controls .icon-button{background:transparent;border-color:transparent}
+.controls .icon-button.play{background:rgba(255,255,255,.14)}

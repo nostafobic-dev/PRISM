@@ -196,8 +196,9 @@ class Cloud private constructor(private val context: Context) {
     private val queue = Mutex()
     private var watcher: (() -> Unit)? = null
     private var saveJob: Job? = null
-    private val thumbs = LruCache<String, Bitmap>(12 * 1024 * 1024)
-    private val safeThumbs = LruCache<String, Bitmap>(6 * 1024 * 1024)
+    // beta91: counted in bytes (they used to count pictures, so none was ever let go), now that previews are sharper.
+    private val thumbs = object : LruCache<String, Bitmap>(48 * 1024 * 1024) { override fun sizeOf(key: String, value: Bitmap) = value.byteCount }
+    private val safeThumbs = object : LruCache<String, Bitmap>(16 * 1024 * 1024) { override fun sizeOf(key: String, value: Bitmap) = value.byteCount }
     private val safeState = MutableStateFlow<SafePhase>(SafePhase.Checking)
     val safe: StateFlow<SafePhase> = safeState.asStateFlow()
 
@@ -1006,6 +1007,8 @@ class Cloud private constructor(private val context: Context) {
     }
 
     private fun signOutHere(client: Telegram?, phase: CloudPhase, sendLogOut: Boolean) {
+        // beta91: the sharp previews kept on this phone go with the session.
+        runCatching { sharpDir.deleteRecursively() }
         val opening = prepareJob
         opening?.cancel(); prepareJob = null
         // A cloud that was being opened may write one last step while it stops: put this screen back after it.
@@ -1945,6 +1948,7 @@ class Cloud private constructor(private val context: Context) {
         if (node.thumb == null) return null
         val cache = if (space == CloudSpace.Safe) safeThumbs else thumbs
         cache.get(node.id)?.let { return it }
+        if (space == CloudSpace.Cloud) withContext(Dispatchers.IO) { sharpPreview(node) }?.let { cache.put(node.id, it); return it }
         val engine = engineFor(space) ?: return null
         // A few at a time: a folder of previews all at once made Telegram slow PRISM down (FLOOD_WAIT on small downloads).
         val bytes = previewGate.withPermit { runCatching { engine.thumbnail(node) }.getOrNull() } ?: return null
@@ -2038,27 +2042,74 @@ class Cloud private constructor(private val context: Context) {
         }
     }.getOrDefault(Triple(0, 0, 0L))
 
-    /** A small JPEG preview (longest side 320 px), made on the phone. */
+    /**
+     * A JPEG preview, made on the phone. beta91 (owner: "the preview image quality are pretty low … including cloud"):
+     * longest side [PREVIEW_PX] (it was 320 px, blurry on today's screens).
+     */
     private fun preview(uri: Uri, mime: String): ByteArray? {
-        val bitmap = runCatching { context.contentResolver.loadThumbnail(uri, Size(320, 320), null) }.getOrNull()
+        val px = PREVIEW_PX
+        val bitmap = runCatching { context.contentResolver.loadThumbnail(uri, Size(px, px), null) }.getOrNull()
             ?: if (mime.startsWith("video/")) runCatching {
-                MediaMetadataRetriever().use { r -> r.setDataSource(context, uri); r.getScaledFrameAtTime(1_000_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 320) }
+                MediaMetadataRetriever().use { r -> r.setDataSource(context, uri); r.getScaledFrameAtTime(1_000_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px) }
             }.getOrNull()
             else runCatching {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
                 var sample = 1
-                while (bounds.outWidth / (sample * 2) >= 320 && bounds.outHeight / (sample * 2) >= 320) sample *= 2
+                while (bounds.outWidth / (sample * 2) >= px && bounds.outHeight / (sample * 2) >= px) sample *= 2
                 context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
             }.getOrNull()
         bitmap ?: return null
-        return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 78, it) }.toByteArray()
+        return previewJpeg(bitmap)
+    }
+
+    /** beta91: sharp previews of cloud photos opened on this phone, sealed with its Keystore key (never the Safe's). */
+    private val sharpDir get() = File(context.filesDir, "cloud-sharp")
+
+    /**
+     * beta91 (owner chose "new ones + as you view"): a photo uploaded before beta91 has a small preview. When it's
+     * opened full screen (downloaded then anyway), a sharp one is made from it and kept on this phone, sealed like the
+     * cloud's other data, so its tile is sharp from then on. The newest [SHARP_KEEP] are kept; signing out removes them.
+     */
+    suspend fun keepSharpPreview(node: CloudNode, file: File) = withContext(Dispatchers.IO) {
+        if (node.kind != CloudNode.Kind.Image || File(sharpDir, node.id).exists()) return@withContext
+        runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, bounds)
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= PREVIEW_PX && bounds.outHeight / (sample * 2) >= PREVIEW_PX) sample *= 2
+            val bitmap = BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return@runCatching
+            sharpDir.mkdirs()
+            File(sharpDir, node.id).writeText(secrets.seal(previewJpeg(bitmap)))
+            thumbs.remove(node.id)
+            val kept = sharpDir.listFiles().orEmpty()
+            if (kept.size > SHARP_KEEP) kept.sortedBy { it.lastModified() }.take(kept.size - SHARP_KEEP).forEach { old -> old.delete() }
+        }.onFailure { PrismLog.w("cloud", "A sharp preview couldn't be kept: ${it.javaClass.simpleName}") }
+    }
+
+    private fun sharpPreview(node: CloudNode): Bitmap? {
+        val f = File(sharpDir, node.id).takeIf { it.isFile } ?: return null
+        val bytes = runCatching { secrets.open(f.readText()) }.getOrNull() ?: return null
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
     }
 
     companion object {
         /** The log is tidied by itself at most this often (beta72). */
         private const val TIDY_EVERY_MS = 24 * 3_600_000L
         private const val NO_COVER = "none"
+        /** beta91: the longest side of a preview (was 320 px). */
+        const val PREVIEW_PX = 720
+        private const val SHARP_KEEP = 800
+
+        /** [bitmap] no bigger than [PREVIEW_PX] on its longest side, as a JPEG. */
+        internal fun previewJpeg(bitmap: Bitmap): ByteArray {
+            val longest = maxOf(bitmap.width, bitmap.height)
+            val scaled = if (longest > PREVIEW_PX) {
+                val f = PREVIEW_PX.toFloat() / longest
+                Bitmap.createScaledBitmap(bitmap, (bitmap.width * f).toInt().coerceAtLeast(1), (bitmap.height * f).toInt().coerceAtLeast(1), true)
+            } else bitmap
+            return ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
+        }
         private const val CONNECTED = "connected"
         private const val API_ID = "apiId"
         private const val API_HASH = "apiHash"
