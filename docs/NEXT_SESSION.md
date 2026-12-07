@@ -14,6 +14,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 ### Now
 
 - **beta73 (tabs glide):** done and pushed by session `011tLBP4`; waiting for the owner's phone test.
+- **beta88 (Safe: move in and out of the Safe, upload a folder into it; one-tap background permission):** in progress, session `011tLBP4`. versionCode **298**, decisions from **N-196**. Then **beta89**: the bucket list's motion items (Meniscus ball in the theme's colours per tab, pop-ups growing from their button, loading skeletons, a progress bar that eases near the end).
 - **beta87 (the app icon and Day / Night):** done and pushed by session `011tLBP4`; waiting for the owner's phone test. Next: versionCode **298**, decisions from **N-196**.
 - **beta86 (Signal's icon and intro in its orange):** done and pushed by session `011tLBP4`.
 - **beta85 (theme-matching app icons):** done and pushed by session `011tLBP4`; the owner: "Nicely done". Next: versionCode **296**, decisions from **N-194**.
@@ -33,6 +34,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 ### Entries
 
+- 2026-12-07 09:14 · `011tLBP4` · beta88 · Started. Owner checked the bucket list and chose all four (Meniscus ball colours from the theme's own colours, pop-ups from their button, skeletons + progress bar, one-tap background permission: owner's OK for the permission and policy change), and added: Cloud Explorer → Move to the Safe (download and re-upload, tell the user what's happening, delete the original after the Safe copy), Move out of the Safe too, Upload a folder into the Safe. Two builds: beta88 the Safe features + permission, beta89 the motion items.
 - 2026-12-07 08:59 · `011tLBP4` · beta87 · **Done and pushed.** Full suite 487 tests (2 skipped, 0 failed); lint and assembleOptimized pass; APK versionCode 297, 16 KB aligned. Sent `PRISM-2.0.0-beta87-297-arm64-v8a-optimized.apk` and the two questions and settings screenshots. Untested off a phone: the launcher with following on across a real day/night switch. Next: the owner's test; versionCode 298, decisions from N-196.
 - 2026-12-07 08:48 · `011tLBP4` · beta87 · Owner's recording: Day at the top didn't change the Kiln icon. Owner chose: ask on a Day/Night tap ("Do this every time"), ask once on Auto, change while PRISM is open. Done: `AppIcons.following`/`themeChosen`/`AppIconPrompts`, the two questions, the You › App icon switch (N-195); `Beta87Test` 4/4; docs. Running the full suite.
 - 2026-12-07 08:42 · `011tLBP4` · beta86 · **Done and pushed.** Full suite 483 tests (2 skipped, 0 failed); lint and assembleOptimized pass; APK versionCode 296, 16 KB aligned. Sent `PRISM-2.0.0-beta86-296-arm64-v8a-optimized.apk` and the Signal intro frames with the new icon. Next: the owner's test; versionCode 297, decisions from N-195.
