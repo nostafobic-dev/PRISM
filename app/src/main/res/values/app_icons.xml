@@ -9,6 +9,6 @@
     <color name="prism_icon_tile_kiln">#F2E8DC</color>
     <color name="prism_icon_tile_polar">#060D20</color>
     <color name="prism_icon_tile_afterhours">#0A0910</color>
-    <color name="prism_icon_tile_signal">#2A62F0</color>
+    <color name="prism_icon_tile_signal">#090A10</color>
     <color name="prism_icon_tile_voltage">#2A3BF5</color>
 </resources>

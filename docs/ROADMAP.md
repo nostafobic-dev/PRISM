@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta86: Signal's icon and intro in its orange
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Signal's icon: midnight tile, orange mark (`tools/logo/icons.py`); its intro an orange beacon | ✅ code + test (`Beta86Test`: icon and intro pixels, screenshots) (N-194) |
+
 ## 2.0.0-beta85: theme-matching app icons
 
 | # | Item | Status |

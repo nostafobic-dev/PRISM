@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 2.0.0-beta86 · 2026-12-07
+
+The owner: Signal's icon (a blue tile) looked like Voltage's, "but the signal colour preset includes an orange coloured environment. So, need to redesign both intro and icon." The owner chose, from four drawn options, a midnight tile with an orange mark, and an "orange beacon" intro.
+
+**Changed**
+- **Signal's app icon** (N-194): Signal's midnight as the tile and the PRISM mark in its sunset orange, like the app itself. If Signal's icon is already your app icon, the launcher shows the new one after the update.
+- **Signal's intro**: the same beacon in the new colours: orange rings pulse out, a midnight tile with a faint orange rim locks in, the orange pieces click in one by one, the name rises. The blue tile and its corner dot are gone.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta86 (296)`.
+- [ ] You → Themes → Signal (as the night theme), at night or with Night at the top: the new intro when PRISM opens; the offered icon is midnight with an orange mark.
+- [ ] Everything in beta85's and earlier **Test this** below.
+
 ## 2.0.0-beta85 · 2026-12-07
 
 The owner: "add theme matching app icon for prism … the icons are already there in the intros … confirm before changing the icon. If user wants to skip, keep the current icon/default one. Also after changing the icon, keep a button in the setting to restore default icon." The owner then chose: offered when a theme is picked plus a picker in You, following the theme you pick (never by itself at night), changed without closing PRISM, and the intros without a tile use their background as the tile (Signal without its corner dot).

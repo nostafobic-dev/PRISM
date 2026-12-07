@@ -508,23 +508,22 @@ private fun DrawScope.afterhours(k: IntroKit, s: Stage, t: Float) {
 
 /** Signal: rings pulse out, the tile and pieces lock in on the beat. */
 private fun DrawScope.signal(k: IntroKit, s: Stage, t: Float) {
+    // beta86 (owner: the blue tile looked like Voltage; Signal is midnight and sunset orange; chose "orange beacon"):
+    // the same beacon, in its app icon's colours: orange rings pulse out, a midnight tile with a faint orange rim locks
+    // in, the orange pieces click in one by one, the name rises. The blue corner dot is gone.
     val p = k.palette
     val g = s.tile * PrismMark.GLYPH
     for (j in 0 until 4) {
         val u = span(t, 80f + j * 230f, 900f)
-        if (u > 0f && u < 1f) drawCircle(p.hero, s.tile * (0.3f + 1.1f * outCubic(u)), s.center, alpha = (1f - u) * 0.6f, style = Stroke(2f * s.dp))
+        if (u > 0f && u < 1f) drawCircle(p.accent, s.tile * (0.3f + 1.1f * outCubic(u)), s.center, alpha = (1f - u) * 0.6f, style = Stroke(2f * s.dp))
     }
     val lock = outExpo(span(t, 300f, 420f))
-    tile(s.center, s.tile * (0.6f + 0.4f * lock), p.hero, alpha = lock * 1.4f)
+    val side = s.tile * (0.6f + 0.4f * lock)
+    tile(s.center, side, p.background, alpha = lock * 1.4f)
+    tile(s.center, side, p.accent, alpha = 0.38f * lock, stroke = 1.5f * s.dp)
     PrismMark.clockwise.forEachIndexed { c, i ->
         val x = outExpo(span(t, 520f + c * 110f, 280f))
-        piece(i, s.center, g, p.onHero, alpha = x * 1.4f, scaleX = 1.35f - 0.35f * x)
-    }
-    val badge = springy(span(t, 1000f, 460f), damping = 4.5f, turns = 1.2f)
-    if (badge > 0f) {
-        val at = Offset(s.center.x + s.tile * 0.42f, s.center.y - s.tile * 0.42f)
-        drawCircle(p.background, (9f + 3f) * s.dp * badge, at)
-        drawCircle(p.accent, 9f * s.dp * badge, at)
+        piece(i, s.center, g, p.accent, alpha = x * 1.4f, scaleX = 1.35f - 0.35f * x)
     }
     clipRect(0f, s.wordTop - 2f * s.dp, size.width, s.wordTop + k.height) {
         k.letters.indices.forEach { i ->

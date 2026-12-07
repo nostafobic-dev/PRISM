@@ -16,7 +16,7 @@ paths = re.findall(r'android:pathData="([^"]+)"', base)
 
 # (tile, mark, extra) from each theme's intro (IntroScenes.kt). Intros without a tile (Linen, Polar, Afterhours,
 # Voltage) use their background as the tile; Polar keeps the coral dot at the mark's centre; Signal's corner badge is
-# left out (owner's choice: it would look like a notification dot).
+# left out (owner's choice: it would look like a notification dot), and since beta86 Signal is midnight and orange.
 themes = {
     "dark":       ("#F4F4F7", "#171A1E", None),
     "sorbet":     ("#B0122B", "#FFF04D", None),
@@ -26,7 +26,9 @@ themes = {
     "kiln":       ("#F2E8DC", "#C15334", None),
     "polar":      ("#060D20", "#DCEBFF", "#FF5C7A"),
     "afterhours": ("#0A0910", "#C9B6FF", None),
-    "signal":     ("#2A62F0", "#FFFFFF", None),
+    # beta86 (owner: Signal's blue icon looked like Voltage's; Signal is midnight and sunset orange): its midnight
+    # background as the tile and the mark in its orange, the owner's pick of four.
+    "signal":     ("#090A10", "#FF7A1A", None),
     "voltage":    ("#2A3BF5", "#F6F4EE", None),
 }
 
