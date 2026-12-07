@@ -14,6 +14,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 ### Now
 
 - **beta73 (tabs glide):** done and pushed by session `011tLBP4`; waiting for the owner's phone test.
+- **beta83 (faster browser → phone sending, sender's progress):** in progress, session `011tLBP4`. versionCode **293**, decisions from **N-190**.
 - **beta82 (no warning when the hub's address is typed without http://):** done and pushed by session `011tLBP4`; waiting for the owner's phone test. Next: versionCode **293**, decisions from **N-190**.
 - **beta81 (a note for non-private VPNs on Remote access):** done and pushed by session `011tLBP4`; the owner tested it with several VPN apps: works.
 - **beta80 (owner's beta79 screenshots: toasts, errors, buttons, Safe PIN, cloud reset):** done and pushed by session `011tLBP4`; waiting for the owner's phone test.
@@ -28,6 +29,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 ### Entries
 
+- 2026-12-07 06:28 · `011tLBP4` · beta83 · Started. Owner: sending from a browser to the PRISM app first checks the whole file's integrity, then sends (twice the time); the sender sees no progress. Found: the page hashes the whole file in JS before offering (no WebCrypto on http://), the hub re-reads the whole file at finish, chunks are 1 MiB, and the sender's bar is a thin line refreshed every ~2 s under a line that still says "waiting". Plan: hash in the background while uploading, hub hashes chunks as they arrive, 8 MiB chunks, faster JS SHA-256, live sender progress with speed and time left. (Owner has no second phone now; beta82's two-phone test comes later.)
 - 2026-12-07 06:16 · `011tLBP4` · beta82 · Owner: typing the hub's address without http:// still failed in Brave, but works in a private tab: Brave autocompleted an old https:// address from its history (hubs used https before beta71), not a PRISM fault. No code change; GUIDE's troubleshooting table says how to remove the suggestion. Next: the owner's test of beta82 on two phones.
 - 2026-12-07 05:56 · `011tLBP4` · beta82 · **Done and pushed.** Full suite 469 tests (2 skipped, 0 failed); lint and assembleOptimized pass; APK versionCode 292, privacy.md 2026-12-07.2, hello string kept by R8, 16 KB aligned. Sent `PRISM-2.0.0-beta82-292-arm64-v8a-optimized.apk`. Untested off a phone: each browser's fallback to http:// after the refusal (Brave, Chrome, Firefox, Samsung), two beta82 phones joining over real Wi-Fi. Next: the owner's test; versionCode 293, decisions from N-190.
 - 2026-12-07 05:42 · `011tLBP4` · beta82 · Owner tested beta81 with several VPN apps: works. New: typing the hub's address without http:// made Brave show a certificate warning. Owner chose a fixed hello (`HubHello`) and to keep browser https as a switch (N-189). Code, `Beta82Test` (6/6) and docs done; running the full suite.
