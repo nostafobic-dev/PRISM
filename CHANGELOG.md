@@ -2,6 +2,20 @@
 
 Newest first.
 
+## 2.0.0-beta84 · 2026-12-07
+
+The owner, with a screenshot of Share › Receive and two recordings: "there is no speed and time left meter in the send/receive section while sending/receiving the file. It exists in the web only. Add them in the app too. And … make a tab bar's selection bar zoom in effect like the reference video. Don't copy anything else (the glass effect, and others, its motion animation) … just implement a zoom effect while swiping."
+
+**Added**
+- **Speed and time left in the app** (N-191): under the progress bar of each file being sent (Share › Send) or received (Share › Receive), "9.8 MB/s · about 2 min left", from the last few seconds of progress.
+- **The Glass tab bar's pill zooms while you swipe along it** (N-192): it grows past the bar's top and bottom (and a little wider), lifting with a soft shadow, and the tab in it grows with it; let go and it shrinks back into the bar on the tab you chose. A tap doesn't zoom. Everything else about the bar is unchanged.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta84 (294)`.
+- [ ] Send a big file to this phone from a browser (or the other way): Share › Receive (or Send) shows the speed and time left under the bar.
+- [ ] Glass tab bar (You → Style → Tab bar: Glass): press a tab and slide along the bar: the pill grows past the bar and follows the tabs; let go: it shrinks back on the chosen tab. A tap: no zoom.
+- [ ] Everything in beta83's and earlier **Test this** below.
+
 ## 2.0.0-beta83 · 2026-12-07
 
 The owner: sending a file from a browser to the PRISM app "first checks the integrity, and then sends the file … it takes twice the transfer speed. Is there a way to get the job done faster? And the sender can't see the transfer progress, but the receiver can."

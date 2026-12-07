@@ -68,6 +68,11 @@ data class GlassTab(val key: String, val label: String, @param:DrawableRes val i
  * along the bar and the tab under the finger lights up (a tick as each one passes); let go to choose it. The solid
  * pill is one shape that travels between tabs, its leading edge first and its trailing edge after, so it stretches
  * like a drop and settles; the chosen tab's icon pops.
+ *
+ * beta84 (owner's reference recording: "make a tab bar's selection bar zoom in effect … just implement a zoom effect
+ * while swiping"): while a finger drags along the bar, the pill grows past the bar's edges (taller and a little wider)
+ * and the tab in it grows with it; letting go, it shrinks back into the bar on the chosen tab. The bar's glass is drawn
+ * in its own layer so the grown pill isn't cut off at the bar's edge.
  */
 @Composable
 fun GlassTabBar(
@@ -83,6 +88,10 @@ fun GlassTabBar(
     val reduced = rememberReducedMotion()
     // The tab a dragging finger is over, shown as chosen until it lets go.
     var hover by remember { mutableStateOf<String?>(null) }
+    // beta84: how far the pill has grown for a drag (0 at rest, 1 while dragging), read only while drawing.
+    var dragging by remember { mutableStateOf(false) }
+    val zoom = androidx.compose.animation.core.animateFloatAsState(if (dragging && !reduced) 1f else 0f,
+        spring(dampingRatio = 0.58f, stiffness = 420f), label = "Tab zoom")
     val shown = hover?.takeIf { h -> tabs.any { it.key == h } } ?: selected
     val latestShown = rememberUpdatedState(shown)
     val latestSelected = rememberUpdatedState(selected)
@@ -112,77 +121,94 @@ fun GlassTabBar(
         if (x in b.left..b.right) 0f else kotlin.math.min(kotlin.math.abs(x - b.left), kotlin.math.abs(x - b.right))
     }?.key
     val accent = PrismColors.Accent
-    Row(
-        modifier
-            .height(68.dp)
+    Box(modifier.height(68.dp)) {
+        // The bar's glass, on its own: glass() clips to the bar, and the pill must be free to grow past it.
+        Box(Modifier.matchParentSize()
             .shadow(18.dp, pill, clip = false, ambientColor = Color(0x22000000), spotColor = Color(0x33000000))
-            .glass(pill, Prism.glass)
-            .padding(horizontal = 6.dp, vertical = 6.dp)
-            .onPlaced { row[0] = it; aim() }
-            .drawBehind {
-                val l = edges.left; val r = edges.right
-                if (!l.isNaN() && r > l) drawRoundRect(accent, Offset(l, 0f), Size(r - l, size.height), CornerRadius(size.height / 2f))
-            }
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(
-                    onDragStart = { at -> hover = keyAt(at.x) },
-                    onDragEnd = {
-                        val chosen = hover
-                        hover = null
-                        if (chosen != null && chosen != latestSelected.value) { PrismHaptics.select(view); latestSelect.value(chosen) }
-                    },
-                    onDragCancel = { hover = null },
-                ) { change, _ ->
-                    change.consume()
-                    val over = keyAt(change.position.x)
-                    if (over != null && over != hover) { PrismHaptics.tick(view); hover = over }
+            .glass(pill, Prism.glass))
+        Row(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 6.dp, vertical = 6.dp)
+                .onPlaced { row[0] = it; aim() }
+                .drawBehind {
+                    val l = edges.left; val r = edges.right
+                    if (!l.isNaN() && r > l) {
+                        // beta84: grown for a drag, 10 dp wider and 13 dp taller on each side at full zoom, past the bar's
+                        // edges, with a soft shadow under it that comes with the lift.
+                        val z = zoom.value
+                        val growX = 10.dp.toPx() * z
+                        val growY = 13.dp.toPx() * z
+                        val height = size.height + 2 * growY
+                        if (z > 0.01f) drawRoundRect(Color.Black.copy(alpha = 0.16f * z.coerceAtMost(1f)), Offset(l - growX, -growY + 4.dp.toPx() * z),
+                            Size(r - l + 2 * growX, height), CornerRadius(height / 2f))
+                        drawRoundRect(accent, Offset(l - growX, -growY), Size(r - l + 2 * growX, height), CornerRadius(height / 2f))
+                    }
                 }
-            }
-            .selectableGroup(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        tabs.forEach { tab ->
-            val source = remember { MutableInteractionSource() }
-            val active = tab.key == shown
-            val tint by animateColorAsState(if (active) PrismColors.OnAccent else PrismColors.Muted, label = "Tab tint")
-            Row(
-                Modifier
-                    .fillMaxHeight()
-                    .onPlaced { places[tab.key] = it; if (tab.key == latestShown.value) aim() }
-                    .semantics { contentDescription = if (tab.badge > 0) "${tab.label}, ${tab.badge} active" else tab.label }
-                    .flyTarget(fly, "tab:${tab.key}")
-                    .liquidPress(source, 0.9f)
-                    .clip(pill)
-                    .selectable(
-                        selected = tab.key == selected,
-                        onClick = { if (tab.key != selected) PrismHaptics.select(view); onSelect(tab.key) },
-                        role = Role.Tab,
-                        interactionSource = source,
-                        indication = null,
-                    )
-                    .animateContentSize(motion.tab())
-                    .padding(horizontal = if (active) 18.dp else 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // beta22: the chosen tab's icon dips and springs back as its pill grows. beta78: it pops (grows past its size,
-                // with a little turn) and settles.
-                val bounce = remember { androidx.compose.animation.core.Animatable(1f) }
-                val seen = remember { booleanArrayOf(false) }
-                androidx.compose.runtime.LaunchedEffect(active) {
-                    if (active && seen[0] && !reduced) { bounce.snapTo(motion.popFrom - 0.1f); bounce.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 520f)) }
-                    seen[0] = true
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { at -> hover = keyAt(at.x); dragging = true },
+                        onDragEnd = {
+                            val chosen = hover
+                            hover = null
+                            dragging = false
+                            if (chosen != null && chosen != latestSelected.value) { PrismHaptics.select(view); latestSelect.value(chosen) }
+                        },
+                        onDragCancel = { hover = null; dragging = false },
+                    ) { change, _ ->
+                        change.consume()
+                        val over = keyAt(change.position.x)
+                        if (over != null && over != hover) { PrismHaptics.tick(view); hover = over }
+                    }
                 }
-                Box(Modifier.landingBounce(fly, "tab:${tab.key}").graphicsLayer { scaleX = bounce.value; scaleY = bounce.value; rotationZ = (1f - bounce.value) * -40f }) {
-                    PrismIcon(tab.icon, contentDescription = null, size = 22.dp, tint = tint)
-                    if (tab.badge > 0) Box(
-                        Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp).heightIn(min = 16.dp).widthIn(min = 16.dp)
-                            .background(PrismColors.Cyan, RoundedCornerShape(50)).padding(horizontal = 4.dp),
-                        contentAlignment = Alignment.Center,
-                    ) { PrismText(tab.badge.toString(), style = Prism.type.caption, color = Color.White, maxLines = 1) }
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            tabs.forEach { tab ->
+                val source = remember { MutableInteractionSource() }
+                val active = tab.key == shown
+                val tint by animateColorAsState(if (active) PrismColors.OnAccent else PrismColors.Muted, label = "Tab tint")
+                Row(
+                    Modifier
+                        .fillMaxHeight()
+                        .onPlaced { places[tab.key] = it; if (tab.key == latestShown.value) aim() }
+                        .semantics { contentDescription = if (tab.badge > 0) "${tab.label}, ${tab.badge} active" else tab.label }
+                        .flyTarget(fly, "tab:${tab.key}")
+                        // beta84: the tab in the grown pill grows with it.
+                        .graphicsLayer { val g = if (tab.key == latestShown.value) 1f + 0.14f * zoom.value else 1f; scaleX = g; scaleY = g }
+                        .liquidPress(source, 0.9f)
+                        .clip(pill)
+                        .selectable(
+                            selected = tab.key == selected,
+                            onClick = { if (tab.key != selected) PrismHaptics.select(view); onSelect(tab.key) },
+                            role = Role.Tab,
+                            interactionSource = source,
+                            indication = null,
+                        )
+                        .animateContentSize(motion.tab())
+                        .padding(horizontal = if (active) 18.dp else 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // beta22: the chosen tab's icon dips and springs back as its pill grows. beta78: it pops (grows past its size,
+                    // with a little turn) and settles.
+                    val bounce = remember { androidx.compose.animation.core.Animatable(1f) }
+                    val seen = remember { booleanArrayOf(false) }
+                    androidx.compose.runtime.LaunchedEffect(active) {
+                        if (active && seen[0] && !reduced) { bounce.snapTo(motion.popFrom - 0.1f); bounce.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 520f)) }
+                        seen[0] = true
+                    }
+                    Box(Modifier.landingBounce(fly, "tab:${tab.key}").graphicsLayer { scaleX = bounce.value; scaleY = bounce.value; rotationZ = (1f - bounce.value) * -40f }) {
+                        PrismIcon(tab.icon, contentDescription = null, size = 22.dp, tint = tint)
+                        if (tab.badge > 0) Box(
+                            Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp).heightIn(min = 16.dp).widthIn(min = 16.dp)
+                                .background(PrismColors.Cyan, RoundedCornerShape(50)).padding(horizontal = 4.dp),
+                            contentAlignment = Alignment.Center,
+                        ) { PrismText(tab.badge.toString(), style = Prism.type.caption, color = Color.White, maxLines = 1) }
+                    }
+                    if (active) PrismText(tab.label, style = Prism.type.label.copy(fontSize = 15.sp), color = tint, maxLines = 1)
                 }
-                if (active) PrismText(tab.label, style = Prism.type.label.copy(fontSize = 15.sp), color = tint, maxLines = 1)
             }
         }
     }

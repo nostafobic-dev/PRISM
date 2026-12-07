@@ -353,7 +353,11 @@ private fun SendingPanel(outgoing: List<Sharing.Outgoing>) {
                         Sharing.Phase.Stopped -> "$who · stopped" to PrismColors.Muted
                     }
                     Note(text, color)
-                    if (row.phase == Sharing.Phase.Sending || row.phase == Sharing.Phase.Delivering) GlassProgress(row.progress)
+                    if (row.phase == Sharing.Phase.Sending || row.phase == Sharing.Phase.Delivering) {
+                        GlassProgress(row.progress)
+                        // beta84: speed and time left, as on the web page.
+                        dev.nostafobic.prism.design.TransferRateNote("out:${row.key}:${row.phase}", row.done, row.size)
+                    }
                 }
             }
         }
@@ -428,7 +432,10 @@ private fun ReceivedList(onAdd: () -> Unit) {
                             Sharing.InPhase.Failed -> o.message.ifBlank { "didn't arrive" } to PrismColors.Fault
                         }
                         Note("From ${senderName(o.fromId, o.fromName)} · ${size(o.size)} · $text", color)
-                        if (o.phase == Sharing.InPhase.Receiving) GlassProgress(o.progress)
+                        if (o.phase == Sharing.InPhase.Receiving) {
+                            GlassProgress(o.progress)
+                            dev.nostafobic.prism.design.TransferRateNote("in:${o.id}", o.done, o.size)
+                        }
                         if (o.phase == Sharing.InPhase.Asking) ButtonRow {
                             GlassButton("Decline", { Sharing.answer(listOf(o.id), false) }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
                             GlassButton("Accept", { Sharing.answer(listOf(o.id), true) }, Modifier.weight(1f), icon = R.drawable.ic_download, kind = ButtonKind.Primary)

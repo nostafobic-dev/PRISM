@@ -2,6 +2,13 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta84: speed in the app, the tab bar's zoom
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Share › Send and Receive: speed and time left under each bar (`TransferMeter`, `TransferRateNote`) | ✅ code + test (`Beta84Test`) (N-191) |
+| 2 | Glass tab bar: the pill zooms past the bar while dragging, shrinks back on release; bar glass in its own layer | ✅ code + test (`Beta84Test`, pixels above the bar) (N-192) |
+
 ## 2.0.0-beta83: faster browser → phone sending, the sender's progress
 
 | # | Item | Status |

@@ -14,7 +14,8 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 ### Now
 
 - **beta73 (tabs glide):** done and pushed by session `011tLBP4`; waiting for the owner's phone test.
-- **beta83 (faster browser → phone sending, sender's progress):** done and pushed by session `011tLBP4`; waiting for the owner's phone test. Next: versionCode **294**, decisions from **N-191**.
+- **beta84 (speed in the app's Share rows, the Glass tab bar's zoom while swiping):** done and pushed by session `011tLBP4`; waiting for the owner's phone test. Next: versionCode **295**, decisions from **N-193**.
+- **beta83 (faster browser → phone sending, sender's progress):** done and pushed by session `011tLBP4`; the owner tested it (2.5 GB received in the app).
 - **beta82 (no warning when the hub's address is typed without http://):** done and pushed by session `011tLBP4`; waiting for the owner's phone test. Next: versionCode **293**, decisions from **N-190**.
 - **beta81 (a note for non-private VPNs on Remote access):** done and pushed by session `011tLBP4`; the owner tested it with several VPN apps: works.
 - **beta80 (owner's beta79 screenshots: toasts, errors, buttons, Safe PIN, cloud reset):** done and pushed by session `011tLBP4`; waiting for the owner's phone test.
@@ -29,6 +30,8 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 ### Entries
 
+- 2026-12-07 07:26 · `011tLBP4` · beta84 · **Done and pushed.** Full suite 478 tests (2 skipped, 0 failed); lint and assembleOptimized pass; APK versionCode 294, 16 KB aligned. Sent `PRISM-2.0.0-beta84-294-arm64-v8a-optimized.apk` and the tab bar's rest / dragging / released frames. Untested off a phone: the zoom's feel at 60/120 Hz with a real finger. Next: the owner's test; versionCode 295, decisions from N-193.
+- 2026-12-07 07:12 · `011tLBP4` · beta84 · Owner (screenshot of Share › Receive at 1.7 of 2.5 GB, a reference recording of another app's tab bar, a recording of PRISM's): no speed/time left in the app's Send/Receive; make the tab bar's selection zoom while swiping, nothing else copied. Done: `TransferMeter`/`TransferRateNote` (N-191), Glass pill zoom while dragging (N-192); `Beta84Test` 3/3; docs. Running the full suite.
 - 2026-12-07 06:50 · `011tLBP4` · beta83 · **Done and pushed.** Full suite 475 tests (2 skipped, 0 failed); lint and assembleOptimized pass; APK versionCode 293 with the new hub page files, 16 KB aligned. Sent `PRISM-2.0.0-beta83-293-arm64-v8a-optimized.apk` and the sender-progress screenshot. Untested off a phone: real speed over Wi-Fi and in a phone browser. Next: the owner's test; versionCode 294, decisions from N-191.
 - 2026-12-07 06:36 · `011tLBP4` · beta83 · Code, `Beta83Test` (6/6), `tools/hub/send-check.mjs` (Chromium: offer in 2 ms with no digest, 8 MiB pieces, live sender text, digest matches; 96 MiB in 3.1 s at a simulated 40 MB/s) and docs (N-190) done; running the full suite.
 - 2026-12-07 06:28 · `011tLBP4` · beta83 · Started. Owner: sending from a browser to the PRISM app first checks the whole file's integrity, then sends (twice the time); the sender sees no progress. Found: the page hashes the whole file in JS before offering (no WebCrypto on http://), the hub re-reads the whole file at finish, chunks are 1 MiB, and the sender's bar is a thin line refreshed every ~2 s under a line that still says "waiting". Plan: hash in the background while uploading, hub hashes chunks as they arrive, 8 MiB chunks, faster JS SHA-256, live sender progress with speed and time left. (Owner has no second phone now; beta82's two-phone test comes later.)
@@ -69,7 +72,8 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 ## Where we stopped
 
-- **Last release:** `2.0.0-beta83`, versionCode **293**, commit `M83` on `main`: browser → phone sending offers at once and hashes beside the upload, the hub hashes pieces as they arrive (`FileOffer.received`), 8 MiB pieces (`HubLibrary.MAX_CHUNK`), `digest.js` SHA-256 rewritten (4×), the sender's live progress (N-190). Tests: `Beta83Test`; `node tools/hub/send-check.mjs` (Chromium).
+- **Last release:** `2.0.0-beta84`, versionCode **294**, commit `M84` on `main`: speed and time left under Share's progress bars (`design/TransferRate.kt`, N-191); the Glass tab bar's pill zooms past the bar while dragging, its glass in its own layer (N-192). Tests: `Beta84Test`.
+- **beta83:** `2.0.0-beta83`, versionCode **293**, commit `M83` on `main`: browser → phone sending offers at once and hashes beside the upload, the hub hashes pieces as they arrive (`FileOffer.received`), 8 MiB pieces (`HubLibrary.MAX_CHUNK`), `digest.js` SHA-256 rewritten (4×), the sender's live progress (N-190). Tests: `Beta83Test`; `node tools/hub/send-check.mjs` (Chromium).
 - **beta82:** `2.0.0-beta82`, versionCode **292**, commit `M82` on `main`: PRISM apps say `HubHello` (`~PRISM/1`) before TLS (only to trusted hubs); the hub turns a browser's TLS away with an alert unless `Preferences.browserTls` (Browser setup › Let browsers use https://), so browsers fall back to http:// with no warning (N-189); privacy policy 2026-12-07.2. Tests: `Beta82Test`; `TestHub` connects with the hello. Both phones must run beta82.
 - **beta81:** `2.0.0-beta81`, versionCode **291**, commit `M81` on `main`: Remote access notes VPNs for the internet: 1.1.1.1 by its Cloudflare address (definite, its address not offered), others by a route that carries everything (`vpnsCarryingEverything`, `carriesEverything`, `internetVpnNote`, N-188). Tests: `Beta81Test`.
 - **beta80:** `2.0.0-beta80`, versionCode **290**, commit `M80` on `main`: the owner's beta79 screenshots: error colours per theme with `ErrorNote`/`WarningNote` (N-183), toasts in the theme's card colours (N-184), buttons by action with `Link` (marker) and `Chip` kinds and no borders (N-185), Use PIN instead and the cloud's start over (`Cloud.startOver`, N-186), Previous after the time (N-187); privacy policy 2026-12-07.1. Tests: `Beta80Test` (screenshots `app/build/screenshots/beta80-*`, dialogs included).
@@ -117,7 +121,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 - **beta51:** `2.0.0-beta51`, versionCode **261**, commit `M51` on `main`: full-screen swipe zones (left brightness, right volume, middle swipe down minimizes; N-109), a cloud document's progress on its row while it opens (N-110), connection health on phones that cut PRISM's sockets (Phone paused, reconnect at once when unblocked, when stuck 20 s or back on screen; file traffic counts as connected) and a Reconnect button (N-107), a phone-maker background guide with settings intents only (N-108). The owner said this finishes the Cloud side.
 - **Offer the owner (needs their OK, privacy policy):** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` for a one-tap "let PRISM run in the background" dialog. Not added in beta51 (N-108).
 - **beta50:** `2.0.0-beta50`, versionCode **260**, commit `M50` on `main`: video cards two to a row in Files → Videos and Cloud → Videos (`VideoTile`, `videoRows`; N-105), cloud Kinds Photos/Videos/Audio/Documents (no Backups), songs stream right after upload (N-106), generic-type files sorted by extension. beta49 (`M49`) fixed the Library crash (ICU regex, N-104); beta48 the mini bar flash (N-103).
-- **Next:** versionCode **294**, versionName `2.0.0-beta84` (or the stable `2.0.0` when the owner says so), commit `M84: …`, decisions from **N-191**.
+- **Next:** versionCode **295**, versionName `2.0.0-beta85` (or the stable `2.0.0` when the owner says so), commit `M85: …`, decisions from **N-193**.
 - **Waiting for:** the owner's phone test of beta53 (Hub) and beta52/beta51 (and whether the drops in recents stop on HyperOS 4 with the guide's switches on). From beta50: Ask whether old songs show under Cloud → Audio now (if not, under Documents, and with what file ending); the "gone" report wasn't confirmed.
 - **beta47 delivered** (the owner's list, with VLC and YouTube recordings as examples; "don't copy, get the base idea"):
   1. Locked player: one tap shows the overlay (name, times, progress line, slider), the next tap hides it; a swipe only shows it; 5 s auto-hide. `SwipeToUnlock` (design/Media.kt) nudges on a tap, fills a trail, fades the label, glints at rest (N-99).
@@ -139,7 +143,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
   - `app/build.gradle.kts`: bump `versionCode` and `versionName`.
   - `CHANGELOG.md`: new section at the top with **Changed** and **Test this** (first line: "**You → PRISM** reads `<version> (<code>)`").
   - `docs/ROADMAP.md`: a table for the beta (✅ code + tests, N-xx).
-  - `docs/DECISIONS.md`: a row per choice (next number **N-191**).
+  - `docs/DECISIONS.md`: a row per choice (next number **N-193**).
   - `docs/STATUS.md`: the "Written …" line and a row in Done.
   - `README.md`: the status line and the three APK names.
   - `RECALL.md`: a row (owner's words, what was built) and the **Version** line.
