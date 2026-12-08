@@ -108,7 +108,10 @@ class Beta91Test {
     // Media and files
     // -----------------------------------------------------------------------------------------------------------------
 
-    @Test fun continueWatchingIsATintedBandThatRunsToTheEdges() {
+    @Test fun continueWatchingHasBigCardsThatRunToTheEdge() {
+        // beta92 (owner chose "Just bigger cards" over beta91's tinted band): no background, bigger cards with how much is left.
+        PlaybackMemory.forgetAll(context)
+        PlaybackMemory.savePosition(context, PlaybackMemory.key("Dark S01E01.mkv"), "Dark S01E01.mkv", video(1).uri.toString(), 1_620_000, 3_000_000, true)
         compose.setContent {
             PrismTheme(dark = true) {
                 CompositionLocalProvider(LocalPagePadding provides PaddingValues(horizontal = 20.dp)) {
@@ -120,23 +123,27 @@ class Beta91Test {
         }
         compose.mainClock.advanceTimeBy(600)
         assertTrue(compose.onAllNodesWithText("Continue watching").fetchSemanticsNodes().isNotEmpty())
+        assertTrue("how much is left", compose.onAllNodesWithText("23 min left").fetchSemanticsNodes().isNotEmpty())
         val shot = frame()
-        save(shot, "beta91-continue-band")
+        save(shot, "beta92-continue-cards")
         val density = context.resources.displayMetrics.density
         val offset = IntArray(2).also { context.findViewById<android.view.View>(android.R.id.content).getLocationInWindow(it) }[1]
         val title = compose.onNodeWithText("Continue watching").fetchSemanticsNode().boundsInRoot
-        val y = offset + title.center.y.toInt()
-        val page = shot.getPixel(2, offset + (20 * density).toInt())
-        // In the band: the tint reaches the very edges of the screen, past the page's 20 dp margins.
-        assertTrue("the band reaches the left edge", shot.getPixel(2, y) != page)
-        assertTrue("the band reaches the right edge", shot.getPixel(shot.width - 3, y) != page)
-        // Its title still lines up with the page (20 dp in), and the cards run on past the right edge, cut by the screen.
+        val page = shot.getPixel(shot.width / 2, offset + (20 * density).toInt())
+        // No band: beside the title, the page's own colour right to the edges.
+        assertEquals(page, shot.getPixel(2, offset + title.center.y.toInt()))
+        assertEquals(page, shot.getPixel(shot.width - 3, offset + title.center.y.toInt()))
         assertTrue(title.left >= 20 * density)
+        // Bigger cards (280 dp), the first lined up with the page, the second running past the right edge.
+        val first = compose.onNodeWithText("Dark S01E01").fetchSemanticsNode().boundsInRoot
+        assertTrue(first.left >= 20 * density - 1)
+        val card = compose.onAllNodesWithContentDescriptionText("Continue Dark S01E01")
+        assertTrue(card.isNotEmpty())
+        assertEquals(280f * density, card.first().boundsInRoot.width, 2f)
         val width = context.window.decorView.width
-        val cards = compose.onAllNodesWithText("Dark S01E02").fetchSemanticsNodes()
-        assertTrue(cards.isNotEmpty())
-        val second = cards.first().boundsInRoot
-        assertTrue("the second card runs past the page's right margin", second.right > width - 20 * density || second.left > width / 2f)
+        val second = compose.onAllNodesWithText("Dark S01E02").fetchSemanticsNodes().first().boundsInRoot
+        assertTrue("the second card runs past the right edge", second.left + 280 * density > width)
+        PlaybackMemory.forgetAll(context)
     }
 
     @Test fun previewsAreSharper() {

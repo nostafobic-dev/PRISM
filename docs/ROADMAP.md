@@ -2,6 +2,12 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta92: bigger Continue watching cards
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Continue watching: no band, bigger cards with a play button, thicker bar and time left (`ContinueCard`) | ✅ code + test (`Beta91Test`: no background at the edges, 280 dp cards, "23 min left", next card past the edge, screenshot) (N-217) |
+
 ## 2.0.0-beta91: the owner's last test before stable
 
 | # | Item | Status |

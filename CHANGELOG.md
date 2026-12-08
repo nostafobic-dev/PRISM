@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2.0.0-beta92 · 2026-12-08
+
+The owner didn't like beta91's tinted band behind Continue watching and chose "Just bigger cards" from four ideas (an ambient glow from the video's picture, a big resume card, bigger cards, a glow under each card).
+
+**Changed**
+- **Continue watching** has no background now; its cards are bigger than the page's others (280 dp wide, so the next one peeks past the screen's edge), with a play button on the picture, a thicker bar for how far you got and how much is left ("23 min left") under the title (N-217).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta92 (302)`.
+- [ ] Library → Videos and Files → Videos: Continue watching shows big cards with a play button, "… min left" and the bar; no coloured band; the cards scroll past the right edge; a tap carries on where you stopped.
+- [ ] Everything in beta91's **Test this** below.
+
 ## 2.0.0-beta91 · 2026-12-08
 
 The owner's last test before the first stable release: drop the seek previews, a Continue watching band "like YouTube", series grouping and sharper previews everywhere, a few small fixes, and sharing that keeps you posted (the owner: "if I'm in other tabs, I can't track the progress"; "none of these happens if a broadcast or clipboard text is sent").

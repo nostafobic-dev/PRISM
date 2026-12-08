@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.prism.design.GlassStyle
 import dev.nostafobic.prism.design.Note
@@ -129,9 +132,10 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
 /**
  * beta89 (owner chose "Continue watching"): the videos you stopped part-way, newest first, as a row of cards that
  * scrolls sideways; a tap carries on where you were. Nothing shows when there are none.
- * beta91 (owner: "make a highlight style effect … so it catches the user's eye and feels like a different section";
- * the cards were cut before the screen's edge): a band in the theme's accent tint across the whole width, the title
- * with a play mark, and the cards running to the screen's edge, cut there like YouTube's.
+ * beta91 (owner: the cards were cut before the screen's edge, "see how YouTube handles it"): the row runs to the
+ * screen's edges, the first card lined up with the page and the rest scrolling past the edge.
+ * beta92 (owner didn't like beta91's tinted band; chose "Just bigger cards"): no background; the section stands out by
+ * its cards, bigger than the page's others ([ContinueCard]).
  */
 @Composable
 internal fun ContinueWatching(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit) {
@@ -140,17 +144,8 @@ internal fun ContinueWatching(items: List<LibraryItem>, onOpen: (LibraryItem) ->
     val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
     val start = pad.calculateStartPadding(direction)
     val end = pad.calculateEndPadding(direction)
-    val tint = dev.nostafobic.prism.design.brightAccent()
-    Column(
-        Modifier.bleedSides(start, end)
-            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(tint.copy(alpha = 0.2f), tint.copy(alpha = 0.07f))))
-            .padding(top = PrismSpace.m, bottom = PrismSpace.l),
-        verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
-    ) {
+    Column(Modifier.bleedSides(start, end).padding(top = PrismSpace.xs, bottom = PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
         Row(Modifier.padding(start = start, end = end), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-            Box(Modifier.size(26.dp).background(tint, CircleShape), contentAlignment = Alignment.Center) {
-                PrismIcon(R.drawable.ic_play, null, size = 13.dp, tint = dev.nostafobic.prism.design.meniscusInk(tint))
-            }
             PrismText("Continue watching", style = Prism.type.headline)
             PrismText("${items.size}", style = Prism.type.label, color = PrismColors.Muted)
         }
@@ -158,12 +153,62 @@ internal fun ContinueWatching(items: List<LibraryItem>, onOpen: (LibraryItem) ->
             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = start, end = end),
             horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
         ) {
-            rowItems(items, key = { it.uri.toString() }) { item ->
-                VideoCard(item, Modifier.width(212.dp), onClick = { onOpen(item) }, onHold = null)
-            }
+            rowItems(items, key = { it.uri.toString() }) { item -> ContinueCard(item, Modifier.width(CONTINUE_WIDTH)) { onOpen(item) } }
         }
     }
 }
+
+/** How wide a Continue watching card is: about two thirds of a phone's width, so the next one peeks past the edge. */
+internal val CONTINUE_WIDTH = 280.dp
+
+/**
+ * A Continue watching card (beta92): the picture at 16:9 with a play button in its middle and a thicker bar along its
+ * bottom for how far you got, then the title and how much is left ("23 min left").
+ */
+@Composable
+internal fun ContinueCard(item: LibraryItem, modifier: Modifier, onClick: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var thumb by androidx.compose.runtime.remember(item.uri, item.modified) { androidx.compose.runtime.mutableStateOf(Thumbnails.peek(item, CONTINUE_PX)) }
+    if (thumb == null && !Thumbnails.known(item, CONTINUE_PX)) androidx.compose.runtime.LaunchedEffect(item.uri, item.modified) {
+        thumb = Thumbnails.load(context, item, CONTINUE_PX)
+    }
+    val memory by PlaybackMemory.version.collectAsState()
+    val entry = androidx.compose.runtime.remember(item.name, item.durationMs, memory) { PlaybackMemory.forFile(context, item.name, item.durationMs) }
+    val watched = entry?.progress ?: 0f
+    val title = item.name.substringBeforeLast('.')
+    val left = entry?.let { (it.duration - it.position).coerceAtLeast(0) }
+    val shape = RoundedCornerShape(PrismRadius.media)
+    Column(modifier.entrance(), verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9).clip(shape)
+            .prismClickable(label = "Continue $title", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
+            .semantics { contentDescription = "Continue $title" }
+            .glass(shape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
+            thumb?.let { dev.nostafobic.prism.design.FadeInImage(it, Modifier.fillMaxSize()) }
+            // The play button (no placeholder icon under it): a dark glass disc with a white mark, readable over any picture.
+            Box(Modifier.size(52.dp).background(Color.Black.copy(alpha = 0.46f), CircleShape)
+                .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
+                PrismIcon(R.drawable.ic_play, null, size = 22.dp, tint = Color.White, modifier = Modifier.padding(start = 3.dp))
+            }
+            if (watched > 0.005f) {
+                val bar = dev.nostafobic.prism.design.brightAccent()
+                Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(5.dp).background(Color.White.copy(alpha = 0.3f))
+                    .semantics { stateDescription = "${(watched * 100).toInt()}% watched" }) {
+                    Box(Modifier.fillMaxWidth(watched.coerceIn(0f, 1f)).fillMaxHeight().background(bar))
+                }
+            }
+        }
+        PrismText(title, style = Prism.type.headline, maxLines = 1)
+        Note(when {
+            left == null -> "Part-watched"
+            left < 60_000 -> "Less than a minute left"
+            left < 3_600_000 -> "${left / 60_000} min left"
+            else -> "${left / 3_600_000} h ${left / 60_000 % 60} min left"
+        })
+    }
+}
+
+/** The picture size for [ContinueCard] (bigger than the page's cards). */
+private const val CONTINUE_PX = 640
 
 /** Lets this reach [start] and [end] further out to the sides (past the page's padding) while its place stays the same. */
 private fun Modifier.bleedSides(start: androidx.compose.ui.unit.Dp, end: androidx.compose.ui.unit.Dp): Modifier = layout { measurable, constraints ->
