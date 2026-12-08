@@ -45,27 +45,13 @@ data class MediaProbe(
 
 /** Problems that are known before FFmpeg runs, each with a message a person can act on (audit F-04). */
 sealed class ConvertProblem(message: String) : IOException(message) {
-    class NeedsVideo : ConvertProblem("This file has no video. Choose MP3, M4A, Opus, FLAC or WAV.")
-    class NoAudio : ConvertProblem("This file has no audio track to convert.")
-    class Empty : ConvertProblem("This file is empty.")
     class Unsupported : ConvertProblem("PRISM can't read this file type. ${ConvertCommand.ACCEPTED_TEXT}")
-    class LowStorage(val needed: Long) :
-        ConvertProblem("Not enough free space. Free about ${needed / (1024 * 1024)} MB and try again.")
     class Failed(detail: String) : ConvertProblem(detail.ifBlank { "FFmpeg couldn't convert this file." })
 }
 
 object ConvertCommand {
     const val ACCEPTED_TEXT = "Accepted: MP4, MOV, M4V, 3GP, MKV, WebM, AVI, MPEG-TS, MPEG, FLV, WMV, " +
         "MP3, AAC, M4A, Ogg, Opus, FLAC, WAV, AIFF and AMR."
-    private const val MB = 1024L * 1024
-
-    /** Space needed in the cache: the source copy plus an output up to the source size, with headroom. */
-    fun requiredSpace(sourceBytes: Long) = sourceBytes * 2 + 64 * MB
-
-    fun checkSpace(sourceBytes: Long, freeBytes: Long) {
-        val needed = requiredSpace(sourceBytes)
-        if (freeBytes < needed) throw ConvertProblem.LowStorage(needed - freeBytes)
-    }
 
     /** Recognises a container from its first bytes. Returns the FFmpeg demuxer name, or null. */
     fun detectInputFormat(head: ByteArray): String? {
@@ -95,62 +81,6 @@ object ConvertCommand {
                     ?.takeIf { it == "mp3" || it == "aac" } else null
             }
         }
-    }
-
-    /**
-     * Builds FFmpeg arguments for one conversion. Video targets re-encode H.264 (CRF 20) + AAC.
-     * MKV keeps every audio and subtitle track; MP4 keeps every audio track and drops subtitles
-     * (MP4 only carries mov_text). Audio targets keep the first audio track and cover art where the
-     * container supports it.
-     */
-    fun args(
-        probe: MediaProbe,
-        inputFormat: String,
-        input: String,
-        output: String,
-        format: String,
-        audioBitrate: String = "",
-        maxHeight: Int = 0,
-    ): List<String> {
-        val video = format in videoFormats
-        require(video || format in audioFormats) { "Unsupported output format." }
-        if (video && !probe.hasVideo) throw ConvertProblem.NeedsVideo()
-        if (!video && !probe.hasAudio) throw ConvertProblem.NoAudio()
-        val kbps = audioBitrate.toIntOrNull()?.takeIf { it in 32..512 }
-        val out = mutableListOf(
-            "-hide_banner", "-loglevel", "error", "-nostdin", "-y",
-            "-progress", "pipe:1", "-nostats",
-            "-protocol_whitelist", "file,pipe", "-f", inputFormat, "-i", input,
-            "-map_metadata", "0",
-        )
-        if (video) {
-            out += listOf("-map", "0:v:0", "-map", "0:a?")
-            val keepSubtitles = format == "mkv" && probe.subtitleStreams > 0 && inputFormat in setOf("matroska", "mov")
-            if (keepSubtitles) out += listOf("-map", "0:s?", "-c:s", if (inputFormat == "matroska") "copy" else "srt")
-            out += listOf("-map_chapters", "0")
-            val scale = if (maxHeight > 0) "scale=-2:min(ih\\,$maxHeight)," else ""
-            out += listOf(
-                "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-                "-vf", "${scale}pad=ceil(iw/2)*2:ceil(ih/2)*2",
-                "-c:a", "aac", "-b:a", "${kbps ?: 192}k",
-            )
-            if (format == "mp4") out += listOf("-movflags", "+faststart")
-        } else {
-            out += listOf("-map", "0:a:0")
-            val keepCover = probe.coverStream >= 0 && format in setOf("mp3", "m4a", "flac")
-            if (keepCover) out += listOf("-map", "0:${probe.coverStream}", "-c:v", "copy", "-disposition:v:0", "attached_pic")
-            else out += "-vn"
-            out += when (format) {
-                "mp3" -> listOf("-c:a", "libmp3lame", "-b:a", "${kbps ?: 192}k")
-                "m4a" -> listOf("-c:a", "aac", "-b:a", "${kbps ?: 192}k")
-                "opus" -> listOf("-c:a", "libopus", "-b:a", "${(kbps ?: 160).coerceAtMost(256)}k")
-                "flac" -> listOf("-c:a", "flac")
-                else -> listOf("-c:a", "pcm_s16le")
-            }
-            if (format == "mp3") out += listOf("-id3v2_version", "3")
-        }
-        out += output
-        return out
     }
 
     /** Reads one `-progress` line; returns 0..1 when it carries a timestamp, else null. */

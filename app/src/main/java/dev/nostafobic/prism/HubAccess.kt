@@ -105,27 +105,6 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         return tries
     }
 
-    /**
-     * The live pairing code, for the native link's password-authenticated key exchange (J-PAKE), which proves
-     * both phones know the code without sending it. Nothing is consumed here: a successful exchange then calls
-     * [pair] with the same code, and a failed one calls [failedPairing]. Rate limits are the same as typing a code.
-     */
-    @Synchronized fun pairingSecret(client: String): String {
-        val time = now()
-        tries(client, time)
-        val live = listOfNotNull(tickets["pair"], graced["pair"]).filter { it.until > time }
-        insist(live.isNotEmpty(), 403, "The code is incorrect or has expired.")
-        return live.first().code
-    }
-
-    /** A native pairing attempt whose key exchange failed: counts like a wrong code. */
-    @Synchronized fun failedPairing(client: String) {
-        val time = now()
-        runCatching { tries(client, time) }.getOrNull()?.add(time)
-        everyone.addLast(time)
-        failures["pair"] = CodeFailure.Wrong
-    }
-
     @Synchronized fun consume(scope: String, code: String, client: String) {
         val time = now()
         val tries = tries(client, time)

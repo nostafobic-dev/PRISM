@@ -148,7 +148,6 @@ class WatchClient(val link: WatchLink) {
     fun live() = "$api/live"
     private fun String.encode() = java.net.URLEncoder.encode(this, "UTF-8").replace("+", "%20")
 
-    suspend fun info(): JSONObject = call("GET", "$api/info")
     suspend fun join(): JSONObject = call("POST", "$api/join", JSONObject())
     /** The broadcast now; [watching] tells the host which file this viewer plays. */
     suspend fun state(watching: String = ""): JSONObject = call("GET", "$api/state" + if (watching.isBlank()) "" else "?watching=${watching.encode()}")
@@ -184,6 +183,3 @@ class WatchException(val status: Int, message: String) : IOException(message)
 /** Remembers the last name a viewer used. */
 internal fun watchName(context: Context): String =
     context.getSharedPreferences("prism.watch", Context.MODE_PRIVATE).getString("name", null) ?: android.os.Build.MODEL.take(40)
-
-internal fun saveWatchName(context: Context, name: String) =
-    context.getSharedPreferences("prism.watch", Context.MODE_PRIVATE).edit().putString("name", name.take(40)).apply()

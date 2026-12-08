@@ -89,14 +89,13 @@ class HubService : Service() {
         Sharing.hosting(null)
         scope.cancel()
         val old = current.value
-        current.value = null; nearby?.close(); nearby = null
+        current.value = null
         old?.close()
         super.onDestroy()
     }
     companion object {
         private const val STOP = "prism.hub.STOP"
         internal val current = MutableStateFlow<HubRuntime?>(null)
-        internal var nearby: NearbyLinks? = null
         fun start(c: Context) { ContextCompat.startForegroundService(c, Intent(c, HubService::class.java)) }
         fun stop(c: Context) { c.stopService(Intent(c, HubService::class.java)) }
     }

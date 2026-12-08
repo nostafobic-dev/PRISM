@@ -586,52 +586,6 @@ object MediaEngine {
     }
 
     /**
-     * Converts one local file (audit F-04). Probes first so impossible targets fail before any work,
-     * checks free space, reports 0..1 progress, and can be stopped with [cancel] using [jobId].
-     * The source copy is deleted before [deliver] runs, so peak storage stays near 2x the source.
-     */
-    fun <T> convert(
-        context: Context,
-        input: Uri,
-        format: String,
-        settings: Preferences,
-        jobId: String,
-        onProgress: (Float) -> Unit = {},
-        deliver: (output: File, name: String) -> T,
-    ): T {
-        require(format in videoFormats || format in audioFormats) { "Unsupported output format." }
-        val folder = File(context.cacheDir, "convert-$jobId")
-        folder.deleteRecursively()
-        check(folder.mkdirs()) { "Cannot create converter workspace." }
-        try {
-            checkCancelled(jobId)
-            val size = GrabFiles.size(context, input)
-            if (size == 0L) throw ConvertProblem.Empty()
-            ConvertCommand.checkSpace(size ?: 0L, context.cacheDir.usableSpace)
-            init(context)
-            val source = GrabFiles.fromUri(context, input, File(folder, "source"))
-            if (source.length() == 0L) throw ConvertProblem.Empty()
-            checkCancelled(jobId)
-            val head = source.inputStream().use { it.readUpTo(4096) }
-            val inputFormat = ConvertCommand.detectInputFormat(head) ?: throw ConvertProblem.Unsupported()
-            val probe = probe(context, source, inputFormat)
-            val output = File(folder, "media.$format")
-            val height = settings.videoHeight.takeIf { it > 0 } ?: 0
-            val args = ConvertCommand.args(probe, inputFormat, source.absolutePath, output.absolutePath, format,
-                settings.audioBitrate, height)
-            ffmpeg(context, jobId, args, probe.durationMs, onProgress)
-            if (output.length() == 0L) throw ConvertProblem.Failed("FFmpeg produced an empty file.")
-            source.delete()
-            onProgress(1f)
-            val name = GrabFiles.fileName(context, input).substringBeforeLast('.') + ".$format"
-            return deliver(output, name)
-        } finally {
-            folder.deleteRecursively()
-            cancelled.remove(jobId)
-        }
-    }
-
-    /**
      * beta44: copies [input] into [output] with an index, so the player can jump in it (see [MediaIndex]). Every
      * stream is copied as it is. Stopped with [cancel] using [jobId] (the FFmpeg process is destroyed).
      */
@@ -726,8 +680,6 @@ object MediaEngine {
         }
     }
 
-    /** True while job [id] has a running FFmpeg process. */
-    fun isRunning(id: String) = runningFFmpeg[id]?.isAlive == true
 }
 
 private fun JSONArray.objects() = (0 until length()).mapNotNull { optJSONObject(it) }

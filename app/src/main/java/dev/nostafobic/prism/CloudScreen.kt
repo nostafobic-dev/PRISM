@@ -1918,16 +1918,6 @@ private fun NewFolderDialog(parentEncrypted: Boolean, safe: Boolean, dismiss: ()
     }
 }
 
-@Composable
-private fun ActionRow(@DrawableRes icon: Int, text: String, danger: Boolean = false, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(PrismRadius.control))
-        .prismClickable(label = text, depth = PrismMotion.PressDepthLarge, shape = RoundedCornerShape(PrismRadius.control), onClick = onClick).padding(horizontal = PrismSpace.s),
-        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-        PrismIcon(icon, null, size = 20.dp, tint = if (danger) PrismColors.Fault else PrismColors.Silver)
-        PrismText(text, style = Prism.type.body, color = if (danger) PrismColors.Fault else PrismColors.White)
-    }
-}
-
 /** The black hero card: how much is in the cloud, and the three things you do most. */
 @Composable
 internal fun HeroCard(files: Long, folders: Int, size: String, onUpload: () -> Unit, onFolder: () -> Unit, onSync: () -> Unit) {

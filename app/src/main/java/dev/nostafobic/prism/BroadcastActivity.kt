@@ -60,7 +60,6 @@ import dev.nostafobic.prism.design.LiveBadge
 import dev.nostafobic.prism.design.GlassSelect
 import dev.nostafobic.prism.design.GlassStyle
 import dev.nostafobic.prism.design.GlassSlider
-import dev.nostafobic.prism.design.GlassSurface
 import dev.nostafobic.prism.design.GlassToastHost
 import dev.nostafobic.prism.design.LocalToast
 import dev.nostafobic.prism.design.Note

@@ -132,13 +132,6 @@ fun DrawScope.drawSideGlyph(color: Color, side: Float, origin: Offset, position:
     }
 }
 
-/** Where piece [c]'s centre is drawn (clockwise order) by [drawSideGlyph] with no burst, in the same coordinates. */
-fun sidePieceCentre(c: Int, side: Float, origin: Offset, spread: Float): Offset {
-    val centroid = PrismMark.centroids[PrismMark.clockwise[c]]
-    val at = centroid + (centroid - Offset(50f, 50f)) * spread
-    return origin + at * (side / 100f)
-}
-
 /**
  * The top bar's logo (beta22): the bare glyph, black on light pages and white on dark ones, no tile, with the side
  * you're on in grey ([position] and [burst] are read while drawing).
@@ -149,18 +142,5 @@ fun PrismSideGlyph(position: () -> Float, burst: () -> Float, modifier: Modifier
     Canvas(modifier) {
         val g = size.minDimension
         drawSideGlyph(ink, g, Offset((size.width - g) / 2f, (size.height - g) / 2f), position(), burst())
-    }
-}
-
-/** The logo tile with the current side's piece lit ([position] and [burst] are read while drawing). */
-@Composable
-fun PrismSideMark(position: () -> Float, burst: () -> Float, modifier: Modifier = Modifier) {
-    val (tile, glyph) = PrismMark.colors()
-    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
-        val side = minOf(maxWidth, maxHeight)
-        Canvas(Modifier.fillMaxSize().clip(RoundedCornerShape(side * PrismMark.CORNER)).background(tile)) {
-            val g = size.minDimension * PrismMark.GLYPH
-            drawSideGlyph(glyph, g, Offset((size.width - g) / 2f, (size.height - g) / 2f), position(), burst())
-        }
     }
 }

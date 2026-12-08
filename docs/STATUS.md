@@ -119,7 +119,7 @@ Items 1 and 2: done in beta89 (the ball takes each theme's own colours per tab).
 ## Left: limits in what's built
 
 1. **Phone-to-phone sending runs in the app, not a service.** A long transfer continues while PRISM is in the background, but Android may stop it if the phone is short of memory; keep PRISM open for big files.
-2. **The Wi-Fi Direct code** (`NearbyLinks`, `NativeLink`, `LinkReceiver`, `LinkPanel`) is unused since beta11 but **kept on purpose** (owner, 2026-12-06): it may be used after the stable release.
+2. **The Wi-Fi Direct code** (`NearbyLinks`, `NativeLink`, `LinkReceiver`, `LinkPanel`) moved to `removed_features/wifi-direct/` before the stable release (owner, 2026-12-08, N-218), with notes to restore it.
 3. Optional, not planned: streaming large encrypted cloud videos without a full download.
 
 ## After the stable release

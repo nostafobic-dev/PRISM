@@ -123,6 +123,5 @@ class ScreenCastService : Service() {
         fun stop(context: Context) { context.startService(Intent(context, ScreenCastService::class.java).setAction(STOP)) }
 
         /** Sound capture needs Android 10+ (always true here) and the record-audio permission. */
-        @Suppress("unused") val soundSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
     }
 }

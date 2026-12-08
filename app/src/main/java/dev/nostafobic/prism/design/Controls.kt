@@ -858,86 +858,9 @@ fun ButtonRow(modifier: Modifier = Modifier, content: @Composable androidx.compo
         content = content)
 }
 
-/** Small spacer helper for readability in screens. */
-@Composable
-fun Gap(height: Dp) = Spacer(Modifier.height(height))
-
 // ---------------------------------------------------------------------------------------------
 // Range slider (trim / cut)
 // ---------------------------------------------------------------------------------------------
-
-/**
- * Two-handle glass slider for a 0..1 range. Drag either handle (the nearer one moves); the selected
- * span is lit. [track] draws behind the span, e.g. a strip of video frames. [invert] lights the outside
- * instead (Cut mode: the lit part is what gets removed).
- */
-@Composable
-fun GlassRangeSlider(
-    start: Float,
-    end: Float,
-    onChange: (Float, Float) -> Unit,
-    label: String,
-    modifier: Modifier = Modifier,
-    invert: Boolean = false,
-    track: @Composable () -> Unit = {},
-) {
-    val shape = RoundedCornerShape(16.dp)
-    var dragging by remember { mutableStateOf(0) }
-    BoxWithConstraints(
-        modifier.fillMaxWidth().height(64.dp)
-            .semantics { contentDescription = "$label from ${(start * 100).toInt()}% to ${(end * 100).toInt()}%" }
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { at ->
-                        val x = (at.x / size.width).coerceIn(0f, 1f)
-                        dragging = if (kotlin.math.abs(x - start) <= kotlin.math.abs(x - end)) 1 else 2
-                    },
-                    onDragEnd = { dragging = 0 },
-                    onDragCancel = { dragging = 0 },
-                ) { change, _ ->
-                    val x = (change.position.x / size.width).coerceIn(0f, 1f)
-                    if (dragging == 1) onChange(x.coerceAtMost(end - 0.002f).coerceAtLeast(0f), end)
-                    else if (dragging == 2) onChange(start, x.coerceAtLeast(start + 0.002f).coerceAtMost(1f))
-                }
-            },
-    ) {
-        val width = maxWidth
-        Box(Modifier.fillMaxSize().clip(shape).background(PrismColors.Well)) { track() }
-        val lit = Brush.horizontalGradient(listOf(PrismColors.Cyan.copy(alpha = 0.28f), PrismColors.Violet.copy(alpha = 0.28f)))
-        val dim = Color(0x99000000)
-        if (invert) {
-            Box(Modifier.offset(x = width * start).width(width * (end - start)).fillMaxHeight().background(lit)
-                .border(2.dp, PrismColors.Fault.copy(alpha = 0.8f)))
-        } else {
-            Box(Modifier.width(width * start).fillMaxHeight().background(dim, RoundedCornerShape(topStart = 16.dp, bottomStart = 16.dp)))
-            Box(Modifier.offset(x = width * end).width(width * (1 - end)).fillMaxHeight().background(dim, RoundedCornerShape(topEnd = 16.dp, bottomEnd = 16.dp)))
-            Box(Modifier.offset(x = width * start).width(width * (end - start)).fillMaxHeight().border(2.dp, androidx.compose.ui.graphics.SolidColor(PrismColors.Accent), androidx.compose.ui.graphics.RectangleShape))
-        }
-        listOf(start, end).forEach { at ->
-            Box(Modifier.offset(x = (width * at) - 7.dp).width(14.dp).fillMaxHeight().padding(vertical = 4.dp)
-                .background(PrismColors.Surface, RoundedCornerShape(7.dp))
-                .border(1.dp, PrismColors.Line, RoundedCornerShape(7.dp)))
-        }
-    }
-}
-
-/** A glass slider for any numeric range, with its value shown beside the label. */
-@Composable
-fun ValueSlider(label: String, value: Float, range: ClosedFloatingPointRange<Float>, text: (Float) -> String,
-    onChange: (Float) -> Unit, modifier: Modifier = Modifier, step: Float = 0f) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PrismText(label, Modifier.weight(1f), style = Prism.type.body)
-            PrismText(text(value), style = Prism.type.caption, color = PrismColors.Muted)
-        }
-        val span = range.endInclusive - range.start
-        GlassSlider((value - range.start) / span, { f ->
-            var v = range.start + f * span
-            if (step > 0f) v = (kotlin.math.round((v - range.start) / step) * step + range.start)
-            onChange(v.coerceIn(range.start, range.endInclusive))
-        }, label)
-    }
-}
 
 /** The toggle knob when off: white on light, a light grey on dark. */
 @Composable

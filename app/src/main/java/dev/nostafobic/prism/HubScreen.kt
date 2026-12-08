@@ -83,7 +83,6 @@ import dev.nostafobic.prism.design.GlassPanel
 import dev.nostafobic.prism.design.GlassProgress
 import dev.nostafobic.prism.design.GlassSelect
 import dev.nostafobic.prism.design.GlassStyle
-import dev.nostafobic.prism.design.GlassSurface
 import dev.nostafobic.prism.design.LocalToast
 import dev.nostafobic.prism.design.Note
 import dev.nostafobic.prism.design.WarningNote
@@ -333,7 +332,6 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
         if (link == null) Tile("Remote access", "Reach this hub away from home with Tailscale", R.drawable.ic_link, Modifier.fillMaxWidth(), wide = true) {
             open(HubInner.Remote)
         }
-        if (snapshot.notice.isNotBlank()) Note(snapshot.notice)
     }
     }
     if (qr.isNotEmpty()) QrDialog(qr) { qr = "" }

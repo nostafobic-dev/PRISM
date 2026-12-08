@@ -70,7 +70,6 @@ internal data class MediaTracks(val videoCodec: String, val audio: List<MediaTra
         "original" to (playing?.n ?: -1))
 
     companion object {
-        val NONE = MediaTracks("", emptyList(), emptyList(), 0)
 
         /** Parses `ffprobe -of json -show_streams -show_format`. */
         fun parse(json: String): MediaTracks {

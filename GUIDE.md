@@ -25,7 +25,6 @@ Everything works on Android 11 and newer. A few effects need newer system featur
 |---|---|---|---|
 | Live glass blur behind the top and tab bars | ✅ with refraction | ✅ blur only | Frosted glass (no live blur) |
 | Blurred app behind dialogs and the share sheet | ✅ | ✅ | Darker dim instead |
-| Nearby Send/Receive permission | *Nearby devices* | *Location* (keep Location on) | *Location* (keep Location on) |
 | Notification permission prompt | Asked once | Not needed | Not needed |
 
 ## Using PRISM
@@ -108,29 +107,14 @@ On the **Files** home (your phone) and the **Cloud** home (your cloud), under Ki
 ### Settings
 **App icon** (beta85, You → App icon): pick any theme's icon, or **Restore default icon**. **Change with day and night** (beta87) makes it follow the theme on screen; tapping Day or Night at the top asks, and choosing Auto asks once. Picking a theme in You → Themes also offers its icon; **Keep current** leaves the icon alone. PRISM stays open while the icon changes; some launchers take the old icon off the home screen, so add PRISM again from the app drawer.
 
-**Glass intensity** moves the glass from Clear to Tinted. **Live blur** (Android 12+) blurs what scrolls under the top and tab bars; turn it off if scrolling feels slow. **Spectrum light** turns the color accents on and off (so does the RGB chip in the top bar). **Nearby → Fast phone-to-phone transfer** turns on the beta native transfer (off by default).
+**Glass intensity** moves the glass from Clear to Tinted. **Live blur** (Android 12+) blurs what scrolls under the top and tab bars; turn it off if scrolling feels slow. **Spectrum light** turns the color accents on and off (so does the RGB chip in the top bar).
 
 ### Hub
 Open **Hub → Start**. The home screen is a grid; each tile opens its own page:
 
-- **Connect**: three steps.
-  1. **Trust this phone**, once on each device. **Share certificate** or **Export .cer** sends PRISM's public certificate (`PRISM-Local-Hub.cer`). Pick the other device (Android, Windows, Mac, iPhone, Linux) to see its install steps, and compare the SHA-256 fingerprint shown in PRISM (**Copy** helps on a computer). Android and iPhone need a manual step in Settings; no app can install a certificate for you.
-  2. **Open the address** in a browser on that device.
-  3. **Enter a pairing code**.
-- **Nearby**: two phones, no router. Tap **Send** on one phone and **Receive** on the other. Only one mode runs at a time, and each has **Stop**. The sending phone also shows a Wi-Fi name and password that iPhones and PCs can join, and the band (PRISM asks for 5 GHz first, which is faster). For anything else, turn on your phone's own hotspot in Android settings.
-  - **Fast transfer (beta)**: turn on **Settings → Nearby → Fast phone-to-phone transfer** on both phones.
-    1. Phone A: **Send**, then **New pairing code**.
-    2. Phone B: **Receive**, **Join**, then type the code under **Fast transfer** and tap **Pair**. No certificate needs to be installed, and the code itself never travels over the air.
-    3. **A to B:** on A, **Share files → Send to a device** and pick phone B. It shows a transfer code. On B, **Accept** with that code, then **Save**. The file lands in *Received* only after every byte matches the sender's checksum.
-    4. **B to A:** on B, **Choose a file to send**. B shows a code. On A, open **Share files**, find the file under **Transfers**, tap **Enter code** and type it. B sends by itself (A shows a progress bar); then tap **Save to Received** on A.
-    - Both directions show MB/s and time left. **Cancel** stops and deletes the partial copy. If the connection drops, pair again and tap **Resume** to continue where it stopped.
-    - Files A shares in **Library** also appear on B; private ones need **Unlock** with their code.
-- **Share files**:
-  - **Send to a device**: pick a recipient and a file. They type the transfer code (2 minutes).
-  - **Library**: **Add temporary copy** shares a copy with paired browsers until the hub stops. With **Require a private code** on, each viewer needs a code.
-  - **Show code** opens the current code; **New code** replaces it. A code lasts **15 seconds** and works **once**. While the sheet is open, a new code appears when the old one runs out (the old one keeps working for 3 more seconds).
-  - **Done** just closes the sheet; the code keeps working until it expires. **Cancel code** is the only thing that kills it.
-  - **Stop sharing** (with confirmation) removes the copy. **Save a copy** keeps it in *Received*.
+- **Pair a browser**: start the hub, open the address it shows (Wi-Fi, hotspot or Tailscale) in a browser on the other device and type the pairing code, or scan the code's QR. Browsers on your network use plain http:// and the page says so; Hub → Browser setup lets them use https:// once they trust PRISM's certificate.
+- **Join another phone's hub**: Hub → Connect on the second phone, scan the first phone's pairing QR. PRISM phones always connect encrypted.
+- **Share**: **Send** picks files, folders or apps and who gets them; **Receive** lists what's sent to you. Nothing arrives until you tap Accept; accepted files are saved in *Received*.
 - **Broadcast**: opens the broadcast studio.
 - **Clipboard**: type or paste text or a link and **Send to devices**. It appears on the phone and in every paired browser (the browser hub has a Clipboard pane too), where anyone can **Copy** or **Open** it. Cleared when the hub stops. A text from another device is announced (beta91): a notice with **Copy** in PRISM, a notification outside it; in a browser it counts on **Receive** and shows there.
 - **The ring next to Hub** in the top bar fills while files move between devices (a number when several); tap it to open Share. **Retry** sends a failed or stopped file again. A saved file says **Saved to Received · Open**.
@@ -140,8 +124,8 @@ Open **Hub → Start**. The home screen is a grid; each tile opens its own page:
 
 ### Broadcast
 1. **Hub → Broadcast** → enter a title → **Choose files** or **Choose a folder** (sub-folders keep their structure). To add subtitles, pick an `.srt` file with the same name as the video, or put it next to the video in the folder.
-2. Leave **Require a viewer code** on unless everyone on the network may watch.
-3. Share the link or show its QR. Viewers open it in a browser (they must trust the hub's certificate, same as pairing), enter their name and the code from **Show viewer code**.
+2. Only devices paired with your hub can watch (no links or viewer codes since beta69): in a browser, the hub page's **Broadcast** tab → **Watch**; on a phone that joined your hub, **Hub → Broadcast → Watch**. They're told when it starts.
+3. Viewers show under their device's name; **Remove** takes one out.
 4. Viewers get a file manager (folders, search, sort, grid/list, Play all, select several) and a player. The player has:
    - seeking, ±10 s, speed 0.5–2×, volume
    - full screen, picture-in-picture, background audio with lock-screen controls
@@ -151,10 +135,10 @@ Open **Hub → Start**. The home screen is a grid; each tile opens its own page:
 
 **Share your screen**
 1. **Hub → Broadcast → Screen**. Give it a title if you like.
-2. **Who can watch**: **With a code** (each viewer enters the 15-second viewer code from your phone) or **Everyone on Wi-Fi** (anyone on this network with the link can watch, no code; use it only on a network you trust).
+2. Only devices paired with your hub can watch (no links or codes since beta69).
 3. Pick a **Quality**: 720p · smooth for most Wi-Fi, 1080p · sharp for text and slides, 720p · 60 fps for games and fast motion.
 4. **Share sound** sends what apps play (not your microphone). Android asks for permission the first time. Apps that block capture stay silent, and some (banking, most streaming apps) show black.
-5. **Share my screen** → confirm Android's prompt. Share the link; viewers open it in a recent Chrome, Edge, Safari or Firefox. If you shared sound, they tap **Tap for sound** once.
+5. **Share my screen** → confirm Android's prompt. Paired devices watch from **Broadcast → Watch**, in a recent Chrome, Edge, Safari or Firefox or in PRISM. If you shared sound, they tap **Tap for sound** once.
 6. Use your phone as usual: viewers see it live and the picture turns with the phone. **Remove** cuts one viewer off; **Stop sharing** (here or in the notification) ends it for everyone.
 
 **In the viewer's browser:** controls float over the picture and hide while it plays. Click to play or pause, double-click for full screen; on a phone, tap to show the controls and double-tap the sides to skip 10 s. **⚙** holds repeat, shuffle and the sleep timer. Press **?** for keyboard shortcuts (Space, J/L, ←/→, ↑/↓, 0–9, F, M, C, P, N, < >).
@@ -175,7 +159,7 @@ Only devices in your own Tailscale network can reach the hub; nothing is opened 
 
 **Good to know**
 - **Never open or forward a router port to the hub** (and don't let UPnP do it).
-- Speed depends on the phone's upload speed. Fast transfer is for two phones side by side and isn't used remotely.
+- Speed depends on the phone's upload speed.
 - **Without anything on the phone:** a device at home can route your Tailscale network into the home network (a Tailscale *subnet router*, a ZeroTier managed route, or a WireGuard server on the router). Then open the phone's ordinary home address; give the phone a fixed address (DHCP reservation) so it doesn't change.
 - Until beta74 PRISM also had tunnels (your own public address, bore, and an SSH tunnel to your own server). They were removed in beta75 to keep one simple, private way; their code is kept in `removed_features/remote-tunnels/` in case they come back.
 
@@ -186,7 +170,7 @@ Only devices in your own Tailscale network can reach the hub; nothing is opened 
 | "Didn't send any data" / empty page | Older builds: the address was opened with `http://` | Use the full `https://` address. Builds after beta01 redirect automatically |
 | "Your connection is not private" | The browser tried `https://` (since beta82 the hub turns that away, so this only shows when **Hub → Browser setup → Let browsers use https://** is on) | Open the `http://` address, or install this phone's certificate on that device (Browser setup) |
 | Typing the address without `http://` fails, but it opens in a private tab | The browser remembers an old `https://` address of the hub (hubs used https before beta71) and autocompletes to it | Remove that suggestion from the browser's history (long-press it in the address bar's list, or clear history for that address), or type `http://` once |
-| "Took too long to respond" | The two devices can't reach each other: guest Wi-Fi or "AP/client isolation" on the router, or different networks | Use the same normal Wi-Fi, or **Nearby → Send/Receive**, or your phone's hotspot |
+| "Took too long to respond" | The two devices can't reach each other: guest Wi-Fi or "AP/client isolation" on the router, or different networks | Use the same normal Wi-Fi, or your phone's hotspot |
 | Works on the host phone only | One of the above. The host phone always reaches itself | Check the three rows above in order |
 
 ## What to test
@@ -223,11 +207,9 @@ Say what you want to achieve and who uses it (you on the phone, a paired browser
 
 | Term | Meaning |
 |---|---|
-| **Hub** | The phone's private HTTPS server for nearby browsers |
-| **Pairing code** | Lets a browser become a trusted device for 4 hours (code lasts 2 min) |
-| **Viewer code** | 15-second, single-use code for one private file or one broadcast viewer |
-| **Send / Receive** | The two Wi-Fi Direct modes; only one runs at a time |
-| **Fast transfer** | Beta: two phones send each other files over an encrypted direct connection, without a browser |
+| **Hub** | The phone's private server for paired browsers and PRISM phones (http:// for browsers on your network, encrypted for phones) |
+| **Pairing code** | Lets a browser or phone become a paired device for 4 hours |
+| **Send / Receive** | Share's two views: files you send to paired devices, and files and texts sent to you |
 | **Broadcast** | Streaming your media files to viewers through a web player |
 | **Watch party** | A broadcast mode where every viewer plays the same file at the same moment, controlled from the phone |
 | **Liquid Glass** | PRISM's translucent, blurred, refracting material |

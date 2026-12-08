@@ -591,6 +591,3 @@ private fun DrawScope.voltage(k: IntroKit, s: Stage, t: Float) {
     }
 }
 
-/** True once the mark and name are fully in place (tests check the last frame is still). */
-internal const val INTRO_SETTLED_MS = 1700f
-

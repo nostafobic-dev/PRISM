@@ -58,22 +58,6 @@ data class GlassStyle(
     }
 }
 
-/** Pure numbers behind the glass look, kept separate so they are unit-testable. */
-object GlassMath {
-    fun clampIntensity(value: Float): Float = if (value.isNaN()) 0.5f else value.coerceIn(0f, 1f)
-
-    /** Opacity of the body tint. Never fully opaque, never fully clear. */
-    fun fillAlpha(intensity: Float): Float = lerp(0.46f, 0.90f, clampIntensity(intensity))
-
-    /** Rim light gets slightly stronger as the glass gets clearer, so edges stay readable. */
-    fun rimAlpha(intensity: Float): Float = lerp(0.70f, 0.42f, clampIntensity(intensity))
-
-    /** Specular sheen fades as tint takes over. */
-    fun sheenAlpha(intensity: Float): Float = lerp(0.22f, 0.10f, clampIntensity(intensity))
-
-    private fun lerp(a: Float, b: Float, t: Float) = a + (b - a) * t
-}
-
 /**
  * A PRISM surface on any shape (beta08, N-37): solid, like the cards in the owner's references. [GlassStyle.Tinted]
  * (intensity 1) means a *well* (icon circles, tracks, selected states); anything else is a card. Dark theme adds a
@@ -93,17 +77,6 @@ fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: 
         SurfaceKind.Glass -> Modifier.clip(shape).background(if (solid) fill else fill.copy(alpha = if (p.dark) 0.62f else 0.68f), shape)
             .border(1.dp, Brush.verticalGradient(listOf(p.ink.copy(alpha = if (p.dark) 0.18f else 0.12f), p.ink.copy(alpha = 0.03f))), shape)
     }
-}
-
-/** A glass panel. Size it to its content; only primary layouts should fill the width. */
-@Composable
-fun GlassSurface(
-    modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(PrismRadius.card),
-    contentPadding: PaddingValues = PaddingValues(PrismSpace.l),
-    content: @Composable BoxScope.() -> Unit,
-) {
-    Box(modifier.glass(shape, Prism.glass).padding(contentPadding), content = content)
 }
 
 /** Small content-sized label: a short word gets a small box. */

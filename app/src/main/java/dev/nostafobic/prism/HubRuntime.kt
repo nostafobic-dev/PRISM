@@ -12,7 +12,7 @@ import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
 
-internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPort: Int = LinkWire.PORT) : HubRoutes {
+internal class HubRuntime(val context: Context, val port: Int = 7743) : HubRoutes {
     companion object { const val STOP_WAIT_MS = 3_000L }
     override val access = HubAccess()
     val base = File(context.cacheDir, "local-hub").apply {
@@ -27,19 +27,9 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
     override val assetVersion = BuildConfig.VERSION_CODE.toString() + "-" + BuildConfig.VERSION_NAME
     private val store = GrabStore.get(context)
     private val workers = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val owners = ConcurrentHashMap<String,String>()
-    private val collected = ConcurrentHashMap<String,String>()
-    private val notices = ConcurrentHashMap<String,String>()
-    private val workSlots = Semaphore(2)
     /** Hub-started jobs (downloads, conversions) and how to stop each one (audit F-05, decision D-8). */
     private val running = ConcurrentHashMap<String, () -> Unit>()
     private val servers = linkedMapOf<String,HubHttp>()
-    /** Native phone-to-phone listeners (opt-in), one per hub address, sharing the hub's certificate. */
-    private val links = linkedMapOf<String, LinkServer>()
-    private var linkTls: HubTls? = null
-    @Volatile var linkError = ""
-    /** This phone's receiving side of the native link. */
-    val receiver = LinkReceiver(context, store)
     @Volatile var tls: HubTls? = null
     @Volatile var urls: List<String> = emptyList()
     @Volatile var startingError = ""
@@ -50,13 +40,9 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
 
     init {
         access.removed = { who ->
-            library.revoke(who); notices.remove(who)
-            owners.entries.removeAll { it.value == who }
+            library.revoke(who)
             onRevoke?.invoke(who)
         }
-        // Fast transfer over Wi-Fi Direct was dropped in beta11 (owner); a beta10 opt-in is turned off here.
-        if (store.settings.value.nativeTransfer) store.setPreferences { it.copy(nativeTransfer = false) }
-        workers.launch { store.settings.map { it.nativeTransfer }.distinctUntilChanged().collect { syncLinks() } }
     }
     @Synchronized fun refresh() {
         if (closed) return
@@ -64,7 +50,7 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
         val hosts = lanAddresses(remote.vpn)
         if (servers.keys == hosts && tls != null) {
             urls = localUrls(hosts)
-            return syncLinks()
+            return
         }
         val certs = HubTls.open(context, hosts)
         servers.values.forEach { it.stop() }; servers.clear(); urls = emptyList()
@@ -78,33 +64,11 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
             tls = certs
             urls = localUrls(hosts)
             startingError = ""
-            syncLinks()
         } catch (e: Exception) {
             servers.values.forEach { it.stop() }; servers.clear(); tls = null
             throw e
         }
     }
-    /**
-     * Runs the native link listeners when the setting is on: on every hub address except loopback, always with the
-     * hub's current certificate (a new certificate restarts them). Off means no listener at all.
-     */
-    @Synchronized fun syncLinks() {
-        if (closed) return
-        val certs = tls
-        val wanted = if (certs != null && store.settings.value.nativeTransfer) servers.keys.filter { it != "127.0.0.1" }.toSet() else emptySet()
-        if (certs !== linkTls) { links.values.forEach { it.close() }; links.clear(); linkTls = certs }
-        (links.keys - wanted).forEach { links.remove(it)?.close() }
-        var failure = ""
-        for (ip in wanted - links.keys) {
-            try { links[ip] = LinkServer(ip, linkPort, certs!!.ssl, certs.ca, access, library).start() }
-            catch (e: Exception) { failure = "Fast transfer couldn't start on $ip. ${userError(e)}" }
-        }
-        linkError = failure
-    }
-
-    /** Addresses with a native link listener (for status and tests). */
-    val linkAddresses: Set<String> @Synchronized get() = links.keys.toSet()
-
     /**
      * Stops the hub. Hub-started downloads and conversions are cancelled (their processes destroyed);
      * the phone's own queue is untouched. Waiting for them happens off the calling thread, up to 3 s,
@@ -115,12 +79,10 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
             if (closed) return
             closed = true; broadcast.stop(); tracks.close(); board.clear(); access.close()
             servers.values.forEach { it.stop() }; servers.clear()
-            links.values.forEach { it.close() }; links.clear(); linkTls = null
             urls = emptyList(); tls = null; onRevoke = null
             running.values.snapshot() // beta42: safe while tasks end meanwhile
         }
         handles.forEach { runCatching(it) }
-        receiver.close()
         workers.cancel()
         Thread({
             val deadline = System.currentTimeMillis() + STOP_WAIT_MS
@@ -129,9 +91,6 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
         }, "hub-close").start()
     }
 
-    /** Number of hub-started jobs still running (for tests and status). */
-    val activeJobs get() = running.size
-
     /** Registers a running hub job; returns the function that unregisters it. */
     internal fun register(id: String, cancel: () -> Unit): () -> Unit {
         running[id] = cancel
@@ -139,16 +98,6 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
         return { running.remove(id) }
     }
 
-    private inline fun <T> tracked(id: String, noinline cancel: () -> Unit, block: () -> T): T {
-        val done = register(id, cancel)
-        try { return block() } finally { done() }
-    }
-
-    /** Publishes a staged library item into Received so it survives the hub stopping (decision D-9). */
-    fun saveCopy(itemId: String): SavedFile {
-        val item = library.get(itemId, "host")
-        return GrabFiles.publish(context, item.file, store.settings.value.destination.copy(section = "Received"), item.name)
-    }
     override fun asset(name: String) = runCatching { context.assets.open("hub/$name") }.getOrNull()
     private val themedRules by lazy { runCatching { context.assets.open("hub/themed.css").bufferedReader().use { it.readText() } }.getOrDefault("") }
     override fun theme(): String {
@@ -161,72 +110,13 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
     private fun broadcastSummary() = broadcast.current?.let { obj("active" to true, "id" to it.id, "title" to it.title,
         "files" to it.items.size, "screen" to it.live, "party" to (broadcast.party != null)) } ?: obj("active" to false)
 
-    fun hostNotice(): String = notices["host"].orEmpty()
-
     override fun state(peer: HubPeer): JSONObject {
         val who = peer.id
-        val prefs = store.settings.value
-        val jobs = store.downloads.value.filter { who == "host" || owners[it.id] == who }.map { job ->
-            obj("id" to job.id, "title" to job.plan.title.ifBlank { "Shared link" }, "status" to job.state.label,
-                "detail" to job.status, "percent" to job.percent.toDouble(), "dismissible" to (!job.state.active && !job.addingCaptions),
-                "retryable" to (job.state in listOf(JobState.FAILED, JobState.CANCELLED)), "retryCaptions" to
-                    (job.missingCaptions && !job.addingCaptions && System.currentTimeMillis() >= job.retryAt),
-                "fileId" to collected[job.id])
-        }
+        // stable prep: only what the pages and PRISM phones read (the old jobs, files, presets and notices are gone).
         return obj("self" to peer.json(), "devices" to array(access.peers().map { it.json() }),
-            "jobs" to array(jobs), "files" to array(library.list(who).map { it.json(who) }),
-            "offers" to array(library.offered(who).map { it.json() }), "broadcast" to broadcastSummary(), "clips" to board.json(),
-            "presets" to obj("video" to prefs.videoFormat, "audio" to prefs.audioFormat, "height" to prefs.videoHeight,
-                "bitrate" to prefs.audioBitrate), "notices" to array(listOfNotNull(notices[who])))
-    }
-    fun selected(uri: Uri, restricted: Boolean, owner: String? = null): HubItem {
-        val name = GrabFiles.fileName(context, uri)
-        val size = runCatching { context.contentResolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use {
-            if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) else null
-        } }.getOrNull()
-        val type = context.contentResolver.getType(uri) ?: GrabFiles.mimeType(name)
-        return requireNotNull(context.contentResolver.openInputStream(uri)) { "File is unavailable." }.use {
-            library.import(name, type, it, size, restricted, owner)
-        }
-    }
-    private fun fileUri(who: String, key: String): Uri {
-        val file = runCatching { library.get(key, who).file }.getOrElse { library.received(key, who).file }
-        return GrabFiles.uriFor(context, file)
-    }
-    private fun url(data: JSONObject): String {
-        val text = normalizedLink(data.optString("url")) ?: throw HubError(400, "Enter a media link.")
-        try { OutboundPolicy.check(URI(text)) } catch (e: Exception) {
-            throw HubError(400, "Enter a public media site link. ${e.message.orEmpty()}".trim())
-        }
-        return text
+            "offers" to array(library.offered(who).map { it.json() }), "broadcast" to broadcastSummary(), "clips" to board.json())
     }
 
-    private fun asyncTool(who: String, operation: () -> String): JSONObject {
-        insist(workSlots.tryAcquire(), 429, "Two tools are already working. Try again when one finishes.")
-        notices[who] = "Processing on the host phone…"
-        workers.launch {
-            try { notices[who] = operation() } catch (e: Exception) { notices[who] = userError(e) }
-            finally { workSlots.release() }
-        }
-        return obj("message" to "Processing on the host phone.")
-    }
-    private fun launchDownload(plan: DownloadPlan, who: String): JSONObject {
-        insist(store.downloads.value.count { it.state.active && owners[it.id] == who } < 8, 429, "Eight downloads are already queued.")
-        val job = store.enqueue(plan); owners[job.id] = who
-        workers.launch {
-            // The active connected-device service can fulfill LAN jobs while the phone screen sleeps.
-            tracked(job.id, {
-                MediaEngine.cancel(job.id)
-                store.update(job.id) { if (it.state.active) it.copy(state = JobState.CANCELLED, status = "Stopped with the hub") else it }
-            }) { MediaEngine.download(context, job, store) }
-            val saved = store.get(job.id)
-            if (saved?.state == JobState.DONE && access.live(who) && !closed) {
-                runCatching { selected(Uri.parse(saved.uri), true, who) }.onSuccess { collected[job.id] = it.id }
-                    .onFailure { notices[who] = "Saved on the phone. ${userError(it)}" }
-            }
-        }
-        return obj("id" to job.id, "message" to "Added to the download queue.")
-    }
     /** Saves a file the Receive screen took into Received, then frees its copy in the hub's staging area (beta11). */
     private fun autoSave(offer: FileOffer) {
         try {
@@ -271,3 +161,6 @@ internal class HubRuntime(val context: Context, val port: Int = 7743, val linkPo
         return obj("ok" to true)
     }
 }
+
+/** A copy to iterate while the original changes (beta42). */
+internal fun <T> Collection<T>.snapshot(): List<T> = ArrayList(this)

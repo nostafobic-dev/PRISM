@@ -110,8 +110,5 @@ fun SkeletonVideoCards(index: Int = 0, modifier: Modifier = Modifier) {
     }
 }
 
-/** For TalkBack: what a list of placeholders means. */
-fun Modifier.loadingLabel(what: String = "Loading"): Modifier = semantics { contentDescription = what }
-
 /** How long the light takes to cross the screen (linear: a shimmer, not a movement). */
 private const val SWEEP_MS = 1_300

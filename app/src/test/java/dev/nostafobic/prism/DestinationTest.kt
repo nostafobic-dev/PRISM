@@ -34,10 +34,4 @@ class DestinationTest {
     @Test fun queueAndLibraryLookDifferent() {
         assert(Destination.Queue.icon != Destination.Library.icon)
     }
-
-    @Test fun pickerRequestSurvivesEncoding() {
-        val request = PickerRequest(send = false, private = true, recipient = "")
-        assertEquals(request, PickerRequest.decode(request.encode()))
-        assertEquals(null, PickerRequest.decode(null))
-    }
 }

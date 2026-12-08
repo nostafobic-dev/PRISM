@@ -113,8 +113,6 @@ data class Preferences(
     val offerClipboard: Boolean = true,
     /** Liquid Glass intensity: 0 clear … 1 tinted (iOS-27-style slider). */
     val glassIntensity: Float = 0.5f,
-    /** Native, encrypted phone-to-phone transfer (beta, off by default until tested on phones). */
-    val nativeTransfer: Boolean = false,
     /** Real blur behind the floating bars (Android 12+). Off means plain glass everywhere, which is cheaper to draw. */
     val liveBlur: Boolean = true,
     /** "system", "light" or "dark" (beta08). */
@@ -160,7 +158,7 @@ class GrabStore private constructor(context: Context) {
         prefs.getInt("videoHeight", if (prefs.getString("preset", "") == "1080p MP4") 1080 else 0),
         prefs.getString("audioBitrate", "") ?: "",
         cookieFile.isFile, prefs.getBoolean("offerClipboard", true),
-        prefs.getFloat("glassIntensity", 0.5f), prefs.getBoolean("nativeTransfer", false),
+        prefs.getFloat("glassIntensity", 0.5f),
         prefs.getBoolean("liveBlur", true),
         prefs.getString("theme", "system") ?: "system",
         prefs.getInt("hubPort", Preferences.HUB_PORT), prefs.getBoolean("showHidden", false),
@@ -184,7 +182,7 @@ class GrabStore private constructor(context: Context) {
             .putString("videoFormat", next.videoFormat).putString("audioFormat", next.audioFormat)
             .putInt("videoHeight", next.videoHeight).putString("audioBitrate", next.audioBitrate)
             .putFloat("glassIntensity", next.glassIntensity).putBoolean("offerClipboard", next.offerClipboard)
-            .putBoolean("nativeTransfer", next.nativeTransfer)
+            .remove("nativeTransfer")
             .putBoolean("liveBlur", next.liveBlur).putString("theme", next.theme)
             .putInt("hubPort", next.hubPort).putBoolean("showHidden", next.showHidden).putString("fileOrder", next.fileSort)
             .putInt("largeMb", next.largeMb).putBoolean("toured", next.toured).putBoolean("sideHoldHint", next.sideHint)

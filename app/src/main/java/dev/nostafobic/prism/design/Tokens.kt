@@ -84,7 +84,6 @@ object PrismColors {
     val OnAccent: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.onAccent
 
     val Black: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.background
-    val MetalLine: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.line
     val White: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.ink
     val Silver: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.secondary
     val Muted: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.muted
@@ -94,13 +93,11 @@ object PrismColors {
     val Caution: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.caution
     val Critical: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.critical
 
-    val Rose: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.rose
     val Violet: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.violet
     /** The highlight colour (selected checks, live dots, progress accents). */
     val Cyan: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.blue
     /** Running, live, sent and saved (beta67: the theme's success colour, so it reads in every theme). */
     val Mint: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.success
-    val Spectrum: List<Color> @Composable @ReadOnlyComposable get() = LocalPalette.current.let { listOf(it.rose, it.violet, it.blue, it.green) }
 }
 
 /** 4 dp spacing scale. Layouts use these steps only. */

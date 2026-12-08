@@ -99,9 +99,6 @@ internal fun vpnAddress(address: InetAddress): Boolean {
     return address.isSiteLocalAddress || (b[0] == 100 && (b[1] and 0xC0) == 64)
 }
 
-/** The phone's current VPN addresses (shown on the Remote access page). */
-internal fun vpnAddresses(): Set<String> = vpnLinks().mapTo(linkedSetOf()) { it.address }
-
 /**
  * A VPN this phone is connected to: which one, if its address or interface says so, and its address there.
  * [internet] (beta81): it looks like a VPN for the internet (1.1.1.1, Proton, Nord…), not a private network of your

@@ -142,6 +142,10 @@ android {
         resources.excludes += listOf(
             "META-INF/versions/**", "META-INF/DEPENDENCIES", "META-INF/LICENSE*",
             "META-INF/NOTICE*", "lib/**/darwin/**", "lib/**/linux/**",
+            // Stable prep: data files PRISM never reads. Bouncy Castle is used only for the hub's certificates and
+            // Argon2, never its post-quantum Picnic signatures or the certificate-path reviewer's messages; protobuf's
+            // .proto sources aren't needed at run time (its classes are compiled in).
+            "org/bouncycastle/pqc/**", "org/bouncycastle/**/CertPathReviewerMessages*.properties", "google/protobuf/*.proto",
         )
     }
 }
@@ -161,11 +165,9 @@ dependencies {
     implementation(libs.androidx.documentfile)
     implementation(libs.compose.ui)
     implementation(libs.compose.foundation)
-    implementation(libs.compose.ui.tooling.preview)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.session)
-    implementation(libs.media3.ui.compose)
     implementation(libs.androidx.work.runtime)
     implementation(libs.coil.compose)
     implementation(libs.androidx.jankstats)

@@ -72,15 +72,6 @@ internal object PhotoPictures {
         return out
     }
 
-    /** [picture] scaled to exactly [w]×[h] as RGB pixels. */
-    fun pixels(picture: Bitmap, w: Int, h: Int): IntArray {
-        val scaled = Bitmap.createScaledBitmap(picture, w, h, true)
-        val out = IntArray(w * h)
-        scaled.getPixels(out, 0, w, 0, 0, w, h)
-        if (scaled !== picture) scaled.recycle()
-        return out
-    }
-
     /** Android's own face finder (android.media.FaceDetector): it wants RGB_565 and an even width. */
     fun faces(picture: Bitmap): Faces = runCatching {
         val scale = min(1f, SORT_SIDE.toFloat() / maxOf(picture.width, picture.height))

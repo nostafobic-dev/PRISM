@@ -546,10 +546,6 @@ class Cloud private constructor(private val context: Context) {
         val current = phaseState.value as? CloudPhase.Code ?: return
         act({ it.send(TdApi.CheckAuthenticationCode(code.filter(Char::isLetterOrDigit))) }) { current.copy(error = it) }
     }
-    fun resendCode() {
-        val current = phaseState.value as? CloudPhase.Code ?: return
-        act({ it.send(TdApi.ResendAuthenticationCode(TdApi.ResendCodeReasonUserRequest())) }) { current.copy(error = it) }
-    }
     fun password(password: String) {
         val current = phaseState.value as? CloudPhase.Password ?: return
         act({ it.send(TdApi.CheckAuthenticationPassword(password)) }) { current.copy(error = it) }
@@ -1099,9 +1095,6 @@ class Cloud private constructor(private val context: Context) {
             openCloud(client)
         }
     }
-
-    /** Forgets the saved app ID too (when the user typed a wrong one). */
-    fun forgetAppId() { secrets.clear(API_ID, API_HASH); phaseState.value = CloudPhase.AppId() }
 
     // ---------------------------------------------------------------------------------------------
     // Safe (decision N-33)
