@@ -334,6 +334,36 @@ object CameraBackup {
             .setContentTitle("Folder backup").setContentText(text).setOngoing(true).setOnlyAlertOnce(true).build()
     }
 
+    /**
+     * beta94 (owner: "if the backup is done, it doesn't show backup complete… it always shows uploading x of y"): once a
+     * pass that sent anything ends, a quiet notice says how it went, in place of the running one (which goes with the
+     * pass): done, or how many are left and why. It can be swiped away and goes by itself after a while.
+     */
+    internal fun finished(context: Context, uploaded: Int) {
+        val status = statusState.value
+        if (uploaded <= 0 && status.waiting <= 0) return
+        val left = status.waiting.coerceAtLeast(0)
+        val title = if (left == 0) "Backup complete" else "Backup paused"
+        val text = when {
+            left == 0 -> "Backed up $uploaded file${if (uploaded == 1) "" else "s"}. Everything is in your cloud."
+            else -> "Backed up $uploaded, $left left. ${status.message}".trim()
+        }
+        val manager = context.getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel("prism_camera", "Folder backup", NotificationManager.IMPORTANCE_LOW))
+        val open = context.packageManager.getLaunchIntentForPackage(context.packageName)?.let {
+            android.app.PendingIntent.getActivity(context, 794, it, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        }
+        runCatching {
+            manager.notify(FINISHED_ID, Notification.Builder(context, "prism_camera").setSmallIcon(if (left == 0) R.drawable.ic_cloud else R.drawable.ic_cloud_upload)
+                .setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
+                .setAutoCancel(true).setOnlyAlertOnce(true).setTimeoutAfter(6 * 60 * 60_000L)
+                .apply { open?.let { setContentIntent(it) } }.build())
+        }
+    }
+
+    /** The notice a finished pass leaves ([finished]); the running one is 793. */
+    internal const val FINISHED_ID = 794
+
     internal fun rearm(context: Context) { if (settings(context).active) armTrigger(context, settings(context)) }
 
     /** The key a file in a backed-up folder is remembered by: its path inside that folder, size and change time. */
@@ -349,10 +379,13 @@ object CameraBackup {
 class CameraBackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         runCatching { setForeground(getForegroundInfo()) }
+        // A new pass replaces the last one's "complete" notice.
+        runCatching { applicationContext.getSystemService(android.app.NotificationManager::class.java).cancel(CameraBackup.FINISHED_ID) }
         try {
-            CameraBackup.run(applicationContext, { isStopped }) { i, total ->
+            val uploaded = CameraBackup.run(applicationContext, { isStopped }) { i, total ->
                 runCatching { setForegroundAsync(info("Uploading ${i + 1} of $total")) }
             }
+            CameraBackup.finished(applicationContext, uploaded)
         } catch (e: Exception) {
             return Result.retry()
         } finally {

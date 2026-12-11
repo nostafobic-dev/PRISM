@@ -1110,7 +1110,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     }
                     Box(Modifier.padding(end = PrismSpace.s).onGloballyPositioned { cueLift.seekTop = it.positionInRoot().y }) {
                         GlassSeekBar({ clock.position }, { clock.duration }, { actions.seekTo(it); poke++ }, buffered = { clock.buffered },
-                            onScrubbing = { scrubbing = it }, label = ::mediaClock, color = Color.White)
+                            // beta94: over the video in the theme's bright colour (it was white), like the level bars.
+                            onScrubbing = { scrubbing = it }, label = ::mediaClock, color = dev.nostafobic.prism.design.brightAccent())
                     }
                 }
             }
@@ -1144,7 +1145,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         MediaTime({ (clock.duration - clock.position).coerceAtLeast(0) }, { "−" + mediaClock(it) }, color = Color.White.copy(alpha = 0.7f))
                     }
                     dev.nostafobic.prism.design.MediaProgress({ clock.position }, { clock.duration }, Modifier.semantics { contentDescription = "Progress" },
-                        buffered = { clock.buffered })
+                        buffered = { clock.buffered }, color = dev.nostafobic.prism.design.brightAccent())
                     Spacer(Modifier.height(PrismSpace.s))
                     dev.nostafobic.prism.design.SwipeToUnlock(onUnlock = { locked = false; unlockShown = false; chrome = true; poke++ }, onTouch = { poke++ })
                 }
@@ -1211,10 +1212,11 @@ private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, dismiss: (
         FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
             val sleep = view.sleep
             GlassChoiceChip("Off", !sleep.active, { actions.setSleep(0) })
-            listOf(15, 30, 45, 60).forEach { m -> GlassChoiceChip("$m min", false, { actions.setSleep(m) }) }
+            // beta94 (owner's recording: picking a time dimmed Off but marked nothing): the time chosen is marked.
+            listOf(15, 30, 45, 60).forEach { m -> GlassChoiceChip("$m min", sleep.until > 0 && sleep.minutes == m, { actions.setSleep(m) }) }
             GlassChoiceChip("End of item", sleep.endOfItem, { actions.setSleep(-1) })
         }
-        if (view.sleep.until > 0) Note("Stops ${sleepText(view.sleep).lowercase()}, fading out over the last 10 seconds.")
+        if (view.sleep.until > 0) Note("Stops at ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(view.sleep.until)}, fading out over the last 10 seconds.")
         PrismText("Order", style = Prism.type.caption, color = PrismColors.Muted)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
             GlassChoiceChip(repeatLabel(view.repeat), view.repeat != Player.REPEAT_MODE_OFF, actions::cycleRepeat)

@@ -97,6 +97,11 @@ class PrismActivity : ComponentActivity() {
                 }
                 if (introActive && !locked) PrismIntro(shownLook, onPrepare = { prepared = true }, onFinish = { introActive = false })
             }
+            // beta94 (owner: "PRISM doesn't ask for notification permission in its first launch, it asks only when the user
+            // turns on the hub"): asked once, as the app opens after the tour and the privacy policy (Android 13+).
+            LaunchedEffect(touring, agreed, introActive) {
+                if (!touring && agreed && !introActive && !request.utility) { kotlinx.coroutines.delay(700); requestNotifications() }
+            }
             if (!touring && !agreed && !introActive) PrismTheme(look = dev.nostafobic.prism.design.rememberLook(preferences.dark, preferences.dayLook, preferences.nightLook)) {
                 PrivacyAgreement(onAgree = { PrivacyPolicy.accept(this); agreed = true }, onDecline = { finish() })
             }

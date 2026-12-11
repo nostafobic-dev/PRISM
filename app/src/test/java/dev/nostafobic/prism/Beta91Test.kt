@@ -147,7 +147,7 @@ class Beta91Test {
     }
 
     @Test fun previewsAreSharper() {
-        assertEquals(420, dev.nostafobic.prism.files.PhoneFiles.THUMB_PX)
+        assertEquals(480, dev.nostafobic.prism.files.PhoneFiles.THUMB_PX) // beta94: the short side, from the picture itself
         assertEquals(720, dev.nostafobic.prism.cloud.Cloud.PREVIEW_PX)
         val big = Bitmap.createBitmap(4000, 3000, Bitmap.Config.ARGB_8888)
         val jpeg = dev.nostafobic.prism.cloud.Cloud.previewJpeg(big)
@@ -376,19 +376,19 @@ class Beta91Test {
     // The web pages in the phone's themes
     // -----------------------------------------------------------------------------------------------------------------
 
-    @Test fun theWebPagesFollowThePhonesDayAndNightThemes() {
+    @Test fun theWebPagesShowThePhonesThemeOfNow() {
         val rules = File("src/main/assets/hub/themed.css").readText()
-        assertEquals("plain Light and Dark keep the pages as they were", "", WebThemes.css(PrismLooks.Light, PrismLooks.Dark, rules))
-        val css = WebThemes.css(PrismLooks.Sorbet, PrismLooks.Polar, rules)
-        val day = css.substringAfter("@media (prefers-color-scheme: light)").substringBefore("@media")
-        val night = css.substringAfter("@media (prefers-color-scheme: dark)")
+        // beta94: one theme, the one the phone shows, whatever mode the browser is in (it was a light and a dark block).
+        assertEquals("plain Light keeps the pages as they were", "", WebThemes.css(PrismLooks.Light, rules))
+        assertEquals("plain Dark keeps the pages as they were", "", WebThemes.css(PrismLooks.Dark, rules))
+        val day = WebThemes.css(PrismLooks.Sorbet, rules)
+        val night = WebThemes.css(PrismLooks.Polar, rules)
+        assertFalse(day.contains("prefers-color-scheme")); assertFalse(night.contains("prefers-color-scheme"))
         assertTrue(day.contains("--accent:#fff04d")); assertTrue(day.contains("--ground:#fb86b6")); assertTrue(day.contains("--caps:uppercase"))
         assertTrue(night.contains("--accent:#ff5c7a")); assertTrue(night.contains("--ground:#060d20")); assertTrue(night.contains("color-scheme:dark"))
-        assertTrue(css.contains("font-family:\"PRISM Day Display\";src:url(\"/font/theme_bricolage_grotesque_800.ttf\")"))
-        assertTrue(css.contains("font-family:\"PRISM Night Text\";src:url(\"/font/theme_manrope_400.ttf\")"))
-        // Only the themed mode gets a block.
-        val half = WebThemes.css(PrismLooks.Light, PrismLooks.Kiln, rules)
-        assertFalse(half.contains("prefers-color-scheme: light")); assertTrue(half.contains("prefers-color-scheme: dark"))
+        assertTrue(day.contains("font-family:\"PRISM Day Display\";src:url(\"/font/theme_bricolage_grotesque_800.ttf\")"))
+        assertTrue(night.contains("font-family:\"PRISM Night Text\";src:url(\"/font/theme_manrope_400.ttf\")"))
+        val css = day
         // Every theme's fonts are there to serve.
         PrismLooks.all.filter { it.themed }.forEach { look ->
             val (display, text) = WebThemes.faces.getValue(look.type)
@@ -475,7 +475,7 @@ class Beta91HubTest {
 
     @Test fun theHubServesTheThemeAndOnlyItsFonts() {
         val library = HubLibrary(temp.newFolder(), access) { time }
-        val css = WebThemes.css(PrismLooks.Matcha, PrismLooks.Afterhours, "body{}")
+        val css = WebThemes.css(PrismLooks.Matcha, "body{}")
         val routes = object : HubRoutes by transferRoutes(access, library, { time }) {
             override fun theme() = css
             override fun font(name: String) = WebThemes.fonts[name]?.let { java.io.ByteArrayInputStream(ByteArray(4_000) { 1 }) }

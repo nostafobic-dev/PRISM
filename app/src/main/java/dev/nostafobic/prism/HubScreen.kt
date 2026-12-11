@@ -128,11 +128,11 @@ internal fun HubScreen(store: GrabStore, prefs: Preferences, tab: Destination, g
     var watching by rememberSaveable { mutableStateOf(false) }
 
     when (tab) {
-        Destination.HubShare -> ShareTab(go)
+        // beta94: the clipboard is Share's third view (it was a tab of its own).
+        Destination.HubShare -> ShareTab(go) { if (snapshot.running) ClipboardPage(snapshot, model, null, title = "Share") else HubGate("Share", notifications) }
         Destination.HubBroadcast -> SubTabs(listOf(false to "Go live", true to "Watch"), watching, { watching = it }) { watch ->
             if (watch) WatchPage(go) else BroadcastStudio(null)
         }
-        Destination.HubClipboard -> if (snapshot.running) ClipboardPage(snapshot, model, null) else HubGate("Clipboard", notifications)
         Destination.HubSettings -> HubSettingsPage(store, prefs, snapshot)
         else -> {
             BackHandler(inner != HubInner.Home) { inner = HubInner.Home }
@@ -655,12 +655,12 @@ internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: 
 // ---------------------------------------------------------------------------------------------
 
 @Composable
-private fun ClipboardPage(snapshot: HubSnapshot, model: HubViewModel, back: (() -> Unit)?) {
+private fun ClipboardPage(snapshot: HubSnapshot, model: HubViewModel, back: (() -> Unit)?, title: String = "Clipboard") {
     val context = LocalContext.current
     val toast = LocalToast.current
     var text by rememberSaveable { mutableStateOf("") }
     PrismPage {
-        LargeTitle("Clipboard", "Send text and links between this phone and paired browsers. Cleared when the hub stops.", onBack = back)
+        LargeTitle(title, "Send text and links between this phone and paired browsers. Cleared when the hub stops.", onBack = back)
         GlassPanel {
             GlassField(text, { text = it.take(HubBoard.MAX_CHARS) }, label = "Text or link", placeholder = "Type or paste here", singleLine = false)
             dev.nostafobic.prism.design.ButtonRow {

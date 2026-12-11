@@ -171,6 +171,10 @@ fun GlassTabBar(
                 val tint by animateColorAsState(if (active) PrismColors.OnAccent else PrismColors.Muted, label = "Tab tint")
                 Row(
                     Modifier
+                        // beta94 (owner: "while swiping the tab bar in glass mode, the icons got smaller… the setting button
+                        // got too small"): the quiet tabs are measured first at their full size; the lit one takes what's
+                        // left, its label cut short with "…" if it must be, so an icon is never squeezed.
+                        .then(if (active) Modifier.weight(1f, fill = false) else Modifier)
                         .fillMaxHeight()
                         .onPlaced { places[tab.key] = it; if (tab.key == latestShown.value) aim() }
                         .semantics { contentDescription = if (tab.badge > 0) "${tab.label}, ${tab.badge} active" else tab.label }

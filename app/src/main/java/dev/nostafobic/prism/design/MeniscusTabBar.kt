@@ -62,9 +62,8 @@ import kotlin.math.roundToInt
  * the new dip with a splash: the dip sinks and wobbles, a ripple runs out along the bar's edge, a ring spreads, the
  * ball squashes and settles, and the tab's icon pops in and lights up. With reduced motion it just moves.
  *
- * beta89 (owner, from the bucket list: the ball "should take the theme's own colour"): each tab has a colour of its
- * own from the theme's palette ([meniscusColours]: the first tab the accent, then the theme's other colours that stand
- * out on the bar), and the ball, its drop, glow and shadow blend from one to the next as it rolls.
+ * beta89 (owner, from the bucket list: the ball "should take the theme's own colour"): each tab had a colour of its
+ * own from the theme's palette; beta94 (owner): every tab the theme's accent, as on the Glass tab bar ([meniscusColours]).
  */
 @Composable
 fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
@@ -240,16 +239,13 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
  * orange, rose and title colours where they stand out on the [bar] and differ from the ones already taken (themes
  * repeat colours across those roles); a theme left with fewer than three also uses its page colour.
  * Tab i takes colour i, starting over after the last.
+ *
+ * beta94 (owner: "the meniscus tab buttons show a different colour (each tab button)… make them all same colour. Use
+ * the theme's colour which is used for other buttons (like glass tab bar)"): one colour, the theme's accent, on every
+ * tab, as the Glass tab bar's.
  */
-internal fun meniscusColours(p: PrismPalette, bar: Color): List<Color> {
-    val out = mutableListOf(p.accent)
-    fun take(c: Color) { if (contrast(c, bar) >= 2f && out.none { distance(it, c) < 0.16f }) out += c }
-    // Not the status colours: green and amber on a tab would read as "done" or "careful".
-    listOf(p.blue, p.violet, p.green, p.orange, p.rose, p.title).forEach(::take)
-    // A theme with few colours of its own (Crema: blue on espresso) also uses its paper.
-    if (out.size < 3) take(p.background)
-    return out
-}
+@Suppress("UNUSED_PARAMETER")
+internal fun meniscusColours(p: PrismPalette, bar: Color): List<Color> = listOf(p.accent)
 
 /** What reads on a ball of colour [c]: near-black or white, whichever stands out more. */
 internal fun meniscusInk(c: Color): Color =
@@ -259,9 +255,6 @@ private fun contrast(a: Color, b: Color): Float {
     val x = a.luminance() + 0.05f; val y = b.luminance() + 0.05f
     return kotlin.math.max(x, y) / kotlin.math.min(x, y)
 }
-
-private fun distance(a: Color, b: Color): Float =
-    kotlin.math.sqrt((a.red - b.red).let { it * it } + (a.green - b.green).let { it * it } + (a.blue - b.blue).let { it * it })
 
 private val BarHeight = 64.dp
 private val BallSize = 50.dp

@@ -100,10 +100,20 @@ internal class HubRuntime(val context: Context, val port: Int = 7743) : HubRoute
 
     override fun asset(name: String) = runCatching { context.assets.open("hub/$name") }.getOrNull()
     private val themedRules by lazy { runCatching { context.assets.open("hub/themed.css").bufferedReader().use { it.readText() } }.getOrDefault("") }
+    /**
+     * beta94 (owner: "changing theme inside the app doesn't change the webpage theme… it should dynamically change"):
+     * the theme the phone shows right now (Day or Night from the top bar, or Auto following the phone's dark mode),
+     * whatever mode the browser is in. Made again only when the theme changes.
+     */
     override fun theme(): String {
         val prefs = store.settings.value
-        return WebThemes.css(dev.nostafobic.prism.design.PrismLooks.of(prefs.dayLook), dev.nostafobic.prism.design.PrismLooks.of(prefs.nightLook), themedRules)
+        val dark = prefs.dark ?: ((context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES)
+        val key = if (dark) prefs.nightLook else prefs.dayLook
+        themeCache?.let { (k, css) -> if (k == key) return css }
+        return WebThemes.css(dev.nostafobic.prism.design.PrismLooks.of(key), themedRules).also { themeCache = key to it }
     }
+    @Volatile private var themeCache: Pair<String, String>? = null
     override fun font(name: String) = WebThemes.fonts[name]?.let { runCatching { context.resources.openRawResource(it) }.getOrNull() }
 
     /** What paired devices learn about a running broadcast: enough to open and join it (beta69: they're the only viewers). */

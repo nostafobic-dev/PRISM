@@ -190,7 +190,7 @@ class Beta78Test {
     private val ballPath by lazy {
         val p = dev.nostafobic.prism.design.PrismLooks.of("light").palette
         dev.nostafobic.prism.design.meniscusColours(p, if (p.hero.luminance() < 0.3f) p.hero else androidx.compose.ui.graphics.Color(0xFF141518))
-            .map { it.toArgb() }
+            .map { it.toArgb() }.let { if (it.size == 1) it + it else it } // beta94: one colour, the accent
     }
 
     private fun onBallPath(p: Int): Boolean = ballPath.zipWithNext().any { (a, b) ->

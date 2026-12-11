@@ -71,8 +71,6 @@ import dev.nostafobic.prism.ui.shell.PrismPage
 /** The place an album opens at, in both sides' browsers. */
 internal const val ALBUM_PLACE = "album:"
 internal const val ALBUMS_EDIT = "albums:edit"
-/** beta79: the Cloud's duplicates page (exact copies, by checksum). */
-internal const val DUPLICATES = "duplicates"
 
 @DrawableRes internal fun albumIcon(key: String) = when (Album.of(key)) {
     Album.Selfies -> R.drawable.ic_selfie

@@ -25,10 +25,15 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
@@ -92,8 +97,11 @@ private const val CYCLE_NANOS = 800_000_000f
 /** The top edge's resistance (beta26: 1.3, was 1.6, so a refresh takes a lighter pull). */
 private const val TOP_RESISTANCE = 1.3f
 
-/** The refreshing mark always turns at least this many times, so a quick refresh still shows its whole rhythm. */
-private const val MIN_LOOPS = 3
+/**
+ * The refreshing mark always turns at least this many times, so a quick refresh still shows its whole rhythm.
+ * beta94 (owner: "the prism logo rotates 3 times, lower it to 2 times"): 2, was 3.
+ */
+internal const val MIN_LOOPS = 2
 
 private class PrismOverscroll : OverscrollEffect {
     /** Finger travel past the top (positive) or the bottom (negative), in px; what's shown has resistance. */
@@ -116,12 +124,29 @@ private class PrismOverscroll : OverscrollEffect {
      */
     private fun resistance(value: Float) = if (value >= 0) TOP_RESISTANCE else 1.6f
 
-    override val isInProgress: Boolean get() = pull != 0f || refreshing
+    /**
+     * beta94 (owner's recording: after a pull to refresh, taps did nothing for a while): a list whose edge effect is in
+     * progress takes every touch as "stop scrolling" and keeps it from the rows. Only the finger's own pull (and the
+     * short settle after it) counts; the refresh that follows runs on its own, so the page answers taps at once.
+     */
+    override val isInProgress: Boolean get() = pull != 0f && !refreshing && !settling
+
+    /** The gap closing by itself after a refresh: not the finger's, so it doesn't hold touches either. */
+    private var settling = false
 
     override val node: DelegatableNode get() = drawNode
 
     override fun applyToScroll(delta: Offset, source: NestedScrollSource, performScroll: (Offset) -> Offset): Offset {
-        if (abs(delta.x) > abs(delta.y) || refreshing) return performScroll(delta)
+        if (abs(delta.x) > abs(delta.y)) return performScroll(delta)
+        // beta94: pushing the page up while it refreshes closes the gap first (the refresh goes on), then scrolls.
+        if (refreshing) {
+            if (pull > 0f && delta.y < 0f) {
+                val close = maxOf(delta.y, -pull)
+                pull += close
+                return Offset(0f, close) + performScroll(delta - Offset(0f, close))
+            }
+            return performScroll(delta)
+        }
         var used = Offset.Zero
         var rest = delta
         // Scrolling back while pulled first closes the gap.
@@ -143,13 +168,31 @@ private class PrismOverscroll : OverscrollEffect {
 
     override suspend fun applyToFling(velocity: Velocity, performFling: suspend (Velocity) -> Velocity) {
         val start = pull
+        if (refreshing) { performFling(velocity); return }
         val armed = start > 0f && shown(start) >= limit * 0.78f
         val refresh = drawNode.refresh()
-        if (armed && refresh != null) {
-            // Hold the gap open while the page refreshes, the mark's pieces spinning, then let it close.
+        if (armed && refresh != null && drawNode.isAttached) {
+            // beta94: the refresh runs on the page's own time, not inside the fling (which kept the list "busy" for as
+            // long as it lasted, so taps were swallowed): hold the gap open while the mark spins, then let it close.
             refreshing = true
-            val hold = limit * 0.62f
-            AnimationState(start).animateTo(holdRaw(hold), spring(dampingRatio = 0.9f, stiffness = 500f)) { pull = value }
+            ticked = false
+            drawNode.coroutineScope.launch { hold(refresh) }
+            performFling(Velocity.Zero)
+            return
+        }
+        if (pull != 0f) {
+            AnimationState(pull).animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 420f)) { pull = value }
+            pull = 0f
+        }
+        ticked = false
+        spin = 0f
+        performFling(if (start != 0f) Velocity.Zero else velocity)
+    }
+
+    /** Opens the gap a little, runs [refresh] while the mark turns ([MIN_LOOPS] beats at least), then closes it. */
+    private suspend fun hold(refresh: PullRefresh) {
+        try {
+            AnimationState(pull).animateTo(holdRaw(limit * 0.62f), spring(dampingRatio = 0.9f, stiffness = 500f)) { pull = value }
             refresh.start()
             withTimeoutOrNull(20_000) {
                 kotlinx.coroutines.coroutineScope {
@@ -163,29 +206,43 @@ private class PrismOverscroll : OverscrollEffect {
                     }
                     delay(50)
                     snapshotFlow { refresh.busy }.first { !it }
-                    // At least three beats, then finish the one under way: the pieces gathered, the mark upright.
+                    // At least MIN_LOOPS beats, then finish the one under way: the pieces gathered, the mark upright.
                     val target = maxOf(MIN_LOOPS, loops.intValue + 1)
                     snapshotFlow { loops.intValue }.first { it >= target }
                     spinner.cancel()
                     drawNode.land()
                 }
             }
+            settling = true
             refreshing = false
-        }
-        if (pull != 0f) {
-            AnimationState(pull).animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 420f)) { pull = value }
+            spin = 0f
+            if (pull != 0f) AnimationState(pull).animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 420f)) { pull = value }
+        } finally {
+            // Also when the page goes away mid-refresh: never left "refreshing".
+            settling = false
+            refreshing = false
             pull = 0f
+            spin = 0f
         }
-        ticked = false
-        spin = 0f
-        performFling(if (start != 0f) Velocity.Zero else velocity)
     }
 
     /** The finger travel that shows [target] px (the inverse of [shown]). */
     private fun holdRaw(target: Float): Float = -limit * TOP_RESISTANCE * kotlin.math.ln(1f - target / limit)
 
-    /** Moves the content by the pull and draws the mark (top) or the dots (bottom) in the space it opens. */
-    private inner class PullNode : Modifier.Node(), DrawModifierNode, CompositionLocalConsumerModifierNode {
+    /** The gap the page shows now, in px (positive at the top). */
+    private fun gap(): Float = if (pull != 0f) shown() else 0f
+
+    /**
+     * Moves the content by the pull and draws the mark (top) or the dots (bottom) in the space it opens. beta94: the
+     * content moves in a layer, so a tap lands on the row where it's drawn (drawing it moved left touches where it was).
+     */
+    private inner class PullNode : Modifier.Node(), LayoutModifierNode, DrawModifierNode, CompositionLocalConsumerModifierNode {
+        override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
+            limit = 84.dp.toPx()
+            val placeable = measurable.measure(constraints)
+            return layout(placeable.width, placeable.height) { placeable.placeWithLayer(0, 0) { translationY = gap().let { if (abs(it) < 0.5f) 0f else it } } }
+        }
+
         fun tick() {
             if (!isAttached) return
             PrismHaptics.threshold(currentValueOf(LocalView))
@@ -198,9 +255,9 @@ private class PrismOverscroll : OverscrollEffect {
 
         override fun ContentDrawScope.draw() {
             limit = 84.dp.toPx()
-            val gap = if (pull != 0f) shown() else 0f
-            if (abs(gap) < 0.5f) { drawContent(); return }
-            withTransform({ translate(top = gap) }) { this@draw.drawContent() }
+            drawContent()
+            val gap = gap()
+            if (abs(gap) < 0.5f) return
             // Only full pages show the animation; small scrolling boxes just give a little.
             if (size.height < 320.dp.toPx()) return
             val ink = currentValueOf(LocalPalette).ink

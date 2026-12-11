@@ -16,7 +16,8 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
 
-data class SavedFile(val uri: Uri, val name: String)
+/** A saved file. [existed]: the same file was already there, so nothing was written (beta94). */
+data class SavedFile(val uri: Uri, val name: String, val existed: Boolean = false)
 
 /** Reads at most [limit] bytes (InputStream.readNBytes needs Android 13). */
 internal fun java.io.InputStream.readUpTo(limit: Int): ByteArray {
@@ -119,6 +120,38 @@ object GrabFiles {
                 }
             }
         }
+
+    /**
+     * beta94 (owner: "before downloading a file from cloud, it doesn't check if the file already exists. It saves
+     * duplicate files"): a file named [requested] (as [publish] would name it) and [size] bytes long already in
+     * [choice]'s folder, or null.
+     */
+    fun existing(context: Context, choice: Destination, requested: String, size: Long): SavedFile? = runCatching {
+        if (size < 0) return null
+        val name = sanitizeName(requested)
+        when (choice.kind) {
+            "direct" -> {
+                val base = lookupDirect(context, choice.path)
+                val file = File(if (choice.section.isEmpty()) base else File(base, choice.section), name)
+                if (file.isFile && file.length() == size) SavedFile(uriFor(context, file), name, existed = true) else null
+            }
+            "tree" -> {
+                val base = DocumentFile.fromTreeUri(context, Uri.parse(choice.path)) ?: return null
+                val folder = if (choice.section.isEmpty()) base else base.findFile(choice.section) ?: return null
+                folder.findFile(name)?.takeIf { it.isFile && it.length() == size }?.let { SavedFile(it.uri, name, existed = true) }
+            }
+            else -> {
+                val path = listOf(Environment.DIRECTORY_DOWNLOADS, if (choice.label == "Downloads / Grab") "Grab" else "PRISM", choice.section)
+                    .filter(String::isNotBlank).joinToString("/", postfix = "/")
+                val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                context.contentResolver.query(collection, arrayOf(MediaStore.Downloads._ID),
+                    "${MediaStore.Downloads.RELATIVE_PATH} = ? AND ${MediaStore.Downloads.DISPLAY_NAME} = ? AND ${MediaStore.Downloads.SIZE} = ?",
+                    arrayOf(path, name, size.toString()), null)?.use { c ->
+                    if (c.moveToFirst()) SavedFile(android.content.ContentUris.withAppendedId(collection, c.getLong(0)), name, existed = true) else null
+                }
+            }
+        }
+    }.getOrNull()
 
     fun copyToUri(context: Context, source: File, uri: Uri) {
         val stream = context.contentResolver.openOutputStream(uri, "wt") ?: error("Can't write this file.")

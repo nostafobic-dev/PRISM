@@ -1,6 +1,7 @@
 // PRISM broadcast player: file library, a full media player (audit F-11), the live screen (N-28) and, since beta69, a
 // watch party that plays live. Only browsers paired with the hub can watch (beta69, owner: connect first, then watch).
 import {LiveScreen, liveSupported} from "/live.js";
+import {followTheme} from "/theme.js";
 
 const by = id => document.getElementById(id);
 const id = decodeURIComponent(location.pathname.split("/")[2] || "");
@@ -24,6 +25,7 @@ async function api(path, options = {}) {
   const headers = new Headers(options.headers);
   if (method !== "GET") { headers.set("X-PRISM", "1"); headers.set("Content-Type", "application/json"); }
   const response = await fetch(base + path, {method, headers, body: options.body, cache: "no-store", credentials: "same-origin", redirect: "error"});
+  followTheme(response);
   let data = {};
   try { data = await response.json(); } catch {}
   if (!response.ok) { const error = Error(data.error || "The host did not answer."); error.status = response.status; throw error; }

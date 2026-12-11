@@ -402,12 +402,36 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     // beta27: what an action did flies to where it shows: cloud uploads into the logo's Cloud piece.
     val fly = dev.nostafobic.prism.design.LocalFlyFx.current
 
+    // beta25: photos as a Google Photos-style grid; a picture opens growing out of its tile and lands back.
+    // beta50 (owner): videos two to a row, like the Library's.
+    val grid = place == "cat:Images" || album != null
+    val videos = place == "cat:Videos"
+    // beta91 (owner: "the group series option … should be across the app"; chose the Videos views): series and sets of
+    // movies as one card, as in the Library, with the same switch (kept for Files) and a page per group.
+    val groupPrefs = remember { context.getSharedPreferences("prism.files", android.content.Context.MODE_PRIVATE) }
+    var grouping by remember { mutableStateOf(groupPrefs.getBoolean("group", true)) }
+    var openGroup by rememberSaveable(place) { mutableStateOf<String?>(null) }
+    val groupEntries = remember(files, grouping, videos) {
+        val all = files.orEmpty()
+        if (!videos) emptyList() else if (grouping) VideoGroups.group(all) { it.name } else all.map { VideoGroups.Entry.Single(it) }
+    }
+    val shownGroup = groupEntries.firstNotNullOfOrNull { e -> (e as? VideoGroups.Entry.Group)?.takeIf { it.title == openGroup } }
+    BackHandler(shownGroup != null && !selecting) { openGroup = null }
+    // beta94 (owner: selecting all inside a series deleted the videos outside it too): Select all and Invert cover what
+    // the page shows, so inside a group only that group's videos.
+    val selectable by androidx.compose.runtime.rememberUpdatedState(shownGroup?.items ?: files.orEmpty())
+    /** A group card picks or drops all of its videos at once (beta94, owner: "I can't select a video group"). */
+    fun toggleGroup(paths: List<String>) {
+        if (paths.all { it in selected }) { selected.removeAll(paths.toSet()); dev.nostafobic.prism.design.PrismHaptics.tick(view) }
+        else { selected.addAll(paths.filter { it !in selected }); dev.nostafobic.prism.design.PrismHaptics.select(view) }
+    }
+
     // The selection takes over the top bar and the tab bar.
     val bars = dev.nostafobic.prism.ui.shell.LocalShellBars.current
     androidx.compose.runtime.DisposableEffect(selecting) {
         if (selecting) {
             bars.top = {
-                val all = files.orEmpty()
+                val all = selectable
                 SelectionTop(selected.size, bytes, all.isNotEmpty() && selected.size == all.size, close = { stop() }, toggleAll = {
                     if (selected.size == all.size) selected.clear() else { selected.clear(); selected.addAll(all.map { it.path }) }
                     dev.nostafobic.prism.design.PrismHaptics.select(view)
@@ -437,21 +461,6 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         }
         onDispose { bars.top = null; bars.bottom = null }
     }
-    // beta25: photos as a Google Photos-style grid; a picture opens growing out of its tile and lands back.
-    // beta50 (owner): videos two to a row, like the Library's.
-    val grid = place == "cat:Images" || album != null
-    val videos = place == "cat:Videos"
-    // beta91 (owner: "the group series option … should be across the app"; chose the Videos views): series and sets of
-    // movies as one card, as in the Library, with the same switch (kept for Files) and a page per group.
-    val groupPrefs = remember { context.getSharedPreferences("prism.files", android.content.Context.MODE_PRIVATE) }
-    var grouping by remember { mutableStateOf(groupPrefs.getBoolean("group", true)) }
-    var openGroup by rememberSaveable(place) { mutableStateOf<String?>(null) }
-    val groupEntries = remember(files, grouping, videos) {
-        val all = files.orEmpty()
-        if (!videos) emptyList() else if (grouping) VideoGroups.group(all) { it.name } else all.map { VideoGroups.Entry.Single(it) }
-    }
-    val shownGroup = groupEntries.firstNotNullOfOrNull { e -> (e as? VideoGroups.Entry.Group)?.takeIf { it.title == openGroup } }
-    BackHandler(shownGroup != null && !selecting) { openGroup = null }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val touch = remember { MediaGridTouch(gridState, scope) }
     gridTouch = touch
@@ -556,8 +565,14 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                     is VideoGroups.Entry.Single -> VideoCard(e.item.asLibraryItem(), modifier, selected = if (selecting) e.item.path in selected else null, longLabel = "Select",
                         onClick = { tap(e.item) },
                         onHold = { if (!selecting) { selecting = true; selected.add(e.item.path) } else toggle(e.item) })
-                    is VideoGroups.Entry.Group -> VideoCard(e.items.first().asLibraryItem(), modifier,
-                        group = VideoGroups.Entry.Group(e.title, e.items.map { it.asLibraryItem() }), onClick = { openGroup = e.title }, onHold = null)
+                    is VideoGroups.Entry.Group -> {
+                        val paths = e.items.map { it.path }
+                        VideoCard(e.items.first().asLibraryItem(), modifier,
+                            group = VideoGroups.Entry.Group(e.title, e.items.map { it.asLibraryItem() }),
+                            selected = if (selecting) paths.all { it in selected } else null, longLabel = "Select",
+                            onClick = { if (selecting) toggleGroup(paths) else openGroup = e.title },
+                            onHold = { if (!selecting) { selecting = true; selected.addAll(paths.filter { it !in selected }) } else toggleGroup(paths) })
+                    }
                 }
             }
             else -> items(list, key = { it.path }) { file ->
@@ -619,7 +634,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                 }
             },
             dev.nostafobic.prism.design.MenuItem(R.drawable.ic_invert, "Invert selection") {
-                val all = files.orEmpty().map { it.path }
+                val all = selectable.map { it.path }
                 val now = all.filter { it !in selected }
                 selected.clear(); selected.addAll(now)
                 dev.nostafobic.prism.design.PrismHaptics.select(view)

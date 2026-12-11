@@ -1,7 +1,7 @@
 /* beta91 (owner: "redesign the webpage for each theme with the colour presets"; chose "Follow the phone"). The rules the
-   pages take on in one of the phone's themes. The phone serves them at /theme.css inside a light or dark media query,
-   with the theme's colours and fonts as variables (WebThemes.kt), so a browser in light mode shows the phone's day
-   theme and one in dark mode its night theme. Light and Dark keep the pages as they were. Same layout on both pages;
+   pages take on in one of the phone's themes. The phone serves them at /theme.css with the theme's colours and fonts as
+   variables (WebThemes.kt). beta94: the theme the phone shows right now, whatever the browser's mode, and open pages
+   swap to a new one by themselves (theme.js). Light and Dark keep the pages as they were. Same layout on both pages;
    only colours, fonts and surfaces change. */
 :root{font-family:var(--font-text),Geist,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 html,body{background:var(--ground);color:var(--ink)}

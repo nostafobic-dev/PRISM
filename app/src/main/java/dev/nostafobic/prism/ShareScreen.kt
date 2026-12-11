@@ -90,16 +90,23 @@ import java.io.File
  * progress; Receive lists what came in, with + to send files back while receiving.
  */
 
+/** Share's views (beta94: the clipboard joined Send and Receive). */
+private enum class ShareView { Send, Receive, Clipboard }
+
 @Composable
-internal fun ShareTab(go: (Destination) -> Unit) {
+internal fun ShareTab(go: (Destination) -> Unit, clipboard: @Composable () -> Unit = {}) {
     val room by Sharing.room.collectAsStateWithLifecycle()
-    var receiving by rememberSaveable { mutableStateOf(ShareNav.receive.value ?: false) }
+    var shown by rememberSaveable { mutableStateOf(if (ShareNav.receive.value == true) ShareView.Receive else ShareView.Send) }
     // beta91: the top bar's transfer ring opens Share on the view that has the files moving.
     val asked by ShareNav.receive.collectAsStateWithLifecycle()
-    androidx.compose.runtime.LaunchedEffect(asked) { asked?.let { receiving = it; ShareNav.receive.value = null } }
+    androidx.compose.runtime.LaunchedEffect(asked) { asked?.let { shown = if (it) ShareView.Receive else ShareView.Send; ShareNav.receive.value = null } }
     if (room == null) { ConnectFirst(go); return }
-    SubTabs(listOf(false to "Send", true to "Receive"), receiving, { receiving = it }) { receive ->
-        if (receive) ReceivePage() else SendPage(null)
+    SubTabs(listOf(ShareView.Send to "Send", ShareView.Receive to "Receive", ShareView.Clipboard to "Clipboard"), shown, { shown = it }) { view ->
+        when (view) {
+            ShareView.Send -> SendPage(null)
+            ShareView.Receive -> ReceivePage()
+            ShareView.Clipboard -> clipboard()
+        }
     }
 }
 

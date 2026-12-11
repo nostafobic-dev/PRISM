@@ -4,7 +4,7 @@ The map to read **instead of the source** when something breaks. Find the side (
 only the files listed there, follow its **Links out** only if the bug crosses them, and run that side's tests. Leave
 the other sides alone.
 
-Written 2026-12-11 at `2.0.0-beta93` (versionCode 303). **Keep it current:** when a commit adds, moves, renames or
+Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-beta94`). **Keep it current:** when a commit adds, moves, renames or
 deletes a file, or makes one side call another, update this file in the same commit (CLAUDE.md asks for it).
 
 Paths below are relative to `app/src/main/java/dev/nostafobic/prism/` unless they start with `app/`, `docs/` or
@@ -29,7 +29,7 @@ PrismActivity (launcher aliases .MainActivity / .Icon<Theme>)
  └─ PrismApp  (AppChrome.kt: top bar, side button, You sheet, mini player slot, notices)
      └─ PrismShell (ui/shell/PrismShell.kt: side turn, tab bar, page motion, mini player)
          ├─ Media  → DownloadScreen · QueueScreen · LibraryScreen · MediaSettingsScreen (SettingsScreen.kt)
-         ├─ Hub    → HubScreen (Hub · Share · Broadcast · Clipboard · Settings)
+         ├─ Hub    → HubScreen (Hub · Share [Send · Receive · Clipboard] · Broadcast · Settings)
          ├─ Cloud  → CloudScreen (Files · Search · Backup · Settings)
          └─ Files  → FilesScreen (Browse · Search · Clean · Apps · Settings)
  Separate activities: PlayerActivity (player), BroadcastActivity (studio), watch/WatchActivity (watch a broadcast),
@@ -82,7 +82,7 @@ walk), `Beta78Test`, `Beta85Test`, `Beta86Test`, `Beta87Test`, `PrismIntroTest`,
 |---|---|---|
 | Download | `DownloadScreen.kt` (analyze a link, pick format/quality/subtitles, playlists) | `MediaEngine.kt` (yt-dlp + FFmpeg processes: analyze, download, cancel = destroy process), `FastYouTube.kt` (YouTube via NewPipe Extractor, yt-dlp fallback), `Playlists.kt`, `OutboundPolicy.kt` (public addresses only, every redirect), `DownloadProgress.kt` (parses yt-dlp lines), `Artwork.kt` (song covers), `MediaIndex.kt` (adds an index so videos can jump) |
 | Queue | `QueueScreen.kt` (Active · Done · Failed, retry/cancel) | `GrabStore.downloads` (`Models.kt`), `DownloadScheduler.kt` (later / Wi-Fi only, WorkManager), `DownloadService.kt` (the download notification) |
-| Library | `LibraryScreen.kt` (saved files, video grid, Continue watching) | `VideoCards.kt` (`VideoTile`, `ContinueCard`), `VideoGroups.kt` (series grouping), `PlaybackMemory.kt` (resume points), `Artwork.kt` |
+| Library | `LibraryScreen.kt` (saved files, video grid, Continue watching; beta94: hold to select, Share/Delete via `SelectionTop` (`FilesScreen.kt`), `SelectionBar`/`ConfirmDelete` (`Explorer.kt`), `MediaLibrary.delete`) | `VideoCards.kt` (`VideoTile`, `ContinueCard`), `VideoGroups.kt` (series grouping), `PlaybackMemory.kt` (resume points), `Artwork.kt` |
 | Settings | `SettingsScreen.kt` (`MediaSettingsScreen`: save folder (`DestinationDialog`), offer copied links, download presets, site cookies, diagnostics and temp clean-up) | `Storage.kt`, `Models.kt` |
 
 Also on this side: `ShareActivity.kt` (share a link from another app → quick download sheet), `ConvertCommand.kt`
@@ -99,16 +99,15 @@ Also on this side: `ShareActivity.kt` (share a link from another app → quick d
 
 ---
 
-## 3. Hub side (Hub · Share · Broadcast · Clipboard · Settings)
+## 3. Hub side (Hub · Share · Broadcast · Settings)
 
 ### Screens
 
 | Tab | Screen (in `HubScreen.kt` unless named) | Helpers |
 |---|---|---|
 | Hub | `HubHome` (start/stop, devices, connect), `JoinForm`, `PairSheet`, `QrDialog`/`QrImage`, `NoWifiCard`, `RemotePage` (Remote access), `BrowserSetupPage` | `HubViewModel.kt` (snapshot every 1.5 s while changing), `QrScan.kt` (live camera scanner, photo fallback), `HubTrust.kt` (certificate trust), `RemoteAccess.kt` (VPN/Tailscale only) |
-| Share | `ShareScreen.kt` (`ShareTab`: Send explorer, Receive list, Retry) | `Sharing.kt` (rooms: `HostRoom`, `JoinedRoom`, `ShareRoom`), `PhoneSend.kt` (HTTPS client to another PRISM phone), `IncomingFiles.kt` (accept/decline notice), `ShareNotices.kt` (`TransferRing`, `RoomNotices`, `ReceivedNotice`, `ShareActionReceiver`, `ShareNav`), `design/TransferRate.kt` |
+| Share | `ShareScreen.kt` (`ShareTab`: views Send explorer · Receive list (Retry) · Clipboard (beta94: `ClipboardPage` from `HubScreen.kt`, passed in)) | `Sharing.kt` (rooms: `HostRoom`, `JoinedRoom`, `ShareRoom`), `PhoneSend.kt` (HTTPS client to another PRISM phone), `IncomingFiles.kt` (accept/decline notice), `ShareNotices.kt` (`TransferRing`, `RoomNotices`, `ReceivedNotice`, `ShareActionReceiver`, `ShareNav`), `design/TransferRate.kt`, `HubBoard.kt` (the clipboard view's in-memory board) |
 | Broadcast | `SubTabs` Go live / Watch, `WatchPage` | `BroadcastActivity.kt` (studio), `BroadcastSession.kt` (items, viewers, watch party), `BroadcastMedia.kt` (picked files → items), `BroadcastTracks.kt` (FFmpeg audio/subtitle prep for browsers), screen cast: `ScreenCaster.kt` → `ScreenFeed.kt` → `ScreenCastService.kt`; watching in the app: `watch/WatchActivity.kt`, `watch/WatchClient.kt`, `watch/LiveDecoder.kt` |
-| Clipboard | `ClipboardPage` | `HubBoard.kt` (in-memory shared clipboard) |
 | Settings | `HubSettingsPage` (port, privacy, access) | `Models.kt` (`hubPort`, `browserTls`, …) |
 
 Share sheet entry: `HubSendActivity.kt` (any app → send to hub devices; copies into `cache/share-sheet`).
@@ -134,7 +133,7 @@ HubService (foreground service) ── owns ──> HubRuntime (routes: state/ac
 | `index.html`, `hub.js`, `ui.js`, `hub.css` | The browser hub (pair, Send/Receive, Clipboard, broadcast banner) |
 | `transfer.js`, `digest.js` | Browser uploads in 8 MiB pieces; SHA-256 in a worker (no WebCrypto on http://) |
 | `watch.html`, `watch.js`, `watch.css`, `live.js` | Broadcast player, watch party, live screen (WebCodecs) |
-| `themed.css` | Theme rules applied with `/theme.css` variables from `WebThemes.kt` |
+| `themed.css`, `theme.js` | Theme rules applied with `/theme.css` variables from `WebThemes.kt` (the theme the phone shows now); `theme.js` swaps the stylesheet when an `/api/` answer's `X-Prism-Theme` tag changes (beta94) |
 | `brand.png`, `geist.woff2`, `wordmark.woff` | Assets; `brand.png` is generated by `tools/logo/` |
 
 Check pages with `python3 -m http.server` in that folder + Playwright (Chromium is preinstalled), both colour schemes;
@@ -161,7 +160,7 @@ notices on every side via `IncomingFiles`/`ShareNotices`).
 | Passphrase | `NewPassphraseStep`, `RecoveryStep`, `UnlockStep`, `ForgotCloud`, `StartOverDialog` |
 | Home / browse | `CloudHome`, `CloudFiles`, `CloudHomePage`, `CloudHomeContent`, `HeroCard`, `CloudBrowse` (the explorer: rows, selection, menus, open/play), `CloudEntryRow`, `CloudVideoCard`, `sortCloud`, `NewFolderDialog`, `CloudFolderPicker`, `CloudUploadPicker` (Files browser as picker) |
 | Safe | `SafeGate`, `SafeSetup`, `SafeLocked`, `ForgotSafe`, `DeleteSafeDialog`, `SafeSettingsDialog`, `ChangeSafeSecret`, `SafeCard`, `SafeCopyOrMove`, `MoveAcross` (cloud ↔ Safe) |
-| Albums / duplicates | `CloudAlbums`, `CloudAlbumsEdit`, `CloudDuplicates`, `cloudDuplicates` (UI pieces shared in `AlbumsUi.kt`) |
+| Albums | `CloudAlbums`, `CloudAlbumsEdit` (UI pieces shared in `AlbumsUi.kt`; Cloud Duplicates was removed in beta94, see section 11) |
 | Search tab | `CloudSearchPage` |
 | Backup tab | `BackupPage`, `FolderBackupPanel`, `BackupFolderPage`, `PhoneFolderPage`, `CloudFolderPage`, `Transfers` |
 | Settings tab | `CloudSettingsPage`, `CloudSettingsContent` (folder list, Tidy now, sign out, start over) |
@@ -269,7 +268,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin). Look at `app/build/sc
 
 | Shared file | Used by | A change here can break |
 |---|---|---|
-| `Explorer.kt` | Files, Cloud, Hub Share | rows, selection bar, menus on three sides |
+| `Explorer.kt` | Files, Cloud, Hub Share, Media Library (selection bar, delete dialog) | rows, selection bar, menus on four sides |
 | `VideoCards.kt`, `VideoGroups.kt` | Media Library, Files, Cloud | video grids, series grouping |
 | `AlbumsUi.kt`, `photos/*` | Files, Cloud | albums on both sides |
 | `ImageViewer.kt`, `MediaGrid.kt` | Files, Cloud, frame | picture viewing, photo grids |
@@ -289,6 +288,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin). Look at `app/build/sc
 
 | Symptom | Read |
 |---|---|
+| Taps ignored after pull to refresh, the pull mark, the bottom dots | `design/PrismOverscroll.kt` (`PrismOverscroll`, `PullToRefresh`) |
 | Crash when switching sides/tabs, wrong tab after swipe | `ui/shell/PrismShell.kt`, `design/PageMotion.kt`, the tab bar in use (`design/GlassTabBar.kt` / `design/MeniscusTabBar.kt`), `AppChrome.kt` (dispatch) |
 | Top bar, You sheet, hub mark, theme switch | `AppChrome.kt` (+ `ThemeGallery.kt`, `StylePicker.kt`, `AppIcons.kt`) |
 | Opening / splash / launcher icon | `PrismActivity.kt`, `PrismIntro.kt`, `IntroScenes.kt`, `SplashLooks.kt`, `AppIcons.kt`, manifest aliases |
@@ -313,7 +313,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin). Look at `app/build/sc
 | Watching in the app | `watch/WatchActivity.kt`, `watch/WatchClient.kt`, `watch/LiveDecoder.kt` |
 | QR scanner | `QrScan.kt` |
 | Remote access / VPN notes | `RemoteAccess.kt`, `HubTls.kt`, `HubScreen.kt` (`RemotePage`) |
-| Web pages' colours/fonts | `WebThemes.kt`, `assets/hub/themed.css` |
+| Web pages' colours/fonts, page not following the app's theme | `WebThemes.kt`, `HubRuntime.theme`, `HubHttp` (`X-Prism-Theme`), `assets/hub/themed.css`, `theme.js` |
 | Telegram sign-in, flood waits, session ended | `cloud/Telegram.kt`, `cloud/Cloud.kt` (phases), `CloudScreen.kt` (setup steps) |
 | Passphrase, unlock, "couldn't read your key" | `cloud/Cloud.kt`, `cloud/CloudCrypto.kt`, `cloud/DeviceSecrets.kt`, `CloudScreen.kt` (`UnlockStep`) |
 | Cloud folders wrong / missing / duplicates | `cloud/CloudIndex.kt`, `cloud/CloudEngine.kt`, `cloud/Cloud.kt` |
@@ -355,7 +355,8 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin). Look at `app/build/sc
 ## 11. Removed features (not compiled)
 
 `removed_features/` keeps code taken out of the app, each with a README to restore it: `remote-tunnels/` (own tunnel,
-bore, SSH; beta75) and `wifi-direct/` (Wi-Fi Direct + Fast transfer; M93). Gradle never builds that folder.
+bore, SSH; beta75), `wifi-direct/` (Wi-Fi Direct + Fast transfer; M93) and `cloud-duplicates/` (Cloud → Places →
+Duplicates; beta94). Gradle never builds that folder.
 
 ## 12. Project roadmap
 
@@ -363,6 +364,7 @@ bore, SSH; beta75) and `wifi-direct/` (Wi-Fi Direct + Fast transfer; M93). Gradl
 |---|---|
 | beta01 → beta92 | Done: the four sides, themes, player, hub, cloud, files, albums (history: `RECALL.md`, `CHANGELOG.md`, `docs/ROADMAP.md`) |
 | beta93: clean-up before stable | Done (M93, N-218: Wi-Fi Direct to `removed_features/`, dead code and unused libraries out; leftovers finished 2026-12-11) and this map (N-219) |
-| Owner's bug list before stable | Next |
+| beta94: the owner's list, batch 1 (fixes) | Done (N-220…N-227) |
+| The owner's list, batches 2–5 (player, cloud transfers, new features, design) | Next (`docs/NEXT_SESSION.md` › Now) |
 | Stable release steps | Left (owner's decisions of 2026-12-08 in `docs/NEXT_SESSION.md`): R8 shrinking on + a release candidate tested on the phone; release signing with the owner's own key from a GitHub secret (never in the repo); app ID `dev.nostafobic.prism`; TDLib built from Telegram's source in GitHub Actions; signed release on a tag |
 | After stable | Open-source release, then desktop, then new features (`docs/FUTURE.md`) |

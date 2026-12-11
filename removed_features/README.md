@@ -8,3 +8,4 @@ README that says how to put it back.
 |---|---|---|---|
 | [`remote-tunnels/`](remote-tunnels/) | Remote access through your own tunnel address, the bore tunnel and the SSH tunnel (JSch) | beta75 (2026-12-06) | Owner: Tailscale is the practical way; "remove the others, but keep the codes safe in the repo" |
 | [`wifi-direct/`](wifi-direct/) | Wi-Fi Direct (Nearby) and the native Fast transfer link (J-PAKE + TLS 1.3) | stable prep (2026-12-08) | Unused since beta11; the owner: move it out before the stable release, keep it restorable |
+| [`cloud-duplicates/`](cloud-duplicates/) | Cloud → Places → Duplicates (exact copies by checksum) | beta94 (2026-12-11) | Owner: PRISM already skips a file whose content is in the cloud, so the page isn't needed |

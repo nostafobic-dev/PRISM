@@ -1071,7 +1071,6 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, acco
             current.startsWith(UPLOAD) -> CloudUploadPicker(cloud, prefs, current.removePrefix(UPLOAD), space) { place = returnTo }
             // beta77: photo albums' Edit albums and Look-alikes, from the home's Albums section.
             current == ALBUMS_EDIT -> CloudAlbumsEdit(cloud) { place = HOME }
-            current == DUPLICATES -> CloudDuplicates(cloud) { place = HOME }
             else -> CloudBrowse(cloud, prefs, space, current, open = { go(current, it) }, up = { up(current) }, moveToSafe = moveToSafe)
         }
     }
@@ -1135,8 +1134,6 @@ internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: 
             PlaceRow(R.drawable.ic_folder_grid, "Cloud Explorer", "$folders folder${if (folders == 1) "" else "s"} · $files file${if (files == 1L) "" else "s"}") {
                 open(dirPlace(CloudIndex.ROOT))
             }
-            // beta79: exact copies of the same file, found from their checksums (replaces beta77's look-alikes).
-            PlaceRow(R.drawable.ic_duplicate, "Duplicates", "Copies of the same file in your cloud") { open(DUPLICATES) }
             special.forEach { node ->
                 PlaceRow(when (node.name) {
                     CameraBackup.FOLDERS -> R.drawable.ic_backup
@@ -1274,12 +1271,33 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
     }
     fun nodes(): List<CloudNode> = selected.mapNotNull { index?.get(it) }
     BackHandler(selecting) { stop() }
+    // beta25: photos as the Google Photos-style grid; a picture opens growing out of its tile and lands back.
+    // beta50 (owner): videos are their own kind, two to a row like the Library's.
+    val grid = kind == "photos" || album != null
+    val videos = kind == "videos"
+    // beta91 (owner: "the group series option … should be across the app"; chose the Videos views): series and sets of
+    // movies as one card, as in the Library, with the same switch (kept for the cloud) and a page per group.
+    val groupPrefs = remember { context.getSharedPreferences("prism.cloud.view", android.content.Context.MODE_PRIVATE) }
+    var grouping by remember { mutableStateOf(groupPrefs.getBoolean("group", true)) }
+    var openGroup by rememberSaveable(place) { mutableStateOf<String?>(null) }
+    val groupEntries = remember(entries, grouping, videos) {
+        if (!videos) emptyList() else if (grouping) VideoGroups.group(entries) { it.name } else entries.map { VideoGroups.Entry.Single(it) }
+    }
+    val shownGroup = groupEntries.firstNotNullOfOrNull { e -> (e as? VideoGroups.Entry.Group)?.takeIf { it.title == openGroup } }
+    BackHandler(shownGroup != null && !selecting) { openGroup = null }
+    /** A group card picks or drops all of its videos at once (beta94, owner: "I can't select a video group"). */
+    fun toggleGroup(ids: List<String>) {
+        if (ids.all { it in selected }) { selected.removeAll(ids.toSet()); dev.nostafobic.prism.design.PrismHaptics.tick(view) }
+        else { selected.addAll(ids.filter { it !in selected }); dev.nostafobic.prism.design.PrismHaptics.select(view) }
+    }
     val bounds = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
     val picks = selected.toList()
     val bytes = remember(picks, version) { if (picks.isEmpty()) null else selectionBytes(index, picks) }
     // The bars below are set once when selecting starts; these keep what they show current.
     val shownBytes by androidx.compose.runtime.rememberUpdatedState(bytes)
-    val shownEntries by androidx.compose.runtime.rememberUpdatedState(entries)
+    // beta94 (owner: selecting all inside a series deleted the videos outside it too): Select all and Invert cover what
+    // the page shows, so inside a group only that group's videos.
+    val shownEntries by androidx.compose.runtime.rememberUpdatedState(shownGroup?.items ?: entries)
     // beta27: what an action did flies to where it shows: transfers to the Backup tab.
     val fly = dev.nostafobic.prism.design.LocalFlyFx.current
     val here = folderId ?: CloudIndex.ROOT
@@ -1308,9 +1326,16 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         fly.fly(R.drawable.ic_download, "tab:cloud-backup")
         toast.show(if (files.size == 1) "Saving ${files[0].name}" else "Saving ${files.size} files")
         scope.launch {
-            val saved = files.count { node -> runCatching { cloud.save(node, prefs.destination, space) }.isSuccess }
+            val results = files.map { node -> runCatching { cloud.save(node, prefs.destination, space) }.getOrNull() }
+            val saved = results.count { it != null }
+            val already = results.count { it?.existed == true }
             if (saved == files.size) dev.nostafobic.prism.design.PrismHaptics.confirm(view)
-            toast.show(if (saved == files.size) "Saved to ${prefs.destination.label} / Cloud" else "Saved $saved of ${files.size}", error = saved < files.size)
+            toast.show(when {
+                saved < files.size -> "Saved $saved of ${files.size}"
+                already == files.size -> "Already on your phone, in ${prefs.destination.label} / Cloud"
+                already > 0 -> "Saved to ${prefs.destination.label} / Cloud ($already were already there)"
+                else -> "Saved to ${prefs.destination.label} / Cloud"
+            }, error = saved < files.size)
         }
     }
     /** Share needs the files on the phone: they're downloaded first (to PRISM's cache), then handed to the share sheet. */
@@ -1352,7 +1377,7 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
                     fly.fly(R.drawable.ic_download, "tab:cloud-backup")
                     scope.launch {
                         runCatching { cloud.save(n, prefs.destination, space) }
-                            .onSuccess { toast.show("Saved to ${prefs.destination.label} / Cloud") }
+                            .onSuccess { toast.show(if (it.existed) "Already on your phone, in ${prefs.destination.label} / Cloud" else "Saved to ${prefs.destination.label} / Cloud") }
                             .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't save ${n.name}.", error = true) }
                     }
                 }),
@@ -1411,20 +1436,6 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         }
         onDispose { bars.top = null; bars.bottom = null }
     }
-    // beta25: photos as the Google Photos-style grid; a picture opens growing out of its tile and lands back.
-    // beta50 (owner): videos are their own kind, two to a row like the Library's.
-    val grid = kind == "photos" || album != null
-    val videos = kind == "videos"
-    // beta91 (owner: "the group series option … should be across the app"; chose the Videos views): series and sets of
-    // movies as one card, as in the Library, with the same switch (kept for the cloud) and a page per group.
-    val groupPrefs = remember { context.getSharedPreferences("prism.cloud.view", android.content.Context.MODE_PRIVATE) }
-    var grouping by remember { mutableStateOf(groupPrefs.getBoolean("group", true)) }
-    var openGroup by rememberSaveable(place) { mutableStateOf<String?>(null) }
-    val groupEntries = remember(entries, grouping, videos) {
-        if (!videos) emptyList() else if (grouping) VideoGroups.group(entries) { it.name } else entries.map { VideoGroups.Entry.Single(it) }
-    }
-    val shownGroup = groupEntries.firstNotNullOfOrNull { e -> (e as? VideoGroups.Entry.Group)?.takeIf { it.title == openGroup } }
-    BackHandler(shownGroup != null && !selecting) { openGroup = null }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val touch = remember { MediaGridTouch(gridState, scope) }
     gridTouch = touch
@@ -1521,8 +1532,12 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
                     is VideoGroups.Entry.Single -> CloudVideoCard(cloud, e.item, space, modifier, if (selecting) e.item.id in selected else null,
                         onClick = { if (selecting) toggle(e.item.id) else openNode(e.item) },
                         onHold = { if (!selecting) { selecting = true; selected.add(e.item.id) } else toggle(e.item.id) })
-                    is VideoGroups.Entry.Group -> CloudVideoCard(cloud, e.items.first(), space, modifier, null,
-                        onClick = { openGroup = e.title }, onHold = {}, group = e)
+                    is VideoGroups.Entry.Group -> {
+                        val ids = e.items.map { it.id }
+                        CloudVideoCard(cloud, e.items.first(), space, modifier, if (selecting) ids.all { it in selected } else null,
+                            onClick = { if (selecting) toggleGroup(ids) else openGroup = e.title },
+                            onHold = { if (!selecting) { selecting = true; selected.addAll(ids.filter { it !in selected }) } else toggleGroup(ids) }, group = e)
+                    }
                 }
             }
             else -> items(entries, key = { it.id }) { node ->
@@ -1577,7 +1592,7 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
             },
             dev.nostafobic.prism.design.MenuItem(R.drawable.ic_info, "Details") { details = true },
             dev.nostafobic.prism.design.MenuItem(R.drawable.ic_invert, "Invert selection") {
-                val now = entries.map { it.id }.filter { it !in selected }
+                val now = shownEntries.map { it.id }.filter { it !in selected }
                 selected.clear(); selected.addAll(now); dev.nostafobic.prism.design.PrismHaptics.select(view)
             },
         ), onDismiss = { more = false })
@@ -1701,76 +1716,6 @@ private fun CloudAlbumsEdit(cloud: Cloud, onBack: () -> Unit) {
         }
     }
 }
-
-/**
- * Duplicates in the cloud (beta79, owner: "add duplicate file detection feature in cloud side, replace it with
- * look-alikes"; chose all files): files with exactly the same content, found from the checksum PRISM stores with every
- * file, so nothing is downloaded. The Safe isn't looked in. The oldest copy of each is kept unless you change the picks.
- */
-@Composable
-private fun CloudDuplicates(cloud: Cloud, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val toast = LocalToast.current
-    val view = androidx.compose.ui.platform.LocalView.current
-    val version by cloud.version.collectAsState()
-    val groups = remember(version) { cloudDuplicates(cloud.engine?.index?.all().orEmpty()) }
-    val selected = remember { androidx.compose.runtime.mutableStateListOf<String>() }
-    var picked by remember { mutableStateOf(false) }
-    // Pick the extra copies once, when the groups are first found (and again after a change in the cloud).
-    LaunchedEffect(groups) {
-        selected.clear()
-        selected.addAll(groups.flatMap { g -> g.sortedBy { cloudDate(it) }.drop(1).map { it.id } })
-        if (!picked) { picked = true; if (groups.isEmpty()) toast.show("No duplicates in your cloud") }
-    }
-    var confirm by remember { mutableStateOf(false) }
-    val chosen = groups.flatten().filter { it.id in selected }
-    PrismLazyPage {
-        item(key = "title") { LargeTitle("Duplicates", "Files in your cloud with exactly the same content.", onBack = onBack) }
-        item(key = "panel") {
-            GlassPanel(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f))) {
-                SectionTitle("Duplicate files", if (groups.isEmpty()) "None" else
-                    "${groups.size} group${if (groups.size == 1) "" else "s"} · ${Formatter.formatShortFileSize(context, groups.sumOf { it.first().size * (it.size - 1) })} in extra copies")
-                if (chosen.isNotEmpty()) GlassButton("Delete ${chosen.size}", { confirm = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
-                Note("PRISM compares each file's checksum, so only true copies show, never files that just look alike. The oldest copy of each is kept unless you change the picks. The Safe isn't included.")
-            }
-        }
-        if (groups.isEmpty()) item(key = "none") {
-            Box(Modifier.animateItem()) { EmptyState(R.drawable.ic_duplicate, "No duplicates", "Every file in your cloud is one of a kind.") }
-        }
-        groups.forEach { group ->
-            val key = group.first().sha256
-            item(key = "group-$key") {
-                PrismText("${group.size} copies · ${Formatter.formatShortFileSize(context, group.first().size)} each", Modifier.animateItem().padding(top = PrismSpace.s),
-                    style = Prism.type.label, color = PrismColors.Muted)
-            }
-            items(group, key = { "dup-${it.id}" }) { node ->
-                Box(Modifier.animateItem()) {
-                    CloudEntryRow(node, 0, CloudSpace.Cloud, selecting = true, selected = node.id in selected,
-                        onClick = {
-                            if (node.id in selected) selected.remove(node.id) else selected.add(node.id)
-                            dev.nostafobic.prism.design.PrismHaptics.tick(view)
-                        },
-                        thumb = if (node.thumb != null) ({ cloud.thumbnail(node) }) else null, detail = cloud.location(CloudSpace.Cloud, node))
-                }
-            }
-        }
-    }
-    if (confirm) ConfirmDelete(chosen.size, { confirm = false },
-        note = "They're deleted from your Telegram for good. One copy of each file stays.") {
-        confirm = false
-        val ids = chosen.map { it.id }
-        ids.forEach { cloud.delete(it, CloudSpace.Cloud) }
-        selected.removeAll { it in ids }
-        dev.nostafobic.prism.design.PrismHaptics.confirm(view)
-        toast.show("Deleting ${ids.size} extra cop${if (ids.size == 1) "y" else "ies"}")
-    }
-}
-
-/** Groups of cloud files with the same checksum and size (two or more each), biggest waste first. */
-internal fun cloudDuplicates(nodes: Collection<CloudNode>): List<List<CloudNode>> =
-    nodes.filter { !it.folder && it.size > 0 && it.sha256.isNotBlank() }
-        .groupBy { it.sha256 to it.size }.values.filter { it.size > 1 }
-        .sortedByDescending { it.first().size * (it.size - 1) }
 
 /**
  * beta88 (owner: "there is no option to move a folder/file from cloud → private safe in the cloud explorer"; chose Move,
@@ -2373,7 +2318,7 @@ private fun CloudVideoCard(cloud: Cloud, node: CloudNode, space: CloudSpace, mod
     // beta91: a series or set of movies: its count, and the stacked edge behind.
     if (group != null) {
         VideoTile(title, note = Formatter.formatShortFileSize(context, group.items.sumOf { it.size }), thumb = thumb, modifier = modifier,
-            corner = "${group.items.size} videos", stacked = true, label = "Open $title", onClick = onClick, onHold = null)
+            corner = "${group.items.size} videos", stacked = true, selected = selected, label = "Open $title", longLabel = "Select", onClick = onClick, onHold = onHold)
         return
     }
     VideoTile(title, watched = watched, note = listOf(Formatter.formatShortFileSize(context, node.size), android.text.format.DateUtils.getRelativeTimeSpanString(cloudDate(node)).toString()).joinToString(" · "),

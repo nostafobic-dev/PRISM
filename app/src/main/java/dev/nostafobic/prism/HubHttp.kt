@@ -204,6 +204,9 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         catch (_: org.json.JSONException) { json(400, obj("error" to "Invalid request.")) }
         catch (e: Exception) { json(400, obj("error" to userError(e))) }
         if (response.getHeader("Cache-Control") == null) response.addHeader("Cache-Control", "no-store")
+        // beta94 (owner: a theme changed in the app didn't reach the open pages): the pages compare this with the
+        // stylesheet they have and fetch the new one when it differs.
+        if (req.uri.startsWith("/api/")) runCatching { themeTag(routes.theme()) }.getOrNull()?.let { response.addHeader("X-Prism-Theme", it) }
         response.addHeader("X-Content-Type-Options", "nosniff")
         response.addHeader("Referrer-Policy", "no-referrer")
         response.addHeader("X-Frame-Options", "DENY")
@@ -279,7 +282,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         // beta91: the phone's themes for the pages, and their fonts.
         if (name == "theme.css") {
             val css = routes.theme()
-            val tag = "\"theme-${css.hashCode().toUInt().toString(16)}\""
+            val tag = themeTag(css)
             if (req.headers["if-none-match"] == tag) return notModified(tag, "no-cache")
             return newFixedLengthResponse(Response.Status.OK, "text/css; charset=utf-8", css).also {
                 it.addHeader("ETag", tag); it.addHeader("Cache-Control", "no-cache")
@@ -422,6 +425,9 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         return ByteArray(length.toInt()).also { DataInputStream(req.inputStream).readFully(it) }
     }
 
+    /** beta94: the tag of a theme's stylesheet, as /theme.css's ETag and every API answer's X-Prism-Theme. */
+    internal fun themeTag(css: String) = "\"theme-${css.hashCode().toUInt().toString(16)}\""
+
     private fun json(code: Int, data: JSONObject) =
         newFixedLengthResponse(Response.Status.lookup(code), "application/json; charset=utf-8", data.toString())
 
@@ -479,6 +485,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             "ui.js" to "text/javascript; charset=utf-8",
             "watch.js" to "text/javascript; charset=utf-8",
             "live.js" to "text/javascript; charset=utf-8",
+            "theme.js" to "text/javascript; charset=utf-8",
             "geist.woff2" to "font/woff2",
             "wordmark.woff" to "font/woff",
             "brand.png" to "image/png",

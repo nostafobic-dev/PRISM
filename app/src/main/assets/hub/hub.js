@@ -1,5 +1,6 @@
 import {by,node,button,busy,notify,message,setOptions,row,rows,readCode,wireCode,turnOffPlayer,copyText,plainLink} from "./ui.js";
 import {createTransfers} from "./transfer.js";
+import {followTheme} from "./theme.js";
 
 let current = null, sessionEpoch = 0, pendingRefresh = null, refreshAgain = false;
 // Downloads, the queue, the shared library and the converter were removed in beta10: downloading belongs in the
@@ -46,6 +47,7 @@ async function request(path, options = {}) {
     const headers = new Headers(options.headers);
     if (method !== "GET") headers.set("X-PRISM","1");
     const response = await fetch(path,{...options,method,headers,signal:controller.signal,cache:"no-store",credentials:"same-origin",redirect:"error"});
+    followTheme(response);
     let data = {};
     if (response.status !== 204) {
       try { data = await response.json(); } catch {

@@ -138,6 +138,23 @@ object MediaLibrary {
     }.sortedByDescending { it.modified }
 
     /**
+     * beta94 (owner: "there is no video delete option in Media → Library"): deletes [item] from wherever the Library
+     * found it. False if Android needs the user's say first (a file PRISM didn't make, such as one from before a
+     * reinstall): [MediaStore.createDeleteRequest] asks then.
+     */
+    fun delete(context: Context, destination: Destination, item: LibraryItem): Boolean = runCatching {
+        when (destination.kind) {
+            "tree" -> android.provider.DocumentsContract.deleteDocument(context.contentResolver, item.uri)
+            "direct" -> {
+                val root = GrabFiles.lookupDirect(context, destination.path)
+                val file = if (item.section.isEmpty()) File(root, item.name) else File(File(root, item.section), item.name)
+                file.delete().also { gone -> if (gone) android.media.MediaScannerConnection.scanFile(context, arrayOf(file.path), null, null) }
+            }
+            else -> context.contentResolver.delete(item.uri, null, null) > 0
+        }
+    }.getOrDefault(false)
+
+    /**
      * A small picture for [item]. Songs try PRISM's companion cover first, then the cover inside the file itself
      * (read directly, so a stale system thumbnail cache doesn't matter), then Android's thumbnail. Videos use
      * Android's thumbnail and fall back to a frame, which also covers folders picked through Android's file picker.
@@ -280,6 +297,77 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
     val group = entries.firstNotNullOfOrNull { e -> (e as? VideoGroups.Entry.Group)?.takeIf { it.title == openGroup } }
     androidx.activity.compose.BackHandler(group != null) { openGroup = null }
     val share: (LibraryItem) -> Unit = { item -> runCatching { GrabFiles.open(context, item.uri, item.name, true) } }
+    // beta94 (owner: "there is no video delete option in Media → Library, when you tap and hold a video, it asks to
+    // share"): hold to select, as on the Files side; the tab bar becomes Share and Delete.
+    val view = androidx.compose.ui.platform.LocalView.current
+    val toast = dev.nostafobic.prism.design.LocalToast.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var selecting by rememberSaveable { mutableStateOf(false) }
+    val selected = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    var deleting by remember { mutableStateOf<List<LibraryItem>>(emptyList()) }
+    fun keyOf(item: LibraryItem) = item.uri.toString()
+    fun stop() { selecting = false; selected.clear() }
+    androidx.activity.compose.BackHandler(selecting) { stop() }
+    fun toggle(item: LibraryItem) {
+        val k = keyOf(item)
+        if (k in selected) { selected.remove(k); dev.nostafobic.prism.design.PrismHaptics.tick(view) } else { selected.add(k); dev.nostafobic.prism.design.PrismHaptics.select(view) }
+    }
+    fun toggleGroup(list: List<LibraryItem>) {
+        val keys = list.map(::keyOf)
+        if (keys.all { it in selected }) { selected.removeAll(keys.toSet()); dev.nostafobic.prism.design.PrismHaptics.tick(view) }
+        else { selected.addAll(keys.filter { it !in selected }); dev.nostafobic.prism.design.PrismHaptics.select(view) }
+    }
+    fun hold(list: List<LibraryItem>) { if (!selecting) { selecting = true; selected.addAll(list.map(::keyOf).filter { it !in selected }) } else toggleGroup(list) }
+    // What Select all covers: what the page shows (inside a series, that series).
+    val selectable by androidx.compose.runtime.rememberUpdatedState(if (group != null && kind == LibraryKind.Video) group.items else shown)
+    val chosen = { media.orEmpty().filter { keyOf(it) in selected } }
+    val bars = dev.nostafobic.prism.ui.shell.LocalShellBars.current
+    androidx.compose.runtime.DisposableEffect(selecting) {
+        if (selecting) {
+            bars.top = {
+                val all = selectable
+                SelectionTop(selected.size, chosen().sumOf { it.size }.takeIf { selected.isNotEmpty() }, all.isNotEmpty() && all.all { keyOf(it) in selected },
+                    close = { stop() }, toggleAll = {
+                        if (all.all { keyOf(it) in selected }) selected.clear() else { selected.clear(); selected.addAll(all.map(::keyOf)) }
+                        dev.nostafobic.prism.design.PrismHaptics.select(view)
+                    })
+            }
+            bars.bottom = {
+                SelectionBar(selected.isNotEmpty(), listOf(
+                    SelectionKey(R.drawable.ic_share, "Share") {
+                        val list = chosen()
+                        runCatching {
+                            if (list.size == 1) GrabFiles.open(context, list[0].uri, list[0].name, true)
+                            else context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND_MULTIPLE)
+                                .putParcelableArrayListExtra(android.content.Intent.EXTRA_STREAM, ArrayList(list.map { it.uri })).setType("*/*")
+                                .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share"))
+                        }
+                    },
+                    SelectionKey(R.drawable.ic_trash, "Delete", danger = true) { deleting = chosen() },
+                ))
+            }
+        }
+        onDispose { bars.top = null; bars.bottom = null }
+    }
+    // A file PRISM didn't make (from before a reinstall): Android asks the user, then the list is read again.
+    val askDelete = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) {
+        scope.launch { model.rescan(prefs.destination) }
+    }
+    if (deleting.isNotEmpty()) ConfirmDelete(deleting.size, { deleting = emptyList() }, note = "They're removed from the phone for good.") {
+        val targets = deleting
+        deleting = emptyList()
+        stop()
+        scope.launch {
+            val left = withContext(Dispatchers.IO) { targets.filterNot { MediaLibrary.delete(context, prefs.destination, it) } }
+            model.rescan(prefs.destination)
+            val asked = left.filter { it.uri.authority == MediaStore.AUTHORITY }
+            if (asked.isNotEmpty()) runCatching {
+                askDelete.launch(androidx.activity.result.IntentSenderRequest.Builder(MediaStore.createDeleteRequest(context.contentResolver, asked.map { it.uri }).intentSender).build())
+            }
+            if (left.isEmpty()) { dev.nostafobic.prism.design.PrismHaptics.confirm(view); toast.show(if (targets.size == 1) "Deleted" else "Deleted ${targets.size}") }
+            else if (asked.size < left.size) toast.show("Deleted ${targets.size - left.size} of ${targets.size}", error = true)
+        }
+    }
     // Pull down to look for new files (beta11).
     dev.nostafobic.prism.design.PullToRefresh({ model.rescan(prefs.destination) }) {
     PrismLazyPage {
@@ -295,8 +383,9 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                         GlassButton("Play all", { onPlay(group.items, 0) }, icon = R.drawable.ic_play, kind = ButtonKind.Primary)
                     }
                 }
-                videoGrid(group.items.map { VideoGroups.Entry.Single(it) }, onOpen = { item -> onPlay(group.items, group.items.indexOf(item)) },
-                    onGroup = {}, onHold = share, numbered = true)
+                videoGrid(group.items.map { VideoGroups.Entry.Single(it) },
+                    onOpen = { item -> if (selecting) toggle(item) else onPlay(group.items, group.items.indexOf(item)) },
+                    onGroup = {}, onHold = { hold(listOf(it)) }, numbered = true, selectedOf = { if (selecting) keyOf(it) in selected else null })
                 return@PrismLazyPage
             }
             item(key = "title", contentType = "title") {
@@ -334,15 +423,17 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                         if (none) "Videos and audio you download appear here." else "Try another search.")
                 }
                 // beta47 (owner, like VLC): videos in two columns, groups as one card.
-                kind == LibraryKind.Video -> videoGrid(entries, onOpen = { item -> onPlay(playable, playable.indexOf(item)) },
-                    onGroup = { openGroup = it.title }, onHold = share)
+                kind == LibraryKind.Video -> videoGrid(entries, onOpen = { item -> if (selecting) toggle(item) else onPlay(playable, playable.indexOf(item)) },
+                    onGroup = { if (selecting) toggleGroup(it.items) else openGroup = it.title }, onHold = { hold(listOf(it)) },
+                    selectedOf = { if (selecting) keyOf(it) in selected else null }, onHoldGroup = { hold(it.items) })
                 else -> items(shown, key = { it.uri.toString() }, contentType = { "file" }) { item ->
                     // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
                     Box(Modifier.animateItem()) {
                     LibraryRow(item, onOpen = {
-                        if (item.playable) onPlay(playable, playable.indexOf(item))
+                        if (selecting) toggle(item)
+                        else if (item.playable) onPlay(playable, playable.indexOf(item))
                         else runCatching { GrabFiles.open(context, item.uri, item.name) }
-                    }, onShare = { share(item) })
+                    }, onShare = { share(item) }, selected = if (selecting) keyOf(item) in selected else null, onHold = { hold(listOf(item)) })
                     }
                 }
             }
@@ -356,12 +447,16 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
 
 /** beta47: [entries] two to a row (beta50: the rows shared with Files and Cloud, [videoRows]). */
 internal fun androidx.compose.foundation.lazy.LazyListScope.videoGrid(entries: List<VideoGroups.Entry<LibraryItem>>, onOpen: (LibraryItem) -> Unit,
-    onGroup: (VideoGroups.Entry.Group<LibraryItem>) -> Unit, onHold: (LibraryItem) -> Unit, numbered: Boolean = false) =
+    onGroup: (VideoGroups.Entry.Group<LibraryItem>) -> Unit, onHold: (LibraryItem) -> Unit, numbered: Boolean = false,
+    /** beta94: whether a video is picked (null when not selecting); holding a group picks all of it ([onHoldGroup]). */
+    selectedOf: (LibraryItem) -> Boolean? = { null }, onHoldGroup: ((VideoGroups.Entry.Group<LibraryItem>) -> Unit)? = null) =
     videoRows(entries, ::entryKey) { e, modifier, index ->
         when (e) {
             is VideoGroups.Entry.Single -> VideoCard(e.item, modifier, onClick = { onOpen(e.item) }, onHold = { onHold(e.item) },
-                number = if (numbered) index + 1 else 0)
-            is VideoGroups.Entry.Group -> VideoCard(e.items.first(), modifier, group = e, onClick = { onGroup(e) }, onHold = null)
+                number = if (numbered) index + 1 else 0, selected = selectedOf(e.item), longLabel = "Select")
+            is VideoGroups.Entry.Group -> VideoCard(e.items.first(), modifier, group = e, onClick = { onGroup(e) },
+                onHold = onHoldGroup?.let { hold -> { hold(e) } }, longLabel = "Select",
+                selected = selectedOf(e.items.first())?.let { e.items.all { item -> selectedOf(item) == true } })
         }
     }
 
@@ -415,13 +510,13 @@ internal fun VideoCard(item: LibraryItem, modifier: Modifier, group: VideoGroups
             else -> null
         },
         number = number, stacked = group != null, selected = selected,
-        label = if (onHold != null) "Play $title" else "Open $title", longLabel = longLabel, onClick = onClick, onHold = onHold)
+        label = if (onHold != null && group == null) "Play $title" else "Open $title", longLabel = longLabel, onClick = onClick, onHold = onHold)
 }
 
 private const val CARD_PX = 480
 
 @Composable
-private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Unit) {
+private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Unit, selected: Boolean? = null, onHold: (() -> Unit)? = null) {
     val context = LocalContext.current
     // A cached thumbnail shows on the first frame; others decode off the main thread once.
     var thumb by remember(item.uri, item.modified) { mutableStateOf(Thumbnails.peek(item)) }
@@ -430,7 +525,10 @@ private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Uni
     }
     val shape = RoundedCornerShape(PrismRadius.tile)
     Row(
-        Modifier.entrance().fillMaxWidth().prismClickable(label = if (item.playable) "Play" else "Open", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onOpen)
+        Modifier.entrance().fillMaxWidth()
+            .then(if (onHold != null) Modifier.prismCombinedClickable(label = if (selected != null) "${item.name}, ${if (selected) "selected" else "not selected"}" else if (item.playable) "Play" else "Open",
+                longLabel = "Select", depth = PrismMotion.PressDepthLarge, shape = shape, onLongClick = onHold, onClick = onOpen)
+                else Modifier.prismClickable(label = if (item.playable) "Play" else "Open", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onOpen))
             .glass(shape, Prism.glass)
             .padding(PrismSpace.m),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,
@@ -443,12 +541,16 @@ private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Uni
                 else -> R.drawable.ic_folder
             }, null, tint = PrismColors.Muted)
             thumb?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            // beta94: picked while selecting.
+            if (selected == true) Box(Modifier.fillMaxSize().background(PrismColors.Accent.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+                PrismIcon(R.drawable.ic_check, null, size = 22.dp, tint = PrismColors.OnAccent)
+            }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
             PrismText(item.name, style = Prism.type.body, maxLines = 2)
             Note(listOf(item.section.ifBlank { "PRISM" }, Formatter.formatFileSize(context, item.size),
                 DateUtils.getRelativeTimeSpanString(item.modified).toString()).joinToString(" · "))
         }
-        GlassIconButton(R.drawable.ic_link, "Share ${item.name}", onShare, tint = PrismColors.Muted)
+        if (selected == null) GlassIconButton(R.drawable.ic_link, "Share ${item.name}", onShare, tint = PrismColors.Muted)
     }
 }

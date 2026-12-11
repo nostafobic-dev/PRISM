@@ -104,7 +104,7 @@ class PlaybackService : MediaSessionService() {
         fade?.let(main::removeCallbacks)
         if (minutes <= 0) return
         val until = System.currentTimeMillis() + minutes * 60_000L
-        sleepState.value = Sleep(until, false)
+        sleepState.value = Sleep(until, false, minutes)
         val task = Runnable { fadeOut() }
         fade = task
         main.postDelayed(task, minutes * 60_000L - FADE_MS)
@@ -121,7 +121,8 @@ class PlaybackService : MediaSessionService() {
         }, i * FADE_MS / steps)
     }
 
-    data class Sleep(val until: Long = 0, val endOfItem: Boolean = false) {
+    /** [minutes]: the choice that set [until] (beta94: so the options sheet can mark it). */
+    data class Sleep(val until: Long = 0, val endOfItem: Boolean = false, val minutes: Int = 0) {
         val active get() = until > 0 || endOfItem
     }
 

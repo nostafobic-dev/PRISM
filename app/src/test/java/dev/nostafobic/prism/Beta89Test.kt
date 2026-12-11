@@ -31,7 +31,6 @@ import dev.nostafobic.prism.design.PrismLooks
 import dev.nostafobic.prism.design.PrismTheme
 import dev.nostafobic.prism.design.TapOrigin
 import dev.nostafobic.prism.design.meniscusColours
-import dev.nostafobic.prism.design.meniscusInk
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -85,22 +84,12 @@ class Beta89Test {
 
     // --- The Meniscus ball's colours ---------------------------------------------------------------
 
-    @Test fun everyThemeGivesItsTabsColoursOfItsOwn() {
+    @Test fun everyTabTakesTheThemesAccent() {
+        // beta94 (owner): one colour on every tab, the theme's accent, as on the Glass tab bar (beta89 gave each its own).
         for (look in PrismLooks.all) {
             val p = look.palette
             val bar = if (p.hero.luminance() < 0.3f) p.hero else Color(0xFF141518)
-            val colours = meniscusColours(p, bar)
-            println("COLOURS ${look.key}: " + colours.joinToString { "#%06X".format(it.toArgb() and 0xFFFFFF) })
-            assertEquals("${look.key}: the first tab keeps the accent", p.accent, colours[0])
-            assertTrue("${look.key}: at least two colours", colours.size >= 2)
-            // Only the theme's own colours.
-            colours.forEach { c -> assertTrue("${look.key}: own colour", c in listOf(p.accent, p.blue, p.violet, p.green, p.orange, p.rose, p.title, p.background)) }
-            // Its icon reads on each.
-            colours.drop(1).forEach { c ->
-                val ink = meniscusInk(c)
-                val l1 = maxOf(c.luminance(), ink.luminance()) + 0.05f; val l2 = minOf(c.luminance(), ink.luminance()) + 0.05f
-                assertTrue("${look.key}: icon contrast ${l1 / l2}", l1 / l2 >= 3f)
-            }
+            assertEquals("${look.key}: the accent alone", listOf(p.accent), meniscusColours(p, bar))
         }
     }
 

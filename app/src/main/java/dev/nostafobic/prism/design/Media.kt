@@ -196,7 +196,9 @@ fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = 
     val swap = remember { Animatable(1f) }
     var shown by remember { mutableStateOf(playing) }
     LaunchedEffect(playing) {
-        if (shown == playing) return@LaunchedEffect
+        // beta94 (owner's recording: tapping the seek bar made the play/pause button go blank): seeking flips playing
+        // off and back on at once, which stopped the swap half-faded; coming back to the shown icon now fades it back in.
+        if (shown == playing) { if (swap.value < 1f) swap.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 900f)); return@LaunchedEffect }
         swap.animateTo(0f, tween(90))
         shown = playing
         swap.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 900f))
@@ -350,10 +352,12 @@ fun LevelPill(@DrawableRes icon: Int, level: () -> Float, modifier: Modifier = M
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(PrismSpace.s),
     ) {
         PrismIcon(icon, null, size = 18.dp, tint = Color.White)
+        // beta94 (owner: "colour the brightness and volume bars too"): filled in the theme's colour.
+        val fill = brightAccent()
         Canvas(Modifier.size(width = 120.dp, height = 6.dp)) {
             val r = CornerRadius(size.height / 2)
             drawRoundRect(Color(0x33FFFFFF), cornerRadius = r)
-            drawRoundRect(Color.White, size = Size(size.width * level().coerceIn(0f, 1f), size.height), cornerRadius = r)
+            drawRoundRect(fill, size = Size(size.width * level().coerceIn(0f, 1f), size.height), cornerRadius = r)
         }
     }
 }
@@ -395,6 +399,10 @@ fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: St
     val glint by androidx.compose.animation.core.rememberInfiniteTransition(label = "Glint").animateFloat(-0.4f, 1.4f,
         androidx.compose.animation.core.infiniteRepeatable(tween(2_200, delayMillis = 600, easing = androidx.compose.animation.core.LinearEasing)), label = "Glint")
     val shape = RoundedCornerShape(50)
+    // beta94 (owner: "instead of white lock button, use theme preset colours"): the knob and its trail in the theme's
+    // colour (its bright one, so it reads over any video), the lock on it in black or white, whichever reads.
+    val accent = brightAccent()
+    val onAccent = meniscusInk(accent)
     fun nudge() {
         onTouch()
         PrismHaptics.tick(view)
@@ -408,7 +416,7 @@ fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: St
         // The trail behind the knob, growing with it.
         .drawBehind {
             val reach = travel.value + with(density) { (knob + pad * 2).toPx() }
-            if (travel.value > 0f) drawRoundRect(Color.White.copy(alpha = 0.10f + 0.12f * (travel.value / end()).coerceIn(0f, 1f)),
+            if (travel.value > 0f) drawRoundRect(accent.copy(alpha = 0.16f + 0.2f * (travel.value / end()).coerceIn(0f, 1f)),
                 size = Size(reach.coerceAtMost(size.width), size.height), cornerRadius = CornerRadius(size.height / 2))
         }
         .pointerInput(Unit) { detectTapGestures(onTap = { nudge() }) }
@@ -428,7 +436,7 @@ fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: St
             style = Prism.type.label, color = Color.White.copy(alpha = 0.72f), maxLines = 1)
         Box(Modifier.padding(pad).size(knob).offset { IntOffset(travel.value.roundToInt(), 0) }
             .graphicsLayer { val p = (travel.value / end()).coerceIn(0f, 1f); scaleX = 1f + 0.06f * p; scaleY = 1f + 0.06f * p }
-            .background(Color.White, CircleShape)
+            .background(accent, CircleShape)
             .pointerInput(Unit) { detectTapGestures(onTap = { nudge() }) }
             .pointerInput(Unit) {
                 var armed = false
@@ -455,7 +463,7 @@ fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: St
                     scope.launch { travel.snapTo(next) }
                 }
             }, contentAlignment = Alignment.Center) {
-            PrismIcon(dev.nostafobic.prism.R.drawable.ic_lock, null, size = 22.dp, tint = Color(0xFF15151A))
+            PrismIcon(dev.nostafobic.prism.R.drawable.ic_lock, null, size = 22.dp, tint = onAccent)
         }
     }
 }

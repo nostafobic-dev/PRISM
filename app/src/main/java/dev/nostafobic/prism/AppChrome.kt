@@ -243,7 +243,7 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                     }
                     Destination.Library -> LibraryScreen(prefs) { items, index -> PlayerActivity.open(context, items.map { it.uri }, items.map { it.name }, index) }
                     Destination.MediaSettings -> MediaSettingsScreen(store, prefs)
-                    Destination.Hub, Destination.HubShare, Destination.HubBroadcast, Destination.HubClipboard, Destination.HubSettings ->
+                    Destination.Hub, Destination.HubShare, Destination.HubBroadcast, Destination.HubSettings ->
                         HubScreen(store, prefs, current, ::go, requestNotifications)
                     Destination.Cloud, Destination.CloudSearch, Destination.CloudBackup, Destination.CloudSettings ->
                         CloudScreen(prefs, current, ::go)

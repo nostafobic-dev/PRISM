@@ -347,7 +347,8 @@ object PhoneFiles {
         android.media.MediaScannerConnection.scanFile(context, paths, null, null)
 
     // beta91: counted in bytes (it used to count pictures, so it never let any go), now that the previews are sharper.
-    private val thumbs = object : LruCache<String, Bitmap>(48 * 1024 * 1024) {
+    // beta94: a little more room, the pictures' previews being full-quality now.
+    private val thumbs = object : LruCache<String, Bitmap>(64 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }
 
@@ -360,7 +361,7 @@ object PhoneFiles {
             val size = Size(THUMB_PX, THUMB_PX)
             val bitmap = runCatching {
                 when (file.kind) {
-                    FileKind.Image -> android.media.ThumbnailUtils.createImageThumbnail(file.file, size, null)
+                    FileKind.Image -> picturePreview(file.file, THUMB_PX) ?: android.media.ThumbnailUtils.createImageThumbnail(file.file, size, null)
                     FileKind.Video -> android.media.ThumbnailUtils.createVideoThumbnail(file.file, size, null)
                     FileKind.Apk -> context.packageManager.getPackageArchiveInfo(file.path, 0)?.applicationInfo?.let { info ->
                         info.sourceDir = file.path; info.publicSourceDir = file.path
@@ -373,8 +374,26 @@ object PhoneFiles {
         }
     }
 
-    /** beta91 (owner: previews "pretty low"): tiles are drawn from a picture this big (was 144 px). */
-    internal const val THUMB_PX = 420
+    /**
+     * beta91 (owner: previews "pretty low"): tiles are drawn from a picture this big (was 144 px). beta94: the short side,
+     * as tiles are square crops of three to a row (about 410 px wide on a 1280 px screen).
+     */
+    internal const val THUMB_PX = 480
+
+    /**
+     * beta94 (owner: "in the files side, the image preview quality is a little low. But cloud image preview is fine"):
+     * a picture's preview decoded from the picture itself, its short side [px]. Android's ThumbnailUtils takes the small
+     * preview a camera stores inside the photo (often 320 × 240) and stretches it to the tile, which looked soft next to
+     * the cloud's previews (made from the photo). Turned the way the photo says (ImageDecoder reads that itself).
+     */
+    internal fun picturePreview(file: File, px: Int): Bitmap? = runCatching {
+        android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(file)) { decoder, info, _ ->
+            val w = info.size.width; val h = info.size.height
+            val scale = px.toFloat() / minOf(w, h)
+            if (scale < 1f) decoder.setTargetSize(maxOf(1, Math.round(w * scale)), maxOf(1, Math.round(h * scale)))
+            decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+    }.getOrNull()
 
     private val DOCUMENTS = listOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "txt", "rtf", "md", "csv", "epub", "json", "xml", "html")
     private val ARCHIVES = listOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst")

@@ -2,6 +2,20 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta94: the owner's list before stable, batch 1 (fixes)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Select all inside a group picks only that group; group cards selectable (Files, Cloud, Library) | ✅ code; needs the phone (the screens' selection needs real files) (N-220) |
+| 2 | Library: hold to select, Share and Delete | ✅ code (N-220) |
+| 3 | Web pages show the phone's theme of now and restyle live (`X-Prism-Theme`, `theme.js`) | ✅ code + test (`Beta94HubTest`, `Beta91Test`); `theme.js` checked in Chromium (N-221) |
+| 4 | Pull to refresh doesn't block taps; two turns | ✅ code + test (`Beta94Test`: a row tapped mid-refresh; fails on beta93's code) (N-222) |
+| 5 | Files previews from the picture itself, 480 px short side | ✅ code + test (`Beta94Test`) (N-223) |
+| 6 | Cloud Duplicates → `removed_features/cloud-duplicates/`; Meniscus all accent | ✅ code + test (`Beta89Test`) (N-224) |
+| 7 | Clipboard in Share; Glass tab bar keeps icons whole | ✅ code + test (`Beta94Test`, `DestinationTest`) (N-225) |
+| 8 | Sleep timer marked, play/pause after seeking, player overlays in the theme's colour | ✅ code + test (`Beta94Test`: sleep choice) (N-226) |
+| 9 | Cloud Save skips a file already on the phone; Backup complete notice; notifications asked at first launch | ✅ code + test (`Beta94Test`: the notice) (N-227) |
+
 ## 2.0.0-beta93: clean-up before the stable release
 
 | # | Item | Status |

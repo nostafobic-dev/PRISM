@@ -62,19 +62,18 @@ internal object WebThemes {
     val fonts: Map<String, Int> = faces.values.flatMap { it.first + it.second }.associate { it.name to it.res }
 
     /**
-     * The stylesheet for a phone with [day] and [night] themes. [rules] are assets/hub/themed.css. Empty when both are
-     * the plain Light and Dark (the pages' own look).
+     * The stylesheet for the theme the phone shows now ([look]). [rules] are assets/hub/themed.css. Empty for the plain
+     * Light and Dark (the pages' own look, which follows the browser's mode). beta94: one theme, whatever the browser's
+     * mode (it was the day theme in light mode and the night theme in dark mode), so the pages look like the app.
      */
-    fun css(day: PrismLook, night: PrismLook, rules: String): String = buildString {
-        val modes = listOf(Triple(day, "light", "Day"), Triple(night, "dark", "Night")).filter { it.first.themed }
-        if (modes.isEmpty()) return@buildString
-        append("/* PRISM: this phone's themes for the hub's pages (beta91). Day in light mode, night in dark mode. */\n")
-        for ((look, mode, name) in modes) {
-            val (display, text) = faces[look.type] ?: continue
-            display.forEach { fontFace("PRISM $name Display", it) }
-            text.forEach { fontFace("PRISM $name Text", it) }
-            append("@media (prefers-color-scheme: $mode){\n:root{").append(vars(look, name)).append("}\n").append(rules.trim()).append("\n}\n")
-        }
+    fun css(look: PrismLook, rules: String): String = buildString {
+        if (!look.themed) return@buildString
+        val name = if (look.dark) "Night" else "Day"
+        val (display, text) = faces[look.type] ?: return@buildString
+        append("/* PRISM: the theme this phone shows, for the hub's pages (beta94). */\n")
+        display.forEach { fontFace("PRISM $name Display", it) }
+        text.forEach { fontFace("PRISM $name Text", it) }
+        append(":root{").append(vars(look, name)).append("}\n").append(rules.trim()).append("\n")
     }
 
     private fun StringBuilder.fontFace(family: String, face: Face) {

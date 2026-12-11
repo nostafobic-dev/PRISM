@@ -2,6 +2,39 @@
 
 Newest first.
 
+## 2.0.0-beta94 · 2026-12-11
+
+The first batch of the owner's list before the stable release: what was broken or missing in features that already exist.
+
+**Changed**
+- **Selecting a series:** inside a group, Select all and Invert pick only that group's videos (they used to pick every video, so deleting removed the ones outside the group too). Group cards can be selected: hold one, or tap it while selecting, to pick or drop all its videos. Files, Cloud and the Library (N-220).
+- **Media → Library:** hold a video or song to select (it used to only share); the tab bar becomes **Share** and **Delete**. A file Android doesn't let PRISM delete by itself (one from before a reinstall) is asked about by Android (N-220).
+- **The hub's web pages** show the theme PRISM shows right now (Day, Night, or Auto with the phone), whatever mode the browser is in, and an open page switches within about two seconds when you change it in the app; no reload, no clearing data (N-221).
+- **Pull to refresh:** taps work again at once (the page ignored them until the refresh finished, sometimes about 20 seconds), pushing the page up while it refreshes closes the gap, and the mark turns twice instead of three times. The same fix covers the bottom of every list (N-222).
+- **Sharper pictures on the Files side:** previews are made from the photo itself (they used the small preview a camera stores inside the photo, stretched), at 480 px on the short side (N-223).
+- **Cloud → Places → Duplicates is gone** (PRISM already skips a file whose content is in the cloud); its code is kept in `removed_features/cloud-duplicates/` (N-224).
+- **Meniscus tab bar:** every tab's ball in the theme's accent, like the Glass tab bar's (each tab had its own colour) (N-224).
+- **Hub has four tabs:** Clipboard is now Share's third view (Send · Receive · Clipboard). The Glass tab bar no longer squeezes icons: the quiet tabs keep their size and a long label on the lit one is cut short (N-225).
+- **Player:** the sleep timer marks the time you picked (it only dimmed Off) and says "Stops at 4:07 pm"; the play/pause button no longer goes blank after you tap or drag the seek bar; the swipe-to-unlock knob, the brightness and volume bars, the video's seek bar and the locked progress line are in your theme's bright colour instead of white (N-226).
+- **Saving from the cloud** checks Downloads / PRISM / Cloud first: a file with the same name and size already there isn't downloaded again ("Already on your phone") (N-227).
+- **Folder backup** says "Backup complete" (or "Backup paused", with what's left) in a notification you can swipe away when a pass ends, instead of leaving "Uploading x of y" (N-227).
+- **Notifications:** PRISM asks for permission once, when it first opens after the tour and the privacy policy (it used to ask only when the hub started) (N-227).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta94 (304)`.
+- [ ] Files → Videos (and Cloud videos, and Media → Library) with **Group series** on: open a group, hold a video, **Select all**: only that group's videos are picked; Delete removes only those. Back on all videos, hold a group card: all its videos are picked; tap it again: dropped.
+- [ ] Media → Library: hold a video or a song → it's selected; Share and Delete work; Select all picks what the page shows.
+- [ ] Start the hub, open the page in a browser, then change the theme (or Day/Night at the top) in PRISM: the page changes within a few seconds without reloading. A browser in dark mode shows PRISM's day theme when PRISM shows its day theme.
+- [ ] Files → Browse: pull down to refresh, and while the mark turns, push the page up and tap a folder at once: it opens. The mark turns twice.
+- [ ] Files → Images: previews look as sharp as the Cloud's.
+- [ ] Cloud → Places has no Duplicates row.
+- [ ] You → Style → Tab bar → Meniscus: every tab's ball is the same colour.
+- [ ] Hub: four tabs; Share → Clipboard sends text as the Clipboard tab did. Glass tab bar: swipe along it; no icon gets smaller.
+- [ ] Player: Playback → Sleep timer → 15 min is marked; tap or drag the seek bar of a song: play/pause stays visible; lock the screen: the unlock knob and the brightness/volume bars are in the theme's colour.
+- [ ] Cloud: Save a file twice: the second time says it's already on your phone, and no "(1)" copy appears.
+- [ ] Folder backup: when it finishes, the notification says Backup complete.
+- [ ] A fresh install (or clear data) asks for notifications after the privacy policy.
+
 ## 2.0.0-beta93 · 2026-12-11
 
 The clean-up before the first stable release (the owner: clean up any unnecessary code), finished in a second session after the first one stopped at its usage limit. Nothing new to use: the app is the same as beta92 with less inside.

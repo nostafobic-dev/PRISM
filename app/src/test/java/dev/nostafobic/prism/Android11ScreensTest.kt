@@ -26,7 +26,6 @@ class Android11ScreensTest {
 
     @Test fun download() = render("api30-download", Destination.Download)
     @Test fun hub() = render("api30-hub", Destination.Hub)
-    @Test fun clipboardGate() = render("api30-clipboard", Destination.HubClipboard)
     @Test fun library() = render("api30-library", Destination.Library)
     @Test fun settings() = render("api30-settings", Destination.MediaSettings)
     @Test fun cloud() = render("api30-cloud", Destination.Cloud)
