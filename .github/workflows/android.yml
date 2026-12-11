@@ -12,6 +12,7 @@ on:
         options:
           - arm64 only
           - all phone types
+          - universal
           - none (tests only)
         default: arm64 only
       tests:
@@ -65,12 +66,27 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Upload every APK
+      # One APK per kind of phone (about 300 MB together); the universal one is its own choice, since all five
+      # (about 560 MB) are more than GitHub Free's 500 MB of upload storage for private repositories.
+      - name: Upload the APK for each phone type
         if: env.APKS == 'all phone types'
         uses: actions/upload-artifact@v4
         with:
-          name: PRISM-${{ steps.version.outputs.name }}-all
-          path: app/build/outputs/apk/optimized/*.apk
+          name: PRISM-${{ steps.version.outputs.name }}-per-phone-type
+          path: |
+            app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk
+            app/build/outputs/apk/optimized/app-armeabi-v7a-optimized.apk
+            app/build/outputs/apk/optimized/app-x86_64-optimized.apk
+            app/build/outputs/apk/optimized/app-x86-optimized.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload the universal APK
+        if: env.APKS == 'universal'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PRISM-${{ steps.version.outputs.name }}-universal
+          path: app/build/outputs/apk/optimized/app-universal-optimized.apk
           if-no-files-found: error
           retention-days: 7
 
