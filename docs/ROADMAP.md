@@ -2,6 +2,13 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-rc1: release candidate (the owner's item 13)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | R8 shrinking and resource shrinking on (names kept), keep rules for code reached by name | ✅ build + APK checked (TDLib's 3,174 TdApi classes, yt-dlp, Jackson, Rhino, LiteRT, NewPipe's protos and every manifest component present; arm64 77 MB, was 90) + test (`Rc1Test` guards the settings and rules); needs the phone (N-241) |
+| 2 | Startup profile for PRISM's interface (merged with the libraries' profiles) | ✅ build (4,160 profile entries for PRISM's code in the APK's profile) + test (`Rc1Test`); needs the phone a day after installing (N-241) |
+
 ## 2.0.0-beta98: the owner's list before stable, batch 5 (design)
 
 | # | Item | Status |

@@ -49,8 +49,8 @@ android {
         // Android 11 and newer; built and tuned for Android 16.
         minSdk = 30
         targetSdk = 36
-        versionCode = 308
-        versionName = "2.0.0-beta98"
+        versionCode = 309
+        versionName = "2.0.0-rc1"
         // PRISM Cloud (N-31): an optional Telegram app ID baked into the build, from local.properties
         // (prism.telegramApiId / prism.telegramApiHash) or the environment. Never committed. Without one, the app
         // asks the user for their own from my.telegram.org.
@@ -77,14 +77,17 @@ android {
             buildConfigField("boolean", "BETA_LOG", "true")
         }
         release {
-            isMinifyEnabled = false
+            // 2.0.0-rc1 (N-241, owner's item 13: "sudden fps drops … maybe we didn't shrink the code (R8)"): R8 removes
+            // the code nothing reaches and optimizes the rest; unused resources go too. Names are kept (see the rules).
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
         // The build to judge speed on a phone (decision N-26). Debuggable apps aren't compiled ahead of time and run
         // Compose with debug overhead, so the debug APK feels slow. This one is release code that isn't debuggable,
         // signed with the same public debug key and package as the debug build, so it installs over it and keeps
-        // its data. It isn't a store release: that needs the owner's own key (N-1). R8 stays off until it can be
-        // checked on a phone.
+        // its data. It isn't a store release: that needs the owner's own key (N-1). Since 2.0.0-rc1 it is shrunk by
+        // R8 like the release (N-241); the owner checks it on the phone before the stable release.
         create("optimized") {
             initWith(getByName("release"))
             isDebuggable = false

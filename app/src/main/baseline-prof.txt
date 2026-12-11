@@ -1,0 +1,49 @@
+# PRISM's own profile (2.0.0-rc1, N-241, owner's item 13: "sudden fps drops, specially when you open the app after a
+# while and switch tabs"). Android compiles the code listed here ahead of time when it optimizes the app (Play does it
+# on install; for an APK the profile installer hands it over on the first start and the phone compiles it while idle),
+# so opening PRISM and the first visit to each tab don't run on the interpreter. The libraries bring their own
+# profiles (Compose, Media3…), merged with this one at build time.
+#
+# Rules: H hot, S startup, P post-startup. `**` matches any part of a name, so `LibraryScreen**` is its file class
+# and its lambdas. Only interface code is listed; servers, the cloud's engine and crypto stay with the JIT.
+
+# Opening: the activity, intro, frame, design kit and top bar.
+HSPLdev/nostafobic/prism/PrismActivity**->**(**)**
+HSPLdev/nostafobic/prism/PrismIntro**->**(**)**
+HSPLdev/nostafobic/prism/IntroScenes**->**(**)**
+HSPLdev/nostafobic/prism/SplashLooks**->**(**)**
+HSPLdev/nostafobic/prism/ui/**->**(**)**
+HSPLdev/nostafobic/prism/design/**->**(**)**
+HSPLdev/nostafobic/prism/AppChrome**->**(**)**
+HSPLdev/nostafobic/prism/AppLock**->**(**)**
+HSPLdev/nostafobic/prism/AppIcons**->**(**)**
+HSPLdev/nostafobic/prism/SidesMenu**->**(**)**
+HSPLdev/nostafobic/prism/MiniPlayer**->**(**)**
+HSPLdev/nostafobic/prism/IncomingFiles**->**(**)**
+HSPLdev/nostafobic/prism/ShareNotices**->**(**)**
+
+# The four sides' pages, visited by switching tabs.
+HPLdev/nostafobic/prism/LibraryScreen**->**(**)**
+HPLdev/nostafobic/prism/DownloadScreen**->**(**)**
+HPLdev/nostafobic/prism/DownloadScheduler**->**(**)**
+HPLdev/nostafobic/prism/QueueScreen**->**(**)**
+HPLdev/nostafobic/prism/VideoCards**->**(**)**
+HPLdev/nostafobic/prism/MediaGrid**->**(**)**
+HPLdev/nostafobic/prism/HubScreen**->**(**)**
+HPLdev/nostafobic/prism/ShareScreen**->**(**)**
+HPLdev/nostafobic/prism/HubBoard**->**(**)**
+HPLdev/nostafobic/prism/CloudScreen**->**(**)**
+HPLdev/nostafobic/prism/AlbumsUi**->**(**)**
+HPLdev/nostafobic/prism/FilesScreen**->**(**)**
+HPLdev/nostafobic/prism/Explorer**->**(**)**
+HPLdev/nostafobic/prism/files/**->**(**)**
+HPLdev/nostafobic/prism/SettingsScreen**->**(**)**
+HPLdev/nostafobic/prism/ThemeGallery**->**(**)**
+HPLdev/nostafobic/prism/StylePicker**->**(**)**
+
+# The player and the picture viewer.
+HPLdev/nostafobic/prism/PlayerActivity**->**(**)**
+HPLdev/nostafobic/prism/PlayerUi**->**(**)**
+HPLdev/nostafobic/prism/SwipeZones**->**(**)**
+HPLdev/nostafobic/prism/UpNext**->**(**)**
+HPLdev/nostafobic/prism/ImageViewer**->**(**)**

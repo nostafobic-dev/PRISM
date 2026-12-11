@@ -91,10 +91,10 @@ Goal: smooth on cheap 2–3 GB RAM phones on Android 11, and smaller downloads.
 - **APK size:** today 64–75 MB per CPU type, mostly FFmpeg (~31–36 MB) and Python/yt-dlp (~13–14 MB).
   - Build a slimmer FFmpeg with only the codecs PRISM uses.
   - Consider downloading the engine on first run (optional "Lite" build).
-  - Turn on R8 shrinking and resource shrinking for release builds.
+  - Turn on R8 shrinking and resource shrinking for release builds. (Done in 2.0.0-rc1, N-241.)
   - Publish an App Bundle so stores deliver one CPU type.
 - **Runtime:**
-  - Baseline Profiles for startup and scrolling.
+  - Baseline Profiles for startup and scrolling. (A hand-written profile for the interface in 2.0.0-rc1, N-241; one recorded on a phone with Macrobenchmark can replace it.)
   - JankStats-driven glass quality (drop to Static when frames are missed).
   - Lazy lists (LazyColumn) for the Library, Queue and playlists.
   - Thumbnail caching, and fewer recompositions.

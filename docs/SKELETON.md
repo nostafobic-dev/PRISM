@@ -4,7 +4,7 @@ The map to read **instead of the source** when something breaks. Find the side (
 only the files listed there, follow its **Links out** only if the bug crosses them, and run that side's tests. Leave
 the other sides alone.
 
-Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-beta98`). **Keep it current:** when a commit adds, moves, renames or
+Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-rc1`). **Keep it current:** when a commit adds, moves, renames or
 deletes a file, or makes one side call another, update this file in the same commit (CLAUDE.md asks for it).
 
 Paths below are relative to `app/src/main/java/dev/nostafobic/prism/` unless they start with `app/`, `docs/` or
@@ -351,7 +351,12 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin). Look at `app/build/sc
 
 - Build files: `build.gradle.kts`, `settings.gradle.kts` (JitPack only for TDLib and NewPipe), `gradle/libs.versions.toml`,
   `app/build.gradle.kts` (version, build types `debug`/`release`/`optimized`, ABI splits, SHA-256 pins
-  `verifyTdlib`/`verifyNewPipe`/`verifyLitert`, APK excludes), `app/proguard-rules.pro` (R8 keeps, used once R8 is on).
+  `verifyTdlib`/`verifyNewPipe`/`verifyLitert`, APK excludes), `app/proguard-rules.pro` (R8 keeps: since rc1 R8 runs
+  on `release` and `optimized`, names kept; code reached by name from native code or reflection needs a rule here,
+  guarded by `Rc1Test`), `app/src/main/baseline-prof.txt` (startup profile for PRISM's interface, rc1; list a new
+  screen file there).
+  - After a change to rules or libraries: build `assembleOptimized`, then check the APK's classes with
+    `dexdump` (build-tools) and `app/build/outputs/mapping/optimized/usage.txt` (what R8 removed).
 - Cloud container: `export ANDROID_HOME=/root/android-sdk` (install the command-line tools if missing; see
   `docs/NEXT_SESSION.md` › "Build in the cloud container"); add `--init-script tools/cloud/mirror.gradle` when Maven
   Central answers 429.
@@ -382,6 +387,6 @@ Duplicates; beta94). Gradle never builds that folder.
 | beta96: batch 3 (cloud transfers) | Done (N-231…N-234) |
 | beta97: batch 4 (new features) | Done (N-235…N-237) |
 | beta98: batch 5 (design) | Done (N-238…N-240) |
-| Release candidate (item 13: R8 on, startup profile) | Next (`docs/NEXT_SESSION.md` › Now) |
-| Stable release steps | Left (owner's decisions of 2026-12-08 in `docs/NEXT_SESSION.md`): R8 shrinking on + a release candidate tested on the phone; release signing with the owner's own key from a GitHub secret (never in the repo); app ID `dev.nostafobic.prism`; TDLib built from Telegram's source in GitHub Actions; signed release on a tag |
+| rc1: release candidate (item 13: R8 on, startup profile) | Done (N-241); waiting for the owner's phone test |
+| Stable release steps | Left (owner's decisions of 2026-12-08 in `docs/NEXT_SESSION.md`): the owner's phone test of rc1; release signing with the owner's own key from a GitHub secret (never in the repo); app ID `dev.nostafobic.prism`; TDLib built from Telegram's source in GitHub Actions; signed release on a tag |
 | After stable | Open-source release, then desktop, then new features (`docs/FUTURE.md`) |

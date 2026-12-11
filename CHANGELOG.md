@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2.0.0-rc1 · 2026-12-11
+
+Release candidate: the last item of the owner's list before stable (13: "sudden fps drops, specially when you open the app after a while and switch tabs … maybe we didn't shrink the code (R8)"). It wasn't shrunk: every beta skipped R8 on purpose until a build could be checked on a phone (N-26). This is that build.
+
+**Changed**
+- **Shrunk and optimized with R8:** the APK carries only the code PRISM reaches, optimized (one 11 MB code file instead of six, about 48 MB together); unused resources are gone too. The arm64 APK is 77 MB (was 90). Names are kept, so crash logs read as before (N-241).
+- **A startup profile:** PRISM's opening, frame, design kit, the four sides' pages and the player are listed for Android to compile ahead of time, so the first start and the first visit to each tab after a while no longer run on the interpreter. For an APK installed by hand, the phone compiles it when it's idle (charging, screen off), so it shows from the day after installing (N-241).
+
+**Test this** (R8 can only break things on the phone, so this is a full round)
+- [ ] **You → PRISM** reads `2.0.0-rc1 (309)`; it installs over beta98 and keeps everything.
+- [ ] **Cloud:** it opens and lists; upload a file, download one, stream a video and a song; the Safe opens.
+- [ ] **Media:** analyze a YouTube link and download it (video, then audio only, with subtitles); a link from another site; a scheduled download.
+- [ ] **Hub:** turn it on, open the web page, send files browser → phone and phone → browser; phone → phone; broadcast.
+- [ ] **Files:** photo albums sort, scan a QR code, install an APK, Folder backup runs.
+- [ ] **Player:** full screen, minimize, subtitles, the notification's buttons.
+- [ ] **Smoothness:** the day after installing (after a night on the charger), open PRISM and switch tabs: no stutter.
+
 ## 2.0.0-beta98 · 2026-12-11
 
 Batch 5 of the owner's list before the stable release: design.
