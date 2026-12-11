@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2.0.0-beta98 · 2026-12-11
+
+Batch 5 of the owner's list before the stable release: design.
+
+**Changed**
+- **Tab taps follow your Motion style everywhere:** the Glass tab bar's pill (its edges and its zoom), the tab icon's pop, the Meniscus bar's icon and every segmented switch (Send · Receive · Clipboard, the views, the settings' choices) move with the style picked in You → Style (Classic, Playful, Calm, Crisp, Electric), not one fixed spring (N-238).
+- **The app icon's Day and Night question** shows one icon tile that sweeps from the day icon to the night icon and back, with a horizon line crossing it, instead of the sun and moon emoji (N-239).
+- **Notices like iOS:** PRISM's messages drop in from the top as glass cards in your theme (a check or a red cross, one or two lines); a new one comes on top and up to three show at once; swipe one up (or sideways) to put it away (N-240).
+- **Compact asks:** a phone sending you files asks in one slim card at the top ("Pixel 8 sends 2 files", the names and size under it) with Decline and Accept; texts and live broadcasts arrive the same way, with Open, Copy or Watch (N-240).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta98 (308)`.
+- [ ] You → Style → Motion: pick Playful, tap between tabs (Glass and Meniscus) and a switch like Share's Send · Receive: they bounce; pick Calm: they glide without bouncing.
+- [ ] Pick a theme with its own icon, then Auto: the question shows one tile sweeping between the two icons, no emoji.
+- [ ] Save a cloud file, then make an error (open a file that's gone): the notices drop from the top, newest on top; swipe one up.
+- [ ] Send files from another phone: the ask is one slim card at the top with Decline and Accept.
+
 ## 2.0.0-beta97 · 2026-12-11
 
 Batch 4 of the owner's list before the stable release: new features.

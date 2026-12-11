@@ -30,6 +30,7 @@ import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.TopBanner
+import dev.nostafobic.prism.design.BannerAction
 
 /*
  * beta55 (owner): files sent to this phone wait for a yes. beta59 (owner): the question comes as a small notice that
@@ -86,57 +87,67 @@ internal fun IncomingFiles() {
     // beta91 (owner): a text from another device, or a broadcast starting, comes the same way, after any files.
     val notices by RoomNotices.shown.collectAsStateWithLifecycle()
     val notice = if (request == null) notices.firstOrNull() else null
+    val context = LocalContext.current
+    // beta98 (owner: the accept notice was "too big … make a compact version … minimalistic"): one line saying who and
+    // what, a short detail, and the answers at its side; swipe it away for later.
+    val sender = request?.let { senderName(it.from, it.fromName) }
     TopBanner(
         key = request?.let { it.from + it.files.joinToString { f -> f.id } } ?: notice?.key,
         icon = when (notice) { is RoomNotices.Text -> R.drawable.ic_clipboard; is RoomNotices.Live -> R.drawable.ic_cast; null -> R.drawable.ic_download },
         title = when (notice) {
             is RoomNotices.Text -> "Text from ${notice.fromName}"
             is RoomNotices.Live -> "${notice.who} is live"
-            null -> if (count == 1) "Receive a file?" else "Receive $count files?"
+            null -> if (count == 1) "$sender sends a file" else "$sender sends $count files"
         },
         detail = when (notice) {
-            is RoomNotices.Text -> "Copy it to paste anywhere"
+            is RoomNotices.Text -> notice.text
             is RoomNotices.Live -> "${notice.title} · ${notice.detail}"
-            null -> request?.let { "${senderName(it.from, it.fromName)} wants to send you ${if (count == 1) "this" else "these"}" }.orEmpty()
+            null -> request?.let { r ->
+                listOfNotNull(
+                    r.files.take(2).joinToString(", ") { it.name } + if (count > 2) " and ${count - 2} more" else "",
+                    Formatter.formatShortFileSize(context, r.bytes),
+                    if (waiting > 1) "${waiting - 1} more waiting" else null,
+                ).joinToString(" · ")
+            }.orEmpty()
         },
         onLater = { request?.let { r -> later = later + r.files.map { it.id } } ?: notice?.let { RoomNotices.dismiss(it.key) } },
-    ) {
-        request?.let { shown ->
-            IncomingRequestContent(shown, accept = { answer(shown, true) }, decline = { answer(shown, false) })
-            if (waiting > 1) Note("${waiting - 1} more ${if (waiting == 2) "device wants" else "devices want"} to send you files.")
-        } ?: notice?.let { NoticeContent(it) }
-    }
+        actions = when {
+            request != null -> listOf(
+                BannerAction(R.drawable.ic_close, "Decline", danger = true) { answer(request, false) },
+                BannerAction(R.drawable.ic_download, "Accept", primary = true) { answer(request, true) },
+            )
+            notice != null -> noticeActions(notice)
+            else -> emptyList()
+        },
+    )
 }
 
-/** A text (Copy, and Open for a link) or a broadcast (Watch), with nothing to accept (beta91). */
+/** A text's answers (Copy, and Open for a link) or a broadcast's (Watch) on the compact banner (beta98). */
 @Composable
-private fun NoticeContent(notice: RoomNotices.Notice) {
+private fun noticeActions(notice: RoomNotices.Notice): List<BannerAction> {
     val context = LocalContext.current
     val toast = LocalToast.current
     val view = androidx.compose.ui.platform.LocalView.current
-    when (notice) {
-        is RoomNotices.Text -> Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
-            PrismText(notice.text, style = Prism.type.body, maxLines = 6)
-            ButtonRow {
-                RoomNotices.link(notice.text)?.let { url ->
-                    GlassButton("Open", {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url)) }
-                        RoomNotices.dismiss(notice.key)
-                    }, Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Quiet)
-                }
-                GlassButton("Copy", {
-                    context.getSystemService(android.content.ClipboardManager::class.java)
-                        ?.setPrimaryClip(android.content.ClipData.newPlainText("PRISM", notice.text))
-                    dev.nostafobic.prism.design.PrismHaptics.confirm(view)
-                    toast.show("Copied")
+    return when (notice) {
+        is RoomNotices.Text -> listOfNotNull(
+            RoomNotices.link(notice.text)?.let { url ->
+                BannerAction(R.drawable.ic_link, "Open") {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url)) }
                     RoomNotices.dismiss(notice.key)
-                }, Modifier.weight(1f), icon = R.drawable.ic_copy, kind = ButtonKind.Primary)
-            }
-        }
-        is RoomNotices.Live -> GlassButton("Watch", {
+                }
+            },
+            BannerAction(R.drawable.ic_copy, "Copy", primary = true) {
+                context.getSystemService(android.content.ClipboardManager::class.java)
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText("PRISM", notice.text))
+                dev.nostafobic.prism.design.PrismHaptics.confirm(view)
+                toast.show("Copied")
+                RoomNotices.dismiss(notice.key)
+            },
+        )
+        is RoomNotices.Live -> listOf(BannerAction(R.drawable.ic_play, "Watch", primary = true) {
             dev.nostafobic.prism.watch.WatchActivity.open(context, notice.broadcast)
             RoomNotices.dismiss(notice.key)
-        }, Modifier.fillMaxWidth(), icon = R.drawable.ic_play, kind = ButtonKind.Primary)
+        })
     }
 }
 

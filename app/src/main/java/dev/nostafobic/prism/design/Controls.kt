@@ -485,8 +485,11 @@ class SegmentLens internal constructor(start: Float) {
     val position get() = at.value
 }
 
-/** How a segmented highlight travels: a quick spring that settles with a hint of give. */
-private val SegmentSpring = spring<Float>(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
+/**
+ * How a segmented highlight travels: a quick spring that settles with a hint of give. beta98 (owner: taps should
+ * "follow the moving effects … everywhere"): the Motion style's tab spring (Classic's is about this).
+ */
+private val SegmentSpring get() = PrismStyle.motion.tab<Float>()
 
 /** A [SegmentLens] that slides to [index] whenever it changes (and isn't being dragged). */
 @Composable

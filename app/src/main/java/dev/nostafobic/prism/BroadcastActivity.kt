@@ -114,7 +114,7 @@ class BroadcastActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize().prismBackdrop()) {
                         BroadcastStudio(onClose = ::finish)
                         IncomingFiles()
-                        GlassToastHost(toast, Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(insets))
+                        GlassToastHost(toast, Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(insets))
                     }
                 }
             }

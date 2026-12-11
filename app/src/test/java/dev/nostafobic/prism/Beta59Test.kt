@@ -12,7 +12,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.prism.design.GlassPanel
 import dev.nostafobic.prism.design.Note
@@ -312,13 +315,17 @@ class Beta59Test {
         // A new file while the list is open: the notice slides down over the top of the page.
         library.offer(pixel, "host", "Beach.jpg", "image/jpeg", 2_400_000, "", null)
         settle(2_500)
-        compose.onNodeWithText("Receive a file?").assertExists()
+        // beta98: the compact notice: who sends what, with Decline and Accept at its side.
+        compose.onNodeWithText("sends a file", substring = true).assertExists()
+        org.junit.Assert.assertTrue("Accept on the notice at the top",
+            compose.onAllNodesWithText("Accept").fetchSemanticsNodes().any { it.boundsInRoot.top < 400f })
+        compose.onNodeWithContentDescription("Decline").assertExists()
         compose.onNodeWithText("Song.mp3").assertExists()
         shoot("beta59-receive")
-        // Put off (Later), it leaves nothing behind: the top bar under where it was answers at once.
-        compose.onNodeWithContentDescription("Later").performClick()
+        // Put off (swiped up, for later), it leaves nothing behind: the top bar under where it was answers at once.
+        compose.onNodeWithText("sends a file", substring = true).performTouchInput { swipe(center, androidx.compose.ui.geometry.Offset(centerX, centerY - 600f), 250) }
         settle(800)
-        compose.onNodeWithText("Receive a file?").assertDoesNotExist()
+        compose.onNodeWithText("sends a file", substring = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("The hub is on", useUnmergedTree = true).performClick()
         settle(1_000)
         compose.onNodeWithText("Hub is running").assertExists()

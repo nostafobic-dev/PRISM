@@ -198,7 +198,6 @@ private fun BoxScope.Chrome(
     tabs: List<GlassTab>, selected: String, onSelect: (String) -> Unit, toast: ToastState,
     topStart: @Composable () -> Unit, topEnd: @Composable () -> Unit, mini: (@Composable (Modifier) -> Unit)?, bars: ShellBars,
 ) {
-    val miniRoom = if (mini != null) MiniRoom else 0.dp
     val background = PrismColors.Background
     // Content scrolls under the top bar and tab bar; the page colour fades in behind them so text never clashes.
     // beta21: solid behind the whole top bar, fading only below it, so a page scrolled under it never shows through the
@@ -226,10 +225,10 @@ private fun BoxScope.Chrome(
             topEnd()
         }
     }
+    // beta98 (owner: toasts "like an iOS 27 type notification"): from the top, over the top bar.
     GlassToastHost(
         toast,
-        Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
-            .padding(start = PrismSpace.l, end = PrismSpace.l, bottom = TabBarClearance + PrismSpace.s + miniRoom),
+        Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = PrismSpace.l, end = PrismSpace.l, top = PrismSpace.xs),
     )
     // beta22: the mini player rises out of the tab bar and sinks back into it.
     val shown = remember { androidx.compose.runtime.mutableStateOf<(@Composable (Modifier) -> Unit)?>(null) }

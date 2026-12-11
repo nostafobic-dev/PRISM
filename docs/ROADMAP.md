@@ -2,6 +2,14 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta98: the owner's list before stable, batch 5 (design)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Tab taps follow the Motion style (Glass pill edges and zoom, icon pops, Meniscus, segmented switches) | ✅ code + test (`Beta98Test`: the edges per style, Classic unchanged) (N-238) |
+| 2 | The Day/Night icon question: one morphing tile, no emoji | ✅ code + test (`Beta98Test`: no ☀ or ☾, screenshot) (N-239) |
+| 3 | Toasts as glass cards from the top, stacked; compact asks for incoming files, texts and live | ✅ code + test (`Beta98Test`, `Beta59Test`: at the top, newest first, swipe away; the ask's Decline/Accept) (N-240) |
+
 ## 2.0.0-beta97: the owner's list before stable, batch 4 (new features)
 
 | # | Item | Status |

@@ -213,7 +213,8 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
             androidx.compose.animation.AnimatedContent(Triple(shownIcon.key, shownIcon.icon, onBall), transitionSpec = {
                 if (reduced) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(90)) togetherWith
                     androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90))
-                else (androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(dampingRatio = 0.42f, stiffness = 520f), initialScale = 0.3f) +
+                // beta98: the pop takes the Motion style's spring.
+                else (androidx.compose.animation.scaleIn(motion.pop(), initialScale = 0.3f) +
                     androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(80))) togetherWith
                     (androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(100), targetScale = 0.5f) +
                         androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100)))

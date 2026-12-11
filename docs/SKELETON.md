@@ -4,7 +4,7 @@ The map to read **instead of the source** when something breaks. Find the side (
 only the files listed there, follow its **Links out** only if the bug crosses them, and run that side's tests. Leave
 the other sides alone.
 
-Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-beta97`). **Keep it current:** when a commit adds, moves, renames or
+Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-beta98`). **Keep it current:** when a commit adds, moves, renames or
 deletes a file, or makes one side call another, update this file in the same commit (CLAUDE.md asks for it).
 
 Paths below are relative to `app/src/main/java/dev/nostafobic/prism/` unless they start with `app/`, `docs/` or
@@ -57,7 +57,7 @@ dispatch is the `when (current)` in `PrismApp` (`AppChrome.kt`).
 | `WelcomeTour.kt` | One-time tour of the four sides (also You → Tour). |
 | `PrismIntro.kt`, `PrismIntroMotion.kt`, `IntroScenes.kt` | The opening animation per theme (`IntroStyle`, `drawIntro`), skip/timeouts. |
 | `SplashLooks.kt` (+ `res/values*/splash_looks.xml`) | Launch screen colour of the next theme. A new theme needs a style here too (`Beta66Test`). |
-| `AppIcons.kt` (+ `res/values/app_icons.xml`, manifest aliases) | Theme app icons: aliases on/off, Day/Night following, the prompts. |
+| `AppIcons.kt` (+ `res/values/app_icons.xml`, manifest aliases) | Theme app icons: aliases on/off, Day/Night following, the prompts (beta98: `DayNightTile`, one tile sweeping day → night, in the Day/Night question). |
 | `ThemeGallery.kt`, `StylePicker.kt` | You → Themes (day/night chips) and You → Style (Motion, Icons, Tab bar). |
 | `AppLock.kt` | App lock cover + biometric check. |
 | `PrivacyScreen.kt` (+ `app/src/main/assets/privacy.md` = `PRIVACY.md`) | Policy shown once; `PrivacyPolicy.VERSION` must bump with any policy change (`PrivacyTest` checks both copies match and the version). |
@@ -258,8 +258,8 @@ Rules: no `androidx.compose.material*`, ever; spacing `PrismSpace`, radii `Prism
 | `Controls.kt` (935 lines) | Panels, buttons by action (`ButtonKind`: Primary, Secondary, Danger, Quiet, Link, Chip), `ErrorNote`/`WarningNote`, toggle, field, segmented, select, progress, slider, dialogs, menus |
 | `Interaction.kt`, `PrismFx.kt`, `Feedback.kt`, `DrawnCheck.kt`, `TapOrigin.kt` | Press squish and springs, haptics, motion moments, rings/fly icons, drawn tick, pop-ups growing from the tap |
 | `Glass.kt`, `Backdrop.kt` | Glass surfaces and the blurred backdrop for floating chrome |
-| `GlassTabBar.kt`, `MeniscusTabBar.kt`, `PageMotion.kt`, `PrismOverscroll.kt` | Tab bars, page switch/glide/swipe, pull mark |
-| `Toast.kt`, `Banner.kt`, `Alerts.kt` | Toasts, top notices, error/warning marks and notes |
+| `GlassTabBar.kt`, `MeniscusTabBar.kt`, `PageMotion.kt`, `PrismOverscroll.kt` | Tab bars, page switch/glide/swipe, pull mark (beta98: the pill's edges, zoom and pops take the Motion style's springs, `PillEdges.lead/trail(style)`; segmented switches in `Controls.kt` use `motion.tab()`) |
+| `Toast.kt`, `Banner.kt`, `Alerts.kt` | Toasts (beta98: up to three stacked at the top, newest first, swipe away; the host sits at the top in `PrismShell` and `BroadcastActivity`), top notices (`TopBanner(actions = BannerAction…)`: the compact ask used by `IncomingFiles`), error/warning marks and notes |
 | `Media.kt`, `Skeleton.kt`, `TransferRate.kt` | Player controls, loading skeletons, speed/time left |
 | `ClockDial.kt` | A 12-hour clock face with one draggable hand (beta97: Pick a time…) |
 | `CodeBoxes.kt`, `PinField.kt`, `SecureKeys.kt`, `SecretEntry.kt` | Code boxes and copy, PRISM's own PIN pad and keyboard |
@@ -381,6 +381,7 @@ Duplicates; beta94). Gradle never builds that folder.
 | beta95: batch 2 (player) | Done (N-228…N-230) |
 | beta96: batch 3 (cloud transfers) | Done (N-231…N-234) |
 | beta97: batch 4 (new features) | Done (N-235…N-237) |
-| The owner's list, batch 5 (design) | Next (`docs/NEXT_SESSION.md` › Now) |
+| beta98: batch 5 (design) | Done (N-238…N-240) |
+| Release candidate (item 13: R8 on, startup profile) | Next (`docs/NEXT_SESSION.md` › Now) |
 | Stable release steps | Left (owner's decisions of 2026-12-08 in `docs/NEXT_SESSION.md`): R8 shrinking on + a release candidate tested on the phone; release signing with the owner's own key from a GitHub secret (never in the repo); app ID `dev.nostafobic.prism`; TDLib built from Telegram's source in GitHub Actions; signed release on a tag |
 | After stable | Open-source release, then desktop, then new features (`docs/FUTURE.md`) |

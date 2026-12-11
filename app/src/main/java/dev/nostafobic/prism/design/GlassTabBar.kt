@@ -90,8 +90,10 @@ fun GlassTabBar(
     var hover by remember { mutableStateOf<String?>(null) }
     // beta84: how far the pill has grown for a drag (0 at rest, 1 while dragging), read only while drawing.
     var dragging by remember { mutableStateOf(false) }
+    // beta98 (owner: "the tab bar doesn't follow how prism moves styles … when user tap to switch tabs, make sure they
+    // follow the moving effects"): the zoom, the pill's travel and the icon's pop all take the Motion style's springs.
     val zoom = androidx.compose.animation.core.animateFloatAsState(if (dragging && !reduced) 1f else 0f,
-        spring(dampingRatio = 0.58f, stiffness = 420f), label = "Tab zoom")
+        spring(dampingRatio = (motion.tabDamping * 0.75f).coerceIn(0.3f, 1f), stiffness = motion.tabStiffness), label = "Tab zoom")
     val shown = hover?.takeIf { h -> tabs.any { it.key == h } } ?: selected
     val latestShown = rememberUpdatedState(shown)
     val latestSelected = rememberUpdatedState(selected)
@@ -101,6 +103,7 @@ fun GlassTabBar(
     val places = remember { HashMap<String, LayoutCoordinates>() }
     val row = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val edges = remember { PillEdges() }
+    edges.style = motion
     fun bounds(key: String): androidx.compose.ui.geometry.Rect? {
         val r = row[0] ?: return null
         val c = places[key] ?: return null
@@ -200,7 +203,7 @@ fun GlassTabBar(
                     val bounce = remember { androidx.compose.animation.core.Animatable(1f) }
                     val seen = remember { booleanArrayOf(false) }
                     androidx.compose.runtime.LaunchedEffect(active) {
-                        if (active && seen[0] && !reduced) { bounce.snapTo(motion.popFrom - 0.1f); bounce.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 520f)) }
+                        if (active && seen[0] && !reduced) { bounce.snapTo(motion.popFrom - 0.1f); bounce.animateTo(1f, motion.pop()) }
                         seen[0] = true
                     }
                     Box(Modifier.landingBounce(fly, "tab:${tab.key}").graphicsLayer { scaleX = bounce.value; scaleY = bounce.value; rotationZ = (1f - bounce.value) * -40f }) {
@@ -231,6 +234,8 @@ internal class PillEdges {
     var aimL by mutableFloatStateOf(0f)
     var aimR by mutableFloatStateOf(0f)
     var moving = false
+    /** beta98: the Motion style whose tab spring the edges follow (Classic gives the beta78 feel). */
+    var style: MotionStyle = MotionStyle.Classic
     private var speedL = 0f
     private var speedR = 0f
 
@@ -246,8 +251,9 @@ internal class PillEdges {
                 last = now
                 if (aimR <= aimL) continue
                 val rightward = aimL + aimR > left + right
-                val (kL, zL) = if (rightward) TRAIL else LEAD
-                val (kR, zR) = if (rightward) LEAD else TRAIL
+                val lead = lead(style); val trail = trail(style)
+                val (kL, zL) = if (rightward) trail else lead
+                val (kR, zR) = if (rightward) lead else trail
                 speedL += (kL * (aimL - left) - 2f * zL * kotlin.math.sqrt(kL) * speedL) * dt
                 speedR += (kR * (aimR - right) - 2f * zR * kotlin.math.sqrt(kR) * speedR) * dt
                 left += speedL * dt
@@ -263,5 +269,8 @@ internal class PillEdges {
         /** (stiffness, damping ratio). The leading edge: quick, about 0.3 s; the trailing one about half again as long. */
         val LEAD = 700f to 0.78f
         val TRAIL = 260f to 0.86f
+        /** beta98: the edges from [style]'s tab spring: Classic's are [LEAD] and [TRAIL]; Playful overshoots, Calm glides. */
+        fun lead(style: MotionStyle) = style.tabStiffness * (LEAD.first / 420f) to style.tabDamping
+        fun trail(style: MotionStyle) = style.tabStiffness * (TRAIL.first / 420f) to (style.tabDamping + 0.08f).coerceAtMost(1f)
     }
 }

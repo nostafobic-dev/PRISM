@@ -22,6 +22,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.colorResource
@@ -192,13 +196,55 @@ internal fun AppIconFollowDialog(dayLook: String, nightLook: String, done: () ->
         GlassButton("Not now", done, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton("Yes, follow", { AppIcons.setFollowing(context, true); done() }, kind = ButtonKind.Primary)
     }) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PrismSpace.l, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically) {
-            AppIconImage(dayLook, 56.dp)
-            PrismText("☀ · ☾", style = Prism.type.title, color = PrismColors.Muted)
-            AppIconImage(nightLook, 56.dp)
-        }
+        // beta98 (owner: the sun, dot and moon emoji looked "very unprofessional"; chose one morphing tile).
+        DayNightTile(dayLook, nightLook, 96.dp, Modifier.fillMaxWidth())
         Note("In Auto, PRISM follows the phone's dark mode. The icon can follow it too: your day theme's icon by day and your night theme's by night. It changes while PRISM is open, so after the phone switches it catches up when you next open PRISM. Turn it off any time in You → App icon.")
+    }
+}
+
+/**
+ * beta98: one app icon turning from the day theme's to the night theme's and back, as the phone does at dusk and dawn:
+ * the night icon rises over the day one from the lower left, a soft line (the horizon) sweeping across the tile, with
+ * Day and Night under it lighting in turn. No sun or moon. With reduced motion it shows the two halves, still.
+ */
+@Composable
+internal fun DayNightTile(dayLook: String, nightLook: String, size: Dp, modifier: Modifier = Modifier) {
+    val reduced = dev.nostafobic.prism.design.rememberReducedMotion()
+    val turn = androidx.compose.animation.core.rememberInfiniteTransition(label = "Day and night")
+    val night by turn.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(
+        androidx.compose.animation.core.keyframes {
+            durationMillis = 5_600
+            0f at 0; 0f at 1_000 using androidx.compose.animation.core.FastOutSlowInEasing
+            1f at 2_400; 1f at 3_800 using androidx.compose.animation.core.FastOutSlowInEasing
+            0f at 5_200
+        }), label = "Night")
+    val t = if (reduced) 0.5f else night
+    val shape = RoundedCornerShape(size * 0.26f)
+    androidx.compose.foundation.layout.Column(modifier, horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+        Box(Modifier.size(size).clip(shape)
+            .semantics { contentDescription = "The app icon: ${AppIcons.name(dayLook)} by day, ${AppIcons.name(nightLook)} by night" }) {
+            AppIconImage(dayLook, size)
+            // The night icon inside a circle growing from the lower left corner; its edge is the horizon.
+            AppIconImage(nightLook, size, Modifier.drawWithContent {
+                val r = t * size.toPx() * 1.5f
+                if (r <= 0f) return@drawWithContent
+                val circle = androidx.compose.ui.graphics.Path().apply {
+                    addOval(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset(0f, this@drawWithContent.size.height), r))
+                }
+                clipPath(circle) { this@drawWithContent.drawContent() }
+            })
+            androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                val r = t * this.size.width * 1.5f
+                val glow = (kotlin.math.sin(t * Math.PI).toFloat()).coerceIn(0f, 1f)
+                if (glow > 0.02f) drawCircle(Color.White.copy(alpha = 0.55f * glow), r, androidx.compose.ui.geometry.Offset(0f, this.size.height),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.l), verticalAlignment = Alignment.CenterVertically) {
+            PrismText("Day", style = Prism.type.label, color = if (t < 0.5f) PrismColors.White else PrismColors.Faint)
+            PrismText("Night", style = Prism.type.label, color = if (t >= 0.5f) PrismColors.White else PrismColors.Faint)
+        }
     }
 }
 

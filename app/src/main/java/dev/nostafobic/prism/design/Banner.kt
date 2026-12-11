@@ -44,6 +44,10 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -56,6 +60,13 @@ import kotlin.math.abs
  * [key] says which notice it is: null hides the card, a new key drops the next one in. Windows the user opens
  * themselves (a menu, a code, a confirmation) stay [GlassDialog]s.
  */
+/**
+ * beta98 (owner: "some notification type confirmation (like file accept confirmation in the hub) is too big. Can you make
+ * a compact version? With a minimalistic design according to the theme preset"): an answer on a compact banner. A
+ * [primary] one is a small pill with its word (Accept, Copy, Watch); the others are small round icons (Decline, Open).
+ */
+class BannerAction(@param:DrawableRes val icon: Int, val label: String, val primary: Boolean = false, val danger: Boolean = false, val onClick: () -> Unit)
+
 @Composable
 fun TopBanner(
     key: Any?,
@@ -65,6 +76,8 @@ fun TopBanner(
     onLater: () -> Unit,
     modifier: Modifier = Modifier,
     laterLabel: String = "Later",
+    /** beta98: with answers here the banner is compact: one line of title, a short detail, the answers at its side. */
+    actions: List<BannerAction>? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     val view = LocalView.current
@@ -77,15 +90,16 @@ fun TopBanner(
             (slideInVertically(spring(dampingRatio = 0.8f, stiffness = 480f)) { -it / 3 } + fadeIn(tween(180, delayMillis = 60))) togetherWith
                 (fadeOut(tween(120))) using SizeTransform(clip = false)
         }, contentKey = { it.first }, label = "Banner") { (_, shownTitle, shownDetail) ->
-            BannerCard(icon, shownTitle, shownDetail, onLater, laterLabel, content)
+            BannerCard(icon, shownTitle, shownDetail, onLater, laterLabel, actions, content)
         }
     }
 }
 
 @Composable
 private fun BannerCard(@DrawableRes icon: Int, title: String, detail: String, onLater: () -> Unit, laterLabel: String,
-    content: @Composable ColumnScope.() -> Unit) {
-    val shape = RoundedCornerShape(PrismRadius.card)
+    actions: List<BannerAction>?, content: @Composable ColumnScope.() -> Unit) {
+    val compact = actions != null
+    val shape = if (compact) RoundedCornerShape(24.dp) else RoundedCornerShape(PrismRadius.card)
     val scope = rememberCoroutineScope()
     val view = LocalView.current
     val later by rememberUpdatedState(onLater)
@@ -130,20 +144,40 @@ private fun BannerCard(@DrawableRes icon: Int, title: String, detail: String, on
                     liveRegion = LiveRegionMode.Polite
                     customActions = listOf(CustomAccessibilityAction(laterLabel) { later(); true })
                 }
-                .padding(PrismSpace.l),
+                .padding(if (compact) PrismSpace.m else PrismSpace.l),
             verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
-                    PrismIcon(icon, null, size = 20.dp, tint = PrismColors.White)
+            Row(horizontalArrangement = Arrangement.spacedBy(if (compact) PrismSpace.s + 2.dp else PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(if (compact) 34.dp else 40.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
+                    PrismIcon(icon, null, size = if (compact) 17.dp else 20.dp, tint = PrismColors.White)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
-                    PrismText(title, style = Prism.type.headline)
-                    Note(detail)
+                    PrismText(title, style = if (compact) Prism.type.label else Prism.type.headline, maxLines = if (compact) 1 else Int.MAX_VALUE)
+                    if (compact) PrismText(detail, style = Prism.type.caption, color = PrismColors.Muted, maxLines = 2) else Note(detail)
                 }
-                GlassIconButton(dev.nostafobic.prism.R.drawable.ic_close, laterLabel, later)
+                if (actions == null) GlassIconButton(dev.nostafobic.prism.R.drawable.ic_close, laterLabel, later)
+                else actions.forEach { a -> BannerActionButton(a) }
             }
-            content()
+            if (!compact) content()
         }
+    }
+}
+
+/** One answer on a compact banner: a pill with its word, or a small round icon. */
+@Composable
+private fun BannerActionButton(action: BannerAction) {
+    val p = Prism.palette
+    val pill = RoundedCornerShape(50)
+    if (action.primary) Row(Modifier.heightIn(min = 36.dp).clip(pill)
+        .prismClickable(label = action.label, shape = pill, onClick = action.onClick)
+        .background(PrismColors.Accent, pill).padding(horizontal = PrismSpace.m),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+        PrismIcon(action.icon, null, size = 15.dp, tint = PrismColors.OnAccent)
+        PrismText(action.label, style = Prism.type.label, color = PrismColors.OnAccent, maxLines = 1)
+    }
+    else Box(Modifier.size(36.dp).clip(CircleShape)
+        .prismClickable(label = action.label, shape = CircleShape, onClick = action.onClick)
+        .background(p.well, CircleShape).semantics { contentDescription = action.label }, contentAlignment = Alignment.Center) {
+        PrismIcon(action.icon, null, size = 16.dp, tint = if (action.danger) p.fault else p.ink)
     }
 }
