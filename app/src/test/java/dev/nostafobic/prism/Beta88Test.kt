@@ -441,7 +441,13 @@ class Beta88Test {
         })
         exo.setMediaItem(MediaItem.fromUri(Uri.fromFile(File(javaClass.getResource("/subs/$file")!!.toURI()))))
         exo.prepare(); exo.play()
-        repeat(200) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50)); Thread.sleep(3) }
+        // Until the file has played to its end (every subtitle had its turn), at most 30 s of real time: the player
+        // decodes on its own thread in real time, so a fixed number of steps fell short on GitHub's slower machines.
+        val deadline = System.nanoTime() + 30_000_000_000L
+        var steps = 0
+        while ((exo.playbackState != Player.STATE_ENDED || steps < 20) && System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50)); Thread.sleep(3); steps++
+        }
         exo.release()
         return seen
     }

@@ -1,10 +1,28 @@
-name: Android
+name: Android build
 
+# Owner, 2026-12-11: no build on every push (it used GitHub minutes and filled the artifact storage while Claude
+# already runs the full test suite before each push). Builds run when started by hand (Actions → Android build →
+# Run workflow), for pull requests into main, and once a week for the tests only.
 on:
-  push:
-    branches: ["**"]
-  pull_request:
   workflow_dispatch:
+    inputs:
+      apks:
+        description: "Which APKs to build"
+        type: choice
+        options:
+          - arm64 only
+          - all phone types
+          - none (tests only)
+        default: arm64 only
+      tests:
+        description: "Also run the tests and lint (about 25 minutes more)"
+        type: boolean
+        default: true
+  pull_request:
+    branches: [main]
+  schedule:
+    # Mondays 03:17 UTC: tests and lint only, no APK.
+    - cron: "17 3 * * 1"
 
 concurrency:
   group: android-${{ github.ref }}
@@ -13,7 +31,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
+    env:
+      # Hand-started runs use the choices; pull requests and the weekly run test only.
+      APKS: ${{ github.event_name == 'workflow_dispatch' && inputs.apks || 'none (tests only)' }}
+      TESTS: ${{ github.event_name != 'workflow_dispatch' || inputs.tests }}
     steps:
       - uses: actions/checkout@v4
 
@@ -24,35 +46,51 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Unit tests and screenshots
-        run: ./gradlew :app:testDebugUnitTest --console=plain
+      - name: Version
+        id: version
+        run: echo "name=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)" >> "$GITHUB_OUTPUT"
+
+      # The same optimized APK Claude sends: shrunk by R8, signed with the project's public debug key, so it installs
+      # over the PRISM already on the phone. The APK comes first, so a failing test never keeps it from you.
+      - name: Build the APK
+        if: env.APKS != 'none (tests only)'
+        run: ./gradlew :app:assembleOptimized --console=plain
+
+      - name: Upload the arm64 APK
+        if: env.APKS == 'arm64 only'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PRISM-${{ steps.version.outputs.name }}-arm64-v8a
+          path: app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Upload every APK
+        if: env.APKS == 'all phone types'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PRISM-${{ steps.version.outputs.name }}-all
+          path: app/build/outputs/apk/optimized/*.apk
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Lint (Android 11 API guard)
+        if: env.TESTS == 'true'
         run: ./gradlew :app:lintDebug --console=plain
 
-      - name: Build debug APKs
-        run: ./gradlew :app:assembleDebug --console=plain
+      - name: Unit tests and screenshots
+        if: env.TESTS == 'true'
+        run: ./gradlew :app:testDebugUnitTest --console=plain
 
-      - name: Upload debug APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: prism-debug-apks
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 14
-
-      - name: Upload screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: prism-screenshots
-          path: app/build/screenshots/
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: Upload test reports
-        if: failure()
+      # Only when something failed, to see why; kept 3 days.
+      - name: Upload test reports and screenshots
+        if: failure() && env.TESTS == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: test-reports
-          path: app/build/reports/tests/
-          retention-days: 7
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+            app/build/screenshots/
+          if-no-files-found: ignore
+          retention-days: 3

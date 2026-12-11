@@ -64,9 +64,18 @@ class Beta90Test {
         return MediaItem.Builder().setUri(uri).setMediaId(uri.toString()).setMediaMetadata(MediaMetadata.Builder().setTitle(name).build()).build()
     }
 
-    private fun idle(max: Int = 120, until: () -> Boolean = { false }) {
+    /**
+     * Lets [max] steps of 50 ms pass, or, with [until], steps until it holds. The player decodes on its own thread in
+     * real time, so a wait for it is bounded by 30 s of real time, not a count of steps: GitHub's slower machines
+     * (2 cores) needed more steps than a count allowed and failed now and then.
+     */
+    private fun idle(max: Int = 120, until: (() -> Boolean)? = null) {
+        val deadline = System.nanoTime() + 30_000_000_000L
         var n = 0
-        while (n++ < max) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50)); Thread.sleep(3); if (until()) return }
+        while (if (until == null) n++ < max else System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50)); Thread.sleep(3)
+            if (until?.invoke() == true) return
+        }
     }
 
     private fun frame(): Bitmap {
@@ -104,7 +113,7 @@ class Beta90Test {
         p.seekTo(73_500); p.play()
         idle { UpNext.card.value != null }
         assertNotNull(UpNext.card.value)
-        idle(max = 160) { p.currentMediaItemIndex == 1 }
+        idle { p.currentMediaItemIndex == 1 }
         assertEquals(1, p.currentMediaItemIndex)
         assertTrue(p.playWhenReady)
         assertNull(UpNext.card.value)
@@ -116,7 +125,7 @@ class Beta90Test {
         p.addListener(UpNext(p))
         p.setMediaItems(listOf(media("subonly-default.mkv"), media("subonly-nodefault.mkv")))
         p.prepare(); p.play()
-        idle(max = 500) { p.currentMediaItemIndex == 1 }
+        idle { p.currentMediaItemIndex == 1 }
         assertEquals(1, p.currentMediaItemIndex)
         assertTrue(!p.pauseAtEndOfMediaItems)
         assertNull(UpNext.card.value)
