@@ -22,11 +22,58 @@ import java.util.concurrent.TimeUnit
 
 /** "Download later" and "Wi-Fi only": when a queued job may start, and waking the app to run it. */
 object DownloadScheduler {
-    enum class When(val label: String) { Now("Now"), Hour("In 1 hour"), Night("Tonight, 1 AM"), Morning("Tomorrow, 6 AM") }
+    enum class When(val label: String) { Now("Now"), Hour("In 1 hour"), Night("Tonight, 1 AM"), Morning("Tomorrow, 6 AM"), Custom("Pick a time…") }
+
+    /**
+     * beta97 (owner: "add a custom scheduler option … set when to download the video … in between 72 hours"): the
+     * latest a download can be set for, from now.
+     */
+    const val CUSTOM_MAX_MS = 72 * 3_600_000L
+
+    /** Whether [at] can be a download's start: a little after [now], and no more than 72 hours on. */
+    fun customAllowed(at: Long, now: Long = System.currentTimeMillis()) = at > now + 30_000 && at <= now + CUSTOM_MAX_MS
+
+    /** The time [day] days on from [now]'s day, at [hour] (0–23) and [minute]. */
+    fun at(day: Int, hour: Int, minute: Int, now: Long = System.currentTimeMillis()): Long = Calendar.getInstance().apply {
+        timeInMillis = now; add(Calendar.DAY_OF_YEAR, day)
+        set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, minute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    /** How many days on from [now]'s day [at] is (0 today, 1 tomorrow…). */
+    fun dayOf(at: Long, now: Long = System.currentTimeMillis()): Int {
+        val a = Calendar.getInstance().apply { timeInMillis = at }
+        val n = Calendar.getInstance().apply { timeInMillis = now }
+        var days = 0
+        while (n.get(Calendar.YEAR) < a.get(Calendar.YEAR) || n.get(Calendar.DAY_OF_YEAR) < a.get(Calendar.DAY_OF_YEAR)) { n.add(Calendar.DAY_OF_YEAR, 1); days++; if (days > 10) break }
+        return days
+    }
+
+    /** "Today", "Tomorrow" or the weekday ("Wed") of the day [day] days on from [now]. */
+    fun dayName(day: Int, now: Long = System.currentTimeMillis()): String = when (day) {
+        0 -> "Today"
+        1 -> "Tomorrow"
+        else -> java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(java.util.Date(at(day, 12, 0, now)))
+    }
+
+    /** "Tomorrow, 2:35 AM". */
+    fun customLabel(at: Long, now: Long = System.currentTimeMillis()): String =
+        "${dayName(dayOf(at, now), now)}, ${DateFormat.getTimeInstance(DateFormat.SHORT).format(at)}"
+
+    /** "in 17 h 20 min". */
+    fun fromNow(at: Long, now: Long = System.currentTimeMillis()): String {
+        val minutes = ((at - now + 59_999) / 60_000).coerceAtLeast(0)
+        return when {
+            minutes < 60 -> "in $minutes min"
+            minutes % 60 == 0L -> "in ${minutes / 60} h"
+            else -> "in ${minutes / 60} h ${minutes % 60} min"
+        }
+    }
 
     /** Start time for [choice], from [now] (local time). */
-    fun startTime(choice: When, now: Long = System.currentTimeMillis()): Long = when (choice) {
+    fun startTime(choice: When, now: Long = System.currentTimeMillis(), custom: Long = 0): Long = when (choice) {
         When.Now -> 0
+        // A time that passed while the screen was open: now.
+        When.Custom -> if (custom > now) custom else 0
         When.Hour -> now + 3_600_000
         When.Night, When.Morning -> Calendar.getInstance().apply {
             timeInMillis = now

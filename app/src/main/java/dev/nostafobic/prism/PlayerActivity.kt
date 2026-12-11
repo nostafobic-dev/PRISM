@@ -682,13 +682,20 @@ class PlayerActivity : ComponentActivity() {
         /** Plays [uris] in PRISM's player, starting at [start]. */
         /** [subtitles]: for each item, a WebVTT link to show with it or "" (a friend's broadcast, N-44). */
         fun open(context: Context, uris: List<Uri>, names: List<String>, start: Int = 0, secure: Boolean = false, subtitles: List<String> = emptyList()) {
-            context.startActivity(Intent(context, PlayerActivity::class.java)
+            val intent = Intent(context, PlayerActivity::class.java)
                 .putParcelableArrayListExtra("uris", ArrayList(uris))
                 .putStringArrayListExtra("names", ArrayList(names))
                 .putStringArrayListExtra("subtitles", ArrayList(subtitles))
                 .putExtra("start", start)
                 .putExtra("secure", secure)
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), rise(context))
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            // beta97: another app's files (Open with PRISM) are lent to the player too, which only happens through the
+            // intent's own Uris, not its extras.
+            uris.filter { it.scheme == "content" }.takeIf { it.isNotEmpty() }?.let { lent ->
+                intent.clipData = android.content.ClipData.newRawUri("", lent.first()).apply { lent.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }
+            }
+            if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent, rise(context))
         }
 
         /** Opens the player for what's already playing (from the mini player), rising out of it (beta21). */

@@ -1013,6 +1013,9 @@ class Cloud private constructor(private val context: Context) {
     private fun signOutHere(client: Telegram?, phase: CloudPhase, sendLogOut: Boolean) {
         // beta91: the sharp previews kept on this phone go with the session.
         runCatching { sharpDir.deleteRecursively() }
+        // beta97: and the folders starred here, and any upload's place (its parts can't be cleared without the session).
+        runCatching { CloudStars.clear(context) }
+        runCatching { journalDir.deleteRecursively() }
         val opening = prepareJob
         opening?.cancel(); prepareJob = null
         // A cloud that was being opened may write one last step while it stops: put this screen back after it.
@@ -1459,7 +1462,8 @@ class Cloud private constructor(private val context: Context) {
     }
 
     /** [uploadFiles] with [engine] itself (beta88: a folder going into the Safe keeps the engine it started with). */
-    private fun uploadFilesIn(engine: CloudEngine, files: List<File>, parent: String, space: CloudSpace, after: (File, Boolean) -> Unit) {
+    private fun uploadFilesIn(engine: CloudEngine, files: List<File>, parent: String, space: CloudSpace, after: (File, Boolean) -> Unit,
+        moves: Map<String, String> = emptyMap()) {
         val all = files.filter { it.isFile }.map { CloudTransfer(CloudOp.newId(), it.name, upload = true, total = it.length()) to it }
         val (twice, items) = all.partition { (t, _) -> duplicate(engine, parent, t.name, t.total) }
         transferState.update { it + twice.map { (t, _) -> t.copy(state = CloudTransfer.State.Done, done = t.total, error = SKIPPED) } + items.map { (t, _) -> t } }
@@ -1470,6 +1474,17 @@ class Cloud private constructor(private val context: Context) {
             for ((transfer, file) in items) queue.withLock {
                 ensureActive()
                 set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
+                // beta97 (owner: "if some files of the folder already exist in cloud, don't upload the files twice, instead,
+                // move the existing files in that uploaded folder"): the cloud's copy moves here instead (asked first).
+                moves[file.path]?.let { id -> engine.index.get(id) }?.let { twin ->
+                    val from = location(space, twin)
+                    if (runCatching { engine.move(twin.id, parent) }.isSuccess) {
+                        set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total, error = "Moved here from $from (it was in your cloud already)") }
+                        changed(space)
+                        after(file, true)
+                        return@withLock
+                    }
+                }
                 alreadyThere(engine, space, transfer.total) { file.inputStream() }?.let { note ->
                     set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total, error = note) }
                     after(file, true)
@@ -1498,7 +1513,7 @@ class Cloud private constructor(private val context: Context) {
      * new. Returns how many files were queued.
      */
     suspend fun uploadFolder(folder: File, under: List<String>, from: String = CloudIndex.ROOT, space: CloudSpace = CloudSpace.Cloud,
-        after: (File, Boolean) -> Unit = { _, _ -> }): Int {
+        after: (File, Boolean) -> Unit = { _, _ -> }, moves: Map<String, String> = emptyMap()): Int {
         val files = kotlinx.coroutines.withContext(Dispatchers.IO) {
             folder.walkTopDown().onEnter { it == folder || !it.name.startsWith(".") }
                 .filter { it.isFile && !it.name.startsWith(".") }.toList()
@@ -1511,7 +1526,7 @@ class Cloud private constructor(private val context: Context) {
         val byFolder = files.groupBy { it.parentFile!!.relativeTo(folder).path }.toSortedMap()
         for ((inside, list) in byFolder) {
             val parent = ensureFolderIn(engine, under + folder.name + inside.split(File.separatorChar).filter { it.isNotBlank() }, encrypted, from)
-            uploadFilesIn(engine, list, parent, space, after)
+            uploadFilesIn(engine, list, parent, space, after, moves)
         }
         PrismLog.i("cloud", "Folder queued for upload (${files.size} files in ${byFolder.size} folders)")
         return files.size
@@ -1529,13 +1544,14 @@ class Cloud private constructor(private val context: Context) {
      * beta72: [folder] from the phone goes up whole into the cloud folder [parent] (the Cloud's Upload picker), off the
      * screen's lifetime so leaving the picker doesn't stop it.
      */
-    fun uploadFolderInto(folder: File, parent: String, space: CloudSpace = CloudSpace.Cloud, removeOriginals: Boolean = false) {
+    fun uploadFolderInto(folder: File, parent: String, space: CloudSpace = CloudSpace.Cloud, removeOriginals: Boolean = false,
+        moves: Map<String, String> = emptyMap()) {
         // beta88 (owner: "no folder uploading option in the safe"): into the Safe too. With [removeOriginals] (Move),
         // each file is deleted from the phone once it's stored, then the folders it leaves empty.
         val after: (File, Boolean) -> Unit = if (!removeOriginals) { _, _ -> } else { file, stored -> if (stored) runCatching { dev.nostafobic.prism.files.PhoneFiles.delete(context, file) } }
         // A job of its own too, so the Safe locking while its folders are being made waits for it.
         transferJob(emptyList(), space == CloudSpace.Safe) {
-            runCatching { uploadFolder(folder, emptyList(), parent, space, after) }.onFailure { e ->
+            runCatching { uploadFolder(folder, emptyList(), parent, space, after, moves) }.onFailure { e ->
                 if (e is CancellationException) throw e
                 PrismLog.w("cloud", "Folder upload: ${e.javaClass.simpleName}")
             }
@@ -1993,6 +2009,30 @@ class Cloud private constructor(private val context: Context) {
             for (node in nodes) { ensureActive(); if (node.id !in covered && index.get(node.id) != null) runCatching { engine.delete(node.id) }.onSuccess { gone++ } }
             changed()
             withContext(Dispatchers.Main) { done(gone) }
+        }
+    }
+
+    /** beta97: a file of a folder about to be uploaded whose exact copy is already in the cloud, and where it is now. */
+    data class Twin(val file: File, val node: CloudNode, val where: String)
+
+    /**
+     * beta97: the files of [folders] (as a folder upload takes them: hidden ones left out) whose exact content is already
+     * in [space] somewhere: same size first, then the same SHA-256. For the question before the upload.
+     */
+    suspend fun folderTwins(folders: List<File>, space: CloudSpace = CloudSpace.Cloud): List<Twin> = withContext(Dispatchers.IO) {
+        val engine = engineFor(space) ?: return@withContext emptyList()
+        val bySize = engine.index.all().filter { !it.folder && it.size > 0 && it.sha256.isNotBlank() }.groupBy { it.size }
+        if (bySize.isEmpty()) return@withContext emptyList()
+        folders.flatMap { folder ->
+            folder.walkTopDown().onEnter { it == folder || !it.name.startsWith(".") }.filter { it.isFile && !it.name.startsWith(".") && it.length() in bySize }.toList()
+        }.mapNotNull { file ->
+            ensureActive()
+            val sha = runCatching {
+                val digest = CloudCrypto.sha256()
+                file.inputStream().use { input -> val b = ByteArray(1 shl 16); while (true) { val n = input.read(b); if (n < 0) break; digest.update(b, 0, n) } }
+                digest.digest().joinToString("") { "%02x".format(it) }
+            }.getOrNull() ?: return@mapNotNull null
+            bySize[file.length()]?.firstOrNull { it.sha256.equals(sha, ignoreCase = true) }?.let { Twin(file, it, location(space, it)) }
         }
     }
 

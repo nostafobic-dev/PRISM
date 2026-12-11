@@ -267,7 +267,12 @@ private fun BrowseHome(title: String, summary: String?, onBack: (() -> Unit)? = 
         if (albums) PhoneAlbums(hidden, reload, open)
         GroupLabel("Places")
         GlassPanel(spacing = PrismSpace.xs, contentPadding = androidx.compose.foundation.layout.PaddingValues(PrismSpace.s)) {
-            PlaceRow(R.drawable.ic_star, "Starred", if (starred.isEmpty()) "Star files to find them here" else "${starred.size} starred") { open("starred") }
+            PlaceRow(R.drawable.ic_star, "Starred", if (starred.isEmpty()) "Star files and folders to find them here" else "${starred.size} starred") { open("starred") }
+            // beta97 (owner: "star most used folders"): starred folders, a tap away.
+            val folders = remember(starred) { starred.map(::File).filter { it.isDirectory }.sortedBy { it.name.lowercase() } }
+            folders.forEach { f ->
+                PlaceRow(R.drawable.ic_star_filled, f.name, f.parentFile?.path?.removePrefix(PhoneFiles.root.path)?.trimStart('/')?.ifBlank { null } ?: "Internal storage") { open("dir:${f.path}") }
+            }
             PlaceRow(R.drawable.ic_phone, "Internal storage", "All folders") { open("dir:${PhoneFiles.root.path}") }
             PlaceRow(R.drawable.ic_download, "Download", "Downloads from any app") { open("dir:${File(PhoneFiles.root, "Download").path}") }
             PlaceRow(R.drawable.ic_photo, "Camera", "DCIM") { open("dir:${File(PhoneFiles.root, "DCIM").path}") }
@@ -345,6 +350,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     val albumSet by dev.nostafobic.prism.photos.PhotoAlbums.albums.collectAsState()
     val albumsWork by dev.nostafobic.prism.photos.PhotoAlbums.phone.work.collectAsState()
     var movingTo by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf<FolderUpload?>(null) }
     val files by produceState<List<PhoneFile>?>(null, place, sortKey, reload, prefs.showHidden, if (album != null) albumsVersion else 0) {
         value = when {
             folder != null -> PhoneFiles.list(folder, prefs.showHidden, sort)
@@ -444,6 +450,15 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                 when {
                     !canUpload -> toast.show("Connect PRISM Cloud first (the Cloud side).", error = true)
                     list.isEmpty() && folders.isEmpty() -> toast.show("Pick files or folders to upload.")
+                    // beta97: on the Files side, folders' files already in the cloud are asked about first (FolderTwinsGate).
+                    folders.isNotEmpty() && upload == null -> {
+                        stop()
+                        asking = FolderUpload(folders, dev.nostafobic.prism.cloud.CloudSpace.Cloud, if (folders.size == 1) folders[0].name else "these folders") { moves ->
+                            sendToCloud(context, list, null, folders, moves)
+                            fly.fly(R.drawable.ic_cloud_upload, "logo")
+                            toast.show(uploadMessage(list, folders))
+                        }
+                    }
                     else -> {
                         sendToCloud(context, list, upload, folders); stop()
                         fly.fly(R.drawable.ic_cloud_upload, if (upload != null) "tab:cloud-backup" else "logo")
@@ -513,8 +528,13 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             Note(folder.path.removePrefix(PhoneFiles.root.path).trimStart('/').replace("/", " / "))
         }
         item(key = "tools") {
+            // beta97: a folder can be starred where it is.
+            val here = folder?.takeIf { it.path != PhoneFiles.root.path }
             SortBar(sort, { sortKey = it.key }, selecting, { if (it) selecting = true else stop() },
-                if (folder != null) ({ newFolder = true }) else null)
+                if (folder != null) ({ newFolder = true }) else null,
+                tools = if (here == null || pickerMode) emptyList() else listOf(
+                    if (here.path in starred) ExplorerTool(R.drawable.ic_star_filled, "Starred") { Starred.toggle(context, here.path); toast.show("Star removed") }
+                    else ExplorerTool(R.drawable.ic_star, "Star") { Starred.toggle(context, here.path); toast.show("Starred: it's on Browse") }))
         }
         val list = files
         // beta89 (owner chose "Continue watching"): the phone's videos you stopped part-way, above the rest.
@@ -587,6 +607,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         }
     }
     }
+    FolderTwinsGate(asking) { asking = null }
     if (newFolder && folder != null) NameDialog("New folder", "", "Create", { newFolder = false }) { name ->
         newFolder = false
         if (PhoneFiles.makeFolder(folder, name) == null) toast.show("Couldn't create that folder.", error = true) else reload++
@@ -781,14 +802,15 @@ private fun FolderPicker(title: String, action: String, start: File, dismiss: ()
 private fun cloudReady(context: android.content.Context) = Cloud.get(context).phase.value is CloudPhase.Ready
 
 /** Sends files to the cloud: to [upload]'s folder when given, otherwise to "From phone". */
-private fun sendToCloud(context: android.content.Context, files: List<File>, upload: ((List<File>, List<File>) -> Unit)?, folders: List<File> = emptyList()) {
+private fun sendToCloud(context: android.content.Context, files: List<File>, upload: ((List<File>, List<File>) -> Unit)?, folders: List<File> = emptyList(),
+    moves: Map<String, String> = emptyMap()) {
     if (upload != null) { upload(files, folders); return }
     val cloud = Cloud.get(context)
     kotlinx.coroutines.MainScope().launch {
         val folder = runCatching { cloud.ensureFolder(listOf(FROM_PHONE)) }.getOrNull() ?: return@launch
         if (files.isNotEmpty()) cloud.uploadFiles(files, folder)
         // beta56: each folder as a folder under From phone, with its sub-folders.
-        folders.forEach { runCatching { cloud.uploadFolder(it, listOf(FROM_PHONE)) }.onFailure { e -> PrismLog.w("cloud", "Folder upload: ${e.javaClass.simpleName}") } }
+        folders.forEach { runCatching { cloud.uploadFolder(it, listOf(FROM_PHONE), moves = moves) }.onFailure { e -> PrismLog.w("cloud", "Folder upload: ${e.javaClass.simpleName}") } }
     }
 }
 

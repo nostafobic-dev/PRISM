@@ -239,6 +239,44 @@
             </intent-filter>
         </activity>
 
+        <!-- beta97 (owner): "Open with PRISM" for videos, songs and pictures from other apps (content Uris only). -->
+        <activity
+            android:name=".OpenWithActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="PRISM"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Prism.Player">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- beta97 (owner): "Upload to PRISM Cloud" in Android's share sheet, for any files. -->
+        <activity
+            android:name=".CloudShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="Upload to PRISM Cloud"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Prism.QuickShare">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
         <service
             android:name=".PlaybackService"
             android:exported="true"

@@ -93,6 +93,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
     var bitrate by rememberSaveable { mutableStateOf("") }
     var language by rememberSaveable { mutableStateOf("") }
     var whenName by rememberSaveable { mutableStateOf(DownloadScheduler.When.Now.name) }
+    var customAt by rememberSaveable { mutableStateOf(0L) }
     var wifiOnly by rememberSaveable { mutableStateOf(false) }
     var selectedCaptions by model::selectedCaptions
     var savingSubs by model::savingSubs
@@ -134,7 +135,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
     }
 
     fun plan(url: String, title: String, image: String, captions: List<String>): DownloadPlan {
-        val start = DownloadScheduler.startTime(DownloadScheduler.When.valueOf(whenName))
+        val start = DownloadScheduler.startTime(DownloadScheduler.When.valueOf(whenName), custom = customAt)
         return DownloadPlan(url, title, image, audio, format, height, bitrate, language, if (audio) emptyList() else captions,
             prefs.destination.forMedia(audio), notBefore = start, wifiOnly = wifiOnly)
     }
@@ -236,7 +237,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
                     }, icon = R.drawable.ic_subtitles, enabled = !savingSubs)
                 }
                 GlassDivider()
-                WhenRow(whenName, { whenName = it }, wifiOnly, { wifiOnly = it })
+                WhenRow(whenName, { whenName = it }, wifiOnly, { wifiOnly = it }, customAt, { customAt = it })
                 Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
                     GlassButton(if (whenName == DownloadScheduler.When.Now.name && !wifiOnly) "Queue download" else "Schedule",
                         { queue(listOf(plan(media.url, media.title, media.thumbnail, selectedCaptions.toList()))) },
@@ -280,7 +281,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
             GlassPanel {
                 GlassSegmented(listOf(false to "Video", true to "Audio"), audio, { presets(it) }, Modifier.fillMaxWidth())
                 QualityRow(audio, format, { format = it }, height, { height = it }, bitrate, { bitrate = it }, emptyList())
-                WhenRow(whenName, { whenName = it }, wifiOnly, { wifiOnly = it })
+                WhenRow(whenName, { whenName = it }, wifiOnly, { wifiOnly = it }, customAt, { customAt = it })
                 GlassButton("Queue ${picked.size} ${if (picked.size == 1) "item" else "items"}", {
                     queue(playlist.entries.filter { it.url in picked }.map { plan(it.url, it.title, it.thumbnail, emptyList()) })
                 }, Modifier.fillMaxWidth(), icon = R.drawable.ic_download, kind = ButtonKind.Primary, enabled = picked.isNotEmpty())
@@ -320,9 +321,52 @@ private fun QualityRow(audio: Boolean, format: String, onFormat: (String) -> Uni
 
 /** "Now / later" and "Wi-Fi only" for downloads. */
 @Composable
-private fun WhenRow(whenName: String, onWhen: (String) -> Unit, wifiOnly: Boolean, onWifi: (Boolean) -> Unit) {
-    GlassSelect("When", whenName, DownloadScheduler.When.entries.map { it.name to it.label }, onWhen)
+private fun WhenRow(whenName: String, onWhen: (String) -> Unit, wifiOnly: Boolean, onWifi: (Boolean) -> Unit, customAt: Long = 0, onCustom: (Long) -> Unit = {}) {
+    // beta97: Pick a time… opens the clock (PickTimeDialog); the time set shows in its place.
+    var picking by remember { mutableStateOf(false) }
+    val custom = DownloadScheduler.When.Custom
+    GlassSelect("When", whenName, DownloadScheduler.When.entries.map {
+        it.name to if (it == custom && customAt > System.currentTimeMillis()) DownloadScheduler.customLabel(customAt) else it.label
+    }, { if (it == custom.name) picking = true else onWhen(it) })
     ToggleRow("Wi-Fi only", "Wait for an unmetered Wi-Fi connection.", wifiOnly, onWifi)
+    if (picking) PickTimeDialog(customAt, { at -> picking = false; onCustom(at); onWhen(custom.name) }) { picking = false }
+}
+
+/**
+ * beta97 (owner: "a custom scheduler option … in between 72 hours … let them select visually, like a graphical clock";
+ * chose day chips and a clock dial): the day (today and the next three, as far as 72 hours reach), AM or PM, and the
+ * time on a clock face in 5-minute steps. The time reads out large with how far off it is; one past or beyond 72
+ * hours can't be set.
+ */
+@Composable
+private fun PickTimeDialog(initial: Long, onDone: (Long) -> Unit, onDismiss: () -> Unit) {
+    val now = remember { System.currentTimeMillis() }
+    val start = remember {
+        if (DownloadScheduler.customAllowed(initial, now)) initial
+        else (now + 3_600_000).let { t -> t - t % 300_000 + 300_000 }
+    }
+    val cal = remember { java.util.Calendar.getInstance().apply { timeInMillis = start } }
+    var day by remember { mutableIntStateOf(DownloadScheduler.dayOf(start, now)) }
+    var pm by remember { mutableStateOf(cal.get(java.util.Calendar.HOUR_OF_DAY) >= 12) }
+    var minutes by remember { mutableIntStateOf((cal.get(java.util.Calendar.HOUR_OF_DAY) % 12) * 60 + cal.get(java.util.Calendar.MINUTE)) }
+    val at = DownloadScheduler.at(day, (if (pm) 12 else 0) + minutes / 60, minutes % 60, now)
+    val ok = DownloadScheduler.customAllowed(at, now)
+    val days = (0..3).filter { d -> DownloadScheduler.at(d, 0, 0, now) <= now + DownloadScheduler.CUSTOM_MAX_MS }
+    dev.nostafobic.prism.design.GlassDialog(onDismiss, "Download at", actions = {
+        GlassButton("Cancel", onDismiss, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton("Set", { onDone(at) }, kind = ButtonKind.Primary, enabled = ok)
+    }) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            days.forEach { d -> dev.nostafobic.prism.design.GlassChoiceChip(DownloadScheduler.dayName(d, now), day == d, { day = d }) }
+        }
+        PrismText(DownloadScheduler.customLabel(at, now), style = Prism.type.title)
+        if (ok) Note(DownloadScheduler.fromNow(at, now))
+        else dev.nostafobic.prism.design.WarningNote(if (at <= now) "That time has passed. Pick a later one." else "Pick a time in the next 72 hours.")
+        GlassSegmented(listOf(false to "AM", true to "PM"), pm, { pm = it }, Modifier.fillMaxWidth())
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            dev.nostafobic.prism.design.ClockDial(minutes, { minutes = it }, Modifier.fillMaxWidth(0.82f), label = "Download time")
+        }
+    }
 }
 
 private fun languageLabel(code: String) = java.util.Locale.forLanguageTag(code).displayName.ifBlank { code }

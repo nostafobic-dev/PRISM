@@ -4,7 +4,7 @@ The map to read **instead of the source** when something breaks. Find the side (
 only the files listed there, follow its **Links out** only if the bug crosses them, and run that side's tests. Leave
 the other sides alone.
 
-Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-beta96`). **Keep it current:** when a commit adds, moves, renames or
+Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-beta97`). **Keep it current:** when a commit adds, moves, renames or
 deletes a file, or makes one side call another, update this file in the same commit (CLAUDE.md asks for it).
 
 Paths below are relative to `app/src/main/java/dev/nostafobic/prism/` unless they start with `app/`, `docs/` or
@@ -33,7 +33,9 @@ PrismActivity (launcher aliases .MainActivity / .Icon<Theme>)
          ├─ Cloud  → CloudScreen (Files · Search · Backup · Settings)
          └─ Files  → FilesScreen (Browse · Search · Clean · Apps · Settings)
  Separate activities: PlayerActivity (player), BroadcastActivity (studio), watch/WatchActivity (watch a broadcast),
- ShareActivity (quick download from the share sheet), HubSendActivity (send to the hub from the share sheet).
+ ShareActivity (quick download from the share sheet), HubSendActivity (send to the hub from the share sheet),
+ OpenWith.kt: OpenWithActivity (Open with PRISM: videos, songs → player; pictures → viewer) and CloudShareActivity
+ (Upload to PRISM Cloud from the share sheet) (beta97).
  Services: PlaybackService (player), DownloadService, HubService, ScreenCastService, cloud/CloudService.
 ```
 
@@ -179,6 +181,7 @@ Cloud.kt (2,200 lines; the facade every screen calls: phases, sign-in, keys, Saf
  ├─ SafeLock.kt, SafeLockTypes.kt  fingerprint unlock for the Safe; PIN vs password per keychain
  ├─ CameraBackup.kt  folder backup (WorkManager), skip already-uploaded files, the "Backup complete" notice
  ├─ PhoneSpace.kt    Free up space (exact copies), Bring back list, this phone's backups (beta96)
+ ├─ CloudStars.kt    starred cloud folders (ids, this phone; beta97)
  ├─ CloudStreams.kt  prism-cloud:// data source: play songs/videos from the cloud, decrypted in memory
  ├─ CloudService.kt  foreground service while transfers run
  └─ Countries.kt     calling codes for sign-in
@@ -258,6 +261,7 @@ Rules: no `androidx.compose.material*`, ever; spacing `PrismSpace`, radii `Prism
 | `GlassTabBar.kt`, `MeniscusTabBar.kt`, `PageMotion.kt`, `PrismOverscroll.kt` | Tab bars, page switch/glide/swipe, pull mark |
 | `Toast.kt`, `Banner.kt`, `Alerts.kt` | Toasts, top notices, error/warning marks and notes |
 | `Media.kt`, `Skeleton.kt`, `TransferRate.kt` | Player controls, loading skeletons, speed/time left |
+| `ClockDial.kt` | A 12-hour clock face with one draggable hand (beta97: Pick a time…) |
 | `CodeBoxes.kt`, `PinField.kt`, `SecureKeys.kt`, `SecretEntry.kt` | Code boxes and copy, PRISM's own PIN pad and keyboard |
 | `PrismMark.kt` (generated: `tools/logo/`, keep `PrismMark.kt.in` in step) | The logo |
 
@@ -297,7 +301,10 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin). Look at `app/build/sc
 | Subtitles missing after a download, Save subtitles only | `MediaEngine.kt` (`fetchCaption`, `downloadCaption`, `captionByYtDlp`, `CaptionText`), `FastYouTube.kt` (`asVtt`) |
 | A loaded subtitle file doesn't show | `PlayerActivity.kt` (`subtitlePicker`, `chooseLoadedSubtitle`), `PlayerSubtitles.kt` |
 | Link won't analyze / download fails / wrong format | `DownloadScreen.kt`, `MediaEngine.kt`, `FastYouTube.kt` (YouTube), `OutboundPolicy.kt`, `DownloadProgress.kt` |
-| Download notification, scheduled downloads | `DownloadService.kt`, `DownloadScheduler.kt` |
+| Download notification, scheduled downloads (Pick a time…) | `DownloadService.kt`, `DownloadScheduler.kt` (`When.Custom`, `customAllowed`), `DownloadScreen.kt` (`WhenRow`, `PickTimeDialog`), `design/ClockDial.kt` |
+| Open with PRISM / Upload to PRISM Cloud from other apps | `OpenWith.kt`, manifest filters, `PlayerActivity.open` (ClipData grant) |
+| Folder upload asks about files already in the cloud | `cloud/Cloud.kt` (`folderTwins`, `uploadFilesIn` moves), `CloudScreen.kt` (`FolderTwinsGate`, `FolderUpload`), `FilesScreen.kt` (`sendToCloud`) |
+| Starred folders | Files: `files/PhoneFiles.kt` (`Starred`), `FilesScreen.kt` (`BrowseHome`, folder tools); Cloud: `cloud/CloudStars.kt`, `CloudScreen.kt` (`CloudHomeContent` starred, folder tools, More) |
 | Queue rows, retry, cancel | `QueueScreen.kt`, `Models.kt` (`DownloadJob`, `GrabStore`), `MediaEngine.kt` (cancel) |
 | Library list, Continue watching (also Files and Cloud videos) | `LibraryScreen.kt`, `VideoCards.kt` (`ContinueWatching`, `continuing`), `PlaybackMemory.kt`; cloud: `CloudScreen.kt` (`cloudLibraryItem`) |
 | Video black / flash on minimize / box | `VideoSurface.kt`, `PlayerHandoff.kt` (`VideoHandoff`, `HandoffStill`), `MiniPlayer.kt` (`MiniBox.incoming`, `FloatingVideo`), `PlayerActivity.kt` (`minimize`, `holdFrame`), `PlayerUi.kt` (`minimizeVideo`, `VideoMinimizer`) |
@@ -373,6 +380,7 @@ Duplicates; beta94). Gradle never builds that folder.
 | beta94: the owner's list, batch 1 (fixes) | Done (N-220…N-227) |
 | beta95: batch 2 (player) | Done (N-228…N-230) |
 | beta96: batch 3 (cloud transfers) | Done (N-231…N-234) |
-| The owner's list, batches 4–5 (new features, design) | Next (`docs/NEXT_SESSION.md` › Now) |
+| beta97: batch 4 (new features) | Done (N-235…N-237) |
+| The owner's list, batch 5 (design) | Next (`docs/NEXT_SESSION.md` › Now) |
 | Stable release steps | Left (owner's decisions of 2026-12-08 in `docs/NEXT_SESSION.md`): R8 shrinking on + a release candidate tested on the phone; release signing with the owner's own key from a GitHub secret (never in the repo); app ID `dev.nostafobic.prism`; TDLib built from Telegram's source in GitHub Actions; signed release on a tag |
 | After stable | Open-source release, then desktop, then new features (`docs/FUTURE.md`) |

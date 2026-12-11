@@ -2,6 +2,15 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta97: the owner's list before stable, batch 4 (new features)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Open with PRISM (videos, songs, pictures); Upload to PRISM Cloud in the share sheet | ✅ code + test (`Beta97Test`: the filters resolve, PDFs don't, raw paths and PRISM's own files refused) (N-235) |
+| 2 | A folder's files already in the cloud: asked, moved in | ✅ code + test (`Beta97Test`: found with where it is, moved, only the new file sent) (N-236) |
+| 3 | Starred folders on Files and Cloud | ✅ code + test (`Beta97Test`: stars kept) (N-236) |
+| 4 | Pick a download time within 72 h on a clock | ✅ code + test (`Beta97Test`: limits, day names, taps on the dial, screenshot) (N-237) |
+
 ## 2.0.0-beta96: the owner's list before stable, batch 3 (cloud transfers)
 
 | # | Item | Status |

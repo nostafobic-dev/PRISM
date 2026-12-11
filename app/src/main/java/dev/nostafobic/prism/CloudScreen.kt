@@ -949,6 +949,51 @@ private const val UPLOAD = "upload:"
  * beta88 (owner: "no folder uploading option in the safe"): the Safe's Add here is the same picker, folders and their
  * sub-folders too, with Copy or Move (the originals leave the phone once they're stored in the Safe).
  */
+/** beta97: folders about to go up, what they're called on screen, and how to start once asked ([FolderTwinsGate]). */
+internal class FolderUpload(val folders: List<java.io.File>, val space: CloudSpace, val into: String, val go: (moves: Map<String, String>) -> Unit)
+
+/**
+ * beta97 (owner: "when I upload a folder, if some files of the folder already exist in cloud, don't upload the files
+ * twice, instead, move the existing files in that uploaded folder. Ask for confirmation … showing a list of the already
+ * existing files"; chose Move them in): before [request]'s folders go up, the files already in the cloud are found; if
+ * there are any, they're listed (each with where it is now), all ticked, and the ticked ones move into the new folder
+ * instead of being uploaded. An unticked one stays where it is (and isn't uploaded twice either).
+ */
+@Composable
+internal fun FolderTwinsGate(request: FolderUpload?, dismiss: () -> Unit) {
+    request ?: return
+    val context = LocalContext.current
+    val cloud = remember { Cloud.get(context) }
+    var twins by remember(request) { mutableStateOf<List<Cloud.Twin>?>(null) }
+    val left = remember(request) { androidx.compose.runtime.mutableStateListOf<String>() }
+    LaunchedEffect(request) {
+        val found = runCatching { cloud.folderTwins(request.folders, request.space) }.getOrDefault(emptyList())
+        if (found.isEmpty()) { request.go(emptyMap()); dismiss() } else twins = found
+    }
+    val list = twins
+    if (list == null) {
+        GlassDialog(dismiss, "Checking your cloud…", actions = {
+            GlassButton("Cancel", dismiss, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        }) { Note("Looking for files of ${request.into} that are already in your cloud, so none goes up twice."); GlassProgress(null) }
+        return
+    }
+    val moving = list.count { it.file.path !in left }
+    GlassDialog(dismiss, "${list.size} already in your cloud", actions = {
+        GlassButton("Cancel", dismiss, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(if (moving > 0) "Move $moving in, upload" else "Upload", {
+            request.go(list.filter { it.file.path !in left }.associate { it.file.path to it.node.id }); dismiss()
+        }, kind = ButtonKind.Primary)
+    }) {
+        Note("These files of ${request.into} are already in your cloud. Instead of being uploaded again, the ticked ones move into ${request.into}. Untick one to leave it where it is; it isn't uploaded twice either way.")
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
+            items(list, key = { it.file.path }) { t ->
+                ExplorerRow(t.file.name, "Now in ${t.where}", R.drawable.ic_doc, folder = false, selecting = true, selected = t.file.path !in left,
+                    onClick = { if (t.file.path in left) left.remove(t.file.path) else left.add(t.file.path) })
+            }
+        }
+    }
+}
+
 @Composable
 private fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String, space: CloudSpace, close: () -> Unit) {
     val context = LocalContext.current
@@ -970,6 +1015,7 @@ private fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String, 
     }
     // beta96: Installed apps, beside the phone's files and another app's.
     var installed by rememberSaveable { mutableStateOf(false) }
+    var asking by remember { mutableStateOf<FolderUpload?>(null) }
     val fromApps: @Composable () -> Unit = {
         dev.nostafobic.prism.design.ButtonRow {
             GlassButton("Installed apps", { installed = true }, Modifier.weight(1f), icon = R.drawable.ic_apps, kind = ButtonKind.Secondary)
@@ -984,12 +1030,15 @@ private fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String, 
         else "To $where. Tap files to pick them, or hold a folder to send all of it.",
         upload = { files, folders ->
             if (safe) pickedFiles = files to folders
-            else {
+            else if (folders.isEmpty()) { if (files.isNotEmpty()) cloud.uploadFiles(files, target); close() }
+            // beta97: files of the folders already in the cloud are asked about first (FolderTwinsGate).
+            else asking = FolderUpload(folders, space, if (folders.size == 1) folders[0].name else "these folders") { moves ->
                 if (files.isNotEmpty()) cloud.uploadFiles(files, target)
-                folders.forEach { cloud.uploadFolderInto(it, target) }
+                folders.forEach { cloud.uploadFolderInto(it, target, moves = moves) }
                 close()
             }
         }, uploadLabel = if (safe) "Add" else "Upload", onBack = close, homeExtra = fromApps)
+    FolderTwinsGate(asking) { asking = null }
 
     if (pickedUris.isNotEmpty()) SafeCopyOrMove(if (pickedUris.size == 1) "1 file" else "${pickedUris.size} files", { pickedUris = emptyList() },
         copy = { cloud.upload(pickedUris, target, space) },
@@ -1099,8 +1148,16 @@ private fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, o
         CLOUD_KINDS.associate { (key, _) -> key to of(key) }
     }
     var newFolder by remember { mutableStateOf(false) }
+    val stars by dev.nostafobic.prism.cloud.CloudStars.ids.collectAsState()
+    LaunchedEffect(Unit) { dev.nostafobic.prism.cloud.CloudStars.load(context) }
+    val starred = remember(all, stars) {
+        val index = cloud.engine?.index
+        all.filter { it.folder && it.id in stars }.sortedBy { it.name.lowercase() }
+            .map { it to (index?.path(it.parent)?.joinToString(" / ") { n -> n.name }?.ifBlank { null } ?: "Your cloud") }
+    }
     dev.nostafobic.prism.design.PullToRefresh({ cloud.refresh(); kotlinx.coroutines.delay(900) }) {
         CloudHomeContent(account, usage.second.toLong(), all.count { it.folder }, Formatter.formatShortFileSize(context, usage.first), stats, special,
+            starred = starred,
             onUpload = { open(UPLOAD + CloudIndex.ROOT) }, onFolder = { newFolder = true },
             onSync = { cloud.refresh(); toast.show("Checking for changes") }, openSafe = openSafe, open = open,
             banner = { CloudConnectionCard(cloud, problem) }, albums = { CloudAlbums(cloud, version, open) })
@@ -1115,7 +1172,7 @@ private fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, o
 @Composable
 internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: String, stats: Map<String, Pair<Int, Long>>, special: List<CloudNode>,
     onUpload: () -> Unit, onFolder: () -> Unit, onSync: () -> Unit, openSafe: () -> Unit, open: (String) -> Unit, banner: @Composable () -> Unit = {},
-    albums: @Composable () -> Unit = {}) {
+    albums: @Composable () -> Unit = {}, starred: List<Pair<CloudNode, String>> = emptyList()) {
     val context = LocalContext.current
     PrismPage {
         LargeTitle("Cloud", account)
@@ -1140,6 +1197,8 @@ internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: 
             PlaceRow(R.drawable.ic_folder_grid, "Cloud Explorer", "$folders folder${if (folders == 1) "" else "s"} · $files file${if (files == 1L) "" else "s"}") {
                 open(dirPlace(CloudIndex.ROOT))
             }
+            // beta97 (owner): the folders you starred, a tap away.
+            starred.forEach { (node, path) -> PlaceRow(R.drawable.ic_star_filled, node.name, path) { open(dirPlace(node.id)) } }
             special.forEach { node ->
                 PlaceRow(when (node.name) {
                     CameraBackup.FOLDERS -> R.drawable.ic_backup
@@ -1460,11 +1519,17 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         if (touch.opened != null) scope.launch { touch.landing.snapTo(1.08f); touch.landing.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 320f)) }
         onPauseOrDispose { }
     }
+    val cloudStars by dev.nostafobic.prism.cloud.CloudStars.ids.collectAsState()
+    LaunchedEffect(Unit) { dev.nostafobic.prism.cloud.CloudStars.load(context) }
     val tools = when {
         folderId == null -> emptyList()
         safe -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Add here") { open(UPLOAD + folderId) },
             ExplorerTool(R.drawable.ic_settings, "Safe settings") { safeSettings = true })
-        else -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Upload here") { open(UPLOAD + folderId) })
+        // beta97: a folder can be starred where it is.
+        folderId == CloudIndex.ROOT -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Upload here") { open(UPLOAD + folderId) })
+        else -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Upload here") { open(UPLOAD + folderId) },
+            if (folderId in cloudStars) ExplorerTool(R.drawable.ic_star_filled, "Starred") { dev.nostafobic.prism.cloud.CloudStars.set(context, folderId, false); toast.show("Star removed") }
+            else ExplorerTool(R.drawable.ic_star, "Star") { dev.nostafobic.prism.cloud.CloudStars.set(context, folderId, true); toast.show("Starred: it's on the Cloud's home") })
     }
     dev.nostafobic.prism.design.PullToRefresh({ cloud.refresh(); kotlinx.coroutines.delay(900) }) {
     if (grid) {
@@ -1615,6 +1680,14 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
                         toast.show(if (cloud.safe.value == SafePhase.NotSetUp) "Set up the Safe first; then pick where they go." else "Unlock the Safe; then pick where they go.")
                         moveToSafe(ids)
                     }
+                }
+            },
+            // beta97: star the folders picked (not in the Safe).
+            nodes().filter { it.folder }.takeIf { it.isNotEmpty() && !safe }?.let { folders ->
+                val all = folders.all { it.id in cloudStars }
+                dev.nostafobic.prism.design.MenuItem(if (all) R.drawable.ic_star_filled else R.drawable.ic_star, if (all) "Remove star" else "Star") {
+                    folders.forEach { dev.nostafobic.prism.cloud.CloudStars.set(context, it.id, !all) }
+                    stop(); toast.show(if (all) "Stars removed" else "Starred: on the Cloud's home")
                 }
             },
             dev.nostafobic.prism.design.MenuItem(R.drawable.ic_info, "Details") { details = true },

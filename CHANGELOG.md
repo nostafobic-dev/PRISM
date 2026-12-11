@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2.0.0-beta97 · 2026-12-11
+
+Batch 4 of the owner's list before the stable release: new features.
+
+**Changed**
+- **Open with PRISM:** videos, songs and pictures from other apps can open in PRISM (its player, or its picture viewer) (N-235).
+- **Upload to PRISM Cloud** is in Android's share sheet for any file: pick the folder (the last one used comes first) and Upload; it carries on in the background and after PRISM is closed (N-235).
+- **Uploading a folder whose files are already in your cloud:** PRISM lists them (with where each one is now), and the ticked ones move into the new folder instead of being uploaded twice; untick one to leave it where it is (N-236).
+- **Starred folders** on both sides: star a folder from its page (or More → Star), and it shows under Places on Browse (Files) and on the Cloud's home (N-236).
+- **A download time you pick:** When → Pick a time… opens a clock: today, tomorrow or the next days (up to 72 hours ahead), AM or PM, and drag the hand round in 5-minute steps; it reads out the time and how far off it is (N-237).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta97 (307)`.
+- [ ] In another app (Gallery, a file manager), open a video, a song and a picture: PRISM is in the list and opens each.
+- [ ] Share a file to **Upload to PRISM Cloud**: pick a folder, Upload; it shows on Cloud → Backup.
+- [ ] Upload a folder that has a file already in your cloud: you're asked, with where it is; it moves in, the rest go up.
+- [ ] Star a folder on Files and one on Cloud: each shows on its home's Places; unstar it.
+- [ ] Media → Download → When → Pick a time…: set tomorrow 2:35 AM on the clock; the queue says when it starts.
+
 ## 2.0.0-beta96 · 2026-12-11
 
 Batch 3 of the owner's list before the stable release: cloud transfers.
