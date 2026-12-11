@@ -80,6 +80,8 @@ data class DownloadJob(
     val missingCaptions: Boolean = false, val addingCaptions: Boolean = false,
     /** Live transfer speed ("3.1 MB/s") and seconds left (-1 unknown) while downloading. Not saved. */
     val speed: String = "", val eta: Long = -1,
+    /** rc4: bytes done and in all while downloading (-1 unknown), for "18 MB / 2.98 GB". Not saved. */
+    val done: Long = -1, val size: Long = -1,
     /** PRISM's companion cover for a saved song (see [Artwork]); saved, so it survives a restart. */
     val cover: String = "",
 ) {
@@ -205,7 +207,7 @@ class GrabStore private constructor(context: Context) {
         if (get(id) != null) saveJobs(jobs.value.map { job ->
             if (job.id != id) job
             // Speed and time left belong to the transfer; never carry them into processing or a finished state.
-            else change(job).let { if (it.state == JobState.DOWNLOADING) it else it.copy(speed = "", eta = -1) }
+            else change(job).let { if (it.state == JobState.DOWNLOADING) it else it.copy(speed = "", eta = -1, done = -1, size = -1) }
         })
     }
 

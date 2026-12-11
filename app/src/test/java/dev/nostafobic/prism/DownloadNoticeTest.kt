@@ -25,11 +25,11 @@ class DownloadNoticeTest {
         assertNull(tracker.read("[youtube] abc: Downloading webpage"))
         assertNull(tracker.read("[info] abc: Downloading 1 format(s): 137+140"))
         assertNull(tracker.read("[download] Destination: /cache/media.f137.mp4"))
-        assertEquals(DownloadEvent.Progress(25f, "3.1 MB/s", 4), tracker.read("[download]  50.0% of   10.00MiB at    3.10MiB/s ETA 00:04"))
+        assertEquals(DownloadEvent.Progress(25f, "3.1 MB/s", 4, 5_242_880, 10_485_760), tracker.read("[download]  50.0% of   10.00MiB at    3.10MiB/s ETA 00:04"))
         // A finished part has no live speed or time left.
-        assertEquals(DownloadEvent.Progress(50f, "", -1), tracker.read("[download] 100% of   10.00MiB in 00:00:03 at 3.81MiB/s"))
+        assertEquals(DownloadEvent.Progress(50f, "", -1, 10_485_760, 10_485_760), tracker.read("[download] 100% of   10.00MiB in 00:00:03 at 3.81MiB/s"))
         assertNull(tracker.read("[download] Destination: /cache/media.f140.m4a"))
-        assertEquals(DownloadEvent.Progress(75f, "512 KB/s", 61), tracker.read("[download]  50.0% of    1.00MiB at  512.00KiB/s ETA 01:01"))
+        assertEquals(DownloadEvent.Progress(75f, "512 KB/s", 61, 11_010_048, 11_534_336), tracker.read("[download]  50.0% of    1.00MiB at  512.00KiB/s ETA 01:01"))
         // A retried fragment that reports less never moves the bar backwards.
         assertEquals(75f, (tracker.read("[download]  10.0% of    1.00MiB at  1.00MiB/s ETA 00:02") as DownloadEvent.Progress).percent)
         assertEquals(DownloadEvent.Phase("Merging video and audio"), tracker.read("[Merger] Merging formats into \"/cache/media.mp4\""))
@@ -73,9 +73,9 @@ class DownloadNoticeTest {
         val notice = DownloadNotice.of(jobs, now)
         assertEquals(running.id, notice.job)
         assertEquals("Mountain timelapse", notice.title)
-        assertEquals("Downloading · 42% · 3.1 MB/s · 0:48 left", notice.text)
+        assertEquals("Downloading · 42%", notice.text)
         assertEquals(42, notice.percent)
-        assertEquals("2 more queued", notice.subText) // the job scheduled for later isn't counted
+        assertEquals("3.1 MB/s · 48 s left · 2 more queued", notice.subText) // the job scheduled for later isn't counted
         assertTrue(notice.cancellable)
 
         // Progress within the same state is throttled; a new state is shown at once.

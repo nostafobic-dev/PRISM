@@ -173,6 +173,7 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     LaunchedEffect(incoming.event) {
         if (incoming.hub) go(Destination.Hub)
         if (incoming.cloud) go(Destination.Cloud)
+        incoming.share?.let { view -> ShareNav.receive.value = view == "receive"; go(Destination.HubShare) }
         if (incoming.queue) go(Destination.Queue)
         if (incoming.queue && incoming.job != null) focus = incoming.job to incoming.event
         // beta69: broadcast links are gone (watching needs a connection to the hub); an old one leads to Broadcast › Watch.
@@ -215,6 +216,9 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                 onSelect = { go(Destination.fromRoute(it)) },
                 toast = toast,
                 collapse = collapse,
+                // beta55 (owner): files sent to this phone are put to you here, wherever you are. rc4: on the frame's
+                // frosted glass, above the toasts.
+                notices = { if (!viewer.open) IncomingFiles(framed = false) },
                 // Hold the logo for all sides; a tap only reminds you to hold (beta23.1, owner's decision).
                 topStart = { SideButton(side, page, sides, quiet) },
                 // The Telegram account belongs to the Cloud side; elsewhere a small round button opens the app's settings.
@@ -262,8 +266,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
             connect = { you = false; go(Destination.Cloud) },
             showTour = { you = false; tour = true })
         if (tour) WelcomeTour { tour = false }
-        // beta55 (owner): files sent to this phone are put to you here, wherever you are.
-        androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.prism.design.LocalToast provides toast) { IncomingFiles() }
+        // Over the picture viewer, the notice comes above it instead.
+        if (viewer.open) androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.prism.design.LocalToast provides toast) { IncomingFiles() }
         }
     }
 }

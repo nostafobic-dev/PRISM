@@ -286,6 +286,8 @@ internal object Sharing {
         if (context != null) return
         val c = app.applicationContext
         context = c
+        // rc4 (item 11): sending and receiving show in the notification shade too.
+        HubTransferNotices.start(c)
         inbox = File(c.cacheDir, "share-in")
         save = { file, name ->
             GrabFiles.publish(c, file, GrabStore.get(c).settings.value.destination.copy(section = "Received"), name)

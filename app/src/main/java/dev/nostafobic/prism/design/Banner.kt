@@ -9,6 +9,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
@@ -29,6 +30,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
+import android.os.SystemClock
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -55,15 +60,18 @@ import kotlin.math.abs
 /**
  * An in-app notification (beta59, owner): something that comes up on its own, like files sent to this phone, slides
  * down from the top as a small card instead of a window in the middle of the screen, so whatever you're doing on any
- * side goes on. Its buttons answer it; swiping it up or aside, or its ×, puts it off ([onLater]).
+ * side goes on. Its buttons answer it; swiping it up or aside puts it off ([onLater]).
  *
- * [key] says which notice it is: null hides the card, a new key drops the next one in. Windows the user opens
- * themselves (a menu, a code, a confirmation) stay [GlassDialog]s.
+ * [key] says which notice it is: null hides the card, a new key morphs the card into the next one. Windows the user
+ * opens themselves (a menu, a code, a confirmation) stay [GlassDialog]s.
+ *
+ * rc4 (owner: "in-app notices too", like ColorOS 17's floating notifications): the same frosted card as the toasts
+ * ([FloatingCard]): the notice's glyph in a tile, a bold title with "Just now" at its side, the message, its answers as
+ * pills under it, and a handle. [framed] false when a frame above already keeps it clear of the status bar and edges.
  */
 /**
- * beta98 (owner: "some notification type confirmation (like file accept confirmation in the hub) is too big. Can you make
- * a compact version? With a minimalistic design according to the theme preset"): an answer on a compact banner. A
- * [primary] one is a small pill with its word (Accept, Copy, Watch); the others are small round icons (Decline, Open).
+ * beta98 (owner: "make a compact version"): an answer on the banner. rc4: every answer is a pill with its word; a
+ * [primary] one in the theme's accent (Accept, Copy, Watch), a [danger] one in a wash of red (Decline).
  */
 class BannerAction(@param:DrawableRes val icon: Int, val label: String, val primary: Boolean = false, val danger: Boolean = false, val onClick: () -> Unit)
 
@@ -76,108 +84,70 @@ fun TopBanner(
     onLater: () -> Unit,
     modifier: Modifier = Modifier,
     laterLabel: String = "Later",
-    /** beta98: with answers here the banner is compact: one line of title, a short detail, the answers at its side. */
+    /** beta98: with answers here the banner is compact: one line of title, a short detail, the answers under it. */
     actions: List<BannerAction>? = null,
+    framed: Boolean = true,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     val view = LocalView.current
     val reduced = rememberReducedMotion()
     LaunchedEffect(key) { if (key != null) PrismHaptics.tick(view) }
-    AnimatedVisibility(key != null, modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = PrismSpace.l, vertical = PrismSpace.s),
-        enter = slideInVertically(if (reduced) tween(0) else spring(dampingRatio = 0.78f, stiffness = 420f)) { -it - 48 } + fadeIn(tween(160)),
-        exit = slideOutVertically(tween(if (reduced) 0 else 200)) { -it - 48 } + fadeOut(tween(160))) {
-        AnimatedContent(Triple(key, title, detail), transitionSpec = {
-            (slideInVertically(spring(dampingRatio = 0.8f, stiffness = 480f)) { -it / 3 } + fadeIn(tween(180, delayMillis = 60))) togetherWith
-                (fadeOut(tween(120))) using SizeTransform(clip = false)
-        }, contentKey = { it.first }, label = "Banner") { (_, shownTitle, shownDetail) ->
-            BannerCard(icon, shownTitle, shownDetail, onLater, laterLabel, actions, content)
-        }
-    }
-}
-
-@Composable
-private fun BannerCard(@DrawableRes icon: Int, title: String, detail: String, onLater: () -> Unit, laterLabel: String,
-    actions: List<BannerAction>?, content: @Composable ColumnScope.() -> Unit) {
-    val compact = actions != null
-    val shape = if (compact) RoundedCornerShape(24.dp) else RoundedCornerShape(PrismRadius.card)
-    val scope = rememberCoroutineScope()
-    val view = LocalView.current
-    val later by rememberUpdatedState(onLater)
-    // Dragged with the finger; let go past the line and it flies off that way, otherwise it springs back.
-    val x = remember { Animatable(0f) }
-    val y = remember { Animatable(0f) }
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-        Column(
-            Modifier.widthIn(max = 560.dp).fillMaxWidth()
-                .graphicsLayer {
-                    translationX = x.value; translationY = y.value.coerceAtMost(0f) + y.value.coerceAtLeast(0f) * 0.2f
-                    alpha = (1f - abs(x.value) / (size.width.coerceAtLeast(1f)) - (-y.value).coerceAtLeast(0f) / 400f).coerceIn(0f, 1f)
-                }
-                .pointerInput(Unit) {
-                    val line = 96.dp.toPx()
-                    detectDragGestures(
-                        onDragEnd = {
-                            scope.launch {
-                                val gone = abs(x.value) > line || y.value < -line / 2
-                                if (gone) {
-                                    PrismHaptics.tick(view)
-                                    if (abs(x.value) > line) x.animateTo(if (x.value > 0) size.width * 1.2f else -size.width * 1.2f, tween(160))
-                                    else y.animateTo(-size.height * 1.5f, tween(160))
-                                    later()
-                                    x.snapTo(0f); y.snapTo(0f)
-                                } else {
-                                    launch { x.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f)) }
-                                    y.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f))
-                                }
-                            }
-                        },
-                        onDragCancel = { scope.launch { launch { x.animateTo(0f) }; y.animateTo(0f) } },
-                    ) { change, drag ->
-                        change.consume()
-                        scope.launch { x.snapTo(x.value + drag.x); y.snapTo(y.value + drag.y) }
-                    }
-                }
-                .shadow(22.dp, shape, clip = false, ambientColor = Color(0x33000000), spotColor = Color(0x44000000))
-                .glass(shape, Prism.glass, solid = true)
-                .semantics {
-                    paneTitle = title
-                    liveRegion = LiveRegionMode.Polite
-                    customActions = listOf(CustomAccessibilityAction(laterLabel) { later(); true })
-                }
-                .padding(if (compact) PrismSpace.m else PrismSpace.l),
-            verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(if (compact) PrismSpace.s + 2.dp else PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(if (compact) 34.dp else 40.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
-                    PrismIcon(icon, null, size = if (compact) 17.dp else 20.dp, tint = PrismColors.White)
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
-                    PrismText(title, style = if (compact) Prism.type.label else Prism.type.headline, maxLines = if (compact) 1 else Int.MAX_VALUE)
-                    if (compact) PrismText(detail, style = Prism.type.caption, color = PrismColors.Muted, maxLines = 2) else Note(detail)
-                }
-                if (actions == null) GlassIconButton(dev.nostafobic.prism.R.drawable.ic_close, laterLabel, later)
-                else actions.forEach { a -> BannerActionButton(a) }
+    // What the card shows stays while it leaves.
+    val shown = remember { arrayOfNulls<Shown>(1) }
+    if (key != null) shown[0] = Shown(key, icon, title, detail, actions, content)
+    val frame = if (framed) Modifier.statusBarsPadding().padding(horizontal = PrismSpace.l, vertical = PrismSpace.s) else Modifier.padding(bottom = PrismSpace.s)
+    AnimatedVisibility(key != null, modifier.fillMaxWidth().then(frame),
+        enter = if (reduced) fadeIn(tween(0)) else slideInVertically(spring(dampingRatio = 0.74f, stiffness = 380f)) { -it - 80 } + fadeIn(tween(160)) +
+            scaleIn(spring(dampingRatio = 0.7f, stiffness = 380f), initialScale = 0.9f),
+        exit = slideOutVertically(tween(if (reduced) 0 else 220)) { -it - 80 } + fadeOut(tween(160))) {
+        val now = shown[0] ?: return@AnimatedVisibility
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            FloatingCard(bounceKey = now.key, onDismiss = onLater, dismissLabel = laterLabel, modifier = Modifier.shadowSafeFade(this@AnimatedVisibility)) {
+                AnimatedContent(now, contentKey = { it.key }, label = "Banner", transitionSpec = {
+                    (fadeIn(tween(160, delayMillis = 40)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.92f)) togetherWith
+                        fadeOut(tween(100)) using SizeTransform(clip = false) { _, _ -> spring(dampingRatio = 0.8f, stiffness = 520f) }
+                }) { it.Content(onLater, laterLabel) }
             }
-            if (!compact) content()
         }
     }
 }
 
-/** One answer on a compact banner: a pill with its word, or a small round icon. */
+/** One notice as the card shows it. */
+private class Shown(val key: Any, @param:DrawableRes val icon: Int, val title: String, val detail: String, val actions: List<BannerAction>?,
+    val extra: @Composable ColumnScope.() -> Unit) {
+    @Composable
+    fun Content(onLater: () -> Unit, laterLabel: String) {
+        val p = Prism.palette
+        val compact = actions != null
+        Column(Modifier.fillMaxWidth().semantics {
+            paneTitle = title
+            liveRegion = LiveRegionMode.Polite
+        }, verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                GlyphTile(icon, error = false, key = key)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+                        PrismText(title, Modifier.weight(1f), style = Prism.type.headline, color = p.ink, maxLines = if (compact) 1 else 2)
+                        PrismText(shownAgo(key), style = Prism.type.caption, color = p.muted, maxLines = 1)
+                    }
+                    PrismText(detail, style = Prism.type.callout, color = p.secondary, maxLines = if (compact) 2 else Int.MAX_VALUE)
+                }
+                if (!compact) GlassIconButton(dev.nostafobic.prism.R.drawable.ic_close, laterLabel, onLater)
+            }
+            if (!actions.isNullOrEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                actions.forEach { a -> NoticePill(a.label, Modifier.weight(1f), primary = a.primary, danger = a.danger, icon = a.icon, onClick = a.onClick) }
+            }
+            if (!compact) extra()
+        }
+    }
+}
+
+/** "Just now", then "2 min ago", for a notice shown since [key] came. */
 @Composable
-private fun BannerActionButton(action: BannerAction) {
-    val p = Prism.palette
-    val pill = RoundedCornerShape(50)
-    if (action.primary) Row(Modifier.heightIn(min = 36.dp).clip(pill)
-        .prismClickable(label = action.label, shape = pill, onClick = action.onClick)
-        .background(PrismColors.Accent, pill).padding(horizontal = PrismSpace.m),
-        horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs), verticalAlignment = Alignment.CenterVertically) {
-        PrismIcon(action.icon, null, size = 15.dp, tint = PrismColors.OnAccent)
-        PrismText(action.label, style = Prism.type.label, color = PrismColors.OnAccent, maxLines = 1)
-    }
-    else Box(Modifier.size(36.dp).clip(CircleShape)
-        .prismClickable(label = action.label, shape = CircleShape, onClick = action.onClick)
-        .background(p.well, CircleShape).semantics { contentDescription = action.label }, contentAlignment = Alignment.Center) {
-        PrismIcon(action.icon, null, size = 16.dp, tint = if (action.danger) p.fault else p.ink)
-    }
+private fun shownAgo(key: Any?): String {
+    val since = remember(key) { SystemClock.elapsedRealtime() }
+    var now by remember(key) { mutableLongStateOf(since) }
+    LaunchedEffect(key) { while (true) { delay(30_000); now = SystemClock.elapsedRealtime() } }
+    val minutes = (now - since) / 60_000
+    return if (minutes < 1) "Just now" else "$minutes min ago"
 }

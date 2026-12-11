@@ -143,6 +143,8 @@ internal object DownloadNotifications {
         // Android 12+ may hold a new foreground notification back for 10 s; downloads should show at once.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) build.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
         if (notice.job != null) build.setProgress(100, notice.percent ?: 0, notice.percent == null)
+        // rc4: a Live Update on Android 16 (a chip with how far it is in the status bar).
+        if (notice.job != null) LiveUpdate.promote(build, notice.chip)
         if (notice.cancellable && notice.job != null) {
             val cancel = PendingIntent.getService(context, notice.job.hashCode(), Intent(context, DownloadService::class.java)
                 .setAction(DownloadService.ACTION_CANCEL).putExtra("job", notice.job), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

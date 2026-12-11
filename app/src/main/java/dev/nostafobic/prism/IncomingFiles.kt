@@ -64,7 +64,7 @@ internal fun senderName(id: String, name: String) = if (id == "host") "Hub phone
  * something new.
  */
 @Composable
-internal fun IncomingFiles() {
+internal fun IncomingFiles(framed: Boolean = true) {
     val toast = LocalToast.current
     val view = androidx.compose.ui.platform.LocalView.current
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
@@ -119,6 +119,7 @@ internal fun IncomingFiles() {
             notice != null -> noticeActions(notice)
             else -> emptyList()
         },
+        framed = framed,
     )
 }
 

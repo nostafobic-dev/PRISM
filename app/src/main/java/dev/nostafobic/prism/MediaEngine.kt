@@ -311,6 +311,7 @@ object MediaEngine {
                             lastUpdate = now
                             store.update(job.id) {
                                 it.copy(state = JobState.DOWNLOADING, percent = event.percent, speed = event.speed, eta = event.eta,
+                                    done = event.done, size = event.size,
                                     status = event.detail.ifBlank { "Downloading media" })
                             }
                         }

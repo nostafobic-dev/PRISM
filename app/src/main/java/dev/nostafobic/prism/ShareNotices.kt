@@ -239,6 +239,11 @@ internal object RoomNotices {
 /** Copies a text sent from the hub, from its notification's Copy button (beta91). Not exported: only PRISM can call it. */
 class ShareActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        // rc4: Cancel on the sending or receiving notification.
+        when (intent.action) {
+            STOP_SENDING -> { Sharing.stop(); return }
+            STOP_RECEIVING -> { Sharing.incoming.value.filter { it.phase.active && it.phase != Sharing.InPhase.Asking }.forEach { Sharing.stopReceiving(it.id) }; return }
+        }
         if (intent.action != COPY) return
         val text = intent.getStringExtra(EXTRA_TEXT) ?: return
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("PRISM", text))
@@ -249,6 +254,8 @@ class ShareActionReceiver : BroadcastReceiver() {
 
     internal companion object {
         const val COPY = "dev.nostafobic.prism.COPY_TEXT"
+        const val STOP_SENDING = "dev.nostafobic.prism.STOP_SENDING"
+        const val STOP_RECEIVING = "dev.nostafobic.prism.STOP_RECEIVING"
         private const val EXTRA_TEXT = "text"
         private const val EXTRA_TAG = "tag"
         fun copy(context: Context, text: String, tag: String) = Intent(context, ShareActionReceiver::class.java).setAction(COPY)
@@ -257,36 +264,49 @@ class ShareActionReceiver : BroadcastReceiver() {
 }
 
 /**
- * beta91 (owner: "Open from the notice"): a file sent to this phone, saved in Received: "Saved to Received" with its name
- * and Open (several within a minute: how many, and Open goes to PRISM). On the lock screen, without the names.
+ * beta91 (owner: "Open from the notice"): a file sent to this phone, saved in Received, with its name and Open (several
+ * within a minute: how many, and Open goes to PRISM). On the lock screen, without the names. rc4 (owner: "Received 3
+ * files" with Open): while files are still coming the receiving notification ([HubTransferNotices]) shows their
+ * progress in this place; this takes it over once they're all in.
  */
 internal object ReceivedNotice {
-    private const val ID = 777
+    const val ID = 777
     private const val CHANNEL = "prism_saved"
     private val recent = ArrayDeque<Pair<Long, SavedFile>>()
 
     @Synchronized fun saved(context: Context, file: SavedFile) {
+        recent.addLast(SystemClock.elapsedRealtime() to file)
+        // More still on their way: the receiving notification says so, and this follows when they're in.
+        if (HubTransferNotices.running && Sharing.incoming.value.any { it.phase == Sharing.InPhase.Receiving || it.phase == Sharing.InPhase.Saving }) return
+        show(context)
+    }
+
+    /** Posts "Received …" for the files saved in the last minute; false when there are none. */
+    @Synchronized fun show(context: Context): Boolean {
         val now = SystemClock.elapsedRealtime()
         while (recent.firstOrNull()?.let { now - it.first > 60_000 } == true) recent.removeFirst()
-        recent.addLast(now to file)
         val count = recent.size
-        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        val file = recent.lastOrNull()?.second ?: return false
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return false
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Received files", NotificationManager.IMPORTANCE_DEFAULT))
         val open = if (count == 1) PendingIntent.getActivity(context, ID,
             Intent(Intent.ACTION_VIEW).setDataAndType(file.uri, GrabFiles.mimeType(file.name))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        else PendingIntent.getActivity(context, ID, Intent(context, PrismActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val title = if (count == 1) "Saved to Received" else "$count files saved to Received"
+        else PendingIntent.getActivity(context, ID, Intent(context, PrismActivity::class.java).putExtra("share", "receive")
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val title = title(count)
         val text = if (count == 1) file.name else recent.reversed().take(3).joinToString(", ") { it.second.name } + if (count > 3) " and more" else ""
         manager.notify(ID, Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_download)
-            .setContentTitle(title).setContentText(text).setContentIntent(open).setAutoCancel(true)
+            .setContentTitle(title).setContentText(text).setSubText("Saved to Received").setContentIntent(open).setAutoCancel(true)
             .setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_STATUS)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_download).setContentTitle(title).build())
             .addAction(Notification.Action.Builder(null, "Open", open).build()).build())
+        return true
     }
+
+    fun title(count: Int) = if (count == 1) "Received a file" else "Received $count files"
 
     /** For tests. */
     @Synchronized internal fun reset() = recent.clear()

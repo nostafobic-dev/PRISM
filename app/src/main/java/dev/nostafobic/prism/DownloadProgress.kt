@@ -5,7 +5,9 @@ import java.util.Locale
 /** What one line of yt-dlp output says about a running download. */
 internal sealed interface DownloadEvent {
     /** [percent] covers the whole job (all parts); [speed] is blank and [eta] is -1 when the source didn't report them. */
-    data class Progress(val percent: Float, val speed: String, val eta: Long) : DownloadEvent {
+    data class Progress(val percent: Float, val speed: String, val eta: Long,
+        /** rc4: bytes done and in all (every part seen so far), -1 when the source didn't say. */
+        val done: Long = -1, val size: Long = -1) : DownloadEvent {
         val detail get() = listOfNotNull(speed.ifBlank { null }, eta.takeIf { it >= 0 }?.let { "${durationText(it)} left" }).joinToString(" · ")
     }
 
@@ -21,6 +23,8 @@ internal class DownloadTracker(private val format: String) {
     private var parts = 1
     private var part = 0
     private var best = 0f
+    /** Each part's size in bytes as yt-dlp says it (-1 until it does). */
+    private val sizes = mutableListOf<Long>()
 
     fun read(line: String): DownloadEvent? {
         val text = line.trim()
@@ -40,7 +44,14 @@ internal class DownloadTracker(private val format: String) {
             val finished = current >= 100f
             val speed = if (finished) "" else SPEED.find(rest)?.let { speedText(it.groupValues[1], it.groupValues[2]) }.orEmpty()
             val eta = if (finished) -1 else ETA.find(rest)?.groupValues?.get(1)?.let(::seconds) ?: -1
-            return DownloadEvent.Progress(best, speed, eta)
+            // rc4: "18 MB / 2.98 GB" in the notification: the parts' sizes add up as they're seen.
+            val index = part.coerceAtLeast(1) - 1
+            while (sizes.size <= index) sizes += -1L
+            OF.find(rest)?.let { bytes(it.groupValues[1], it.groupValues[2]) }?.let { sizes[index] = it }
+            val known = sizes.take(index + 1).all { it > 0 }
+            val size = if (known) sizes.take(index + 1).sum() else -1L
+            val done = if (known) sizes.take(index).sum() + (sizes[index] * current / 100f).toLong() else -1L
+            return DownloadEvent.Progress(best, speed, eta, done, size)
         }
         val tag = TAG.find(text)?.groupValues?.get(1) ?: return null
         return when {
@@ -59,18 +70,22 @@ internal class DownloadTracker(private val format: String) {
         const val DETAILS = "Adding title and details"
         private val FORMATS = Regex("""^\[info] .*Downloading \d+ format\(s\): (\S+)""")
         private val PERCENT = Regex("""^\[download]\s+(\d+(?:\.\d+)?)%(.*)$""")
+        private val OF = Regex("""\bof\s+~?\s*(\d+(?:\.\d+)?)\s*([KMGT]?i?B)\b""")
         private val SPEED = Regex("""\bat\s+(\d+(?:\.\d+)?)\s*([KMGT]?i?B)/s""")
         private val ETA = Regex("""\bETA\s+(\d+(?::\d+){1,2})""")
         private val TAG = Regex("""^\[([A-Za-z0-9]+)]""")
 
         /** "3.10MiB/s" style numbers as "3.1 MB/s". */
-        fun speedText(number: String, unit: String): String? {
+        fun speedText(number: String, unit: String): String? = bytes(number, unit)?.let { speedText(it.toDouble()) }
+
+        /** "2.98", "GiB" as bytes, or null. */
+        fun bytes(number: String, unit: String): Long? {
             val value = number.toDoubleOrNull() ?: return null
             val scale = when (unit.uppercase(Locale.ROOT).replace("I", "")) {
                 "B" -> 1.0; "KB" -> 1024.0; "MB" -> 1024.0 * 1024; "GB" -> 1024.0 * 1024 * 1024; "TB" -> 1024.0 * 1024 * 1024 * 1024
                 else -> return null
             }
-            return speedText(value * scale)
+            return (value * scale).toLong()
         }
 
         fun speedText(bytesPerSecond: Double): String {
@@ -99,11 +114,16 @@ internal data class DownloadNotice(
     /** 0–100, or null for an indeterminate bar. */
     val percent: Int?,
     val cancellable: Boolean,
+    /** rc4: "3.1 MB/s · 48 s left", beside the app's name like Brave's. */
+    val pace: String? = null,
 ) {
     /** Changes of job or state are shown at once; progress within one state is throttled. */
     val stage get() = if (percent != null) "$job/progress" else "$job/$text"
 
-    val subText get() = if (waiting > 0) "$waiting more queued" else null
+    val subText get() = listOfNotNull(pace, if (waiting > 0) "$waiting more queued" else null).joinToString(" · ").ifBlank { null }
+
+    /** The status bar chip's text when it's a Live Update. */
+    val chip get() = percent?.let { "$it%" }
 
     companion object {
         fun of(jobs: List<DownloadJob>, now: Long = System.currentTimeMillis()): DownloadNotice {
@@ -116,9 +136,11 @@ internal data class DownloadNotice(
             return when {
                 current.addingCaptions -> DownloadNotice(current.id, title, "Adding subtitles", waiting, null, false)
                 current.state == JobState.DOWNLOADING && current.percent > 0f -> {
+                    // rc4 (owner: like Brave's): the title, "18 MB / 2.98 GB", and the speed and time left at the top.
                     val percent = current.percent.toInt().coerceIn(0, 100)
-                    val detail = listOfNotNull(current.speed.ifBlank { null }, current.eta.takeIf { it >= 0 }?.let { "${durationText(it)} left" })
-                    DownloadNotice(current.id, title, (listOf("Downloading", "$percent%") + detail).joinToString(" · "), waiting, percent, true)
+                    val pace = listOfNotNull(current.speed.ifBlank { null }, current.eta.takeIf { it >= 0 }?.let(::shortLeft))
+                        .joinToString(" · ").ifBlank { null }
+                    DownloadNotice(current.id, title, bytesLine(current.done, current.size) ?: "Downloading · $percent%", waiting, percent, true, pace)
                 }
                 else -> DownloadNotice(current.id, title, current.status.ifBlank { current.state.label }, waiting, null, true)
             }

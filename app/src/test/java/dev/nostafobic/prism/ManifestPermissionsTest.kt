@@ -26,6 +26,7 @@ class ManifestPermissionsTest {
             "android.permission.USE_BIOMETRIC" to "Safe fingerprint unlock, the Safe's screen-lock check and the app lock",
             "android.permission.INTERNET" to "downloads, the hub, Cloud",
             "android.permission.POST_NOTIFICATIONS" to "progress notifications",
+            "android.permission.POST_PROMOTED_NOTIFICATIONS" to "Android 16 Live Updates for transfers (rc4, owner's choice, N-251)",
             "android.permission.REQUEST_INSTALL_PACKAGES" to "the app installer",
             "android.permission.RECORD_AUDIO" to "sharing app sound with the screen",
             "android.permission.WAKE_LOCK" to "long transfers",

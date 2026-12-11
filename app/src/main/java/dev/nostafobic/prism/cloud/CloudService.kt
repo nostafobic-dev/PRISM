@@ -39,7 +39,7 @@ class CloudService : Service() {
         if (intent?.action == STOP_ALL) { Cloud.get(this).stopTransfers(); stopSelf(); return START_NOT_STICKY }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Cloud transfers", NotificationManager.IMPORTANCE_LOW))
-        runCatching { startForeground(ID, notification("Preparing…", null), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
+        runCatching { startForeground(ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
             .onFailure { stopSelf(); return START_NOT_STICKY }
         running = true
         if (watch == null) watch = scope.launch {
@@ -47,46 +47,47 @@ class CloudService : Service() {
                 val active = list.filter { it.state == CloudTransfer.State.Running || it.state == CloudTransfer.State.Waiting }
                 if (active.isEmpty()) { stopSelf(); return@collectLatest }
                 val current = active.firstOrNull { it.state == CloudTransfer.State.Running } ?: active.first()
-                val verb = if (current.upload) "Uploading" else "Downloading"
-                val done = list.count { it.state == CloudTransfer.State.Done }
-                val more = if (active.size > 1) " · ${active.size - 1} more" else ""
-                val percent = current.fraction?.let { " · ${(it * 100).toInt()}%" }.orEmpty()
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (meterFor != current.id) { meterFor = current.id; meter = dev.nostafobic.prism.design.TransferMeter() }
                 if (current.state == CloudTransfer.State.Running) meter.add(now, current.done)
-                // "9.8 MB/s · about 2 min left", and when Telegram caps this account's speed, that it does.
-                val pace = listOfNotNull(
-                    if (current.state == CloudTransfer.State.Running) dev.nostafobic.prism.design.TransferMeter.line(meter.rate, current.done, current.total) {
-                        android.text.format.Formatter.formatShortFileSize(this@CloudService, it) } else null,
-                    if (current.upload && TelegramLimits.slowedNow()) "Telegram is slowing uploads" else null,
-                ).joinToString(" · ").ifBlank { null }
-                val text = "$verb ${current.name}$percent$more"
+                val notice = cloudNotice(current, active.size - 1, if (current.state == CloudTransfer.State.Running) meter.rate else null,
+                    current.upload && TelegramLimits.slowedNow())
                 // At most about once a second (Android drops quicker updates), and always when what it says changes.
-                if (text != lastText || now - lastShown >= 1_000) {
-                    lastText = text; lastShown = now
-                    manager.notify(ID, notification(text, current.fraction, if (done > 0) "$done done" else null, pace))
+                if (notice.title + notice.text != lastText || now - lastShown >= 1_000) {
+                    lastText = notice.title + notice.text; lastShown = now
+                    manager.notify(ID, notification(notice))
                 }
             }
         }
         return START_NOT_STICKY
     }
 
-    private fun notification(text: String, progress: Float?, sub: String? = null, pace: String? = null): Notification {
+    /**
+     * rc4 (owner: PRISM Cloud's notice ran over three lines; "like Brave's"): the file as the title, "18 MB / 2.98 GB"
+     * under it, the speed and time left beside the app's name, the bar, and Cancel; a Live Update on Android 16.
+     */
+    private fun notification(notice: CloudNotice = CloudNotice("Preparing…", "", null, null, true)): Notification {
         val open = PendingIntent.getActivity(this, ID, Intent(this, PrismActivity::class.java).putExtra("cloud", true)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        return Notification.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_cloud)
-            .setContentTitle("PRISM Cloud")
-            .setContentText(text)
-            .apply { if (pace != null) setStyle(Notification.BigTextStyle().bigText("$text\n$pace")) }
+        val builder = Notification.Builder(this, CHANNEL)
+            .setSmallIcon(if (notice.upload) R.drawable.ic_cloud_upload else R.drawable.ic_cloud)
+            .setContentTitle(notice.title)
+            .setContentText(notice.text.ifBlank { null })
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .apply { if (sub != null) setSubText(sub) }
-            .addAction(Notification.Action.Builder(null, "Stop", PendingIntent.getService(this, ID + 1,
+            .setShowWhen(false)
+            .setCategory(Notification.CATEGORY_PROGRESS)
+            // On the lock screen, where it now sits as a Live Update, without the file's name.
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(Notification.Builder(this, CHANNEL).setSmallIcon(if (notice.upload) R.drawable.ic_cloud_upload else R.drawable.ic_cloud)
+                .setContentTitle(if (notice.upload) "Uploading to PRISM Cloud" else "Downloading from PRISM Cloud").build())
+            .apply { if (notice.sub != null) setSubText(notice.sub) }
+            .addAction(Notification.Action.Builder(null, "Cancel", PendingIntent.getService(this, ID + 1,
                 Intent(this, CloudService::class.java).setAction(STOP_ALL), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build())
-            .apply { if (progress != null) setProgress(1000, (progress * 1000).toInt(), false) else setProgress(0, 0, true) }
-            .build()
+            .apply { if (notice.percent != null) setProgress(100, notice.percent, false) else setProgress(0, 0, true) }
+        dev.nostafobic.prism.LiveUpdate.promote(builder, notice.percent?.let { "$it%" })
+        return builder.build()
     }
 
     override fun onDestroy() { running = false; scope.cancel(); super.onDestroy() }
@@ -114,4 +115,25 @@ class CloudService : Service() {
         }
         fun stop(context: Context) { runCatching { context.startService(Intent(context, CloudService::class.java).setAction(STOP)) } }
     }
+}
+
+/** What the cloud transfer notification says (rc4), worked out without Android so it's unit-tested. */
+internal data class CloudNotice(val title: String, val text: String, val sub: String?, val percent: Int?, val upload: Boolean)
+
+/**
+ * [current] as Brave would say it: its name; "18 MB / 2.98 GB" (and how many more wait); "9.8 MB/s · 3 min left" by
+ * the app's name, or that Telegram is slowing uploads.
+ */
+internal fun cloudNotice(current: CloudTransfer, more: Int, rate: Float?, slowed: Boolean): CloudNotice {
+    val waiting = current.state == CloudTransfer.State.Waiting
+    val text = listOfNotNull(
+        if (waiting) "Waiting" else dev.nostafobic.prism.bytesLine(current.done, current.total),
+        if (more > 0) "$more more" else null,
+    ).joinToString(" · ")
+    val sub = listOfNotNull(
+        if (waiting) null else dev.nostafobic.prism.paceLine(rate, current.done, current.total),
+        if (slowed) "Telegram is slowing uploads" else null,
+    ).joinToString(" · ").ifBlank { null }
+    val percent = current.fraction?.let { (it * 100).toInt().coerceIn(0, 100) }
+    return CloudNotice(current.name, text, sub, if (waiting) null else percent, current.upload)
 }

@@ -335,7 +335,8 @@ class Beta91Test {
         val manager = context.getSystemService(NotificationManager::class.java)
         ReceivedNotice.saved(context, SavedFile(Uri.parse("content://media/external/downloads/7"), "Holiday.jpg"))
         val one = shadowOf(manager).allNotifications.single()
-        assertEquals("Saved to Received", one.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
+        assertEquals("Received a file", one.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
+        assertEquals("Saved to Received", one.extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString())
         assertEquals("Holiday.jpg", one.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
         assertEquals(listOf("Open"), one.actions.map { it.title.toString() })
         val open = shadowOf(one.contentIntent).savedIntent
@@ -345,7 +346,7 @@ class Beta91Test {
         assertNull("no names on the lock screen", one.publicVersion.extras.getCharSequence(Notification.EXTRA_TEXT))
         ReceivedNotice.saved(context, SavedFile(Uri.parse("content://media/external/downloads/8"), "Notes.pdf"))
         val two = shadowOf(manager).allNotifications.single()
-        assertEquals("2 files saved to Received", two.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
+        assertEquals("Received 2 files", two.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
         assertEquals("Notes.pdf, Holiday.jpg", two.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
     }
 

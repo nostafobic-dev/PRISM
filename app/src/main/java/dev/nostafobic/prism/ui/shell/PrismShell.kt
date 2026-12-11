@@ -103,6 +103,8 @@ fun PrismScaffold(
     topStart: @Composable () -> Unit,
     topEnd: @Composable () -> Unit,
     mini: (@Composable (Modifier) -> Unit)? = null,
+    /** rc4: PRISM's own notices (files sent to this phone, hub texts, broadcasts), on the frosted glass above the toasts. */
+    notices: @Composable () -> Unit = {},
     content: @Composable (Destination) -> Unit,
 ) {
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -164,7 +166,7 @@ fun PrismScaffold(
                     }
                 }
             },
-            chrome = { Chrome(tabs, selected.route, onSelect, toast, topStart, topEnd, mini, bars) },
+            chrome = { Chrome(tabs, selected.route, onSelect, toast, topStart, topEnd, mini, bars, notices) },
         )
     }
 }
@@ -197,6 +199,7 @@ private fun SideFace(page: Destination, reduced: Boolean, swipe: dev.nostafobic.
 private fun BoxScope.Chrome(
     tabs: List<GlassTab>, selected: String, onSelect: (String) -> Unit, toast: ToastState,
     topStart: @Composable () -> Unit, topEnd: @Composable () -> Unit, mini: (@Composable (Modifier) -> Unit)?, bars: ShellBars,
+    notices: @Composable () -> Unit,
 ) {
     val background = PrismColors.Background
     // Content scrolls under the top bar and tab bar; the page colour fades in behind them so text never clashes.
@@ -225,11 +228,13 @@ private fun BoxScope.Chrome(
             topEnd()
         }
     }
-    // beta98 (owner: toasts "like an iOS 27 type notification"): from the top, over the top bar.
-    GlassToastHost(
-        toast,
-        Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(start = PrismSpace.l, end = PrismSpace.l, top = PrismSpace.xs),
-    )
+    // beta98 (owner: toasts "like an iOS 27 type notification"): from the top, over the top bar. rc4: a notice and a
+    // toast showing together stack (the notice first) on the frosted glass, never on top of each other.
+    androidx.compose.foundation.layout.Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding()
+        .padding(start = PrismSpace.l, end = PrismSpace.l, top = PrismSpace.xs)) {
+        notices()
+        GlassToastHost(toast)
+    }
     // beta22: the mini player rises out of the tab bar and sinks back into it.
     val shown = remember { androidx.compose.runtime.mutableStateOf<(@Composable (Modifier) -> Unit)?>(null) }
     if (mini != null) shown.value = mini

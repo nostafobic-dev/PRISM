@@ -319,7 +319,8 @@ class Beta59Test {
         compose.onNodeWithText("sends a file", substring = true).assertExists()
         org.junit.Assert.assertTrue("Accept on the notice at the top",
             compose.onAllNodesWithText("Accept").fetchSemanticsNodes().any { it.boundsInRoot.top < 400f })
-        compose.onNodeWithContentDescription("Decline").assertExists()
+        // rc4: Decline is a pill with its word now, on the notice at the top (the list has its own).
+        org.junit.Assert.assertTrue("Decline on the notice", compose.onAllNodesWithText("Decline").fetchSemanticsNodes().any { it.boundsInRoot.top < 400f })
         compose.onNodeWithText("Song.mp3").assertExists()
         shoot("beta59-receive")
         // Put off (swiped up, for later), it leaves nothing behind: the top bar under where it was answers at once.

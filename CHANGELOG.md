@@ -2,6 +2,28 @@
 
 Newest first.
 
+## 2.0.0-rc4 · 2026-12-11
+
+Batch B of the owner's rc2 test list: toasts and notifications (items 4, 5, 11), as the owner chose them (N-251). Batches C (slide-up frosted sheets, frosted glass) and D (tap feel) follow. Decisions N-252…N-255.
+
+**Changed**
+- **Toasts are one floating card, ColorOS 17-style** (item 4): frosted glass in your theme's colours (the app shows through, blurred, on Android 12 and later), a tile whose glyph says what happened (a tick, copy, bin, cloud upload, download, star, share, lock, move, an info mark, or a cross that shakes for errors), a **bold title** and a **softer line** under it ("Nothing to share" / "The folders are empty."), the action as a pill (Undo, Open), and a handle. **One at a time:** a newer message takes the place of the one showing; its glyph and words change in place with a small bounce, nothing stacks (N-252).
+- **PRISM's own notices are the same card** (item 5): files sent to this phone, a text from the hub, a broadcast starting: the glyph tile, a bold title with "Just now" at its side, the message, and the answers as pills under it (Decline in red, Accept in your accent; Copy, Open, Watch). A notice and a toast showing together stack, the notice first, never on top of each other. Swipe either up or aside to put it away (N-253).
+- **Notifications read like Brave's** (item 5): downloads, cloud transfers and hub transfers show what is moving as the title, **"18 MB / 2.98 GB"** under it, the **speed and time left** beside PRISM's name, the bar, and **Cancel**. PRISM Cloud's notice no longer runs over three lines, and on the lock screen it no longer names the file (N-254).
+- **Live Updates** (Android 16 and later, item 5): those three ask to be Live Updates: a chip with how far it is in the status bar, and a place at the top of the shade and the lock screen (ColorOS and HyperOS show them their own way; the phone's settings decide). This adds Android's normal permission for it, POST_PROMOTED_NOTIFICATIONS: nothing to allow, nothing private.
+- **Sending and receiving in the notification shade** (item 11): one notification per direction, "Sending 3 files to Pixel" and "Receiving a file from Laptop", with the file going now, how much of all of them is done, the speed, time left, the bar and Cancel. When they're through: "Sent 3 files to Pixel" with Open (to Share), and "Received 3 files" with Open, in the same place. On the lock screen without the names. A tap opens Share on Send or Receive (N-255).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-rc4 (312)`.
+- [ ] Copy a link, delete a file, star one, then quickly do two more things: one card drops from the top; each new message morphs into it (new glyph and words, a small bounce); swipe it up: it flies away.
+- [ ] A message with a hint (Files → More → Share with nothing picked): a bold title and a softer line under it.
+- [ ] An error (open a file no app opens): a cross in a red tile that shakes.
+- [ ] Scroll a list under a toast: the list shows through it, blurred, in the theme's colour. In Voltage, Sorbet and Dark too.
+- [ ] Send files to this phone from another device: the notice card asks, with Decline and Accept pills and "Just now"; tap Accept, and the "Receiving…" toast sits under any next notice, not on it.
+- [ ] Download a video, upload to the cloud, and send a file to another phone with PRISM in the background: each notification shows the name, "x MB / y GB", the speed and time left at the top, and Cancel works. On Android 16 (ColorOS 17, HyperOS 3) a chip with the percent shows in the status bar.
+- [ ] Receive 3 files with PRISM closed: "Receiving 3 files from …" with progress, then "Received 3 files" with Open in the same place.
+- [ ] Lock the phone during a cloud upload or a hub transfer: the lock screen doesn't show the file names.
+
 ## 2.0.0-rc3 · 2026-12-11
 
 Batch A of the owner's rc2 test list: the fixes (items 1, 2, 3, 6, 9, 12, 13, 14). Batches B (toasts and notifications), C (slide-up frosted sheets, frosted glass) and D (tap feel) follow, one build each, as the owner chose (N-251). Decisions N-244…N-250.

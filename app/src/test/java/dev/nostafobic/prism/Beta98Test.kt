@@ -28,6 +28,7 @@ import dev.nostafobic.prism.design.PrismTheme
 import dev.nostafobic.prism.design.ToastState
 import dev.nostafobic.prism.design.TopBanner
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -72,17 +73,17 @@ class Beta98Test {
         toast.show("Couldn't open Report.pdf.", error = true)
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         compose.mainClock.advanceTimeBy(800)
-        assertEquals(2, toast.stack.size)
+        // rc4 (owner: "make it one"): the newest takes the older one's place.
         assertEquals("the newest is current", "Couldn't open Report.pdf.", toast.current?.text)
-        val older = compose.onNodeWithText("Saved to Downloads / PRISM / Cloud").fetchSemanticsNode().boundsInRoot
+        assertTrue("one card", compose.onAllNodesWithText("Saved to Downloads / PRISM / Cloud").fetchSemanticsNodes().isEmpty())
         val newer = compose.onNodeWithText("Couldn't open Report.pdf.").fetchSemanticsNode().boundsInRoot
-        assertTrue("both at the top of the screen", newer.top < 400f && older.top < 500f)
+        assertTrue("at the top of the screen", newer.top < 400f)
         save("beta98-toasts")
-        // Each goes by itself.
+        // It goes by itself.
         compose.mainClock.advanceTimeBy(5_000)
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         compose.mainClock.advanceTimeBy(500)
-        assertTrue(toast.stack.isEmpty())
+        assertNull(toast.current)
     }
 
     @Test fun aFileRequestIsACompactBannerWithItsAnswers() {
@@ -101,7 +102,7 @@ class Beta98Test {
         val density = context.resources.displayMetrics.density
         compose.onNodeWithText("Accept").performClick()
         assertEquals("yes", answered)
-        compose.onNodeWithContentDescription("Decline").performClick()
+        compose.onNodeWithText("Decline").performClick()
         assertEquals("no", answered)
         save("beta98-compact-notice")
         // Compact: the title is one line, and the whole card is short (it had a file list and two wide buttons).

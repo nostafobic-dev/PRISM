@@ -19,6 +19,15 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.foundation.background
+import androidx.compose.ui.composed
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.RenderEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
@@ -96,5 +105,33 @@ fun rememberReducedMotion(): Boolean {
     val context = LocalContext.current
     return remember(context) {
         Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+}
+
+/** How much of the theme's colour lies over the blurred app behind frosted glass, and over plain content without blur. */
+internal const val FROST_LIVE = 0.72f
+internal const val FROST_STATIC = 0.97f
+
+/**
+ * rc4 (owner: a frosted glass look, "while keeping the theme vibe"): frosted theme glass for a floating card. Where the
+ * shell records its backdrop (Android 12+, live blur on), the part of the app behind the card shows through blurred,
+ * under a wash of [tint] ([FROST_LIVE]); elsewhere, and in tests, it's [tint] nearly solid ([FROST_STATIC]), so its
+ * words always read.
+ */
+fun Modifier.frost(shape: Shape, tint: Color): Modifier = composed {
+    val backdrop = LocalBackdrop.current
+    if (backdrop == null) return@composed this.background(tint.copy(alpha = FROST_STATIC * tint.alpha), shape)
+    val blur = rememberGraphicsLayer()
+    val radius = with(LocalDensity.current) { 28.dp.toPx() }
+    val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    this.onPlaced { place[0] = it }.drawBehind {
+        val at = place[0]?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
+        blur.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
+        blur.record { translate(backdrop.origin.x - at.x, backdrop.origin.y - at.y) { drawLayer(backdrop.layer) } }
+        val outline = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
+        clipPath(outline) {
+            drawLayer(blur)
+            drawRect(tint.copy(alpha = FROST_LIVE * tint.alpha))
+        }
     }
 }
