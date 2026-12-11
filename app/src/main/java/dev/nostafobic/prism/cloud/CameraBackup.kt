@@ -117,13 +117,6 @@ object CameraBackup {
             .putInt("waiting", status.waiting).putString("message", status.message).apply()
     }
 
-    /** Permissions to ask for. Android 14+ also offers "selected photos only". */
-    fun permissions(): Array<String> = when {
-        Build.VERSION.SDK_INT >= 34 -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
-        Build.VERSION.SDK_INT >= 33 -> arrayOf(Manifest.permission.READ_MEDIA_IMAGES, Manifest.permission.READ_MEDIA_VIDEO)
-        else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-    }
-
     private fun granted(context: Context, permission: String) = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
     /** Full access to photos and videos. */

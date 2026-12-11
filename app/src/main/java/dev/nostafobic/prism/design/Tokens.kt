@@ -93,7 +93,6 @@ object PrismColors {
     val Caution: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.caution
     val Critical: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.critical
 
-    val Violet: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.violet
     /** The highlight colour (selected checks, live dots, progress accents). */
     val Cyan: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.blue
     /** Running, live, sent and saved (beta67: the theme's success colour, so it reads in every theme). */

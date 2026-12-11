@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2.0.0-beta93 · 2026-12-11
+
+The clean-up before the first stable release (the owner: clean up any unnecessary code), finished in a second session after the first one stopped at its usage limit. Nothing new to use: the app is the same as beta92 with less inside.
+
+**Changed**
+- **Wi-Fi Direct and Fast transfer** (unused since beta11) moved out of the app into `removed_features/wifi-direct/`, with notes to bring them back. PRISM no longer asks for permission to change Wi-Fi settings and no longer declares the Wi-Fi Direct hardware feature (N-218).
+- **Code nothing used is gone:** the hub's old code sheets and picker, the browser's old download and tool paths, the file converter (and its line in Media → Settings), unused design pieces, an unused folder-backup helper and colour. Two unused libraries and data files Bouncy Castle and protobuf never read left the APK (N-218).
+- **For whoever works on PRISM next:** `docs/SKELETON.md` maps which file does what on each side and which files the sides share, so a bug on one side can be fixed without reading the others (N-219).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta93 (303)`.
+- [ ] It installs over beta92 and keeps everything: settings, theme, the cloud signed in, the Safe, downloads.
+- [ ] One quick pass per side: **Media** (analyze and download a link, play it, Library), **Hub** (start it, a browser pairs and sends a file, phone to phone, a broadcast), **Cloud** (opens, upload, download, a song plays), **Files** (browse, Clean, Apps).
+- [ ] Media → Settings: no line about "the converter" under Download presets.
+- [ ] Everything in beta92's and beta91's **Test this** below.
+
 ## 2.0.0-beta92 · 2026-12-08
 
 The owner didn't like beta91's tinted band behind Continue watching and chose "Just bigger cards" from four ideas (an ambient glow from the video's picture, a big resume card, bigger cards, a glow under each card).

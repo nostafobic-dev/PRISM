@@ -106,7 +106,6 @@ fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
                     bitrates.map { it to if (it.isBlank()) "Best" else "$it kbps" }, { v -> store.setPreferences { it.copy(audioBitrate = v) } },
                     Modifier.weight(1f))
             }
-            Note("The converter uses the same bitrate and maximum resolution.")
             GlassDivider()
             SectionTitle("Site cookies", if (prefs.cookiesImported) "Cookies file imported" else "Import a Netscape cookies file for sites that need your sign-in.")
             dev.nostafobic.prism.design.ButtonRow {

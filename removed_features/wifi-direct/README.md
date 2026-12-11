@@ -31,7 +31,8 @@ Removed from the app at commit `bbb1bf2` (the last commit that still has it in `
    build removes the old key).
 6. `HubAccess`: the two J-PAKE helpers below.
 7. `AndroidManifest.xml`: `android.permission.CHANGE_WIFI_STATE` (and `NEARBY_WIFI_DEVICES` on Android 13+ for Wi-Fi
-   Direct discovery). That's a permission change: update the privacy policy and ask the owner.
+   Direct discovery), and `<uses-feature android:name="android.hardware.wifi.direct" android:required="false" />`
+   (removed in beta93). That's a permission change: update the privacy policy and ask the owner.
 8. Show the panel again (`FastTransferPanel`) where the owner wants it, and update GUIDE.md and the privacy policy.
 
 The J-PAKE helpers that were in `HubAccess`:

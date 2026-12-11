@@ -2,6 +2,15 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta93: clean-up before the stable release
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Wi-Fi Direct + Fast transfer → `removed_features/wifi-direct/` (code, tests, hub hooks, setting, J-PAKE helpers, `CHANGE_WIFI_STATE`, the `wifi.direct` feature line) | ✅ code; suite green without their tests (N-218) |
+| 2 | Dead code (R8 `-printusage`, resource scan), two unused libraries and unread APK data removed | ✅ code + full suite (N-218) |
+| 3 | Leftovers: the converter note in Media → Settings, `CameraBackup.permissions`, `PrismColors.Violet`, README and ARCHITECTURE listings | ✅ code + full suite |
+| 4 | `docs/SKELETON.md`: files per side and tab, cross-side links, symptom → files, tests per side | ✅ docs (N-219) |
+
 ## 2.0.0-beta92: bigger Continue watching cards
 
 | # | Item | Status |

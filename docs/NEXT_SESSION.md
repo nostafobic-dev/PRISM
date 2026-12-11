@@ -13,6 +13,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 ### Now
 
+- **beta93 (clean-up before stable, finished; code map `docs/SKELETON.md`):** done and pushed by session `01U8AQVk` (the owner's second account). Waiting for the owner's bug list before stable. Next: versionCode **304**, decisions from **N-220**; after the bug list, R8 + release signing + the release workflows (owner's decisions in the 2026-12-08 00:45 entry).
 - **beta73 (tabs glide):** done and pushed by session `011tLBP4`; waiting for the owner's phone test.
 - **beta92 (Continue watching: bigger cards):** done and pushed by session `011tLBP4`; waiting for the owner's test (with beta91's list). Next: versionCode **303**, decisions from **N-218**.
 - **beta91 (owner's last-test list):** done and pushed by session `011tLBP4`; waiting for the owner's test.
@@ -36,6 +37,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 ### Entries
 
+- 2026-12-11 09:05 · `01U8AQVk` · beta93 · Started on the owner's second account (the first hit its weekly limit). Owner: check that `011tLBP4`'s clean-up landed and nothing is broken, finish it, and write a skeleton file so a bug on one side needs only that side's files; then wait for the owner's bug list. Found: M93 pushed and complete (builds; leftovers: the manifest's `wifi.direct` feature line, the converter note in Media → Settings, `CameraBackup.permissions`, `PrismColors.Violet`, README/ARCHITECTURE listings of removed files). Steps 2–3 of stable prep (R8 + RC, workflows) not started.
 - 2026-12-08 01:20 · `011tLBP4` · stable prep · Step 1 (cleanup) done: Wi-Fi Direct → `removed_features/wifi-direct/` (README with restore steps and the removed hub hooks), dead code and two unused libraries removed, APK data excludes, guide fixed (N-218). Suite 494 tests (1 skipped, 0 failed; the removed features' tests went with them). Next: step 2, R8 + release signing from secrets + 2.0.0-rc1 APK; step 3, workflows (TDLib from source, signed release on tag).
 - 2026-12-08 00:45 · `011tLBP4` · stable prep · Owner: clean unneeded code/assets, make the stable APK, say what's left. Owner decided: Wi-Fi Direct code → `removed_features/wifi-direct/`; release key is the owner's own, created by them and stored as a GitHub secret (never in the repo); stable app ID `dev.nostafobic.prism`; R8 shrinking on (phone-test a release candidate first); TDLib built from Telegram's source in GitHub Actions. Doing: (1) cleanup, (2) R8 + RC APK, (3) workflows. Found with R8 -printusage: ~70 unreachable classes (Wi-Fi Direct, old hub library/convert/download paths, unused kit pieces), 2 unused libraries (media3-ui-compose, ui-tooling-preview).
 - 2026-12-08 00:30 · `011tLBP4` · beta92 · **Done and pushed.** Full suite 531 tests (2 skipped, 0 failed); lint and assembleOptimized pass; APK versionCode 302, 16 KB aligned. Sent `PRISM-2.0.0-beta92-302-arm64-v8a-optimized.apk` and the screenshot. Next: the owner's test of beta91 + beta92; then repo set-up and the first stable release (owner to decide signing key and app ID). versionCode 303, decisions from N-218.
@@ -103,7 +105,8 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 
 ## Where we stopped
 
-- **Last release:** `2.0.0-beta87`, versionCode **297**, commit `M87` on `main`: `AppIcons.following`, `themeChosen`, `AppIconPrompts` at the root, the Day/Night question with "Do this every time", the Auto question, You › App icon › Change with day and night (N-195). Tests: `Beta87Test`.
+- **Last release:** `2.0.0-beta93`, versionCode **303**, commit `M93` on `main`: the clean-up before stable finished (N-218) and `docs/SKELETON.md` (N-219). No behaviour change.
+- **beta87:** `2.0.0-beta87`, versionCode **297**, commit `M87` on `main`: `AppIcons.following`, `themeChosen`, `AppIconPrompts` at the root, the Day/Night question with "Do this every time", the Auto question, You › App icon › Change with day and night (N-195). Tests: `Beta87Test`.
 - **beta86:** `2.0.0-beta86`, versionCode **296**, commit `M86` on `main`: Signal's icon (midnight tile, orange mark) and its intro as an orange beacon (N-194). Tests: `Beta86Test`.
 - **beta85:** `2.0.0-beta85`, versionCode **295**, commit `M85` on `main`: an app icon per theme (`tools/logo/icons.py`), launcher aliases (`.MainActivity` default, `.Icon<Theme>`), the real activity renamed `PrismActivity`, `AppIcons` (apply, current, changes), offered on theme pick and in You › App icon with Restore default icon (N-193). Tests: `Beta85Test`.
 - **beta84:** `2.0.0-beta84`, versionCode **294**, commit `M84` on `main`: speed and time left under Share's progress bars (`design/TransferRate.kt`, N-191); the Glass tab bar's pill zooms past the bar while dragging, its glass in its own layer (N-192). Tests: `Beta84Test`.
@@ -155,7 +158,7 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
 - **beta51:** `2.0.0-beta51`, versionCode **261**, commit `M51` on `main`: full-screen swipe zones (left brightness, right volume, middle swipe down minimizes; N-109), a cloud document's progress on its row while it opens (N-110), connection health on phones that cut PRISM's sockets (Phone paused, reconnect at once when unblocked, when stuck 20 s or back on screen; file traffic counts as connected) and a Reconnect button (N-107), a phone-maker background guide with settings intents only (N-108). The owner said this finishes the Cloud side.
 - **Offer the owner (needs their OK, privacy policy):** `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` for a one-tap "let PRISM run in the background" dialog. Not added in beta51 (N-108).
 - **beta50:** `2.0.0-beta50`, versionCode **260**, commit `M50` on `main`: video cards two to a row in Files → Videos and Cloud → Videos (`VideoTile`, `videoRows`; N-105), cloud Kinds Photos/Videos/Audio/Documents (no Backups), songs stream right after upload (N-106), generic-type files sorted by extension. beta49 (`M49`) fixed the Library crash (ICU regex, N-104); beta48 the mini bar flash (N-103).
-- **Next:** versionCode **298**, versionName `2.0.0-beta88` (or the stable `2.0.0` when the owner says so), commit `M88: …`, decisions from **N-196**.
+- **Next:** versionCode **304**, versionName `2.0.0-beta94` (or `2.0.0-rc1` / the stable `2.0.0` when the owner says so), commit `M94: …`, decisions from **N-220**.
 - **Waiting for:** the owner's phone test of beta53 (Hub) and beta52/beta51 (and whether the drops in recents stop on HyperOS 4 with the guide's switches on). From beta50: Ask whether old songs show under Cloud → Audio now (if not, under Documents, and with what file ending); the "gone" report wasn't confirmed.
 - **beta47 delivered** (the owner's list, with VLC and YouTube recordings as examples; "don't copy, get the base idea"):
   1. Locked player: one tap shows the overlay (name, times, progress line, slider), the next tap hides it; a swipe only shows it; 5 s auto-hide. `SwipeToUnlock` (design/Media.kt) nudges on a tap, fills a trail, fades the label, glints at rest (N-99).
@@ -177,7 +180,8 @@ The owner runs **two Claude accounts at the same time** on this repo (2026-12-06
   - `app/build.gradle.kts`: bump `versionCode` and `versionName`.
   - `CHANGELOG.md`: new section at the top with **Changed** and **Test this** (first line: "**You → PRISM** reads `<version> (<code>)`").
   - `docs/ROADMAP.md`: a table for the beta (✅ code + tests, N-xx).
-  - `docs/DECISIONS.md`: a row per choice (next number **N-196**).
+  - `docs/DECISIONS.md`: a row per choice (next number **N-220**).
+  - `docs/SKELETON.md`: when a file is added, moved, renamed or deleted, or two sides get linked.
   - `docs/STATUS.md`: the "Written …" line and a row in Done.
   - `README.md`: the status line and the three APK names.
   - `RECALL.md`: a row (owner's words, what was built) and the **Version** line.
@@ -228,6 +232,8 @@ timeout 590 ./gradlew --init-script tools/cloud/mirror.gradle :app:testDebugUnit
 - Tests: `Beta38…Beta47Test`, `PlayerScreenshotTest`, `VideoGroupsTest`. For mid-animation checks set `compose.mainClock.autoAdvance = false` before the click.
 
 ## The app (code map)
+
+The full map is **`docs/SKELETON.md`** (files per side and tab, links between sides, symptom → files, tests per side). The short version:
 
 - **App-wide:** `CrashLog.kt`, `AppLock.kt`, `PrismLog` (beta log), `SystemCheck.kt`.
 - **Frame:** four sides in `ui/shell/Destination.kt`, `ui/shell/PrismShell.kt` (side turn, tab slides, mini slot), `ui/shell/Page.kt`, `AppChrome.kt`, `SidesMenu.kt`, `WelcomeTour.kt`, `design/PrismOverscroll.kt`.

@@ -11,7 +11,9 @@ This document describes the app as it is today and as each milestone shapes it. 
 5. **Pure logic is unit-tested on the JVM.** Android-facing code stays thin. Screens are checked with screenshot tests.
 6. **Never log secrets.** Codes, cookies, tokens and passphrases never reach logs, crash reports or analytics.
 
-## Today (2.0.0-beta01)
+## Where it started (2.0.0-beta01)
+
+> **The current file-by-file map is [SKELETON.md](SKELETON.md).** The tree below is the beta01 starting point and is kept as history: since then the app gained four sides, a player, PRISM Cloud's Safe, photo albums and themes, and lost the Tools/Vault tabs, the hub's browser downloads and converter, Nearby and Fast transfer (`removed_features/wifi-direct/`) and the remote tunnels (`removed_features/remote-tunnels/`).
 
 ```
 dev.nostafobic.prism
