@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2.0.0-rc2 · 2026-12-11
+
+The release candidate again, with the three loopholes found next to the owner's item 1 fixed (N-242).
+
+**Changed**
+- **Folders in a selection are no longer skipped.** Files → More → Share shares the files inside picked folders (up to 500 at once); Move to the Safe moves picked folders whole, with their sub-folders. Cloud → Save saves picked folders with their folders kept (Downloads / PRISM / Cloud / Trip / Day 2 …); Share shares their files (up to 100, since each is downloaded first).
+- **Remove from album:** in an album (Files or Cloud), More → Remove from album takes the pictures out of it without deleting them; they stay in Photos, and Move to album puts them back in one. Delete in an album now says it deletes the pictures themselves, not only from the album.
+- **Selections stay true:** after a refresh, or a file deleted on another phone or by another app, the selection drops what's gone, so its count and Select all are right (Files, Large files, Duplicates, Cloud, Library).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-rc2 (310)`; everything in rc1's Test this list (it wasn't tested yet).
+- [ ] Files: pick a folder and a file → More → Share: the share sheet gets the folder's files too. Pick a folder → More → Move to the Safe: it shows in the Safe with its sub-folders, and leaves the phone.
+- [ ] Cloud: pick a folder with a sub-folder → Save: Downloads / PRISM / Cloud has the folder and sub-folder. Save it again: nothing is copied twice. Pick a folder → Share.
+- [ ] Open an album → pick two photos → More → Remove from album: they leave the album, still in Photos; Files → Images → hold one → More → Move to album puts it back. Delete in an album: the dialog says it deletes them.
+- [ ] Select a few files in Cloud, delete one of them from another phone (or a file in Files with another app), pull to refresh: the count drops.
+
 ## 2.0.0-rc1 · 2026-12-11
 
 Release candidate: the last item of the owner's list before stable (13: "sudden fps drops, specially when you open the app after a while and switch tabs … maybe we didn't shrink the code (R8)"). It wasn't shrunk: every beta skipped R8 on purpose until a build could be checked on a phone (N-26). This is that build.

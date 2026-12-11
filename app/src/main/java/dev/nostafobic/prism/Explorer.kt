@@ -279,6 +279,18 @@ internal fun NameDialog(title: String, initial: String, action: String, dismiss:
     }) { GlassField(name, { name = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "Name") }
 }
 
+/**
+ * rc2 (owner's item-1 loophole C: after a refresh, or a change from another phone, a selection kept things that were
+ * gone, so its count and Select all were off): whenever the list behind a selection changes, picks no longer in
+ * [present] are dropped. Nothing happens while the list is still loading (null).
+ */
+@Composable
+internal fun <T> PruneSelection(selected: androidx.compose.runtime.snapshots.SnapshotStateList<T>, present: Collection<T>?) {
+    androidx.compose.runtime.LaunchedEffect(present) {
+        if (present != null && selected.isNotEmpty()) { val keep = present.toHashSet(); selected.retainAll { it in keep } }
+    }
+}
+
 @Composable
 internal fun ConfirmDelete(count: Int, dismiss: () -> Unit,
     note: String = "They're removed from the phone for good. Folders are deleted with everything in them.", confirm: () -> Unit) {

@@ -123,6 +123,8 @@ Not scheduled; after the plan's steps unless the owner picks one sooner.
 
 Items 1 and 2: done in beta89 (the ball takes each theme's own colours per tab).
 
+4. **Split the biggest files** (owner, 2026-12-11, for later, in a session of its own): `CloudScreen.kt` (about 2,700 lines) and `cloud/Cloud.kt` (about 2,450) into files of a few hundred lines, one part each (for example the Backup list, the Upload picker, Cloud settings, sign-in; the transfer engine, the Safe, sharing), each with a header saying what it covers, mapped in `docs/SKELETON.md`. No behaviour change; tested on the phone with the next release candidate.
+
 ## Left: limits in what's built
 
 1. **Phone-to-phone sending runs in the app, not a service.** A long transfer continues while PRISM is in the background, but Android may stop it if the phone is short of memory; keep PRISM open for big files.

@@ -376,6 +376,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         else { selected.add(file.path); dev.nostafobic.prism.design.PrismHaptics.select(view) }
     }
     fun chosen(): List<File> = selected.map(::File)
+    PruneSelection(selected, files?.map { it.path })
     BackHandler(selecting) { stop() }
     val install = rememberInstaller()
     val viewer = rememberImageViewer()
@@ -612,7 +613,9 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         newFolder = false
         if (PhoneFiles.makeFolder(folder, name) == null) toast.show("Couldn't create that folder.", error = true) else reload++
     }
-    if (deleting.isNotEmpty()) ConfirmDelete(deleting.size, { deleting = emptyList() }) {
+    if (deleting.isNotEmpty()) ConfirmDelete(deleting.size, { deleting = emptyList() },
+        note = if (album != null) "They're deleted from the phone for good, not only from this album. To keep them, use More → Remove from album."
+            else "They're removed from the phone for good. Folders are deleted with everything in them.") {
         val targets = deleting
         deleting = emptyList()
         scope.launch {
@@ -626,13 +629,31 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         val single = selected.singleOrNull()?.let(::File)
         val allStarred = selected.isNotEmpty() && selected.all { it in starred }
         dev.nostafobic.prism.design.GlassMenu(listOfNotNull(
-            dev.nostafobic.prism.design.MenuItem(R.drawable.ic_share, "Share") { shareFiles(context, chosen().filter { it.isFile }) },
+            // rc2 (owner's item-1 loophole A: folders in a selection were skipped silently): folders share what's in them.
+            dev.nostafobic.prism.design.MenuItem(R.drawable.ic_share, "Share") {
+                val picks = chosen()
+                scope.launch {
+                    val list = withContext(Dispatchers.IO) { phoneFilesOf(picks) }
+                    when {
+                        list.isEmpty() -> toast.show("Nothing to share: the folders are empty.")
+                        list.size > PHONE_SHARE_LIMIT -> toast.show("That's ${list.size} files: share up to $PHONE_SHARE_LIMIT at once, or make a ZIP.", error = true)
+                        else -> shareFiles(context, list)
+                    }
+                }
+            },
             dev.nostafobic.prism.design.MenuItem(if (allStarred) R.drawable.ic_star_filled else R.drawable.ic_star, if (allStarred) "Remove star" else "Star") {
                 val on = !selected.all { it in starred }
                 selected.forEach { path -> if ((path in starred) != on) Starred.toggle(context, path) }
                 toast.show(if (on) "Starred" else "Stars removed"); reload++
             },
             dev.nostafobic.prism.design.MenuItem(R.drawable.ic_archive, "Compress to ZIP") { zipping = true },
+            // rc2 (owner's item-1 loophole B): in an album, pictures can leave it without being deleted.
+            if (album != null) dev.nostafobic.prism.design.MenuItem(R.drawable.ic_close, "Remove from album") {
+                val ids = selected.toList()
+                dev.nostafobic.prism.photos.PhotoAlbums.remove(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Phone, ids)
+                stop(); dev.nostafobic.prism.design.PrismHaptics.confirm(view)
+                toast.show(if (ids.size == 1) "Removed from ${albumSet.label(album)}; it's still on your phone" else "Removed ${ids.size} from ${albumSet.label(album)}; they're still on your phone")
+            } else null,
             // beta77: with albums on, photos and videos can be put in another album (or a new one).
             if (albumsWork != dev.nostafobic.prism.photos.PhotoAlbums.Work.Off && chosen().any { PhoneFiles.kind(it.name) == FileKind.Image })
                 dev.nostafobic.prism.design.MenuItem(R.drawable.ic_albums, "Move to album") { movingTo = true } else null,
@@ -640,17 +661,23 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             dev.nostafobic.prism.design.MenuItem(R.drawable.ic_info, "Details") { details = true },
             dev.nostafobic.prism.design.MenuItem(R.drawable.ic_lock_folder, "Move to the Safe") {
                 val list = chosen().filter { it.isFile }
+                // rc2 (owner's item-1 loophole A): folders go into the Safe whole, as the Cloud's Upload → Move does.
+                val folders = chosen().filter { it.isDirectory }
                 val cloud = Cloud.get(context)
                 when {
-                    list.isEmpty() -> toast.show("Pick files to move to the Safe.")
+                    list.isEmpty() && folders.isEmpty() -> toast.show("Pick files or folders to move to the Safe.")
                     cloud.engineFor(dev.nostafobic.prism.cloud.CloudSpace.Safe) == null -> toast.show("Open the Safe first: Cloud side → Safe.", error = true)
                     else -> {
                         // Each original leaves the phone once it's safely in the Safe (or the Safe already has the same file).
-                        cloud.uploadFiles(list, dev.nostafobic.prism.cloud.CloudIndex.ROOT, dev.nostafobic.prism.cloud.CloudSpace.Safe) { file, ok ->
+                        if (list.isNotEmpty()) cloud.uploadFiles(list, dev.nostafobic.prism.cloud.CloudIndex.ROOT, dev.nostafobic.prism.cloud.CloudSpace.Safe) { file, ok ->
                             if (ok) PhoneFiles.delete(context, file)
                         }
+                        folders.forEach { cloud.uploadFolderInto(it, dev.nostafobic.prism.cloud.CloudIndex.ROOT, dev.nostafobic.prism.cloud.CloudSpace.Safe, removeOriginals = true) }
                         stop(); fly.fly(R.drawable.ic_lock, "logo")
-                        toast.show(if (list.size == 1) "Moving ${list[0].name} to the Safe" else "Moving ${list.size} files to the Safe")
+                        val things = listOfNotNull(
+                            list.takeIf { it.isNotEmpty() }?.let { if (it.size == 1) it[0].name else "${it.size} files" },
+                            folders.takeIf { it.isNotEmpty() }?.let { if (it.size == 1) "the folder ${it[0].name}" else "${it.size} folders" })
+                        toast.show("Moving ${things.joinToString(" and ")} to the Safe")
                     }
                 }
             },
@@ -826,6 +853,19 @@ internal fun uploadMessage(files: List<File>, folders: List<File>): String {
     return "Uploading " + things.joinToString(" and ")
 }
 
+/** rc2: the most phone files one share sheet gets (Android carries their list in one message). */
+internal const val PHONE_SHARE_LIMIT = 500
+
+/**
+ * rc2 (owner's item-1 loophole A): the files of [picks], a folder's with everything inside it (hidden ones left out,
+ * as uploads do). Runs on the disk, so off the main thread.
+ */
+internal fun phoneFilesOf(picks: List<File>): List<File> = picks.flatMap { pick ->
+    if (pick.isDirectory) pick.walkTopDown().onEnter { it == pick || !it.name.startsWith(".") }
+        .filter { it.isFile && !it.name.startsWith(".") }.toList()
+    else listOf(pick).filter { it.isFile }
+}.distinctBy { it.path }
+
 private fun shareFiles(context: android.content.Context, files: List<File>) {
     val uris = ArrayList(files.filter { it.isFile }.map { GrabFiles.uriFor(context, it) })
     if (uris.isEmpty()) return
@@ -948,6 +988,7 @@ private fun LargeFiles(prefs: Preferences) {
     val selected = remember { mutableStateListOf<String>() }
     var confirm by remember { mutableStateOf(false) }
     val files by produceState<List<PhoneFile>?>(null, reload, prefs.largeMb) { value = PhoneFiles.large(context, prefs.largeMb * 1024L * 1024L) }
+    PruneSelection(selected, files?.map { it.path })
     val chosen = files.orEmpty().filter { it.path in selected }
     PrismLazyPage {
         item(key = "title") { LargeTitle("Clean", "Free space: the biggest files, and copies of the same file.") }
@@ -1013,6 +1054,7 @@ private fun Duplicates() {
             job = null
         }
     }
+    PruneSelection(selected, groups?.flatten()?.map { it.path })
     val chosen = groups.orEmpty().flatten().filter { it.path in selected }
     PrismLazyPage {
         item(key = "title") { LargeTitle("Clean", "Free space: the biggest files, and copies of the same file.") }

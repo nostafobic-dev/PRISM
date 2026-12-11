@@ -4,7 +4,7 @@ The map to read **instead of the source** when something breaks. Find the side (
 only the files listed there, follow its **Links out** only if the bug crosses them, and run that side's tests. Leave
 the other sides alone.
 
-Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-rc1`). **Keep it current:** when a commit adds, moves, renames or
+Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-rc2`). **Keep it current:** when a commit adds, moves, renames or
 deletes a file, or makes one side call another, update this file in the same commit (CLAUDE.md asks for it).
 
 Paths below are relative to `app/src/main/java/dev/nostafobic/prism/` unless they start with `app/`, `docs/` or
@@ -62,7 +62,7 @@ dispatch is the `when (current)` in `PrismApp` (`AppChrome.kt`).
 | `AppLock.kt` | App lock cover + biometric check. |
 | `PrivacyScreen.kt` (+ `app/src/main/assets/privacy.md` = `PRIVACY.md`) | Policy shown once; `PrivacyPolicy.VERSION` must bump with any policy change (`PrivacyTest` checks both copies match and the version). |
 | `Models.kt` | `Preferences` (every setting) and `GrabStore` (SharedPreferences `grab` + the download queue flow), `DownloadJob`, formatting helpers. Adding a setting = field + read + write here. |
-| `Storage.kt` | `GrabFiles`: save locations (Downloads/PRISM, picked folder), `publish` into shared storage, Uri helpers (`fromUri`, `uriFor`, `open`, `mimeType`); `sanitizeName`. |
+| `Storage.kt` | `GrabFiles`: save locations (Downloads/PRISM, picked folder), `publish` into shared storage (rc2: `inside` sub-folders, cleaned by `insideParts`), Uri helpers (`fromUri`, `uriFor`, `open`, `mimeType`); `sanitizeName`. |
 | `CrashLog.kt` | `PrismApplication` (app class: crash report, beta log, vibration setting). |
 | `PrismLog.kt` | Beta log (test builds only). Never log codes, passwords, keys, names, message text (N-51). |
 | `SystemCheck.kt`, `FrameStats.kt` | Phone check during the opening (into the beta log); JankStats per tab. |
@@ -274,7 +274,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin). Look at `app/build/sc
 
 | Shared file | Used by | A change here can break |
 |---|---|---|
-| `Explorer.kt` | Files, Cloud, Hub Share, Media Library (selection bar, delete dialog) | rows, selection bar, menus on four sides |
+| `Explorer.kt` | Files, Cloud, Hub Share, Media Library (selection bar, delete dialog, rc2: `PruneSelection`) | rows, selection bar, menus on four sides |
 | `VideoCards.kt`, `VideoGroups.kt` | Media Library, Files, Cloud | video grids, series grouping |
 | `AlbumsUi.kt`, `photos/*` | Files, Cloud | albums on both sides |
 | `ImageViewer.kt`, `MediaGrid.kt` | Files, Cloud, frame | picture viewing, photo grids |

@@ -320,6 +320,7 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
     fun hold(list: List<LibraryItem>) { if (!selecting) { selecting = true; selected.addAll(list.map(::keyOf).filter { it !in selected }) } else toggleGroup(list) }
     // What Select all covers: what the page shows (inside a series, that series).
     val selectable by androidx.compose.runtime.rememberUpdatedState(if (group != null && kind == LibraryKind.Video) group.items else shown)
+    PruneSelection(selected, media?.map(::keyOf))
     val chosen = { media.orEmpty().filter { keyOf(it) in selected } }
     val bars = dev.nostafobic.prism.ui.shell.LocalShellBars.current
     androidx.compose.runtime.DisposableEffect(selecting) {

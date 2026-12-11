@@ -1872,13 +1872,15 @@ class Cloud private constructor(private val context: Context) {
 
     /** Saves [node] to the phone (Downloads / PRISM / Cloud, or the chosen folder). */
     /** Downloads [node] and saves it in the phone's Cloud folder; finishes even if the screen that asked is left. */
-    suspend fun save(node: CloudNode, destination: dev.nostafobic.prism.Destination, space: CloudSpace = CloudSpace.Cloud): dev.nostafobic.prism.SavedFile =
+    suspend fun save(node: CloudNode, destination: dev.nostafobic.prism.Destination, space: CloudSpace = CloudSpace.Cloud,
+        inside: List<String> = emptyList()): dev.nostafobic.prism.SavedFile =
         scope.async {
             // beta94 (owner: saving from the cloud made a second copy of a file already on the phone): the same name and
             // size already in Downloads / PRISM / Cloud is that file; nothing is downloaded.
-            withContext(Dispatchers.IO) { GrabFiles.existing(context, destination.copy(section = "Cloud"), node.name, node.size) }?.let { return@async it }
+            // rc2: [inside] is the path of a saved folder's file under Cloud (the folder's own name first).
+            withContext(Dispatchers.IO) { GrabFiles.existing(context, destination.copy(section = "Cloud"), node.name, node.size, inside) }?.let { return@async it }
             val file = fetchToCache(node, space)
-            withContext(Dispatchers.IO) { GrabFiles.publish(context, file, destination.copy(section = "Cloud"), node.name) }
+            withContext(Dispatchers.IO) { GrabFiles.publish(context, file, destination.copy(section = "Cloud"), node.name, inside) }
         }.also { d -> jobs += d; d.invokeOnCompletion { jobs.remove(d) } }.await()
 
     private val jobs = java.util.concurrent.CopyOnWriteArrayList<Job>()

@@ -1242,6 +1242,26 @@ internal fun sortCloud(nodes: List<CloudNode>, sort: FileSort, counts: Map<Strin
 }
 
 /** How big a selection is, folders with everything in them. */
+/**
+ * rc2 (owner's item-1 loophole A: Save and Share skipped the folders in a selection): the files of [chosen], each with
+ * the folders between the chosen folder and it (the chosen folder's own name first), so a saved folder keeps its
+ * shape on the phone. A chosen file has no folders.
+ */
+/** rc2: the most cloud files Share downloads for one share sheet. */
+internal const val SHARE_LIMIT = 100
+
+internal fun cloudFilesOf(index: CloudIndex?, chosen: List<CloudNode>): List<Pair<CloudNode, List<String>>> {
+    index ?: return chosen.filter { !it.folder }.map { it to emptyList() }
+    val seen = HashSet<String>()
+    return chosen.flatMap { pick ->
+        if (!pick.folder) listOf(pick to emptyList())
+        else index.descendants(pick.id).mapNotNull { index.get(it) }.filter { !it.folder }.map { file ->
+            val folders = index.path(file.parent)
+            file to folders.drop(folders.indexOfFirst { it.id == pick.id }.coerceAtLeast(0)).map { it.name }
+        }
+    }.filter { seen.add(it.first.id) }
+}
+
 private fun selectionBytes(index: CloudIndex?, ids: List<String>): Long {
     index ?: return 0
     val chosen = ids.mapNotNull { index.get(it) }
@@ -1338,6 +1358,7 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         else { selected.add(id); dev.nostafobic.prism.design.PrismHaptics.select(view) }
     }
     fun nodes(): List<CloudNode> = selected.mapNotNull { index?.get(it) }
+    PruneSelection(selected, if (index == null) null else entries.map { it.id })
     BackHandler(selecting) { stop() }
     // beta25: photos as the Google Photos-style grid; a picture opens growing out of its tile and lands back.
     // beta50 (owner): videos are their own kind, two to a row like the Library's.
@@ -1389,12 +1410,15 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         }
     }
     fun openExternally(node: CloudNode) = fetching(node) { file -> openGrowing(view, GrabFiles.uriFor(context, file), node.name, bounds[node.id]) }
-    fun save(files: List<CloudNode>) {
+    fun save(picks: List<CloudNode>) {
+        // rc2: chosen folders are saved with everything in them, as folders under Cloud.
+        val files = cloudFilesOf(index, picks)
+        if (files.isEmpty()) { toast.show("Nothing to save: the folders are empty."); return }
         stop()
         fly.fly(R.drawable.ic_download, "tab:cloud-backup")
-        toast.show(if (files.size == 1) "Saving ${files[0].name}" else "Saving ${files.size} files")
+        toast.show(if (files.size == 1) "Saving ${files[0].first.name}" else "Saving ${files.size} files")
         scope.launch {
-            val results = files.map { node -> runCatching { cloud.save(node, prefs.destination, space) }.getOrNull() }
+            val results = files.map { (node, inside) -> runCatching { cloud.save(node, prefs.destination, space, inside) }.getOrNull() }
             val saved = results.count { it != null }
             val already = results.count { it?.existed == true }
             if (saved == files.size) dev.nostafobic.prism.design.PrismHaptics.confirm(view)
@@ -1407,7 +1431,11 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         }
     }
     /** Share needs the files on the phone: they're downloaded first (to PRISM's cache), then handed to the share sheet. */
-    fun share(files: List<CloudNode>) {
+    fun share(picks: List<CloudNode>) {
+        // rc2: chosen folders share what's in them; each file is downloaded first, so not too many at once.
+        val files = cloudFilesOf(index, picks).map { it.first }
+        if (files.isEmpty()) { toast.show("Nothing to share: the folders are empty."); return }
+        if (files.size > SHARE_LIMIT) { toast.show("That's ${files.size} files: share up to $SHARE_LIMIT at once, or Save them.", error = true); return }
         stop()
         toast.show(if (files.size == 1) "Getting ${files[0].name} ready…" else "Getting ${files.size} files ready…")
         scope.launch {
@@ -1490,20 +1518,19 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
                 })
             }
             bars.bottom = {
-                val files = { nodes().filter { !it.folder } }
                 SelectionBar(selected.isNotEmpty(), listOfNotNull(
                     SelectionKey(R.drawable.ic_download, if (safe) "Save copy" else "Save") {
-                        val list = files()
+                        val list = nodes()
                         when {
-                            list.isEmpty() -> toast.show("Pick files to save; folders are saved file by file.")
+                            list.isEmpty() -> toast.show("Pick files or folders to save.")
                             safe -> exporting = list
                             else -> save(list)
                         }
                     },
                     SelectionKey(R.drawable.ic_move, "Move") { moving = true },
                     if (safe) null else SelectionKey(R.drawable.ic_share, "Share") {
-                        val list = files()
-                        if (list.isEmpty()) toast.show("Pick files to share.") else share(list)
+                        val list = nodes()
+                        if (list.isEmpty()) toast.show("Pick files or folders to share.") else share(list)
                     },
                     SelectionKey(R.drawable.ic_trash, "Delete", danger = true) { deleting = selected.toList() },
                     SelectionKey(R.drawable.ic_more, "More") { more = true },
@@ -1654,8 +1681,11 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
     if (deleting.isNotEmpty()) {
         val list = deleting.mapNotNull { index?.get(it) }
         ConfirmDelete(list.size, { deleting = emptyList() },
-            note = if (safe) "They're removed from the Safe for good. Folders are deleted with everything in them."
-                else "They're deleted from your Telegram for good. Folders are deleted with everything in them.") {
+            note = when {
+                safe -> "They're removed from the Safe for good. Folders are deleted with everything in them."
+                album != null -> "They're deleted from your Telegram for good, not only from this album. To keep them, use More → Remove from album."
+                else -> "They're deleted from your Telegram for good. Folders are deleted with everything in them."
+            }) {
             list.forEach { cloud.delete(it.id, space) }
             deleting = emptyList(); stop()
             dev.nostafobic.prism.design.PrismHaptics.confirm(view)
@@ -1667,6 +1697,13 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         dev.nostafobic.prism.design.GlassMenu(listOfNotNull(
             one?.takeIf { !it.folder }?.let { node -> dev.nostafobic.prism.design.MenuItem(R.drawable.ic_eye, "Open in another app") { stop(); if (safe) external = node else openExternally(node) } },
             one?.let { node -> dev.nostafobic.prism.design.MenuItem(R.drawable.ic_edit, "Rename") { renaming = node } },
+            // rc2 (owner's item-1 loophole B): in an album, pictures can leave it without being deleted.
+            if (album != null) dev.nostafobic.prism.design.MenuItem(R.drawable.ic_close, "Remove from album") {
+                val ids = selected.toList()
+                dev.nostafobic.prism.photos.PhotoAlbums.remove(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud, ids)
+                stop(); dev.nostafobic.prism.design.PrismHaptics.confirm(view)
+                toast.show(if (ids.size == 1) "Removed from ${albumSet.label(album)}; it's still in your cloud" else "Removed ${ids.size} from ${albumSet.label(album)}; they're still in your cloud")
+            } else null,
             // beta77: with the cloud's albums on, photos and videos can be put in another album (or a new one).
             if (!safe && albumsWork != dev.nostafobic.prism.photos.PhotoAlbums.Work.Off && nodes().any { it.kind == CloudNode.Kind.Image })
                 dev.nostafobic.prism.design.MenuItem(R.drawable.ic_albums, "Move to album") { movingTo = true } else null,

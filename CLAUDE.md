@@ -13,7 +13,7 @@ Read `docs/NEXT_SESSION.md` › Now and the latest few Live log entries first (t
 ## Ground rules
 - Do only the step that was asked. No drive-by refactors, renames or reformatting.
 - Work on `main` (owner's decision, 2026-12-03: all work happens there now). Commit each step that compiles and passes tests, then push `main`.
-- Update docs in the same commit as the code, and only these: CHANGELOG (with **Test this**), the NEXT_SESSION Live log and Now line, `docs/SKELETON.md` if files moved or sides got linked, DECISIONS only when a real choice was made, the README's version and APK table when the version changes. STATUS, RECALL and ROADMAP are frozen at 2.0.0-rc1 (history only); don't update them.
+- Update docs in the same commit as the code, and only these: CHANGELOG (with **Test this**), the NEXT_SESSION Live log and Now line, `docs/SKELETON.md` if files moved or sides got linked, DECISIONS only when a real choice was made, the README's version and APK table when the version changes. STATUS, RECALL and ROADMAP are frozen at 2.0.0-rc1 (history only); don't update them, except STATUS's Bucket list.
 - Ask the owner before anything that changes privacy, security, licensing, package ID or signing.
 - Never log or commit codes, cookies, tokens, passphrases or release keys. `app/debug.keystore` is a deliberate public debug key.
 

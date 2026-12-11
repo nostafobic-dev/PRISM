@@ -283,6 +283,14 @@ object PhotoAlbums {
         scope.launch { save(context, shelf) }
     }
 
+    /** rc2: takes pictures out of their album (Remove from album); the files stay. */
+    fun remove(context: Context, side: Side, ids: Collection<String>) {
+        val shelf = shelf(side)
+        ids.forEach { shelf.book.remove(it) }
+        shelf.versionState.value++
+        scope.launch { save(context, shelf) }
+    }
+
     /** Changes the album list (rename, hide, add). */
     fun edit(context: Context, change: (AlbumSet) -> AlbumSet) {
         load(context)

@@ -68,17 +68,28 @@ object GrabFiles {
         }
     }
 
-    fun publish(context: Context, source: File, choice: Destination, requested: String = source.name): SavedFile =
+    /**
+     * rc2 (owner's item-1 loophole A: a cloud folder saved "file by file" lost its folders): [inside] is a path of
+     * folders under the section (a saved cloud folder's own folders). Each part is cleaned like a file name, so none
+     * can climb out ("..", slashes), and empty ones are dropped.
+     */
+    internal fun insideParts(inside: List<String>) = inside.filter { it.isNotBlank() && it.trim() != "." && it.trim() != ".." }.map(::sanitizeName)
+
+    fun publish(context: Context, source: File, choice: Destination, requested: String = source.name, inside: List<String> = emptyList()): SavedFile =
         synchronized(publishLock) {
             validate(context, choice)
             require(choice.section in setOf("", "Audio", "Video", "Received", "Images", "Subtitles", "Cloud", "Apps")) { "Unknown media folder." }
             val name = sanitizeName(requested)
             val mime = mimeType(name)
+            val parts = insideParts(inside)
             when (choice.kind) {
                 "direct" -> {
                     val base = lookupDirect(context, choice.path)
-                    val dir = if (choice.section.isEmpty()) base else File(base, choice.section).also {
+                    val top = if (choice.section.isEmpty()) base else File(base, choice.section).also {
                         check(it.canonicalFile.parentFile == base && (it.isDirectory || it.mkdir())) { "Cannot create the media folder." }
+                    }
+                    val dir = parts.fold(top) { parent, part ->
+                        File(parent, part).also { check(it.canonicalFile.parentFile == parent.canonicalFile && (it.isDirectory || it.mkdir())) { "Cannot create the folder $part." } }
                     }
                     val output = uniqueName(name) { File(dir, it).exists() }
                     val staging = File(dir, ".grab-${UUID.randomUUID()}.part")
@@ -92,8 +103,12 @@ object GrabFiles {
                 }
                 "tree" -> {
                     val base = DocumentFile.fromTreeUri(context, Uri.parse(choice.path)) ?: error("Folder access expired.")
-                    val folder = if (choice.section.isEmpty()) base else base.findFile(choice.section)
+                    val top = if (choice.section.isEmpty()) base else base.findFile(choice.section)
                         ?: base.createDirectory(choice.section) ?: error("Cannot create the media folder.")
+                    val folder = parts.fold(top) { parent, part ->
+                        check(parent.isDirectory) { "A file uses the folder name ${parent.name}." }
+                        parent.findFile(part) ?: parent.createDirectory(part) ?: error("Cannot create the folder $part.")
+                    }
                     check(folder.isDirectory) { "A file uses the media folder name." }
                     val output = uniqueName(name) { folder.findFile(it) != null }
                     val doc = folder.createFile(mime, output) ?: error("The folder couldn't create this file.")
@@ -107,8 +122,8 @@ object GrabFiles {
                     val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
                         put(MediaStore.Downloads.DISPLAY_NAME, name)
                         put(MediaStore.Downloads.MIME_TYPE, mime)
-                        put(MediaStore.Downloads.RELATIVE_PATH, listOf(Environment.DIRECTORY_DOWNLOADS,
-                            if (choice.label == "Downloads / Grab") "Grab" else "PRISM", choice.section)
+                        put(MediaStore.Downloads.RELATIVE_PATH, (listOf(Environment.DIRECTORY_DOWNLOADS,
+                            if (choice.label == "Downloads / Grab") "Grab" else "PRISM", choice.section) + parts)
                             .filter(String::isNotBlank).joinToString("/", postfix = "/"))
                         put(MediaStore.Downloads.IS_PENDING, 1)
                     }) ?: error("Downloads couldn't create this file.")
@@ -126,22 +141,25 @@ object GrabFiles {
      * duplicate files"): a file named [requested] (as [publish] would name it) and [size] bytes long already in
      * [choice]'s folder, or null.
      */
-    fun existing(context: Context, choice: Destination, requested: String, size: Long): SavedFile? = runCatching {
+    fun existing(context: Context, choice: Destination, requested: String, size: Long, inside: List<String> = emptyList()): SavedFile? = runCatching {
         if (size < 0) return null
         val name = sanitizeName(requested)
+        val parts = insideParts(inside)
         when (choice.kind) {
             "direct" -> {
                 val base = lookupDirect(context, choice.path)
-                val file = File(if (choice.section.isEmpty()) base else File(base, choice.section), name)
+                val top = if (choice.section.isEmpty()) base else File(base, choice.section)
+                val file = File(parts.fold(top) { parent, part -> File(parent, part) }, name)
                 if (file.isFile && file.length() == size) SavedFile(uriFor(context, file), name, existed = true) else null
             }
             "tree" -> {
                 val base = DocumentFile.fromTreeUri(context, Uri.parse(choice.path)) ?: return null
-                val folder = if (choice.section.isEmpty()) base else base.findFile(choice.section) ?: return null
+                val top = if (choice.section.isEmpty()) base else base.findFile(choice.section) ?: return null
+                val folder = parts.fold(top) { parent, part -> parent.findFile(part) ?: return null }
                 folder.findFile(name)?.takeIf { it.isFile && it.length() == size }?.let { SavedFile(it.uri, name, existed = true) }
             }
             else -> {
-                val path = listOf(Environment.DIRECTORY_DOWNLOADS, if (choice.label == "Downloads / Grab") "Grab" else "PRISM", choice.section)
+                val path = (listOf(Environment.DIRECTORY_DOWNLOADS, if (choice.label == "Downloads / Grab") "Grab" else "PRISM", choice.section) + parts)
                     .filter(String::isNotBlank).joinToString("/", postfix = "/")
                 val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
                 context.contentResolver.query(collection, arrayOf(MediaStore.Downloads._ID),

@@ -140,6 +140,12 @@ class AlbumBook {
 
     fun move(id: String, album: String) { if (sorted[id]?.album?.key == album) moved.remove(id) else moved[id] = album }
 
+    /**
+     * rc2 (owner's item-1 loophole B: in an album, Delete was the only way out, and it deleted the photo): the picture
+     * shows in no album ([NONE]) but stays where it is; Move to album puts it in one again.
+     */
+    fun remove(id: String) { moved[id] = NONE }
+
     /** A removed album's pictures go back to where they were sorted. */
     fun unmoveAll(album: String) { moved.entries.removeIf { it.value == album } }
 
@@ -172,6 +178,9 @@ class AlbumBook {
     companion object {
         /** The format and the sorting's version: a book from other rules is sorted again. */
         const val HEADER = "prism-albums\t1"
+
+        /** rc2: the album key of pictures taken out of every album (never shown as an album). */
+        const val NONE = "-"
 
         fun read(text: String?): AlbumBook {
             val book = AlbumBook()
