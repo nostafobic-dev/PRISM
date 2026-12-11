@@ -180,7 +180,11 @@ class Beta89Test {
         TapOrigin.forget()
     }
 
-    private fun popups(dialog: Boolean): Pair<List<android.graphics.Rect?>, android.graphics.Rect> {
+    /**
+     * rc5 (owner's item 7, N-256): pop-ups no longer grow out of the button that opened them (beta89); they rise from
+     * the bottom as a sheet, wherever the finger was.
+     */
+    private fun rises(dialog: Boolean) {
         var open by mutableStateOf(false)
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -188,7 +192,7 @@ class Beta89Test {
                 Box(Modifier.fillMaxSize().background(PrismColors.Background)) {
                     if (open && dialog) dev.nostafobic.prism.design.GlassDialog({ open = false }, "Rename", actions = {
                         dev.nostafobic.prism.design.GlassButton("Done", { open = false }, kind = dev.nostafobic.prism.design.ButtonKind.Primary)
-                    }) { dev.nostafobic.prism.design.Note("The dialog grows out of the button that opened it.") }
+                    }) { dev.nostafobic.prism.design.Note("The sheet rises from the bottom.") }
                     if (open && !dialog) dev.nostafobic.prism.design.GlassMenu(listOf(
                         dev.nostafobic.prism.design.MenuItem(R.drawable.ic_edit, "Rename") {},
                         dev.nostafobic.prism.design.MenuItem(R.drawable.ic_info, "Details") {},
@@ -197,40 +201,23 @@ class Beta89Test {
             }
         }
         compose.mainClock.advanceTimeBy(500)
-        val base = screen()
         val density = context.resources.displayMetrics.density
-        // (Robolectric puts a dialog's window at the top of the screen and a menu's at the bottom right; the finger is
-        // at the left, level with where each settles.)
-        if (dialog) TapOrigin.down(16 * density, 100 * density) else TapOrigin.down(16 * density, base.height - 150 * density)
+        TapOrigin.down(16 * density, 100 * density)
         open = true
-        val frames = ArrayList<Bitmap>()
-        val boxes = ArrayList<android.graphics.Rect?>()
-        repeat(8) { compose.mainClock.advanceTimeBy(24); val f = screen(); frames += f; boxes += changed(base, f) }
+        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeBy(48)
+        val early = compose.onNodeWithText("Rename").fetchSemanticsNode().boundsInRoot.top
         compose.mainClock.advanceTimeBy(1_500)
-        val settled = screen(); frames += settled
-        val strip = Bitmap.createBitmap(base.width / 3 * frames.size, base.height / 3, Bitmap.Config.ARGB_8888)
-        Canvas(strip).apply { frames.forEachIndexed { i, f -> drawBitmap(Bitmap.createScaledBitmap(f, base.width / 3, base.height / 3, true), (i * base.width / 3).toFloat(), 0f, null) } }
-        save(strip, if (dialog) "beta89-dialog-grows" else "beta89-menu-grows")
+        val settled = compose.onNodeWithText("Rename").fetchSemanticsNode().boundsInRoot.top
         TapOrigin.forget()
-        return boxes to changed(base, settled)!!
+        val height = context.resources.displayMetrics.heightPixels
+        assertTrue("it comes up from below ($early, then $settled)", early > settled + 40 * density)
+        assertTrue("and settles in the lower half, not by the finger ($settled of $height)", settled > height * 0.5f)
     }
 
-    @Test fun aDialogGrowsOutOfTheButtonThatOpenedIt() {
-        val (boxes, full) = popups(dialog = true)
-        println("GROW boxes=$boxes full=$full")
-        val early = boxes.first { it != null && it.width() > 8 }!!
-        // At first it's small, and towards the finger on the left; then the whole sheet.
-        assertTrue("small at first: $early vs $full", early.width() < full.width() * 0.75f)
-        assertTrue("towards the finger: $early vs $full", early.exactCenterX() < full.exactCenterX() - full.width() * 0.12f)
-    }
+    @Test fun aDialogRisesFromTheBottom() = rises(dialog = true)
 
-    @Test fun aMenuGrowsOutOfTheButtonThatOpenedIt() {
-        val (boxes, full) = popups(dialog = false)
-        println("MENU boxes=$boxes full=$full")
-        val early = boxes.first { it != null && it.width() > 8 }!!
-        assertTrue("small at first: $early vs $full", early.width() < full.width() * 0.8f)
-        assertTrue("towards the finger, not out of its corner: $early vs $full", early.exactCenterX() < full.exactCenterX())
-    }
+    @Test fun aMenuRisesFromTheBottom() = rises(dialog = false)
 
     // --- Loading skeletons ----------------------------------------------------------------------------
 

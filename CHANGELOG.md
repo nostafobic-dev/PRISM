@@ -2,6 +2,28 @@
 
 Newest first.
 
+## 2.0.0-rc5 · 2026-12-11
+
+Batch C of the owner's rc2 test list: slide-up frosted sheets and frosted glass (items 7, 8), as the owner chose them (N-251). Batch D (tap feel) follows. Decisions N-256…N-258.
+
+**Changed**
+- **Every pop-up is a slide-up frosted sheet** (item 7): menus (the player's ⋯ Playback, More, album menus), choices (dropdowns such as quality), questions ("Delete this?"), You's panels and every other window that popped up in the middle now rise from the bottom as one floating card of frosted glass, with a handle. The app behind is blurred by the phone (Android 12 and later, when battery saver allows it) and shows through the sheet's glass. **Drag it down** by its top, or pull its content down from the top, and let go past a quarter (or flick) to close it; a tap outside or Back closes it too. Typing in one (Rename, New folder) lifts it above the keyboard (N-256).
+- **In landscape** (the player full screen, a tablet), the sheet slides in from the **right**: full height, about 40 % of the width, the video still showing on the left; drag it to the right to close (N-256).
+- **Frosted glass across the app** (item 8):
+  - **Real blur under everything floating:** the tab bar (Glass and Meniscus), the strip behind the status bar and the top bar, the strip behind the tab bar, the mini player, toasts and notices: the page scrolling under them shows through blurred in the theme's colour (Android 12 and later; the solid look stays elsewhere) (N-257).
+  - **Frosted tints everywhere else:** cards, wells, chips, the soft buttons (Copy, Stop…), unchosen filter chips and the chosen segment are glass of your theme's own colour: see-through, a faint light along the top and a rim that fades downwards. In Voltage, Sorbet, Crema and Kiln the cards are glass of their own colour over the glowing page. **The accent stays solid:** primary buttons, the chosen tab and chosen chips (N-258).
+  - Each theme keeps its words as readable as on its solid colours: where the page's glow behind a card is bright, the card keeps more of its colour (a test checks every theme, card and well, over the brightest glow).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-rc5 (313)`.
+- [ ] Play a video upright, tap ⋯: the Playback sheet rises from the bottom over a blurred player; drag it down by its handle: it follows your finger and closes past a quarter; open it again and let go early: it springs back.
+- [ ] Turn the video to landscape, tap ⋯ and Audio & subtitles: each slides in from the right, the video still showing on the left; drag right to close.
+- [ ] Files → a file → More: the menu is a sheet at the bottom; Rename: the sheet sits above the keyboard as you type.
+- [ ] Any "Delete this?" question: a sheet; tap outside it: it slides away.
+- [ ] Scroll a long list (Library, Files): under the top bar and the tab bar the list shows through blurred, in the theme's colour; the mini player too.
+- [ ] Switch to Voltage, Sorbet, Kiln and Polar: cards are glass of the theme's colour with the page's glow behind; Open/Accept buttons stay solid; text reads everywhere.
+- [ ] With battery saver on: sheets show over a darker shade instead of a blur, and stay readable.
+
 ## 2.0.0-rc4 · 2026-12-11
 
 Batch B of the owner's rc2 test list: toasts and notifications (items 4, 5, 11), as the owner chose them (N-251). Batches C (slide-up frosted sheets, frosted glass) and D (tap feel) follow. Decisions N-252…N-255.

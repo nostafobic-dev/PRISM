@@ -4,7 +4,7 @@ The map to read **instead of the source** when something breaks. Find the side (
 only the files listed there, follow its **Links out** only if the bug crosses them, and run that side's tests. Leave
 the other sides alone.
 
-Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-rc4`). **Keep it current:** when a commit adds, moves, renames or
+Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-rc5`). **Keep it current:** when a commit adds, moves, renames or
 deletes a file, or makes one side call another, update this file in the same commit (CLAUDE.md asks for it).
 
 Paths below are relative to `app/src/main/java/dev/nostafobic/prism/` unless they start with `app/`, `docs/` or
@@ -75,7 +75,7 @@ dispatch is the `when (current)` in `PrismApp` (`AppChrome.kt`).
 (hub indicator). **Tests:** `ScreenshotTest`, `SidesScreenshotTest`, `Android11ScreensTest`, `DestinationTest`,
 `Beta60Test`, `Beta63Test`, `Beta65Test`, `Beta66Test`, `Beta70Test`, `Beta73Test`, `Beta76Test` (every tab, random
 walk), `Beta78Test`, `Beta85Test`, `Beta86Test`, `Beta87Test`, `PrismIntroTest`, `BrandScreenshotTest`, `PrivacyTest`,
-`BetaLogTest`, `ManifestPermissionsTest`, `Rc3Test` (App icon grid), `Rc4Test` (toast and notice cards).
+`BetaLogTest`, `ManifestPermissionsTest`, `Rc3Test` (App icon grid), `Rc4Test` (toast and notice cards), `Rc5Test` (sheets).
 
 ---
 
@@ -258,7 +258,8 @@ Rules: no `androidx.compose.material*`, ever; spacing `PrismSpace`, radii `Prism
 | `Primitives.kt` | `PrismText`, `PrismIcon`, press wash, basic clickable |
 | `Controls.kt` (935 lines) | Panels, buttons by action (`ButtonKind`: Primary, Secondary, Danger, Quiet, Link, Chip), `ErrorNote`/`WarningNote`, toggle, field, segmented, select, progress, slider, dialogs, menus |
 | `Interaction.kt`, `PrismFx.kt`, `Feedback.kt`, `DrawnCheck.kt`, `TapOrigin.kt` | Press squish and springs, haptics, motion moments, rings/fly icons, drawn tick, pop-ups growing from the tap |
-| `Glass.kt`, `Backdrop.kt` | Glass surfaces and the blurred backdrop for floating chrome (rc4: `Modifier.frost(shape, tint)` draws it blurred under the theme's colour; toasts and notices use it, batch C the bars and sheets) |
+| `Glass.kt`, `Backdrop.kt` | Glass surfaces (rc5: every `glass` surface frosted, `glassAlpha`/`frostAlpha`/`frostBehind` keep words readable) and the blurred backdrop for floating chrome (`FrostSource`, `drawFrost`, `frost` for toasts and notices, `floatingGlass` for the tab bar and mini player, `frostStrip` for the strips behind the top bar and tab bar) |
+| `Sheet.kt` | rc5: `PrismSheet`, every pop-up (`GlassDialog`, `GlassMenu`, `GlassSelect`'s choices): slide-up frosted sheet, a right side panel in landscape, drag/pull/tap/Back to close; `sheetGlass`, `frostSheen`, `frostRim`, `crossWindowBlur` |
 | `GlassTabBar.kt`, `MeniscusTabBar.kt`, `PageMotion.kt`, `PrismOverscroll.kt` | Tab bars, page switch/glide/swipe, pull mark (beta98: the pill's edges, zoom and pops take the Motion style's springs, `PillEdges.lead/trail(style)`; segmented switches in `Controls.kt` use `motion.tab()`) |
 | `Toast.kt`, `Banner.kt`, `Alerts.kt` | Toasts (rc4: one at a time, the newest morphing into the card showing; `ToastGlyph`, `toastParts` title/line, `FloatingCard` shared with notices, `GlyphTile`, `NoticePill`, `glyphInk`; the host sits at the top in `PrismShell` and `BroadcastActivity`), top notices (`TopBanner(actions = BannerAction…, framed)` on the same card: the compact ask used by `IncomingFiles`), error/warning marks and notes |
 | `Media.kt`, `Skeleton.kt`, `TransferRate.kt` | Player controls, loading skeletons, speed/time left |
@@ -267,7 +268,7 @@ Rules: no `androidx.compose.material*`, ever; spacing `PrismSpace`, radii `Prism
 | `PrismMark.kt` (generated: `tools/logo/`, keep `PrismMark.kt.in` in step) | The logo |
 
 **Tests:** `PressWashTest`, `Beta67Test` (contrast), `Beta78Test`, `Beta80Test` (buttons, toasts, errors in every
-theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark and end dots in their gaps). Look at `app/build/screenshots/*.png` after UI changes.
+theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark and end dots in their gaps), `Rc5Test` (sheets, side panel, frosted glass contrast in every theme). Look at `app/build/screenshots/*.png` after UI changes.
 
 ---
 
@@ -344,6 +345,8 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Picture viewer | `ImageViewer.kt`, `MediaGrid.kt` |
 | A colour/contrast issue in one theme | `design/Looks.kt`, `design/Tokens.kt`, `design/Tones.kt` |
 | Button / toast / dialog looks | `design/Controls.kt`, `design/Toast.kt`, `design/Banner.kt`, `design/Backdrop.kt` (`frost`), `design/Alerts.kt` |
+| Pop-up / sheet / menu / dropdown behaviour (slide, drag to close, landscape panel, blur behind) | `design/Sheet.kt` (`PrismSheet`), `design/Controls.kt` (`GlassDialog`, `GlassMenu`, `GlassSelect`) |
+| Frosted glass too strong/weak, text hard to read on a card, blur under bars | `design/Glass.kt` (`glass`, `glassAlpha`, `frostAlpha`), `design/Backdrop.kt` (`frostStrip`, `floatingGlass`), `ui/shell/PrismShell.kt` (`Chrome` strips), `design/GlassTabBar.kt`, `design/MeniscusTabBar.kt` |
 | App lock | `AppLock.kt` |
 | Crash on the phone only with a regex | ICU vs JVM regex: escape braces (`Beta49Test` scans literals) |
 
@@ -393,6 +396,7 @@ Duplicates; beta94). Gradle never builds that folder.
 | rc2: item-1 loopholes | Done (N-242); the owner tested it (rc2 test list, 14 items) |
 | rc3: rc2 list, batch A (fixes: 1, 2, 3, 6, 9, 12, 13, 14) | Done (N-244…N-250); waiting for the owner's phone test |
 | rc4: rc2 list, batch B (toasts, notifications, Live Updates, hub notices: 4, 5, 11) | Done (N-252…N-255); waiting for the owner's phone test |
-| rc2 list, batches C (slide-up frosted sheets, frosted glass: 7, 8), D (tap feel: 10) | Left, one session each; the owner's answers are N-251 |
+| rc5: rc2 list, batch C (slide-up frosted sheets, frosted glass: 7, 8) | Done (N-256…N-258); waiting for the owner's phone test |
+| rc2 list, batch D (tap feel: 10) | Left; the owner's answers are N-251 |
 | Stable release steps | Left (owner's decisions of 2026-12-08 in `docs/NEXT_SESSION.md`): the owner's phone test of rc1; release signing with the owner's own key from a GitHub secret (never in the repo); app ID `dev.nostafobic.prism`; TDLib built from Telegram's source in GitHub Actions; signed release on a tag |
 | After stable | Open-source release, then desktop, then new features (`docs/FUTURE.md`) |

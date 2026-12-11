@@ -125,10 +125,11 @@ fun GlassTabBar(
     }?.key
     val accent = PrismColors.Accent
     Box(modifier.height(68.dp)) {
-        // The bar's glass, on its own: glass() clips to the bar, and the pill must be free to grow past it.
+        // The bar's glass, on its own: glass() clips to the bar, and the pill must be free to grow past it. rc5 (owner's
+        // item 8): frosted, with the page behind blurred through it where live blur runs.
         Box(Modifier.matchParentSize()
             .shadow(18.dp, pill, clip = false, ambientColor = Color(0x22000000), spotColor = Color(0x33000000))
-            .glass(pill, Prism.glass))
+            .floatingGlass(pill))
         Row(
             Modifier
                 .fillMaxSize()

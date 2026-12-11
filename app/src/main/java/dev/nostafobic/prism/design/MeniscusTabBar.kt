@@ -150,14 +150,17 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
                 scope.launch { x.snapTo((x.value + dx).coerceIn(centre(0), centre(latestTabs.value.lastIndex))) }
             }
         }) {
-        Canvas(Modifier.fillMaxSize()) {
+        // rc5 (owner's item 8): the dark bar is frosted, the page behind blurred through it where live blur runs.
+        val frost = rememberFrost()
+        Canvas(Modifier.fillMaxSize().frostPlace(frost)) {
             val bx = x.value
             val t = drop.land.value
             val ball = colourAt(bx)
             // The glow under the bar, where the ball is.
             drawCircle(Brush.radialGradient(listOf(ball.copy(alpha = 0.32f), Color.Transparent), Offset(bx, top + barH), ballR * 3.2f),
                 ballR * 3.2f, Offset(bx, top + barH))
-            drawPath(meniscus(width, top, barH, bx, ballR, depthScale = 1f + 0.12f * splash(t), ripple = ripple(drop.landAt, t, width, barH, ballR)), bar)
+            val shape = meniscus(width, top, barH, bx, ballR, depthScale = 1f + 0.12f * splash(t), ripple = ripple(drop.landAt, t, width, barH, ballR))
+            if (frost != null) drawFrost(frost, shape, bar.copy(alpha = 0.84f)) else drawPath(shape, bar)
             if (reduced) return@Canvas
             // The drop's tail, behind the ball as it goes. beta79 (owner: "it lags and jitters"): it grows out of the ball from
             // nothing and back into it, with no step where it appears or vanishes.

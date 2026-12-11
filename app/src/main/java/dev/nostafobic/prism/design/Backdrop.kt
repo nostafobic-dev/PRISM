@@ -19,6 +19,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.addOutline
@@ -113,25 +117,85 @@ internal const val FROST_LIVE = 0.72f
 internal const val FROST_STATIC = 0.97f
 
 /**
+ * rc5: what a floating shape needs to draw the blurred app behind it ([drawFrost]): the shell's recorded backdrop,
+ * a layer for the blur, and where the shape is on screen ([frostPlace]). Null where there's no live blur.
+ */
+@Stable
+class FrostSource internal constructor(internal val backdrop: Backdrop, internal val layer: GraphicsLayer, internal val radius: Float) {
+    internal var place: LayoutCoordinates? = null
+}
+
+@Composable
+fun rememberFrost(): FrostSource? {
+    val backdrop = LocalBackdrop.current ?: return null
+    val layer = rememberGraphicsLayer()
+    val radius = with(LocalDensity.current) { 28.dp.toPx() }
+    return remember(backdrop, layer, radius) { FrostSource(backdrop, layer, radius) }
+}
+
+/** Tells [frost] where this shape is, so the right part of the app is blurred behind it. */
+fun Modifier.frostPlace(frost: FrostSource?): Modifier = if (frost == null) this else this.onPlaced { frost.place = it }
+
+/** Draws the app behind, blurred, inside [path], under [tint] (rc5). */
+fun DrawScope.drawFrost(frost: FrostSource, path: Path, tint: Color) {
+    val at = frost.place?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
+    frost.layer.renderEffect = BlurEffect(frost.radius, frost.radius, TileMode.Clamp)
+    frost.layer.record { translate(frost.backdrop.origin.x - at.x, frost.backdrop.origin.y - at.y) { drawLayer(frost.backdrop.layer) } }
+    clipPath(path) {
+        drawLayer(frost.layer)
+        drawRect(tint)
+    }
+}
+
+/**
  * rc4 (owner: a frosted glass look, "while keeping the theme vibe"): frosted theme glass for a floating card. Where the
  * shell records its backdrop (Android 12+, live blur on), the part of the app behind the card shows through blurred,
  * under a wash of [tint] ([FROST_LIVE]); elsewhere, and in tests, it's [tint] nearly solid ([FROST_STATIC]), so its
  * words always read.
  */
 fun Modifier.frost(shape: Shape, tint: Color): Modifier = composed {
-    val backdrop = LocalBackdrop.current
-    if (backdrop == null) return@composed this.background(tint.copy(alpha = FROST_STATIC * tint.alpha), shape)
-    val blur = rememberGraphicsLayer()
-    val radius = with(LocalDensity.current) { 28.dp.toPx() }
-    val place = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    this.onPlaced { place[0] = it }.drawBehind {
-        val at = place[0]?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
-        blur.renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
-        blur.record { translate(backdrop.origin.x - at.x, backdrop.origin.y - at.y) { drawLayer(backdrop.layer) } }
-        val outline = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawBehind)) }
-        clipPath(outline) {
-            drawLayer(blur)
-            drawRect(tint.copy(alpha = FROST_LIVE * tint.alpha))
+    val frost = rememberFrost() ?: return@composed this.background(tint.copy(alpha = FROST_STATIC * tint.alpha), shape)
+    this.frostPlace(frost).drawWithCache {
+        val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+        onDrawBehind { drawFrost(frost, path, tint.copy(alpha = FROST_LIVE * tint.alpha)) }
+    }
+}
+
+/**
+ * rc5 (owner's item 8: "Starting from the tab bar …"; chose "real blur under everything floating"): the tab bar, the
+ * mini player and other floating chrome. With live blur, the app behind shows through blurred under the theme's
+ * card colour, with a light along the top and a rim; without it, the frosted card look ([glass]).
+ */
+fun Modifier.floatingGlass(shape: Shape): Modifier = composed {
+    if (LocalBackdrop.current == null) return@composed this.glass(shape, Prism.glass)
+    val p = Prism.palette
+    this.frost(shape, toastSurface(p)).frostSheen(shape).border(1.dp, frostRim(p), shape)
+}
+
+/**
+ * rc5 (owner's item 8, "… to the notification bar"): the strip behind the status bar and the top bar ([fromTop]), or
+ * behind the tab bar: the page scrolling under it shows through blurred under the page colour [tint], fading out
+ * towards the page from [solid] (a share of its height). Without live blur, the page colour fades as before.
+ */
+fun Modifier.frostStrip(tint: Color, fromTop: Boolean, solid: Float): Modifier = composed {
+    val fade = if (fromTop) Brush.verticalGradient(0f to tint, solid to tint, 1f to tint.copy(alpha = 0f))
+        else Brush.verticalGradient(0f to tint.copy(alpha = 0f), 1f - solid to tint.copy(alpha = 0.92f), 1f to tint)
+    val frost = rememberFrost() ?: return@composed this.background(fade)
+    val strip = rememberGraphicsLayer()
+    this.frostPlace(frost).drawWithCache {
+        val all = Path().apply { addRect(androidx.compose.ui.geometry.Rect(Offset.Zero, size)) }
+        val mask = if (fromTop) Brush.verticalGradient(0f to Color.Black, solid to Color.Black, 1f to Color.Transparent)
+            else Brush.verticalGradient(0f to Color.Transparent, 1f - solid to Color.Black, 1f to Color.Black)
+        strip.compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
+        onDrawBehind {
+            strip.record {
+                drawFrost(frost, all, tint.copy(alpha = FROST_STRIP))
+                drawRect(mask, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+            }
+            drawLayer(strip)
         }
     }
 }
+
+/** How much of the page colour lies over the blurred page in the top and bottom strips (rc5). */
+internal const val FROST_STRIP = 0.8f

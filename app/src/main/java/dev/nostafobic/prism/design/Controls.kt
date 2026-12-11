@@ -243,8 +243,11 @@ fun GlassButton(
     // ones, plain text for leaving, a marker stroke for links and a small chip for switches.
     val surface = when (kind) {
         ButtonKind.Primary -> Modifier.clip(shape).background(if (enabled) PrismColors.Accent else PrismColors.Well, shape)
+        // rc5 (owner's item 8): the tinted ones are frosted: a light along the top and a rim that fades downwards.
         ButtonKind.Secondary -> Modifier.clip(shape).background(palette.ink.copy(alpha = (if (palette.dark) 0.1f else 0.065f) * (if (enabled) 1f else 0.6f)), shape)
+            .frostSheen(shape).border(1.dp, frostRim(palette), shape)
         ButtonKind.Danger -> Modifier.clip(shape).background(PrismColors.Fault.copy(alpha = if (enabled) 0.14f else 0.05f), shape)
+            .frostSheen(shape).border(1.dp, frostRim(palette), shape)
         ButtonKind.Quiet, ButtonKind.Link -> Modifier.clip(shape)
         // The chip is drawn 36 dp tall inside the 48 dp it can be tapped in.
         ButtonKind.Chip -> Modifier.clip(shape).drawBehind {
@@ -535,7 +538,9 @@ fun <T> GlassSegmented(
                 scaleX = 1f + 0.18f * travel + 0.06f * held; scaleY = 1f - 0.08f * travel - 0.1f * held
             }
             .shadow(1.dp, RoundedCornerShape(50), clip = false)
-            .background(PrismColors.Surface, RoundedCornerShape(50)))
+            // rc5 (owner's item 8): the chosen segment is a frosted lens on the frosted track.
+            .background(PrismColors.Surface.copy(alpha = 0.92f), RoundedCornerShape(50))
+            .frostSheen(RoundedCornerShape(50)).border(1.dp, frostRim(Prism.palette), RoundedCornerShape(50)))
         Row(Modifier.fillMaxSize().selectableGroup().pointerInput(options.size, enabled) {
             if (!enabled) return@pointerInput
             val n = latestOptions.value.size
@@ -603,8 +608,9 @@ fun GlassChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifi
             .liquidPress(source)
             .alpha(if (enabled) 1f else 0.45f)
             .clip(shape)
-            .background(if (selected) PrismColors.Accent else PrismColors.Surface, shape)
-            .then(if (!selected && Prism.palette.dark) Modifier.border(1.dp, PrismColors.Line, shape) else Modifier)
+            // rc5 (owner's item 8): chosen ones stay solid in the accent; the others are frosted.
+            .background(if (selected) PrismColors.Accent else PrismColors.Surface.copy(alpha = 0.86f), shape)
+            .then(if (!selected) Modifier.frostSheen(shape).border(1.dp, frostRim(Prism.palette), shape) else Modifier)
             .selectable(selected, enabled = enabled, role = Role.Checkbox, interactionSource = source, indication = PressIndication) {
                 PrismHaptics.tick(view); onClick()
             }
@@ -644,28 +650,9 @@ fun GlassSelect(
                 PrismIcon(dev.nostafobic.prism.R.drawable.ic_chevron, null, size = 18.dp, tint = PrismColors.Muted,
                     modifier = Modifier.graphicsLayer { rotationZ = 90f })
             }
-            if (open) Popup(
-                alignment = Alignment.TopStart,
-                offset = IntOffset(0, 0),
-                onDismissRequest = { open = false },
-                properties = PopupProperties(focusable = true),
-            ) {
-                val appear = remember { androidx.compose.animation.core.Animatable(0f) }
-                val reduced = rememberReducedMotion()
-                LaunchedEffect(Unit) { if (reduced) appear.snapTo(1f) else appear.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 700f)) }
-                Column(
-                    Modifier.widthIn(min = 200.dp, max = 340.dp).heightIn(max = 380.dp)
-                        // Menus grow out of the field that opened them.
-                        .graphicsLayer {
-                            val t = appear.value
-                            alpha = t.coerceIn(0f, 1f); scaleX = 0.9f + 0.1f * t; scaleY = 0.86f + 0.14f * t
-                            transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)
-                            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha // beta37: keeps the shadow whole while it fades in
-                        }
-                        .shadow(12.dp, RoundedCornerShape(22.dp), clip = false)
-                        .glass(RoundedCornerShape(22.dp), Prism.glass, solid = true)
-                        .verticalScroll(rememberScrollState()).padding(PrismSpace.xs),
-                ) {
+            // rc5 (owner's item 7): the choices on the slide-up frosted sheet, titled by the field.
+            if (open) PrismSheet({ open = false }, label) {
+                Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
                     items.forEach { (key, title) ->
                         val active = key == value
                         Row(
@@ -784,8 +771,8 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, label: String, modifier
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Glass sheet in its own window. The window behind is blurred by the system compositor where the
- * device supports cross-window blur, so it costs no extra app rendering.
+ * A pop-up with a title, its content and its answers. rc5 (owner's item 7): a slide-up frosted sheet ([PrismSheet]),
+ * a right side panel in landscape; the app behind is blurred by the system where the phone allows it.
  */
 @Composable
 fun GlassDialog(
@@ -794,65 +781,7 @@ fun GlassDialog(
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
-) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        LaunchedEffect(window) {
-            window?.let {
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
-                    it.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-                    it.attributes = it.attributes.apply { blurBehindRadius = 48 }
-                    it.setDimAmount(0.35f)
-                } else it.setDimAmount(0.6f) // no cross-window blur before Android 12: a deeper dim instead
-            }
-        }
-        val appear = remember { androidx.compose.animation.core.Animatable(0f) }
-        val reduced = rememberReducedMotion()
-        // beta89 (owner): opened by a tap, the sheet grows out of where the finger was (the button), else rises as before.
-        val tap = remember { TapOrigin.recent() }
-        var card by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-        LaunchedEffect(Unit) {
-            if (reduced) appear.snapTo(1f)
-            else appear.animateTo(1f, if (tap != null) spring(dampingRatio = 0.78f, stiffness = 420f) else spring(dampingRatio = 0.8f, stiffness = 600f))
-        }
-        Column(
-            modifier.padding(PrismSpace.l).widthIn(max = 520.dp).fillMaxWidth()
-                .screenBounds { card = it }
-                .noteTaps()
-                // Sheets rise and settle with a soft spring.
-                .graphicsLayer {
-                    val t = appear.value
-                    val from = TapOrigin.origin(tap, card)
-                    if (from != null) {
-                        alpha = (t * 1.8f).coerceIn(0f, 1f); val s = 0.25f + 0.75f * t; scaleX = s; scaleY = s
-                        transformOrigin = from
-                    } else {
-                        alpha = t.coerceIn(0f, 1f); val s = 0.92f + 0.08f * t; scaleX = s; scaleY = s
-                        translationY = (1f - t) * 24.dp.toPx()
-                    }
-                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha // beta37: keeps the shadow whole while it fades in
-                }
-                .shadow(24.dp, RoundedCornerShape(PrismRadius.sheet), clip = false)
-                .glass(RoundedCornerShape(PrismRadius.sheet), Prism.glass, solid = true)
-                .padding(PrismSpace.xl),
-            verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
-        ) {
-            PrismText(title, style = Prism.type.title, modifier = Modifier.semantics { heading() })
-            // beta53: the scroll area reaches into the gaps above and below it, so a tap's ring on its first or last
-            // control isn't cut off (the owner's copy button). rc3 (owner's screenshot of You: the pull mark over the
-            // name): the page's insets for the pull mark (its top bar, its tab bar) don't apply in a sheet.
-            androidx.compose.runtime.CompositionLocalProvider(LocalPullInset provides 0.dp, LocalPullBottomInset provides 0.dp) {
-                Column(
-                    Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).verticalScroll(rememberScrollState()).padding(vertical = PulseRoom),
-                    verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
-                    content = content,
-                )
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PrismSpace.s, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically) { actions() }
-        }
-    }
-}
+) = PrismSheet(onDismiss, title, modifier, actions, content)
 
 /**
  * Buttons side by side, sharing the width equally (beta55, owner: rows of buttons of different widths wrapped onto
@@ -881,58 +810,25 @@ private fun knobColor() = if (Prism.palette.dark) PrismColors.Silver else PrismC
 class MenuItem(@DrawableRes val icon: Int, val label: String, val danger: Boolean = false, val onClick: () -> Unit)
 
 /**
- * A small floating menu (beta25: the owner wanted menus that don't cover the screen). It opens out of its corner,
- * [alignment] of the screen, just above the bottom bar, as a narrow glass card with one row per item. Tapping
- * outside or Back closes it.
+ * A short menu (beta25). rc5 (owner's item 7, "all of them"): the slide-up frosted sheet, one row per item, [title]
+ * over them when given. [alignment] and [bottom] are kept for callers; the sheet sits at the bottom (the right in
+ * landscape).
  */
 @Composable
-fun GlassMenu(items: List<MenuItem>, onDismiss: () -> Unit, alignment: Alignment = Alignment.BottomEnd, bottom: Dp = 96.dp) {
+fun GlassMenu(items: List<MenuItem>, onDismiss: () -> Unit, alignment: Alignment = Alignment.BottomEnd, bottom: Dp = 96.dp, title: String? = null) {
     val view = LocalView.current
-    val appear = remember { androidx.compose.animation.core.Animatable(0f) }
-    // beta89 (owner): it grows out of the button that opened it (where the finger was), else out of its corner.
-    val tap = remember { TapOrigin.recent() }
-    var card by remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
-    val reduced = rememberReducedMotion()
-    LaunchedEffect(Unit) {
-        PrismHaptics.pop(view)
-        if (reduced) appear.snapTo(1f) else appear.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 520f))
-    }
-    androidx.compose.ui.window.Popup(
-        alignment = alignment,
-        onDismissRequest = onDismiss,
-        properties = androidx.compose.ui.window.PopupProperties(focusable = true),
-    ) {
-        val shape = RoundedCornerShape(PrismRadius.card)
-        Column(
-            Modifier.navigationBarsPadding().padding(end = PrismSpace.l, start = PrismSpace.l, bottom = bottom).widthIn(min = 200.dp, max = 260.dp)
-                .screenBounds { card = it }
-                .noteTaps()
-                .graphicsLayer {
-                    val t = appear.value
-                    val from = TapOrigin.origin(tap, card)
-                    alpha = (t * if (from != null) 1.6f else 1f).coerceIn(0f, 1f)
-                    val s = if (from != null) 0.3f + 0.7f * t else 0.7f + 0.3f * t; scaleX = s; scaleY = s
-                    transformOrigin = from ?: androidx.compose.ui.graphics.TransformOrigin(if (alignment == Alignment.BottomStart) 0f else 1f, 1f)
-                    compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha // beta37: keeps the shadow whole while it fades in
-                }
-                .shadow(20.dp, shape, clip = false)
-                .glass(shape, Prism.glass, solid = true)
-                .padding(vertical = PrismSpace.xs),
-        ) {
-            items.forEachIndexed { i, item ->
+    LaunchedEffect(Unit) { PrismHaptics.pop(view) }
+    PrismSheet(onDismiss, title) {
+        Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+            items.forEach { item ->
                 Row(
-                    Modifier.fillMaxWidth().heightIn(min = 46.dp)
-                        .graphicsLayer {
-                            // Rows follow the card in, one after another.
-                            val t = ((appear.value - i * 0.06f) / 0.7f).coerceIn(0f, 1f)
-                            alpha = t; translationY = (1f - t) * 8.dp.toPx()
-                        }
-                        .prismClickable(label = item.label, depth = PrismMotion.PressDepthLarge) { onDismiss(); item.onClick() }
-                        .padding(horizontal = PrismSpace.l),
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(PrismRadius.control))
+                        .prismClickable(label = item.label, depth = PrismMotion.PressDepthLarge, shape = RoundedCornerShape(PrismRadius.control)) { onDismiss(); item.onClick() }
+                        .padding(horizontal = PrismSpace.m),
                     horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    PrismIcon(item.icon, null, size = 19.dp, tint = if (item.danger) PrismColors.Fault else PrismColors.Silver)
+                    PrismIcon(item.icon, null, size = 20.dp, tint = if (item.danger) PrismColors.Fault else PrismColors.Silver)
                     PrismText(item.label, style = Prism.type.body, color = if (item.danger) PrismColors.Fault else PrismColors.White, maxLines = 1)
                 }
             }
