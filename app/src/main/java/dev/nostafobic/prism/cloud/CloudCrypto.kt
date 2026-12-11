@@ -165,8 +165,10 @@ object CloudCrypto {
      * Encrypts [input] into [output] with [fileKey]. Returns the number of bytes written. [onPlain] sees each
      * plaintext chunk as it's read (for a running SHA-256 or progress).
      */
-    fun encrypt(fileKey: ByteArray, input: InputStream, output: OutputStream, onPlain: (ByteArray, Int) -> Unit = { _, _ -> }): Long {
-        val prefix = randomBytes(7)
+    fun encrypt(fileKey: ByteArray, input: InputStream, output: OutputStream, onPlain: (ByteArray, Int) -> Unit = { _, _ -> },
+        /** beta96: the file's nonce prefix; an upload carried on after PRISM was closed passes the one it started with. */
+        prefix: ByteArray = randomBytes(7)): Long {
+        require(prefix.size == 7) { "A nonce prefix is 7 bytes." }
         val header = header(prefix)
         output.write(header)
         var written = HEADER_BYTES.toLong()

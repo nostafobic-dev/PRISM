@@ -371,6 +371,8 @@ class Cloud private constructor(private val context: Context) {
 
     /** Resumes a session from a previous launch. Safe to call often. */
     fun resume() {
+        // beta96: a transfer notice left from before PRISM was closed goes (cut-off uploads come back once the cloud opens).
+        CloudService.clearStale(context)
         if (secrets.plain(CONNECTED) == "1" && telegram == null) start()
     }
 
@@ -867,6 +869,8 @@ class Cloud private constructor(private val context: Context) {
         if (known != null) foundSafe(known) else safeState.value = SafePhase.Checking
         scope.launch {
             runCatching { if (engine.sync()) changed(CloudSpace.Cloud) }
+            // beta96: uploads cut off when PRISM was closed carry on (or their parts go).
+            runCatching { resumeUploads() }.onFailure { PrismLog.w("cloud", "Carrying on uploads: ${it.javaClass.simpleName}") }
             // A phone with a cached index only reads new messages; look through the whole log once for a Safe.
             // The newest Safe keychain wins: changing the PIN or password posts a new one.
             if (safeKeychain == null) runCatching { backend.texts(0).mapNotNull { CloudMessages.readKeychain(it.second, safe = true) }.lastOrNull()?.let(::foundSafe) }
@@ -875,6 +879,10 @@ class Cloud private constructor(private val context: Context) {
         // Pick up changes made on another phone as they arrive.
         watcher?.invoke()
         watcher = telegram?.listen { update ->
+            if (update is TdApi.UpdateSpeedLimitNotification && update.isUpload) {
+                if (!TelegramLimits.slowedNow()) PrismLog.i("limits", "Telegram is limiting this account's upload speed")
+                TelegramLimits.slowed.value = System.currentTimeMillis()
+            }
             // Log entries are texts, or captions of uploads and preview packs (beta14).
             // PRISM's own messages still sending are skipped: their temporary ids aren't where the files end up (beta17).
             if (update is TdApi.UpdateNewMessage && update.message.chatId == backend.chatId && update.message.sendingState == null) {
@@ -1417,7 +1425,7 @@ class Cloud private constructor(private val context: Context) {
                         return@withLock
                     }
                     runCatching {
-                        engine.upload(source(uri, transfer.name), parent) { done, total -> set(transfer.id) { it.copy(done = done, total = total) } }
+                        engine.upload(source(uri, transfer.name), parent, journal(transfer.id, space, "uri:$uri")) { done, total -> set(transfer.id) { it.copy(done = done, total = total) } }
                     }.onSuccess { node ->
                         PrismLog.i("cloud", "Uploaded ${node.id} (${node.size} bytes) · parts ${node.parts.joinToString()}")
                         set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }
@@ -1427,6 +1435,8 @@ class Cloud private constructor(private val context: Context) {
                         if (e is CancellationException) throw e
                         PrismLog.w("cloud", "Upload failed (${transfer.total} bytes): ${authError(e)}", e)
                         set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(e)) }
+                        // beta96: Retry on Backup sends it again.
+                        retries[transfer.id] = { upload(listOf(uri), parent, space, removeOriginals) }
                     }
                 }
             }
@@ -1465,12 +1475,14 @@ class Cloud private constructor(private val context: Context) {
                     after(file, true)
                     return@withLock
                 }
-                val result = runCatching { engine.upload(fileSource(file), parent) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } } }
+                val result = runCatching { engine.upload(fileSource(file), parent, journal(transfer.id, space, "file:${file.path}")) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } } }
                 (result.exceptionOrNull() as? CancellationException)?.let { throw it }
                 if (result.isSuccess) { set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed(space) }
                 else {
                     PrismLog.w("cloud", "Upload failed (${transfer.total} bytes): ${authError(result.exceptionOrNull()!!)}", result.exceptionOrNull())
                     set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(result.exceptionOrNull()!!)) }
+                    // beta96: Retry on Backup sends it again.
+                    retries[transfer.id] = { uploadFilesIn(engine, listOf(file), parent, space, after) }
                 }
                 after(file, result.isSuccess)
             }
@@ -1655,8 +1667,12 @@ class Cloud private constructor(private val context: Context) {
                     onEach(source, true)
                     return@withLock
                 }
-                val result = runCatching { engine.upload(source, parent) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } } }
-                if (result.isSuccess) { ok++; set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed() }
+                val result = runCatching { engine.upload(source, parent, journal(transfer.id, CloudSpace.Cloud, "backup:${source.source.orEmpty()}")) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } } }
+                if (result.isSuccess) {
+                    ok++; set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed()
+                    // beta96: known as this phone's backup later (Cloud → Settings → This phone's backups).
+                    source.source?.let { runCatching { PhoneSpace.rememberMine(context, it) } }
+                }
                 else {
                     PrismLog.w("cloud", "Backup upload failed (${transfer.total} bytes): ${authError(result.exceptionOrNull()!!)}", result.exceptionOrNull())
                     set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(result.exceptionOrNull()!!)) }
@@ -1919,6 +1935,157 @@ class Cloud private constructor(private val context: Context) {
 
     private fun duplicate(engine: CloudEngine, parent: String, name: String, size: Long) =
         engine.index.children(parent).any { !it.folder && it.name == name && it.size == size }
+
+    // ---------------------------------------------------------------------------------------------------------------
+    // beta96: uploads that carry on after PRISM was closed, and Retry
+    // ---------------------------------------------------------------------------------------------------------------
+
+    /**
+     * beta96 (owner: "make a reverse feature too"): downloads the files Free up space removed back to where they were,
+     * each shown on Backup; one whose cloud copy is gone leaves the list. [done] gets how many came back.
+     */
+    internal fun bringBack(items: List<PhoneSpace.Freed>, done: (Int) -> Unit = {}) {
+        val engine = engine ?: return
+        CloudService.start(context)
+        transferJob(emptyList(), false) {
+            var back = 0
+            val settled = HashSet<String>()
+            for (item in items) {
+                ensureActive()
+                val node = engine.index.get(item.node)
+                if (node == null) { settled += item.path; continue }
+                val target = File(item.path)
+                if (target.isFile && target.length() == node.size) { settled += item.path; back++; continue }
+                runCatching {
+                    val cached = fetchToCache(node)
+                    withContext(Dispatchers.IO) {
+                        target.parentFile?.mkdirs()
+                        val temp = File(target.parentFile, ".prism-${target.name}.part")
+                        cached.copyTo(temp, overwrite = true)
+                        if (!temp.renameTo(target)) { temp.delete(); error("Couldn't put ${node.name} back.") }
+                        android.media.MediaScannerConnection.scanFile(context, arrayOf(target.path), null, null)
+                    }
+                }.onSuccess { settled += item.path; back++ }
+                    .onFailure { e -> if (e is CancellationException) throw e; PrismLog.w("cloud", "Bring back: ${e.javaClass.simpleName}") }
+            }
+            PhoneSpace.forget(context, settled)
+            settle()
+            withContext(Dispatchers.Main) { done(back) }
+        }
+    }
+
+    /**
+     * beta96 (owner: "make a button to delete all files from the cloud that are backed up from that particular phone"):
+     * deletes [nodes] from the cloud: a folder whose files are all among them goes as one, the rest one by one. [done]
+     * gets how many files went.
+     */
+    fun deletePhoneBackups(nodes: List<CloudNode>, done: (Int) -> Unit = {}) {
+        val engine = engine ?: return
+        transferJob(emptyList(), false) {
+            val ids = nodes.map { it.id }.toHashSet()
+            val index = engine.index
+            fun files(folder: String) = index.descendants(folder).mapNotNull { index.get(it) }.filter { !it.folder }
+            val whole = index.all().filter { it.folder && it.id != CloudIndex.ROOT }.filter { f -> files(f.id).let { it.isNotEmpty() && it.all { n -> n.id in ids } } }
+            val outer = whole.filter { f -> whole.none { g -> g.id != f.id && index.isInside(f.id, g.id) } }
+            val covered = outer.flatMap { files(it.id) }.map { it.id }.toHashSet()
+            for (folder in outer) { ensureActive(); runCatching { engine.delete(folder.id) } }
+            var gone = covered.count { index.get(it) == null }
+            for (node in nodes) { ensureActive(); if (node.id !in covered && index.get(node.id) != null) runCatching { engine.delete(node.id) }.onSuccess { gone++ } }
+            changed()
+            withContext(Dispatchers.Main) { done(gone) }
+        }
+    }
+
+    /** Failed uploads that can be sent again from Backup's Retry: the transfer's id → queue it again. */
+    private val retries = java.util.concurrent.ConcurrentHashMap<String, () -> Unit>()
+
+    fun canRetry(id: String) = retries.containsKey(id)
+
+    /** Sends the failed transfers [ids] again (their rows go; new ones come). */
+    fun retry(ids: Collection<String>) {
+        val again = ids.mapNotNull { id -> retries.remove(id)?.let { id to it } }
+        if (again.isEmpty()) return
+        transferState.update { list -> list.filter { t -> again.none { it.first == t.id } } }
+        again.forEach { (_, send) -> send() }
+    }
+
+    private val journalDir get() = File(context.filesDir, "cloud-uploads").apply { mkdirs() }
+
+    /**
+     * Where an upload keeps its place ([UploadResume]) after each part: a small file of PRISM's. The file's own key is
+     * sealed with this phone's Keystore ([DeviceSecrets]); without it (no Keystore) the place is kept without the key,
+     * so the parts can still be cleared away. [from] says where the file is read from ("file:", "uri:", "backup:").
+     */
+    private fun journal(transfer: String, space: CloudSpace, from: String): UploadJournal = object : UploadJournal {
+        val file = File(journalDir, "$transfer.json")
+        override fun save(state: UploadResume) {
+            val json = JSONObject().put("transfer", transfer).put("space", if (space == CloudSpace.Safe) "safe" else "cloud").put("from", from)
+                .put("id", state.id).put("parent", state.parent).put("name", state.name).put("encrypted", state.encrypted)
+                .put("size", state.size).put("part", state.part).put("sent", org.json.JSONArray(state.sent))
+            state.key?.let { k -> runCatching { secrets.seal(k) }.getOrNull()?.let { json.put("key", it) } }
+            state.prefix?.let { json.put("prefix", CloudCrypto.b64(it)) }
+            val temp = File(journalDir, "$transfer.tmp")
+            temp.writeText(json.toString())
+            temp.renameTo(file)
+        }
+        override fun clear() { file.delete() }
+    }
+
+    private fun readJournal(json: JSONObject): UploadResume? = runCatching {
+        val sent = json.getJSONArray("sent").let { a -> (0 until a.length()).map { a.getLong(it) } }
+        UploadResume(json.getString("id"), json.getString("parent"), json.getString("name"), json.getBoolean("encrypted"),
+            json.optString("key").takeIf { it.isNotBlank() }?.let { secrets.open(it) },
+            json.optString("prefix").takeIf { it.isNotBlank() }?.let { CloudCrypto.unb64(it) }, json.getLong("size"), json.getLong("part"), sent)
+    }.getOrNull()
+
+    /**
+     * beta96 (owner: "if the app is killed in background and the upload stops, reopening the app doesn't resume it …
+     * make sure the chunks of broken uploaded files are deleted from telegram"): once the cloud is open, each upload
+     * that was cut off carries on from its next part when its file can still be read as it was (from the phone's
+     * storage, or a file another app shared that PRISM may still read); otherwise its parts are deleted from the
+     * channel. Backups aren't carried on (their next run sends the file again); the Safe's only when it's open.
+     */
+    private suspend fun resumeUploads() {
+        val files = journalDir.listFiles().orEmpty().filter { it.name.endsWith(".json") }
+        for (f in files) {
+            val json = runCatching { JSONObject(f.readText()) }.getOrNull() ?: run { f.delete(); null } ?: continue
+            val state = readJournal(json) ?: run { f.delete(); null } ?: continue
+            val space = if (json.optString("space") == "safe") CloudSpace.Safe else CloudSpace.Cloud
+            val engine = engineFor(space) ?: continue
+            val from = json.optString("from")
+            val transfer = json.optString("transfer").ifBlank { CloudOp.newId() }
+            if (engine.index.get(state.id) != null) { f.delete(); continue }
+            val source: CloudSource? = runCatching {
+                when {
+                    from.startsWith("file:") -> File(from.removePrefix("file:")).takeIf { it.isFile && it.length() == state.size }?.let { fileSource(it) }
+                    from.startsWith("uri:") -> Uri.parse(from.removePrefix("uri:")).takeIf { uri -> size(uri) == state.size &&
+                        context.contentResolver.openInputStream(uri)?.use { true } == true }?.let { source(it, state.name) }
+                    else -> null
+                }
+            }.getOrNull()
+            val resumable = source != null && (!state.encrypted || (state.key != null && state.prefix != null))
+            if (!resumable) {
+                runCatching { if (engine.abandon(state)) PrismLog.i("cloud", "A cut-off upload's ${state.sent.size} part(s) were deleted from the channel") }
+                f.delete()
+                continue
+            }
+            PrismLog.i("cloud", "Carrying on a cut-off upload after ${state.sent.size} part(s)")
+            val row = CloudTransfer(transfer, source!!.name, upload = true, total = state.size, done = state.part * state.sent.size, state = CloudTransfer.State.Waiting)
+            transferState.update { list -> list.filter { it.id != transfer } + row }
+            CloudService.start(context)
+            transferJob(listOf(transfer), space == CloudSpace.Safe) {
+                queue.withLock {
+                    set(transfer) { it.copy(state = CloudTransfer.State.Running) }
+                    val result = runCatching { engine.upload(source, state.parent, journal(transfer, space, from), state) { d, t -> set(transfer) { it.copy(done = d, total = t) } } }
+                    (result.exceptionOrNull() as? CancellationException)?.let { throw it }
+                    if (result.isSuccess) { set(transfer) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed(space) }
+                    else set(transfer) { it.copy(state = CloudTransfer.State.Failed, error = authError(result.exceptionOrNull()!!)) }
+                }
+                sendPreviews()
+                settle()
+            }
+        }
+    }
 
     /**
      * Stops every upload and download now (beta11): running ones are cancelled (a part already sent is removed from

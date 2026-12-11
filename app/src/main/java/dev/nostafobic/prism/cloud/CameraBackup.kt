@@ -178,11 +178,16 @@ object CameraBackup {
         statusState.value = statusState.value.copy(message = if (settings.wifiOnly) "Starting when Wi-Fi is available…" else "Starting…")
     }
 
-    /** The "back up now" job for [settings]: ahead of other work unless it must wait for the charger (beta56). */
+    /**
+     * The "back up now" job for [settings], ahead of other work. beta96 (owner: "while the toggle 'only while charging'
+     * is on, the backup now button doesn't backup files immediately"): asking for it now means now, so it doesn't wait
+     * for the charger (the automatic runs still do); Wi-Fi only still holds.
+     */
     internal fun nowRequest(settings: Settings): androidx.work.OneTimeWorkRequest {
-        val request = OneTimeWorkRequestBuilder<CameraBackupWorker>().setConstraints(constraints(settings).setRequiresBatteryNotLow(false).build())
+        val request = OneTimeWorkRequestBuilder<CameraBackupWorker>()
+            .setConstraints(constraints(settings).setRequiresCharging(false).setRequiresBatteryNotLow(false).build())
             .addTag(TAG)
-        if (!settings.charging) request.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        request.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
         return request.build()
     }
 

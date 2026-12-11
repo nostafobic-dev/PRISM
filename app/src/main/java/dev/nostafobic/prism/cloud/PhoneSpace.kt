@@ -1,0 +1,106 @@
+package dev.nostafobic.prism.cloud
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import kotlin.coroutines.coroutineContext
+
+/**
+ * beta96 (owner, item 14): the phone's space and the cloud. **Free up space** removes phone files whose exact copy is in
+ * the cloud (any file, the owner chose; same size, then the same SHA-256 PRISM stored with the upload), remembering each
+ * so **Bring back** can download it to where it was. **This phone's backups** are the cloud files this phone's folder
+ * backup put there, which Cloud → Settings can delete (folder backup turning off with it). The Safe isn't touched.
+ */
+internal object PhoneSpace {
+    /** A phone file and its copy in the cloud. */
+    data class Copy(val file: File, val node: CloudNode)
+
+    /** A phone file Free up space removed: where it was, which cloud file has it, how big it is. */
+    data class Freed(val path: String, val node: String, val size: Long)
+
+    /**
+     * Phone files under [root] (shared storage, hidden files and Android/ left out) whose exact copy is in [index]: a
+     * file is read only when its size is one a cloud file has. [progress] gets (files read, files to read).
+     */
+    suspend fun copies(index: CloudIndex, root: File, progress: (Int, Int) -> Unit = { _, _ -> }): List<Copy> = withContext(Dispatchers.IO) {
+        val bySize = index.all().filter { !it.folder && it.size > 0 && it.sha256.isNotBlank() }.groupBy { it.size }
+        if (bySize.isEmpty()) return@withContext emptyList()
+        val android = File(root, "Android")
+        val candidates = root.walkTopDown()
+            .onEnter { it == root || (!it.name.startsWith(".") && it != android) }
+            .filter { it.isFile && !it.name.startsWith(".") && it.length() in bySize }
+            .toList()
+        val found = ArrayList<Copy>()
+        candidates.forEachIndexed { i, file ->
+            coroutineContext.ensureActive()
+            progress(i, candidates.size)
+            val sha = runCatching { sha256(file) }.getOrNull() ?: return@forEachIndexed
+            bySize[file.length()]?.firstOrNull { it.sha256.equals(sha, ignoreCase = true) }?.let { found += Copy(file, it) }
+        }
+        progress(candidates.size, candidates.size)
+        found
+    }
+
+    private fun sha256(file: File): String {
+        val digest = CloudCrypto.sha256()
+        file.inputStream().use { input ->
+            val buffer = ByteArray(1 shl 16)
+            while (true) { val n = input.read(buffer); if (n < 0) break; digest.update(buffer, 0, n) }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun store(context: Context) = File(context.filesDir, "cloud-freed.json")
+
+    /** What Free up space removed and Bring back hasn't brought back yet. */
+    fun freed(context: Context): List<Freed> = synchronized(this) {
+        runCatching {
+            val array = JSONArray(store(context).readText())
+            (0 until array.length()).map { array.getJSONObject(it) }.map { Freed(it.getString("path"), it.getString("node"), it.getLong("size")) }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun save(context: Context, list: List<Freed>) = synchronized(this) {
+        val array = JSONArray()
+        list.distinctBy { it.path }.forEach { array.put(JSONObject().put("path", it.path).put("node", it.node).put("size", it.size)) }
+        store(context).writeText(array.toString())
+    }
+
+    /** Deletes [copies] from the phone (each checked once more first), remembering them for Bring back. Returns those removed. */
+    fun free(context: Context, copies: List<Copy>): List<Freed> {
+        val removed = copies.filter { c -> c.file.isFile && c.file.length() == c.node.size && dev.nostafobic.prism.files.PhoneFiles.delete(context, c.file) }
+            .map { Freed(it.file.path, it.node.id, it.node.size) }
+        if (removed.isNotEmpty()) save(context, freed(context) + removed)
+        return removed
+    }
+
+    /** [paths] are back on the phone (or can't come back): they leave the list. */
+    fun forget(context: Context, paths: Set<String>) = save(context, freed(context).filter { it.path !in paths })
+
+    private fun mine(context: Context) = context.getSharedPreferences("prism.cloud.mine", Context.MODE_PRIVATE)
+
+    /** A backup upload from this phone went in under [key] (its backup key); kept so it's known as this phone's later. */
+    fun rememberMine(context: Context, key: String) = synchronized(this) {
+        val prefs = mine(context)
+        prefs.edit().putStringSet("keys", prefs.getStringSet("keys", emptySet()).orEmpty() + key).apply()
+    }
+
+    /**
+     * The cloud files this phone's backup put in [index]: by the backup key each was uploaded with, as this phone
+     * remembers them, as its backed-up folders' files make them now, and those Free up space removed from here.
+     */
+    fun phoneBackups(context: Context, index: CloudIndex): List<CloudNode> {
+        val keys = HashSet(mine(context).getStringSet("keys", emptySet()).orEmpty())
+        val settings = CameraBackup.settings(context)
+        if (dev.nostafobic.prism.files.PhoneFiles.granted) settings.folders.map(::File).filter { it.isDirectory }.forEach { folder ->
+            CameraBackup.walk(folder).forEach { keys += CameraBackup.folderKey(folder, it) }
+        }
+        runCatching { CameraBackup.scan(context, settings.copy(photos = true, videos = true, scope = CameraBackup.Scope.Everything)).forEach { keys += it.key } }
+        val freedIds = freed(context).map { it.node }.toSet()
+        return index.all().filter { !it.folder && it.source != null && (it.source in keys || it.id in freedIds) }
+    }
+}

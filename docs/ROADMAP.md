@@ -2,6 +2,16 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta96: the owner's list before stable, batch 3 (cloud transfers)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Uploads carry on after PRISM was closed (journal per upload, part-level resume, broken parts deleted) | ✅ code + test (`Beta96EngineTest`: cut after 3 parts → goes on from the 4th, reads back whole; abandoned parts deleted; a changed file starts over) (N-231) |
+| 2 | Telegram's speed limit shown; notification speed/time left; Back up now ignores the charger; stale notice cleared | ✅ code + test (`Beta56Test`: Back up now not held by the charger) (N-231) |
+| 3 | Backup: every transfer, grouped, Retry all | ✅ code + test (`Beta96Test`: all rows listed, screenshot) (N-232) |
+| 4 | Upload → Installed apps; ask before downloading a file PRISM can't show | ✅ code; needs the phone (N-233) |
+| 5 | Free up space, Bring back, delete this phone's backups | ✅ code + test (`Beta96Test`: exact copies only, hidden and Android/ left out, kept for Bring back; this phone's backups only, a folder as one) (N-234) |
+
 ## 2.0.0-beta95: the owner's list before stable, batch 2 (player)
 
 | # | Item | Status |

@@ -12,8 +12,9 @@ class Beta56Test {
     @Test fun backingUpNowWorksWithEveryCondition() {
         // Android refuses an expedited job that also needs the charger; the request must build either way.
         val charging = CameraBackup.nowRequest(CameraBackup.Settings(folders = listOf("/storage/emulated/0/Notes"), charging = true))
-        assertFalse(charging.workSpec.expedited)
-        assertTrue(charging.workSpec.constraints.requiresCharging())
+        // beta96 (owner): Back up now doesn't wait for the charger, even with "Only while charging" on.
+        assertTrue(charging.workSpec.expedited)
+        assertFalse(charging.workSpec.constraints.requiresCharging())
         val any = CameraBackup.nowRequest(CameraBackup.Settings(folders = listOf("/storage/emulated/0/Notes"), wifiOnly = false))
         assertTrue(any.workSpec.expedited)
     }

@@ -968,10 +968,16 @@ private fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String, 
         toast.show(if (uris.size == 1) "Uploading 1 file" else "Uploading ${uris.size} files")
         close()
     }
+    // beta96: Installed apps, beside the phone's files and another app's.
+    var installed by rememberSaveable { mutableStateOf(false) }
     val fromApps: @Composable () -> Unit = {
-        GlassButton("From another app", { other.launch(arrayOf("*/*")) }, icon = R.drawable.ic_apps, kind = ButtonKind.Secondary)
+        dev.nostafobic.prism.design.ButtonRow {
+            GlassButton("Installed apps", { installed = true }, Modifier.weight(1f), icon = R.drawable.ic_apps, kind = ButtonKind.Secondary)
+            GlassButton("From another app", { other.launch(arrayOf("*/*")) }, Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
+        }
     }
     val title = if (safe) "Add to the Safe" else "Upload"
+    if (installed) { dev.nostafobic.prism.CloudAppsPicker(target, space, where) { installed = false }; return }
     if (!granted) dev.nostafobic.prism.AccessGate(title, onBack = close, extra = fromApps)
     else dev.nostafobic.prism.PhoneBrowser(prefs, title,
         if (safe) "To $where. Tap files to pick them, or hold a folder to add all of it, with its folders inside."
@@ -1262,6 +1268,9 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
     var details by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf<List<CloudNode>>(emptyList()) }
     var external by remember { mutableStateOf<CloudNode?>(null) }
+    // beta96: a file PRISM can't show, waiting for a yes before it's downloaded; and whether it's on the phone already.
+    var asking by remember { mutableStateOf<CloudNode?>(null) }
+    var onPhone by remember { mutableStateOf<dev.nostafobic.prism.SavedFile?>(null) }
     var across by remember { mutableStateOf<List<String>>(emptyList()) }
     var safeSettings by remember { mutableStateOf(false) }
     fun stop() { selecting = false; selected.clear() }
@@ -1398,7 +1407,15 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
                 PlayerActivity.open(context, queue.map { dev.nostafobic.prism.cloud.CloudStreams.uri(space, it) }, queue.map { it.name }, start, secure = safe)
             }
             safe -> external = node
-            else -> openExternally(node)
+            // beta96 (owner: "when I click on a document/file … it starts downloading the file silently. Make it ask to
+            // download the file and show downloading progress in backup section"): asked first, saved in Downloads /
+            // PRISM / Cloud (where Save puts it), then opened; one already there opens at once.
+            else -> scope.launch {
+                onPhone = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    dev.nostafobic.prism.GrabFiles.existing(context, prefs.destination.copy(section = "Cloud"), node.name, node.size)
+                }
+                asking = node
+            }
         }
     }
 
@@ -1658,6 +1675,30 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         GlassButton("Save copies", { val files = exporting; exporting = emptyList(); save(files) }, kind = ButtonKind.Primary)
     }) { Note("The copies are decrypted and saved in ${prefs.destination.label} / Cloud, where other apps can see them. The files stay in the Safe too.") }
     if (safeSettings) SafeSettingsDialog(cloud) { safeSettings = false }
+    asking?.let { node ->
+        val here = onPhone
+        GlassDialog({ asking = null }, if (here != null) "It's on this phone" else "Download this file?", actions = {
+            GlassButton("Cancel", { asking = null }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
+            if (here != null) GlassButton("Open", {
+                asking = null
+                runCatching { openGrowing(view, here.uri, node.name, bounds[node.id]) }.onFailure { toast.show("No app here opens ${node.name}.", error = true) }
+            }, kind = ButtonKind.Primary)
+            else GlassButton("Download", {
+                asking = null
+                fly.fly(R.drawable.ic_download, "tab:cloud-backup")
+                toast.show("Downloading ${node.name}")
+                scope.launch {
+                    runCatching { cloud.save(node, prefs.destination, space) }
+                        .onSuccess { saved -> runCatching { openGrowing(view, saved.uri, node.name, bounds[node.id]) } }
+                        .onFailure { e -> if (e !is kotlinx.coroutines.CancellationException) toast.show(e.message ?: "Couldn't download ${node.name}.", error = true) }
+                }
+            }, kind = ButtonKind.Primary)
+        }) {
+            PrismText(node.name, style = Prism.type.headline, maxLines = 2)
+            if (here != null) Note("${Formatter.formatShortFileSize(context, node.size)} · already in ${prefs.destination.label} / Cloud, so it opens from there.")
+            else Note("${Formatter.formatShortFileSize(context, node.size)}. PRISM can't show this kind of file itself, so it's saved in ${prefs.destination.label} / Cloud and opens in another app when it's here. Its progress shows on Backup.")
+        }
+    }
     external?.let { node ->
         GlassDialog({ external = null }, "Open in another app?", actions = {
             GlassButton("Cancel", { external = null }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
@@ -1817,43 +1858,91 @@ private fun CloudFolderPicker(cloud: Cloud, space: CloudSpace, moving: List<Stri
     }
 }
 
+/**
+ * The transfers' summary (beta96, owner: "the transfers show only six uploading files at a time … show them all as a
+ * list"; chose grouped): how far everything moving has got, its speed and time left, Stop all and Clear finished, and
+ * why it may be slow (Telegram's waits and its speed limit for free accounts). The rows follow it in groups (Now,
+ * Waiting, Failed, Done), every file listed.
+ */
 @Composable
-private fun Transfers(list: List<CloudTransfer>, clear: () -> Unit) {
-    val cloud = Cloud.get(LocalContext.current)
+internal fun TransfersSummary(list: List<CloudTransfer>, clear: () -> Unit) {
+    val context = LocalContext.current
+    val cloud = Cloud.get(context)
     val until by dev.nostafobic.prism.cloud.TelegramLimits.until.collectAsState()
+    val slowed by dev.nostafobic.prism.cloud.TelegramLimits.slowed.collectAsState()
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(until) { while (until > System.currentTimeMillis()) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) } }
-    val active = list.any { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }
+    LaunchedEffect(until, slowed) { while (until > System.currentTimeMillis() || dev.nostafobic.prism.cloud.TelegramLimits.slowedNow()) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) }; now = System.currentTimeMillis() }
+    val active = list.filter { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }
+    val counted = list.filter { it.state != CloudTransfer.State.Failed && it.total > 0 }
+    val size = counted.sumOf { it.total }
+    val done = counted.sumOf { if (it.state == CloudTransfer.State.Done) it.total else it.done.coerceAtMost(it.total) }
+    val finished = list.count { it.state == CloudTransfer.State.Done }
     GlassPanel {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-            PrismText("Transfers", Modifier.weight(1f), style = Prism.type.headline)
-            if (active) GlassButton("Stop all", cloud::stopTransfers, kind = ButtonKind.Danger)
-            if (list.any { it.state == CloudTransfer.State.Done || it.state == CloudTransfer.State.Failed })
-                GlassButton("Clear finished", clear, icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Secondary)
-        }
-        // Telegram's own speed limit: PRISM waits it out and continues by itself.
-        if (until > now) WarningNote("Telegram asked PRISM to slow down. Uploads continue in ${((until - now) / 1000).let { "%d:%02d".format(it / 60, it % 60) }}, by themselves.")
-        list.takeLast(6).reversed().forEach { t ->
-            Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                    PrismIcon(if (t.upload) R.drawable.ic_cloud_upload else R.drawable.ic_download, null, size = 16.dp, tint = PrismColors.Muted)
-                    PrismText(t.name, Modifier.weight(1f), style = Prism.type.body, maxLines = 1)
-                    PrismText(when (t.state) {
-                        CloudTransfer.State.Waiting -> "Waiting"
-                        CloudTransfer.State.Running -> t.fraction?.let { "${(it * 100).toInt()}%" } ?: "…"
-                        CloudTransfer.State.Done -> if (t.error == Cloud.SKIPPED) "Skipped" else "Done"
-                        CloudTransfer.State.Failed -> "Failed"
-                    }, style = Prism.type.caption, color = when (t.state) {
-                        CloudTransfer.State.Done -> PrismColors.Success
-                        CloudTransfer.State.Failed -> PrismColors.Fault
-                        else -> PrismColors.Muted
-                    })
-                }
-                if (t.state == CloudTransfer.State.Running) GlassProgress(t.fraction)
-                if (t.state == CloudTransfer.State.Failed && t.error.isNotBlank()) ErrorNote(t.error)
-                if (t.error == Cloud.SKIPPED) Note("Already in this folder, so it wasn't uploaded again.")
+            Column(Modifier.weight(1f)) {
+                PrismText("Transfers", style = Prism.type.headline)
+                Note(listOfNotNull(
+                    "$finished of ${list.size} done",
+                    if (size > 0) "${Formatter.formatShortFileSize(context, done)} of ${Formatter.formatShortFileSize(context, size)}" else null,
+                ).joinToString(" · "))
             }
+            if (active.isNotEmpty()) GlassButton("Stop all", cloud::stopTransfers, kind = ButtonKind.Danger)
+            else if (list.any { it.state == CloudTransfer.State.Done || it.state == CloudTransfer.State.Failed })
+                GlassButton("Clear", clear, icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Secondary)
         }
+        if (active.isNotEmpty()) {
+            GlassProgress(if (size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else null)
+            dev.nostafobic.prism.design.TransferRateNote("all", done, size)
+        }
+        // Telegram's own limits: PRISM waits them out and goes on by itself.
+        if (until > now) WarningNote("Telegram asked PRISM to slow down. Uploads continue in ${((until - now) / 1000).let { "%d:%02d".format(it / 60, it % 60) }}, by themselves.")
+        if (active.any { it.upload } && dev.nostafobic.prism.cloud.TelegramLimits.slowedNow(now))
+            WarningNote("Telegram is limiting this account's upload speed right now (it does this to free accounts from time to time). PRISM keeps going at the speed Telegram allows.")
+    }
+}
+
+/** One transfer as a card: name, state, and while it runs its progress, speed and time left (beta96: shown for every file). */
+@Composable
+internal fun TransferCard(t: CloudTransfer) {
+    GlassPanel {
+        TransferLine(t)
+        if (t.state == CloudTransfer.State.Running) {
+            GlassProgress(t.fraction)
+            dev.nostafobic.prism.design.TransferRateNote(t.id, t.done, t.total)
+        }
+        if (t.state == CloudTransfer.State.Failed && t.error.isNotBlank()) ErrorNote(t.error)
+        if (t.error == Cloud.SKIPPED) Note("Already in this folder, so it wasn't uploaded again.")
+        else if (t.state == CloudTransfer.State.Done && t.error.isNotBlank()) Note(t.error)
+    }
+}
+
+/** One transfer on a line: which way, its name, and its state or size. */
+@Composable
+internal fun TransferLine(t: CloudTransfer, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+        PrismIcon(if (t.upload) R.drawable.ic_cloud_upload else R.drawable.ic_download, null, size = 16.dp, tint = PrismColors.Muted)
+        PrismText(t.name, Modifier.weight(1f), style = Prism.type.body, maxLines = 1)
+        PrismText(when (t.state) {
+            CloudTransfer.State.Waiting -> if (t.total > 0) Formatter.formatShortFileSize(context, t.total) else "Waiting"
+            CloudTransfer.State.Running -> t.fraction?.let { "${(it * 100).toInt()}%" } ?: "…"
+            CloudTransfer.State.Done -> if (t.error == Cloud.SKIPPED || t.error.isNotBlank()) "Skipped" else "Done"
+            CloudTransfer.State.Failed -> "Failed"
+        }, style = Prism.type.caption, color = when (t.state) {
+            CloudTransfer.State.Done -> PrismColors.Success
+            CloudTransfer.State.Failed -> PrismColors.Fault
+            else -> PrismColors.Muted
+        })
+    }
+}
+
+/** A group's heading in Backup's list: its name and count, and an action. */
+@Composable
+internal fun TransferGroupTitle(title: String, count: Int, action: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(top = PrismSpace.s), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+        PrismText(title, style = Prism.type.headline)
+        PrismText("$count", Modifier.weight(1f), style = Prism.type.label, color = PrismColors.Muted)
+        action?.invoke()
     }
 }
 
@@ -2000,25 +2089,60 @@ private fun BackupPage(cloud: Cloud) {
     val transfers by cloud.transfers.collectAsState()
     val status by CameraBackup.status.collectAsState()
     LaunchedEffect(Unit) { CameraBackup.loadStatus(context) }
-    PrismPage {
-        LargeTitle("Backup", "What's uploading right now.")
-        GlassPanel {
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
-                    PrismIcon(R.drawable.ic_backup, null, size = 22.dp, tint = if (status.running) PrismColors.Success else PrismColors.Silver)
+    // beta96: every transfer, in groups; the finished ones folded away until asked for.
+    var showDone by rememberSaveable { mutableStateOf(false) }
+    val running = transfers.filter { it.state == CloudTransfer.State.Running }
+    val waiting = transfers.filter { it.state == CloudTransfer.State.Waiting }
+    val failed = transfers.filter { it.state == CloudTransfer.State.Failed }.asReversed()
+    val done = transfers.filter { it.state == CloudTransfer.State.Done }.asReversed()
+    PrismLazyPage {
+        item(key = "title") { LargeTitle("Backup", "What's uploading and downloading right now.") }
+        item(key = "auto") {
+            GlassPanel {
+                Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(44.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
+                        PrismIcon(R.drawable.ic_backup, null, size = 22.dp, tint = if (status.running) PrismColors.Success else PrismColors.Silver)
+                    }
+                    Column(Modifier.weight(1f)) {
+                        PrismText(if (status.running) "Backing up" else "Automatic backup", style = Prism.type.headline)
+                        Note(status.message.ifBlank { "Camera roll and folder backups report here. Set them up in Settings and on Files." })
+                    }
                 }
-                Column(Modifier.weight(1f)) {
-                    PrismText(if (status.running) "Backing up" else "Automatic backup", style = Prism.type.headline)
-                    Note(status.message.ifBlank { "Camera roll and folder backups report here. Set them up in Settings and on Files." })
-                }
+                if (status.running) {
+                    GlassProgress(if (status.uploaded + status.waiting > 0) status.uploaded.toFloat() / (status.uploaded + status.waiting) else null)
+                    Note("${status.uploaded} uploaded · ${status.waiting.coerceAtLeast(0)} to go")
+                } else if (status.lastRun > 0) Note("Last check ${android.text.format.DateUtils.getRelativeTimeSpanString(status.lastRun)} · ${status.uploaded} uploaded")
             }
-            if (status.running) {
-                GlassProgress(if (status.uploaded + status.waiting > 0) status.uploaded.toFloat() / (status.uploaded + status.waiting) else null)
-                Note("${status.uploaded} uploaded · ${status.waiting.coerceAtLeast(0)} to go")
-            } else if (status.lastRun > 0) Note("Last check ${android.text.format.DateUtils.getRelativeTimeSpanString(status.lastRun)} · ${status.uploaded} uploaded")
         }
-        if (transfers.isNotEmpty()) Transfers(transfers, cloud::clearFinished)
-        else EmptyState(R.drawable.ic_cloud_upload, "Nothing uploading", "Uploads and downloads show their progress here, and in a notification while PRISM is in the background.")
+        if (transfers.isEmpty()) item(key = "none") {
+            EmptyState(R.drawable.ic_cloud_upload, "Nothing uploading", "Uploads and downloads show their progress here, and in a notification while PRISM is in the background.")
+        } else {
+            item(key = "summary") { TransfersSummary(transfers, cloud::clearFinished) }
+            if (running.isNotEmpty()) {
+                item(key = "h-now") { TransferGroupTitle("Now", running.size) }
+                items(running, key = { "t-" + it.id }) { t -> Box(Modifier.animateItem()) { TransferCard(t) } }
+            }
+            if (waiting.isNotEmpty()) {
+                item(key = "h-waiting") { TransferGroupTitle("Waiting", waiting.size) }
+                items(waiting, key = { "t-" + it.id }) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs)) }
+            }
+            if (failed.isNotEmpty()) {
+                item(key = "h-failed") {
+                    TransferGroupTitle("Failed", failed.size, action = if (failed.any { cloud.canRetry(it.id) }) ({
+                        GlassButton("Retry all", { cloud.retry(failed.map { it.id }) }, icon = R.drawable.ic_reset, kind = ButtonKind.Secondary)
+                    }) else null)
+                }
+                items(failed, key = { "t-" + it.id }) { t -> Box(Modifier.animateItem()) { TransferCard(t) } }
+            }
+            if (done.isNotEmpty()) {
+                item(key = "h-done") {
+                    TransferGroupTitle("Done", done.size, action = {
+                        dev.nostafobic.prism.design.GlassChoiceChip(if (showDone) "Hide" else "Show", showDone, { showDone = !showDone })
+                    })
+                }
+                if (showDone) items(done, key = { "t-" + it.id }) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs)) }
+            }
+        }
     }
 }
 
@@ -2232,6 +2356,97 @@ private fun CloudSettingsPage(cloud: Cloud) {
     }
 }
 
+/**
+ * beta96 (owner, item 14): Free up space (phone files whose exact copy is in the cloud leave the phone), Bring back
+ * (they come back where they were) and deleting this phone's backups from the cloud (folder backup turns off with it).
+ */
+@Composable
+private fun PhoneSpacePanel(cloud: Cloud) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val scope = rememberCoroutineScope()
+    val view = androidx.compose.ui.platform.LocalView.current
+    val fly = dev.nostafobic.prism.design.LocalFlyFx.current
+    val granted = dev.nostafobic.prism.files.PhoneFiles.granted
+    var freed by remember { mutableStateOf(dev.nostafobic.prism.cloud.PhoneSpace.freed(context)) }
+    var checking by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var found by remember { mutableStateOf<List<dev.nostafobic.prism.cloud.PhoneSpace.Copy>?>(null) }
+    var bringing by remember { mutableStateOf(false) }
+    var mine by remember { mutableStateOf<List<CloudNode>?>(null) }
+    var looking by remember { mutableStateOf(false) }
+    fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
+    GlassPanel {
+        SectionTitle("Space on this phone", if (freed.isEmpty()) null else "${freed.size} file${if (freed.size == 1) "" else "s"} freed · ${size(freed.sumOf { it.size })}")
+        Note("Free up space deletes files on this phone that have an exact copy in your cloud (checked by their content, not their name). Your cloud keeps them, and Bring back downloads them to where they were.")
+        if (!granted) Note("It needs All files access: open the Files side once to allow it.")
+        checking?.let { (n, of) ->
+            Note(if (of == 0) "Looking through this phone…" else "Checking $n of $of files…")
+            GlassProgress(if (of > 0) n.toFloat() / of else null)
+        }
+        dev.nostafobic.prism.design.ButtonRow {
+            GlassButton("Free up space", {
+                val engine = cloud.engine ?: return@GlassButton
+                scope.launch {
+                    checking = 0 to 0
+                    val list = runCatching { dev.nostafobic.prism.cloud.PhoneSpace.copies(engine.index, dev.nostafobic.prism.files.PhoneFiles.root) { n, of -> checking = n to of } }.getOrDefault(emptyList())
+                    checking = null
+                    if (list.isEmpty()) toast.show("Nothing to free: no file on this phone has a copy in your cloud") else found = list
+                }
+            }, Modifier.weight(1f), icon = R.drawable.ic_clean, kind = ButtonKind.Primary, enabled = granted && checking == null && cloud.engine != null)
+            if (freed.isNotEmpty()) GlassButton("Bring back", { bringing = true }, Modifier.weight(1f), icon = R.drawable.ic_download, kind = ButtonKind.Secondary)
+        }
+        GlassButton(if (looking) "Looking…" else "Delete this phone's backups from the cloud", {
+            val engine = cloud.engine ?: return@GlassButton
+            scope.launch {
+                looking = true
+                val list = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nostafobic.prism.cloud.PhoneSpace.phoneBackups(context, engine.index) } }.getOrDefault(emptyList())
+                looking = false
+                if (list.isEmpty()) toast.show("No backups from this phone in your cloud") else mine = list
+            }
+        }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Danger, enabled = !looking && cloud.engine != null)
+    }
+    found?.let { list ->
+        GlassDialog({ found = null }, "Free up ${size(list.sumOf { it.node.size })}?", actions = {
+            GlassButton("Cancel", { found = null }, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+            GlassButton("Delete from phone", {
+                found = null
+                scope.launch {
+                    val removed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nostafobic.prism.cloud.PhoneSpace.free(context, list) }
+                    freed = dev.nostafobic.prism.cloud.PhoneSpace.freed(context)
+                    dev.nostafobic.prism.design.PrismHaptics.confirm(view)
+                    toast.show("Freed ${size(removed.sumOf { it.size })} · ${removed.size} file${if (removed.size == 1) "" else "s"}", error = removed.size < list.size)
+                }
+            }, kind = ButtonKind.Danger)
+        }) {
+            Note("${list.size} file${if (list.size == 1) " on this phone has" else "s on this phone have"} an exact copy in your cloud. ${if (list.size == 1) "It's" else "They're"} deleted from this phone; your cloud keeps ${if (list.size == 1) "it" else "them"}, and Bring back downloads ${if (list.size == 1) "it" else "them"} again.")
+            list.take(5).forEach { Note("• " + it.file.path.removePrefix(dev.nostafobic.prism.files.PhoneFiles.root.path).trimStart('/')) }
+            if (list.size > 5) Note("and ${list.size - 5} more")
+        }
+    }
+    if (bringing) GlassDialog({ bringing = false }, "Bring back ${size(freed.sumOf { it.size })}?", actions = {
+        GlassButton("Cancel", { bringing = false }, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton("Bring back", {
+            bringing = false
+            fly.fly(R.drawable.ic_download, "tab:cloud-backup")
+            cloud.bringBack(freed) { n -> freed = dev.nostafobic.prism.cloud.PhoneSpace.freed(context); toast.show("$n file${if (n == 1) " is" else "s are"} back on this phone") }
+        }, kind = ButtonKind.Primary)
+    }) { Note("${freed.size} file${if (freed.size == 1) "" else "s"} Free up space removed ${if (freed.size == 1) "is" else "are"} downloaded from your cloud to where ${if (freed.size == 1) "it was" else "they were"}. Their progress shows on Backup.") }
+    mine?.let { list ->
+        GlassDialog({ mine = null }, "Delete this phone's backups?", actions = {
+            GlassButton("Cancel", { mine = null }, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+            GlassButton("Delete ${list.size}", {
+                mine = null
+                // Folder backup turns off first, so nothing goes up again.
+                CameraBackup.save(context, CameraBackup.settings(context).copy(on = false, folders = emptyList()))
+                CameraBackup.stop(context)
+                cloud.deletePhoneBackups(list) { n -> dev.nostafobic.prism.design.PrismHaptics.confirm(view); toast.show("Deleted $n backup${if (n == 1) "" else "s"} from your cloud · Folder backup is off") }
+            }, kind = ButtonKind.Danger)
+        }) {
+            Note("${list.size} file${if (list.size == 1) "" else "s"} (${size(list.sumOf { it.size })}) that this phone's folder backup put in your cloud ${if (list.size == 1) "is" else "are"} deleted from your Telegram for good. The files on this phone stay. Folder backup turns off, so they aren't uploaded again. Other phones' backups and files you uploaded yourself aren't touched.")
+        }
+    }
+}
+
 @Composable
 private fun CloudSettingsContent(cloud: Cloud, addFolder: () -> Unit) {
     val context = LocalContext.current
@@ -2253,6 +2468,7 @@ private fun CloudSettingsContent(cloud: Cloud, addFolder: () -> Unit) {
             Note("PRISM is signed in as one of your Telegram devices (Telegram → Settings → Devices). Your files live in the private \"PRISM Cloud\" channel.")
         }
         FolderBackupPanel(addFolder)
+        PhoneSpacePanel(cloud)
         PhotoAlbumsSettings(dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud, sortAgain = {
             val albums = dev.nostafobic.prism.photos.PhotoAlbums
             if (albums.cloudOpen(cloud)) { albums.sortAgain(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) { albums.cloudItems(cloud) }; toast.show("Sorting your cloud's photos again") }

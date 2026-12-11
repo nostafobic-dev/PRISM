@@ -1179,6 +1179,65 @@ private fun AppsPage(prefs: Preferences) {
     }
 }
 
+/**
+ * beta96 (owner: "there's no installed app upload tab if you navigate through cloud → upload … for now you need to go to
+ * files → apps"): the Cloud's Upload picker's Installed apps: pick apps, and their install files go into the folder the
+ * picker is for ([target] in [space]). The same list as Files → Apps.
+ */
+@Composable
+internal fun CloudAppsPicker(target: String, space: dev.nostafobic.prism.cloud.CloudSpace, where: String, close: () -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val scope = rememberCoroutineScope()
+    val fly = dev.nostafobic.prism.design.LocalFlyFx.current
+    var text by rememberSaveable { mutableStateOf("") }
+    val selected = remember { mutableStateListOf<String>() }
+    var working by remember { mutableStateOf<String?>(null) }
+    BackHandler { close() }
+    val apps by produceState<List<InstalledApp>?>(null) { value = AppBackup.apps(context, false) }
+    val shown = apps.orEmpty().filter { text.isBlank() || text.trim().lowercase() in it.label.lowercase() || text.trim().lowercase() in it.pkg }
+    fun upload(targets: List<InstalledApp>) {
+        if (targets.isEmpty() || working != null) return
+        scope.launch {
+            val cloud = Cloud.get(context)
+            var sent = 0
+            for ((i, app) in targets.withIndex()) {
+                working = "Preparing ${app.label} (${i + 1} of ${targets.size})…"
+                val file = runCatching { AppBackup.export(context, app) }.getOrNull() ?: continue
+                cloud.uploadFiles(listOf(file), target, space) { f, _ -> f.delete() }
+                sent++
+            }
+            working = null
+            if (sent == 0) { toast.show("Couldn't read ${if (targets.size == 1) targets[0].label else "those apps"}.", error = true); return@launch }
+            fly.fly(R.drawable.ic_cloud_upload, "tab:cloud-backup")
+            toast.show("Uploading $sent app${if (sent == 1) "" else "s"} to $where")
+            close()
+        }
+    }
+    PrismLazyPage {
+        item(key = "title") { LargeTitle("Installed apps", "Their install files go to $where. Tap apps to pick them.", onBack = close) }
+        item(key = "tools") {
+            GlassPanel {
+                GlassField(text, { text = it.take(60) }, Modifier.fillMaxWidth(), placeholder = "Find an app", leading = R.drawable.ic_search)
+                val w = working
+                if (w != null) { Note(w); GlassProgress(null, Modifier.fillMaxWidth()) }
+                else if (selected.isNotEmpty()) {
+                    val targets = apps.orEmpty().filter { it.pkg in selected }
+                    GlassButton("Upload ${targets.size}", { upload(targets) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud_upload, kind = ButtonKind.Primary)
+                } else Note("Apps from the Play Store that come in parts go up as one .apks file.")
+            }
+        }
+        val list = apps
+        if (list == null) items(8, key = { "busy-$it" }) { SkeletonRow(it) }
+        else if (shown.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_apps, "No apps", if (text.isBlank()) "No apps to show." else "No app matches \"$text\".") }
+        else items(shown, key = { it.pkg }) { app ->
+            Box(Modifier.animateItem()) {
+                AppRow(app, app.pkg in selected) { if (app.pkg in selected) selected.remove(app.pkg) else selected.add(app.pkg) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun AppRow(app: InstalledApp, selected: Boolean, onClick: () -> Unit) {
     val context = LocalContext.current

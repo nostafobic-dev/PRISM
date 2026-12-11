@@ -4,7 +4,7 @@ The map to read **instead of the source** when something breaks. Find the side (
 only the files listed there, follow its **Links out** only if the bug crosses them, and run that side's tests. Leave
 the other sides alone.
 
-Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-beta95`). **Keep it current:** when a commit adds, moves, renames or
+Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-beta96`). **Keep it current:** when a commit adds, moves, renames or
 deletes a file, or makes one side call another, update this file in the same commit (CLAUDE.md asks for it).
 
 Paths below are relative to `app/src/main/java/dev/nostafobic/prism/` unless they start with `app/`, `docs/` or
@@ -162,8 +162,8 @@ notices on every side via `IncomingFiles`/`ShareNotices`).
 | Safe | `SafeGate`, `SafeSetup`, `SafeLocked`, `ForgotSafe`, `DeleteSafeDialog`, `SafeSettingsDialog`, `ChangeSafeSecret`, `SafeCard`, `SafeCopyOrMove`, `MoveAcross` (cloud ↔ Safe) |
 | Albums | `CloudAlbums`, `CloudAlbumsEdit` (UI pieces shared in `AlbumsUi.kt`; Cloud Duplicates was removed in beta94, see section 11) |
 | Search tab | `CloudSearchPage` |
-| Backup tab | `BackupPage`, `FolderBackupPanel`, `BackupFolderPage`, `PhoneFolderPage`, `CloudFolderPage`, `Transfers` |
-| Settings tab | `CloudSettingsPage`, `CloudSettingsContent` (folder list, Tidy now, sign out, start over) |
+| Backup tab | `BackupPage` (lazy, grouped: `TransfersSummary`, `TransferCard`, `TransferLine`, `TransferGroupTitle`), `FolderBackupPanel`, `BackupFolderPage`, `PhoneFolderPage`, `CloudFolderPage` |
+| Settings tab | `CloudSettingsPage`, `CloudSettingsContent` (folder list, Tidy now, sign out, start over), `PhoneSpacePanel` (Free up space, Bring back, this phone's backups) |
 
 ### Engine (`cloud/`)
 
@@ -171,12 +171,14 @@ notices on every side via `IncomingFiles`/`ShareNotices`).
 Cloud.kt (2,200 lines; the facade every screen calls: phases, sign-in, keys, Safe, transfers, uploads/downloads,
           moves, tidy, start over, albums hooks)
  ├─ Telegram.kt      TDLib client (TelegramCloud), flood waits; the only file that talks to Telegram
- ├─ CloudEngine.kt   uploads/downloads over CloudBackend (Telegram or in-memory in tests), checkpoints (compact)
+ ├─ CloudEngine.kt   uploads/downloads over CloudBackend (Telegram or in-memory in tests), checkpoints (compact);
+ │                   UploadResume/UploadJournal: an upload's place after each part, carried on after PRISM closed (beta96)
  ├─ CloudIndex.kt    the folder tree as an encrypted log of operations (CloudNode, CloudOp)
  ├─ CloudCrypto.kt   Argon2id, AES-256-GCM STREAM, recovery key
  ├─ DeviceSecrets.kt Keystore-wrapped small secrets (app ID, TDLib key, master key, cached index)
  ├─ SafeLock.kt, SafeLockTypes.kt  fingerprint unlock for the Safe; PIN vs password per keychain
- ├─ CameraBackup.kt  folder backup (WorkManager), skip already-uploaded files
+ ├─ CameraBackup.kt  folder backup (WorkManager), skip already-uploaded files, the "Backup complete" notice
+ ├─ PhoneSpace.kt    Free up space (exact copies), Bring back list, this phone's backups (beta96)
  ├─ CloudStreams.kt  prism-cloud:// data source: play songs/videos from the cloud, decrypted in memory
  ├─ CloudService.kt  foreground service while transfers run
  └─ Countries.kt     calling codes for sign-in
@@ -319,14 +321,16 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin). Look at `app/build/sc
 | Telegram sign-in, flood waits, session ended | `cloud/Telegram.kt`, `cloud/Cloud.kt` (phases), `CloudScreen.kt` (setup steps) |
 | Passphrase, unlock, "couldn't read your key" | `cloud/Cloud.kt`, `cloud/CloudCrypto.kt`, `cloud/DeviceSecrets.kt`, `CloudScreen.kt` (`UnlockStep`) |
 | Cloud folders wrong / missing / duplicates | `cloud/CloudIndex.kt`, `cloud/CloudEngine.kt`, `cloud/Cloud.kt` |
-| Upload/download stuck or slow | `cloud/CloudEngine.kt`, `cloud/Telegram.kt`, `cloud/CloudService.kt`, `cloud/Cloud.kt` (transfers) |
+| Upload/download stuck or slow, speed in the notification | `cloud/CloudEngine.kt`, `cloud/Telegram.kt` (`TelegramLimits.slowed`), `cloud/CloudService.kt`, `cloud/Cloud.kt` (transfers) |
+| Upload didn't carry on after PRISM closed, parts left in Telegram | `cloud/CloudEngine.kt` (`upload` resume, `abandon`, `PartWriter`), `cloud/Cloud.kt` (`journal`, `resumeUploads`), `cloud/CloudCrypto.kt` (`encrypt` prefix) |
+| Free up space / Bring back / this phone's backups | `cloud/PhoneSpace.kt`, `cloud/Cloud.kt` (`bringBack`, `deletePhoneBackups`), `CloudScreen.kt` (`PhoneSpacePanel`) |
 | Cloud song/video won't play | `cloud/CloudStreams.kt`, `PlaybackService.kt` |
 | Safe (PIN, fingerprint, move in/out) | `cloud/SafeLock.kt`, `cloud/SafeLockTypes.kt`, `cloud/Cloud.kt`, `CloudScreen.kt` (Safe functions), `design/SecureKeys.kt` |
 | Folder backup | `cloud/CameraBackup.kt`, `CloudScreen.kt` (`BackupPage`) |
 | Connection drops in the background | `BackgroundGuide.kt`, `PhoneMaker.kt`, `cloud/Cloud.kt` (reconnect) |
 | Files list / access / sort / star | `FilesScreen.kt` (`BrowseList`, `AccessGate`), `files/PhoneFiles.kt`, `Explorer.kt` |
 | Clean: large files, duplicates | `FilesScreen.kt` (`CleanPage`, `Duplicates`), `files/PhoneFiles.kt` |
-| Apps backup / install APK | `FilesScreen.kt` (`AppsPage`), `files/ApkInstaller.kt` |
+| Apps backup / install APK, Cloud → Upload → Installed apps | `FilesScreen.kt` (`AppsPage`, `CloudAppsPicker`), `files/ApkInstaller.kt` |
 | Photo albums wrong or slow | `photos/PhotoAlbums.kt`, `photos/PhotoModel.kt`, `photos/Albums.kt`, `AlbumsUi.kt` |
 | Picture viewer | `ImageViewer.kt`, `MediaGrid.kt` |
 | A colour/contrast issue in one theme | `design/Looks.kt`, `design/Tokens.kt`, `design/Tones.kt` |
@@ -368,6 +372,7 @@ Duplicates; beta94). Gradle never builds that folder.
 | beta93: clean-up before stable | Done (M93, N-218: Wi-Fi Direct to `removed_features/`, dead code and unused libraries out; leftovers finished 2026-12-11) and this map (N-219) |
 | beta94: the owner's list, batch 1 (fixes) | Done (N-220…N-227) |
 | beta95: batch 2 (player) | Done (N-228…N-230) |
-| The owner's list, batches 3–5 (cloud transfers, new features, design) | Next (`docs/NEXT_SESSION.md` › Now) |
+| beta96: batch 3 (cloud transfers) | Done (N-231…N-234) |
+| The owner's list, batches 4–5 (new features, design) | Next (`docs/NEXT_SESSION.md` › Now) |
 | Stable release steps | Left (owner's decisions of 2026-12-08 in `docs/NEXT_SESSION.md`): R8 shrinking on + a release candidate tested on the phone; release signing with the owner's own key from a GitHub secret (never in the repo); app ID `dev.nostafobic.prism`; TDLib built from Telegram's source in GitHub Actions; signed release on a tag |
 | After stable | Open-source release, then desktop, then new features (`docs/FUTURE.md`) |

@@ -2,6 +2,30 @@
 
 Newest first.
 
+## 2.0.0-beta96 · 2026-12-11
+
+Batch 3 of the owner's list before the stable release: cloud transfers.
+
+**Changed**
+- **Uploads carry on after PRISM is closed:** an upload keeps its place after each part it sends; when PRISM opens again it goes on from the next part (the parts already in Telegram stay part of the file). One that can't go on (the file changed or can't be read any more) has its sent parts deleted from Telegram, so nothing broken is left behind. A transfer notice left from before is cleared when PRISM opens (N-231).
+- **Backup lists every transfer, grouped:** a summary card (how far everything is, speed and time left, Stop all), then **Now** (with each file's speed and time left), **Waiting** (one line each, all of them), **Failed** (with **Retry all**) and **Done** (folded; Show to see them) (N-232).
+- **Slow large uploads explained:** when Telegram limits this account's upload speed (it does this to free accounts from time to time, which gives the stop-and-go pattern), Backup and the notification say so; PRISM can't lift it (N-231).
+- **The upload notification** shows the speed and time left, updated about once a second (N-231).
+- **Back up now** starts at once even with "Only while charging" on (the automatic runs still wait for the charger) (N-231).
+- **Cloud → Upload → Installed apps:** pick installed apps and their install files go into the folder you're uploading to (N-233).
+- **Opening a cloud file PRISM can't show** (a PDF, a ZIP…) asks first, then saves it in Downloads / PRISM / Cloud with its progress on Backup, and opens it; one already there opens at once (N-233).
+- **Cloud → Settings → Space on this phone:** **Free up space** deletes phone files that have an exact copy in your cloud (checked by content); **Bring back** downloads them to where they were; **Delete this phone's backups from the cloud** removes what this phone's folder backup uploaded and turns Folder backup off (N-234).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta96 (306)`.
+- [ ] Upload a big file from Files (a few GB), then close PRISM from recents mid-way and open it again: once the cloud opens it carries on from where it was, not from the start; the old notification is gone.
+- [ ] Upload a folder of many files: Backup shows them all under Waiting; Done folds; a failed one comes back with Retry all.
+- [ ] While uploading, the notification shows the speed and time left; if Telegram slows the upload, Backup says so.
+- [ ] Folder backup with Only while charging on, not charging: Back up now starts.
+- [ ] Cloud → Upload → Installed apps: pick one: it uploads to that folder.
+- [ ] Tap a PDF in the cloud: it asks, downloads (progress on Backup), opens. Tap it again: it opens from the phone.
+- [ ] Cloud → Settings → Free up space: it lists what has a copy in the cloud; delete; then Bring back puts them back. Delete this phone's backups: they leave the cloud, Folder backup is off.
+
 ## 2.0.0-beta95 · 2026-12-11
 
 Batch 2 of the owner's list before the stable release: the player.

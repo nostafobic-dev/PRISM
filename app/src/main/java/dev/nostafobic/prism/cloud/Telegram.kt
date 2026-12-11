@@ -24,6 +24,14 @@ import kotlin.coroutines.resumeWithException
  */
 object TelegramLimits {
     val until = MutableStateFlow(0L)
+    /**
+     * beta96 (owner: large uploads went "10 MB/s for 1–2 s, then almost nothing for 1–2 s, repeating"): when Telegram
+     * last told TDLib it slows this account's uploads (`updateSpeedLimitNotification`: free accounts' upload speed is
+     * capped from time to time). PRISM can't lift it; it says so instead of looking stuck.
+     */
+    val slowed = MutableStateFlow(0L)
+    /** Whether Telegram slowed uploads within the last minute and a half. */
+    fun slowedNow(now: Long = System.currentTimeMillis()) = now - slowed.value < 90_000
     /** The gap PRISM starts with between two messages it sends to its channel (beta14; was a fixed 2.5 s). */
     const val START_GAP_MS = 1_500L
     /** The gap after Telegram asked PRISM to wait: at least this, doubling each time up to [MAX_GAP_MS]. */
