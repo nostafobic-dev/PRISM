@@ -240,6 +240,11 @@ internal interface PlayerActions {
     fun see(through: Boolean) {}
     /** beta89: turns the screen upright (a sideways video minimizes upright, so the page behind is never shown sideways). */
     fun upright() {}
+    /**
+     * beta95: shows the picture's current frame over it ([VideoHandoff]) while the screen turns, so no stretched frame
+     * shows. True when a frame is being read (it arrives a moment later).
+     */
+    fun holdFrame(): Boolean = false
     /** beta89: the player has grown out of the floating box and covers the screen: it can turn sideways now if the video is wide. */
     fun settled() {}
     /** beta89: back to the beginning of a file that was resumed where it was stopped. */
@@ -316,13 +321,17 @@ internal fun PlayerUi(
             PrismHaptics.select(haptics)
             scope.launch {
                 if (latestFullscreen && view.video) {
+                    // beta95: the frame of this moment covers the picture while the screen turns upright.
+                    val before = VideoHandoff.serial
+                    if (actions.holdFrame()) kotlinx.coroutines.withTimeoutOrNull(160) { androidx.compose.runtime.snapshotFlow { VideoHandoff.serial }.first { it != before } }
                     actions.upright()
                     kotlinx.coroutines.withTimeoutOrNull(1_500) { androidx.compose.runtime.snapshotFlow { latestFullscreen }.first { !it } }
                     launch { pull.animateTo(0f, tween(260)) }
                     delay(90)
                 }
+                MiniBox.incoming = true
                 actions.see(true)
-                shrink.animateTo(1f, tween(((1f - shrink.value) * 360).toInt().coerceAtLeast(140), easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                shrink.animateTo(1f, tween(((1f - shrink.value) * 380).toInt().coerceAtLeast(160), easing = androidx.compose.animation.core.FastOutSlowInEasing))
                 MiniBox.handoff = android.os.SystemClock.uptimeMillis()
                 actions.minimize()
             }
@@ -343,7 +352,7 @@ internal fun PlayerUi(
                     }
                 } else if (dy > 0 || shrink.value > 0f) {
                     change.consume()
-                    if (shrink.value == 0f) actions.see(true)
+                    if (shrink.value == 0f) { MiniBox.incoming = true; actions.see(true) }
                     val next = (shrink.value + dy / reach).coerceIn(0f, 1f)
                     val over = next > 0.2f
                     if (over != armed[0]) { armed[0] = over; PrismHaptics.threshold(haptics, over) }
@@ -356,15 +365,11 @@ internal fun PlayerUi(
                     latestFullscreen -> scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) }
                     shrink.value > 0.2f -> minimizeVideo()
                     // Let go early: it settles back and the window covers the page again.
-                    else -> scope.launch { shrink.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)); if (!leaving) actions.see(false) }
+                    else -> scope.launch { shrink.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)); if (!leaving) { actions.see(false); MiniBox.incoming = false } }
                 }
             },
-            cancel = { scope.launch { pull.animateTo(0f); shrink.animateTo(0f); if (!leaving) actions.see(false) } },
+            cancel = { scope.launch { pull.animateTo(0f); shrink.animateTo(0f); if (!leaving) { actions.see(false); MiniBox.incoming = false } } },
         )
-    }
-    val videoDrag = Modifier.pointerInput(Unit) {
-        val reach = size.height * 0.6f
-        detectVerticalDragGestures(onDragEnd = { minimizer.end() }, onDragCancel = { minimizer.cancel() }) { change, dy -> minimizer.step(change, dy, reach) }
     }
     androidx.activity.compose.BackHandler(enabled = view.video && !leaving) { minimizeVideo() }
     androidx.compose.runtime.CompositionLocalProvider(LocalOpenTracks provides { tracks = true }) {
@@ -392,7 +397,7 @@ internal fun PlayerUi(
         }) {
             // beta21: video always fills the screen, upright or sideways as the video is; its options are in the menu.
             if (view.video) VideoStage(view, clock, actions, surface, fullscreen = fullscreen, rotation = rotation, openOptions = { options = true },
-                minimizeDrag = if (fullscreen) Modifier else videoDrag, minimizer = minimizer, modifier = Modifier.fillMaxSize(),
+                minimizer = minimizer, modifier = Modifier.fillMaxSize(),
                 shrink = { shrink.value }, fromMini = fromMini, onMinimize = minimizeVideo)
             else {
                 Ambient(art, tint, false)
@@ -831,7 +836,7 @@ internal fun videoZone(x: Float, width: Float): VideoZone = when {
  */
 @Composable
 private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActions, surface: @Composable (Modifier) -> Unit,
-    fullscreen: Boolean, rotation: Int, openOptions: () -> Unit, minimizeDrag: Modifier, modifier: Modifier, minimizer: VideoMinimizer? = null,
+    fullscreen: Boolean, rotation: Int, openOptions: () -> Unit, modifier: Modifier, minimizer: VideoMinimizer? = null,
     shrink: () -> Float = { 0f }, fromMini: androidx.compose.ui.geometry.Rect? = null, onMinimize: () -> Unit = actions::minimize) {
     var chrome by remember { mutableStateOf(true) }
     var poke by remember { mutableIntStateOf(0) }
@@ -903,9 +908,11 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     },
                 )
             }
-            .then(if (fullscreen) Modifier.pointerInput(minimizer) {
+            .then(Modifier.pointerInput(minimizer) {
                 // beta51 (owner): brightness on the left third, volume on the right third, and the middle third's swipe
                 // down minimizes, as upright (it used to be brightness or volume across the whole width).
+                // beta95 (owner: "swipe to control volume and brightness doesn't work on portrait mode, apply same rules
+                // like full screen mode"): upright too; the middle third's swipe down still shrinks it to the box.
                 var zone = VideoZone.Volume
                 detectVerticalDragGestures(
                     onDragStart = { o ->
@@ -926,7 +933,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     levelValue.floatValue = v
                     if (zone == VideoZone.Brightness) actions.setBrightness(v) else actions.setVolume(v)
                 }
-            } else minimizeDrag)
+            })
             .pointerInput(Unit) {
                 // beta43 (owner): a sideways swipe moves through the video like VLC and MX Player: the whole width is
                 // 90 seconds (or the whole video when it's shorter); the time shows while dragging and the player
@@ -1027,7 +1034,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         if (view.buffering) PrismSpinner(Modifier.align(Alignment.Center), size = 52.dp)
 
         // beta51: full screen shows its three swipe zones the first time (beta52: only then, no light on later swipes).
-        if (fullscreen) SwipeZones(activeZone.takeUnless { locked }, Modifier.fillMaxSize())
+        SwipeZones(activeZone.takeUnless { locked }, Modifier.fillMaxSize(), labelsAt = if (fullscreen) 0.5f else 0.3f)
 
         level?.let { kind ->
             LevelPill(if (kind == Level.Brightness) R.drawable.ic_brightness else R.drawable.ic_volume, { levelValue.floatValue },

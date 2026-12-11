@@ -2,6 +2,27 @@
 
 Newest first.
 
+## 2.0.0-beta95 · 2026-12-11
+
+Batch 2 of the owner's list before the stable release: the player.
+
+**Changed**
+- **Full screen → minimize is smoother:** the picture's frame of that moment covers it while the screen turns upright (no stretched or tilted frames), and the floating box stays unseen until the picture lands in it (its black square used to show under the moving picture) (N-228).
+- **Upright videos take the same swipes as full screen:** up and down on the left third for brightness, on the right third for volume; the middle third's swipe down shrinks the player to the box, as before (N-228).
+- **The rotate lock** keeps full screen on the side it's on: turning the phone over no longer flips it (it used to turn between both landscape sides) (N-229).
+- **Continue watching in the cloud:** the cloud's videos you stopped part-way show at the top of its Videos, as on Files → Videos; a tap carries on where you stopped (not for the Safe) (N-229).
+- **YouTube subtitles:** when a subtitle's own address gives nothing (YouTube's now come back empty), PRISM asks yt-dlp for that language itself, for downloads with subtitles and for Save subtitles only (N-230).
+- **Loading a subtitle file** into a video shows that file's subtitles (the video's own track in your language used to win, so nothing seemed to happen) (N-230).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-beta95 (305)`.
+- [ ] Play a wide video full screen, swipe down in the middle (or Back): it turns upright with a still picture and lands in the box with no black square showing first.
+- [ ] Upright video: swipe up and down on the left side: brightness; right side: volume; middle, swipe down: it goes to the box.
+- [ ] Full screen with the rotate lock on: turn the phone upside down (landscape the other way): the picture doesn't flip. Lock off: it flips as before.
+- [ ] Cloud → Videos: a video you stopped part-way shows under Continue watching; a tap carries on.
+- [ ] A YouTube video with subtitles: download it with a subtitle picked (and try Save subtitles only): the subtitles are there.
+- [ ] Player → Audio & subtitles → Load a subtitle file (an .srt): its lines show.
+
 ## 2.0.0-beta94 · 2026-12-11
 
 The first batch of the owner's list before the stable release: what was broken or missing in features that already exist.

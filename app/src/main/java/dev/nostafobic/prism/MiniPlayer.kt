@@ -232,6 +232,11 @@ internal object MiniBox {
     /** When the player last handed over to it (the box then appears in place, without its own entrance). */
     @Volatile var handoff = 0L
     fun handedOver() = android.os.SystemClock.uptimeMillis() - handoff < 1_500
+    /**
+     * beta95 (owner: full screen → minimize "still not seamless… needs some finishing touch"): the player's picture is on
+     * its way into the box. The box stays unseen until it lands (its black square showed under the moving picture).
+     */
+    var incoming by mutableStateOf(false)
 
     /** The box for a video of [aspect] on a screen [screenWidth] wide: about half the width, never taller than 200 dp. */
     fun size(screenWidth: androidx.compose.ui.unit.Dp, aspect: Float): androidx.compose.ui.unit.DpSize {
@@ -318,8 +323,9 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
                 translationY = drag.value.y + gone.value * box.height.toPx()
                 val s = 0.82f + 0.18f * appear.value
                 scaleX = s; scaleY = s
-                alpha = appear.value * (1f - gone.value)
-                shadowElevation = 14.dp.toPx() * (1f - gone.value)
+                val hidden = MiniBox.incoming
+                alpha = if (hidden) 0f else appear.value * (1f - gone.value)
+                shadowElevation = if (hidden) 0f else 14.dp.toPx() * (1f - gone.value)
                 this.shape = shape; clip = true
             }
             .background(Color.Black)

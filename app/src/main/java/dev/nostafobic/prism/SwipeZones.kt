@@ -50,7 +50,9 @@ internal fun takeZoneIntro(context: Context): Boolean {
  * touches pass through. [intro] forces the introduction on or off (screenshot tests).
  */
 @Composable
-internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro: Boolean? = null) {
+internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro: Boolean? = null,
+    /** beta95: where the labels sit, top to bottom (0.5 the middle); upright they go above the player's centre buttons. */
+    labelsAt: Float = 0.5f) {
     val context = LocalContext.current
     var showing by remember { mutableStateOf(intro ?: takeZoneIntro(context)) }
     LaunchedEffect(Unit) { if (showing && intro == null) { kotlinx.coroutines.delay(3_200); showing = false } }
@@ -72,7 +74,7 @@ internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro
                     }
                 }
             }) {
-                Column(Modifier.align(Alignment.Center).padding(PrismSpace.m).graphicsLayer {
+                Column(Modifier.align(androidx.compose.ui.BiasAlignment(0f, labelsAt * 2f - 1f)).padding(PrismSpace.m).graphicsLayer {
                     alpha = shown.value
                     val s = 0.9f + 0.1f * shown.value; scaleX = s; scaleY = s
                     translationY = (1f - shown.value) * 12.dp.toPx() * (if (zone == VideoZone.Minimize) -1f else 1f)

@@ -4,7 +4,7 @@ The map to read **instead of the source** when something breaks. Find the side (
 only the files listed there, follow its **Links out** only if the bug crosses them, and run that side's tests. Leave
 the other sides alone.
 
-Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-beta94`). **Keep it current:** when a commit adds, moves, renames or
+Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-beta95`). **Keep it current:** when a commit adds, moves, renames or
 deletes a file, or makes one side call another, update this file in the same commit (CLAUDE.md asks for it).
 
 Paths below are relative to `app/src/main/java/dev/nostafobic/prism/` unless they start with `app/`, `docs/` or
@@ -292,12 +292,14 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin). Look at `app/build/sc
 | Crash when switching sides/tabs, wrong tab after swipe | `ui/shell/PrismShell.kt`, `design/PageMotion.kt`, the tab bar in use (`design/GlassTabBar.kt` / `design/MeniscusTabBar.kt`), `AppChrome.kt` (dispatch) |
 | Top bar, You sheet, hub mark, theme switch | `AppChrome.kt` (+ `ThemeGallery.kt`, `StylePicker.kt`, `AppIcons.kt`) |
 | Opening / splash / launcher icon | `PrismActivity.kt`, `PrismIntro.kt`, `IntroScenes.kt`, `SplashLooks.kt`, `AppIcons.kt`, manifest aliases |
+| Subtitles missing after a download, Save subtitles only | `MediaEngine.kt` (`fetchCaption`, `downloadCaption`, `captionByYtDlp`, `CaptionText`), `FastYouTube.kt` (`asVtt`) |
+| A loaded subtitle file doesn't show | `PlayerActivity.kt` (`subtitlePicker`, `chooseLoadedSubtitle`), `PlayerSubtitles.kt` |
 | Link won't analyze / download fails / wrong format | `DownloadScreen.kt`, `MediaEngine.kt`, `FastYouTube.kt` (YouTube), `OutboundPolicy.kt`, `DownloadProgress.kt` |
 | Download notification, scheduled downloads | `DownloadService.kt`, `DownloadScheduler.kt` |
 | Queue rows, retry, cancel | `QueueScreen.kt`, `Models.kt` (`DownloadJob`, `GrabStore`), `MediaEngine.kt` (cancel) |
-| Library list, Continue watching | `LibraryScreen.kt`, `VideoCards.kt`, `PlaybackMemory.kt` |
-| Video black / flash on minimize / box | `VideoSurface.kt`, `PlayerHandoff.kt`, `MiniPlayer.kt`, `PlayerActivity.kt` |
-| Player controls, gestures, lock, skip, Up next | `PlayerUi.kt`, `design/Media.kt`, `SwipeZones.kt`, `UpNext.kt` |
+| Library list, Continue watching (also Files and Cloud videos) | `LibraryScreen.kt`, `VideoCards.kt` (`ContinueWatching`, `continuing`), `PlaybackMemory.kt`; cloud: `CloudScreen.kt` (`cloudLibraryItem`) |
+| Video black / flash on minimize / box | `VideoSurface.kt`, `PlayerHandoff.kt` (`VideoHandoff`, `HandoffStill`), `MiniPlayer.kt` (`MiniBox.incoming`, `FloatingVideo`), `PlayerActivity.kt` (`minimize`, `holdFrame`), `PlayerUi.kt` (`minimizeVideo`, `VideoMinimizer`) |
+| Player controls, gestures (swipe zones upright and full screen), lock, skip, Up next | `PlayerUi.kt` (`VideoStage`), `design/Media.kt`, `SwipeZones.kt`, `UpNext.kt`; rotate lock: `PlayerActivity.kt` (`PlayerRotation`, `lockOrientation`) |
 | Seeking fails in a file | `MatroskaSeeking.kt`, `MediaIndex.kt` |
 | Subtitles / audio tracks | `PlayerSubtitles.kt`, `PlaybackMemory.kt`, `PlayerActivity.kt` (track menus) |
 | Notification / lock screen / PiP buttons | `PlaybackService.kt` (`SafeMedia`: Safe names hidden), `PlayerActivity.kt` (`pipKeys`) |
@@ -365,6 +367,7 @@ Duplicates; beta94). Gradle never builds that folder.
 | beta01 → beta92 | Done: the four sides, themes, player, hub, cloud, files, albums (history: `RECALL.md`, `CHANGELOG.md`, `docs/ROADMAP.md`) |
 | beta93: clean-up before stable | Done (M93, N-218: Wi-Fi Direct to `removed_features/`, dead code and unused libraries out; leftovers finished 2026-12-11) and this map (N-219) |
 | beta94: the owner's list, batch 1 (fixes) | Done (N-220…N-227) |
-| The owner's list, batches 2–5 (player, cloud transfers, new features, design) | Next (`docs/NEXT_SESSION.md` › Now) |
+| beta95: batch 2 (player) | Done (N-228…N-230) |
+| The owner's list, batches 3–5 (cloud transfers, new features, design) | Next (`docs/NEXT_SESSION.md` › Now) |
 | Stable release steps | Left (owner's decisions of 2026-12-08 in `docs/NEXT_SESSION.md`): R8 shrinking on + a release candidate tested on the phone; release signing with the owner's own key from a GitHub secret (never in the repo); app ID `dev.nostafobic.prism`; TDLib built from Telegram's source in GitHub Actions; signed release on a tag |
 | After stable | Open-source release, then desktop, then new features (`docs/FUTURE.md`) |

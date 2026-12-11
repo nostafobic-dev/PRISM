@@ -118,9 +118,9 @@ object MediaEngine {
         try {
             return tracks.map { track ->
                 val file = File(work, "${track.code}.${track.ext}")
-                downloadCaption(track, file, "subs-${track.key}")
-                GrabFiles.publish(context, file, destination.copy(section = "Subtitles"),
-                    "${sanitizeName(media.title)}.${track.code}.${track.ext}").name
+                val got = fetchCaption(context, media.url, true, track, file, "subs-${track.key}")
+                GrabFiles.publish(context, got, destination.copy(section = "Subtitles"),
+                    "${sanitizeName(media.title)}.${track.code}.${got.extension.ifBlank { track.ext }}").name
             }
         } finally { work.deleteRecursively() }
     }
@@ -526,8 +526,7 @@ object MediaEngine {
         val args = mutableListOf("-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-i", source.absolutePath)
         selected.forEachIndexed { index, caption ->
             checkCancelled(job.id)
-            val file = File(work, "caption-$index.${caption.ext}")
-            downloadCaption(caption, file, job.id)
+            val file = fetchCaption(context, job.plan.url, job.plan.useCookies, caption, File(work, "caption-$index.${caption.ext}"), job.id)
             args += listOf("-i", file.absolutePath)
         }
         args += listOf("-map", "0:v?", "-map", "0:a?", "-map_metadata", "0", "-map_chapters", "0", "-c", "copy")
@@ -538,6 +537,50 @@ object MediaEngine {
         ffmpeg(context, job.id, args)
         check(output.length() > 0) { "Subtitle embedding didn't produce a file." }
         return output
+    }
+
+    /**
+     * beta95 (owner: "subtitle downloads don't work for youtube videos"): a subtitle track into [target], or into a
+     * file next to it when yt-dlp gives another type. The address the analysis found is tried first; when that fails or
+     * gives no lines (YouTube's subtitle addresses now come back empty without the proof yt-dlp knows how to make),
+     * yt-dlp fetches that language itself from the video's page ([pageUrl]). A rate limit ([CaptionDelay]) isn't retried
+     * that way: it would only be refused again.
+     */
+    internal fun fetchCaption(context: Context, pageUrl: String, useCookies: Boolean, caption: CaptionTrack, target: File, id: String): File {
+        val first = runCatching {
+            downloadCaption(caption, target, id)
+            if (!CaptionText.hasCues(target)) throw IOException("The subtitle source returned no lines.")
+            target
+        }
+        first.getOrNull()?.let { return it }
+        val error = first.exceptionOrNull()!!
+        checkCancelled(id)
+        if (error is CaptionDelay) throw error
+        PrismLog.w("engine", "Subtitle address failed (${error.javaClass.simpleName}); asking yt-dlp for the track")
+        return runCatching { captionByYtDlp(context, pageUrl, useCookies, caption, target, id) }
+            .getOrElse { e -> checkCancelled(id); PrismLog.w("engine", "yt-dlp subtitles: ${e.javaClass.simpleName}"); throw error }
+    }
+
+    /** One subtitle track through yt-dlp (no video), as VTT where the site has it; the file it wrote, next to [target]. */
+    private fun captionByYtDlp(context: Context, pageUrl: String, useCookies: Boolean, caption: CaptionTrack, target: File, id: String): File {
+        init(context)
+        val dir = File(target.parentFile, "yt-subs-${System.nanoTime()}").apply { mkdirs() }
+        try {
+            val task = request(context, pageUrl, useCookies).apply {
+                addOption("--skip-download")
+                addOption(if (caption.generated) "--write-auto-subs" else "--write-subs")
+                addOption("--sub-langs", Regex.escape(caption.code).let { "^$it$" })
+                addOption("--sub-format", "vtt/srt/best")
+                addOption("-o", File(dir, "track.%(ext)s").absolutePath)
+            }
+            YoutubeDL.execute(task, processId = "$id-subs", redirectErrorStream = false)
+            val written = dir.listFiles().orEmpty().filter { it.isFile && it.length() > 0 && it.extension.lowercase() in setOf("vtt", "srt", "ass", "ssa", "ttml") }
+                .maxByOrNull { it.length() } ?: throw IOException("yt-dlp found no subtitles in that language.")
+            if (!CaptionText.hasCues(written)) throw IOException("yt-dlp's subtitles have no lines.")
+            val out = File(target.parentFile, target.nameWithoutExtension + "." + written.extension.lowercase())
+            written.copyTo(out, overwrite = true)
+            return out
+        } finally { dir.deleteRecursively() }
     }
 
     /** Caption URLs come from extractor metadata, so every hop goes through [OutboundPolicy] (F-03). */
@@ -688,4 +731,14 @@ fun userError(error: Throwable): String {
     val clean = error.message.orEmpty().lineSequence().filter { it.isNotBlank() }.lastOrNull().orEmpty()
         .replace(Regex("\\u001b\\[[0-9;]*m"), "").replace(Regex("https?://\\S+"), "the source")
     return clean.take(230).ifBlank { "The operation couldn't finish. Try again." }
+}
+
+/** beta95: whether a subtitle file has any timed lines (VTT and SRT "-->", ASS "Dialogue:", TTML "<p"). */
+internal object CaptionText {
+    fun hasCues(file: File): Boolean = runCatching {
+        file.length() > 0 && file.bufferedReader().use { r ->
+            val head = CharArray(256 * 1024).let { b -> String(b, 0, r.read(b).coerceAtLeast(0)) }
+            "-->" in head || "Dialogue:" in head || Regex("<p[ >]").containsMatchIn(head)
+        }
+    }.getOrDefault(false)
 }

@@ -398,6 +398,8 @@ class PlayerActivity : ComponentActivity() {
             if (picture == null || !view.video) { finish(); leave(R.anim.player_minimize); return }
             VideoHandoff.capture(picture, 640) { still ->
                 VideoHandoff.keep(still)
+                MiniBox.handoff = android.os.SystemClock.uptimeMillis()
+                MiniBox.incoming = false
                 finish()
                 leave(0)
             }
@@ -417,6 +419,11 @@ class PlayerActivity : ComponentActivity() {
         override fun fullscreen(on: Boolean) = lockOrientation(on)
         override fun see(through: Boolean) { runCatching { setTranslucent(through) } }
         override fun upright() = lockOrientation(false)
+        override fun holdFrame(): Boolean {
+            val picture = VideoHandoff.findPicture(window.decorView) ?: return false
+            VideoHandoff.capture(picture, 960) { still -> if (still != null) VideoHandoff.keep(still) }
+            return true
+        }
         override fun settled() {
             if (!growing) return
             growing = false
@@ -483,6 +490,22 @@ class PlayerActivity : ComponentActivity() {
             .build()
     }
 
+    /** The label of a subtitle file just loaded, until its track is chosen ([chooseLoadedSubtitle]). */
+    private var loadedSubtitle: String? = null
+
+    /** beta95: once the player lists the loaded file's track, it's the one shown. */
+    private fun chooseLoadedSubtitle(p: Player) {
+        val label = loadedSubtitle ?: return
+        val groups = p.currentTracks.groups
+        val g = groups.indexOfFirst { it.type == C.TRACK_TYPE_TEXT && (0 until it.length).any { t -> it.getTrackFormat(t).label == label } }
+        if (g < 0) return
+        val group = groups[g]
+        val t = (0 until group.length).first { group.getTrackFormat(it).label == label }
+        loadedSubtitle = null
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, t)).build()
+    }
+
     /** A subtitle file picked from the phone joins the current video; playback carries on where it was. */
     private val subtitlePicker = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         val c = controller ?: return@registerForActivityResult
@@ -496,7 +519,11 @@ class PlayerActivity : ComponentActivity() {
             "ttml", "xml", "dfxp" -> androidx.media3.common.MimeTypes.APPLICATION_TTML
             else -> androidx.media3.common.MimeTypes.APPLICATION_SUBRIP
         }
-        val subtitle = MediaItem.SubtitleConfiguration.Builder(uri).setMimeType(mime).setLabel(name.substringBeforeLast('.'))
+        // beta95 (owner: "if I download the subtitle individually and load inside the video, it doesn't work"): the file's
+        // track is found by its label once the player knows it, and chosen over the video's own (which won by language).
+        val label = "${name.substringBeforeLast('.')} · file"
+        loadedSubtitle = label
+        val subtitle = MediaItem.SubtitleConfiguration.Builder(uri).setMimeType(mime).setLabel(label)
             .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
         val position = c.currentPosition
         val playing = c.playWhenReady
@@ -522,7 +549,7 @@ class PlayerActivity : ComponentActivity() {
      */
     private fun lockOrientation(fullscreen: Boolean) {
         orientationWatch?.disable()
-        requestedOrientation = PlayerRotation.requested(fullscreen)
+        requestedOrientation = PlayerRotation.requested(fullscreen, if (rotationLocked) degrees() else null)
         // beta46: with the rotate lock on, that's all: turning the phone doesn't change the mode (full screen still
         // turns between its two sides, being sensor landscape).
         if (!PlayerRotation.followsPhone(rotationLocked)) return
@@ -628,6 +655,7 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        MiniBox.incoming = false
         runCatching { unregisterReceiver(pipReceiver) }
         orientationWatch?.disable()
         controller?.removeListener(listener)
@@ -637,7 +665,10 @@ class PlayerActivity : ComponentActivity() {
     }
 
     private val listener = object : Player.Listener {
-        override fun onEvents(player: Player, events: Player.Events) = refresh(player, events)
+        override fun onEvents(player: Player, events: Player.Events) {
+            if (events.contains(Player.EVENT_TRACKS_CHANGED)) chooseLoadedSubtitle(player)
+            refresh(player, events)
+        }
         // beta89: the picture has arrived on this screen's surface: the carried frame can go.
         override fun onRenderedFirstFrame() = VideoHandoff.drawn()
         override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
@@ -761,9 +792,17 @@ internal class ScreenKind {
 
 /** beta46: the orientation the player asks Android for, and what the rotate lock stops. */
 internal object PlayerRotation {
-    /** Full screen turns between both landscape sides; upright stays upright. */
-    fun requested(fullscreen: Boolean): Int =
-        if (fullscreen) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+    /**
+     * Full screen turns between both landscape sides; upright stays upright. beta95 (owner: "make sure rotate lock button
+     * prevents the screen rotate by side"): with the rotate lock on ([lockedAt]: the screen's turn now, in degrees), full
+     * screen stays on the side it's on (on the usual side when it starts upright).
+     */
+    fun requested(fullscreen: Boolean, lockedAt: Int? = null): Int = when {
+        !fullscreen -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        lockedAt == null -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        lockedAt == 270 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+        else -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    }
     /** Whether a newly read video turns the screen to its own shape (wide: full screen). */
     fun fitsVideo(rotationLocked: Boolean) = !rotationLocked
     /** Whether turning the phone may switch between upright and full screen. */

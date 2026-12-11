@@ -138,7 +138,7 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
  * its cards, bigger than the page's others ([ContinueCard]).
  */
 @Composable
-internal fun ContinueWatching(items: List<LibraryItem>, onOpen: (LibraryItem) -> Unit) {
+internal fun ContinueWatching(items: List<LibraryItem>, thumb: (suspend (LibraryItem) -> ImageBitmap?)? = null, onOpen: (LibraryItem) -> Unit) {
     if (items.isEmpty()) return
     val pad = dev.nostafobic.prism.ui.shell.LocalPagePadding.current
     val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
@@ -153,7 +153,7 @@ internal fun ContinueWatching(items: List<LibraryItem>, onOpen: (LibraryItem) ->
             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = start, end = end),
             horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
         ) {
-            rowItems(items, key = { it.uri.toString() }) { item -> ContinueCard(item, Modifier.width(CONTINUE_WIDTH)) { onOpen(item) } }
+            rowItems(items, key = { it.uri.toString() }) { item -> ContinueCard(item, Modifier.width(CONTINUE_WIDTH), thumb) { onOpen(item) } }
         }
     }
 }
@@ -166,10 +166,12 @@ internal val CONTINUE_WIDTH = 280.dp
  * bottom for how far you got, then the title and how much is left ("23 min left").
  */
 @Composable
-internal fun ContinueCard(item: LibraryItem, modifier: Modifier, onClick: () -> Unit) {
+internal fun ContinueCard(item: LibraryItem, modifier: Modifier, load: (suspend (LibraryItem) -> ImageBitmap?)? = null, onClick: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    var thumb by androidx.compose.runtime.remember(item.uri, item.modified) { androidx.compose.runtime.mutableStateOf(Thumbnails.peek(item, CONTINUE_PX)) }
-    if (thumb == null && !Thumbnails.known(item, CONTINUE_PX)) androidx.compose.runtime.LaunchedEffect(item.uri, item.modified) {
+    var thumb by androidx.compose.runtime.remember(item.uri, item.modified) { androidx.compose.runtime.mutableStateOf(if (load == null) Thumbnails.peek(item, CONTINUE_PX) else null) }
+    // beta95: a cloud video's picture comes from the cloud ([load]); a file's from the phone.
+    if (load != null) androidx.compose.runtime.LaunchedEffect(item.uri) { thumb = runCatching { load(item) }.getOrNull() }
+    else if (thumb == null && !Thumbnails.known(item, CONTINUE_PX)) androidx.compose.runtime.LaunchedEffect(item.uri, item.modified) {
         thumb = Thumbnails.load(context, item, CONTINUE_PX)
     }
     val memory by PlaybackMemory.version.collectAsState()

@@ -1492,6 +1492,16 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
             SortBar(sort, { sortKey = it.key }, selecting, { if (it) selecting = true else stop() },
                 if (folderId != null) ({ newFolder = true }) else null, tools)
         }
+        // beta95 (owner: "add continue watching feature in cloud videos too… last watched videos don't show up like file
+        // side videos section"): the cloud's videos you stopped part-way, as on Files → Videos (never the Safe's).
+        if (videos && !safe && !selecting && shownGroup == null && entries.isNotEmpty()) item(key = "continue") {
+            val memory by dev.nostafobic.prism.PlaybackMemory.version.collectAsState()
+            val asItems = remember(entries) { entries.associateBy { cloudLibraryItem(space, it) } }
+            val going = remember(asItems, memory) { continuing(context, asItems.keys.toList()) }
+            ContinueWatching(going, thumb = { item -> asItems[item]?.let { n -> if (n.thumb != null) cloud.thumbnail(n, space)?.asImageBitmap() else null } }) { item ->
+                asItems[item]?.let(::openNode)
+            }
+        }
         if (videos && entries.size > 1 && shownGroup == null) item(key = "grouping") {
             dev.nostafobic.prism.design.GlassChoiceChip("Group series", grouping, {
                 grouping = !grouping
@@ -2353,3 +2363,8 @@ private fun ChangeSafeSecret(cloud: Cloud, pin: Boolean, dismiss: () -> Unit) {
     }
 }
 
+/** beta95: a cloud video as the Library's item (its address streams from the cloud), for Continue watching. */
+internal fun cloudLibraryItem(space: CloudSpace, node: CloudNode) = LibraryItem(
+    dev.nostafobic.prism.cloud.CloudStreams.uri(space, node), node.name,
+    node.mime.takeIf { it.startsWith("video/") } ?: "video/*", node.size, cloudDate(node), "Cloud",
+    node.width, node.height, node.durationMs)

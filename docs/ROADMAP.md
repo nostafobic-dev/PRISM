@@ -2,6 +2,15 @@
 
 > **Next phases** (UI/UX, motion, optimization, open source, desktop, WAN) are in [FUTURE.md](FUTURE.md).
 
+## 2.0.0-beta95: the owner's list before stable, batch 2 (player)
+
+| # | Item | Status |
+|---|---|---|
+| 1 | Minimize from full screen: still over the turn, box unseen until it lands | ✅ code + test (`Beta89Test` still green); needs the phone (rotation, surfaces) (N-228) |
+| 2 | Brightness/volume swipes upright (thirds, middle minimizes) | ✅ code + test (`Beta95Test`) (N-228) |
+| 3 | Rotate lock keeps full screen's side; Continue watching for cloud videos | ✅ code + test (`Beta95Test`) (N-229) |
+| 4 | Subtitles: yt-dlp fallback for empty or failing subtitle addresses; a loaded file's track chosen | ✅ code + test (`Beta95Test`: empty VTT counts as none); YouTube itself needs the phone (N-230) |
+
 ## 2.0.0-beta94: the owner's list before stable, batch 1 (fixes)
 
 | # | Item | Status |
