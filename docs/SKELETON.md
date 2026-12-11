@@ -4,7 +4,7 @@ The map to read **instead of the source** when something breaks. Find the side (
 only the files listed there, follow its **Links out** only if the bug crosses them, and run that side's tests. Leave
 the other sides alone.
 
-Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-rc2`). **Keep it current:** when a commit adds, moves, renames or
+Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-rc3`). **Keep it current:** when a commit adds, moves, renames or
 deletes a file, or makes one side call another, update this file in the same commit (CLAUDE.md asks for it).
 
 Paths below are relative to `app/src/main/java/dev/nostafobic/prism/` unless they start with `app/`, `docs/` or
@@ -74,7 +74,7 @@ dispatch is the `when (current)` in `PrismApp` (`AppChrome.kt`).
 (hub indicator). **Tests:** `ScreenshotTest`, `SidesScreenshotTest`, `Android11ScreensTest`, `DestinationTest`,
 `Beta60Test`, `Beta63Test`, `Beta65Test`, `Beta66Test`, `Beta70Test`, `Beta73Test`, `Beta76Test` (every tab, random
 walk), `Beta78Test`, `Beta85Test`, `Beta86Test`, `Beta87Test`, `PrismIntroTest`, `BrandScreenshotTest`, `PrivacyTest`,
-`BetaLogTest`, `ManifestPermissionsTest`.
+`BetaLogTest`, `ManifestPermissionsTest`, `Rc3Test` (App icon grid).
 
 ---
 
@@ -164,7 +164,7 @@ notices on every side via `IncomingFiles`/`ShareNotices`).
 | Safe | `SafeGate`, `SafeSetup`, `SafeLocked`, `ForgotSafe`, `DeleteSafeDialog`, `SafeSettingsDialog`, `ChangeSafeSecret`, `SafeCard`, `SafeCopyOrMove`, `MoveAcross` (cloud ↔ Safe) |
 | Albums | `CloudAlbums`, `CloudAlbumsEdit` (UI pieces shared in `AlbumsUi.kt`; Cloud Duplicates was removed in beta94, see section 11) |
 | Search tab | `CloudSearchPage` |
-| Backup tab | `BackupPage` (lazy, grouped: `TransfersSummary`, `TransferCard`, `TransferLine`, `TransferGroupTitle`), `FolderBackupPanel`, `BackupFolderPage`, `PhoneFolderPage`, `CloudFolderPage` |
+| Backup tab | `BackupPage` (rc3: Active · Done · Failed by `BackupView`; `AutomaticBackupPanel`, `TransfersSummary`, `TransferCard`, `TransferLine`, `TransferGroupTitle`), `FolderBackupPanel`, `BackupFolderPage`, `PhoneFolderPage`, `CloudFolderPage` |
 | Settings tab | `CloudSettingsPage`, `CloudSettingsContent` (folder list, Tidy now, sign out, start over), `PhoneSpacePanel` (Free up space, Bring back, this phone's backups) |
 
 ### Engine (`cloud/`)
@@ -194,7 +194,7 @@ Cloud.kt (2,200 lines; the facade every screen calls: phases, sign-in, keys, Saf
 (install from cloud).
 **Tests:** `CloudTest` (engine, crypto, index, backup; in-memory backend), `SafeScreensTest`, `SafeLockTypesTest`,
 `SecureKeysTest`, `Beta28Test`, `Beta34Test`, `Beta35Test`, `Beta51Test`, `Beta56Test`, `Beta72Test`, `Beta77Test`,
-`Beta79Test`, `Beta80Test`, `Beta88Test`.
+`Beta79Test`, `Beta80Test`, `Beta88Test`, `Rc3Test` (Backup's views).
 
 ---
 
@@ -233,13 +233,13 @@ PlaybackService (MediaSessionService: background audio, notification, sleep time
  ├─ PlayerSubtitles.kt tracks without "default", picture subtitles (CueImage)
  ├─ MatroskaSeeking.kt MKV without a usable index (PrismExtractors)
  └─ cloud/CloudStreams prism-cloud:// sources
-MiniPlayer.kt (mini bar for songs, FloatingVideo/MiniBox for videos) + PlayerHandoff.kt (carried frame between surfaces)
+MiniPlayer.kt (mini bar for songs: rc3 swipe down closes; FloatingVideo/MiniBox for videos) + PlayerHandoff.kt (carried frame between surfaces)
 ```
 
 Media side also has `MediaIndex.kt` (Fix for unjumpable videos). Pictures use `ImageViewer.kt`, not the player.
 **Tests:** `PlayerScreenshotTest`, `Beta38Test`, `Beta39Test`, `Beta41Test`, `Beta43Test`, `Beta44Test`,
 `Beta45Test`, `Beta46Test`, `Beta47Test`, `Beta48Test`, `Beta51Test`, `Beta52Test`, `Beta57Test`, `Beta79Test`,
-`Beta80Test`, `Beta88Test`, `Beta89Test`, `Beta90Test`. For mid-animation checks set
+`Beta80Test`, `Beta88Test`, `Beta89Test`, `Beta90Test`, `Rc3Test` (minimize swipe, unlock knob). For mid-animation checks set
 `compose.mainClock.autoAdvance = false` before the click.
 
 ---
@@ -266,7 +266,7 @@ Rules: no `androidx.compose.material*`, ever; spacing `PrismSpace`, radii `Prism
 | `PrismMark.kt` (generated: `tools/logo/`, keep `PrismMark.kt.in` in step) | The logo |
 
 **Tests:** `PressWashTest`, `Beta67Test` (contrast), `Beta78Test`, `Beta80Test` (buttons, toasts, errors in every
-theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin). Look at `app/build/screenshots/*.png` after UI changes.
+theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark and end dots in their gaps). Look at `app/build/screenshots/*.png` after UI changes.
 
 ---
 
@@ -308,7 +308,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin). Look at `app/build/sc
 | Queue rows, retry, cancel | `QueueScreen.kt`, `Models.kt` (`DownloadJob`, `GrabStore`), `MediaEngine.kt` (cancel) |
 | Library list, Continue watching (also Files and Cloud videos) | `LibraryScreen.kt`, `VideoCards.kt` (`ContinueWatching`, `continuing`), `PlaybackMemory.kt`; cloud: `CloudScreen.kt` (`cloudLibraryItem`) |
 | Video black / flash on minimize / box | `VideoSurface.kt`, `PlayerHandoff.kt` (`VideoHandoff`, `HandoffStill`), `MiniPlayer.kt` (`MiniBox.incoming`, `FloatingVideo`), `PlayerActivity.kt` (`minimize`, `holdFrame`), `PlayerUi.kt` (`minimizeVideo`, `VideoMinimizer`) |
-| Player controls, gestures (swipe zones upright and full screen), lock, skip, Up next | `PlayerUi.kt` (`VideoStage`), `design/Media.kt`, `SwipeZones.kt`, `UpNext.kt`; rotate lock: `PlayerActivity.kt` (`PlayerRotation`, `lockOrientation`) |
+| Player controls, gestures (swipe zones upright and full screen, rc3: `MinimizeSwipe`), lock (`SwipeToUnlock`, `accentOnWhite`), skip, Up next | `PlayerUi.kt` (`VideoStage`), `design/Media.kt`, `SwipeZones.kt`, `UpNext.kt`; rotate lock: `PlayerActivity.kt` (`PlayerRotation`, `lockOrientation`) |
 | Seeking fails in a file | `MatroskaSeeking.kt`, `MediaIndex.kt` |
 | Subtitles / audio tracks | `PlayerSubtitles.kt`, `PlaybackMemory.kt`, `PlayerActivity.kt` (track menus) |
 | Notification / lock screen / PiP buttons | `PlaybackService.kt` (`SafeMedia`: Safe names hidden), `PlayerActivity.kt` (`pipKeys`) |
@@ -337,7 +337,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin). Look at `app/build/sc
 | Connection drops in the background | `BackgroundGuide.kt`, `PhoneMaker.kt`, `cloud/Cloud.kt` (reconnect) |
 | Files list / access / sort / star | `FilesScreen.kt` (`BrowseList`, `AccessGate`), `files/PhoneFiles.kt`, `Explorer.kt` |
 | Clean: large files, duplicates | `FilesScreen.kt` (`CleanPage`, `Duplicates`), `files/PhoneFiles.kt` |
-| Apps backup / install APK, Cloud → Upload → Installed apps | `FilesScreen.kt` (`AppsPage`, `CloudAppsPicker`), `files/ApkInstaller.kt` |
+| Apps backup / install APK, Cloud → Upload → APKs (rc3: Not installed / Installed, `ApkView`) | `FilesScreen.kt` (`AppsPage`, `CloudAppsPicker`, `PhoneBrowserContent`), `files/PhoneFiles.kt` (`installedApks`), `files/ApkInstaller.kt`; `CloudScreen.kt` (`CloudUploadPicker`) |
 | Photo albums wrong or slow | `photos/PhotoAlbums.kt`, `photos/PhotoModel.kt`, `photos/Albums.kt`, `AlbumsUi.kt` |
 | Picture viewer | `ImageViewer.kt`, `MediaGrid.kt` |
 | A colour/contrast issue in one theme | `design/Looks.kt`, `design/Tokens.kt`, `design/Tones.kt` |
@@ -388,5 +388,8 @@ Duplicates; beta94). Gradle never builds that folder.
 | beta97: batch 4 (new features) | Done (N-235…N-237) |
 | beta98: batch 5 (design) | Done (N-238…N-240) |
 | rc1: release candidate (item 13: R8 on, startup profile) | Done (N-241); waiting for the owner's phone test |
+| rc2: item-1 loopholes | Done (N-242); the owner tested it (rc2 test list, 14 items) |
+| rc3: rc2 list, batch A (fixes: 1, 2, 3, 6, 9, 12, 13, 14) | Done (N-244…N-250); waiting for the owner's phone test |
+| rc2 list, batches B (toasts, notifications, Live Updates, hub notices: 4, 5, 11), C (slide-up frosted sheets, frosted glass: 7, 8), D (tap feel: 10) | Left, one session each; the owner's answers are N-251 |
 | Stable release steps | Left (owner's decisions of 2026-12-08 in `docs/NEXT_SESSION.md`): the owner's phone test of rc1; release signing with the owner's own key from a GitHub secret (never in the repo); app ID `dev.nostafobic.prism`; TDLib built from Telegram's source in GitHub Actions; signed release on a tag |
 | After stable | Open-source release, then desktop, then new features (`docs/FUTURE.md`) |

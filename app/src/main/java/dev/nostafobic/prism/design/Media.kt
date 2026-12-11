@@ -56,6 +56,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -319,6 +320,21 @@ fun brightAccent(): Color {
     }
 }
 
+/**
+ * rc3: the theme's colour for a mark on white (the player's unlock knob): its accent where that reads on white (at
+ * least 2.5:1, so Polar's coral and Signal's orange stay), else its page colour, then its other colours (Voltage's
+ * cobalt, Sorbet's cherry, Kiln's clay), else near black.
+ */
+@Composable
+fun accentOnWhite(): Color {
+    val palette = Prism.palette
+    return remember(palette) { onWhite(palette) }
+}
+
+internal fun onWhite(palette: PrismPalette): Color =
+    listOf(palette.accent, palette.background, palette.blue, palette.violet, palette.orange, palette.rose, palette.onAccent)
+        .firstOrNull { (1.05f / (it.luminance() + 0.05f)) >= 2.5f } ?: Color(0xFF111111)
+
 /** One turn of the light round the mark's four pieces. */
 private const val SPIN_MS = 1_200
 
@@ -399,10 +415,11 @@ fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: St
     val glint by androidx.compose.animation.core.rememberInfiniteTransition(label = "Glint").animateFloat(-0.4f, 1.4f,
         androidx.compose.animation.core.infiniteRepeatable(tween(2_200, delayMillis = 600, easing = androidx.compose.animation.core.LinearEasing)), label = "Glint")
     val shape = RoundedCornerShape(50)
-    // beta94 (owner: "instead of white lock button, use theme preset colours"): the knob and its trail in the theme's
-    // colour (its bright one, so it reads over any video), the lock on it in black or white, whichever reads.
+    // beta94 (owner: "instead of white lock button, use theme preset colours"): the trail in the theme's colour (its
+    // bright one, so it reads over any video). rc3 (owner: "the bg would be white, and only the icon would be theme's
+    // colour"): a white knob, the lock on it in the theme's colour that reads on white.
     val accent = brightAccent()
-    val onAccent = meniscusInk(accent)
+    val lockInk = accentOnWhite()
     fun nudge() {
         onTouch()
         PrismHaptics.tick(view)
@@ -436,7 +453,8 @@ fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: St
             style = Prism.type.label, color = Color.White.copy(alpha = 0.72f), maxLines = 1)
         Box(Modifier.padding(pad).size(knob).offset { IntOffset(travel.value.roundToInt(), 0) }
             .graphicsLayer { val p = (travel.value / end()).coerceIn(0f, 1f); scaleX = 1f + 0.06f * p; scaleY = 1f + 0.06f * p }
-            .background(accent, CircleShape)
+            .shadow(6.dp, CircleShape, clip = false)
+            .background(Color.White, CircleShape)
             .pointerInput(Unit) { detectTapGestures(onTap = { nudge() }) }
             .pointerInput(Unit) {
                 var armed = false
@@ -463,7 +481,7 @@ fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: St
                     scope.launch { travel.snapTo(next) }
                 }
             }, contentAlignment = Alignment.Center) {
-            PrismIcon(dev.nostafobic.prism.R.drawable.ic_lock, null, size = 22.dp, tint = onAccent)
+            PrismIcon(dev.nostafobic.prism.R.drawable.ic_lock, null, size = 22.dp, tint = lockInk)
         }
     }
 }

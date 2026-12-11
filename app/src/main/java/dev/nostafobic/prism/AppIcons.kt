@@ -304,18 +304,26 @@ internal fun AppIconSettings() {
     // beta87: the icon can follow Day and Night by itself (asked when Auto is chosen, or "every time" after a tap).
     dev.nostafobic.prism.design.ToggleRow("Change with day and night", "Your day theme's icon by day, your night theme's by night, changed while PRISM is open.",
         AppIcons.following, { on -> AppIcons.setFollowing(context, on) })
-    Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-        listOf(PrismLooks.light, PrismLooks.dark).forEach { looks ->
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                looks.forEach { look: PrismLook ->
-                    val chosen = look.key == current
-                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp))
-                        // The one in use has a ring, as the chosen theme chips do.
-                        .then(if (chosen) Modifier.border(2.dp, PrismColors.White, RoundedCornerShape(14.dp)) else Modifier)
-                        .prismClickable(label = "${look.name} icon", shape = RoundedCornerShape(14.dp)) { if (!chosen) asking = look.key }
-                        .semantics { selected = chosen; contentDescription = "${look.name} icon" + if (chosen) ", in use" else "" },
-                        contentAlignment = Alignment.Center) {
-                        AppIconImage(look.key, if (chosen) 44.dp else 38.dp)
+    // rc3 (owner: "the last app icon option is squeezed … fix this issue for all device/os"): each icon had a fixed 48 dp,
+    // so where the sheet is narrower (a bigger display size, a smaller phone) the last one got only what was left. The
+    // slots now share the width they have, as the theme chips above do: at most 48 dp, the same size in both rows.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = PrismSpace.s
+        val slot = iconSlot(maxWidth, gap, maxOf(PrismLooks.light.size, PrismLooks.dark.size))
+        val corner = RoundedCornerShape(slot * (14f / 48f))
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            listOf(PrismLooks.light, PrismLooks.dark).forEach { looks ->
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    looks.forEach { look: PrismLook ->
+                        val chosen = look.key == current
+                        Box(Modifier.size(slot).clip(corner)
+                            // The one in use has a ring, as the chosen theme chips do.
+                            .then(if (chosen) Modifier.border(2.dp, PrismColors.White, corner) else Modifier)
+                            .prismClickable(label = "${look.name} icon", shape = corner) { if (!chosen) asking = look.key }
+                            .semantics { selected = chosen; contentDescription = "${look.name} icon" + if (chosen) ", in use" else "" },
+                            contentAlignment = Alignment.Center) {
+                            AppIconImage(look.key, slot * if (chosen) 44f / 48f else 38f / 48f)
+                        }
                     }
                 }
             }
@@ -325,3 +333,7 @@ internal fun AppIconSettings() {
         icon = R.drawable.ic_reset, kind = ButtonKind.Secondary)
     asking?.let { key -> AppIconDialog(key) { asking = null } }
 }
+
+/** rc3: one icon slot of the App icon grid, so [columns] slots and their gaps fit [width] (at most 48 dp each). */
+internal fun iconSlot(width: androidx.compose.ui.unit.Dp, gap: androidx.compose.ui.unit.Dp, columns: Int): androidx.compose.ui.unit.Dp =
+    minOf((width - gap * (columns - 1)) / columns, 48.dp)

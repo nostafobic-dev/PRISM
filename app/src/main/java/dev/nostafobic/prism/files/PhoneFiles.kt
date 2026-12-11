@@ -399,6 +399,20 @@ object PhoneFiles {
     private val ARCHIVES = listOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst")
 }
 
+/**
+ * rc3: which of these APK [files] are for an app on this phone (the Cloud's Upload → APKs marks them "Installed"). An
+ * app counts when it shows in the launcher, the apps PRISM can see (the manifest's queries); a split .apks isn't read.
+ */
+suspend fun PhoneFiles.installedApks(context: Context, files: List<PhoneFile>): Set<String> = withContext(Dispatchers.IO) {
+    val apks = files.filter { !it.folder && it.name.endsWith(".apk", ignoreCase = true) }
+    if (apks.isEmpty()) return@withContext emptySet()
+    val pm = context.packageManager
+    val installed = runCatching {
+        pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).map { it.activityInfo.packageName }.toSet()
+    }.getOrDefault(emptySet())
+    apks.filter { file -> runCatching { pm.getPackageArchiveInfo(file.path, 0)?.packageName in installed }.getOrDefault(false) }.map { it.path }.toSet()
+}
+
 /** Files the user starred, by path, kept on this phone. */
 object Starred {
     private val state = MutableStateFlow<Set<String>>(emptySet())

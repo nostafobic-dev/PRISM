@@ -2,6 +2,31 @@
 
 Newest first.
 
+## 2.0.0-rc3 · 2026-12-11
+
+Batch A of the owner's rc2 test list: the fixes (items 1, 2, 3, 6, 9, 12, 13, 14). Batches B (toasts and notifications), C (slide-up frosted sheets, frosted glass) and D (tap feel) follow, one build each, as the owner chose (N-251). Decisions N-244…N-250.
+
+**Changed**
+- **Pull to refresh:** the PRISM mark appears in the empty space the pull opens above the page again (it sat one gap too low, on the page's title), and the three dots at the bottom sit in the space below the last row (they sat on its text). In pop-ups (You), the mark no longer lands on your name (N-244).
+- **Cloud → Settings → Space on this phone:** the red button reads **Delete this phone's backups**.
+- **Cloud → Backup** has **Active · Done · Failed** under its title, like Media → Queue: Active shows the automatic backup, the summary, Now and Waiting; Done lists what finished, with Clear; Failed lists what failed or was stopped, with Retry all and Clear (N-245).
+- **You → App icon:** the icons share the sheet's width (at most their old size), so the last one is never squeezed on any phone or display size (N-246).
+- **Player lock:** the unlock knob is white, with the lock in your theme's colour (Voltage's cobalt, Polar's coral, Sorbet's cherry…) (N-247).
+- **Cloud → Upload → APKs** has two views under its title, **Not installed** (the APK files on the phone; those whose app is already on the phone say "Installed") and **Installed** (your apps, uploaded as their install files). The Installed apps button left the top of Upload; without All files access it stays there, since APKs can't be opened then (N-248).
+- **A song's mini bar:** swipe it down to close it and stop the music, as the floating video box does (N-249).
+- **Minimizing a video** takes a deliberate swipe: the picture only follows after a short distance, and it minimizes past a third of the screen's height, or with a quick, firm flick down. A small swipe settles back (it used to go at about an eighth) (N-250).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-rc3 (311)`.
+- [ ] Cloud (and Files, Library): pull down: the mark builds in the empty space under the top bar, above the page. Scroll to the end and pull up: the dots show below the last card, not on it. Open You and pull it down: the mark shows above your name, not on it.
+- [ ] Cloud → Settings → Space on this phone: the button reads "Delete this phone's backups" on one line.
+- [ ] Cloud → Backup: upload a few files: they show under Active; when done, under Done (Clear empties it); stop one: it shows under Failed with Retry all.
+- [ ] You → App icon on the ColorOS phone: the last icon is the same size as the others.
+- [ ] Play a video, lock it: the knob is white with the lock in the theme's colour; swipe to unlock.
+- [ ] Cloud → Upload → APKs: Not installed lists the APK files (an installed app's file says "Installed"); Installed lists your apps; pick two and upload.
+- [ ] Play a song, minimize: swipe the mini bar down: it slides away and the music stops.
+- [ ] A video, upright and full screen: a small swipe down the middle settles back; a long one (a third) or a quick flick minimizes.
+
 ## 2.0.0-rc2 · 2026-12-11
 
 The release candidate again, with the three loopholes found next to the owner's item 1 fixed (N-242).

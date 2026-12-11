@@ -2142,6 +2142,14 @@ class Cloud private constructor(private val context: Context) {
 
     fun clearFinished() = transferState.update { list -> list.filter { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running } }
 
+    /** rc3: Backup → Done's or Failed's Clear: only the rows of [state] go (failed ones can't be retried after). */
+    fun clearFinished(state: CloudTransfer.State) {
+        if (state == CloudTransfer.State.Waiting || state == CloudTransfer.State.Running) return
+        val gone = transferState.value.filter { it.state == state }.map { it.id }.toSet()
+        transferState.update { list -> list.filter { it.id !in gone } }
+        retries.keys.removeAll(gone)
+    }
+
     private fun set(id: String, change: (CloudTransfer) -> CloudTransfer) = transferState.update { list -> list.map { if (it.id == id) change(it) else it } }
 
     private fun settle() {

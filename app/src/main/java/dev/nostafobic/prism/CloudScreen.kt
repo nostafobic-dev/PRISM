@@ -1013,7 +1013,9 @@ private fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String, 
         toast.show(if (uris.size == 1) "Uploading 1 file" else "Uploading ${uris.size} files")
         close()
     }
-    // beta96: Installed apps, beside the phone's files and another app's.
+    // beta96: Installed apps, beside the phone's files and another app's. rc3 (owner: "you placed installed apk upload
+    // button on the top, put it inside apks option"): with All files access it's APKs → Installed; without it (no APKs
+    // tile to open), it stays beside From another app.
     var installed by rememberSaveable { mutableStateOf(false) }
     var asking by remember { mutableStateOf<FolderUpload?>(null) }
     val fromApps: @Composable () -> Unit = {
@@ -1021,6 +1023,9 @@ private fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String, 
             GlassButton("Installed apps", { installed = true }, Modifier.weight(1f), icon = R.drawable.ic_apps, kind = ButtonKind.Secondary)
             GlassButton("From another app", { other.launch(arrayOf("*/*")) }, Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
         }
+    }
+    val fromOther: @Composable () -> Unit = {
+        GlassButton("From another app", { other.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
     }
     val title = if (safe) "Add to the Safe" else "Upload"
     if (installed) { dev.nostafobic.prism.CloudAppsPicker(target, space, where) { installed = false }; return }
@@ -1037,7 +1042,8 @@ private fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String, 
                 folders.forEach { cloud.uploadFolderInto(it, target, moves = moves) }
                 close()
             }
-        }, uploadLabel = if (safe) "Add" else "Upload", onBack = close, homeExtra = fromApps)
+        }, uploadLabel = if (safe) "Add" else "Upload", onBack = close, homeExtra = fromOther,
+        installedApps = { back -> dev.nostafobic.prism.CloudAppsPicker(target, space, where, title = "APKs", close = back) })
     FolderTwinsGate(asking) { asking = null }
 
     if (pickedUris.isNotEmpty()) SafeCopyOrMove(if (pickedUris.size == 1) "1 file" else "${pickedUris.size} files", { pickedUris = emptyList() },
@@ -2199,60 +2205,98 @@ private fun BackupPage(cloud: Cloud) {
     val transfers by cloud.transfers.collectAsState()
     val status by CameraBackup.status.collectAsState()
     LaunchedEffect(Unit) { CameraBackup.loadStatus(context) }
-    // beta96: every transfer, in groups; the finished ones folded away until asked for.
-    var showDone by rememberSaveable { mutableStateOf(false) }
+    // rc3 (owner: "make three sections, Active, Done, Failed like the media → queue"): one view at a time, picked under
+    // the title as on Queue. Active has the automatic backup, the transfers' summary, Now and Waiting; Done and Failed
+    // their own lists, with Clear (and Retry all on Failed).
+    var viewName by rememberSaveable { mutableStateOf(BackupView.Active.name) }
+    val view = BackupView.valueOf(viewName)
     val running = transfers.filter { it.state == CloudTransfer.State.Running }
     val waiting = transfers.filter { it.state == CloudTransfer.State.Waiting }
     val failed = transfers.filter { it.state == CloudTransfer.State.Failed }.asReversed()
     val done = transfers.filter { it.state == CloudTransfer.State.Done }.asReversed()
     PrismLazyPage {
-        item(key = "title") { LargeTitle("Backup", "What's uploading and downloading right now.") }
-        item(key = "auto") {
-            GlassPanel {
-                Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(44.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
-                        PrismIcon(R.drawable.ic_backup, null, size = 22.dp, tint = if (status.running) PrismColors.Success else PrismColors.Silver)
+        item(key = "title") {
+            LargeTitle("Backup", if (transfers.isEmpty()) "What's uploading and downloading right now."
+                else "${running.size + waiting.size} active · ${done.size} done · ${failed.size} failed")
+        }
+        item(key = "views") {
+            dev.nostafobic.prism.design.GlassSegmented(BackupView.entries.map { it to it.label }, view, { viewName = it.name }, Modifier.fillMaxWidth())
+        }
+        when (view) {
+            BackupView.Active -> {
+                item(key = "auto") { AutomaticBackupPanel(status) }
+                if (running.isEmpty() && waiting.isEmpty()) item(key = "none") {
+                    EmptyState(R.drawable.ic_cloud_upload, "Nothing uploading", "Uploads and downloads show their progress here, and in a notification while PRISM is in the background.")
+                } else {
+                    item(key = "summary") { TransfersSummary(transfers, cloud::clearFinished) }
+                    if (running.isNotEmpty()) {
+                        item(key = "h-now") { TransferGroupTitle("Now", running.size) }
+                        items(running, key = { "t-" + it.id }) { t -> Box(Modifier.animateItem()) { TransferCard(t) } }
                     }
-                    Column(Modifier.weight(1f)) {
-                        PrismText(if (status.running) "Backing up" else "Automatic backup", style = Prism.type.headline)
-                        Note(status.message.ifBlank { "Camera roll and folder backups report here. Set them up in Settings and on Files." })
+                    if (waiting.isNotEmpty()) {
+                        item(key = "h-waiting") { TransferGroupTitle("Waiting", waiting.size) }
+                        items(waiting, key = { "t-" + it.id }) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs)) }
                     }
                 }
-                if (status.running) {
-                    GlassProgress(if (status.uploaded + status.waiting > 0) status.uploaded.toFloat() / (status.uploaded + status.waiting) else null)
-                    Note("${status.uploaded} uploaded · ${status.waiting.coerceAtLeast(0)} to go")
-                } else if (status.lastRun > 0) Note("Last check ${android.text.format.DateUtils.getRelativeTimeSpanString(status.lastRun)} · ${status.uploaded} uploaded")
+            }
+            BackupView.Done -> {
+                if (done.isEmpty()) item(key = "none-done") {
+                    EmptyState(R.drawable.ic_cloud, "No finished transfers", "Files that went up to your cloud or came down to this phone are listed here.")
+                } else {
+                    item(key = "h-done") {
+                        TransferGroupTitle("Done", done.size, action = {
+                            GlassButton("Clear", { cloud.clearFinished(CloudTransfer.State.Done) }, icon = R.drawable.ic_clean, kind = ButtonKind.Secondary)
+                        })
+                    }
+                    items(done, key = { "t-" + it.id }) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs)) }
+                }
+            }
+            BackupView.Failed -> {
+                if (failed.isEmpty()) item(key = "none-failed") {
+                    EmptyState(R.drawable.ic_check, "Nothing failed", "Uploads and downloads that stopped or failed show here, to retry or clear.")
+                } else {
+                    item(key = "h-failed") {
+                        TransferGroupTitle("Failed", failed.size, action = {
+                            if (failed.any { cloud.canRetry(it.id) })
+                                GlassButton("Retry all", { cloud.retry(failed.map { it.id }) }, icon = R.drawable.ic_reset, kind = ButtonKind.Secondary)
+                            GlassButton("Clear", { cloud.clearFinished(CloudTransfer.State.Failed) }, icon = R.drawable.ic_clean, kind = ButtonKind.Quiet)
+                        })
+                    }
+                    items(failed, key = { "t-" + it.id }) { t -> Box(Modifier.animateItem()) { TransferCard(t) } }
+                }
             }
         }
-        if (transfers.isEmpty()) item(key = "none") {
-            EmptyState(R.drawable.ic_cloud_upload, "Nothing uploading", "Uploads and downloads show their progress here, and in a notification while PRISM is in the background.")
-        } else {
-            item(key = "summary") { TransfersSummary(transfers, cloud::clearFinished) }
-            if (running.isNotEmpty()) {
-                item(key = "h-now") { TransferGroupTitle("Now", running.size) }
-                items(running, key = { "t-" + it.id }) { t -> Box(Modifier.animateItem()) { TransferCard(t) } }
+    }
+}
+
+/** Cloud → Backup's three views (rc3), as Media → Queue has them. A stopped transfer counts as failed (it can be retried). */
+internal enum class BackupView(val label: String) {
+    Active("Active"), Done("Done"), Failed("Failed");
+
+    fun matches(t: CloudTransfer) = when (this) {
+        Active -> t.state == CloudTransfer.State.Running || t.state == CloudTransfer.State.Waiting
+        Done -> t.state == CloudTransfer.State.Done
+        Failed -> t.state == CloudTransfer.State.Failed
+    }
+}
+
+/** Camera roll and folder backups' own line on Backup → Active: running or not, and the last check. */
+@Composable
+private fun AutomaticBackupPanel(status: CameraBackup.Status) {
+    GlassPanel {
+        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
+                PrismIcon(R.drawable.ic_backup, null, size = 22.dp, tint = if (status.running) PrismColors.Success else PrismColors.Silver)
             }
-            if (waiting.isNotEmpty()) {
-                item(key = "h-waiting") { TransferGroupTitle("Waiting", waiting.size) }
-                items(waiting, key = { "t-" + it.id }) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs)) }
-            }
-            if (failed.isNotEmpty()) {
-                item(key = "h-failed") {
-                    TransferGroupTitle("Failed", failed.size, action = if (failed.any { cloud.canRetry(it.id) }) ({
-                        GlassButton("Retry all", { cloud.retry(failed.map { it.id }) }, icon = R.drawable.ic_reset, kind = ButtonKind.Secondary)
-                    }) else null)
-                }
-                items(failed, key = { "t-" + it.id }) { t -> Box(Modifier.animateItem()) { TransferCard(t) } }
-            }
-            if (done.isNotEmpty()) {
-                item(key = "h-done") {
-                    TransferGroupTitle("Done", done.size, action = {
-                        dev.nostafobic.prism.design.GlassChoiceChip(if (showDone) "Hide" else "Show", showDone, { showDone = !showDone })
-                    })
-                }
-                if (showDone) items(done, key = { "t-" + it.id }) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs)) }
+            Column(Modifier.weight(1f)) {
+                PrismText(if (status.running) "Backing up" else "Automatic backup", style = Prism.type.headline)
+                Note(status.message.ifBlank { "Camera roll and folder backups report here. Set them up in Settings and on Files." })
             }
         }
+        if (status.running) {
+            GlassProgress(if (status.uploaded + status.waiting > 0) status.uploaded.toFloat() / (status.uploaded + status.waiting) else null)
+            Note("${status.uploaded} uploaded · ${status.waiting.coerceAtLeast(0)} to go")
+        } else if (status.lastRun > 0) Note("Last check ${android.text.format.DateUtils.getRelativeTimeSpanString(status.lastRun)} · ${status.uploaded} uploaded")
     }
 }
 
@@ -2505,7 +2549,7 @@ private fun PhoneSpacePanel(cloud: Cloud) {
             }, Modifier.weight(1f), icon = R.drawable.ic_clean, kind = ButtonKind.Primary, enabled = granted && checking == null && cloud.engine != null)
             if (freed.isNotEmpty()) GlassButton("Bring back", { bringing = true }, Modifier.weight(1f), icon = R.drawable.ic_download, kind = ButtonKind.Secondary)
         }
-        GlassButton(if (looking) "Looking…" else "Delete this phone's backups from the cloud", {
+        GlassButton(if (looking) "Looking…" else "Delete this phone's backups", {
             val engine = cloud.engine ?: return@GlassButton
             scope.launch {
                 looking = true

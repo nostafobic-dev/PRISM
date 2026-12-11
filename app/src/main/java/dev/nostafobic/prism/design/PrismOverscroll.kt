@@ -261,7 +261,11 @@ private class PrismOverscroll : OverscrollEffect {
             // Only full pages show the animation; small scrolling boxes just give a little.
             if (size.height < 320.dp.toPx()) return
             val ink = currentValueOf(LocalPalette).ink
-            if (gap > 0) top(gap, ink) else bottom(-gap, ink)
+            // rc3 (owner: "the refresh logo is positioned lower than the older one … the bottom three dots are overlapping
+            // with the texts"): this node draws inside its own placement, the layer that moves the content by the gap
+            // (beta94), so the mark landed one gap down on the page and the dots one gap up on its last row. Drawn back
+            // by the gap, they sit in the space the pull opens again (Rc3Test).
+            withTransform({ translate(top = -gap) }) { if (gap > 0) top(gap, ink) else bottom(-gap, ink) }
         }
 
         private fun DrawScope.top(gap: Float, ink: androidx.compose.ui.graphics.Color) {

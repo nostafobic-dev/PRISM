@@ -100,6 +100,7 @@ import dev.nostafobic.prism.files.FileSort
 import dev.nostafobic.prism.files.InstalledApp
 import dev.nostafobic.prism.files.PhoneFile
 import dev.nostafobic.prism.files.PhoneFiles
+import dev.nostafobic.prism.files.installedApks
 import dev.nostafobic.prism.files.Starred
 import dev.nostafobic.prism.ui.shell.Destination
 import dev.nostafobic.prism.ui.shell.LargeTitle
@@ -220,12 +221,13 @@ private fun depth(place: String) = when {
  */
 @Composable
 internal fun PhoneBrowser(prefs: Preferences, title: String, summary: String?, upload: ((List<File>, List<File>) -> Unit)? = null,
-    uploadLabel: String = "Upload to cloud", onBack: (() -> Unit)? = null, homeExtra: @Composable () -> Unit = {}) =
-    BackupMarks { PhoneBrowserContent(prefs, title, summary, upload, uploadLabel, onBack, homeExtra) }
+    uploadLabel: String = "Upload to cloud", onBack: (() -> Unit)? = null, homeExtra: @Composable () -> Unit = {},
+    installedApps: (@Composable (back: () -> Unit) -> Unit)? = null) =
+    BackupMarks { PhoneBrowserContent(prefs, title, summary, upload, uploadLabel, onBack, homeExtra, installedApps) }
 
 @Composable
 private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: String?, upload: ((List<File>, List<File>) -> Unit)?, uploadLabel: String,
-    onBack: (() -> Unit)?, homeExtra: @Composable () -> Unit) {
+    onBack: (() -> Unit)?, homeExtra: @Composable () -> Unit, installedApps: (@Composable (back: () -> Unit) -> Unit)?) {
     var place by rememberSaveable { mutableStateOf("home") }
     BackHandler(place != "home") { place = parentOf(place) }
     // beta64: into a folder the page comes in from the right; back, from the left (PRISM's page motion).
@@ -234,10 +236,25 @@ private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: Stri
             current == "home" -> BrowseHome(title, summary, onBack, homeExtra, albums = upload == null, hidden = prefs.showHidden) { place = it }
             // beta77: Edit albums, from the Albums section.
             current == ALBUMS_EDIT -> PhoneAlbumsEdit(prefs) { place = "home" }
+            // rc3 (owner: "put installed apk inside apks option and make 2 separate sections, one not installed apk, one
+            // installed apk"): as the Cloud's Upload picker, APKs has two views under its title: the APK files on the
+            // phone, and the installed apps (their install files go up).
+            current == "cat:Apks" && installedApps != null -> {
+                var view by rememberSaveable { mutableStateOf(ApkView.Files) }
+                SubTabs(ApkView.entries.map { it to it.label }, view, { view = it }) { shown ->
+                    when (shown) {
+                        ApkView.Files -> BrowseList(prefs, current, upload, uploadLabel, open = { place = it }, up = { place = parentOf(current) })
+                        ApkView.Installed -> installedApps { place = parentOf(current) }
+                    }
+                }
+            }
             else -> BrowseList(prefs, current, upload, uploadLabel, open = { place = it }, up = { place = parentOf(current) })
         }
     }
 }
+
+/** rc3: the two views of APKs in the Cloud's Upload picker. */
+internal enum class ApkView(val label: String) { Files("Not installed"), Installed("Installed") }
 
 @Composable
 private fun BrowseHome(title: String, summary: String?, onBack: (() -> Unit)? = null, extra: @Composable () -> Unit = {}, albums: Boolean = false,
@@ -358,6 +375,11 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             album != null -> PhoneFiles.sorted(PhoneFiles.media(context, prefs.showHidden).filter { it.kind == FileKind.Image && dev.nostafobic.prism.photos.PhotoAlbums.phone.albumOf(it.path) == album }, sort)
             else -> PhoneFiles.category(context, Category.valueOf(place.removePrefix("cat:")), sort, prefs.showHidden)
         }
+    }
+    // rc3 (owner chose "every APK file, each marked Installed when that app is already on the phone"): in the Upload
+    // picker's APKs, the files whose app is on this phone say so.
+    val appOnPhone by produceState(emptySet<String>(), files, place) {
+        value = if (place == "cat:Apks" && upload != null) PhoneFiles.installedApks(context, files.orEmpty()) else emptySet()
     }
     val title = when {
         folder != null -> if (folder.path == PhoneFiles.root.path) "Internal storage" else folder.name
@@ -601,6 +623,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                 Box(Modifier.animateItem()) {
                     FileRow(file, file.path in starred, selecting, file.path in selected,
                         onClick = { tap(file) },
+                        detail = if (file.path in appOnPhone) "Installed · " + describe(context, file) else null,
                         onLongClick = { if (!selecting) { selecting = true; selected.add(file.path) } else toggle(file) },
                         bounds = { bounds[file.path] = it })
                 }
@@ -1249,7 +1272,7 @@ private fun AppsPage(prefs: Preferences) {
  * picker is for ([target] in [space]). The same list as Files → Apps.
  */
 @Composable
-internal fun CloudAppsPicker(target: String, space: dev.nostafobic.prism.cloud.CloudSpace, where: String, close: () -> Unit) {
+internal fun CloudAppsPicker(target: String, space: dev.nostafobic.prism.cloud.CloudSpace, where: String, title: String = "Installed apps", close: () -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
@@ -1279,7 +1302,7 @@ internal fun CloudAppsPicker(target: String, space: dev.nostafobic.prism.cloud.C
         }
     }
     PrismLazyPage {
-        item(key = "title") { LargeTitle("Installed apps", "Their install files go to $where. Tap apps to pick them.", onBack = close) }
+        item(key = "title") { LargeTitle(title, "Their install files go to $where. Tap apps to pick them.", onBack = close) }
         item(key = "tools") {
             GlassPanel {
                 GlassField(text, { text = it.take(60) }, Modifier.fillMaxWidth(), placeholder = "Find an app", leading = R.drawable.ic_search)

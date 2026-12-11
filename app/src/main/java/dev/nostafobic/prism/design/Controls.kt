@@ -839,12 +839,15 @@ fun GlassDialog(
         ) {
             PrismText(title, style = Prism.type.title, modifier = Modifier.semantics { heading() })
             // beta53: the scroll area reaches into the gaps above and below it, so a tap's ring on its first or last
-            // control isn't cut off (the owner's copy button).
-            Column(
-                Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).verticalScroll(rememberScrollState()).padding(vertical = PulseRoom),
-                verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
-                content = content,
-            )
+            // control isn't cut off (the owner's copy button). rc3 (owner's screenshot of You: the pull mark over the
+            // name): the page's insets for the pull mark (its top bar, its tab bar) don't apply in a sheet.
+            androidx.compose.runtime.CompositionLocalProvider(LocalPullInset provides 0.dp, LocalPullBottomInset provides 0.dp) {
+                Column(
+                    Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).verticalScroll(rememberScrollState()).padding(vertical = PulseRoom),
+                    verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
+                    content = content,
+                )
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PrismSpace.s, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically) { actions() }
         }

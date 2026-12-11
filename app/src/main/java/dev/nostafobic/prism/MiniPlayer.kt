@@ -107,7 +107,7 @@ internal data class MiniState(val title: String = "", val playing: Boolean = fal
 /**
  * The mini player (beta21), above the tab bar while something plays outside the player, like YouTube's: the video
  * itself (or the song's cover), its name, play/pause and close. Tap or swipe up to open the player again; swipe
- * sideways for the next or previous item; close stops playback.
+ * sideways for the next or previous item; close, or a swipe down (rc3), stops playback.
  */
 @Composable
 internal fun MiniPlayer(modifier: Modifier = Modifier) {
@@ -155,35 +155,54 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
     // beta47 (owner, like YouTube): a video floats in a box of its own shape; songs keep the bar below.
     if (state.video && c != null) { FloatingVideo(c, state, { progress.floatValue }, modifier); return }
     val shift = remember { Animatable(0f) }
+    // rc3 (owner: "add swipe down to dismiss for audios too"): pulled down, the bar follows the finger and fades; let go
+    // past [MiniBarDismiss] of its height and it slides away and playback stops, as the floating video box does.
+    val drop = remember { Animatable(0f) }
+    LaunchedEffect(state.uri) { if (state.uri != null) drop.snapTo(0f) }
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(PrismRadius.tile)
     Box(
         modifier.fillMaxWidth().height(MiniPlayerHeight)
-            .graphicsLayer { translationX = shift.value; alpha = 1f - (kotlin.math.abs(shift.value) / size.width.coerceAtLeast(1f)).coerceIn(0f, 0.6f) }
+            .graphicsLayer {
+                translationX = shift.value
+                translationY = drop.value
+                alpha = 1f - (kotlin.math.abs(shift.value) / size.width.coerceAtLeast(1f)).coerceIn(0f, 0.6f) -
+                    (drop.value / (size.height * 1.6f)).coerceIn(0f, 0.9f)
+            }
             .pointerInput(c) {
                 var total = Offset.Zero
                 var armed = false
+                fun down() = total.y > 0f && total.y > kotlin.math.abs(total.x)
                 detectDragGestures(
                     onDragStart = { total = Offset.Zero; armed = false },
                     onDragEnd = {
                         val player = c
                         scope.launch {
+                            if (down() && total.y > size.height * MiniBarDismiss && player != null) {
+                                // Away it goes, then playback stops.
+                                drop.animateTo(size.height * 1.6f, tween(170))
+                                player.stop(); player.clearMediaItems()
+                                return@launch
+                            }
                             when {
                                 total.y < -40.dp.toPx() && kotlin.math.abs(total.y) > kotlin.math.abs(total.x) -> PlayerActivity.expand(context)
                                 total.x < -size.width * 0.25f && player?.hasNextMediaItem() == true -> player.seekToNextMediaItem()
                                 total.x > size.width * 0.25f && player?.hasPreviousMediaItem() == true -> player.seekToPreviousMediaItem()
                             }
+                            launch { drop.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 420f)) }
                             shift.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 420f))
                         }
                     },
-                    onDragCancel = { scope.launch { shift.animateTo(0f) } },
+                    onDragCancel = { scope.launch { shift.animateTo(0f) }; scope.launch { drop.animateTo(0f) } },
                 ) { change, drag ->
                     change.consume()
                     total += drag
                     val over = (total.y < -40.dp.toPx() && kotlin.math.abs(total.y) > kotlin.math.abs(total.x)) ||
-                        (kotlin.math.abs(total.x) > size.width * 0.25f && kotlin.math.abs(total.x) > kotlin.math.abs(total.y))
+                        (kotlin.math.abs(total.x) > size.width * 0.25f && kotlin.math.abs(total.x) > kotlin.math.abs(total.y)) ||
+                        (down() && total.y > size.height * MiniBarDismiss)
                     if (over != armed) { armed = over; PrismHaptics.threshold(haptics, over) }
                     if (kotlin.math.abs(total.x) > kotlin.math.abs(total.y)) scope.launch { shift.snapTo(total.x * 0.5f) }
+                    scope.launch { drop.snapTo(if (down()) total.y else 0f) }
                 }
             }
             .prismClickable(label = "Open the player: ${state.title}", shape = shape) { PlayerActivity.expand(context) }
@@ -217,6 +236,9 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
         }
     }
 }
+
+/** rc3: how far (of the bar's height) a song's mini bar is pulled down before letting go closes it. */
+internal const val MiniBarDismiss = 0.6f
 
 /**
  * beta47: where the floating video box sits, shared with the player so the video can shrink exactly onto it (and grow

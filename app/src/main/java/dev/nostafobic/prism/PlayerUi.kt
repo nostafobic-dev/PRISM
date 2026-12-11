@@ -340,30 +340,27 @@ internal fun PlayerUi(
     // beta51: the same swipe down is the whole screen upright and the middle third in full screen (VideoStage).
     val minimizer = remember {
         VideoMinimizer(
-            step = { change, dy, reach ->
+            step = { change, progress, over ->
                 if (latestFullscreen) {
                     // Sideways the page behind isn't shown (it's upright): the picture is pulled down and in, under the finger.
-                    if (dy > 0 || pull.value > 0f) {
+                    if (progress > 0f || pull.value > 0f) {
                         change.consume()
-                        val next = (pull.value + dy / reach).coerceIn(0f, 1f)
-                        val over = next > 0.2f
                         if (over != armed[0]) { armed[0] = over; PrismHaptics.threshold(haptics, over) }
-                        scope.launch { pull.snapTo(next) }
+                        scope.launch { pull.snapTo(progress) }
                     }
-                } else if (dy > 0 || shrink.value > 0f) {
+                } else if (progress > 0f || shrink.value > 0f) {
                     change.consume()
                     if (shrink.value == 0f) { MiniBox.incoming = true; actions.see(true) }
-                    val next = (shrink.value + dy / reach).coerceIn(0f, 1f)
-                    val over = next > 0.2f
                     if (over != armed[0]) { armed[0] = over; PrismHaptics.threshold(haptics, over) }
-                    scope.launch { shrink.snapTo(next) }
+                    scope.launch { shrink.snapTo(progress) }
                 }
             },
-            end = {
+            end = { minimize ->
+                armed[0] = false
                 when {
-                    latestFullscreen && pull.value > 0.2f -> minimizeVideo()
+                    latestFullscreen && minimize -> minimizeVideo()
                     latestFullscreen -> scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) }
-                    shrink.value > 0.2f -> minimizeVideo()
+                    minimize -> minimizeVideo()
                     // Let go early: it settles back and the window covers the page again.
                     else -> scope.launch { shrink.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)); if (!leaving) { actions.see(false); MiniBox.incoming = false } }
                 }
@@ -806,12 +803,46 @@ private class SeekWash {
 
 private enum class Level { Brightness, Volume }
 
-/** The swipe down that shrinks a video onto the mini player: each move, the finger lifting, and a cancel (beta51). */
+/**
+ * The swipe down that shrinks a video onto the mini player (beta51): each move with the picture's pull ([progress],
+ * 0…1 of the way to the box) and whether letting go now minimizes ([over]), the finger lifting (minimize or not, from
+ * [MinimizeSwipe]), and a cancel.
+ */
 private class VideoMinimizer(
-    val step: (change: androidx.compose.ui.input.pointer.PointerInputChange, dy: Float, reach: Float) -> Unit,
-    val end: () -> Unit,
+    val step: (change: androidx.compose.ui.input.pointer.PointerInputChange, progress: Float, over: Boolean) -> Unit,
+    val end: (minimize: Boolean) -> Unit,
     val cancel: () -> Unit,
 )
+
+/**
+ * rc3 (owner: "the sensitivity of middle screen swipe to minimize the video is too high. A small swipe sometimes
+ * minimizes the video by accident"; chose "a third, or a hard flick"): one swipe down the middle of a video, in px.
+ * The picture only follows after [DEAD_DP] of travel; letting go minimizes past a third of the screen's [height], or on
+ * a firm flick down (at least [FLICK_DP_S]) once it has moved an eighth. It used to go at about an eighth, slowly too.
+ */
+internal class MinimizeSwipe(private val height: Float, private val density: Float) {
+    var travel = 0f
+        private set
+
+    fun add(dy: Float) { travel = (travel + dy).coerceAtLeast(0f) }
+
+    /** Travel past the dead zone: what the picture follows. */
+    val moved: Float get() = (travel - DEAD_DP * density).coerceAtLeast(0f)
+
+    /** Past the line where letting go, even slowly, minimizes. */
+    val over: Boolean get() = moved >= height / 3f
+
+    /** Whether letting go with this downward speed (px/s) minimizes. */
+    fun minimizes(velocityY: Float): Boolean = over || (moved >= height / 8f && velocityY >= FLICK_DP_S * density)
+
+    /** The picture's pull for [reach] px of travel to the box, 0…1. */
+    fun progress(reach: Float): Float = (moved / reach.coerceAtLeast(1f)).coerceIn(0f, 1f)
+
+    companion object {
+        const val DEAD_DP = 24f
+        const val FLICK_DP_S = 1_600f
+    }
+}
 
 /**
  * Where an up-or-down swipe starts on a full-screen video (beta51, owner): the left third is brightness, the right
@@ -914,20 +945,31 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 // beta95 (owner: "swipe to control volume and brightness doesn't work on portrait mode, apply same rules
                 // like full screen mode"): upright too; the middle third's swipe down still shrinks it to the box.
                 var zone = VideoZone.Volume
+                var swipe = MinimizeSwipe(size.height.toFloat(), density)
+                val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
                 detectVerticalDragGestures(
                     onDragStart = { o ->
                         zone = videoZone(o.x, size.width.toFloat()).let { if (it == VideoZone.Minimize && minimizer == null) VideoZone.Volume else it }
                         activeZone = zone
+                        swipe = MinimizeSwipe(size.height.toFloat(), density)
+                        speed.resetTracking()
                         if (zone != VideoZone.Minimize) {
                             val kind = if (zone == VideoZone.Brightness) Level.Brightness else Level.Volume
                             levelValue.floatValue = if (kind == Level.Brightness) actions.brightness() else actions.volume()
                             level = kind
                         }
                     },
-                    onDragEnd = { level = null; activeZone = null; if (zone == VideoZone.Minimize) minimizer?.end() },
+                    onDragEnd = { level = null; activeZone = null; if (zone == VideoZone.Minimize) minimizer?.end(swipe.minimizes(speed.calculateVelocity().y)) },
                     onDragCancel = { level = null; activeZone = null; if (zone == VideoZone.Minimize) minimizer?.cancel() },
                 ) { change, dy ->
-                    if (zone == VideoZone.Minimize) { minimizer?.step(change, dy, size.height * 0.6f); return@detectVerticalDragGestures }
+                    if (zone == VideoZone.Minimize) {
+                        swipe.add(dy)
+                        speed.addPosition(change.uptimeMillis, change.position)
+                        // Inside the dead zone the finger's move is still kept from the other gestures.
+                        if (swipe.travel > 0f) change.consume()
+                        minimizer?.step(change, swipe.progress(size.height * 0.6f), swipe.over)
+                        return@detectVerticalDragGestures
+                    }
                     change.consume()
                     val v = (levelValue.floatValue - dy / (size.height * 0.75f)).coerceIn(0f, 1f)
                     levelValue.floatValue = v
