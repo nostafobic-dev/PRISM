@@ -45,7 +45,7 @@ PRISM runs on **Android 11 to Android 16** and is built for Android 16. Pick one
 
 | APK | For | Size |
 |---|---|---|
-| `PRISM-2.0.0-beta93-arm64-v8a-optimized.apk` | Almost every phone from the last 7 years (64-bit ARM). **Start with this one** | ~91 MB |
+| `PRISM-2.0.0-beta93-arm64-v8a-optimized.apk` | Almost every phone from the last 7 years (64-bit ARM). **Start with this one** | ~90 MB |
 | `PRISM-2.0.0-beta93-armeabi-v7a-optimized.apk` | Older or budget phones with a 32-bit ARM CPU | ~82 MB |
 | `PRISM-2.0.0-beta93-universal-optimized.apk` | Any device, when you're not sure (contains all four) | ~270 MB |
 | `…-x86_64-optimized.apk`, `…-x86-optimized.apk` | Emulators, Chromebooks, some tablets | ~90–94 MB |
