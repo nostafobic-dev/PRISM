@@ -3,16 +3,7 @@ package dev.nostafobic.prism.design
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -97,22 +88,22 @@ fun TopBanner(
     // What the card shows stays while it leaves.
     val shown = remember { arrayOfNulls<Shown>(1) }
     if (key != null) shown[0] = Shown(key, icon, title, detail, actions, content)
-    val frame = if (framed) Modifier.statusBarsPadding().padding(horizontal = PrismSpace.l, vertical = PrismSpace.s) else Modifier.padding(bottom = PrismSpace.s)
-    AnimatedVisibility(key != null, modifier.fillMaxWidth().then(frame),
-        enter = if (reduced) fadeIn(tween(0)) else slideInVertically(spring(dampingRatio = 0.74f, stiffness = 380f)) { -it - 80 } + fadeIn(tween(160)) +
-            scaleIn(spring(dampingRatio = 0.7f, stiffness = 380f), initialScale = 0.9f),
-        exit = slideOutVertically(tween(if (reduced) 0 else 220)) { -it - 80 } + fadeOut(tween(160))) {
+    // rc9: ColorOS's margins (measured): 18 dp at the sides, 10 dp under the status bar, 8 dp between stacked cards.
+    val frame = if (framed) Modifier.statusBarsPadding().padding(start = NOTICE_SIDE, end = NOTICE_SIDE, top = NOTICE_UNDER_BAR, bottom = PrismSpace.s)
+        else Modifier.padding(bottom = PrismSpace.s)
+    AnimatedVisibility(key != null, modifier.fillMaxWidth().then(frame), enter = noticeEnter(reduced), exit = noticeExit(reduced)) {
         val now = shown[0] ?: return@AnimatedVisibility
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
             FloatingCard(bounceKey = now.key, onDismiss = onLater, dismissLabel = laterLabel, modifier = Modifier.shadowSafeFade(this@AnimatedVisibility)) {
-                AnimatedContent(now, contentKey = { it.key }, label = "Banner", transitionSpec = {
-                    (fadeIn(tween(160, delayMillis = 40)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.92f)) togetherWith
-                        fadeOut(tween(100)) using SizeTransform(clip = false) { _, _ -> spring(dampingRatio = 0.8f, stiffness = 520f) }
-                }) { it.Content() }
+                AnimatedContent(now, contentKey = { it.key }, label = "Banner", transitionSpec = { noticeSwap() }) { it.Content() }
             }
         }
     }
 }
+
+/** rc9: the floating cards' margins at the screen's sides and under the status bar (measured from ColorOS). */
+internal val NOTICE_SIDE = PrismSpace.l + PrismSpace.xxs
+internal val NOTICE_UNDER_BAR = PrismSpace.s + PrismSpace.xxs
 
 /** One notice as the card shows it (rc7: the ColorOS 17 card's body, [NoticeBody]). */
 private class Shown(val key: Any, @param:DrawableRes val icon: Int, val title: String, val detail: String, val actions: List<BannerAction>?,

@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import android.graphics.RenderEffect as PlatformRenderEffect
 
@@ -121,16 +122,23 @@ internal const val FROST_STATIC = 0.97f
  * a layer for the blur, and where the shape is on screen ([frostPlace]). Null where there's no live blur.
  */
 @Stable
-class FrostSource internal constructor(internal val backdrop: Backdrop, internal val layer: GraphicsLayer, internal val radius: Float) {
+class FrostSource internal constructor(internal val backdrop: Backdrop, internal val layer: GraphicsLayer, internal val radius: Float,
+    internal val saturation: Float = 1f) {
     internal var place: LayoutCoordinates? = null
+    /** rc9: the blur with the colours behind it boosted ([saturation]), made once rather than on every frame. */
+    internal val vivid: RenderEffect by lazy { vividBlur(radius, saturation) }
 }
 
+/**
+ * [blur] is the blur's radius (Android turns a radius r into a Gaussian of sigma 0.577 r + 0.5 px); [saturation] above 1
+ * boosts the colours that show through, as ColorOS's glass does (rc9).
+ */
 @Composable
-fun rememberFrost(): FrostSource? {
+fun rememberFrost(blur: Dp = 28.dp, saturation: Float = 1f): FrostSource? {
     val backdrop = LocalBackdrop.current ?: return null
     val layer = rememberGraphicsLayer()
-    val radius = with(LocalDensity.current) { 28.dp.toPx() }
-    return remember(backdrop, layer, radius) { FrostSource(backdrop, layer, radius) }
+    val radius = with(LocalDensity.current) { blur.toPx() }
+    return remember(backdrop, layer, radius, saturation) { FrostSource(backdrop, layer, radius, saturation) }
 }
 
 /** Tells [frost] where this shape is, so the right part of the app is blurred behind it. */
@@ -139,7 +147,11 @@ fun Modifier.frostPlace(frost: FrostSource?): Modifier = if (frost == null) this
 /** Draws the app behind, blurred, inside [path], under [tint] (rc5). */
 fun DrawScope.drawFrost(frost: FrostSource, path: Path, tint: Color, grey: Boolean = false) {
     val at = frost.place?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
-    frost.layer.renderEffect = if (grey) greyBlur(frost.radius) else BlurEffect(frost.radius, frost.radius, TileMode.Clamp)
+    frost.layer.renderEffect = when {
+        grey -> greyBlur(frost.radius)
+        frost.saturation != 1f -> frost.vivid
+        else -> BlurEffect(frost.radius, frost.radius, TileMode.Clamp)
+    }
     frost.layer.record { translate(frost.backdrop.origin.x - at.x, frost.backdrop.origin.y - at.y) { drawLayer(frost.backdrop.layer) } }
     clipPath(path) {
         drawLayer(frost.layer)
@@ -170,5 +182,13 @@ private fun greyBlur(radius: Float): RenderEffect {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return BlurEffect(radius, radius, TileMode.Clamp)
     val grey = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
     return PlatformRenderEffect.createChainEffect(PlatformRenderEffect.createColorFilterEffect(grey),
+        PlatformRenderEffect.createBlurEffect(radius, radius, android.graphics.Shader.TileMode.CLAMP)).asComposeRenderEffect()
+}
+
+/** rc9: a blur whose colours are then boosted by [saturation] (ColorOS's glass keeps what's behind it vivid). */
+private fun vividBlur(radius: Float, saturation: Float): RenderEffect {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return BlurEffect(radius, radius, TileMode.Clamp)
+    val vivid = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(saturation) })
+    return PlatformRenderEffect.createChainEffect(PlatformRenderEffect.createColorFilterEffect(vivid),
         PlatformRenderEffect.createBlurEffect(radius, radius, android.graphics.Shader.TileMode.CLAMP)).asComposeRenderEffect()
 }

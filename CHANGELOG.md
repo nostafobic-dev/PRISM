@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2.0.0-rc9 · 2026-12-12
+
+The owner's ColorOS notification card: rebuilt from three ColorOS 16/17 screenshots (Telegram, WhatsApp, a Messenger call), measured pixel by pixel. Decision N-270.
+
+**Changed**
+- **The notice card is ColorOS's floating notification** (N-270): real glass. The app behind shows through, blurred (about as much as on ColorOS) with its colours kept lively, under an even light wash (dark wash in the phone's dark mode) instead of the nearly solid card. A hairline of light runs along its top and bottom edges, it has a soft grey shadow instead of the coloured glow, 24 dp corners, and it is wider (18 dp from the screen's sides, 10 dp under the status bar) and lower: one line of title with "Just now" and a thin arrow at its side, one line of message (the arrow opens the rest, the card easing to its new height), the handle at the bottom.
+- **The card's buttons are ColorOS's grey pills** (N-270): each as wide as its word, side by side under the message, a light film over the glass with the word in the card's ink (they were filled with the theme's colour since rc8). Accept-or-decline questions (files sent to this phone) are ColorOS's call card: a round icon and the soft red and green round buttons. The icon tile keeps the theme's colour.
+- **No bounce:** the card glides down from the top and back up, a newer message cross-fades into it, and a half swipe eases back.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-rc9 (317)`.
+- [ ] Copy a link on a busy page (a video grid, Cloud's photos): the card drops in from the top without a bounce; the page shows through it, blurred, its colours still visible; a thin light line along the card's top and bottom edges, none down the sides; no coloured glow. Compare it with a real ColorOS notification arriving at the same time.
+- [ ] The same in the phone's dark mode (Settings → Display): a grey glass with white words.
+- [ ] A toast with an action (Remove from queue → Undo): Undo is a grey pill as wide as its word, under the message.
+- [ ] A long message: one line, cut with "…", and an arrow beside "Just now"; tap it: the card grows smoothly to show it all; tap again: back.
+- [ ] Files offered to this phone: a round icon and red ✕ / green buttons at the right, like an incoming call; Accept and Decline still work; the card goes after 3 seconds.
+- [ ] A notice and a toast at once: two cards, 8 dp apart. Swipe one sideways: it flies off; a short swipe eases back without a bounce.
+- [ ] On a phone without live blur (Android 11 or older), if you have one: the card is the solid light or dark card, words readable.
+
 ## 2.0.0-rc8 · 2026-12-12
 
 The owner's rc8 list (red dots, the notice card, the hub's web page, swiping the card) and the bucket list's item 4: the two biggest files split into small ones. Decisions N-265…N-268.

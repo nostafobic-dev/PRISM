@@ -47,6 +47,8 @@ import dev.nostafobic.prism.design.shadowSafeFade
 import dev.nostafobic.prism.design.GlassTab
 import dev.nostafobic.prism.design.GlassTabBar
 import dev.nostafobic.prism.design.GlassToastHost
+import dev.nostafobic.prism.design.NOTICE_SIDE
+import dev.nostafobic.prism.design.NOTICE_UNDER_BAR
 import dev.nostafobic.prism.design.LocalEntrance
 import dev.nostafobic.prism.design.prismBackdrop
 import dev.nostafobic.prism.design.LocalPullInset
@@ -232,8 +234,9 @@ private fun BoxScope.Chrome(
     }
     // beta98 (owner: toasts "like an iOS 27 type notification"): from the top, over the top bar. rc4: a notice and a
     // toast showing together stack (the notice first) on the frosted glass, never on top of each other.
+    // rc9: at ColorOS's margins (measured from the owner's screenshots).
     androidx.compose.foundation.layout.Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding()
-        .padding(start = PrismSpace.l, end = PrismSpace.l, top = PrismSpace.xs)) {
+        .padding(start = NOTICE_SIDE, end = NOTICE_SIDE, top = NOTICE_UNDER_BAR)) {
         notices()
         GlassToastHost(toast)
     }
