@@ -89,7 +89,7 @@ class Beta98Test {
     @Test fun aFileRequestIsACompactBannerWithItsAnswers() {
         var answered = ""
         compose.setContent {
-            PrismTheme(look = PrismLooks.of("sorbet")) {
+            PrismTheme(look = PrismLooks.of("zest")) {
                 Box(Modifier.fillMaxSize().background(PrismColors.Background)) {
                     TopBanner("p1", R.drawable.ic_download, "Pixel 8 sends 2 files", "IMG_1.jpg, IMG_2.jpg · 4.1 MB", onLater = {},
                         actions = listOf(BannerAction(R.drawable.ic_close, "Decline", danger = true) { answered = "no" },
@@ -116,8 +116,8 @@ class Beta98Test {
             PrismTheme(look = PrismLooks.of("light")) {
                 Column(Modifier.fillMaxSize().background(PrismColors.Background).padding(24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     // The dialog draws in its own window; the tile beside it is what the screenshot shows.
-                    DayNightTile("sorbet", "kiln", 96.dp, Modifier.fillMaxWidth())
-                    AppIconFollowDialog("sorbet", "kiln") {}
+                    DayNightTile("zest", "kiln", 96.dp, Modifier.fillMaxWidth())
+                    AppIconFollowDialog("zest", "kiln") {}
                 }
             }
         }

@@ -1,10 +1,9 @@
-Theme typefaces (PRISM themes, beta65)
+Theme typefaces (PRISM themes, beta65; rc12)
 
 These fonts are bundled, cut to their Latin characters and converted to TTF, from the Fontsource packages of Google Fonts. Each is licensed under the SIL Open Font License, Version 1.1. Copyright notices:
 
 - anton: Copyright 2020 The Anton Project Authors (https://github.com/googlefonts/AntonFont.git)
 - archivo: Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo) Archivo-Italic[wdth,wght].ttf: Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
-- bricolage-grotesque: Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
 - archivo-black: Copyright 2017 The Archivo Black Project Authors (https://github.com/Omnibus-Type/ArchivoBlack)
 - instrument-serif: Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif) InstrumentSerif-Italic.ttf: Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif)
 - instrument-sans: Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans) InstrumentSans-Italic[wdth,wght].ttf: Copyright 2022 The Instrument Sans Project Authors (https://github.com/Instrument/instrument-sans)
@@ -12,10 +11,25 @@ These fonts are bundled, cut to their Latin characters and converted to TTF, fro
 - dm-sans: Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts) DMSans-Italic[opsz,wght].ttf: Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)
 - space-grotesk: Copyright 2020 The Space Grotesk Project Authors (https://github.com/floriankarsten/space-grotesk)
 - manrope: Copyright 2019 The Manrope Project Authors (https://github.com/sharanda/manrope)
+- big-shoulders-display: Google Inc. (as named in the package's license file)
+
+Added in rc12 (Zest, Murano, Pitlane, Gallery, Modena, Grove, Fizz):
+- rubik: Copyright 2015 The Rubik Project Authors (https://github.com/googlefonts/rubik)
+- bodoni-moda: Copyright 2020 The Bodoni Moda Project Authors (https://github.com/indestructible-type/Bodoni)
+- newsreader: Copyright 2020 The Newsreader Project Authors (http://github.com/productiontype/Newsreader)
+- barlow-condensed: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+- barlow: Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+- dm-serif-display: Copyright 2014 - 2017 Adobe Systems Incorporated (http://www.adobe.com/), with Reserved Font Name 'Source'. Copyright 2019 Google LLC.
+- jost: Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type/Jost)
+- bebas-neue: Copyright 2019 The Bebas Neue Project Authors (https://github.com/dharmatype/Bebas-Neue)
+- figtree: Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
+- outfit: Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
+
+Kept in removed_features/themes-rc11/ with the retired themes (not in the app since rc12):
+- bricolage-grotesque: Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
 - unbounded: Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded)
 - sora: Copyright 2019 The Sora Project Authors (https://github.com/sora-xor/sora-font)
 - plus-jakarta-sans: Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans) PlusJakartaSans-Italic[wght].ttf: Copyright 2020 The Plus Jakarta Sans Project Authors (https://github.com/tokotype/PlusJakartaSans)
-- big-shoulders-display: Google Inc. (as named in the package's license file)
 
 ----
 

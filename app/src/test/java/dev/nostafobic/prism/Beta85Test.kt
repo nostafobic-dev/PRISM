@@ -76,7 +76,7 @@ class Beta85Test {
     }
 
     @Test fun everyThemeHasALauncherIconAndOneIsOnAtATime() {
-        assertEquals(11, AppIcons.keys.size)
+        assertEquals(14, AppIcons.keys.size)
         assertEquals(PrismLooks.all.map { it.key }.toSet(), AppIcons.keys.toSet())
         // Each icon is a launcher entry in the manifest (the default keeps the old .MainActivity name).
         for (key in AppIcons.keys) {
@@ -90,8 +90,8 @@ class Beta85Test {
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, state("kiln"))
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, state("light"))
         AppIcons.keys.filter { it != "kiln" && it != "light" }.forEach { assertEquals(it, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state(it)) }
-        AppIcons.apply(context, "polar")
-        assertEquals("polar", AppIcons.current(context))
+        AppIcons.apply(context, "modena")
+        assertEquals("modena", AppIcons.current(context))
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state("kiln"))
         // Restore: exactly as installed.
         AppIcons.apply(context, AppIcons.DEFAULT)
@@ -102,13 +102,13 @@ class Beta85Test {
     @Test fun theIconsAsTheLauncherDrawsThem() {
         // The real adaptive icons (mipmap), drawn full-bleed as a launcher would before its mask.
         val side = 216
-        val sheet = Bitmap.createBitmap(side * 6, side * 2, Bitmap.Config.ARGB_8888)
+        val sheet = Bitmap.createBitmap(side * 7, side * 2, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(sheet)
         canvas.drawColor(android.graphics.Color.WHITE)
         AppIcons.keys.forEachIndexed { i, key ->
             val id = context.resources.getIdentifier("ic_prism" + if (key == AppIcons.DEFAULT) "" else "_$key", "mipmap", context.packageName)
             val icon = context.getDrawable(id)!!
-            val x = (i % 6) * side; val y = (i / 6) * side
+            val x = (i % 7) * side; val y = (i / 7) * side
             icon.setBounds(x + 12, y + 12, x + side - 12, y + side - 12)
             icon.draw(canvas)
             // The tile is the theme's colour from its intro.
@@ -139,12 +139,12 @@ class Beta85Test {
         tap("Keep current")
         compose.waitForIdle()
         assertEquals("skipped: the icon stays", AppIcons.DEFAULT, AppIcons.current(context))
-        // Pick Polar, and say yes.
-        compose.onNodeWithContentDescription("Polar.", substring = true).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { shows("Use the Polar icon too?") }
+        // Pick Modena, and say yes.
+        compose.onNodeWithContentDescription("Modena.", substring = true).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { shows("Use the Modena icon too?") }
         tap("Change icon")
         compose.waitForIdle()
-        assertEquals("polar", AppIcons.current(context))
+        assertEquals("modena", AppIcons.current(context))
         // You › App icon shows it, with Restore default icon.
         compose.waitUntil(5_000) { shows("Restore default icon") }
         shot("beta85-settings")

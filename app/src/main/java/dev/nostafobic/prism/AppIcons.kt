@@ -103,16 +103,21 @@ internal object AppIcons {
 
     /** Each icon's tile colour and its mark (the adaptive icon's two layers), for drawing it inside PRISM. */
     val tiles = mapOf(
-        "light" to R.color.prism_icon_tile, "dark" to R.color.prism_icon_tile_dark, "sorbet" to R.color.prism_icon_tile_sorbet,
+        "light" to R.color.prism_icon_tile, "dark" to R.color.prism_icon_tile_dark,
         "crema" to R.color.prism_icon_tile_crema, "linen" to R.color.prism_icon_tile_linen, "matcha" to R.color.prism_icon_tile_matcha,
-        "kiln" to R.color.prism_icon_tile_kiln, "polar" to R.color.prism_icon_tile_polar, "afterhours" to R.color.prism_icon_tile_afterhours,
-        "signal" to R.color.prism_icon_tile_signal, "voltage" to R.color.prism_icon_tile_voltage,
+        "kiln" to R.color.prism_icon_tile_kiln, "voltage" to R.color.prism_icon_tile_voltage,
+        // rc12 (N-276)
+        "zest" to R.color.prism_icon_tile_zest, "murano" to R.color.prism_icon_tile_murano, "pitlane" to R.color.prism_icon_tile_pitlane,
+        "gallery" to R.color.prism_icon_tile_gallery, "modena" to R.color.prism_icon_tile_modena, "grove" to R.color.prism_icon_tile_grove,
+        "fizz" to R.color.prism_icon_tile_fizz,
     )
     val marks = mapOf(
-        "light" to R.drawable.ic_prism_launcher, "dark" to R.drawable.ic_prism_launcher_dark, "sorbet" to R.drawable.ic_prism_launcher_sorbet,
+        "light" to R.drawable.ic_prism_launcher, "dark" to R.drawable.ic_prism_launcher_dark,
         "crema" to R.drawable.ic_prism_launcher_crema, "linen" to R.drawable.ic_prism_launcher_linen, "matcha" to R.drawable.ic_prism_launcher_matcha,
-        "kiln" to R.drawable.ic_prism_launcher_kiln, "polar" to R.drawable.ic_prism_launcher_polar, "afterhours" to R.drawable.ic_prism_launcher_afterhours,
-        "signal" to R.drawable.ic_prism_launcher_signal, "voltage" to R.drawable.ic_prism_launcher_voltage,
+        "kiln" to R.drawable.ic_prism_launcher_kiln, "voltage" to R.drawable.ic_prism_launcher_voltage,
+        "zest" to R.drawable.ic_prism_launcher_zest, "murano" to R.drawable.ic_prism_launcher_murano, "pitlane" to R.drawable.ic_prism_launcher_pitlane,
+        "gallery" to R.drawable.ic_prism_launcher_gallery, "modena" to R.drawable.ic_prism_launcher_modena, "grove" to R.drawable.ic_prism_launcher_grove,
+        "fizz" to R.drawable.ic_prism_launcher_fizz,
     )
 
     fun name(key: String): String = PrismLooks.of(key).name
@@ -135,6 +140,23 @@ internal object AppIcons {
         if (loaded) return
         following = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(FOLLOW, false)
         loaded = true
+        runCatching { moveOffRetired(context) }
+    }
+
+    /**
+     * rc12: the icons of themes removed since (Sorbet, Polar, Afterhours, Signal; [PrismLooks.retired]). Their launcher
+     * aliases stay in the manifest, off, showing the icon of the theme that replaces each one, so a phone that used one
+     * never loses PRISM from its launcher; at the next start PRISM turns on that theme's icon and the old alias off.
+     */
+    internal fun moveOffRetired(context: Context) {
+        val pm = context.packageManager
+        PrismLooks.retired.forEach { (old, now) ->
+            val gone = ComponentName(context, "dev.nostafobic.prism.Icon" + old.replaceFirstChar(Char::uppercase))
+            if (pm.getComponentEnabledSetting(gone) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return@forEach
+            apply(context, now)
+            pm.setComponentEnabledSetting(gone, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+            PrismLog.i("icon", "App icon: $old was removed, now $now")
+        }
     }
 
     fun setFollowing(context: Context, on: Boolean) {
@@ -309,7 +331,11 @@ internal fun AppIconSettings() {
     // slots now share the width they have, as the theme chips above do: at most 48 dp, the same size in both rows.
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
         val gap = PrismSpace.s
-        val slot = iconSlot(maxWidth, gap, maxOf(PrismLooks.light.size, PrismLooks.dark.size))
+        // rc12: in whole pixels, so eight slots rounded up a fraction each can't overrun the row and squeeze the last.
+        val slot = with(androidx.compose.ui.platform.LocalDensity.current) {
+            val columns = maxOf(PrismLooks.light.size, PrismLooks.dark.size)
+            minOf(((maxWidth.roundToPx() - gap.roundToPx() * (columns - 1)) / columns).toDp(), iconSlot(maxWidth, gap, columns))
+        }
         val corner = RoundedCornerShape(slot * (14f / 48f))
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             listOf(PrismLooks.light, PrismLooks.dark).forEach { looks ->

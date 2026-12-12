@@ -190,7 +190,7 @@ class Rc7Test {
             }
         }
         val colours = mutableListOf<Int>()
-        for (look in listOf("light", "dark", "voltage", "sorbet", "kiln", "polar")) {
+        for (look in listOf("light", "dark", "voltage", "zest", "kiln", "modena")) {
             key = look
             Snapshot.sendApplyNotifications()
             toast.show("Saved to Downloads / Cloud", glyph = dev.nostafobic.prism.design.ToastGlyph.Download)
@@ -237,7 +237,7 @@ class Rc7Test {
     @Test fun cardsAreSolidAgain() {
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            PrismTheme(look = PrismLooks.of("sorbet")) {
+            PrismTheme(look = PrismLooks.of("zest")) {
                 Box(Modifier.fillMaxSize().prismBackdrop()) {
                     GlassPanel(Modifier.padding(PrismSpace.l).size(300.dp, 200.dp).testTag("card")) { Note("A card.") }
                 }
@@ -247,12 +247,12 @@ class Rc7Test {
         val card = compose.onNodeWithTag("card").getBoundsInRoot()
         val d = context.resources.displayMetrics.density
         val pixel = frame().getPixel(((card.right.value - 30f) * d).toInt(), ((card.bottom.value - 30f) * d).toInt())
-        assertEquals("the theme's own card colour, nothing showing through", PrismLooks.of("sorbet").palette.surface.toArgb(), pixel)
+        assertEquals("the theme's own card colour, nothing showing through", PrismLooks.of("zest").palette.surface.toArgb(), pixel)
     }
 
     @Test fun nothingGlowsBehindTheProfilePicture() {
         val size = Size(1233f, 2673f)
-        for (key in listOf("voltage", "sorbet", "kiln", "polar", "dark")) {
+        for (key in listOf("voltage", "zest", "kiln", "modena", "dark")) {
             val look = PrismLooks.of(key)
             if (look.silk.isEmpty()) continue
             for (t in listOf(0f, 13f, 27f, 40f, 61f, 77f)) {

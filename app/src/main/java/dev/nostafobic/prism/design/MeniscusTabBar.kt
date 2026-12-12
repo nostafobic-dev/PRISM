@@ -75,7 +75,7 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
     val view = LocalView.current
     val fly = LocalFlyFx.current
     val density = LocalDensity.current
-    // A dark bar: the theme's hero colour where it's dark (Sorbet's cherry, Crema's espresso…), else near-black.
+    // A dark bar: the theme's hero colour where it's dark (Zest's charcoal, Crema's espresso…), else near-black.
     val bar = if (p.hero.luminance() < 0.3f) p.hero else Color(0xFF141518)
     val ink = if (p.hero.luminance() < 0.3f) p.onHero else Color.White
     val colours = remember(p, bar) { meniscusColours(p, bar) }

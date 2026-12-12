@@ -91,8 +91,8 @@ class Beta79Test {
     private fun shows(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
 
     @Test fun everyButtonHasAnEdgeAndItsKindSaysWhatItDoes() {
-        // Two themes side by side; then two more. Polar and Kiln had the near-white hero card.
-        var looks by mutableStateOf(listOf("light", "polar"))
+        // Two themes side by side; then two more. Polar and Kiln had the near-white hero card (rc12: Modena has it now).
+        var looks by mutableStateOf(listOf("light", "modena"))
         compose.setContent {
             Row(Modifier.fillMaxSize()) {
                 looks.forEach { key ->
@@ -131,7 +131,7 @@ class Beta79Test {
                 }
             }
         }
-        for (look in listOf("light", "dark", "polar", "afterhours", "kiln")) {
+        for (look in listOf("light", "dark", "modena", "grove", "kiln")) {
             key = look
             shot("beta79-cloud-home-$look")
             assertTrue(shows("216"))

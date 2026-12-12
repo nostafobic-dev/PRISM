@@ -382,12 +382,12 @@ class Beta91Test {
         // beta94: one theme, the one the phone shows, whatever mode the browser is in (it was a light and a dark block).
         assertEquals("plain Light keeps the pages as they were", "", WebThemes.css(PrismLooks.Light, rules))
         assertEquals("plain Dark keeps the pages as they were", "", WebThemes.css(PrismLooks.Dark, rules))
-        val day = WebThemes.css(PrismLooks.Sorbet, rules)
-        val night = WebThemes.css(PrismLooks.Polar, rules)
+        val day = WebThemes.css(PrismLooks.Zest, rules)
+        val night = WebThemes.css(PrismLooks.Modena, rules)
         assertFalse(day.contains("prefers-color-scheme")); assertFalse(night.contains("prefers-color-scheme"))
-        assertTrue(day.contains("--accent:#fff04d")); assertTrue(day.contains("--ground:#fb86b6")); assertTrue(day.contains("--caps:uppercase"))
-        assertTrue(night.contains("--accent:#ff5c7a")); assertTrue(night.contains("--ground:#060d20")); assertTrue(night.contains("color-scheme:dark"))
-        assertTrue(day.contains("font-family:\"PRISM Day Display\";src:url(\"/font/theme_bricolage_grotesque_800.ttf\")"))
+        assertTrue(day.contains("--accent:#954bf6")); assertTrue(day.contains("--ground:#fcda25")); assertTrue(day.contains("--caps:uppercase"))
+        assertTrue(night.contains("--accent:#20b2d4")); assertTrue(night.contains("--ground:#2f110b")); assertTrue(night.contains("color-scheme:dark"))
+        assertTrue(day.contains("font-family:\"PRISM Day Display\";src:url(\"/font/theme_rubik_900.ttf\")"))
         assertTrue(night.contains("font-family:\"PRISM Night Text\";src:url(\"/font/theme_manrope_400.ttf\")"))
         val css = day
         // Every theme's fonts are there to serve.

@@ -6,7 +6,7 @@
 - back up and organise files in your own Telegram, encrypted on the phone (PRISM Cloud)
 - turn your phone into a private local hub: pair browsers, share files, broadcast your media files or share your screen live with anyone nearby, with a 15-second code
 
-> **Status: `2.0.0-rc11`** (release candidate). This rebuild of V1.2.0-android fixes every finding in the [V1.2.0 master audit](docs/reference/v1.2.0-master-audit.md) (F-01 … F-15). What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+> **Status: `2.0.0-rc12`** (release candidate). This rebuild of V1.2.0-android fixes every finding in the [V1.2.0 master audit](docs/reference/v1.2.0-master-audit.md) (F-01 … F-15). What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 > - **PRISM Cloud**: your own Telegram as an encrypted cloud and file manager, with no PRISM server, plus the **Safe** (its own passphrase and fingerprint) and automatic **camera-roll backup**.
 > - **Remote access**: reach the hub away from home with Tailscale (or ZeroTier or WireGuard).
 > - A plain-language **[privacy policy](PRIVACY.md)**, shown once before you start.
@@ -45,9 +45,9 @@ PRISM runs on **Android 11 to Android 16** and is built for Android 16. Pick one
 
 | APK | For | Size |
 |---|---|---|
-| `PRISM-2.0.0-rc11-arm64-v8a-optimized.apk` | Almost every phone from the last 7 years (64-bit ARM). **Start with this one** | ~77 MB |
-| `PRISM-2.0.0-rc11-armeabi-v7a-optimized.apk` | Older or budget phones with a 32-bit ARM CPU | ~69 MB |
-| `PRISM-2.0.0-rc11-universal-optimized.apk` | Any device, when you're not sure (contains all four) | ~256 MB |
+| `PRISM-2.0.0-rc12-arm64-v8a-optimized.apk` | Almost every phone from the last 7 years (64-bit ARM). **Start with this one** | ~77 MB |
+| `PRISM-2.0.0-rc12-armeabi-v7a-optimized.apk` | Older or budget phones with a 32-bit ARM CPU | ~69 MB |
+| `PRISM-2.0.0-rc12-universal-optimized.apk` | Any device, when you're not sure (contains all four) | ~256 MB |
 | `…-x86_64-optimized.apk`, `…-x86-optimized.apk` | Emulators, Chromebooks, some tablets | ~77–81 MB |
 
 **Optimized** APKs are release code that isn't debuggable, so they run at full speed. **Debug** APKs (`…-debug.apk`) are the same app with debugging on, which makes them noticeably slower. Both use the same package and public test key, so either one installs over the other and keeps your data.
@@ -119,7 +119,7 @@ PRISM includes:
 - [LiteRT](https://github.com/google-ai-edge/LiteRT) 1.4.2 (TensorFlow Lite) and Google's EfficientNet-Lite0 image model, for photo albums sorted on the phone (Apache-2.0, `licenses/LiteRT-and-EfficientNet-Apache-2.0.txt`)
 - [Phosphor Icons](https://phosphoricons.com) 2.1.1 for the icon styles (MIT, `licenses/Phosphor-MIT.txt`)
 - the Geist typeface, plus the custom PRISM Vector and Inlay lettering
-- the themes' typefaces from Google Fonts (Anton, Archivo, Archivo Black, Big Shoulders Display, Bricolage Grotesque, DM Sans, Fraunces, Instrument Sans, Instrument Serif, Manrope, Plus Jakarta Sans, Sora, Space Grotesk, Unbounded), all under the SIL Open Font License (`licenses/ThemeFonts-OFL.txt`)
+- the themes' typefaces from Google Fonts (Anton, Archivo, Archivo Black, Barlow, Barlow Condensed, Bebas Neue, Big Shoulders Display, Bodoni Moda, DM Sans, DM Serif Display, Figtree, Fraunces, Instrument Sans, Instrument Serif, Jost, Manrope, Newsreader, Outfit, Rubik, Space Grotesk), all under the SIL Open Font License (`licenses/ThemeFonts-OFL.txt`)
 
 ## License
 

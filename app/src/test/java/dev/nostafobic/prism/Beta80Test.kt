@@ -140,8 +140,8 @@ class Beta80Test {
             }
         }
         shot("beta80-buttons-light-kiln")
-        looks = listOf("dark", "polar")
-        shot("beta80-buttons-dark-polar")
+        looks = listOf("dark", "modena")
+        shot("beta80-buttons-dark-modena")
         assertEquals(4, compose.onAllNodesWithText("Unlock").fetchSemanticsNodes().size)
     }
 
@@ -157,7 +157,7 @@ class Beta80Test {
             }
         }
         val density = compose.activity.resources.displayMetrics.density
-        for (look in listOf("kiln", "polar", "light", "voltage")) {
+        for (look in listOf("kiln", "modena", "light", "voltage")) {
             key = look
             for ((error, text) in listOf(false to "No duplicates in your cloud", true to "That passphrase doesn't open the cloud")) {
                 toast.show(text, error = error)

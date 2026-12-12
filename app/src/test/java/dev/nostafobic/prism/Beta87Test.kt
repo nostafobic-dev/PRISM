@@ -179,12 +179,12 @@ class Beta87Test {
         compose.waitForIdle()
         assertTrue(shows("Change with day and night"))
         shot("beta87-settings")
-        // Pick Polar's icon by hand: following would change it straight back, so it stops.
-        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Polar icon"))).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { shows("Use the Polar icon too?") }
+        // Pick Modena's icon by hand: following would change it straight back, so it stops.
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Modena icon"))).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { shows("Use the Modena icon too?") }
         tap("Change icon")
         compose.waitForIdle()
         assertFalse(AppIcons.following)
-        assertEquals("polar", AppIcons.current(context))
+        assertEquals("modena", AppIcons.current(context))
     }
 }

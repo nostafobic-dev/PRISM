@@ -136,7 +136,7 @@ class Beta94HubTest {
 
     @Test fun everyAnswerCarriesThePhonesThemeAndThePagesCanFollowIt() {
         val library = HubLibrary(temp.newFolder(), access) { time }
-        var css = WebThemes.css(PrismLooks.Sorbet, "body{}")
+        var css = WebThemes.css(PrismLooks.Zest, "body{}")
         val routes = object : HubRoutes by transferRoutes(access, library, { time }) {
             override fun theme() = css
             override fun asset(name: String) = if (name == "theme.js") java.io.ByteArrayInputStream("export function followTheme(){}".toByteArray()) else null
@@ -145,7 +145,7 @@ class Beta94HubTest {
             val before = server.open("/api/state").run { getHeaderField("X-Prism-Theme").also { disconnect() } }
             assertEquals("\"theme-${css.hashCode().toUInt().toString(16)}\"", before)
             // The theme changes in the app: the next answer says so.
-            css = WebThemes.css(PrismLooks.Polar, "body{}")
+            css = WebThemes.css(PrismLooks.Modena, "body{}")
             val after = server.open("/api/state").run { getHeaderField("X-Prism-Theme").also { disconnect() } }
             assertTrue("a new tag", after != null && after != before)
             // Pages aren't tagged; theme.js is served as a script.

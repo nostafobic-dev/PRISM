@@ -1,0 +1,11 @@
+// The removed themes' font lists and faces, from app/src/main/java/dev/nostafobic/prism/WebThemes.kt.
+    private val bricolage = listOf(f("theme_bricolage_grotesque_400", R.font.theme_bricolage_grotesque_400, 400),
+        f("theme_bricolage_grotesque_600", R.font.theme_bricolage_grotesque_600, 600), f("theme_bricolage_grotesque_800", R.font.theme_bricolage_grotesque_800, 800))
+    private val unbounded = listOf(f("theme_unbounded_600", R.font.theme_unbounded_600, 600), f("theme_unbounded_700", R.font.theme_unbounded_700, 700))
+    private val sora = listOf(f("theme_sora_400", R.font.theme_sora_400, 400), f("theme_sora_600", R.font.theme_sora_600, 600),
+        f("theme_sora_700", R.font.theme_sora_700, 700))
+    private val jakarta = listOf(f("theme_plus_jakarta_sans_400", R.font.theme_plus_jakarta_sans_400, 400),
+        f("theme_plus_jakarta_sans_600", R.font.theme_plus_jakarta_sans_600, 600), f("theme_plus_jakarta_sans_800", R.font.theme_plus_jakarta_sans_800, 800))
+        ThemeType.SorbetType to (bricolage to bricolage),
+        ThemeType.AfterhoursType to (unbounded to sora),
+        ThemeType.SignalType to (jakarta to jakarta),

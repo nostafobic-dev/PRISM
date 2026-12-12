@@ -200,7 +200,7 @@ class Rc5Test {
                 }
             }
         }
-        for (look in listOf("light", "dark", "voltage", "sorbet", "polar", "kiln")) {
+        for (look in listOf("light", "dark", "voltage", "zest", "modena", "kiln")) {
             key = look
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
             compose.mainClock.advanceTimeBy(600)

@@ -151,8 +151,9 @@ class Rc3Test {
             assertTrue("${look.name}: ${Integer.toHexString(ink.toArgb())} on white ($contrast)", contrast >= 2.5f)
         }
         assertEquals("Voltage: its cobalt, not the lime", PrismLooks.Voltage.palette.background, onWhite(PrismLooks.Voltage.palette))
-        assertEquals("Polar: its coral", PrismLooks.Polar.palette.accent, onWhite(PrismLooks.Polar.palette))
-        assertEquals("Sorbet: its cherry", PrismLooks.Sorbet.palette.blue, onWhite(PrismLooks.Sorbet.palette))
+        assertEquals("Grove: its orange", PrismLooks.Grove.palette.accent, onWhite(PrismLooks.Grove.palette))
+        assertEquals("Fizz: its tangerine, not the lime", PrismLooks.Fizz.palette.background, onWhite(PrismLooks.Fizz.palette))
+        assertEquals("Murano: its jade", PrismLooks.Murano.palette.accent, onWhite(PrismLooks.Murano.palette))
     }
 
     @Test fun aSmallSwipeDownNoLongerMinimizes() {
@@ -200,7 +201,7 @@ class Rc3Test {
         val shot = frame()
         save(shot, "rc3-icons-and-unlock")
         val icons = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription(" icon", substring = true)).fetchSemanticsNodes()
-        assertEquals("all eleven icons", 11, icons.size)
+        assertEquals("all fourteen icons", 14, icons.size)
         val widths = icons.map { it.boundsInRoot.width }
         assertTrue("every icon slot is the same size (none squeezed): $widths", widths.max() - widths.min() < 1.5f)
     }

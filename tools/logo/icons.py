@@ -14,22 +14,24 @@ base = open(f"{main}/res/drawable/ic_prism_launcher.xml").read()
 group = re.search(r'(<group [^>]+>)', base).group(1)
 paths = re.findall(r'android:pathData="([^"]+)"', base)
 
-# (tile, mark, extra) from each theme's intro (IntroScenes.kt). Intros without a tile (Linen, Polar, Afterhours,
-# Voltage) use their background as the tile; Polar keeps the coral dot at the mark's centre; Signal's corner badge is
-# left out (owner's choice: it would look like a notification dot), and since beta86 Signal is midnight and orange.
+# (tile, mark, extra) from each theme's intro (IntroScenes.kt). Intros without a tile (Linen, Voltage) use their
+# background as the tile; [extra] is a dot at the mark's centre (Polar had one, removed in rc12).
 themes = {
     "dark":       ("#F4F4F7", "#171A1E", None),
-    "sorbet":     ("#B0122B", "#FFF04D", None),
     "crema":      ("#2B1A12", "#FDE152", None),
     "linen":      ("#F5EFE3", "#222222", None),
     "matcha":     ("#1E3B2F", "#F4EAD5", None),
     "kiln":       ("#F2E8DC", "#C15334", None),
-    "polar":      ("#060D20", "#DCEBFF", "#FF5C7A"),
-    "afterhours": ("#0A0910", "#C9B6FF", None),
-    # beta86 (owner: Signal's blue icon looked like Voltage's; Signal is midnight and sunset orange): its midnight
-    # background as the tile and the mark in its orange, the owner's pick of four.
-    "signal":     ("#090A10", "#FF7A1A", None),
     "voltage":    ("#2A3BF5", "#F6F4EE", None),
+    # rc12 (N-276): Sorbet, Polar, Afterhours and Signal are gone (removed_features/themes-rc11/); the seven new themes,
+    # each in the colours its intro ends on.
+    "zest":       ("#954BF6", "#FCDA25", None),
+    "murano":     ("#5C1310", "#23B781", None),
+    "pitlane":    ("#7C23EB", "#E2E2EA", None),
+    "gallery":    ("#BE1838", "#E0D1BF", None),
+    "modena":     ("#2F110B", "#20B2D4", None),
+    "grove":      ("#FF5A10", "#0B4A35", None),
+    "fizz":       ("#EE5001", "#C8FD03", None),
 }
 
 colors = ['<?xml version="1.0" encoding="utf-8"?>',

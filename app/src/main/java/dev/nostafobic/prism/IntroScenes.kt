@@ -40,7 +40,6 @@ import kotlin.math.sqrt
  *
  *  Light       the pieces swirl in and lock, the tile opens behind them, the name rises letter by letter.
  *  Dark        the classic opening (as Light) in the dark theme's colours (beta79, the owner).
- *  Sorbet      a cherry tile pops like jelly, lemon pieces bounce in, sprinkles burst, the name drops and bounces.
  *  Crema       a cobalt drop falls into an empty cup that fills with espresso, the mark rising with it; the name
  *              slides up, underlined in cobalt.
  *  Linen       the pieces are drawn in fine charcoal lines, then inked; a single blue line runs under the name, set
@@ -48,18 +47,25 @@ import kotlin.math.sqrt
  *  Matcha      a forest circle settles into the tile, cream pieces unfurl like leaves, pink fizz rises.
  *  Kiln        a bone tile and clay pieces stamp down hard (the screen jolts), an acid spark strikes across, the name is
  *              wiped in behind a green edge.
- *  Polar       ice outlines snap in along straight lines, a scan line freezes them solid, a coral pulse at the centre,
- *              the name types in crisply with a coral cursor.
- *  Afterhours  the pieces flicker on like neon in lilac, a lava light sweeps past, the name buzzes on letter by letter.
- *  Signal      rings pulse out, a blue tile locks in, white pieces lock on the beat clockwise, an orange badge pops.
  *  Voltage     a lime bolt strikes, the screen flashes, snow pieces jolt into place with sparks, the name slams down.
+ *
+ * rc12 (N-276, owner: "do the theme part"): Sorbet, Polar, Afterhours and Signal retired (removed_features/themes-rc11);
+ * seven new themes from the owner's mock-ups, each ending on its app icon:
+ *  Zest        a lavender tile is squeezed in, lemon pieces pop out, juice flies and falls, the name bounces up.
+ *  Murano      an oxblood glass tile clears, a jade light runs through it and leaves the jade mark, the name refracts in.
+ *  Pitlane     carbon streaks rush past, the violet tile brakes in from the left, the pieces lock, the name slams in.
+ *  Gallery     the crimson tile is painted in three brush strokes, the linen mark is cut out, the name comes up softly.
+ *  Modena      a headlight traces the brick tile, the blue pieces drive in, a gleam runs over the paint.
+ *  Grove       a cream cloud rises, the orange tile comes up through it, the forest mark, a checker strip under the name.
+ *  Fizz        lime bands swipe across, the tangerine tile pops on with a hard black shadow, lime pieces spin in.
  */
 
 /** Which opening plays, with the size and spacing of its name. */
 internal enum class IntroStyle(val wordSize: TextUnit, val tracking: TextUnit) {
     Light(30.sp, 0.45.sp), Dark(30.sp, 0.45.sp),
-    Sorbet(40.sp, (-0.4).sp), Crema(36.sp, 0.sp), Linen(46.sp, 6.sp), Matcha(40.sp, 0.4.sp),
-    Kiln(52.sp, 2.sp), Polar(36.sp, 3.sp), Afterhours(30.sp, 4.sp), Signal(38.sp, (-0.4).sp), Voltage(60.sp, 1.sp);
+    Crema(36.sp, 0.sp), Linen(46.sp, 6.sp), Matcha(40.sp, 0.4.sp), Kiln(52.sp, 2.sp), Voltage(60.sp, 1.sp),
+    Zest(44.sp, (-0.6).sp), Murano(40.sp, 2.sp), Pitlane(52.sp, 0.5.sp), Gallery(48.sp, 1.sp),
+    Modena(40.sp, 1.sp), Grove(58.sp, 3.sp), Fizz(44.sp, (-1).sp);
 
     companion object {
         fun of(look: PrismLook): IntroStyle =
@@ -114,15 +120,18 @@ internal fun DrawScope.drawIntro(k: IntroKit, t: Float) {
     when (k.style) {
         IntroStyle.Light -> light(k, s, t)
         IntroStyle.Dark -> dark(k, s, t)
-        IntroStyle.Sorbet -> sorbet(k, s, t)
         IntroStyle.Crema -> crema(k, s, t)
         IntroStyle.Linen -> linen(k, s, t)
         IntroStyle.Matcha -> matcha(k, s, t)
         IntroStyle.Kiln -> kiln(k, s, t)
-        IntroStyle.Polar -> polar(k, s, t)
-        IntroStyle.Afterhours -> afterhours(k, s, t)
-        IntroStyle.Signal -> signal(k, s, t)
         IntroStyle.Voltage -> voltage(k, s, t)
+        IntroStyle.Zest -> zest(k, s, t)
+        IntroStyle.Murano -> murano(k, s, t)
+        IntroStyle.Pitlane -> pitlane(k, s, t)
+        IntroStyle.Gallery -> gallery(k, s, t)
+        IntroStyle.Modena -> modena(k, s, t)
+        IntroStyle.Grove -> grove(k, s, t)
+        IntroStyle.Fizz -> fizz(k, s, t)
     }
 }
 
@@ -242,39 +251,6 @@ private fun DrawScope.classic(k: IntroKit, s: Stage, t: Float, tileC: Color, gly
 
 /** Dark: the classic opening in the dark theme's colours (beta79, the owner; beta66 to beta78 had its own). */
 private fun DrawScope.dark(k: IntroKit, s: Stage, t: Float) = classic(k, s, t, tileC = k.palette.ink, glyphC = PrismMark.Tile)
-
-/** Sorbet: jelly pop, bouncing lemon pieces, sprinkles. */
-private fun DrawScope.sorbet(k: IntroKit, s: Stage, t: Float) {
-    val p = k.palette
-    val g = s.tile * PrismMark.GLYPH
-    val pop = span(t, 60f, 680f)
-    val size = springy(pop, damping = 4.2f, turns = 1.3f)
-    val wobble = sin(2f * PI.toFloat() * 1.3f * pop) * exp(-4f * pop) * (if (pop > 0f && pop < 1f) 1f else 0f)
-    tile(s.center, s.tile * size, p.title, scaleX = 1f + 0.10f * wobble, scaleY = 1f - 0.10f * wobble)
-    for (i in 0 until 4) {
-        val x = springy(span(t, 300f + i * 85f, 600f), damping = 4f, turns = 1.25f)
-        piece(i, s.center, g, p.accent, alpha = x * 3f, scaleX = x, turn = (if (i % 2 == 0) 18f else -18f) * (1f - x))
-    }
-    // Sprinkles burst out from behind the tile and fade.
-    val burst = span(t, 640f, 760f)
-    if (burst > 0f && burst < 1f) {
-        val colors = listOf(p.accent, Color.White, p.surface)
-        for (j in 0 until 14) {
-            val angle = j * (2f * PI.toFloat() / 14f) + (if (j % 2 == 0) 0.12f else -0.1f)
-            val reach = s.tile * (0.58f + 0.62f * outCubic(burst) * (if (j % 3 == 0) 1.15f else 1f))
-            val dir = Offset(cos(angle), sin(angle))
-            val at = s.center + dir * reach
-            val spin = angle + 1.2f + burst * 3f * (if (j % 2 == 0) 1f else -1f)
-            val half = Offset(cos(spin), sin(spin)) * (5f * s.dp)
-            drawLine(colors[j % 3], at - half, at + half, 3.5f * s.dp, StrokeCap.Round, alpha = 1f - span(t, 980f, 420f))
-        }
-    }
-    k.letters.indices.forEach { i ->
-        val x = springy(span(t, 880f + i * 60f, 640f), damping = 4.5f, turns = 1.2f)
-        letter(k, i, s.wordLeft + k.offsets[i], s.wordTop - (1f - x) * 38f * s.dp, p.title,
-            alpha = span(t, 880f + i * 60f, 120f), turn = -8f * (1f - x))
-    }
-}
 
 /** Crema: a cobalt drop fills the cup with espresso. */
 private fun DrawScope.crema(k: IntroKit, s: Stage, t: Float) {
@@ -420,108 +396,6 @@ private fun DrawScope.kiln(k: IntroKit, s: Stage, t: Float) {
     }
 }
 
-/** Polar: ice outlines snap in, a scan freezes them, a coral pulse, crisp type. */
-private fun DrawScope.polar(k: IntroKit, s: Stage, t: Float) {
-    val p = k.palette
-    val g = s.tile * 0.74f
-    for (i in 0 until 4) {
-        val x = outExpo(span(t, 100f + i * 70f, 540f))
-        val off = outward(i) * ((1f - x) * 48f * s.dp)
-        piece(i, s.center, g, p.ink, alpha = x * (1f - span(t, 1000f, 200f)), dx = off.x, dy = off.y, stroke = 1.4f * s.dp)
-    }
-    val top = s.center.y - g / 2f - 4f * s.dp
-    val scan = inOutCubic(span(t, 560f, 440f))
-    if (t > 1000f) for (i in 0 until 4) piece(i, s.center, g, p.ink)
-    else if (scan > 0f) {
-        val y = top + scan * (g + 8f * s.dp)
-        clipRect(0f, 0f, size.width, y) { for (i in 0 until 4) piece(i, s.center, g, p.ink) }
-        drawLine(p.ink, Offset(s.center.x - g * 0.65f, y), Offset(s.center.x + g * 0.65f, y), 1.2f * s.dp, alpha = sin(scan * PI.toFloat()))
-    }
-    val dot = springy(span(t, 950f, 500f), damping = 5f, turns = 1.1f)
-    if (dot > 0f) drawCircle(p.accent, 5f * s.dp * dot, s.center)
-    val ring = span(t, 990f, 620f)
-    if (ring > 0f && ring < 1f) drawCircle(p.accent, 5f * s.dp + 30f * s.dp * outCubic(ring), s.center, alpha = 1f - ring, style = Stroke(1.5f * s.dp))
-    var shown = 0f
-    clipRect(0f, s.wordTop - 2f * s.dp, size.width, s.wordTop + k.height) {
-        k.letters.indices.forEach { i ->
-            val x = outExpo(span(t, 1000f + i * 40f, 380f))
-            if (x > 0f) shown = s.wordLeft + k.offsets[i] + k.letters[i].size.width
-            letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * k.height, p.ink)
-        }
-    }
-    val cursor = span(t, 1000f, 60f) * (1f - span(t, 1640f, 120f))
-    if (cursor > 0f) {
-        val blink = if (t > 1300f && ((t - 1300f) / 170f).toInt() % 2 == 1) 0.2f else 1f
-        drawRect(p.accent, Offset(shown + 4f * s.dp, s.wordTop + k.height * 0.18f), Size(3f * s.dp, k.height * 0.64f), alpha = cursor * blink)
-    }
-}
-
-/** How lit a neon tube is [ms] after it's switched on: a couple of buzzing flickers, then steady. */
-private fun flicker(ms: Float): Float = when {
-    ms < 0f -> 0f
-    ms < 60f -> 0f
-    ms < 110f -> 1f
-    ms < 170f -> 0.15f
-    ms < 230f -> 1f
-    ms < 260f -> 0.4f
-    else -> 1f
-}
-
-/** Afterhours: neon in lilac, a lava light sweeping past. */
-private fun DrawScope.afterhours(k: IntroKit, s: Stage, t: Float) {
-    val p = k.palette
-    val neon = p.title
-    val g = s.tile * 0.74f
-    val sweep = inOutCubic(span(t, 700f, 800f))
-    if (sweep > 0f && sweep < 1f) {
-        val c = Offset(lerp(-s.tile, size.width + s.tile, sweep), s.center.y)
-        drawCircle(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.38f), Color.Transparent), c, s.tile * 1.15f), s.tile * 1.15f, c)
-    }
-    val fill = outCubic(span(t, 760f, 320f))
-    for (i in 0 until 4) {
-        val a = flicker(t - (160f + i * 90f))
-        piece(i, s.center, g, neon, alpha = 0.10f * a, stroke = 10f * s.dp)
-        piece(i, s.center, g, neon, alpha = 0.22f * a, stroke = 5f * s.dp)
-        piece(i, s.center, g, neon, alpha = a, stroke = 2f * s.dp)
-        piece(i, s.center, g, neon, alpha = fill * 0.92f)
-    }
-    val glow = Shadow(neon.copy(alpha = 0.75f), Offset.Zero, 14f * s.dp)
-    listOf(2, 0, 4, 1, 3).forEachIndexed { order, i ->
-        val a = flicker((t - (950f + order * 70f)) / 0.6f)
-        letter(k, i, s.wordLeft + k.offsets[i], s.wordTop, neon, alpha = a, glow = glow)
-    }
-    val bar = flicker((t - 1320f) / 0.6f)
-    if (bar > 0f) drawLine(p.accent, Offset(s.wordLeft, s.wordTop + k.height + 8f * s.dp), Offset(s.wordLeft + k.width, s.wordTop + k.height + 8f * s.dp),
-        2.5f * s.dp, StrokeCap.Round, alpha = bar * 0.9f)
-}
-
-/** Signal: rings pulse out, the tile and pieces lock in on the beat. */
-private fun DrawScope.signal(k: IntroKit, s: Stage, t: Float) {
-    // beta86 (owner: the blue tile looked like Voltage; Signal is midnight and sunset orange; chose "orange beacon"):
-    // the same beacon, in its app icon's colours: orange rings pulse out, a midnight tile with a faint orange rim locks
-    // in, the orange pieces click in one by one, the name rises. The blue corner dot is gone.
-    val p = k.palette
-    val g = s.tile * PrismMark.GLYPH
-    for (j in 0 until 4) {
-        val u = span(t, 80f + j * 230f, 900f)
-        if (u > 0f && u < 1f) drawCircle(p.accent, s.tile * (0.3f + 1.1f * outCubic(u)), s.center, alpha = (1f - u) * 0.6f, style = Stroke(2f * s.dp))
-    }
-    val lock = outExpo(span(t, 300f, 420f))
-    val side = s.tile * (0.6f + 0.4f * lock)
-    tile(s.center, side, p.background, alpha = lock * 1.4f)
-    tile(s.center, side, p.accent, alpha = 0.38f * lock, stroke = 1.5f * s.dp)
-    PrismMark.clockwise.forEachIndexed { c, i ->
-        val x = outExpo(span(t, 520f + c * 110f, 280f))
-        piece(i, s.center, g, p.accent, alpha = x * 1.4f, scaleX = 1.35f - 0.35f * x)
-    }
-    clipRect(0f, s.wordTop - 2f * s.dp, size.width, s.wordTop + k.height) {
-        k.letters.indices.forEach { i ->
-            val x = outExpo(span(t, 1000f + i * 35f, 440f))
-            letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * k.height * 0.9f, p.ink)
-        }
-    }
-}
-
 /** Voltage: a lime bolt, a flash, a jolt. */
 private fun DrawScope.voltage(k: IntroKit, s: Stage, t: Float) {
     val p = k.palette
@@ -580,3 +454,238 @@ private fun DrawScope.voltage(k: IntroKit, s: Stage, t: Float) {
     }
 }
 
+// ---- rc12 (N-276): the seven new themes, each ending on its app icon (tools/logo/icons.py) ------------------------
+
+/** A soft band of [color] across the tile at [center], [at] 0..1 from its top-left corner to past its bottom-right. */
+private fun DrawScope.sheen(center: Offset, side: Float, at: Float, color: Color, strength: Float = 0.7f) {
+    if (at <= 0f || at >= 1f) return
+    clipPath(tilePath(center, side)) {
+        withTransform({ rotate(45f, center) }) {
+            val x = center.x - side * 1.1f + at * side * 2.2f
+            val w = side * 0.42f
+            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, color.copy(alpha = strength), Color.Transparent), x - w, x + w),
+                Offset(x - w, center.y - side * 2f), Size(w * 2f, side * 4f))
+        }
+    }
+}
+
+/** Draws [block] only on the near side of a line turned [angle] degrees through [center], [edge] px past it. */
+private fun DrawScope.behind(center: Offset, angle: Float, edge: Float, block: DrawScope.() -> Unit) {
+    withTransform({ rotate(angle, center) }) {
+        clipRect(-size.width * 2f, -size.height * 2f, center.x + edge, size.height * 3f) {
+            withTransform({ rotate(-angle, center) }) { block() }
+        }
+    }
+}
+
+/** Zest: a lavender tile is squeezed in, lemon pieces pop out of it, juice flies and falls, the name bounces up. */
+private fun DrawScope.zest(k: IntroKit, s: Stage, t: Float) {
+    val p = k.palette
+    val g = s.tile * PrismMark.GLYPH
+    // The squeeze: drops fan up out of the tile and fall back, gone before the name settles.
+    val burst = span(t, 420f, 760f)
+    if (burst > 0f && burst < 1f) for (j in 0 until 12) {
+        val angle = -PI.toFloat() / 2f + (j - 5.5f) * 0.25f
+        val dir = Offset(cos(angle), sin(angle))
+        val reach = s.tile * (0.45f + (0.85f + 0.25f * ((j * 7) % 5) / 4f) * burst)
+        val at = s.center + dir * reach + Offset(0f, s.tile * 1.5f * burst * burst)
+        val r = (4.5f - 2.5f * burst) * s.dp * (if (j % 3 == 0) 1.3f else 1f)
+        drawCircle(if (j % 4 == 0) p.ink else p.accent, r, at, alpha = 1f - inCubic(burst))
+    }
+    val pop = span(t, 60f, 700f)
+    val grown = springy(pop, damping = 4.6f, turns = 1.2f)
+    val squash = if (pop > 0f && pop < 1f) sin(2f * PI.toFloat() * 1.2f * pop) * exp(-4.5f * pop) else 0f
+    tile(s.center, s.tile * grown, p.accent, scaleX = 1f + 0.12f * squash, scaleY = 1f - 0.12f * squash)
+    for (i in 0 until 4) {
+        val x = springy(span(t, 360f + i * 70f, 560f), damping = 4.4f, turns = 1.2f)
+        val inward = outward(i) * ((x - 1f) * 10f * s.dp)
+        piece(i, s.center, g, p.background, alpha = x * 3f, scaleX = x, dx = inward.x, dy = inward.y)
+    }
+    k.letters.indices.forEach { i ->
+        val x = springy(span(t, 900f + i * 55f, 600f), damping = 4.8f, turns = 1.1f)
+        letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * 26f * s.dp, p.title,
+            alpha = span(t, 900f + i * 55f, 120f), scale = 0.6f + 0.4f * x)
+    }
+}
+
+/** Murano: an oxblood glass tile clears, a jade light runs through it and leaves the jade mark, the name refracts in. */
+private fun DrawScope.murano(k: IntroKit, s: Stage, t: Float) {
+    val p = k.palette
+    val g = s.tile * PrismMark.GLYPH
+    // The glass cools: a wide, faint shape settles into the crisp tile.
+    val form = outCubic(span(t, 60f, 760f))
+    for (n in 2 downTo 1) tile(s.center, s.tile * (1f + 0.12f * n * (1f - form)), p.ink, alpha = 0.18f * form * (1f - form) * 4f / n)
+    tile(s.center, s.tile * (1.14f - 0.14f * form), p.ink, alpha = form)
+    // The jade light: the pieces turn jade wherever it has passed.
+    val run = inOutCubic(span(t, 520f, 720f))
+    if (t > 1260f) for (i in 0 until 4) piece(i, s.center, g, p.accent)
+    else if (run > 0f) behind(s.center, 45f, -s.tile * 0.8f + run * s.tile * 1.6f) {
+        for (i in 0 until 4) piece(i, s.center, g, p.accent)
+    }
+    sheen(s.center, s.tile, run, p.accent, 0.55f)
+    sheen(s.center, s.tile, run, Color.White, 0.22f)
+    k.letters.indices.forEach { i ->
+        val x = outCubic(span(t, 960f + i * 60f, 540f))
+        val shift = (1f - x) * 7f * s.dp
+        letter(k, i, s.wordLeft + k.offsets[i] + shift, s.wordTop, p.accent, alpha = x * (1f - x) * 2.4f)
+        letter(k, i, s.wordLeft + k.offsets[i] - shift * 0.4f, s.wordTop, p.title, alpha = x)
+    }
+}
+
+/** Pitlane: carbon streaks rush past, the violet tile brakes in from the left, the pieces lock, the name slams in. */
+private fun DrawScope.pitlane(k: IntroKit, s: Stage, t: Float) {
+    val p = k.palette
+    val g = s.tile * PrismMark.GLYPH
+    for (j in 0 until 9) {
+        val u = span(t, j * 45f, 440f)
+        if (u <= 0f || u >= 1f) continue
+        val y = s.center.y + (j - 4f) * s.tile * 0.17f
+        val len = s.tile * (0.5f + 0.3f * ((j * 5) % 3))
+        val head = lerp(size.width, -len, outCubic(u))
+        val lit = j % 3 == 1
+        drawLine(if (lit) p.accent else p.ink, Offset(head, y), Offset(head + len, y), (if (lit) 3f else 1.5f) * s.dp,
+            StrokeCap.Round, alpha = 0.85f * sin(u * PI.toFloat()))
+    }
+    val brake = outExpo(span(t, 140f, 520f))
+    if (brake > 0f) {
+        val at = Offset(lerp(-s.tile, s.center.x, brake), s.center.y)
+        tile(at, s.tile, p.accent, scaleX = 1f + 0.45f * (1f - brake), scaleY = 1f - 0.1f * (1f - brake))
+    }
+    for (i in 0 until 4) {
+        val x = inCubic(span(t, 600f + i * 55f, 150f))
+        piece(i, s.center, g, p.surface, alpha = x * 2f, scaleX = 1.45f - 0.45f * x)
+    }
+    k.letters.indices.forEach { i ->
+        val x = outExpo(span(t, 880f + i * 45f, 420f))
+        letter(k, i, s.wordLeft + k.offsets[i] + (1f - x) * 70f * s.dp, s.wordTop, p.ink, alpha = x * 1.6f, turn = -7f * (1f - x))
+    }
+}
+
+/** Gallery: the crimson tile is painted in three brush strokes, the linen mark is cut out of it, the name comes up softly. */
+private fun DrawScope.gallery(k: IntroKit, s: Stage, t: Float) {
+    val p = k.palette
+    val g = s.tile * PrismMark.GLYPH
+    val left = s.center.x - s.tile / 2f
+    val top = s.center.y - s.tile / 2f
+    val row = s.tile / 3f
+    if (t > 900f) tile(s.center, s.tile, p.accent)
+    else clipPath(tilePath(s.center, s.tile)) {
+        for (r in 0 until 3) {
+            val x = inOutCubic(span(t, 100f + r * 200f, 360f))
+            if (x <= 0f) continue
+            val reach = (s.tile + row) * x
+            val from = if (r % 2 == 0) left - row / 2f else left + s.tile + row / 2f - reach
+            val y = top + r * row - row * 0.1f
+            drawRoundRect(p.accent, Offset(from, y), Size(reach, row * 1.25f), CornerRadius(row * 0.6f))
+            // Dry bristles run ahead of the stroke's head.
+            if (x < 1f) for (b in 0 until 5) {
+                val by = y + row * (0.15f + 0.24f * b)
+                val head = if (r % 2 == 0) from + reach else from
+                val ahead = (8f + 6f * ((b * 3) % 4)) * s.dp * (if (r % 2 == 0) 1f else -1f)
+                drawLine(p.accent, Offset(head, by), Offset(head + ahead, by), 2f * s.dp, StrokeCap.Round, alpha = 0.55f)
+            }
+        }
+    }
+    for (i in 0 until 4) {
+        val x = outCubic(span(t, 820f + i * 80f, 420f))
+        piece(i, s.center, g, p.background, alpha = x, scaleX = 0.92f + 0.08f * x)
+    }
+    k.letters.indices.forEach { i ->
+        val x = outCubic(span(t, 960f + i * 60f, 540f))
+        letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * 10f * s.dp, p.ink, alpha = x)
+    }
+}
+
+/** Modena: a headlight traces the brick tile, the blue pieces drive in, a gleam runs over the paint, the name glides in. */
+private fun DrawScope.modena(k: IntroKit, s: Stage, t: Float) {
+    val p = k.palette
+    val g = s.tile * PrismMark.GLYPH
+    val trace = inOutCubic(span(t, 60f, 620f))
+    if (trace > 0f) {
+        val rim = tilePath(s.center, s.tile)
+        val m = PathMeasure().apply { setPath(rim, false) }
+        val drawn = Path().also { m.getSegment(0f, m.length * trace, it, true) }
+        tile(s.center, s.tile, p.background, alpha = trace)
+        drawPath(drawn, p.ink, 0.42f, Stroke(1.5f * s.dp))
+        val light = 1f - span(t, 620f, 260f)
+        if (light > 0f) {
+            val head = m.getPosition(m.length * trace)
+            drawCircle(p.accent, 9f * s.dp, head, alpha = 0.25f * light)
+            drawCircle(p.accent, 4f * s.dp, head, alpha = light)
+        }
+    }
+    for (i in 0 until 4) {
+        val x = outCubic(span(t, 520f + i * 90f, 520f))
+        piece(i, s.center, g, p.accent, alpha = x * 1.5f, dx = -(1f - x) * 24f * s.dp)
+    }
+    sheen(s.center, s.tile, span(t, 1020f, 520f), p.ink, 0.35f)
+    k.letters.indices.forEach { i ->
+        val x = outExpo(span(t, 900f + i * 45f, 520f))
+        letter(k, i, s.wordLeft + k.offsets[i] - (1f - x) * 30f * s.dp, s.wordTop, p.ink, alpha = x)
+    }
+}
+
+/** Grove: a cream cloud rises, the orange tile comes up through it, the forest mark is cut in, a checker strip runs out. */
+private fun DrawScope.grove(k: IntroKit, s: Stage, t: Float) {
+    val p = k.palette
+    val g = s.tile * PrismMark.GLYPH
+    for (j in 0 until 7) {
+        val u = span(t, 40f + j * 70f, 900f)
+        if (u <= 0f || u >= 1f) continue
+        val x = s.center.x + (j - 3f) * s.tile * 0.2f + sin(u * 3f + j) * 4f * s.dp
+        val y = s.center.y + s.tile * 0.75f - u * s.tile * 1.3f
+        drawCircle(p.ink, s.tile * (0.16f + 0.22f * u), Offset(x, y), alpha = 0.22f * sin(u * PI.toFloat()))
+    }
+    val rise = springy(span(t, 200f, 640f), damping = 5.4f, turns = 0.9f)
+    tile(Offset(s.center.x, s.center.y + (1f - rise) * 60f * s.dp), s.tile, p.accent, alpha = span(t, 200f, 160f))
+    for (i in 0 until 4) {
+        val x = springy(span(t, 560f + i * 70f, 520f), damping = 5f, turns = 1f)
+        piece(i, s.center, g, p.background, alpha = x * 3f, scaleX = x)
+    }
+    k.letters.indices.forEach { i ->
+        val x = outCubic(span(t, 900f + i * 50f, 460f))
+        letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * 16f * s.dp, p.ink, alpha = x)
+    }
+    val run = outCubic(span(t, 1150f, 450f))
+    if (run > 0f) {
+        val cell = 5f * s.dp
+        val y = s.wordTop + k.height + 8f * s.dp
+        val cells = (k.width / cell).toInt()
+        clipRect(s.wordLeft, y, s.wordLeft + k.width * run, y + cell * 2f) {
+            for (c in 0 until cells) for (r in 0 until 2) {
+                drawRect(if ((c + r) % 2 == 0) p.accent else p.ink, Offset(s.wordLeft + c * cell, y + r * cell), Size(cell, cell))
+            }
+        }
+    }
+}
+
+/** Fizz: lime bands swipe across, the tangerine tile pops on with a hard black shadow, lime pieces spin in, the name zooms. */
+private fun DrawScope.fizz(k: IntroKit, s: Stage, t: Float) {
+    val p = k.palette
+    val g = s.tile * PrismMark.GLYPH
+    withTransform({ rotate(-30f, s.center) }) {
+        for (b in 0 until 3) {
+            val u = span(t, 60f + b * 90f, 560f)
+            if (u <= 0f || u >= 1f) continue
+            val w = s.tile * (0.42f - 0.1f * b)
+            val x = lerp(-size.width - w, size.width * 2f, outCubic(u))
+            drawRect(if (b == 1) p.ink else p.accent, Offset(x, -size.height), Size(w, size.height * 3f))
+        }
+    }
+    val pop = springy(span(t, 380f, 560f), damping = 4.8f, turns = 1.1f)
+    if (pop > 0f) withTransform({ rotate(-12f * (1f - pop), s.center) }) {
+        val side = s.tile * pop
+        tile(s.center + Offset(6f, 6f) * s.dp, side, p.hero)
+        tile(s.center, side, p.background)
+        tile(s.center, side, p.hero, stroke = 2.5f * s.dp)
+    }
+    for (i in 0 until 4) {
+        val x = springy(span(t, 560f + i * 60f, 520f), damping = 5f, turns = 1.1f)
+        piece(i, s.center, g, p.accent, alpha = x * 3f, scaleX = x, turn = 90f * (1f - x))
+    }
+    val shade = Shadow(p.hero, Offset(2.5f, 2.5f) * s.dp, 0f)
+    k.letters.indices.forEach { i ->
+        val x = outExpo(span(t, 900f + i * 50f, 420f))
+        letter(k, i, s.wordLeft + k.offsets[i], s.wordTop, p.ink, alpha = x * 1.4f, scale = 1.8f - 0.8f * x, glow = shade)
+    }
+}

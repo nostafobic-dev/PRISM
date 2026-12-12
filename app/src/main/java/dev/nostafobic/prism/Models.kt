@@ -166,7 +166,9 @@ class GrabStore private constructor(context: Context) {
         prefs.getInt("hubPort", Preferences.HUB_PORT), prefs.getBoolean("showHidden", false),
         prefs.getString("fileOrder", "-date") ?: "-date", prefs.getInt("largeMb", 100), prefs.getBoolean("toured", false),
         prefs.getBoolean("sideHoldHint", false),
-        prefs.getString("dayLook", "light") ?: "light", prefs.getString("nightLook", "dark") ?: "dark",
+        // rc12: a theme removed since it was saved opens as Light (Sorbet) or Dark (Polar, Afterhours, Signal).
+        dev.nostafobic.prism.design.PrismLooks.kept(prefs.getString("dayLook", "light") ?: "light", "light"),
+        dev.nostafobic.prism.design.PrismLooks.kept(prefs.getString("nightLook", "dark") ?: "dark", "dark"),
         prefs.getString("motion", "classic") ?: "classic", prefs.getString("icons", "prism") ?: "prism", prefs.getString("bar", "glass") ?: "glass",
         prefs.getBoolean("browserTls", false),
     ))

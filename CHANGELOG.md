@@ -2,6 +2,34 @@
 
 Newest first.
 
+## 2.0.0-rc12 · 2026-12-12
+
+The owner's rc11 batch, second half, plus two fixes from their rc11 phone test: four themes out and seven new ones in, no box inside see-through glass, and the side picker's grow showing the new side's page. Decisions N-276…N-278.
+
+**Changed**
+- **Seven new themes** (N-276), from the owner's palette shots, each with its own fonts, surfaces, motion, tab bar, intro, app icon, launch colour and hub web pages:
+  - **Zest** (light): lemon yellow, charcoal, electric lavender; heavy rounded capitals (Rubik).
+  - **Murano** (light): rose marble, oxblood, jade glass; a fine Didone (Bodoni Moda) with a quiet text serif (Newsreader).
+  - **Pitlane** (light): dove grey, carbon, electric violet; condensed racing capitals (Barlow Condensed).
+  - **Gallery** (light): raw linen, bottle green, crimson; tall serif capitals (Instrument Serif) with Jost.
+  - **Modena** (dark): dark brick, bone, Miami blue; a heavy serif (DM Serif Display).
+  - **Grove** (dark): forest, stone cream, electric orange; tall condensed capitals (Bebas Neue) and a checker strip in its intro.
+  - **Fizz** (white words on orange): tangerine, white, acid lime; round heavy letters (Outfit) and a sticker-style intro.
+- **Sorbet, Polar, Afterhours and Signal are gone** (N-276; kept in `removed_features/themes-rc11/`). If you had one chosen, PRISM opens in Light (Sorbet) or Dark (the other three); if your launcher icon was one of theirs, it changes to the Light or Dark icon the next time PRISM starts, and PRISM stays on your home screen.
+
+**Fixed**
+- **A square box inside the glass pop-ups** (N-277, the owner's landscape Playback shot): it was Android's shadow showing through the see-through glass (Android leaves a box-shaped hole inside the shadow it draws). The shadow is now drawn only outside the shape, on the pop-ups, the tab bar, the notice card and the selection and Send bars.
+- **The side picker's grow showed a blank colour** (N-278): the piece you pick now opens like a window onto the new side's page, live, while the side you left stays blurred around it until the piece covers the screen.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-rc12 (320)`.
+- [ ] Open the player's ⋯ (Playback) in landscape and in portrait, in a dark and a light theme: no lighter square inside the card, only a soft shadow outside it. Check the tab bar, a long-press menu and a notice too.
+- [ ] Hold the PRISM logo and slide to another side: the piece grows with the new side's page inside it (not a plain colour); the old side stays blurred around it, then the page is there. Settings → Accessibility → Remove animations: it just fades.
+- [ ] You → Theme: Zest, Murano, Pitlane and Gallery under Day; Modena, Grove and Fizz under Night; Sorbet, Polar, Afterhours and Signal are gone. Pick each new one: its colours, fonts and tab bar; say yes to its icon and check the home screen.
+- [ ] Close PRISM fully and open it in each new theme: the launch colour, then its own intro ending on its icon (Zest's juice, Murano's jade light, Pitlane's streaks, Gallery's brush strokes, Modena's headlight, Grove's cloud and checker strip, Fizz's lime bands).
+- [ ] If the phone was on Polar, Afterhours, Signal or Sorbet before updating: PRISM opens in Dark (Light for Sorbet), and the launcher icon becomes the Dark (or Light) one after the first start; PRISM is still on the home screen.
+- [ ] Open the hub's web page in a new theme: its colours and fonts.
+
 ## 2.0.0-rc11 · 2026-12-12
 
 The owner's rc11 batch, first half (glass, the side picker, pop-ups, icons): frosted glass back on the floating parts, a side picker that blurs the app and grows into the side you pick, every pop-up a floating glass card, and icons in the middle of their buttons. The themes (four out, seven in) are the next release. Decisions N-273…N-275.

@@ -37,10 +37,11 @@ class Beta65ThemesTest {
         val (x, y) = listOf(lum(a), lum(b)).sortedDescending(); return (x + 0.05) / (y + 0.05)
     }
 
-    @Test fun elevenThemesWithLightAndDarkUnchanged() {
-        assertEquals(11, PrismLooks.all.size)
-        assertEquals(listOf("light", "sorbet", "crema", "linen", "matcha"), PrismLooks.light.map { it.key })
-        assertEquals(listOf("dark", "kiln", "polar", "afterhours", "signal", "voltage"), PrismLooks.dark.map { it.key })
+    @Test fun fourteenThemesWithLightAndDarkUnchanged() {
+        // rc12 (N-276): Sorbet, Polar, Afterhours and Signal retired; Zest, Murano, Pitlane, Gallery, Modena, Grove, Fizz came.
+        assertEquals(14, PrismLooks.all.size)
+        assertEquals(listOf("light", "crema", "linen", "matcha", "zest", "murano", "pitlane", "gallery"), PrismLooks.light.map { it.key })
+        assertEquals(listOf("dark", "kiln", "voltage", "modena", "grove", "fizz"), PrismLooks.dark.map { it.key })
         // The defaults are exactly the palettes PRISM had.
         assertEquals(dev.nostafobic.prism.design.LightPalette, PrismLooks.Light.palette)
         assertEquals(dev.nostafobic.prism.design.DarkPalette, PrismLooks.Dark.palette)
@@ -49,11 +50,14 @@ class Beta65ThemesTest {
 
     @Test fun theOwnersExactColours() {
         // Main = page, second = titles, accent = buttons, as read from the reference videos.
-        val exact = mapOf("kiln" to Triple(0xFFC15334, 0xFFF2E8DC, 0xFFB6FF2E), "sorbet" to Triple(0xFFFB86B6, 0xFFB0122B, 0xFFFFF04D),
+        val exact = mapOf("kiln" to Triple(0xFFC15334, 0xFFF2E8DC, 0xFFB6FF2E),
             "crema" to Triple(0xFFFDE152, 0xFF2B1A12, 0xFF2340FF), "linen" to Triple(0xFFF5EFE3, 0xFF222222, 0xFF2346FF),
-            "matcha" to Triple(0xFFF4EAD5, 0xFF1E3B2F, 0xFFFF3EA5), "polar" to Triple(0xFF060D20, 0xFFDCEBFF, 0xFFFF5C7A),
-            "afterhours" to Triple(0xFF0A0910, 0xFFC9B6FF, 0xFFFF5B1F), "signal" to Triple(0xFF090A10, 0xFF2F6BFF, 0xFFFF7A1A),
-            "voltage" to Triple(0xFF2A3BF5, 0xFFF6F4EE, 0xFFD6FF3D))
+            "matcha" to Triple(0xFFF4EAD5, 0xFF1E3B2F, 0xFFFF3EA5), "voltage" to Triple(0xFF2A3BF5, 0xFFF6F4EE, 0xFFD6FF3D),
+            // rc12: from the owner's palette shots.
+            "zest" to Triple(0xFFFCDA25, 0xFF2A272C, 0xFF954BF6), "murano" to Triple(0xFFDCA997, 0xFF5C1310, 0xFF23B781),
+            "pitlane" to Triple(0xFFC6C6D2, 0xFF121216, 0xFF7C23EB), "gallery" to Triple(0xFFE0D1BF, 0xFF01321A, 0xFFBE1838),
+            "modena" to Triple(0xFF2F110B, 0xFFF2E7D4, 0xFF20B2D4), "grove" to Triple(0xFF0B4A35, 0xFFEFE7D6, 0xFFFF5A10),
+            "fizz" to Triple(0xFFEE5001, 0xFFFCFFFF, 0xFFC8FD03))
         exact.forEach { (key, colours) ->
             val look = PrismLooks.of(key)
             assertEquals(key, colours.toList().map { androidx.compose.ui.graphics.Color(it) }, look.swatches.map { it.second })
@@ -110,7 +114,7 @@ class Beta65Test {
         compose.setContent {
             PrismTheme(look = PrismLooks.Linen) {
                 Column(Modifier.fillMaxSize().background(PrismColors.Background).padding(PrismSpace.l)) {
-                    ThemeGallery(GrabStore.get(compose.activity), Preferences(dayLook = "linen", nightLook = "afterhours"))
+                    ThemeGallery(GrabStore.get(compose.activity), Preferences(dayLook = "linen", nightLook = "grove"))
                 }
             }
         }

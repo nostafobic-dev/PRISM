@@ -23,8 +23,6 @@ internal object WebThemes {
     private val anton = listOf(f("theme_anton_400", R.font.theme_anton_400, 400))
     private val archivo = listOf(f("theme_archivo_400", R.font.theme_archivo_400, 400), f("theme_archivo_600", R.font.theme_archivo_600, 600),
         f("theme_archivo_700", R.font.theme_archivo_700, 700))
-    private val bricolage = listOf(f("theme_bricolage_grotesque_400", R.font.theme_bricolage_grotesque_400, 400),
-        f("theme_bricolage_grotesque_600", R.font.theme_bricolage_grotesque_600, 600), f("theme_bricolage_grotesque_800", R.font.theme_bricolage_grotesque_800, 800))
     private val archivoBlack = listOf(f("theme_archivo_black_400", R.font.theme_archivo_black_400, 400))
     private val instrumentSerif = listOf(f("theme_instrument_serif_400", R.font.theme_instrument_serif_400, 400),
         f("theme_instrument_serif_400_italic", R.font.theme_instrument_serif_400_italic, 400, true))
@@ -37,25 +35,34 @@ internal object WebThemes {
         f("theme_space_grotesk_600", R.font.theme_space_grotesk_600, 600), f("theme_space_grotesk_700", R.font.theme_space_grotesk_700, 700))
     private val manrope = listOf(f("theme_manrope_400", R.font.theme_manrope_400, 400), f("theme_manrope_600", R.font.theme_manrope_600, 600),
         f("theme_manrope_700", R.font.theme_manrope_700, 700))
-    private val unbounded = listOf(f("theme_unbounded_600", R.font.theme_unbounded_600, 600), f("theme_unbounded_700", R.font.theme_unbounded_700, 700))
-    private val sora = listOf(f("theme_sora_400", R.font.theme_sora_400, 400), f("theme_sora_600", R.font.theme_sora_600, 600),
-        f("theme_sora_700", R.font.theme_sora_700, 700))
-    private val jakarta = listOf(f("theme_plus_jakarta_sans_400", R.font.theme_plus_jakarta_sans_400, 400),
-        f("theme_plus_jakarta_sans_600", R.font.theme_plus_jakarta_sans_600, 600), f("theme_plus_jakarta_sans_800", R.font.theme_plus_jakarta_sans_800, 800))
     private val bigShoulders = listOf(f("theme_big_shoulders_display_800", R.font.theme_big_shoulders_display_800, 800),
         f("theme_big_shoulders_display_900", R.font.theme_big_shoulders_display_900, 900))
+    // rc12 (N-276): the seven new themes' faces.
+    private val rubik = listOf(f("theme_rubik_400", R.font.theme_rubik_400, 400), f("theme_rubik_600", R.font.theme_rubik_600, 600), f("theme_rubik_700", R.font.theme_rubik_700, 700), f("theme_rubik_900", R.font.theme_rubik_900, 900))
+    private val bodoni = listOf(f("theme_bodoni_moda_400", R.font.theme_bodoni_moda_400, 400))
+    private val newsreader = listOf(f("theme_newsreader_400", R.font.theme_newsreader_400, 400), f("theme_newsreader_600", R.font.theme_newsreader_600, 600), f("theme_newsreader_700", R.font.theme_newsreader_700, 700))
+    private val barlowCondensed = listOf(f("theme_barlow_condensed_800", R.font.theme_barlow_condensed_800, 800))
+    private val barlow = listOf(f("theme_barlow_400", R.font.theme_barlow_400, 400), f("theme_barlow_600", R.font.theme_barlow_600, 600), f("theme_barlow_700", R.font.theme_barlow_700, 700))
+    private val dmSerif = listOf(f("theme_dm_serif_display_400", R.font.theme_dm_serif_display_400, 400))
+    private val jost = listOf(f("theme_jost_400", R.font.theme_jost_400, 400), f("theme_jost_600", R.font.theme_jost_600, 600), f("theme_jost_700", R.font.theme_jost_700, 700))
+    private val bebas = listOf(f("theme_bebas_neue_400", R.font.theme_bebas_neue_400, 400))
+    private val figtree = listOf(f("theme_figtree_400", R.font.theme_figtree_400, 400), f("theme_figtree_600", R.font.theme_figtree_600, 600), f("theme_figtree_700", R.font.theme_figtree_700, 700))
+    private val outfit = listOf(f("theme_outfit_400", R.font.theme_outfit_400, 400), f("theme_outfit_600", R.font.theme_outfit_600, 600), f("theme_outfit_700", R.font.theme_outfit_700, 700), f("theme_outfit_800", R.font.theme_outfit_800, 800))
 
     /** Each theme's display face (page titles) and text face (everything else), as in the app (Looks.kt). */
     val faces: Map<ThemeType, Pair<List<Face>, List<Face>>> = mapOf(
         ThemeType.KilnType to (anton to archivo),
-        ThemeType.SorbetType to (bricolage to bricolage),
         ThemeType.CremaType to (archivoBlack to archivo),
         ThemeType.LinenType to (instrumentSerif to instrumentSans),
         ThemeType.MatchaType to (fraunces to dmSans),
-        ThemeType.PolarType to (spaceGrotesk to manrope),
-        ThemeType.AfterhoursType to (unbounded to sora),
-        ThemeType.SignalType to (jakarta to jakarta),
         ThemeType.VoltageType to (bigShoulders to spaceGrotesk),
+        ThemeType.ZestType to (rubik to rubik),
+        ThemeType.MuranoType to (bodoni to newsreader),
+        ThemeType.PitlaneType to (barlowCondensed to barlow),
+        ThemeType.ModenaType to (dmSerif to manrope),
+        ThemeType.GalleryType to (instrumentSerif to jost),
+        ThemeType.GroveType to (bebas to figtree),
+        ThemeType.FizzType to (outfit to outfit),
     )
 
     /** The font files the pages may ask for, by name; nothing else is served from /font/. */

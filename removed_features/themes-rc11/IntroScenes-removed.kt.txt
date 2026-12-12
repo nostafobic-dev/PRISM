@@ -1,0 +1,141 @@
+// The four openings removed in rc12, as they were in app/src/main/java/dev/nostafobic/prism/IntroScenes.kt
+// (with their IntroStyle entries: Sorbet(40.sp, (-0.4).sp), Polar(36.sp, 3.sp), Afterhours(30.sp, 4.sp), Signal(38.sp, (-0.4).sp)).
+// Afterhours' block includes the neon() helper it uses.
+
+/** Sorbet: jelly pop, bouncing lemon pieces, sprinkles. */
+private fun DrawScope.sorbet(k: IntroKit, s: Stage, t: Float) {
+    val p = k.palette
+    val g = s.tile * PrismMark.GLYPH
+    val pop = span(t, 60f, 680f)
+    val size = springy(pop, damping = 4.2f, turns = 1.3f)
+    val wobble = sin(2f * PI.toFloat() * 1.3f * pop) * exp(-4f * pop) * (if (pop > 0f && pop < 1f) 1f else 0f)
+    tile(s.center, s.tile * size, p.title, scaleX = 1f + 0.10f * wobble, scaleY = 1f - 0.10f * wobble)
+    for (i in 0 until 4) {
+        val x = springy(span(t, 300f + i * 85f, 600f), damping = 4f, turns = 1.25f)
+        piece(i, s.center, g, p.accent, alpha = x * 3f, scaleX = x, turn = (if (i % 2 == 0) 18f else -18f) * (1f - x))
+    }
+    // Sprinkles burst out from behind the tile and fade.
+    val burst = span(t, 640f, 760f)
+    if (burst > 0f && burst < 1f) {
+        val colors = listOf(p.accent, Color.White, p.surface)
+        for (j in 0 until 14) {
+            val angle = j * (2f * PI.toFloat() / 14f) + (if (j % 2 == 0) 0.12f else -0.1f)
+            val reach = s.tile * (0.58f + 0.62f * outCubic(burst) * (if (j % 3 == 0) 1.15f else 1f))
+            val dir = Offset(cos(angle), sin(angle))
+            val at = s.center + dir * reach
+            val spin = angle + 1.2f + burst * 3f * (if (j % 2 == 0) 1f else -1f)
+            val half = Offset(cos(spin), sin(spin)) * (5f * s.dp)
+            drawLine(colors[j % 3], at - half, at + half, 3.5f * s.dp, StrokeCap.Round, alpha = 1f - span(t, 980f, 420f))
+        }
+    }
+    k.letters.indices.forEach { i ->
+        val x = springy(span(t, 880f + i * 60f, 640f), damping = 4.5f, turns = 1.2f)
+        letter(k, i, s.wordLeft + k.offsets[i], s.wordTop - (1f - x) * 38f * s.dp, p.title,
+            alpha = span(t, 880f + i * 60f, 120f), turn = -8f * (1f - x))
+    }
+}
+
+
+/** Polar: ice outlines snap in, a scan freezes them, a coral pulse, crisp type. */
+private fun DrawScope.polar(k: IntroKit, s: Stage, t: Float) {
+    val p = k.palette
+    val g = s.tile * 0.74f
+    for (i in 0 until 4) {
+        val x = outExpo(span(t, 100f + i * 70f, 540f))
+        val off = outward(i) * ((1f - x) * 48f * s.dp)
+        piece(i, s.center, g, p.ink, alpha = x * (1f - span(t, 1000f, 200f)), dx = off.x, dy = off.y, stroke = 1.4f * s.dp)
+    }
+    val top = s.center.y - g / 2f - 4f * s.dp
+    val scan = inOutCubic(span(t, 560f, 440f))
+    if (t > 1000f) for (i in 0 until 4) piece(i, s.center, g, p.ink)
+    else if (scan > 0f) {
+        val y = top + scan * (g + 8f * s.dp)
+        clipRect(0f, 0f, size.width, y) { for (i in 0 until 4) piece(i, s.center, g, p.ink) }
+        drawLine(p.ink, Offset(s.center.x - g * 0.65f, y), Offset(s.center.x + g * 0.65f, y), 1.2f * s.dp, alpha = sin(scan * PI.toFloat()))
+    }
+    val dot = springy(span(t, 950f, 500f), damping = 5f, turns = 1.1f)
+    if (dot > 0f) drawCircle(p.accent, 5f * s.dp * dot, s.center)
+    val ring = span(t, 990f, 620f)
+    if (ring > 0f && ring < 1f) drawCircle(p.accent, 5f * s.dp + 30f * s.dp * outCubic(ring), s.center, alpha = 1f - ring, style = Stroke(1.5f * s.dp))
+    var shown = 0f
+    clipRect(0f, s.wordTop - 2f * s.dp, size.width, s.wordTop + k.height) {
+        k.letters.indices.forEach { i ->
+            val x = outExpo(span(t, 1000f + i * 40f, 380f))
+            if (x > 0f) shown = s.wordLeft + k.offsets[i] + k.letters[i].size.width
+            letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * k.height, p.ink)
+        }
+    }
+    val cursor = span(t, 1000f, 60f) * (1f - span(t, 1640f, 120f))
+    if (cursor > 0f) {
+        val blink = if (t > 1300f && ((t - 1300f) / 170f).toInt() % 2 == 1) 0.2f else 1f
+        drawRect(p.accent, Offset(shown + 4f * s.dp, s.wordTop + k.height * 0.18f), Size(3f * s.dp, k.height * 0.64f), alpha = cursor * blink)
+    }
+}
+
+/** How lit a neon tube is [ms] after it's switched on: a couple of buzzing flickers, then steady. */
+private fun flicker(ms: Float): Float = when {
+    ms < 0f -> 0f
+    ms < 60f -> 0f
+    ms < 110f -> 1f
+    ms < 170f -> 0.15f
+    ms < 230f -> 1f
+    ms < 260f -> 0.4f
+    else -> 1f
+}
+
+/** Afterhours: neon in lilac, a lava light sweeping past. */
+private fun DrawScope.afterhours(k: IntroKit, s: Stage, t: Float) {
+    val p = k.palette
+    val neon = p.title
+    val g = s.tile * 0.74f
+    val sweep = inOutCubic(span(t, 700f, 800f))
+    if (sweep > 0f && sweep < 1f) {
+        val c = Offset(lerp(-s.tile, size.width + s.tile, sweep), s.center.y)
+        drawCircle(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.38f), Color.Transparent), c, s.tile * 1.15f), s.tile * 1.15f, c)
+    }
+    val fill = outCubic(span(t, 760f, 320f))
+    for (i in 0 until 4) {
+        val a = flicker(t - (160f + i * 90f))
+        piece(i, s.center, g, neon, alpha = 0.10f * a, stroke = 10f * s.dp)
+        piece(i, s.center, g, neon, alpha = 0.22f * a, stroke = 5f * s.dp)
+        piece(i, s.center, g, neon, alpha = a, stroke = 2f * s.dp)
+        piece(i, s.center, g, neon, alpha = fill * 0.92f)
+    }
+    val glow = Shadow(neon.copy(alpha = 0.75f), Offset.Zero, 14f * s.dp)
+    listOf(2, 0, 4, 1, 3).forEachIndexed { order, i ->
+        val a = flicker((t - (950f + order * 70f)) / 0.6f)
+        letter(k, i, s.wordLeft + k.offsets[i], s.wordTop, neon, alpha = a, glow = glow)
+    }
+    val bar = flicker((t - 1320f) / 0.6f)
+    if (bar > 0f) drawLine(p.accent, Offset(s.wordLeft, s.wordTop + k.height + 8f * s.dp), Offset(s.wordLeft + k.width, s.wordTop + k.height + 8f * s.dp),
+        2.5f * s.dp, StrokeCap.Round, alpha = bar * 0.9f)
+}
+
+
+/** Signal: rings pulse out, the tile and pieces lock in on the beat. */
+private fun DrawScope.signal(k: IntroKit, s: Stage, t: Float) {
+    // beta86 (owner: the blue tile looked like Voltage; Signal is midnight and sunset orange; chose "orange beacon"):
+    // the same beacon, in its app icon's colours: orange rings pulse out, a midnight tile with a faint orange rim locks
+    // in, the orange pieces click in one by one, the name rises. The blue corner dot is gone.
+    val p = k.palette
+    val g = s.tile * PrismMark.GLYPH
+    for (j in 0 until 4) {
+        val u = span(t, 80f + j * 230f, 900f)
+        if (u > 0f && u < 1f) drawCircle(p.accent, s.tile * (0.3f + 1.1f * outCubic(u)), s.center, alpha = (1f - u) * 0.6f, style = Stroke(2f * s.dp))
+    }
+    val lock = outExpo(span(t, 300f, 420f))
+    val side = s.tile * (0.6f + 0.4f * lock)
+    tile(s.center, side, p.background, alpha = lock * 1.4f)
+    tile(s.center, side, p.accent, alpha = 0.38f * lock, stroke = 1.5f * s.dp)
+    PrismMark.clockwise.forEachIndexed { c, i ->
+        val x = outExpo(span(t, 520f + c * 110f, 280f))
+        piece(i, s.center, g, p.accent, alpha = x * 1.4f, scaleX = 1.35f - 0.35f * x)
+    }
+    clipRect(0f, s.wordTop - 2f * s.dp, size.width, s.wordTop + k.height) {
+        k.letters.indices.forEach { i ->
+            val x = outExpo(span(t, 1000f + i * 35f, 440f))
+            letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * k.height * 0.9f, p.ink)
+        }
+    }
+}
+
