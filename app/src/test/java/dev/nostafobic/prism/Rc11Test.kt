@@ -169,17 +169,21 @@ class Rc11Test {
         compose.setContent {
             PrismTheme(look = PrismLooks.of(look), glass = GlassStyle(quality = GlassQuality.Backdrop)) {
                 Box(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxSize().sidesBlur(state, true).prismBackdrop()) {
+                    Box(Modifier.fillMaxSize().sidesFrame(state, true).prismBackdrop()) {
                         androidx.compose.runtime.CompositionLocalProvider(LocalPagePadding provides androidx.compose.foundation.layout.PaddingValues(top = 90.dp)) {
                             BusyPage()
                         }
                         PrismText(side.title, Modifier.padding(20.dp, 40.dp), style = Prism.type.headline)
+                        // Each side's page differs: a block in its own colour in the middle.
+                        Box(Modifier.align(androidx.compose.ui.Alignment.Center).size(220.dp).background(sideColour(side)))
                     }
                     SidesMenu(state, side) { side = it; reducedPick(it) }
                 }
             }
         }
     }
+
+    private fun sideColour(s: Side) = when (s) { Side.Cloud -> Color(0xFF2D6BFF); Side.Files -> Color(0xFF1FA34A); else -> Color(0xFFE5484D) }
 
     @Test fun lookAtTheFrostedSidesMenuAndItsGrow() {
         val state = SidesMenuState()
@@ -193,7 +197,15 @@ class Rc11Test {
                 compose.onNodeWithText("Cloud").performClick()
                 for (t in listOf(120, 220, 330, 420, 600)) {
                     compose.mainClock.advanceTimeBy((if (t == 120) 120 else 100).toLong())
-                    shoot("rc11-sides-$key-grow-$t")
+                    val picture = shoot("rc11-sides-$key-grow-$t")
+                    // rc11.1 (owner: the grow showed a blank screen): inside the growing piece, the new side's page.
+                    if (t == 330) {
+                        val c = picture.getPixel(picture.width / 2, picture.height / 2)
+                        val want = sideColour(Side.Cloud)
+                        val r = (c shr 16) and 255; val g = (c shr 8) and 255; val b = c and 255
+                        assertTrue("the middle shows Cloud's page sharp mid-grow (got $r,$g,$b)",
+                            kotlin.math.abs(r - want.red * 255) < 30 && kotlin.math.abs(g - want.green * 255) < 30 && kotlin.math.abs(b - want.blue * 255) < 30)
+                    }
                 }
                 compose.mainClock.advanceTimeBy(600)
                 assertEquals("the chosen side is shown", Side.Cloud, side)

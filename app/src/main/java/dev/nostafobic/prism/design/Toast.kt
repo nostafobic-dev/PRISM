@@ -362,7 +362,9 @@ internal fun FloatingCard(bounceKey: Any?, onDismiss: () -> Unit, modifier: Modi
                     translationX = drag.value.x
                     scaleX = pop.value; scaleY = pop.value
                 }
-                .shadow(NOTICE_SHADOW, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
+                // rc11.1 (owner's shot of a pop-up: Android's elevation shadow shows as a box inside see-through glass):
+                // the card's soft grey shadow is drawn outside it only.
+                .glassShadow(shape, NOTICE_SHADOW, NOTICE_SHADOW_DROP, NOTICE_SHADOW_INK)
                 .noticeGlass(shape, n)
                 .semantics { customActions = listOf(CustomAccessibilityAction(dismissLabel) { dismiss(); true }) }
                 .padding(start = PrismSpace.l, end = PrismSpace.l, top = NOTICE_TOP, bottom = NOTICE_BOTTOM),
@@ -600,6 +602,9 @@ internal val NOTICE_BLUR = 24.dp
 internal const val NOTICE_VIVID = 1.8f
 internal val NOTICE_RIM = 1.dp
 internal val NOTICE_SHADOW = 10.dp
+/** rc11.1: the card's shadow drawn outside it ([glassShadow]): how far below it, and how dark. */
+internal val NOTICE_SHADOW_DROP = 4.dp
+internal val NOTICE_SHADOW_INK = Color(0x2E000000)
 
 /** rc10: the card's motion, from the owner's recording of ColorOS's heads-up ([noticeEnter], [dragToDismiss]). */
 internal const val NOTICE_ENTER_DAMPING = 0.7f

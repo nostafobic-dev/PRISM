@@ -66,6 +66,7 @@ import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.SectionTitle
 import dev.nostafobic.prism.design.entrance
 import dev.nostafobic.prism.design.glass
+import dev.nostafobic.prism.design.glassShadow
 import dev.nostafobic.prism.files.AppBackup
 import dev.nostafobic.prism.files.Category
 import dev.nostafobic.prism.files.FileSort
@@ -348,7 +349,8 @@ private fun SendBar(count: Int, picks: List<Pick>, to: List<ShareDevice>, clear:
     val pill = RoundedCornerShape(50)
     Row(
         Modifier.fillMaxWidth().height(68.dp)
-            .shadow(18.dp, pill, clip = false, ambientColor = Color(0x22000000), spotColor = Color(0x33000000))
+            // rc11.1: in glass themes the bar is see-through, so its shadow is drawn outside it only.
+            .glassShadow(pill, 18.dp, 6.dp, Color(0x2E000000))
             .glass(pill, Prism.glass).padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically,
     ) {

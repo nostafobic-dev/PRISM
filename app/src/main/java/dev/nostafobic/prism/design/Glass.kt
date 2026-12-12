@@ -23,6 +23,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.addOutline
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Canvas
@@ -82,6 +86,43 @@ fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: 
             .border(1.dp, Brush.verticalGradient(listOf(p.ink.copy(alpha = if (p.dark) 0.18f else 0.12f), p.ink.copy(alpha = 0.03f))), shape)
     }
 }
+
+/**
+ * rc11.1 (owner's shot: "the box shaped white border inside the pop up window … fix it where it exists"): a soft shadow
+ * drawn only outside [shape], for surfaces you can see through (glass pop-ups, the frosted tab bar, the notice card,
+ * the selection and Send bars in glass themes). Android's elevation shadow ([androidx.compose.ui.draw.shadow]) takes
+ * any shape as solid and leaves out what it thinks is hidden under it, a square box inset from the corners, so through
+ * glass it showed as a darker frame round a lighter box. This one is drawn once, small, at [SHADOW_SCALE] (a shadow is
+ * soft anyway), with [blur] of softness, [drop] lower than the shape, nothing inside it, and redrawn only when the
+ * shape's size changes.
+ */
+fun Modifier.glassShadow(shape: Shape, blur: androidx.compose.ui.unit.Dp, drop: androidx.compose.ui.unit.Dp, color: Color): Modifier = this.drawWithCache {
+    val r = blur.toPx(); val dy = drop.toPx()
+    val margin = r * 2f + dy
+    val w = ((size.width + margin * 2f) * SHADOW_SCALE).toInt().coerceAtLeast(1)
+    val h = ((size.height + margin * 2f) * SHADOW_SCALE).toInt().coerceAtLeast(1)
+    val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+    val outline = androidx.compose.ui.graphics.Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+    fun placed(down: Float) = android.graphics.Path(outline.asAndroidPath()).apply {
+        transform(android.graphics.Matrix().apply { setTranslate(margin, margin + down); postScale(SHADOW_SCALE, SHADOW_SCALE) })
+    }
+    android.graphics.Canvas(bitmap).run {
+        clipOutPath(placed(0f))
+        drawPath(placed(dy), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = color.toArgb()
+            if (r > 0f) maskFilter = android.graphics.BlurMaskFilter(r * SHADOW_SCALE, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        })
+    }
+    val image = bitmap.asImageBitmap()
+    onDrawBehind {
+        drawImage(image, dstOffset = androidx.compose.ui.unit.IntOffset(-margin.toInt(), -margin.toInt()),
+            dstSize = androidx.compose.ui.unit.IntSize((size.width + margin * 2f).toInt(), (size.height + margin * 2f).toInt()),
+            filterQuality = FilterQuality.Low)
+    }
+}
+
+/** rc11.1: how small [glassShadow] draws its shadow before stretching it out. */
+internal const val SHADOW_SCALE = 0.25f
 
 /** Small content-sized label: a short word gets a small box. */
 @Composable

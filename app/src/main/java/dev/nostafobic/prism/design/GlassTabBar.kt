@@ -137,7 +137,8 @@ fun GlassTabBar(
         // frosted glass "isn't a good idea", only the notification keeps it): the bar was solid again. rc11 (owner:
         // "increase this blur effect in tab bar too"): frosted, the page blurred through the theme's colour.
         Box(Modifier.matchParentSize()
-            .shadow(18.dp, pill, clip = false, ambientColor = Color(0x22000000), spotColor = Color(0x33000000))
+            // rc11.1 (owner's shot: a box inside the glass): a shadow outside the bar only, as the bar is see-through.
+            .glassShadow(pill, 18.dp, 6.dp, Color(0x2E000000))
             .chromeGlass(pill))
         Row(
             Modifier

@@ -33,12 +33,17 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.asComposePath
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -96,6 +101,8 @@ internal class SidesMenuState {
      */
     var instant = false
         internal set
+    /** rc11.1: the frame under the menu, recorded while the menu shows ([sidesFrame]), for the picture of the side being left. */
+    internal var frame: androidx.compose.ui.graphics.layer.GraphicsLayer? = null
 }
 
 /**
@@ -103,16 +110,30 @@ internal class SidesMenuState {
  * behind the sides menu blurred as the menu opens, [SIDES_BLUR] at its fullest. Only with live blur (Android 12+);
  * elsewhere the menu's own page-coloured backdrop hides the app as before.
  */
-internal fun Modifier.sidesBlur(state: SidesMenuState, live: Boolean): Modifier = if (!live) this else this.graphicsLayer {
-    val amount = state.blur
-    renderEffect = if (amount > 0.004f) SIDES_BLUR.toPx().let { r -> BlurEffect(r * amount, r * amount, TileMode.Clamp) } else null
+internal fun Modifier.sidesFrame(state: SidesMenuState, live: Boolean): Modifier = composed {
+    val frame = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    state.frame = frame
+    (if (!live) this else this.graphicsLayer {
+        val amount = state.blur
+        renderEffect = if (amount > 0.004f) SIDES_BLUR.toPx().let { r -> BlurEffect(r * amount, r * amount, TileMode.Clamp) } else null
+    }).drawWithContent {
+        // rc11.1: while the menu shows, the frame is drawn through a layer the menu can take a picture of when a side is
+        // picked (the side being left, kept round the growing piece while the new side shows inside it).
+        if (state.visible) {
+            frame.record { this@drawWithContent.drawContent() }
+            drawLayer(frame)
+        } else drawContent()
+    }
 }
 
 /** rc11: the sides menu's blur radius over the app (owner: "much more" than the notice card's 24 dp). */
 internal val SIDES_BLUR = 64.dp
 
-/** rc11: how long the chosen piece takes to grow over the screen, and the new side's page to show through it after. */
-internal const val SIDES_GROW_MS = 330
+/**
+ * rc11: how long the chosen piece takes to grow over the screen (rc11.1: with the new side's page inside it), and, with
+ * Android's animations off, how long the menu takes to fade off the new side.
+ */
+internal const val SIDES_GROW_MS = 440
 internal const val SIDES_REVEAL_MS = 210
 
 /**
@@ -192,6 +213,14 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
     val grow = remember { Animatable(0f) }
     val reveal = remember { Animatable(0f) }
     var growing by remember { mutableStateOf<Int?>(null) }
+    // rc11.1 (owner: the grow "shows a blank screen … instead, it should show the side's page"): once the new side is put
+    // under the menu ([swapped]), the growing piece is a window onto it; round it, a picture of the side being left
+    // ([leaving]), blurred, keeps the menu's look.
+    var swapped by remember { mutableStateOf(false) }
+    var leaving by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    // rc11.1: the grow is over: nothing of the menu is drawn while it's put back (a frame of the logo folded home showed).
+    var finishing by remember { mutableStateOf(false) }
+    val leavingLayer = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val reduced = rememberReducedMotion()
     val scope = rememberCoroutineScope()
     val view = LocalView.current
@@ -226,7 +255,8 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             when {
                 growing == null -> open
                 reduced -> open * (1f - reveal.value)
-                grow.value >= 1f -> 0f
+                // rc11.1: the new side is sharp under the menu; the side being left is the blurred picture round the piece.
+                swapped -> 0f
                 else -> open
             }
         }.collect { state.blur = it }
@@ -337,18 +367,25 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             // rc11: the piece grows into the new side's page (reduced motion: the menu fades off the new side).
             if (side != current) scope.launch {
                 growing = k
-                if (!reduced) grow.animateTo(1f, tween(SIDES_GROW_MS, easing = SidesGrowEasing))
+                // rc11.1: a picture of the side being left (only where it's shown blurred), then the new side goes under
+                // the menu at once, and the piece grows over the screen with the new side's page inside it.
+                if (!reduced && frosted) leaving = runCatching { state.frame?.toImageBitmap() }.getOrNull()
                 state.instant = true
                 pick(side)
+                swapped = true
+                if (!reduced) grow.animateTo(1f, tween(SIDES_GROW_MS, easing = SidesGrowEasing))
                 PrismHaptics.land(view)
+                if (reduced) reveal.animateTo(1f, tween(SIDES_REVEAL_MS, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                finishing = true
                 state.open = false
-                reveal.animateTo(1f, tween(SIDES_REVEAL_MS, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
                 progress.snapTo(0f); pull.snapTo(Offset.Zero); lean.snapTo(Offset.Zero)
                 lifts.forEach { it.snapTo(0f) }
+                grow.snapTo(0f); reveal.snapTo(0f)
                 hovered = null; chosen = null
                 state.instant = false
+                swapped = false; leaving = null
                 growing = null
-                grow.snapTo(0f); reveal.snapTo(0f)
+                finishing = false
             } else scope.launch {
                 val steps = Math.floorMod(side.ordinal - from, 4)
                 if (steps > 0 && !reduced) {
@@ -380,15 +417,61 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
 
         /** rc11: how far the grow has gone, 0 → 1. */
         fun g() = if (growing == null) 0f else grow.value
+        /**
+         * rc11.1: the growing piece's outline on screen, once the new side is under it: it grows from where it is until
+         * even its narrowest part covers the screen, moving to the middle as it goes. Null when nothing grows.
+         */
+        fun window(w: Float, h: Float): androidx.compose.ui.graphics.Path? {
+            val big = growing ?: return null
+            if (reduced || !swapped) return null
+            val grown = grow.value
+            val gl = side(); val unit = gl / 100f
+            val c = centre(); val corner = c - Offset(gl / 2f, gl / 2f)
+            val piece = PrismMark.clockwise[big]
+            val centroid = PrismMark.centroids[piece]
+            val away = (centroid - Offset(50f, 50f)) * spreadOf(big)
+            val swell = 1f + 0.14f * lifts[big].value
+            val at = pieceCentre(big)
+            val reachPx = pieceReach[piece] * unit * swell
+            val needed = (kotlin.math.hypot(w / 2f, h / 2f) * 1.06f / reachPx).coerceAtLeast(1f)
+            val s = kotlin.math.exp(kotlin.math.ln(needed) * grown)
+            val move = (Offset(w / 2f, h / 2f) - at) * grown
+            val m = android.graphics.Matrix().apply {
+                postScale(swell, swell, centroid.x, centroid.y)
+                postRotate(twistOf(big), centroid.x, centroid.y)
+                postScale(unit, unit)
+                postTranslate(corner.x + away.x * unit, corner.y + away.y * unit)
+                postRotate(spin(), c.x, c.y)
+                postScale(s, s, at.x, at.y)
+                postTranslate(move.x, move.y)
+            }
+            return android.graphics.Path(PrismMark.paths[piece].asAndroidPath()).apply { transform(m) }.asComposePath()
+        }
         /** rc11: what's left of the menu's words and icons while the piece grows over them. */
-        fun words() = (1f - g() * 3f).coerceIn(0f, 1f) * (if (growing != null && reduced) 1f - reveal.value else 1f)
+        fun words() = if (finishing) 0f else (1f - g() * 3f).coerceIn(0f, 1f) * (if (growing != null && reduced) 1f - reveal.value else 1f)
 
         // Backdrop: blooms in with the logo; touches here drive the logo. rc11: over the blurred app, a shade (dark
         // themes) or a light veil (light themes) instead of the page colour, so the app shows through, blurred.
         val shade = if (!frosted) background else if (dark) Color.Black.copy(alpha = SIDES_SHADE_DARK) else Color.White.copy(alpha = SIDES_VEIL_LIGHT)
         Box(Modifier.fillMaxSize().graphicsLayer {
-            alpha = (p() * 1.4f).coerceIn(0f, 1f) * (if (growing != null && (reduced || grow.value >= 1f)) 1f - reveal.value else 1f)
-        }.background(shade)
+            alpha = (p() * 1.4f).coerceIn(0f, 1f) * (if (growing != null && reduced) 1f - reveal.value else 1f)
+        }.drawBehind {
+            if (finishing) return@drawBehind
+            val hole = window(size.width, size.height)
+            if (hole == null) { drawRect(shade); return@drawBehind }
+            // rc11.1: everything but the growing piece: the side being left, blurred and shaded as the menu showed it
+            // (or the page colour where there's no picture of it); inside the piece, the new side's page.
+            clipPath(hole, androidx.compose.ui.graphics.ClipOp.Difference) {
+                val picture = leaving
+                if (picture != null) {
+                    val r = SIDES_BLUR.toPx() * p().coerceIn(0f, 1f)
+                    leavingLayer.renderEffect = if (r > 0.5f) BlurEffect(r, r, TileMode.Clamp) else null
+                    leavingLayer.record { drawImage(picture, topLeft = -origin) }
+                    drawLayer(leavingLayer)
+                    drawRect(shade)
+                } else drawRect(background)
+            }
+        }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -428,6 +511,7 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
 
         // The logo itself, drawn piece by piece.
         Canvas(Modifier.fillMaxSize()) {
+            if (finishing) return@Canvas
             val g = side()
             val unit = g / 100f
             val c = centre()
@@ -436,11 +520,6 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             val anyLift = lifts.maxOf { it.value }
             val grown = g()
             val big = growing
-            // rc11: the new side's page shows through the grown piece, which has become the page colour.
-            if (big != null && !reduced && grown >= 1f) {
-                drawRect(background, alpha = 1f - reveal.value)
-                return@Canvas
-            }
             fun piece(k: Int, extra: Float, fade: Float) {
                 val piece = PrismMark.clockwise[k]
                 val centroid = PrismMark.centroids[piece]
@@ -468,38 +547,11 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                     piece(k, 1f - 0.35f * grown, (1f - grown * 1.8f).coerceIn(0f, 1f) * (if (big != null && reduced) 1f - reveal.value else 1f))
                 }
             }
-            if (big != null && !reduced) {
-                // rc11: the chosen piece grows from where it is until even its narrowest part covers the screen, moving
-                // to the middle as it goes, its glass turning into the page colour.
-                val at = pieceCentre(big)
-                val middle = Offset(size.width / 2f, size.height / 2f)
-                val reachPx = pieceReach[PrismMark.clockwise[big]] * unit * (1f + 0.14f * lifts[big].value)
-                val needed = (kotlin.math.hypot(size.width / 2f, size.height / 2f) * 1.06f / reachPx).coerceAtLeast(1f)
-                val s = kotlin.math.exp(kotlin.math.ln(needed) * grown)
-                val move = (middle - at) * grown
-                val turnTo = ((grown - 0.15f) / 0.6f).coerceIn(0f, 1f)
-                withTransform({
-                    translate(move.x, move.y)
-                    scale(s, s, pivot = at)
-                }) {
-                    rotate(spin(), pivot = c) {
-                        val piece = PrismMark.clockwise[big]
-                        val centroid = PrismMark.centroids[piece]
-                        val away = (centroid - Offset(50f, 50f)) * spreadOf(big)
-                        val swell = 1f + 0.14f * lifts[big].value
-                        withTransform({
-                            translate(corner.x + away.x * unit, corner.y + away.y * unit)
-                            scale(unit, unit, pivot = Offset.Zero)
-                            rotate(twistOf(big), pivot = centroid)
-                            scale(swell, swell, pivot = centroid)
-                        }) {
-                            val path = PrismMark.paths[piece]
-                            val start = if (frosted) ink.copy(alpha = SIDES_PIECE) else ink
-                            drawPath(path, androidx.compose.ui.graphics.lerp(start, background, turnTo * turnTo * (3f - 2f * turnTo)))
-                            if (frosted) glassPiece(path, pieceBounds[piece], ink, dark, 0f, SIDES_RIM.toPx() / (unit * swell * s), 1f - turnTo)
-                        }
-                    }
-                }
+            // rc11.1: the growing piece is a window onto the new side; its glass edge fades as it covers the screen.
+            window(size.width, size.height)?.let { hole ->
+                val edge = (1f - grown * 1.4f).coerceIn(0f, 1f)
+                if (edge > 0f) drawPath(hole, if (frosted) Color.White.copy(alpha = 0.55f * edge) else ink.copy(alpha = 0.5f * edge),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(SIDES_RIM.toPx() * 1.5f))
             }
         }
 

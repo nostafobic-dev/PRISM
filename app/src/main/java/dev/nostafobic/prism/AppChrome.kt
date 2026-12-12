@@ -235,7 +235,7 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
         }
         Box(Modifier.fillMaxSize().watchTouches(fly)) {
             // rc11: the app blurs behind the sides menu (SidesMenu.kt).
-            Box(Modifier.fillMaxSize().sidesBlur(sides, Prism.glass.quality == dev.nostafobic.prism.design.GlassQuality.Backdrop)) {
+            Box(Modifier.fillMaxSize().sidesFrame(sides, Prism.glass.quality == dev.nostafobic.prism.design.GlassQuality.Backdrop)) {
             PrismScaffold(
                 side = side,
                 selected = page,

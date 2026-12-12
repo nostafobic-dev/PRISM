@@ -216,7 +216,9 @@ fun PrismSheet(
                     }
                     .then(if (side) handle else Modifier)
                     .nestedScroll(pulling)
-                    .shadow(if (blurred) 16.dp else 28.dp, shape, clip = false, ambientColor = Color(0x33000000), spotColor = Color(0x44000000))
+                    // rc11.1 (owner's shot): Android's elevation shadow showed as a box inside the glass; glass gets one outside it only.
+                    .then(if (blurred) Modifier.glassShadow(shape, 22.dp, 8.dp, Color(0x38000000))
+                        else Modifier.shadow(28.dp, shape, clip = false, ambientColor = Color(0x33000000), spotColor = Color(0x44000000)))
                     .sheetGlass(shape, blurred, palette, { i -> films[i].value }, Prism.glass)
                     .then(if (side) Modifier.drawWithContent {
                         drawContent()
