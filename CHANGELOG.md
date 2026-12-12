@@ -2,6 +2,33 @@
 
 Newest first.
 
+## 2.0.0-rc11 · 2026-12-12
+
+The owner's rc11 batch, first half (glass, the side picker, pop-ups, icons): frosted glass back on the floating parts, a side picker that blurs the app and grows into the side you pick, every pop-up a floating glass card, and icons in the middle of their buttons. The themes (four out, seven in) are the next release. Decisions N-273…N-275.
+
+**Changed**
+- **The tab bar is frosted glass** (N-273): the page shows through it, blurred, under a thin wash of the theme's colour, with a hairline of light round its edge. The Meniscus bar is smoky dark glass the same way, dark enough that its white icons always read. The mini player above it is frosted too. The top bar's round buttons and pills (day/night, the profile, the hub mark, the transfer ring) are glass-tinted with the same light edge; nothing is blurred behind them, because the top bar keeps pages from showing through it. Page cards stay solid. On phones without live blur (Android 11, low-memory phones, or live blur off) everything stays solid as before.
+- **The side picker (hold the PRISM logo)** (N-273): the app behind blurs as the logo opens (much more than the notice card) and is shaded (dark themes) or veiled in white (light themes), instead of the theme's plain background. The four pieces are frosted glass, the side you're on darker, the names all in the theme's ink.
+- **Picking a side grows its piece into the page** (N-273): the piece you pick grows from where it is until it covers the screen, turning into the page colour, while the others shrink and fade; the new side is underneath and shows through as it fades (about half a second, no bounce). The prism turn stays for the other ways of changing sides. With Android's animations off, the picker simply fades away over the new side.
+- **Every pop-up is a floating glass card** (N-274): menus, choices, questions and the player's Playback sheet float 16 dp from the screen's edges with every corner round (a right side panel in landscape, floating too). Android blurs the app behind (it grows as the card comes up), the app is shaded outside the card only, and the card is glass over the blur: dark glass with white words in dark themes, light glass with dark words in light themes, a hairline of light round the edge. Chosen chips and buttons keep the theme's colour; the others are outlines; fields and wells on the card are see-through. In dark themes the card checks how bright the app behind it is (every 1.5 s, a video changes) and darkens its glass, band by band from its top, just enough that the white words stay readable: over a bright video frame the glass there goes darker, over a dark page it stays as light as in the owner's example. Titles keep the theme's display font. Where Android can't blur (battery saver, some phones, Android 11) the card is the theme's solid colour over the shade.
+
+**Fixed**
+- **The notice card's tick sat high** (N-275, the owner's "App icon now matches Signal." shot): on a card without buttons the icon tile and words sat 4 dp above the card's middle (the handle's room below pushed them up). They're in the middle now; the card keeps its size.
+- **Icons off the middle of their buttons** (N-275): every icon was measured in all six icon styles. PRISM's own close cross was lopsided (its crossing 1.3 dp left of centre: every ✕ button), and the key, flash-off, music, paste, queue and Wi-Fi icons sat 0.8–1.7 dp off; all are in the middle now. The cloud-with-tick on Cloud's tab bar measured centred (also on the owner's Kiln screenshot), so it's unchanged.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-rc11 (319)`.
+- [ ] Cloud → Videos (or any busy page), scroll so thumbnails pass behind the tab bar: they show through it, blurred and coloured, the icons still clear. Try You → Style → Meniscus too: dark smoky glass, white icons readable over a light page.
+- [ ] Play something so the mini player shows: it's frosted the same way. The top bar's moon and profile pill look like glass, with a thin light edge.
+- [ ] Hold the PRISM logo: the app blurs behind as the logo opens; the pieces are frosted, your current side's piece darker. Try a light and a dark theme.
+- [ ] Slide onto another side and let go (or tap its name): its piece grows over the screen and the new side appears under it. Holding the logo and letting go on your own side just folds it home.
+- [ ] Settings → Accessibility → Remove animations on: picking a side fades the picker away over the new side, no grow.
+- [ ] Open the player's ⋯ (Playback): a floating card with round corners on all sides, the video blurred behind it, Normal and Off in the theme's colour, the other chips as outlines, white words readable even over a bright video. Drag it down: it goes. Turn the phone sideways: a floating panel on the right.
+- [ ] A menu (long-press a file) and a choice list (a dropdown in settings) in a light theme: light glass with dark words.
+- [ ] Battery saver on, open a pop-up: the card is solid (Android stops blurring), words readable.
+- [ ] Copy a link: the toast's tick tile is in the middle of the card, top to bottom.
+- [ ] The ✕ on buttons (Stop selecting, Close player, dismiss): centred in its circle.
+
 ## 2.0.0-rc10 · 2026-12-12
 
 The owner's notice refinement (a real ColorOS heads-up, the Hub and Share screens, a screen recording): stronger blur, the card's motion from the recording, a glow on held buttons, the square shadow fixed, a narrower incoming card in Share. Decision N-271.

@@ -34,6 +34,7 @@ import dev.nostafobic.prism.design.GlassDialog
 import dev.nostafobic.prism.design.SheetBlurForTests
 import dev.nostafobic.prism.design.SHEET_GLASS_MAX
 import dev.nostafobic.prism.design.filmFor
+import dev.nostafobic.prism.design.brightestBands
 import dev.nostafobic.prism.design.contrastRatio
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -322,6 +323,12 @@ class Rc11Test {
             assertTrue("white on the glass over $bright reads (glass $glass, film $film)", contrastRatio(Color.White, grey) >= 4.5f)
         }
         assertTrue("over a dark page the film stays thin, as in the owner's example", filmFor(80f) < 0.2f)
+        // A bright video frame behind the card's top, a dark page behind the rest: only the top bands darken.
+        val behind = Bitmap.createBitmap(36, 40, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 40) for (x in 0 until 36) behind.setPixel(x, y, if (y < 8) android.graphics.Color.rgb(235, 228, 236) else android.graphics.Color.rgb(60, 45, 52))
+        val films = brightestBands(behind, 4, 8).map(::filmFor)
+        assertTrue("the top band is darkened (${films.first()})", films.first() > 0.55f)
+        assertTrue("the bottom band keeps the example's light glass (${films.last()})", films.last() < 0.2f)
     }
 
     // -----------------------------------------------------------------------------------------------------------------
@@ -388,5 +395,27 @@ class Rc11Test {
             if (kotlin.math.abs(dx) > 0.8f || kotlin.math.abs(dy) > 0.8f) off += "${field.name} (${"%.2f".format(dx)}, ${"%.2f".format(dy)})"
         }
         assertTrue("icons off the middle: $off", off.isEmpty())
+    }
+
+    /** Android's "Remove animations": picking a side fades the menu away over it, with no grow. */
+    @Test fun withAnimationsOffThePickFadesInstead() {
+        android.provider.Settings.Global.putFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        try {
+            val state = SidesMenuState()
+            look = "dark"
+            sides(state)
+            compose.runOnIdle { side = Side.Hub; state.open = true }
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(600)
+            assertTrue("open at once", state.visible)
+            compose.onNodeWithText("Files").performClick()
+            compose.mainClock.advanceTimeBy(100)
+            assertEquals("the side is there at once, under the fading menu", Side.Files, side)
+            shoot("rc11-sides-reduced-fading")
+            compose.mainClock.advanceTimeBy(400)
+            assertTrue("the menu has faded away", !state.visible)
+        } finally {
+            android.provider.Settings.Global.putFloat(context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        }
     }
 }

@@ -192,9 +192,12 @@ fun PrismSheet(
                 }
                 .pointerInput(Unit) { detectTapGestures { close() } })
             val shape = RoundedCornerShape(SHEET_RADIUS)
-            // rc11: how dark the glass must be under a dark theme's white words, from how bright the app is behind it.
-            val film by androidx.compose.animation.core.animateFloatAsState(
-                if (blurred && palette.dark) behindLight(host, card) else 0f, androidx.compose.animation.core.tween(240), label = "Sheet film")
+            // rc11: how dark the glass must be under a dark theme's white words, band by band from the card's top, from how
+            // bright the app is behind each band.
+            val wanted = if (blurred && palette.dark) behindLight(host, card) else NO_FILM
+            val films = List(SHEET_BANDS) { i ->
+                androidx.compose.animation.core.animateFloatAsState(wanted[i], androidx.compose.animation.core.tween(240), label = "Sheet film")
+            }
             val handleInk = palette.ink.copy(alpha = if (blurred) 0.32f else 0.18f)
             val drag = rememberDraggableState { d -> pull = (pull + d).coerceAtLeast(0f) }
             val handle = Modifier.draggable(drag, if (side) Orientation.Horizontal else Orientation.Vertical, onDragStopped = { v -> settle(v) })
@@ -214,7 +217,7 @@ fun PrismSheet(
                     .then(if (side) handle else Modifier)
                     .nestedScroll(pulling)
                     .shadow(if (blurred) 16.dp else 28.dp, shape, clip = false, ambientColor = Color(0x33000000), spotColor = Color(0x44000000))
-                    .sheetGlass(shape, blurred, palette, film, Prism.glass)
+                    .sheetGlass(shape, blurred, palette, { i -> films[i].value }, Prism.glass)
                     .then(if (side) Modifier.drawWithContent {
                         drawContent()
                         val w = 5.dp.toPx(); val h = 36.dp.toPx()
@@ -277,11 +280,12 @@ internal const val SHEET_FILM_UNKNOWN = 0.45f
 internal const val SHEET_GLASS_MAX = 96f
 
 /**
- * rc11: the pop-up card's glass: over Android's blur, a dark theme's card is a [film] of black under [SHEET_VEIL_DARK]
- * white, a light theme's [SHEET_VEIL_LIGHT] white; then a hairline of light round the edge, brighter at the top.
- * Without the blur, the theme's surface, solid as before.
+ * rc11: the pop-up card's glass: over Android's blur, a dark theme's card is a film of black (band [i] from the top as
+ * thick as [film] of i, blended between bands) under [SHEET_VEIL_DARK] white, a light theme's [SHEET_VEIL_LIGHT]
+ * white; then a hairline of light round the edge, brighter at the top. Without the blur, the theme's surface, solid as
+ * before.
  */
-internal fun Modifier.sheetGlass(shape: Shape, blurred: Boolean, p: PrismPalette, film: Float, style: GlassStyle): Modifier =
+internal fun Modifier.sheetGlass(shape: Shape, blurred: Boolean, p: PrismPalette, film: (Int) -> Float, style: GlassStyle): Modifier =
     if (!blurred) this.glass(shape, style, solid = true) else this.drawWithCache {
         val outline = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
         val rim = Brush.verticalGradient(if (p.dark) listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.08f))
@@ -289,7 +293,8 @@ internal fun Modifier.sheetGlass(shape: Shape, blurred: Boolean, p: PrismPalette
         val line = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx() * 2f)
         onDrawBehind {
             if (p.dark) {
-                drawPath(outline, Color.Black.copy(alpha = film))
+                drawPath(outline, Brush.verticalGradient(*Array(SHEET_BANDS) { i -> (i + 0.5f) / SHEET_BANDS to Color.Black.copy(alpha = film(i)) },
+                    startY = 0f, endY = size.height))
                 drawPath(outline, Color.White.copy(alpha = SHEET_VEIL_DARK))
             } else drawPath(outline, Color.White.copy(alpha = SHEET_VEIL_LIGHT))
             clipPath(outline) { drawPath(outline, rim, style = line) }
@@ -336,14 +341,15 @@ private fun blurBehind(window: Window, radius: Int) {
 }
 
 /**
- * rc11: how thick the dark card's black film must be over what's behind it: the app's window under the [card] is read
- * small (each pixel about 10 dp), averaged over about the blur's reach, and the brightest patch decides, so the glass
- * there stays at most [SHEET_GLASS_MAX] (white words at about 6:1). Read again every [SHEET_LOOK_MS] while open (a
- * video changes); [SHEET_FILM_UNKNOWN] where it can't be read (a secure screen).
+ * rc11: how thick the dark card's black film must be over what's behind it, in [SHEET_BANDS] bands from its top: the
+ * app's window under the [card] is read small (each pixel about 10 dp), averaged over about the blur's reach, and each
+ * band's brightest patch decides its film, so the glass stays at most [SHEET_GLASS_MAX] there (white words at about
+ * 6:1) while bands over a dark part keep the owner's example's lighter glass. Read again every [SHEET_LOOK_MS] while
+ * open (a video changes); [SHEET_FILM_UNKNOWN] where it can't be read (a secure screen).
  */
 @Composable
-private fun behindLight(host: android.view.View, card: Array<androidx.compose.ui.geometry.Rect>): Float {
-    var film by remember { androidx.compose.runtime.mutableFloatStateOf(SHEET_FILM_UNKNOWN) }
+private fun behindLight(host: android.view.View, card: Array<androidx.compose.ui.geometry.Rect>): FloatArray {
+    var film by remember { androidx.compose.runtime.mutableStateOf(FloatArray(SHEET_BANDS) { SHEET_FILM_UNKNOWN }) }
     LaunchedEffect(host) {
         val activity = generateSequence(host.context) { (it as? android.content.ContextWrapper)?.baseContext }
             .filterIsInstance<android.app.Activity>().firstOrNull() ?: return@LaunchedEffect
@@ -360,8 +366,9 @@ private fun behindLight(host: android.view.View, card: Array<androidx.compose.ui
                             android.os.Handler(android.os.Looper.getMainLooper()))
                     }.onFailure { done.resumeWith(Result.success(-1)) }
                 }
-                film = if (result == android.view.PixelCopy.SUCCESS) filmFor(brightest(small, (SHEET_BLUR.value / 10f).toInt().coerceAtLeast(1)))
-                    else SHEET_FILM_UNKNOWN
+                film = if (result == android.view.PixelCopy.SUCCESS)
+                    brightestBands(small, (SHEET_BLUR.value / 10f).toInt().coerceAtLeast(1), SHEET_BANDS).map(::filmFor).toFloatArray()
+                    else FloatArray(SHEET_BANDS) { SHEET_FILM_UNKNOWN }
                 small.recycle()
             }
             kotlinx.coroutines.delay(SHEET_LOOK_MS)
@@ -372,22 +379,30 @@ private fun behindLight(host: android.view.View, card: Array<androidx.compose.ui
 
 internal const val SHEET_LOOK_MS = 1_500L
 
-/** The brightest patch of [b] (sRGB 0–255), each pixel averaged with those up to [reach] away, as the blur mixes them. */
-internal fun brightest(b: android.graphics.Bitmap, reach: Int): Float {
+/** rc11: how many bands, top to bottom, the dark card's film is worked out for. */
+internal const val SHEET_BANDS = 8
+private val NO_FILM = FloatArray(SHEET_BANDS)
+
+/**
+ * The brightest patch of [b] (sRGB 0–255) in each of [bands] bands from its top, each pixel averaged with those up to
+ * [reach] away, as the blur mixes them.
+ */
+internal fun brightestBands(b: android.graphics.Bitmap, reach: Int, bands: Int): FloatArray {
     val w = b.width; val h = b.height
     val lum = FloatArray(w * h)
     for (y in 0 until h) for (x in 0 until w) {
         val c = b.getPixel(x, y)
         lum[y * w + x] = 0.2126f * ((c shr 16) and 255) + 0.7152f * ((c shr 8) and 255) + 0.0722f * (c and 255)
     }
-    var top = 0f
+    val top = FloatArray(bands)
     for (y in 0 until h) for (x in 0 until w) {
         var sum = 0f; var n = 0
         for (dy in -reach..reach) for (dx in -reach..reach) {
             val xx = x + dx; val yy = y + dy
             if (xx in 0 until w && yy in 0 until h) { sum += lum[yy * w + xx]; n++ }
         }
-        top = maxOf(top, sum / n)
+        val band = (y * bands / h).coerceIn(0, bands - 1)
+        top[band] = maxOf(top[band], sum / n)
     }
     return top
 }
