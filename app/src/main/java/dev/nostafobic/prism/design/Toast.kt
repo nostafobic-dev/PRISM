@@ -78,6 +78,23 @@ import dev.nostafobic.prism.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+import kotlin.math.sign
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Path
@@ -176,8 +193,7 @@ fun GlassToastHost(state: ToastState, modifier: Modifier = Modifier) {
     AnimatedVisibility(current != null, modifier.fillMaxWidth(), enter = noticeEnter(reduced), exit = noticeExit(reduced)) {
         val shown = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            FloatingCard(bounceKey = shown.id, onDismiss = { state.dismiss(shown.id) },
-                modifier = Modifier.shadowSafeFade(this@AnimatedVisibility)) {
+            FloatingCard(bounceKey = shown.id, onDismiss = { state.dismiss(shown.id) }) {
                 AnimatedContent(shown, contentKey = { it.id }, label = "Toast", transitionSpec = { noticeSwap() }) { m ->
                     ToastContent(m, act = { m.onAction?.invoke(); state.dismiss(m.id) })
                 }
@@ -283,8 +299,11 @@ private fun CallBody(@DrawableRes icon: Int, error: Boolean, title: String, text
 @Composable
 private fun CallButton(a: NoticeAction) {
     val round = RoundedCornerShape(50)
-    Box(Modifier.size(NOTICE_CALL).clip(round).prismClickable(label = a.label, shape = round, onClick = a.onClick)
-        .background(if (a.accept) NOTICE_ACCEPT else NOTICE_DECLINE, round), contentAlignment = Alignment.Center) {
+    val source = remember { MutableInteractionSource() }
+    val fill = if (a.accept) NOTICE_ACCEPT else NOTICE_DECLINE
+    Box(Modifier.size(NOTICE_CALL).pressGlow(source, NOTICE_CALL / 2, fill.copy(alpha = NOTICE_CALL_GLOW), NOTICE_CALL_TRACE).clip(round)
+        .prismClickable(label = a.label, shape = round, interactions = source, onClick = a.onClick)
+        .background(fill, round), contentAlignment = Alignment.Center) {
         PrismIcon(a.icon, a.label, size = 24.dp, tint = NOTICE_CALL_INK)
     }
 }
@@ -306,7 +325,7 @@ internal fun GlyphTile(@DrawableRes icon: Int, error: Boolean, modifier: Modifie
  * ColorOS's glass ([noticeGlass]): the app behind, blurred and kept vivid, under a light or dark wash that lets it show
  * through, a hairline of light along the top and bottom edges, a soft grey shadow, 24 dp corners and a handle at the
  * bottom. Drag it sideways with the finger; let go past the line (to either side) and it flies off and [onDismiss]
- * runs; otherwise it eases back. rc8 (owner's recording: a tap meant to swipe it away dragged it up and down): it only
+ * runs; otherwise it eases back (rc10: as ColorOS's heads-up does in the owner's recording, [dragToDismiss]). rc8 (owner's recording: a tap meant to swipe it away dragged it up and down): it only
  * ever moves left or right, and a drag up or down isn't taken by the card at all. Each new [bounceKey] gives it a small
  * settle (rc9: no bounce), the newest taking the place of the one showing.
  */
@@ -330,12 +349,15 @@ internal fun FloatingCard(bounceKey: Any?, onDismiss: () -> Unit, modifier: Modi
     androidx.compose.runtime.CompositionLocalProvider(LocalNotice provides n, LocalIconStyle provides IconStyle.Prism) {
         Column(
             modifier.widthIn(max = 520.dp).fillMaxWidth()
+                // rc10: the finger is read outside the moving layer; read inside it, each step was measured against
+                // where the card had just moved to, so it trailed the finger at about half its speed.
+                .pointerInput(Unit) { dragToDismiss(drag, scope, view) { dismiss() } }
+                // rc10 (owner's recording): the card moves with the finger whole, never fading; a fade here made the
+                // layer draw offscreen, which cut its soft shadow to a sharp-cornered box (the owner's shot).
                 .graphicsLayer {
                     translationX = drag.value.x
-                    alpha = (1f - abs(drag.value.x) / size.width.coerceAtLeast(1f)).coerceIn(0f, 1f)
                     scaleX = pop.value; scaleY = pop.value
                 }
-                .pointerInput(Unit) { dragToDismiss(drag, scope, view) { dismiss() } }
                 .shadow(NOTICE_SHADOW, shape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
                 .noticeGlass(shape, n)
                 .semantics { customActions = listOf(CustomAccessibilityAction(dismissLabel) { dismiss(); true }) }
@@ -349,34 +371,63 @@ internal fun FloatingCard(bounceKey: Any?, onDismiss: () -> Unit, modifier: Modi
     }
 }
 
-/** rc9: the card drops in from above the screen and leaves the same way, without a bounce (only a fade with reduced motion). */
+/**
+ * rc10, from the owner's recording of ColorOS's heads-up (tracked frame by frame): the card drops from two of its own
+ * heights above, whole (no fade, no shrink), and settles with ColorOS's slight give, about 10 dp past its place and
+ * back ([NOTICE_ENTER_DAMPING], [NOTICE_ENTER_STIFFNESS]); it leaves the same way up, gathering speed. With reduced
+ * motion it just appears and goes.
+ */
 internal fun noticeEnter(reduced: Boolean): EnterTransition = if (reduced) fadeIn(snap()) else
-    slideInVertically(spring(dampingRatio = 1f, stiffness = 320f)) { -it - 40 } + fadeIn(tween(180))
+    slideInVertically(spring(dampingRatio = NOTICE_ENTER_DAMPING, stiffness = NOTICE_ENTER_STIFFNESS)) { -it * 2 }
 
 internal fun noticeExit(reduced: Boolean): ExitTransition = if (reduced) fadeOut(snap()) else
-    slideOutVertically(tween(220, easing = FastOutLinearInEasing)) { -it - 40 } + fadeOut(tween(180))
+    slideOutVertically(tween(NOTICE_LEAVE_MS, easing = FastOutLinearInEasing)) { -it * 2 }
 
 /** rc9: a newer message's words cross-fade while the card eases to their size. */
 internal fun noticeSwap(): ContentTransform = ContentTransform(fadeIn(tween(160, delayMillis = 40)), fadeOut(tween(100)),
     sizeTransform = SizeTransform(clip = false) { _, _ -> spring(dampingRatio = 1f, stiffness = 500f) })
 
-/** Drags [drag] sideways with the finger (rc8: never up or down); past the line, far to a side, the card flies off. */
+/**
+ * Drags [drag] sideways with the finger (rc8: never up or down). rc10, from the owner's recording of ColorOS's
+ * heads-up (78 frames a second, tracked frame by frame): the card follows the finger one to one, even past half its
+ * width. Let go flicked outward faster than [NOTICE_FLING], or past [NOTICE_FAR] of its width and not flicked back,
+ * and it flies off that side in a straight line at the finger's speed (at least [NOTICE_FLING], at most
+ * [NOTICE_FLY_MS]); otherwise it eases back in [NOTICE_BACK_MS], speeding up then slowing, as ColorOS's did.
+ */
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.dragToDismiss(
     drag: Animatable<Offset, AnimationVector2D>, scope: kotlinx.coroutines.CoroutineScope, view: android.view.View, gone: () -> Unit) {
-    val line = 64.dp.toPx()
+    val tracker = VelocityTracker()
+    var finger = 0f
+    val fling = NOTICE_FLING.toPx()
+    fun back() { scope.launch { drag.animateTo(Offset.Zero, tween(NOTICE_BACK_MS, easing = NoticeBackEasing)) } }
     detectHorizontalDragGestures(
+        onDragStart = { tracker.resetTracking(); finger = 0f },
         onDragEnd = {
+            // The finger's speed, from its own steps.
+            val v = tracker.calculateVelocity().x
+            val x = drag.value.x
+            val side = if (x != 0f) sign(x) else sign(v)
+            val outward = v * side
+            if (side == 0f || !(outward > fling || (abs(x) > size.width * NOTICE_FAR && outward > -fling))) { back(); return@detectHorizontalDragGestures }
             scope.launch {
-                if (abs(drag.value.x) > line * 1.5f) {
-                    PrismHaptics.tick(view)
-                    drag.animateTo(Offset(if (drag.value.x > 0) size.width * 1.2f else -size.width * 1.2f, 0f), tween(160))
-                    gone()
-                } else drag.animateTo(Offset.Zero, spring(dampingRatio = 1f, stiffness = 500f))
+                PrismHaptics.tick(view)
+                val target = side * size.width * NOTICE_GONE
+                val ms = min(NOTICE_FLY_MS.toFloat(), abs(target - x) / max(outward, fling) * 1000f).roundToInt().coerceAtLeast(1)
+                drag.animateTo(Offset(target, 0f), tween(ms, easing = LinearEasing))
+                gone()
             }
         },
-        onDragCancel = { scope.launch { drag.animateTo(Offset.Zero) } },
-    ) { change, amount -> change.consume(); scope.launch { drag.snapTo(Offset(drag.value.x + amount, 0f)) } }
+        onDragCancel = { back() },
+    ) { change, amount ->
+        change.consume()
+        finger += amount
+        tracker.addPosition(change.uptimeMillis, Offset(finger, 0f))
+        scope.launch { drag.snapTo(Offset(drag.value.x + amount, 0f)) }
+    }
 }
+
+/** ColorOS's ease back: speeding up then slowing down, the same both halves (Android's accelerate-decelerate curve). */
+private val NoticeBackEasing = Easing { (cos((it + 1f) * Math.PI) / 2.0 + 0.5).toFloat() }
 
 /**
  * An answer on a notice card: ColorOS's pill, as wide as its word, a light grey film over the glass with the word in
@@ -386,9 +437,91 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.dragToDi
 internal fun NoticePill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val n = LocalNotice.current
     val pill = RoundedCornerShape(50)
-    Box(modifier.heightIn(min = NOTICE_PILL_HEIGHT).clip(pill).prismClickable(label = label, shape = pill, onClick = onClick)
+    val source = remember { MutableInteractionSource() }
+    Box(modifier.heightIn(min = NOTICE_PILL_HEIGHT).pressGlow(source, NOTICE_PILL_HEIGHT / 2, n.glow, n.trace).clip(pill)
+        .prismClickable(label = label, shape = pill, interactions = source, onClick = onClick)
         .background(n.pill, pill).padding(horizontal = NOTICE_PILL_PAD), contentAlignment = Alignment.Center) {
         PrismText(label, style = NoticeType.pill, color = n.title, maxLines = 1)
+    }
+}
+
+/**
+ * rc10 (owner: "a subtle glow around the button … a thin glowing border around its perimeter … no permanent glow"):
+ * while a notice button is held, a soft glow of [glow] spreads just outside its rounded shape and a thin line of [trace]
+ * runs round its edge from the top in both directions, meeting at the bottom ([NOTICE_TRACE_MS]); on letting go both
+ * fade ([NOTICE_GLOW_OUT_MS]). Only drawing: the tap, its haptic and TalkBack are the button's own. [corner] is the
+ * button's corner radius (half its height for a pill).
+ */
+@Composable
+private fun Modifier.pressGlow(source: InteractionSource, corner: Dp, glow: Color, trace: Color): Modifier {
+    val shown = remember { Animatable(0f) }
+    val run = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    val reduced = rememberReducedMotion()
+    LaunchedEffect(source) {
+        source.interactions.collect { i ->
+            when (i) {
+                is PressInteraction.Press -> {
+                    scope.launch { shown.animateTo(1f, tween(NOTICE_GLOW_IN_MS)) }
+                    scope.launch {
+                        if (reduced) run.snapTo(1f) else {
+                            if (shown.value < 0.05f) run.snapTo(0f)
+                            run.animateTo(1f, tween(NOTICE_TRACE_MS, easing = FastOutSlowInEasing))
+                        }
+                    }
+                }
+                is PressInteraction.Release, is PressInteraction.Cancel ->
+                    scope.launch { shown.animateTo(0f, tween(NOTICE_GLOW_OUT_MS)) }
+            }
+        }
+    }
+    return this.drawWithCache {
+        val r = corner.toPx().coerceAtMost(size.minDimension / 2f)
+        val w = size.width
+        val h = size.height
+        // The edge, clockwise from the top middle, so the line can run out both ways from there.
+        val edge = Path().apply {
+            moveTo(w / 2f, 0f)
+            lineTo(w - r, 0f)
+            arcTo(androidx.compose.ui.geometry.Rect(w - 2 * r, 0f, w, 2 * r), -90f, 90f, false)
+            lineTo(w, h - r)
+            arcTo(androidx.compose.ui.geometry.Rect(w - 2 * r, h - 2 * r, w, h), 0f, 90f, false)
+            lineTo(r, h)
+            arcTo(androidx.compose.ui.geometry.Rect(0f, h - 2 * r, 2 * r, h), 90f, 90f, false)
+            lineTo(0f, r)
+            arcTo(androidx.compose.ui.geometry.Rect(0f, 0f, 2 * r, 2 * r), 180f, 90f, false)
+            close()
+        }
+        val measure = PathMeasure().apply { setPath(edge, false) }
+        val length = measure.length
+        val line = Path()
+        val halo = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            maskFilter = android.graphics.BlurMaskFilter(NOTICE_GLOW.toPx(), android.graphics.BlurMaskFilter.Blur.OUTER)
+        }
+        val soft = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = NOTICE_TRACE_W.toPx() * 3f
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            maskFilter = android.graphics.BlurMaskFilter(NOTICE_TRACE_W.toPx() * 2f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+        }
+        val stroke = Stroke(NOTICE_TRACE_W.toPx(), cap = StrokeCap.Round)
+        onDrawWithContent {
+            val a = shown.value
+            if (a > 0.001f) {
+                halo.color = glow.copy(alpha = glow.alpha * a).toArgb()
+                drawIntoCanvas { it.nativeCanvas.drawPath(edge.asAndroidPath(), halo) }
+            }
+            drawContent()
+            if (a > 0.001f && run.value > 0f) {
+                val half = length / 2f * run.value
+                line.reset()
+                measure.getSegment(0f, half, line, true)
+                measure.getSegment(length - half, length, line, true)
+                soft.color = trace.copy(alpha = trace.alpha * a * 0.5f).toArgb()
+                drawIntoCanvas { it.nativeCanvas.drawPath(line.asAndroidPath(), soft) }
+                drawPath(line, trace.copy(alpha = trace.alpha * a), style = stroke)
+            }
+        }
     }
 }
 
@@ -402,12 +535,18 @@ internal fun NoticePill(label: String, modifier: Modifier = Modifier, onClick: (
  */
 @androidx.compose.runtime.Immutable
 internal class NoticeColors(val glass: Color, val card: Color, val title: Color, val text: Color, val time: Color,
-    val pill: Color, val handle: Color, val rimTop: Color, val rimBottom: Color)
+    val pill: Color, val handle: Color, val rimTop: Color, val rimBottom: Color,
+    /** rc10: how much a bright page behind is toned down before the wash ([rememberFrost]'s tame): only the dark card. */
+    val tame: Float = 0f,
+    /** rc10: a held button's glow and the line round its edge ([pressGlow]). */
+    val glow: Color = Color.Transparent, val trace: Color = Color.Transparent)
 
 internal val NoticeLight = NoticeColors(glass = Color(0x94F7F7F8), card = Color(0xFFF4F4F6), title = Color(0xE6000000), text = Color(0xDE000000),
-    time = Color(0x8C000000), pill = Color(0x12000000), handle = Color(0x29000000), rimTop = Color(0x8CFFFFFF), rimBottom = Color(0x80FFFFFF))
+    time = Color(0x8C000000), pill = Color(0x12000000), handle = Color(0x29000000), rimTop = Color(0x8CFFFFFF), rimBottom = Color(0x80FFFFFF),
+    glow = Color(0xCCFFFFFF), trace = Color(0xF2FFFFFF))
 internal val NoticeDark = NoticeColors(glass = Color(0x80686868), card = Color(0xFF353537), title = Color(0xFFFFFFFF), text = Color(0xF2FFFFFF),
-    time = Color(0x8CFFFFFF), pill = Color(0x1AFFFFFF), handle = Color(0x91FFFFFF), rimTop = Color(0x3DFFFFFF), rimBottom = Color(0x47FFFFFF))
+    time = Color(0x8CFFFFFF), pill = Color(0x1AFFFFFF), handle = Color(0x91FFFFFF), rimTop = Color(0x3DFFFFFF), rimBottom = Color(0x47FFFFFF),
+    tame = 0.6f, glow = Color(0x40FFFFFF), trace = Color(0xD9FFFFFF))
 
 /**
  * rc9: the card's sizes, measured from the owner's ColorOS 16/17 screenshots (a 375 dp card on a 411 dp screen). The
@@ -446,14 +585,34 @@ internal val NOTICE_ACCEPT = Color(0xFF5DBA80)
 internal val NOTICE_CALL_INK = Color(0xEBFFFFFF)
 
 /**
- * rc9: ColorOS's glass, measured: a Gaussian blur of about 7 dp ([NOTICE_BLUR] radius) with the colours behind boosted
+ * rc9: ColorOS's glass, measured: a Gaussian blur of about 7 dp (rc10, owner: "increase backdrop blur substantially":
+ * about 14 dp, [NOTICE_BLUR] radius, taking in what's around the card too) with the colours behind boosted
  * ([NOTICE_VIVID]) so they still show through the wash, the [NOTICE_RIM] hairline of light, and a soft grey shadow
  * ([NOTICE_SHADOW]; no coloured glow).
  */
-internal val NOTICE_BLUR = 12.dp
+internal val NOTICE_BLUR = 24.dp
 internal const val NOTICE_VIVID = 1.8f
 internal val NOTICE_RIM = 1.dp
 internal val NOTICE_SHADOW = 10.dp
+
+/** rc10: the card's motion, from the owner's recording of ColorOS's heads-up ([noticeEnter], [dragToDismiss]). */
+internal const val NOTICE_ENTER_DAMPING = 0.7f
+internal const val NOTICE_ENTER_STIFFNESS = 150f
+internal const val NOTICE_LEAVE_MS = 260
+internal val NOTICE_FLING = 500.dp
+internal const val NOTICE_FAR = 0.6f
+internal const val NOTICE_GONE = 1.15f
+internal const val NOTICE_FLY_MS = 400
+internal const val NOTICE_BACK_MS = 150
+
+/** rc10: a held button's glow ([pressGlow]): its spread, the line round its edge, and how fast each comes and goes. */
+internal val NOTICE_GLOW = 7.dp
+internal val NOTICE_TRACE_W = 1.2.dp
+internal const val NOTICE_GLOW_IN_MS = 90
+internal const val NOTICE_TRACE_MS = 420
+internal const val NOTICE_GLOW_OUT_MS = 280
+internal const val NOTICE_CALL_GLOW = 0.6f
+internal val NOTICE_CALL_TRACE = Color(0xCCFFFFFF)
 
 /**
  * The card's glass (rc9): with live blur, the app behind blurred ([NOTICE_BLUR], [NOTICE_VIVID]) under the even [NoticeColors.glass]
@@ -461,8 +620,8 @@ internal val NOTICE_SHADOW = 10.dp
  * round the corners, none down the sides (as on ColorOS).
  */
 private fun Modifier.noticeGlass(shape: Shape, n: NoticeColors): Modifier = composed {
-    val frost = rememberFrost(blur = NOTICE_BLUR, saturation = NOTICE_VIVID)
-    this.frostPlace(frost).drawWithCache {
+    val frost = rememberFrost(blur = NOTICE_BLUR, saturation = NOTICE_VIVID, spread = true, tame = n.tame)
+    this.frostPin(frost).drawWithCache {
         val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
         val edge = (NOTICE_RADIUS.toPx() / size.height.coerceAtLeast(1f)).coerceIn(0f, 0.5f)
         val light = Brush.verticalGradient(0f to n.rimTop, edge to Color.Transparent, (1f - edge) to Color.Transparent, 1f to n.rimBottom)

@@ -48,6 +48,7 @@ import dev.nostafobic.prism.design.GlassTab
 import dev.nostafobic.prism.design.GlassTabBar
 import dev.nostafobic.prism.design.GlassToastHost
 import dev.nostafobic.prism.design.NOTICE_SIDE
+import dev.nostafobic.prism.design.backdropUpper
 import dev.nostafobic.prism.design.NOTICE_UNDER_BAR
 import dev.nostafobic.prism.design.LocalEntrance
 import dev.nostafobic.prism.design.prismBackdrop
@@ -204,6 +205,9 @@ private fun BoxScope.Chrome(
     notices: @Composable () -> Unit,
 ) {
     val background = PrismColors.Background
+    // rc10 (owner's shot: the top bar showed sharp through the notice card): the strips and the top bar are recorded as
+    // the backdrop's upper part, so the notice card drawn over them blurs them with the page.
+    Box(Modifier.matchParentSize().backdropUpper()) {
     // Content scrolls under the top bar and tab bar; the page colour fades in behind them so text never clashes.
     // beta21: solid behind the whole top bar, fading only below it, so a page scrolled under it never shows through the
     // logo and the side's name.
@@ -231,6 +235,7 @@ private fun BoxScope.Chrome(
             Box(Modifier.weight(1f)) { topStart() }
             topEnd()
         }
+    }
     }
     // beta98 (owner: toasts "like an iOS 27 type notification"): from the top, over the top bar. rc4: a notice and a
     // toast showing together stack (the notice first) on the frosted glass, never on top of each other.

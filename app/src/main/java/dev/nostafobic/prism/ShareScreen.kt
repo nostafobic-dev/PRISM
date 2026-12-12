@@ -457,13 +457,14 @@ private fun ReceivedList(onAdd: () -> Unit) {
         PrismPage {
             LargeTitle("Share", "Files sent to this phone. You're asked first; accepted files are saved in Received.")
             if (incoming.isEmpty()) EmptyState(R.drawable.ic_download, "Nothing received yet", "Files sent to this phone show here. Tap + to send files back.")
-            else GlassPanel {
+            // rc10 (owner: the incoming card "occupies too much horizontal space"): narrower than the page, centred.
+            else GlassPanel(Modifier.padding(horizontal = incomingInset())) {
                 incoming.asReversed().forEachIndexed { index, o ->
                     if (index > 0) GlassDivider()
                     Column(Modifier.entrance(), verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
                         // beta53: a file that's saved gets a check drawn beside it.
                         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
-                            PrismText(o.name, Modifier.weight(1f), style = Prism.type.body, maxLines = 2)
+                            PrismText(o.name, Modifier.weight(1f), style = Prism.type.body, maxLines = 3)
                             dev.nostafobic.prism.design.DrawnCheck(o.phase == Sharing.InPhase.Saved, Modifier.size(22.dp), color = PrismColors.Mint,
                                 ink = PrismColors.Background, label = "Saved")
                         }
@@ -494,6 +495,14 @@ private fun ReceivedList(onAdd: () -> Unit) {
             .padding(end = PrismSpace.l, bottom = dev.nostafobic.prism.design.LocalPullBottomInset.current))
     }
 }
+
+/**
+ * rc10: how far the incoming card sits in from the page's own edges on each side: a phone's width (16 dp), half that on
+ * a narrow screen so Decline and Accept still fit side by side.
+ */
+@Composable
+private fun incomingInset(): androidx.compose.ui.unit.Dp =
+    if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 380) PrismSpace.l else PrismSpace.s
 
 /**
  * beta91 (owner: texts sent from the hub are announced like files): what other devices put on the hub's clipboard, under

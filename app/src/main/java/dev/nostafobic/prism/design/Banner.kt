@@ -94,7 +94,7 @@ fun TopBanner(
     AnimatedVisibility(key != null, modifier.fillMaxWidth().then(frame), enter = noticeEnter(reduced), exit = noticeExit(reduced)) {
         val now = shown[0] ?: return@AnimatedVisibility
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            FloatingCard(bounceKey = now.key, onDismiss = onLater, dismissLabel = laterLabel, modifier = Modifier.shadowSafeFade(this@AnimatedVisibility)) {
+            FloatingCard(bounceKey = now.key, onDismiss = onLater, dismissLabel = laterLabel) {
                 AnimatedContent(now, contentKey = { it.key }, label = "Banner", transitionSpec = { noticeSwap() }) { it.Content() }
             }
         }

@@ -46,6 +46,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.toSize
+import kotlin.math.ceil
+import kotlin.math.floor
 import android.graphics.RenderEffect as PlatformRenderEffect
 
 /**
@@ -55,8 +61,11 @@ import android.graphics.RenderEffect as PlatformRenderEffect
  * exist per screen (docs/DESIGN.md GPU budget).
  */
 @Stable
-class Backdrop internal constructor(internal val layer: GraphicsLayer) {
+class Backdrop internal constructor(internal val layer: GraphicsLayer, internal val upper: GraphicsLayer) {
     internal var origin by mutableStateOf(Offset.Zero)
+    internal var size by mutableStateOf(IntSize.Zero)
+    /** rc10: whether the shell recorded chrome into [upper] ([backdropUpper]). */
+    internal var hasUpper = false
 }
 
 val LocalBackdrop = staticCompositionLocalOf<Backdrop?> { null }
@@ -69,13 +78,14 @@ fun BackdropHost(
     chrome: @Composable BoxScope.() -> Unit,
 ) {
     val layer = rememberGraphicsLayer()
-    val backdrop = remember(layer) { Backdrop(layer) }
+    val upper = rememberGraphicsLayer()
+    val backdrop = remember(layer, upper) { Backdrop(layer, upper) }
     val live = Prism.glass.quality == GlassQuality.Backdrop && LocalView.current.isHardwareAccelerated
     Box(modifier) {
         Box(
             Modifier
                 .matchParentSize()
-                .onGloballyPositioned { backdrop.origin = it.positionInRoot() }
+                .onGloballyPositioned { backdrop.origin = it.positionInRoot(); backdrop.size = it.size }
                 .then(
                     if (live) Modifier.drawWithContent {
                         layer.record { this@drawWithContent.drawContent() }
@@ -85,6 +95,21 @@ fun BackdropHost(
             content = content,
         )
         androidx.compose.runtime.CompositionLocalProvider(LocalBackdrop provides backdrop.takeIf { live }) { chrome() }
+    }
+}
+
+/**
+ * rc10 (owner's shot: the top bar's icons showed sharp through the notice card): records the chrome drawn under the
+ * notice card (the top bar and the strips behind it) as the backdrop's upper part, so a card made with
+ * `rememberFrost(spread = true)` blurs it with the page, as ColorOS's heads-up blurs the app's own toolbar. Put it on a
+ * box as big as the [BackdropHost], in its chrome.
+ */
+fun Modifier.backdropUpper(): Modifier = composed {
+    val backdrop = LocalBackdrop.current ?: return@composed this
+    this.drawWithContent {
+        backdrop.upper.record { this@drawWithContent.drawContent() }
+        drawLayer(backdrop.upper)
+        backdrop.hasUpper = true
     }
 }
 
@@ -123,36 +148,70 @@ internal const val FROST_STATIC = 0.97f
  */
 @Stable
 class FrostSource internal constructor(internal val backdrop: Backdrop, internal val layer: GraphicsLayer, internal val radius: Float,
-    internal val saturation: Float = 1f) {
+    internal val saturation: Float = 1f, internal val spread: Float = 0f, internal val tame: Float = 0f) {
     internal var place: LayoutCoordinates? = null
-    /** rc9: the blur with the colours behind it boosted ([saturation]), made once rather than on every frame. */
-    internal val vivid: RenderEffect by lazy { vividBlur(radius, saturation) }
+    /** rc10: where the shape is on screen, kept by [frostPin] so the blur is drawn again whenever the shape moves. */
+    internal var pinned by mutableStateOf<Offset?>(null)
+    /** rc9: the blur with the colours behind it boosted ([saturation]; rc10: and bright parts toned down, [tame]), made once. */
+    internal val vivid: RenderEffect by lazy { vividBlur(radius, saturation, tame) }
 }
 
 /**
  * [blur] is the blur's radius (Android turns a radius r into a Gaussian of sigma 0.577 r + 0.5 px); [saturation] above 1
- * boosts the colours that show through, as ColorOS's glass does (rc9).
+ * boosts the colours that show through, as ColorOS's glass does (rc9). rc10: with [spread], the blur also takes in what's
+ * just outside the shape (about three sigmas each side) and the chrome under it ([backdropUpper]), so things near its
+ * edges melt in as they do on ColorOS instead of the edge pixels being stretched; [tame] (0…1) puts a black film over
+ * what's behind as thick as tame × its brightness, so a bright page goes darker while dark parts and every hue stay
+ * (the dark card's white words still read over a light page).
  */
 @Composable
-fun rememberFrost(blur: Dp = 28.dp, saturation: Float = 1f): FrostSource? {
+fun rememberFrost(blur: Dp = 28.dp, saturation: Float = 1f, spread: Boolean = false, tame: Float = 0f): FrostSource? {
     val backdrop = LocalBackdrop.current ?: return null
     val layer = rememberGraphicsLayer()
     val radius = with(LocalDensity.current) { blur.toPx() }
-    return remember(backdrop, layer, radius, saturation) { FrostSource(backdrop, layer, radius, saturation) }
+    val pad = if (spread) radius * 1.8f else 0f
+    return remember(backdrop, layer, radius, saturation, pad, tame) { FrostSource(backdrop, layer, radius, saturation, pad, tame) }
 }
 
 /** Tells [frost] where this shape is, so the right part of the app is blurred behind it. */
 fun Modifier.frostPlace(frost: FrostSource?): Modifier = if (frost == null) this else this.onPlaced { frost.place = it }
 
+/**
+ * rc10: like [frostPlace], for a shape that moves on its own layer (the notice card sliding in or swiped aside): the
+ * blur is drawn again at each new place, so what's behind stays still while the card moves over it.
+ */
+fun Modifier.frostPin(frost: FrostSource?): Modifier = if (frost == null) this else
+    this.onPlaced { frost.place = it }.onGloballyPositioned { frost.pinned = it.positionInRoot() }
+
 /** Draws the app behind, blurred, inside [path], under [tint] (rc5). */
 fun DrawScope.drawFrost(frost: FrostSource, path: Path, tint: Color, grey: Boolean = false) {
-    val at = frost.place?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
+    // rc10: a pinned shape ([frostPin]) is read from state, so it's drawn again whenever it moves.
+    val at = frost.pinned ?: frost.place?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
     frost.layer.renderEffect = when {
         grey -> greyBlur(frost.radius)
-        frost.saturation != 1f -> frost.vivid
+        frost.saturation != 1f || frost.tame > 0f -> frost.vivid
         else -> BlurEffect(frost.radius, frost.radius, TileMode.Clamp)
     }
-    frost.layer.record { translate(frost.backdrop.origin.x - at.x, frost.backdrop.origin.y - at.y) { drawLayer(frost.backdrop.layer) } }
+    val b = frost.backdrop
+    // rc10 (spread): the part of the screen around the shape, kept inside the recorded screen so the blur's Clamp edges
+    // are real pixels, never empty ones.
+    val area = if (frost.spread <= 0f || b.size == IntSize.Zero) null else
+        Rect(at.x - frost.spread, at.y - frost.spread, at.x + size.width + frost.spread, at.y + size.height + frost.spread)
+            .intersect(Rect(b.origin, b.size.toSize())).takeIf { it.width >= 1f && it.height >= 1f }
+    if (area == null) {
+        frost.layer.topLeft = IntOffset.Zero
+        frost.layer.record { translate(b.origin.x - at.x, b.origin.y - at.y) { drawLayer(b.layer) } }
+    } else {
+        val dx = floor(area.left - at.x).toInt()
+        val dy = floor(area.top - at.y).toInt()
+        frost.layer.topLeft = IntOffset(dx, dy)
+        frost.layer.record(IntSize(ceil(area.right - at.x - dx).toInt(), ceil(area.bottom - at.y - dy).toInt())) {
+            translate(b.origin.x - at.x - dx, b.origin.y - at.y - dy) {
+                drawLayer(b.layer)
+                if (b.hasUpper) drawLayer(b.upper)
+            }
+        }
+    }
     clipPath(path) {
         drawLayer(frost.layer)
         drawRect(tint)
@@ -185,10 +244,23 @@ private fun greyBlur(radius: Float): RenderEffect {
         PlatformRenderEffect.createBlurEffect(radius, radius, android.graphics.Shader.TileMode.CLAMP)).asComposeRenderEffect()
 }
 
-/** rc9: a blur whose colours are then boosted by [saturation] (ColorOS's glass keeps what's behind it vivid). */
-private fun vividBlur(radius: Float, saturation: Float): RenderEffect {
+/**
+ * rc9: a blur whose colours are then boosted by [saturation] (ColorOS's glass keeps what's behind it vivid). rc10: then,
+ * with [tame], a black film laid over it as opaque as tame × the brightness behind (a colour matrix that turns
+ * brightness into opacity, blended over the blur), which darkens light parts most and keeps each colour's hue.
+ */
+private fun vividBlur(radius: Float, saturation: Float, tame: Float = 0f): RenderEffect {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return BlurEffect(radius, radius, TileMode.Clamp)
     val vivid = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(saturation) })
-    return PlatformRenderEffect.createChainEffect(PlatformRenderEffect.createColorFilterEffect(vivid),
-        PlatformRenderEffect.createBlurEffect(radius, radius, android.graphics.Shader.TileMode.CLAMP)).asComposeRenderEffect()
+    val blurred = PlatformRenderEffect.createChainEffect(PlatformRenderEffect.createColorFilterEffect(vivid),
+        PlatformRenderEffect.createBlurEffect(radius, radius, android.graphics.Shader.TileMode.CLAMP))
+    if (tame <= 0f) return blurred.asComposeRenderEffect()
+    val film = android.graphics.ColorMatrixColorFilter(floatArrayOf(
+        0f, 0f, 0f, 0f, 0f,
+        0f, 0f, 0f, 0f, 0f,
+        0f, 0f, 0f, 0f, 0f,
+        tame * 0.2126f, tame * 0.7152f, tame * 0.0722f, 0f, 0f))
+    val over = PlatformRenderEffect.createBlendModeEffect(PlatformRenderEffect.createOffsetEffect(0f, 0f),
+        PlatformRenderEffect.createColorFilterEffect(film), android.graphics.BlendMode.SRC_OVER)
+    return PlatformRenderEffect.createChainEffect(over, blurred).asComposeRenderEffect()
 }

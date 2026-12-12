@@ -324,8 +324,9 @@ class Beta59Test {
         org.junit.Assert.assertTrue("Decline on the notice", compose.onAllNodesWithContentDescription("Decline").fetchSemanticsNodes().any { it.boundsInRoot.top < 400f })
         compose.onNodeWithText("Song.mp3").assertExists()
         shoot("beta59-receive")
-        // Put off (swiped up, for later), it leaves nothing behind: the top bar under where it was answers at once.
-        compose.onNodeWithText("sends a file", substring = true).performTouchInput { swipe(center, androidx.compose.ui.geometry.Offset(centerX, centerY - 600f), 250) }
+        // Put off (swiped aside, for later; rc8: the card only swipes sideways, so an upward swipe left it to its 3 s
+        // timer), it leaves nothing behind: the top bar under where it was answers at once.
+        compose.onNodeWithText("sends a file", substring = true).performTouchInput { swipe(center, androidx.compose.ui.geometry.Offset(centerX + 600f, centerY), 250) }
         settle(800)
         compose.onNodeWithText("sends a file", substring = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("The hub is on", useUnmergedTree = true).performClick()

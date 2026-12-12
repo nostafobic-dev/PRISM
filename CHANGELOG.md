@@ -2,6 +2,27 @@
 
 Newest first.
 
+## 2.0.0-rc10 · 2026-12-12
+
+The owner's notice refinement (a real ColorOS heads-up, the Hub and Share screens, a screen recording): stronger blur, the card's motion from the recording, a glow on held buttons, the square shadow fixed, a narrower incoming card in Share. Decision N-271.
+
+**Changed**
+- **Stronger, real blur** (N-271): the card blurs about twice as much, takes in what's just around it, and blurs the top bar too (the top bar's icons showed sharp through it). In dark mode a bright page behind is toned down first, its colours kept, so the white words stay readable over a light page.
+- **The card moves like ColorOS's** (N-271, from the owner's recording, frame by frame): it drops in whole from above and settles with ColorOS's slight give (about 10 dp past its place and back), with no fade or shrink. While you drag it, it follows your finger one to one (it trailed at about half speed before) and doesn't fade. Let go after a flick, or past 60 % of its width, and it flies off that side at your finger's speed; otherwise it eases back in 0.15 s.
+- **A held notice button glows** (N-271): Install, Cancel, Reply, Accept…: a soft glow round the button and a thin bright line running round its edge from the top; both fade when you let go. The call card's red and green buttons glow in their own colour.
+- **Share → Receive: the incoming file card is narrower**, centred, 16 dp further in on each side (8 dp on narrow screens); a long file name wraps onto up to three lines.
+
+**Fixed**
+- **The sharp-cornered shadow behind the card while swiping it** (the owner's Hub shot): the card faded as it moved, and the fade drew it through an offscreen box that cut its soft shadow square. It no longer fades, so the shadow stays round. (In the owner's ColorOS shot, the orange square at the card's lower left is the file manager's folder icon behind ColorOS's own card, not a shadow.)
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-rc10 (318)`.
+- [ ] Copy a link: the card drops in from above the screen and settles with a slight give, no fade. The top bar's avatar and buttons under it melt into soft colour, nothing sharp shows through.
+- [ ] Drag the card sideways slowly: it stays under your finger, solid, its shadow round at the corners. Let go a third of the way: it eases back. Drag it most of the way: it goes. A quick short flick to either side: it goes too.
+- [ ] Hold a pill (Undo on a toast, Accept/Decline on files offered to this phone): a soft glow and a thin line run round it; let go: they fade, and the tap still works.
+- [ ] Phone in dark mode, PRISM in a light theme: the card is dark grey glass with readable white words over the light Hub page.
+- [ ] Hub → Share → Receive with a file offered: the card sits further in from the sides, centred; Decline and Accept side by side; a long name wraps.
+
 ## 2.0.0-rc9 · 2026-12-12
 
 The owner's ColorOS notification card: rebuilt from three ColorOS 16/17 screenshots (Telegram, WhatsApp, a Messenger call), measured pixel by pixel. Decision N-270.

@@ -208,9 +208,12 @@ fun Modifier.prismClickable(
      * tappable squishes): it sinks like the other large surfaces instead of growing.
      */
     lift: Boolean = false,
+    /** rc10: the press stream, when the caller draws its own feedback too (the notice buttons' glow). */
+    interactions: MutableInteractionSource? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
-    val source = remember { MutableInteractionSource() }
+    val own = remember { MutableInteractionSource() }
+    val source = interactions ?: own
     val view = LocalView.current
     val indication = remember(shape) { if (shape === RectangleShape) PressIndication else ShapedPressIndication(shape) }
     this.then(if (lift) Modifier.pressShadow(source, shape) else Modifier).liquidPress(source, if (lift) PrismMotion.PressDepthLarge else depth)
