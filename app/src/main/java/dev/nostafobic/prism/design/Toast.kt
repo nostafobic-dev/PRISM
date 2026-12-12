@@ -232,7 +232,11 @@ internal fun NoticeBody(@DrawableRes icon: Int, error: Boolean, key: Any?, title
     var open by remember(key) { mutableStateOf(false) }
     var cut by remember(key) { mutableStateOf(false) }
     val alone = text.isNullOrBlank()
-    Column(modifier.fillMaxWidth().padding(bottom = if (actions.isEmpty()) NOTICE_HANDLE_ROOM else 0.dp)) {
+    // rc11 (owner: "the tick button feels that it's positioned a little high, and not in the middle"): on a card with no
+    // buttons the handle's room below made the tile sit 4 dp above the card's middle; the words and tile come down by
+    // [NOTICE_CENTRE_DROP] from that room, so the card keeps its height and the tile sits in its middle.
+    Column(modifier.fillMaxWidth().padding(top = if (actions.isEmpty()) NOTICE_CENTRE_DROP else 0.dp,
+        bottom = if (actions.isEmpty()) NOTICE_HANDLE_ROOM - NOTICE_CENTRE_DROP else 0.dp)) {
         Row(verticalAlignment = if (alone) Alignment.CenterVertically else Alignment.Top) {
             // Centred on the title and the message's first line, as on ColorOS.
             GlyphTile(icon, error, Modifier.padding(top = if (alone) 0.dp else NOTICE_ICON_DROP))
@@ -569,6 +573,8 @@ internal val NOTICE_PILL_SPACE = 14.dp
 internal val NOTICE_PILL_INSET = 45.dp
 internal val NOTICE_HANDLE_W = 40.dp
 internal val NOTICE_HANDLE_ROOM = 6.dp
+/** rc11: how far a card without buttons brings its words and tile down from the handle's room, to sit in its middle. */
+internal val NOTICE_CENTRE_DROP = 4.dp
 internal val NOTICE_CALL = 47.dp
 internal val NOTICE_CALL_TOP = 10.dp
 internal val NOTICE_CALL_BOTTOM = 8.dp

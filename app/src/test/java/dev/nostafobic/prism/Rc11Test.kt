@@ -52,6 +52,8 @@ import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.PrismTheme
 import dev.nostafobic.prism.design.Styles
 import dev.nostafobic.prism.design.ToastState
+import dev.nostafobic.prism.design.ToastGlyph
+import dev.nostafobic.prism.design.GlassToastHost
 import dev.nostafobic.prism.design.chromeGlass
 import dev.nostafobic.prism.ui.shell.Destination
 import dev.nostafobic.prism.ui.shell.PrismScaffold
@@ -320,5 +322,71 @@ class Rc11Test {
             assertTrue("white on the glass over $bright reads (glass $glass, film $film)", contrastRatio(Color.White, grey) >= 4.5f)
         }
         assertTrue("over a dark page the film stays thin, as in the owner's example", filmFor(80f) < 0.2f)
+    }
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // D: icons in the middle of what holds them
+    // -----------------------------------------------------------------------------------------------------------------
+
+    /** The owner's shot: "App icon now matches Signal." with its tick tile sitting above the card's middle. */
+    @Test fun theNoticesTickTileSitsInTheCardsMiddle() {
+        val toast = ToastState()
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            PrismTheme(look = PrismLooks.of("kiln")) {
+                Box(Modifier.fillMaxSize().background(Color(0xFF101114))) {
+                    Box(Modifier.padding(top = 60.dp, start = 18.dp, end = 18.dp)) { GlassToastHost(toast) }
+                }
+            }
+        }
+        for (text in listOf("App icon now matches Signal.", "Copied")) {
+            compose.runOnIdle { toast.show(text, glyph = ToastGlyph.Done) }
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(1_200)
+            val picture = shoot("rc11-notice-tile-${text.length}")
+            // The card: what's lighter than the page; the tile: the dark square inside it (Kiln's lime is too light for
+            // the light card, so the tile takes its ink, with the lime tick on it).
+            var top = -1; var bottom = -1; var tileTop = -1; var tileBottom = -1
+            val x = picture.width / 2
+            for (y in 0 until picture.height / 2) {
+                val c = picture.getPixel(x, y)
+                if (((c shr 8) and 255) > 90) { if (top < 0) top = y; bottom = y }
+            }
+            val tileX = (60 * context.resources.displayMetrics.density).toInt()
+            for (y in top.coerceAtLeast(0)..bottom.coerceAtLeast(0)) {
+                val c = picture.getPixel(tileX, y)
+                if (((c shr 16) and 255) < 60 && ((c shr 8) and 255) < 60 && (c and 255) < 60) { if (tileTop < 0) tileTop = y; tileBottom = y }
+            }
+            val density = context.resources.displayMetrics.density
+            val off = ((tileTop + tileBottom) / 2f - (top + bottom) / 2f) / density
+            println("NOTICE '$text' card $top-$bottom tile $tileTop-$tileBottom off ${"%.2f".format(off)} dp")
+            assertTrue("the tick tile is in the card's middle for '$text' (off by $off dp)", kotlin.math.abs(off) <= 0.75f)
+            compose.runOnIdle { toast.current?.let { toast.dismiss(it.id) } }
+            compose.mainClock.advanceTimeBy(800)
+        }
+    }
+
+    /**
+     * Every PRISM icon's ink sits within 0.8 dp of the middle of its box at 22 dp (rc11 moved close, key, flash off,
+     * music, paste, queue and wifi). Phosphor's own (play, lock, shield, speed, nature, queue) are left as Phosphor drew
+     * them: they're placed by eye (a play triangle's weight, a lock's body), not by their outline.
+     */
+    @Test fun everyPrismIconSitsInTheMiddle() {
+        val off = mutableListOf<String>()
+        for (field in R.drawable::class.java.fields) {
+            if (!field.name.startsWith("ic_")) continue
+            val d = runCatching { context.getDrawable(field.getInt(null)) }.getOrNull() as? android.graphics.drawable.VectorDrawable ?: continue
+            val px = 440
+            val b = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+            d.setBounds(0, 0, px, px); d.draw(Canvas(b))
+            var minX = px; var minY = px; var maxX = -1; var maxY = -1
+            for (y in 0 until px) for (x in 0 until px) if ((b.getPixel(x, y) ushr 24) > 64) {
+                if (x < minX) minX = x; if (x > maxX) maxX = x; if (y < minY) minY = y; if (y > maxY) maxY = y
+            }
+            if (maxX < 0) continue
+            val dx = ((minX + maxX + 1) / 2f - px / 2f) * 22f / px; val dy = ((minY + maxY + 1) / 2f - px / 2f) * 22f / px
+            if (kotlin.math.abs(dx) > 0.8f || kotlin.math.abs(dy) > 0.8f) off += "${field.name} (${"%.2f".format(dx)}, ${"%.2f".format(dy)})"
+        }
+        assertTrue("icons off the middle: $off", off.isEmpty())
     }
 }

@@ -1,1 +1,4 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"><path android:fillColor="#FFFFFF" android:pathData="M4,4H20V6H4ZM4,10H20V12H4ZM4,16H14V18H4ZM18,15L22,18L18,21Z" /></vector>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+  <!-- rc11: moved so its ink sits in the middle of its box (it was off by more than 0.75 dp at 22 dp). -->
+  <group android:translateX="-1.0" android:translateY="-0.5"><path android:fillColor="#FFFFFF" android:pathData="M4,4H20V6H4ZM4,10H20V12H4ZM4,16H14V18H4ZM18,15L22,18L18,21Z" /></group>
+</vector>

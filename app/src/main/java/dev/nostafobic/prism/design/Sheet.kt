@@ -214,7 +214,7 @@ fun PrismSheet(
                     .then(if (side) handle else Modifier)
                     .nestedScroll(pulling)
                     .shadow(if (blurred) 16.dp else 28.dp, shape, clip = false, ambientColor = Color(0x33000000), spotColor = Color(0x44000000))
-                    .sheetGlass(shape, blurred, palette, film)
+                    .sheetGlass(shape, blurred, palette, film, Prism.glass)
                     .then(if (side) Modifier.drawWithContent {
                         drawContent()
                         val w = 5.dp.toPx(); val h = 36.dp.toPx()
@@ -281,8 +281,8 @@ internal const val SHEET_GLASS_MAX = 96f
  * white, a light theme's [SHEET_VEIL_LIGHT] white; then a hairline of light round the edge, brighter at the top.
  * Without the blur, the theme's surface, solid as before.
  */
-internal fun Modifier.sheetGlass(shape: Shape, blurred: Boolean, p: PrismPalette, film: Float): Modifier =
-    if (!blurred) this.glass(shape, GlassStyle.Default, solid = true) else this.drawWithCache {
+internal fun Modifier.sheetGlass(shape: Shape, blurred: Boolean, p: PrismPalette, film: Float, style: GlassStyle): Modifier =
+    if (!blurred) this.glass(shape, style, solid = true) else this.drawWithCache {
         val outline = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
         val rim = Brush.verticalGradient(if (p.dark) listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.08f))
             else listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.45f)))
