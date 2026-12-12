@@ -35,9 +35,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -57,8 +59,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 
-/** One entry in a [GlassTabBar]. */
-data class GlassTab(val key: String, val label: String, @param:DrawableRes val icon: Int, val badge: Int = 0)
+/**
+ * One entry in a [GlassTabBar]. [dot] (rc8): something new is running or waiting there (TabDots), shown in red; a
+ * [badge] count turns red with it.
+ */
+data class GlassTab(val key: String, val label: String, @param:DrawableRes val icon: Int, val badge: Int = 0, val dot: Boolean = false) {
+    /** What a screen reader says for this tab. */
+    val spoken: String get() = label + (if (badge > 0) ", $badge active" else "") + (if (dot) ", something new" else "")
+}
 
 /**
  * Floating tab bar (beta08, N-37): a white pill on the page; the active tab grows into a solid pill with its icon and
@@ -181,7 +189,7 @@ fun GlassTabBar(
                         .then(if (active) Modifier.weight(1f, fill = false) else Modifier)
                         .fillMaxHeight()
                         .onPlaced { places[tab.key] = it; if (tab.key == latestShown.value) aim() }
-                        .semantics { contentDescription = if (tab.badge > 0) "${tab.label}, ${tab.badge} active" else tab.label }
+                        .semantics { contentDescription = tab.spoken }
                         .flyTarget(fly, "tab:${tab.key}")
                         // beta84: the tab in the grown pill grows with it.
                         .graphicsLayer { val g = if (tab.key == latestShown.value) 1f + 0.14f * zoom.value else 1f; scaleX = g; scaleY = g }
@@ -211,9 +219,11 @@ fun GlassTabBar(
                         PrismIcon(tab.icon, contentDescription = null, size = 22.dp, tint = tint)
                         if (tab.badge > 0) Box(
                             Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp).heightIn(min = 16.dp).widthIn(min = 16.dp)
-                                .background(PrismColors.Cyan, RoundedCornerShape(50)).padding(horizontal = 4.dp),
+                                .background(if (tab.dot) PrismColors.Critical else PrismColors.Cyan, RoundedCornerShape(50)).padding(horizontal = 4.dp),
                             contentAlignment = Alignment.Center,
                         ) { PrismText(tab.badge.toString(), style = Prism.type.caption, color = Color.White, maxLines = 1) }
+                        else if (tab.dot) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(9.dp)
+                            .background(PrismColors.Critical, CircleShape))
                     }
                     if (active) PrismText(tab.label, style = Prism.type.label.copy(fontSize = 15.sp), color = tint, maxLines = 1)
                 }

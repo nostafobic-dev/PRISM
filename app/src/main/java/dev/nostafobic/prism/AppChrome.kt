@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.nostafobic.prism.cloud.Cloud
+import dev.nostafobic.prism.cloud.CloudTransfer
 import dev.nostafobic.prism.cloud.CloudProblem
 import dev.nostafobic.prism.cloud.CloudProfile
 import dev.nostafobic.prism.cloud.onForeground
@@ -164,6 +165,25 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     }
     val page = Destination.fromRoute(route)
     val side = page.side
+    // rc8 (owner): red dots on the tabs where something is running or waits for an answer. What feeds them, and the
+    // tab on screen counting as seen (TabDots.kt).
+    LaunchedEffect(store) {
+        launch { Sharing.incoming.collect(DotSources::incoming) }
+        launch { Sharing.outgoing.collect(DotSources::outgoing) }
+        launch { Sharing.broadcast.collect(DotSources::broadcast) }
+        launch {
+            store.downloads.map { jobs -> jobs.filter { it.state.active }.map { it.id }.toSet() }.distinctUntilChanged()
+                .collect(DotSources::downloads)
+        }
+        launch {
+            cloud.transfers.map { all ->
+                all.filter { it.state == CloudTransfer.State.Running || it.state == CloudTransfer.State.Waiting }.map { it.id }.toSet()
+            }.distinctUntilChanged().collect(DotSources::transfers)
+        }
+    }
+    Looking(page.route)
+    val lit by remember { TabDots.dots.map { book -> Destination.entries.filter { book.dot(it.route) }.toSet() }.distinctUntilChanged() }
+        .collectAsState(emptySet())
     fun go(to: Destination) {
         if (to == page) return
         memory = memorize(memory, to)
@@ -209,7 +229,9 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
         androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.prism.design.LocalToast provides toast) {
             AppIconPrompts(shownLook.key, prefs.dayLook, prefs.nightLook)
         }
-        val tabs = remember(side, active) { side.tabs.map { GlassTab(it.route, it.label, it.icon, if (it == Destination.Queue) active else 0) } }
+        val tabs = remember(side, active, lit) {
+            side.tabs.map { GlassTab(it.route, it.label, it.icon, if (it == Destination.Queue) active else 0, dot = it in lit) }
+        }
         Box(Modifier.fillMaxSize().watchTouches(fly)) {
             PrismScaffold(
                 side = side,
@@ -222,7 +244,15 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                 // frosted glass, above the toasts.
                 notices = { if (!viewer.open) IncomingFiles(framed = false) },
                 // Hold the logo for all sides; a tap only reminds you to hold (beta23.1, owner's decision).
-                topStart = { SideButton(side, page, sides, quiet) },
+                // rc8: a red dot on the sides button while a tab on another side has one.
+                topStart = {
+                    Box {
+                        SideButton(side, page, sides, quiet)
+                        if (lit.any { it.side != side }) Box(Modifier.align(Alignment.TopEnd).size(9.dp)
+                            .semantics { contentDescription = "Something new on another side" }
+                            .background(PrismColors.Critical, CircleShape))
+                    }
+                },
                 // The Telegram account belongs to the Cloud side; elsewhere a small round button opens the app's settings.
                 topEnd = {
                     Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {

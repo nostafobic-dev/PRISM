@@ -143,7 +143,8 @@ class Rc7Test {
         override suspend fun clip(text: String) = Unit
     }
 
-    @Test fun theNoticeAtTheTopGoesByItselfAfterTenSeconds() {
+    // rc8 (owner): 3 seconds instead of rc7's 10.
+    @Test fun theNoticeAtTheTopGoesByItselfAfterThreeSeconds() {
         IncomingAlert.onScreen(true)
         val room = Looking()
         val hub = ShareDevice("host", "Rahim's Pixel", true, true)
@@ -163,10 +164,10 @@ class Rc7Test {
         // The hub phone is named "Hub phone".
         assertTrue(compose.onRoot().printToString(), compose.onNodeWithText("Text from Hub phone").isDisplayed())
         save(frame(), "rc7-notice-voltage")
-        compose.mainClock.advanceTimeBy(8_500)
-        assertEquals("still there before 10 s", 1, RoomNotices.shown.value.size)
-        compose.mainClock.advanceTimeBy(1_000)
-        assertTrue("gone after 10 s", RoomNotices.shown.value.isEmpty())
+        compose.mainClock.advanceTimeBy(1_800)
+        assertEquals("still there before 3 s", 1, RoomNotices.shown.value.size)
+        compose.mainClock.advanceTimeBy(500)
+        assertTrue("gone after 3 s", RoomNotices.shown.value.isEmpty())
     }
 
     private fun androidx.compose.ui.test.SemanticsNodeInteraction.isDisplayed() =
@@ -199,8 +200,8 @@ class Rc7Test {
             val picture = frame()
             save(picture, "rc7-card-$look")
             val d = context.resources.displayMetrics.density
-            // Just under the title, inside the card.
-            colours += picture.getPixel(((text.left.value + 20f) * d).toInt(), ((text.bottom.value + 14f) * d).toInt())
+            // Just above the title, inside the card (rc8: the theme's backdrop colour rises from the card's lower half).
+            colours += picture.getPixel(((text.left.value + 20f) * d).toInt(), ((text.top.value - 8f) * d).toInt())
             toast.dismiss()
             Snapshot.sendApplyNotifications()
             compose.mainClock.advanceTimeBy(600)

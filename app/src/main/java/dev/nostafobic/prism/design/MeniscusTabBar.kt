@@ -173,7 +173,7 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
             Box(
                 Modifier.offset { IntOffset((centre(i) - slot / 2f).roundToInt(), top.roundToInt()) }
                     .size(with(density) { slot.toDp() }, BarHeight)
-                    .semantics { contentDescription = if (tab.badge > 0) "${tab.label}, ${tab.badge} active" else tab.label }
+                    .semantics { contentDescription = tab.spoken }
                     .flyTarget(fly, "tab:${tab.key}")
                     .selectable(selected = active, onClick = { if (!active) PrismHaptics.select(view) else PrismHaptics.tap(view); onSelect(tab.key) },
                         role = Role.Tab, interactionSource = source, indication = null),
@@ -182,7 +182,9 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
                 Box(Modifier.graphicsLayer { alpha = (abs(x.value - centre(i)) / (slot * 0.6f)).coerceIn(0f, 1f) * 0.62f }) {
                     PrismIcon(tab.icon, null, size = 22.dp, tint = ink)
                 }
-                if (tab.badge > 0) Box(Modifier.align(Alignment.Center).offset(x = 11.dp, y = (-10).dp).size(8.dp).clip(CircleShape).background(p.blue))
+                // rc8: red while something new is running or waiting there (TabDots).
+                if (tab.badge > 0 || tab.dot) Box(Modifier.align(Alignment.Center).offset(x = 11.dp, y = (-10).dp).size(8.dp).clip(CircleShape)
+                    .background(if (tab.dot) PrismColors.Critical else p.blue))
             }
         }
         // The ball: the icon of the tab it's over, and that tab's name beneath it. beta79: read through derivedStateOf, so

@@ -513,6 +513,8 @@ fun <T> GlassSegmented(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     lens: SegmentLens? = null,
+    // rc8 (owner: "mark receive button too"): options with something new running or waiting, a red dot by the label.
+    dots: Set<T> = emptySet(),
 ) {
     val shape = RoundedCornerShape(PrismRadius.control)
     val view = LocalView.current
@@ -584,10 +586,17 @@ fun <T> GlassSegmented(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    // beta78: the label lights up as the highlight comes over it (dragged or sliding), read when drawn.
-                    PrismText(label, style = Prism.type.label, color = PrismColors.Muted, maxLines = 1)
-                    PrismText(label, Modifier.graphicsLayer { alpha = (1f - kotlin.math.abs(l.at.value - i)).coerceIn(0f, 1f) },
-                        style = Prism.type.label, color = PrismColors.White, maxLines = 1)
+                    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box {
+                            // beta78: the label lights up as the highlight comes over it (dragged or sliding), read when drawn.
+                            PrismText(label, style = Prism.type.label, color = PrismColors.Muted, maxLines = 1)
+                            PrismText(label, Modifier.graphicsLayer { alpha = (1f - kotlin.math.abs(l.at.value - i)).coerceIn(0f, 1f) },
+                                style = Prism.type.label, color = PrismColors.White, maxLines = 1)
+                        }
+                        if (key in dots) Box(Modifier.padding(start = 5.dp).size(7.dp)
+                            .semantics { contentDescription = "something new" }
+                            .background(PrismColors.Critical, androidx.compose.foundation.shape.CircleShape))
+                    }
                 }
             }
         }

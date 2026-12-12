@@ -2,14 +2,29 @@
 
 Newest first.
 
-## Next release candidate (not built yet) · 2026-12-12
+## 2.0.0-rc8 (being built) · 2026-12-12
 
-The bucket list's item 4: the two biggest files split into small ones. Nothing to see: the app works the same; this is for whoever works on PRISM next (N-265).
+The owner's rc8 list (red dots, the notice card, the hub's web page, swiping the card) and the bucket list's item 4: the two biggest files split into small ones. Decisions N-265…N-267.
+
+**Added**
+- **Red dots where something is going on** (N-266): a tab gets a red dot while something new runs or waits for your answer there, and loses it once you go to that tab: Hub → Share (files offered to this phone, files coming in or going out), Hub → Broadcast (the hub you joined is live), Media → Queue (downloads; its count turns red), Cloud → Backup (uploads and downloads). Inside the tab, the section gets its own dot until you open it: Share's Send and Receive, Broadcast's Watch, Backup's Active. The sides button (top left) has a dot while a tab on another side does.
 
 **Changed**
-- **Cloud's code is in small files, one part each:** the Cloud screen (2,758 lines) is now twelve files (sign-in, passphrase, home, the explorer, upload picker, Safe, Search, Backup, Settings…), and the cloud engine (2,493 lines) eleven (connection, sign-in, opening the cloud, account, Safe, folders, uploads, downloads, transfers, pictures). Every line moved unchanged; each file says at its top what it covers, and `docs/SKELETON.md` maps them.
+- **The notice card is frosted glass with a glow** (N-267): the app shows through the card, blurred, most solid at the top and clearer towards the bottom, as on ColorOS 17; it glows softly in the theme's colour and has a light rim. On phones older than Android 12 (no live blur) it's the solid card with the theme's colour rising from its lower half.
+- **The card's buttons are in the theme's colour** (N-267): Accept, the pills (Copy, Undo…) and the icon tile take the theme's accent (with its own text colour, or the other way round when the accent wouldn't show on the card); Decline stays red, or grey with a red ✕ in themes whose colour is red already. Error cards keep their red tile.
+- **The notice at the top goes after 3 seconds** (was 10): files still wait on Hub → Share → Receive.
+- **The notice card only moves sideways:** it follows your finger left and right and flies off past a line; up and down does nothing, so a slip of the finger doesn't drag it around.
+- **Cloud's code is in small files, one part each** (N-265): the Cloud screen (2,758 lines) is now twelve files (sign-in, passphrase, home, the explorer, upload picker, Safe, Search, Backup, Settings…), and the cloud engine (2,493 lines) eleven (connection, sign-in, opening the cloud, account, Safe, folders, uploads, downloads, transfers, pictures). Every line moved unchanged; each file says at its top what it covers, and `docs/SKELETON.md` maps them. The app works the same.
 
-**Test this** (with the next release candidate)
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-rc8 (316)`.
+- [ ] Be on Media, and send files to this phone from another device: Hub's tab isn't showing, so the sides button (top left) has a red dot; open Hub: Share has a dot; open Share: its dot goes and Receive has one; open Receive: gone.
+- [ ] Start a download, then go to another tab: Queue's count is red; open Queue: back to its usual colour.
+- [ ] Upload a file to Cloud and leave Backup before it starts: Backup has a dot; open Backup on Done: Active has a dot; tap Active: gone.
+- [ ] Join a hub that is broadcasting: Broadcast has a dot, and Watch inside it.
+- [ ] Trigger a toast (copy a link) on a busy page: the card is frosted (the page shows through, blurred, more towards the bottom), with a soft glow in the theme's colour around it. Try it in Light and in the phone's dark mode.
+- [ ] Files offered to this phone: Accept is in the theme's colour, Decline red (grey with a red ✕ in Sorbet or Kiln); the card goes after 3 seconds.
+- [ ] Drag the card up or down: it doesn't move. Drag it sideways a thumb's width or more: it flies off; less, and it springs back.
 - [ ] One pass through Cloud: it opens (or signs in and unlocks), Files → a folder, upload a file and a folder, download and open one, play a song and a video, Search finds a file, Backup lists the transfers (Stop all, Retry), Settings → Tidy now.
 - [ ] The Safe: unlock (PIN or passphrase, fingerprint), move a file into it and back out, lock it.
 - [ ] From other sides: Files → Upload to Cloud, Open with PRISM / Upload to PRISM Cloud from another app, a cloud video in the mini player.

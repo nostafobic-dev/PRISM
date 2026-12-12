@@ -38,8 +38,8 @@ import dev.nostafobic.prism.design.BannerAction
  * and phones that joined it are asked the same way. In the background, a notification opens it.
  */
 
-/** How long a notice at the top stays before it goes by itself (rc7, the owner's 10 seconds). */
-internal const val NOTICE_SHOWN_MS = 10_000L
+/** How long a notice at the top stays before it goes by itself (rc7: 10 s; rc8, owner: "reduce … from 10 to 3 second"). */
+internal const val NOTICE_SHOWN_MS = 3_000L
 
 /** Whether a PRISM screen that asks about incoming files is showing (then no notification is posted). */
 internal object IncomingAlert {
@@ -97,7 +97,7 @@ internal fun IncomingFiles(framed: Boolean = true) {
     val shownKey = request?.let { it.from + it.files.joinToString { f -> f.id } } ?: notice?.key
     val putOff = { request?.let { r -> later = later + r.files.map { it.id } } ?: notice?.let { RoomNotices.dismiss(it.key) }; Unit }
     // rc7 (owner: "the notification for the confirmation stays forever, it should stay for 10 seconds only"): each notice
-    // goes by itself after 10 s, as if swiped away (Later): files still wait on Hub → Share → Receive.
+    // goes by itself after NOTICE_SHOWN_MS (3 s since rc8), as if swiped away (Later): files still wait on Hub → Share → Receive.
     val hide by androidx.compose.runtime.rememberUpdatedState(putOff)
     androidx.compose.runtime.LaunchedEffect(shownKey) {
         if (shownKey == null) return@LaunchedEffect

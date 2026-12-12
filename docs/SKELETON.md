@@ -68,6 +68,7 @@ dispatch is the `when (current)` in `PrismApp` (`AppChrome.kt`).
 | `SystemCheck.kt`, `FrameStats.kt` | Phone check during the opening (into the beta log); JankStats per tab. |
 | `BackgroundGuide.kt`, `PhoneMaker.kt` | "Let PRISM run in the background" guide per phone maker, Reconnect, one-tap battery Allow. |
 | `OpeningProgress.kt` | Despite the name, shared: progress ring/bar of a cloud file being opened (`OpeningRing`, `OpeningBar`). |
+| `TabDots.kt` | rc8: red dots on tabs and their sections (`TabDots` book of what runs or waits per place, `DotSources` fed in `PrismApp` from `Sharing`, `GrabStore.downloads` and `Cloud.transfers`, `Looking(place)` marks a place seen; drawn by `GlassTab.dot`, `GlassSegmented(dots = …)` / `SubTabs(dots = …)` and the side button). |
 | `IncomingFiles.kt`, `ShareNotices.kt` | Hub notices shown on every side (see Hub); rc4: drawn in the frame's chrome above the toasts (`PrismScaffold(notices = …)`), above the picture viewer while it's open. |
 | `TransferNotices.kt` | rc4: the notification helpers every transfer shares (`LiveUpdate.promote`, `shortBytes`, `bytesLine`, `paceLine`) and the hub's sending/receiving notifications (`HubTransferNotices`, started by `Sharing.attach` and `HubService`). |
 
@@ -281,7 +282,7 @@ Rules: no `androidx.compose.material*`, ever; spacing `PrismSpace`, radii `Prism
 | `Glass.kt`, `Backdrop.kt` | Solid surfaces (`glass`; rc7: rc5's frost taken back, N-262) and the blurred backdrop the notice card samples (`FrostSource`, `drawFrost` with `grey`, `frost`) |
 | `Sheet.kt` | rc5: `PrismSheet`, every pop-up (`GlassDialog`, `GlassMenu`, `GlassSelect`'s choices): slide-up sheet, a right side panel in landscape, drag/pull/tap/Back to close (rc7: a solid card over a plain shade, `SHEET_SHADE`) |
 | `GlassTabBar.kt`, `MeniscusTabBar.kt`, `PageMotion.kt`, `PrismOverscroll.kt` | Tab bars, page switch/glide/swipe (rc6: `HeaderPin` keeps several marks, so a view's own pages can pin their band under the view switch's; `rememberPartSlide`/`partSlide` glide a part of a list that changes in place, a series among the videos), pull mark (beta98: the pill's edges, zoom and pops take the Motion style's springs, `PillEdges.lead/trail(style)`; segmented switches in `Controls.kt` use `motion.tab()`) |
-| `Toast.kt`, `Banner.kt`, `Alerts.kt` | rc7: one ColorOS 17 card for toasts and notices, the same in every theme (`NoticeBody`, `NoticeColors` `NoticeLight`/`NoticeDark` by the phone's dark mode, `NoticeType`, round call buttons for accept/decline, the only frost left); Toasts (rc4: one at a time, the newest morphing into the card showing; `ToastGlyph`, `toastParts` title/line, `FloatingCard` shared with notices, `GlyphTile`, `NoticePill`, `glyphInk`; the host sits at the top in `PrismShell` and `BroadcastActivity`), top notices (`TopBanner(actions = BannerAction…, framed)` on the same card: the compact ask used by `IncomingFiles`), error/warning marks and notes |
+| `Toast.kt`, `Banner.kt`, `Alerts.kt` | rc7: one ColorOS 17 card for toasts and notices, the same in every theme (`NoticeBody`, `NoticeColors` `NoticeLight`/`NoticeDark` by the phone's dark mode, `NoticeType`, round call buttons for accept/decline, the only frost left; rc8: `noticeGlass` blur under a top-to-bottom fade, the accent glow, buttons from `noticeAccent`/`noticeDecline`, sideways-only `dragToDismiss`); Toasts (rc4: one at a time, the newest morphing into the card showing; `ToastGlyph`, `toastParts` title/line, `FloatingCard` shared with notices, `GlyphTile`, `NoticePill`, `glyphInk`; the host sits at the top in `PrismShell` and `BroadcastActivity`), top notices (`TopBanner(actions = BannerAction…, framed)` on the same card: the compact ask used by `IncomingFiles`), error/warning marks and notes |
 | `Media.kt`, `Skeleton.kt`, `TransferRate.kt` | Player controls, loading skeletons, speed/time left |
 | `ClockDial.kt` | A 12-hour clock face with one draggable hand (beta97: Pick a time…) |
 | `CodeBoxes.kt`, `PinField.kt`, `SecureKeys.kt`, `SecretEntry.kt` | Code boxes and copy, PRISM's own PIN pad and keyboard |
@@ -306,6 +307,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Player (section 6) | Media, Files, Cloud, Hub Watch | playback everywhere |
 | `cloud/CloudStreams.kt` | Cloud, Player | cloud playback |
 | `IncomingFiles.kt`, `ShareNotices.kt` | Hub, frame (all sides) | notices and the transfer ring |
+| `TabDots.kt` | frame ← Hub (`Sharing`), Media (downloads), Cloud (transfers); Share, Broadcast, Backup sections | red dots |
 | `Models.kt` (`Preferences`, `GrabStore`) | everything | settings, queue |
 | `Storage.kt` | Media, Hub, Cloud, Files | where files are saved |
 | `OpeningProgress.kt` | Cloud, Files, design | open progress rings |
@@ -318,6 +320,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 |---|---|
 | Taps ignored after pull to refresh, the pull mark, the bottom dots | `design/PrismOverscroll.kt` (`PrismOverscroll`, `PullToRefresh`) |
 | Crash when switching sides/tabs, wrong tab after swipe | `ui/shell/PrismShell.kt`, `design/PageMotion.kt`, the tab bar in use (`design/GlassTabBar.kt` / `design/MeniscusTabBar.kt`), `AppChrome.kt` (dispatch) |
+| A red dot that won't go, or is missing | `TabDots.kt` (rules, sources), `AppChrome.kt` (feeds it, tab seen), the section's screen (`ShareScreen.kt`, `HubScreen.kt` Broadcast, `CloudBackupPage.kt`) |
 | Top bar, You sheet, hub mark, theme switch | `AppChrome.kt` (+ `ThemeGallery.kt`, `StylePicker.kt`, `AppIcons.kt`) |
 | Opening / splash / launcher icon | `PrismActivity.kt`, `PrismIntro.kt`, `IntroScenes.kt`, `SplashLooks.kt`, `AppIcons.kt`, manifest aliases |
 | Subtitles missing after a download, Save subtitles only | `MediaEngine.kt` (`fetchCaption`, `downloadCaption`, `captionByYtDlp`, `CaptionText`), `FastYouTube.kt` (`asVtt`) |

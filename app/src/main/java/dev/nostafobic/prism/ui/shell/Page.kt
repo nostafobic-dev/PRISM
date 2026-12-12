@@ -150,11 +150,12 @@ fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = n
  * tab, like on every other tab; the views change by tapping the switch or dragging its highlight.
  */
 @Composable
-fun <T> SubTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, content: @Composable (T) -> Unit) {
+fun <T> SubTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, dots: Set<T> = emptySet(),
+    content: @Composable (T) -> Unit) {
     val index = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
     val lens = dev.nostafobic.prism.design.rememberSegmentLens(index)
     CompositionLocalProvider(LocalPageHeader provides {
-        GlassSegmented(options, selected, onSelect, Modifier.fillMaxWidth(), lens = lens)
+        GlassSegmented(options, selected, onSelect, Modifier.fillMaxWidth(), lens = lens, dots = dots)
     }) {
         // beta63 (owner): the view opens with PRISM's page motion, from the switch you tapped; the title and switch,
         // the same on both views, stay still.

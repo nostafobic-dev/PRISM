@@ -130,7 +130,10 @@ internal fun HubScreen(store: GrabStore, prefs: Preferences, tab: Destination, g
     when (tab) {
         // beta94: the clipboard is Share's third view (it was a tab of its own).
         Destination.HubShare -> ShareTab(go) { if (snapshot.running) ClipboardPage(snapshot, model, null, title = "Share") else HubGate("Share", notifications) }
-        Destination.HubBroadcast -> SubTabs(listOf(false to "Go live", true to "Watch"), watching, { watching = it }) { watch ->
+        // rc8: Watch gets a red dot when the hub this phone joined goes live, until it's opened.
+        Destination.HubBroadcast -> SubTabs(listOf(false to "Go live", true to "Watch"), watching, { watching = it },
+            if (TabDots.dots.collectAsStateWithLifecycle().value.dot(DotSources.BROADCAST_WATCH)) setOf(true) else emptySet()) { watch ->
+            Looking(DotSources.BROADCAST_WATCH, watch)
             if (watch) WatchPage(go) else BroadcastStudio(null)
         }
         Destination.HubSettings -> HubSettingsPage(store, prefs, snapshot)
