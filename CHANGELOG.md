@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2.0.0-rc8 (being built) · 2026-12-12
+## 2.0.0-rc8 · 2026-12-12
 
 The owner's rc8 list (red dots, the notice card, the hub's web page, swiping the card) and the bucket list's item 4: the two biggest files split into small ones. Decisions N-265…N-268.
 
