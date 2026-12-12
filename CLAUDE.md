@@ -24,13 +24,31 @@ Read `docs/NEXT_SESSION.md` › Now and the latest few Live log entries first (t
 - Read animated values in layout/draw lambdas; no timer-driven recomposition of whole screens.
 - Long-running work must be cancellable and must destroy its process on cancel.
 - Port logic from `reference/v1.2.0/` only after checking its findings in `docs/reference/v1.2.0-master-audit.md`. Never edit `reference/`. It is kept out of the public repo (`.gitignore`); it is only in the owner's zips.
+- Hub web pages (`app/src/main/assets/hub/`, N-268): lengths in rem (px only for hairlines ≤ 1.5 px and media queries; `Rc8Test` checks); the root size comes from the screen (vw/svh), and an upright touch screen takes the phone layout. Check changes with the preinstalled Playwright at a phone size, a zoomed phone (e.g. 328×600 at DPR 3.9, as ColorOS's larger text does) and desktop: same proportions, Send and pairing without scrolling.
+
+## Skills (owner, 2026-12-12: "use them from now on")
+`.claude/skills/` holds the owner's `personal-app-standards` and seven skills from [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (v2.15.0, commit `24355cf`, MIT: `.claude/skills/UI-UX-PRO-MAX-LICENSE`; N-269).
+- **Any UI change** (app screens, design kit, web pages): use `ui-ux-pro-max` and `personal-app-standards`. Search one concern at a time, e.g. `python3 .claude/skills/ui-ux-pro-max/scripts/search.py "badge count screen reader" --domain ux`, and `--stack jetpack-compose` for Compose code (the web pages are plain HTML/CSS, no framework). Before handing over app UI, go through `ui-ux-pro-max/references/pro-rules.md` › Pre-Delivery Checklist.
+- **Who wins:** the owner's request › these rules (design kit, no Material, `PrismSpace`/`PrismColors`/`Prism.type`, the decisions in DECISIONS) › `personal-app-standards` › the other skills, whose results are suggestions. Never bring Tailwind, shadcn, GSAP or Material into the app; don't write the skills' `design-system/` output (`--persist`) into the repo unless asked.
+- `design-system`, `brand`, `design`, `ui-styling`, `banner-design`, `slides` are for web, brand and marketing work (store graphics, banners, slides); use them only when the task is that.
+- **Privacy:** `design`'s logo, icon and CIP generators send prompts to outside AI services (Gemini, Atlas Cloud, MuAPI, UberLLM) with API keys: ask the owner first, never commit keys or `.env` files. `ui-styling/scripts/shadcn_add.py` runs `npx`: not for PRISM. Keep project details out of search queries.
+- **Updating them:** clone the repo into the scratchpad, read what changed (SKILL.md files and scripts), copy its `.claude/skills/*` over these, note the new commit here.
 
 ## Build & test
 ```sh
 export ANDROID_HOME=/root/android-sdk     # cloud container; Android Studio sets this itself
-./gradlew :app:testDebugUnitTest --console=plain   # unit + screenshot tests → app/build/screenshots/*.png
-./gradlew :app:assembleDebug --console=plain
+# A fresh cloud container has no SDK (no $ANDROID_HOME/platforms): install it once (≈ 2 min), from the repo root:
+#   mkdir -p $ANDROID_HOME/cmdline-tools && curl -sSfL -o /tmp/clt.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
+#   unzip -q -o /tmp/clt.zip -d $ANDROID_HOME/cmdline-tools && mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
+#   yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --sdk_root=$ANDROID_HOME "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+#   echo "sdk.dir=$ANDROID_HOME" > local.properties     # gitignored
+# In the cloud, always pass -I tools/cloud/mirror.gradle (Maven Central answers 429 there; this routes it through Google's mirror).
+./gradlew -I tools/cloud/mirror.gradle :app:testDebugUnitTest --tests '*X*' --console=plain   # focused, while working
+./gradlew -I tools/cloud/mirror.gradle :app:testDebugUnitTest --console=plain   # full suite ≈ 15 min: run it in the background
+./gradlew -I tools/cloud/mirror.gradle :app:lintDebug :app:assembleOptimized --console=plain   # before each APK (≈ 5 min)
 ```
-- Look at the screenshot PNGs after any UI change, cropped to what changed.
-- Maven Central sometimes answers 429 in the cloud container. Retry with `--max-workers=1` after a pause.
+- Unit + screenshot tests write `app/build/screenshots/*.png`; look at them after any UI change, cropped to what changed. Results: sum `tests`/`failures`/`errors` over `app/build/test-results/testDebugUnitTest/*.xml`.
+- APK: `app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`; check it with `$ANDROID_HOME/build-tools/36.0.0/aapt2 dump badging <apk> | head -1`, copy it to the scratchpad as `PRISM-<version>-arm64-v8a-optimized.apk` and send it to the owner.
+- A new release: `versionCode`/`versionName` in `app/build.gradle.kts`, the README's status line and APK table, a CHANGELOG entry with **Test this**, the Now line (next versionCode and decision number).
+- If Maven still answers 429, retry with `--max-workers=1` after a pause.
 - Commit messages: `M<n>: <what changed>`.
