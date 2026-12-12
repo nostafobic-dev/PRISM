@@ -1,0 +1,277 @@
+// Cloud › Files tab home: the hero card, kinds, starred and special folders, the Safe card, albums.
+// Part of the Cloud side: see docs/SKELETON.md › 4.
+
+package dev.nostafobic.prism
+
+import android.text.format.Formatter
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import dev.nostafobic.prism.design.entrance
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import dev.nostafobic.prism.design.toneCard
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.unit.sp
+import dev.nostafobic.prism.cloud.CameraBackup
+import dev.nostafobic.prism.cloud.Cloud
+import dev.nostafobic.prism.cloud.CloudIndex
+import dev.nostafobic.prism.cloud.CloudNode
+import dev.nostafobic.prism.cloud.makeFolder
+import dev.nostafobic.prism.cloud.refresh
+import dev.nostafobic.prism.cloud.thumbnail
+import dev.nostafobic.prism.design.GlassPanel
+import dev.nostafobic.prism.design.LocalToast
+import dev.nostafobic.prism.design.Prism
+import dev.nostafobic.prism.design.PrismIcon
+import dev.nostafobic.prism.design.PrismRadius
+import dev.nostafobic.prism.design.PrismSpace
+import dev.nostafobic.prism.design.PrismText
+import dev.nostafobic.prism.design.prismClickable
+import dev.nostafobic.prism.ui.shell.LargeTitle
+import dev.nostafobic.prism.ui.shell.PrismPage
+import kotlinx.coroutines.flow.first
+
+/** The Cloud home (beta34): like the Files side's, with the cloud's own card and the Safe. */
+@Composable
+internal fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, open: (String) -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val version by cloud.version.collectAsState()
+    val problem by cloud.problem.collectAsState()
+    val index = cloud.engine?.index
+    val all = remember(version) { index?.all()?.toList().orEmpty() }
+    val usage = remember(version) { index?.usage() ?: (0L to 0) }
+    val special = remember(all) { all.filter { it.folder && it.parent == CloudIndex.ROOT && it.name in BACKUP_FOLDERS }.sortedBy { it.name } }
+    val stats = remember(all) {
+        val files = all.filter { !it.folder }
+        fun of(key: String) = files.filter { kindOf(it) == key }.let { it.size to it.sumOf { n -> n.size } }
+        CLOUD_KINDS.associate { (key, _) -> key to of(key) }
+    }
+    var newFolder by remember { mutableStateOf(false) }
+    val stars by dev.nostafobic.prism.cloud.CloudStars.ids.collectAsState()
+    LaunchedEffect(Unit) { dev.nostafobic.prism.cloud.CloudStars.load(context) }
+    val starred = remember(all, stars) {
+        val index = cloud.engine?.index
+        all.filter { it.folder && it.id in stars }.sortedBy { it.name.lowercase() }
+            .map { it to (index?.path(it.parent)?.joinToString(" / ") { n -> n.name }?.ifBlank { null } ?: "Your cloud") }
+    }
+    dev.nostafobic.prism.design.PullToRefresh({ cloud.refresh(); kotlinx.coroutines.delay(900) }) {
+        CloudHomeContent(account, usage.second.toLong(), all.count { it.folder }, Formatter.formatShortFileSize(context, usage.first), stats, special,
+            starred = starred,
+            onUpload = { open(UPLOAD + CloudIndex.ROOT) }, onFolder = { newFolder = true },
+            onSync = { cloud.refresh(); toast.show("Checking for changes") }, openSafe = openSafe, open = open,
+            banner = { CloudConnectionCard(cloud, problem) }, albums = { CloudAlbums(cloud, version, open) })
+    }
+    if (newFolder) NewFolderDialog(true, false, { newFolder = false }) { name, encrypted ->
+        newFolder = false
+        cloud.makeFolder(CloudIndex.ROOT, name, encrypted) { error -> if (error != null) toast.show(error, error = true) }
+    }
+}
+
+/** What the Cloud home shows, for the screen and its screenshot test. [stats] is count and bytes per kind. */
+@Composable
+internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: String, stats: Map<String, Pair<Int, Long>>, special: List<CloudNode>,
+    onUpload: () -> Unit, onFolder: () -> Unit, onSync: () -> Unit, openSafe: () -> Unit, open: (String) -> Unit, banner: @Composable () -> Unit = {},
+    albums: @Composable () -> Unit = {}, starred: List<Pair<CloudNode, String>> = emptyList()) {
+    val context = LocalContext.current
+    PrismPage {
+        LargeTitle("Cloud", account)
+        // beta51: a connection problem (with Reconnect) or the one-time background tip, above everything else.
+        banner()
+        HeroCard(files, folders, size, onUpload, onFolder, onSync)
+        SafeCard(openSafe)
+        GroupLabel("Kinds")
+        CLOUD_KINDS.chunked(2).forEach { pair ->
+            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
+                pair.forEach { (key, label) ->
+                    val (count, bytes) = stats[key] ?: (0 to 0L)
+                    KindTile(label, "$count · ${Formatter.formatShortFileSize(context, bytes)}",
+                        cloudKindIcon(key), Modifier.weight(1f).fillMaxHeight()) { open("kind:$key") }
+                }
+                if (pair.size == 1) Box(Modifier.weight(1f))
+            }
+        }
+        albums()
+        GroupLabel("Places")
+        GlassPanel(spacing = PrismSpace.xs, contentPadding = androidx.compose.foundation.layout.PaddingValues(PrismSpace.s)) {
+            PlaceRow(R.drawable.ic_folder_grid, "Cloud Explorer", "$folders folder${if (folders == 1) "" else "s"} · $files file${if (files == 1L) "" else "s"}") {
+                open(dirPlace(CloudIndex.ROOT))
+            }
+            // beta97 (owner): the folders you starred, a tap away.
+            starred.forEach { (node, path) -> PlaceRow(R.drawable.ic_star_filled, node.name, path) { open(dirPlace(node.id)) } }
+            special.forEach { node ->
+                PlaceRow(when (node.name) {
+                    CameraBackup.FOLDERS -> R.drawable.ic_backup
+                    CameraBackup.FOLDER -> R.drawable.ic_photo
+                    "App backups" -> R.drawable.ic_apps
+                    else -> R.drawable.ic_phone
+                }, node.name, when (node.name) {
+                    CameraBackup.FOLDERS -> "Folders backed up from the phone"
+                    CameraBackup.FOLDER -> "The old camera-roll backup"
+                    "App backups" -> "Apps saved from the phone"
+                    else -> "Files sent from the phone"
+                }) { open(dirPlace(node.id)) }
+            }
+        }
+    }
+}
+
+@DrawableRes private fun cloudKindIcon(key: String) = when (key) {
+    "photos" -> R.drawable.ic_image
+    "videos" -> R.drawable.ic_video
+    "audio" -> R.drawable.ic_music
+    else -> R.drawable.ic_doc
+}
+
+/** The cloud's photos and videos, newest first, grouped by the album each shows in. */
+private fun cloudAlbumMembers(cloud: Cloud): Map<String, List<CloudNode>> {
+    val shelf = dev.nostafobic.prism.photos.PhotoAlbums.cloud
+    val out = LinkedHashMap<String, MutableList<CloudNode>>()
+    cloud.engine?.index?.all()?.filter { !it.folder && it.kind == CloudNode.Kind.Image }?.sortedByDescending { cloudDate(it) }?.forEach { n ->
+        shelf.albumOf(n.id)?.let { out.getOrPut(it) { ArrayList() }.add(n) }
+    }
+    return out
+}
+
+/** The Cloud home's Albums section, and Look-alikes under it. New uploads are sorted as the home opens or the cloud changes. */
+@Composable
+private fun CloudAlbums(cloud: Cloud, cloudVersion: Long, open: (String) -> Unit) {
+    val context = LocalContext.current
+    val albums = dev.nostafobic.prism.photos.PhotoAlbums
+    val side = dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud
+    LaunchedEffect(Unit) { albums.load(context) }
+    val work by albums.cloud.work.collectAsState()
+    val version by albums.cloud.version.collectAsState()
+    val set by albums.albums.collectAsState()
+    LaunchedEffect(cloudVersion) { if (albums.cloudOpen(cloud)) albums.refresh(context, side) { albums.cloudItems(cloud) } }
+    val members = remember(cloudVersion, version) { cloudAlbumMembers(cloud) }
+    val cards = remember(members, set) {
+        albumCards(set, members.mapValues { it.value.size }) { key ->
+            val newest = members[key]?.firstOrNull { it.thumb != null }
+            (newest?.id to newest?.thumb) to newest?.let { n -> suspend { cloud.thumbnail(n) } }
+        }
+    }
+    AlbumsSection(work, cards, "in your cloud from its small preview, here on the phone (never the Safe's)",
+        onSort = { if (albums.cloudOpen(cloud)) albums.sort(context, side) { albums.cloudItems(cloud) } },
+        onStop = { albums.stop(side) }, onEdit = { open(ALBUMS_EDIT) }, open = open)
+}
+
+@Composable
+internal fun CloudAlbumsEdit(cloud: Cloud, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val albums = dev.nostafobic.prism.photos.PhotoAlbums
+    val version by albums.cloud.version.collectAsState()
+    val cloudVersion by cloud.version.collectAsState()
+    val set by albums.albums.collectAsState()
+    val counts = remember(version, cloudVersion, set) { cloudAlbumMembers(cloud).mapValues { it.value.size } }
+    // beta79: an album of your own can be filled from cloud folders, on a page of its own.
+    var folderFor by rememberSaveable { mutableStateOf<String?>(null) }
+    dev.nostafobic.prism.design.PageSwitch(folderFor, label = "Album folders", forward = { _, to -> to != null }) { key ->
+        if (key == null) AlbumsEditPage(counts, onBack, side = "cloud", onFolders = { folderFor = it },
+            onSortAgain = {
+                if (albums.cloudOpen(cloud)) { albums.sortAgain(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) { albums.cloudItems(cloud) }; toast.show("Sorting your cloud's photos again") }
+            })
+        else CloudFolderPage(cloud, "Fill ${set.label(key)}", "Photos in the folders you choose, now and later, go into this album.",
+            set.folders[key].orEmpty().filter { it.startsWith("cloud:") }.map { it.removePrefix("cloud:") }.toSet(), close = { folderFor = null }) { path ->
+            albums.edit(context) { it.toggleFolder(key, "cloud:$path") }
+            folderFor = null
+        }
+    }
+}
+
+/** The black hero card: how much is in the cloud, and the three things you do most. */
+@Composable
+internal fun HeroCard(files: Long, folders: Int, size: String, onUpload: () -> Unit, onFolder: () -> Unit, onSync: () -> Unit) {
+    val p = Prism.palette
+    val shape = RoundedCornerShape(PrismRadius.card)
+    // beta79 (owner: near-white in some dark themes): the theme's own tones, not the fixed hero colour.
+    Column(
+        Modifier.entrance().fillMaxWidth().toneCard(shape).padding(PrismSpace.xl),
+        verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).background(p.accent, CircleShape), contentAlignment = Alignment.Center) {
+                PrismIcon(R.drawable.ic_cloud, null, size = 20.dp, tint = p.onAccent)
+            }
+            PrismText("Telegram Cloud", style = Prism.type.headline, color = p.ink.copy(alpha = 0.85f))
+            Box(Modifier.weight(1f))
+            PrismIcon(R.drawable.ic_lock, "Encrypted on this phone", size = 16.dp, tint = p.muted)
+        }
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            dev.nostafobic.prism.design.CountUp(files, style = Prism.type.largeTitle.copy(fontSize = 56.sp, lineHeight = 60.sp), color = p.ink)
+            PrismText(if (files == 1L) "file" else "files", Modifier.padding(bottom = 10.dp), style = Prism.type.title, color = p.muted)
+        }
+        PrismText("in $folders folder${if (folders == 1) "" else "s"} · $size · safe in your account", style = Prism.type.callout, color = p.muted)
+        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            HeroAction(R.drawable.ic_cloud_upload, "Upload", Modifier.weight(1f), onUpload)
+            HeroAction(R.drawable.ic_folder_add, "Folder", Modifier.weight(1f), onFolder)
+            HeroAction(R.drawable.ic_history, "Sync", Modifier.weight(1f), onSync)
+        }
+    }
+}
+
+@Composable
+private fun HeroAction(@DrawableRes icon: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
+    val p = Prism.palette
+    val shape = RoundedCornerShape(22.dp)
+    Column(
+        modifier.heightIn(min = 84.dp).prismClickable(label = label, depth = 0.94f, haptic = true, shape = shape, onClick = onClick)
+            .clip(shape).background(p.well, shape).padding(vertical = PrismSpace.m),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PrismSpace.s, Alignment.CenterVertically),
+    ) {
+        PrismIcon(icon, null, size = 22.dp, tint = p.ink)
+        PrismText(label, style = Prism.type.label, color = p.ink)
+    }
+}
+
+/** The card that opens the Safe: beta79, a deep gradient of the theme's own accent (it was the same violet in every theme). */
+@Composable
+internal fun SafeCard(open: () -> Unit) {
+    val p = Prism.palette
+    val shape = RoundedCornerShape(PrismRadius.card)
+    Row(
+        Modifier.entrance().fillMaxWidth().prismClickable(label = "Open the Safe", shape = shape, lift = true, onClick = open)
+            .clip(shape).background(Brush.linearGradient(dev.nostafobic.prism.design.safeColours(p)), shape)
+            .padding(PrismSpace.xl),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.l), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(52.dp).background(Color(0x33FFFFFF), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+            PrismIcon(R.drawable.ic_lock, null, size = 24.dp, tint = dev.nostafobic.prism.design.safeKey(p))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+            PrismText("Safe", style = Prism.type.title, color = Color.White)
+            PrismText("Its own passphrase and fingerprint. Only you can open it.", style = Prism.type.callout, color = Color.White.copy(alpha = 0.8f))
+        }
+        PrismIcon(R.drawable.ic_chevron, null, size = 20.dp, tint = Color.White)
+    }
+}
+
+// -------------------------------------------------------------------------------------------------
+// Search, Backup and Settings tabs (N-39)
+// -------------------------------------------------------------------------------------------------

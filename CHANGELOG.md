@@ -2,6 +2,18 @@
 
 Newest first.
 
+## Next release candidate (not built yet) · 2026-12-12
+
+The bucket list's item 4: the two biggest files split into small ones. Nothing to see: the app works the same; this is for whoever works on PRISM next (N-265).
+
+**Changed**
+- **Cloud's code is in small files, one part each:** the Cloud screen (2,758 lines) is now twelve files (sign-in, passphrase, home, the explorer, upload picker, Safe, Search, Backup, Settings…), and the cloud engine (2,493 lines) eleven (connection, sign-in, opening the cloud, account, Safe, folders, uploads, downloads, transfers, pictures). Every line moved unchanged; each file says at its top what it covers, and `docs/SKELETON.md` maps them.
+
+**Test this** (with the next release candidate)
+- [ ] One pass through Cloud: it opens (or signs in and unlocks), Files → a folder, upload a file and a folder, download and open one, play a song and a video, Search finds a file, Backup lists the transfers (Stop all, Retry), Settings → Tidy now.
+- [ ] The Safe: unlock (PIN or passphrase, fingerprint), move a file into it and back out, lock it.
+- [ ] From other sides: Files → Upload to Cloud, Open with PRISM / Upload to PRISM Cloud from another app, a cloud video in the mini player.
+
 ## 2.0.0-rc7 · 2026-12-12
 
 The owner's rc6 test list: fixes and taking frosted glass back. Decisions N-261…N-264.

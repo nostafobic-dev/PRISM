@@ -1,0 +1,227 @@
+// Cloud › Settings tab: folder list, Tidy now, sign out, start over, Free up space / Bring back.
+// Part of the Cloud side: see docs/SKELETON.md › 4.
+
+package dev.nostafobic.prism
+
+import android.text.format.DateUtils
+import android.text.format.Formatter
+import dev.nostafobic.prism.files.PhoneFiles
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import dev.nostafobic.prism.cloud.CameraBackup
+import dev.nostafobic.prism.cloud.Cloud
+import dev.nostafobic.prism.cloud.CloudNode
+import dev.nostafobic.prism.cloud.bringBack
+import dev.nostafobic.prism.cloud.deletePhoneBackups
+import dev.nostafobic.prism.cloud.forgetCloudKey
+import dev.nostafobic.prism.cloud.forgetSafeKey
+import dev.nostafobic.prism.cloud.loadTidy
+import dev.nostafobic.prism.cloud.logout
+import dev.nostafobic.prism.cloud.tidyLog
+import dev.nostafobic.prism.design.ButtonKind
+import dev.nostafobic.prism.design.GlassButton
+import dev.nostafobic.prism.design.GlassDialog
+import dev.nostafobic.prism.design.GlassPanel
+import dev.nostafobic.prism.design.GlassProgress
+import dev.nostafobic.prism.design.LocalToast
+import dev.nostafobic.prism.design.Note
+import dev.nostafobic.prism.design.Prism
+import dev.nostafobic.prism.design.PrismSpace
+import dev.nostafobic.prism.design.PrismText
+import dev.nostafobic.prism.design.SectionTitle
+import dev.nostafobic.prism.ui.shell.LargeTitle
+import dev.nostafobic.prism.ui.shell.PrismPage
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+
+/** The Cloud side's settings: the account, how this phone unlocks the cloud and the Safe, and signing out. */
+@Composable
+internal fun CloudSettingsPage(cloud: Cloud) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    // beta78: choosing a backup folder is a page of its own, sliding in over the settings.
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    dev.nostafobic.prism.design.PageSwitch(choosing, label = "Backup folder page", forward = { _, to -> to }) { open ->
+        if (open) BackupFolderPage(close = { choosing = false }) { folder ->
+            choosing = false
+            val now = CameraBackup.settings(context)
+            CameraBackup.save(context, now.copy(folders = (now.folders + folder.path).distinct()))
+            CameraBackup.runNow(context)
+            toast.show("${folder.name.ifBlank { "Internal storage" }} will be backed up")
+        } else CloudSettingsContent(cloud) { choosing = true }
+    }
+}
+
+/**
+ * beta96 (owner, item 14): Free up space (phone files whose exact copy is in the cloud leave the phone), Bring back
+ * (they come back where they were) and deleting this phone's backups from the cloud (folder backup turns off with it).
+ */
+@Composable
+private fun PhoneSpacePanel(cloud: Cloud) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val scope = rememberCoroutineScope()
+    val view = androidx.compose.ui.platform.LocalView.current
+    val fly = dev.nostafobic.prism.design.LocalFlyFx.current
+    val granted = dev.nostafobic.prism.files.PhoneFiles.granted
+    var freed by remember { mutableStateOf(dev.nostafobic.prism.cloud.PhoneSpace.freed(context)) }
+    var checking by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var found by remember { mutableStateOf<List<dev.nostafobic.prism.cloud.PhoneSpace.Copy>?>(null) }
+    var bringing by remember { mutableStateOf(false) }
+    var mine by remember { mutableStateOf<List<CloudNode>?>(null) }
+    var looking by remember { mutableStateOf(false) }
+    fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
+    GlassPanel {
+        SectionTitle("Space on this phone", if (freed.isEmpty()) null else "${freed.size} file${if (freed.size == 1) "" else "s"} freed · ${size(freed.sumOf { it.size })}")
+        Note("Free up space deletes files on this phone that have an exact copy in your cloud (checked by their content, not their name). Your cloud keeps them, and Bring back downloads them to where they were.")
+        if (!granted) Note("It needs All files access: open the Files side once to allow it.")
+        checking?.let { (n, of) ->
+            Note(if (of == 0) "Looking through this phone…" else "Checking $n of $of files…")
+            GlassProgress(if (of > 0) n.toFloat() / of else null)
+        }
+        dev.nostafobic.prism.design.ButtonRow {
+            GlassButton("Free up space", {
+                val engine = cloud.engine ?: return@GlassButton
+                scope.launch {
+                    checking = 0 to 0
+                    val list = runCatching { dev.nostafobic.prism.cloud.PhoneSpace.copies(engine.index, dev.nostafobic.prism.files.PhoneFiles.root) { n, of -> checking = n to of } }.getOrDefault(emptyList())
+                    checking = null
+                    if (list.isEmpty()) toast.show("Nothing to free: no file on this phone has a copy in your cloud") else found = list
+                }
+            }, Modifier.weight(1f), icon = R.drawable.ic_clean, kind = ButtonKind.Primary, enabled = granted && checking == null && cloud.engine != null)
+            if (freed.isNotEmpty()) GlassButton("Bring back", { bringing = true }, Modifier.weight(1f), icon = R.drawable.ic_download, kind = ButtonKind.Secondary)
+        }
+        GlassButton(if (looking) "Looking…" else "Delete this phone's backups", {
+            val engine = cloud.engine ?: return@GlassButton
+            scope.launch {
+                looking = true
+                val list = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nostafobic.prism.cloud.PhoneSpace.phoneBackups(context, engine.index) } }.getOrDefault(emptyList())
+                looking = false
+                if (list.isEmpty()) toast.show("No backups from this phone in your cloud") else mine = list
+            }
+        }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Danger, enabled = !looking && cloud.engine != null)
+    }
+    found?.let { list ->
+        GlassDialog({ found = null }, "Free up ${size(list.sumOf { it.node.size })}?", actions = {
+            GlassButton("Cancel", { found = null }, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+            GlassButton("Delete from phone", {
+                found = null
+                scope.launch {
+                    val removed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nostafobic.prism.cloud.PhoneSpace.free(context, list) }
+                    freed = dev.nostafobic.prism.cloud.PhoneSpace.freed(context)
+                    dev.nostafobic.prism.design.PrismHaptics.confirm(view)
+                    toast.show("Freed ${size(removed.sumOf { it.size })} · ${removed.size} file${if (removed.size == 1) "" else "s"}", error = removed.size < list.size)
+                }
+            }, kind = ButtonKind.Danger)
+        }) {
+            Note("${list.size} file${if (list.size == 1) " on this phone has" else "s on this phone have"} an exact copy in your cloud. ${if (list.size == 1) "It's" else "They're"} deleted from this phone; your cloud keeps ${if (list.size == 1) "it" else "them"}, and Bring back downloads ${if (list.size == 1) "it" else "them"} again.")
+            list.take(5).forEach { Note("• " + it.file.path.removePrefix(dev.nostafobic.prism.files.PhoneFiles.root.path).trimStart('/')) }
+            if (list.size > 5) Note("and ${list.size - 5} more")
+        }
+    }
+    if (bringing) GlassDialog({ bringing = false }, "Bring back ${size(freed.sumOf { it.size })}?", actions = {
+        GlassButton("Cancel", { bringing = false }, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton("Bring back", {
+            bringing = false
+            fly.fly(R.drawable.ic_download, "tab:cloud-backup")
+            cloud.bringBack(freed) { n -> freed = dev.nostafobic.prism.cloud.PhoneSpace.freed(context); toast.show("$n file${if (n == 1) " is" else "s are"} back on this phone") }
+        }, kind = ButtonKind.Primary)
+    }) { Note("${freed.size} file${if (freed.size == 1) "" else "s"} Free up space removed ${if (freed.size == 1) "is" else "are"} downloaded from your cloud to where ${if (freed.size == 1) "it was" else "they were"}. Their progress shows on Backup.") }
+    mine?.let { list ->
+        GlassDialog({ mine = null }, "Delete this phone's backups?", actions = {
+            GlassButton("Cancel", { mine = null }, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+            GlassButton("Delete ${list.size}", {
+                mine = null
+                // Folder backup turns off first, so nothing goes up again.
+                CameraBackup.save(context, CameraBackup.settings(context).copy(on = false, folders = emptyList()))
+                CameraBackup.stop(context)
+                cloud.deletePhoneBackups(list) { n -> dev.nostafobic.prism.design.PrismHaptics.confirm(view); toast.show("Deleted $n backup${if (n == 1) "" else "s"} from your cloud · Folder backup is off") }
+            }, kind = ButtonKind.Danger)
+        }) {
+            Note("${list.size} file${if (list.size == 1) "" else "s"} (${size(list.sumOf { it.size })}) that this phone's folder backup put in your cloud ${if (list.size == 1) "is" else "are"} deleted from your Telegram for good. The files on this phone stay. Folder backup turns off, so they aren't uploaded again. Other phones' backups and files you uploaded yourself aren't touched.")
+        }
+    }
+}
+
+@Composable
+private fun CloudSettingsContent(cloud: Cloud, addFolder: () -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val profile by cloud.profile.collectAsState()
+    var logout by remember { mutableStateOf(false) }
+    var forget by remember { mutableStateOf(false) }
+    var guide by remember { mutableStateOf(false) }
+    PrismPage {
+        LargeTitle("Settings", "Your account, keys and this phone. The Safe's settings are in the Safe.")
+        GlassPanel {
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                Avatar(profile, 60.dp)
+                Column(Modifier.weight(1f)) {
+                    PrismText(profile?.name?.ifBlank { null } ?: "Telegram account", style = Prism.type.title)
+                    Note(profile?.username?.takeIf { it.isNotBlank() }?: "No username")
+                }
+            }
+            Note("PRISM is signed in as one of your Telegram devices (Telegram → Settings → Devices). Your files live in the private \"PRISM Cloud\" channel.")
+        }
+        FolderBackupPanel(addFolder)
+        PhoneSpacePanel(cloud)
+        PhotoAlbumsSettings(dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud, sortAgain = {
+            val albums = dev.nostafobic.prism.photos.PhotoAlbums
+            if (albums.cloudOpen(cloud)) { albums.sortAgain(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) { albums.cloudItems(cloud) }; toast.show("Sorting your cloud's photos again") }
+        })
+        GlassPanel {
+            SectionTitle("Unlocking", "This phone remembers the cloud's key")
+            Note("You type the passphrase once per phone. The key is kept encrypted by Android's Keystore on this phone only, and is gone if PRISM is uninstalled, its data is cleared, or you sign out. Another phone asks for the passphrase or recovery key once.")
+            GlassButton("Forget the key on this phone", { forget = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Danger)
+        }
+        // beta72 (owner: "the cloud log compacted over time", N-163).
+        val tidy by cloud.tidy.collectAsState()
+        LaunchedEffect(Unit) { cloud.loadTidy() }
+        GlassPanel {
+            SectionTitle("Folder list", "Small encrypted notes in your channel")
+            Note("Each change to your folders (new, renamed, moved, deleted) is a small note in the PRISM Cloud channel. Once a day PRISM replaces old notes with one encrypted summary, checked before anything is removed, so another phone opens your cloud sooner. Your files are never touched.")
+            Note(if (tidy.at > 0) "Last tidied ${android.text.format.DateUtils.getRelativeTimeSpanString(tidy.at)} · ${tidy.removed} notes" else "Not tidied on this phone yet")
+            GlassButton(if (tidy.running) "Tidying…" else "Tidy now", { cloud.tidyLog(manual = true) { toast.show(it) } }, Modifier.fillMaxWidth(),
+                icon = R.drawable.ic_clean, kind = ButtonKind.Secondary, enabled = !tidy.running)
+        }
+        GlassPanel {
+            SectionTitle("This phone")
+            // beta51: the phone maker's background switches, so the cloud stays connected while PRISM is in recents.
+            GlassButton("Keep PRISM connected", { guide = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_battery, kind = ButtonKind.Secondary)
+            GlassButton("Clear downloaded copies", {
+                java.io.File(context.cacheDir, "cloud-open").deleteRecursively()
+                toast.show("Copies of opened cloud files were removed from this phone")
+            }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Secondary)
+            GlassButton("Sign out of Telegram", { logout = true }, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Danger)
+            Note("Signing out forgets the Telegram session and the keys here. Your files stay in Telegram.")
+        }
+    }
+    if (guide) BackgroundGuide { guide = false }
+    if (forget) GlassDialog({ forget = false }, "Forget the key?", actions = {
+        GlassButton("Cancel", { forget = false }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton("Forget", { forget = false; cloud.forgetCloudKey(); cloud.forgetSafeKey(); toast.show("PRISM asks for the passphrase next time it starts") }, kind = ButtonKind.Danger)
+    }) { Note("The cloud stays open until PRISM closes. Next time, you'll need the passphrase or recovery key. Make sure you have one of them.") }
+    if (logout) GlassDialog({ logout = false }, "Sign out?", actions = {
+        GlassButton("Cancel", { logout = false }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton("Sign out", { logout = false; cloud.logout() }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Danger)
+    }) {
+        Note("This phone forgets your Telegram session and the cloud's keys. Your files stay in Telegram; sign in and unlock again to see them.")
+    }
+}

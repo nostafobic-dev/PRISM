@@ -69,6 +69,7 @@ import dev.nostafobic.prism.design.glass
 import dev.nostafobic.prism.design.prismClickable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import dev.nostafobic.prism.cloud.coverFor
 
 /** How much room the mini player takes above the tab bar. */
 internal val MiniPlayerHeight = 64.dp

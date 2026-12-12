@@ -1,0 +1,308 @@
+// Cloud › the Safe: set up, unlock (passphrase, PIN, recovery, fingerprint), its settings, reset, lock.
+// Part of Cloud (Cloud.kt holds its state); see docs/SKELETON.md › 4.
+
+package dev.nostafobic.prism.cloud
+
+import android.content.Context
+import dev.nostafobic.prism.CrashLog
+import dev.nostafobic.prism.PrismLog
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import dev.nostafobic.prism.cloud.Cloud.Companion.SAFE_KEYCHAIN
+import dev.nostafobic.prism.cloud.Cloud.Companion.SAFE_TYPE
+import dev.nostafobic.prism.cloud.Cloud.Companion.SAFE_BIO
+import dev.nostafobic.prism.cloud.Cloud.Companion.SAFE_STRICT
+import dev.nostafobic.prism.cloud.Cloud.Companion.SAFE_KEY
+import dev.nostafobic.prism.cloud.Cloud.Companion.SAFE_FINGER_OFF
+import dev.nostafobic.prism.cloud.Cloud.Companion.MASTER
+import dev.nostafobic.prism.cloud.Cloud.Companion.KEYCHAIN_SEEN
+import dev.nostafobic.prism.cloud.Cloud.Companion.SAFE_LOCKS
+import dev.nostafobic.prism.cloud.Cloud.Companion.SAFE_INDEX
+import dev.nostafobic.prism.cloud.Cloud.Companion.SAFE_INDEX_PURPOSE
+import dev.nostafobic.prism.cloud.Cloud.Companion.SAFE_RESETS
+
+internal fun Cloud.foundSafe(found: Keychain) {
+    if (found.purpose != Keychain.SAFE_PURPOSE) return
+    val first = safeKeychain == null
+    safeKeychain = found
+    secrets.putText(SAFE_KEYCHAIN, found.json())
+    // Up to beta30 one "safeType" value said how the Safe opens: it belongs to the keychain this phone had.
+    secrets.plain(SAFE_TYPE)?.let { legacy -> rememberLock(found, legacy == "pin"); secrets.putPlain(SAFE_TYPE, null) }
+    if (first && safeEngine == null && safeState.value !is SafePhase.Recovery) safeState.value = SafePhase.Locked()
+}
+
+/** Whether fingerprint unlock is set up on this phone. */
+val Cloud.fingerprintOn get() = secrets.plain(SAFE_BIO) != null
+/** Whether the Safe asks for both the fingerprint and the passphrase. */
+val Cloud.strict get() = secrets.plain(SAFE_STRICT) == "1"
+/** Whether this phone keeps the Safe's key (sealed by the Keystore), so the passphrase is asked only once per phone. */
+val Cloud.safeRemembered get() = secrets.plain(SAFE_KEY) != null && !strict
+
+/**
+ * Opens the Safe with the key this phone keeps, after a fingerprint (beta21: never the phone's screen lock; the
+ * Safe's own PIN or password is the other way in).
+ */
+fun Cloud.openRememberedSafe(context: Context) {
+    val key = secrets.get(SAFE_KEY) ?: run { safeState.value = SafePhase.Locked(); return }
+    if (!SafeLock.available(context)) { safeState.value = SafePhase.Locked(); return }
+    SafeLock.confirm(context, "Open the Safe", fingerprintOnly = true, other = if (safeUsesPin) "Use PIN" else "Use password") { ok, error ->
+        if (ok) scope.launch { openSafe(key) } else safeState.value = SafePhase.Locked(error.orEmpty())
+    }
+}
+
+/** Stops keeping the Safe's key on this phone: the passphrase is asked next time. */
+fun Cloud.forgetSafeKey() = secrets.clear(SAFE_KEY)
+
+/** Whether the user turned fingerprint unlock off (beta21): then the Safe's key isn't kept after an unlock. */
+private val Cloud.fingerOff get() = secrets.plain(SAFE_FINGER_OFF) == "1"
+
+/** Keeps the Safe's key after an unlock, unless fingerprint unlock is off. */
+private fun Cloud.keepSafeKey(key: ByteArray) { if (!fingerOff && !strict) secrets.put(SAFE_KEY, key) }
+
+/** Whether the Safe opens with a fingerprint on this phone, either way (the kept key or the fingerprint key). */
+val Cloud.safeFingerprint get() = !fingerOff && (secrets.plain(SAFE_KEY) != null || fingerprintOn)
+
+/**
+ * Fingerprint unlock on or off (beta21: one switch). On keeps the open Safe's key, opened by a fingerprint; off
+ * forgets every key on this phone, so the PIN or password is asked each time.
+ */
+fun Cloud.setSafeFingerprint(on: Boolean) {
+    if (on) { secrets.putPlain(SAFE_FINGER_OFF, null); safeKey?.let { secrets.put(SAFE_KEY, it) } }
+    else { secrets.putPlain(SAFE_FINGER_OFF, "1"); secrets.clear(SAFE_KEY, SAFE_BIO, SAFE_STRICT); SafeLock.forget() }
+}
+
+/** Stops keeping the cloud's key on this phone: the passphrase or recovery key is asked at the next start. */
+fun Cloud.forgetCloudKey() = secrets.clear(MASTER, KEYCHAIN_SEEN)
+
+/**
+ * Whether the Safe is opened with a 6-digit PIN (beta11) rather than a password. Remembered per keychain on this
+ * phone (beta31, [SafeLockTypes]); a keychain this phone hasn't opened yet shows the keyboard, which takes both.
+ */
+val Cloud.safeUsesPin: Boolean get() {
+    val keys = safeKeychain ?: return false
+    return SafeLockTypes.read(secrets.plain(SAFE_LOCKS))[SafeLockTypes.id(keys)] == true
+}
+
+private fun Cloud.rememberLock(keys: Keychain, pin: Boolean) {
+    val stored = secrets.plain(SAFE_LOCKS)
+    val id = SafeLockTypes.id(keys)
+    if (SafeLockTypes.read(stored)[id] == pin) return
+    secrets.putPlain(SAFE_LOCKS, SafeLockTypes.with(stored, id, pin))
+    PrismLog.i("safe", "Opens with a " + if (pin) "PIN" else "password")
+}
+
+fun Cloud.setupSafe(passphrase: CharArray, pin: Boolean = false) {
+    val backend = backend ?: return
+    val valid = if (pin) passphrase.size == 6 && passphrase.all(Char::isDigit) else passphrase.size >= 8
+    if (!valid) { safeState.value = SafePhase.NotSetUp; passphrase.fill(' '); return }
+    safeState.value = SafePhase.Working("Making the Safe's keys")
+    scope.launch {
+        try {
+            val created = withContext(Dispatchers.Default) { Keychain.create(passphrase, purpose = Keychain.SAFE_PURPOSE) }
+            passphrase.fill(' ')
+            backend.sendText(CloudMessages.keychain(created.keychain, safe = true))
+            safeKeychain = created.keychain
+            secrets.putText(SAFE_KEYCHAIN, created.keychain.json())
+            rememberLock(created.keychain, pin)
+            pendingSafe = created.masterKey
+            safeState.value = SafePhase.Recovery(RecoveryKey.format(created.recovery))
+            created.recovery.fill(0)
+        } catch (e: Throwable) { if (e is kotlinx.coroutines.CancellationException) throw e; safeState.value = SafePhase.Failed(friendly(e)) }
+    }
+}
+
+fun Cloud.safeRecoverySaved() {
+    val key = pendingSafe ?: return
+    pendingSafe = null
+    keepSafeKey(key)
+    scope.launch { openSafe(key) }
+}
+
+/** Unlocks with the passphrase. In "ask for both" mode a fingerprint is asked for afterwards ([context] shows it). */
+fun Cloud.unlockSafe(passphrase: CharArray, context: Context) {
+    val keys = safeKeychain ?: return
+    safeState.value = SafePhase.Working("Unlocking")
+    scope.launch {
+        val attempt = runCatching { withContext(Dispatchers.Default) { keys.unlock(passphrase) } }
+        val key = attempt.getOrNull()
+        // beta31: what opened it says how it opens, so a forgotten or unknown lock type mends itself.
+        if (key != null) rememberLock(keys, SafeLockTypes.looksLikePin(passphrase))
+        passphrase.fill(' ')
+        when {
+            attempt.exceptionOrNull() is OutOfMemoryError -> safeState.value = SafePhase.Locked(friendly(attempt.exceptionOrNull()!!))
+            key == null -> safeState.value = SafePhase.Locked("That passphrase doesn't open the Safe.")
+            strict && fingerprintOn -> withContext(Dispatchers.Main) {
+                val sealed = CloudCrypto.unb64(secrets.plain(SAFE_BIO)!!)
+                SafeLock.open(context, sealed) { fromFinger, error ->
+                    if (fromFinger != null && fromFinger.contentEquals(key)) scope.launch { openSafe(key) }
+                    else safeState.value = SafePhase.Locked(error ?: "The Safe asks for your fingerprint too.")
+                }
+            }
+            else -> { keepSafeKey(key); openSafe(key) }
+        }
+    }
+}
+
+fun Cloud.unlockSafeWithRecovery(code: String) {
+    val keys = safeKeychain ?: return
+    val secret = RecoveryKey.parse(code) ?: run { safeState.value = SafePhase.Locked("That recovery key has a typo. It's 32 letters and digits."); return }
+    scope.launch {
+        val key = runCatching { keys.unlockWithRecovery(secret) }.getOrNull()
+        if (key == null) safeState.value = SafePhase.Locked("That recovery key doesn't open the Safe.") else { keepSafeKey(key); openSafe(key) }
+    }
+}
+
+fun Cloud.unlockSafeWithFingerprint(context: Context) {
+    val sealed = secrets.plain(SAFE_BIO)?.let(CloudCrypto::unb64) ?: return
+    SafeLock.open(context, sealed) { key, error ->
+        if (key != null) scope.launch { openSafe(key) }
+        else {
+            if (error != null && "reset" in error) secrets.clear(SAFE_BIO)
+            safeState.value = SafePhase.Locked(error.orEmpty())
+        }
+    }
+}
+
+/** Turns fingerprint unlock on (the Safe must be open) or off. */
+fun Cloud.setFingerprint(context: Context, on: Boolean, done: (String?) -> Unit) {
+    if (!on) { secrets.clear(SAFE_BIO, SAFE_STRICT); SafeLock.forget(); done(null); return }
+    val key = safeKey ?: return done("Unlock the Safe first.")
+    SafeLock.seal(context, key) { sealed, error ->
+        if (sealed != null) secrets.putPlain(SAFE_BIO, CloudCrypto.b64(sealed))
+        done(if (sealed == null) error ?: "Fingerprint unlock wasn't turned on." else null)
+    }
+}
+
+/**
+ * Changes how the Safe opens: a new PIN or password (the Safe must be open). Its files keep the same key; only the
+ * wrapped copy in the channel changes, and the recovery key keeps working.
+ */
+fun Cloud.changeSafeSecret(secret: CharArray, pin: Boolean, done: (String?) -> Unit) {
+    val backend = backend ?: return done("The cloud isn't open.")
+    val keys = safeKeychain ?: return done("The Safe isn't set up.")
+    val key = safeKey ?: return done("Unlock the Safe first.")
+    scope.launch {
+        val error = try {
+            val next = withContext(Dispatchers.Default) { keys.withPassphrase(key, secret) }
+            backend.sendText(CloudMessages.keychain(next, safe = true))
+            safeKeychain = next
+            secrets.putText(SAFE_KEYCHAIN, next.json())
+            rememberLock(next, pin)
+            null
+        } catch (e: Throwable) { if (e is kotlinx.coroutines.CancellationException) throw e; friendly(e) } finally { secret.fill(' ') }
+        withContext(Dispatchers.Main) { done(error) }
+    }
+}
+
+fun Cloud.setStrict(on: Boolean) {
+    secrets.putPlain(SAFE_STRICT, if (on) "1" else null)
+    if (on) secrets.clear(SAFE_KEY) else safeKey?.let(::keepSafeKey)
+}
+
+private suspend fun Cloud.openSafe(key: ByteArray) {
+    try { openSafeNow(key) } catch (e: Throwable) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        dev.nostafobic.prism.CrashLog.record(context, e, fatal = false)
+        safeEngine = null
+        safeState.value = SafePhase.Failed("The Safe couldn't open: ${friendly(e)}")
+    }
+}
+
+private suspend fun Cloud.openSafeNow(key: ByteArray) {
+    val backend = backend ?: return
+    val cached = runCatching {
+        secrets.plain(SAFE_INDEX)?.let { CloudIndex.read(JSONObject(String(CloudCrypto.open(key, CloudCrypto.unb64(it), SAFE_INDEX_PURPOSE)))) }
+    }.getOrNull()
+    safeKey = key
+    val usable = cached?.takeUnless { it.hasUnsentIds(::unsentMessageId) }
+    if (cached != null && usable == null) PrismLog.w("safe", "The Safe's saved list had ids of messages that were still sending; reading it again")
+    val safe = CloudEngine(backend, key, tempDir, safe = true, index = usable ?: CloudIndex())
+    safeEngine = safe
+    safeState.value = SafePhase.Open
+    versionState.update { it + 1 }
+    runCatching { if (safe.sync()) changed(CloudSpace.Safe) }
+}
+
+internal fun Cloud.resetSeen(id: String) = secrets.plain(SAFE_RESETS).orEmpty().split(',').contains(id)
+internal fun Cloud.markResetSeen(id: String) = secrets.putPlain(SAFE_RESETS, (secrets.plain(SAFE_RESETS).orEmpty().split(',').filter { it.isNotBlank() } + id).takeLast(20).joinToString(","))
+
+/** Forgets everything this phone keeps about the Safe: keys, fingerprint unlock, its list and previews (beta19). */
+internal fun Cloud.forgetSafe() {
+    val open = safeEngine
+    safeEngine = null
+    dropSafeKey(open, stop = true)
+    pendingSafe?.fill(0); pendingSafe = null
+    safeKeychain = null
+    secrets.clear(SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_KEY, SAFE_TYPE, SAFE_FINGER_OFF)
+    runCatching { SafeLock.forget() }
+    safeThumbs.evictAll()
+    File(context.cacheDir, "safe-open").deleteRecursively()
+    safeState.value = SafePhase.NotSetUp
+    versionState.update { it + 1 }
+}
+
+/**
+ * Deletes the Safe for good (beta19), even while it's locked and its PIN, password and recovery key are lost: its
+ * keychains first (so it's gone even if the rest is interrupted), then its entries and files, chosen by the main
+ * cloud without the Safe's key (`CloudEngine.safeMessages`; the main cloud's files are never touched). Then other
+ * phones are told through the main log, and this phone forgets the Safe. [done] gets null, or what went wrong.
+ */
+fun Cloud.deleteSafe(done: (String?) -> Unit) {
+    val backend = backend
+    val main = engine
+    if (backend == null || main == null) { done("Open your cloud first."); return }
+    val before = safeState.value
+    safeState.value = SafePhase.Working("Deleting the Safe")
+    scope.launch {
+        try {
+            val all = backend.messages()
+            val chosen = main.safeMessages(all, System.currentTimeMillis())
+            val keychains = all.filter { it.text?.startsWith(CloudMessages.SAFE_KEYCHAIN) == true }.map { it.id }
+            backend.delete(keychains)
+            backend.delete(chosen.filter { it !in keychains })
+            PrismLog.i("safe", "Deleted the Safe: ${keychains.size} keychain(s), ${chosen.size} message(s) in all")
+            runCatching { markResetSeen(main.resetSafe()) }
+            forgetSafe()
+            withContext(Dispatchers.Main) { done(null) }
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            PrismLog.e("safe", "Deleting the Safe failed", e)
+            safeState.value = before
+            withContext(Dispatchers.Main) { done(friendly(e)) }
+        }
+    }
+}
+
+/** Tests only (beta88): the cloud's [cloud] engine and an open Safe ([safe] with its [key]), without Telegram. */
+@androidx.annotation.VisibleForTesting
+internal fun Cloud.openForTest(cloud: CloudEngine?, safe: CloudEngine?, key: ByteArray?) {
+    engine = cloud
+    safeEngine = safe
+    safeKey = key
+    if (safe != null) safeState.value = SafePhase.Open
+    versionState.update { it + 1 }
+}
+
+/** Locks the Safe: forgets its key, its previews and any file opened from it. */
+fun Cloud.lockSafe() {
+    dropStreams(CloudSpace.Safe)
+    val wasOpen = safeEngine != null
+    val open = safeEngine
+    safeEngine = null
+    dropSafeKey(open, stop = false)
+    pendingSafe?.fill(0); pendingSafe = null
+    safeThumbs.evictAll()
+    File(context.cacheDir, "safe-open").deleteRecursively()
+    if (wasOpen || safeState.value is SafePhase.Recovery) safeState.value = SafePhase.Locked()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Files
+// ---------------------------------------------------------------------------------------------

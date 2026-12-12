@@ -6,6 +6,7 @@ import android.util.Size
 import dev.nostafobic.prism.cloud.Cloud
 import dev.nostafobic.prism.cloud.CloudNode
 import dev.nostafobic.prism.cloud.DeviceSecrets
+import dev.nostafobic.prism.cloud.thumbnail
 import dev.nostafobic.prism.files.FileKind
 import dev.nostafobic.prism.files.PhoneFile
 import dev.nostafobic.prism.files.PhoneFiles

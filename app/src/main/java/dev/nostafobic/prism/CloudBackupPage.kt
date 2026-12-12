@@ -1,0 +1,343 @@
+// Cloud › Backup tab: Active · Done · Failed, the transfer cards, automatic and folder backup.
+// Part of the Cloud side: see docs/SKELETON.md › 4.
+
+package dev.nostafobic.prism
+
+import android.content.Intent
+import android.net.Uri
+import android.text.format.DateUtils
+import android.text.format.Formatter
+import dev.nostafobic.prism.files.PhoneFiles
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import dev.nostafobic.prism.cloud.CameraBackup
+import dev.nostafobic.prism.cloud.Cloud
+import dev.nostafobic.prism.cloud.CloudTransfer
+import dev.nostafobic.prism.cloud.canRetry
+import dev.nostafobic.prism.cloud.clearFinished
+import dev.nostafobic.prism.cloud.retry
+import dev.nostafobic.prism.cloud.stopTransfers
+import dev.nostafobic.prism.design.ButtonKind
+import dev.nostafobic.prism.design.EmptyState
+import dev.nostafobic.prism.design.GlassButton
+import dev.nostafobic.prism.design.GlassDivider
+import dev.nostafobic.prism.design.GlassSegmented
+import dev.nostafobic.prism.design.GlassPanel
+import dev.nostafobic.prism.design.GlassProgress
+import dev.nostafobic.prism.design.GlassStyle
+import dev.nostafobic.prism.design.LocalToast
+import dev.nostafobic.prism.design.Note
+import dev.nostafobic.prism.design.WarningNote
+import dev.nostafobic.prism.design.ErrorNote
+import dev.nostafobic.prism.design.Prism
+import dev.nostafobic.prism.design.PrismColors
+import dev.nostafobic.prism.design.PrismIcon
+import dev.nostafobic.prism.design.PrismSpace
+import dev.nostafobic.prism.design.PrismText
+import dev.nostafobic.prism.design.SectionTitle
+import dev.nostafobic.prism.design.ToggleRow
+import dev.nostafobic.prism.design.glass
+import dev.nostafobic.prism.ui.shell.LargeTitle
+import dev.nostafobic.prism.ui.shell.PrismLazyPage
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
+
+/**
+ * The transfers' summary (beta96, owner: "the transfers show only six uploading files at a time … show them all as a
+ * list"; chose grouped): how far everything moving has got, its speed and time left, Stop all and Clear finished, and
+ * why it may be slow (Telegram's waits and its speed limit for free accounts). The rows follow it in groups (Now,
+ * Waiting, Failed, Done), every file listed.
+ */
+@Composable
+internal fun TransfersSummary(list: List<CloudTransfer>, clear: () -> Unit) {
+    val context = LocalContext.current
+    val cloud = Cloud.get(context)
+    val until by dev.nostafobic.prism.cloud.TelegramLimits.until.collectAsState()
+    val slowed by dev.nostafobic.prism.cloud.TelegramLimits.slowed.collectAsState()
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(until, slowed) { while (until > System.currentTimeMillis() || dev.nostafobic.prism.cloud.TelegramLimits.slowedNow()) { now = System.currentTimeMillis(); kotlinx.coroutines.delay(1000) }; now = System.currentTimeMillis() }
+    val active = list.filter { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }
+    val counted = list.filter { it.state != CloudTransfer.State.Failed && it.total > 0 }
+    val size = counted.sumOf { it.total }
+    val done = counted.sumOf { if (it.state == CloudTransfer.State.Done) it.total else it.done.coerceAtMost(it.total) }
+    val finished = list.count { it.state == CloudTransfer.State.Done }
+    GlassPanel {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+            Column(Modifier.weight(1f)) {
+                PrismText("Transfers", style = Prism.type.headline)
+                Note(listOfNotNull(
+                    "$finished of ${list.size} done",
+                    if (size > 0) "${Formatter.formatShortFileSize(context, done)} of ${Formatter.formatShortFileSize(context, size)}" else null,
+                ).joinToString(" · "))
+            }
+            if (active.isNotEmpty()) GlassButton("Stop all", cloud::stopTransfers, kind = ButtonKind.Danger)
+            else if (list.any { it.state == CloudTransfer.State.Done || it.state == CloudTransfer.State.Failed })
+                GlassButton("Clear", clear, icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Secondary)
+        }
+        if (active.isNotEmpty()) {
+            GlassProgress(if (size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else null)
+            dev.nostafobic.prism.design.TransferRateNote("all", done, size)
+        }
+        // Telegram's own limits: PRISM waits them out and goes on by itself.
+        if (until > now) WarningNote("Telegram asked PRISM to slow down. Uploads continue in ${((until - now) / 1000).let { "%d:%02d".format(it / 60, it % 60) }}, by themselves.")
+        if (active.any { it.upload } && dev.nostafobic.prism.cloud.TelegramLimits.slowedNow(now))
+            WarningNote("Telegram is limiting this account's upload speed right now (it does this to free accounts from time to time). PRISM keeps going at the speed Telegram allows.")
+    }
+}
+
+/** One transfer as a card: name, state, and while it runs its progress, speed and time left (beta96: shown for every file). */
+@Composable
+internal fun TransferCard(t: CloudTransfer) {
+    GlassPanel {
+        TransferLine(t)
+        if (t.state == CloudTransfer.State.Running) {
+            GlassProgress(t.fraction)
+            dev.nostafobic.prism.design.TransferRateNote(t.id, t.done, t.total)
+        }
+        if (t.state == CloudTransfer.State.Failed && t.error.isNotBlank()) ErrorNote(t.error)
+        if (t.error == Cloud.SKIPPED) Note("Already in this folder, so it wasn't uploaded again.")
+        else if (t.state == CloudTransfer.State.Done && t.error.isNotBlank()) Note(t.error)
+    }
+}
+
+/** One transfer on a line: which way, its name, and its state or size. */
+@Composable
+internal fun TransferLine(t: CloudTransfer, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+        PrismIcon(if (t.upload) R.drawable.ic_cloud_upload else R.drawable.ic_download, null, size = 16.dp, tint = PrismColors.Muted)
+        PrismText(t.name, Modifier.weight(1f), style = Prism.type.body, maxLines = 1)
+        PrismText(when (t.state) {
+            CloudTransfer.State.Waiting -> if (t.total > 0) Formatter.formatShortFileSize(context, t.total) else "Waiting"
+            CloudTransfer.State.Running -> t.fraction?.let { "${(it * 100).toInt()}%" } ?: "…"
+            CloudTransfer.State.Done -> if (t.error == Cloud.SKIPPED || t.error.isNotBlank()) "Skipped" else "Done"
+            CloudTransfer.State.Failed -> "Failed"
+        }, style = Prism.type.caption, color = when (t.state) {
+            CloudTransfer.State.Done -> PrismColors.Success
+            CloudTransfer.State.Failed -> PrismColors.Fault
+            else -> PrismColors.Muted
+        })
+    }
+}
+
+/** A group's heading in Backup's list: its name and count, and an action. */
+@Composable
+internal fun TransferGroupTitle(title: String, count: Int, action: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().padding(top = PrismSpace.s), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+        PrismText(title, style = Prism.type.headline)
+        PrismText("$count", Modifier.weight(1f), style = Prism.type.label, color = PrismColors.Muted)
+        action?.invoke()
+    }
+}
+
+/** The Backup tab (beta11): live progress only. Folder backup's settings are in Settings (beta25). */
+@Composable
+internal fun BackupPage(cloud: Cloud) {
+    val context = LocalContext.current
+    val transfers by cloud.transfers.collectAsState()
+    val status by CameraBackup.status.collectAsState()
+    LaunchedEffect(Unit) { CameraBackup.loadStatus(context) }
+    // rc3 (owner: "make three sections, Active, Done, Failed like the media → queue"): one view at a time, picked under
+    // the title as on Queue. Active has the automatic backup, the transfers' summary, Now and Waiting; Done and Failed
+    // their own lists, with Clear (and Retry all on Failed).
+    var viewName by rememberSaveable { mutableStateOf(BackupView.Active.name) }
+    val view = BackupView.valueOf(viewName)
+    val running = transfers.filter { it.state == CloudTransfer.State.Running }
+    val waiting = transfers.filter { it.state == CloudTransfer.State.Waiting }
+    val failed = transfers.filter { it.state == CloudTransfer.State.Failed }.asReversed()
+    val done = transfers.filter { it.state == CloudTransfer.State.Done }.asReversed()
+    PrismLazyPage {
+        item(key = "title") {
+            LargeTitle("Backup", if (transfers.isEmpty()) "What's uploading and downloading right now."
+                else "${running.size + waiting.size} active · ${done.size} done · ${failed.size} failed")
+        }
+        item(key = "views") {
+            dev.nostafobic.prism.design.GlassSegmented(BackupView.entries.map { it to it.label }, view, { viewName = it.name }, Modifier.fillMaxWidth())
+        }
+        when (view) {
+            BackupView.Active -> {
+                item(key = "auto") { AutomaticBackupPanel(status) }
+                if (running.isEmpty() && waiting.isEmpty()) item(key = "none") {
+                    EmptyState(R.drawable.ic_cloud_upload, "Nothing uploading", "Uploads and downloads show their progress here, and in a notification while PRISM is in the background.")
+                } else {
+                    item(key = "summary") { TransfersSummary(transfers, cloud::clearFinished) }
+                    if (running.isNotEmpty()) {
+                        item(key = "h-now") { TransferGroupTitle("Now", running.size) }
+                        items(running, key = { "t-" + it.id }) { t -> Box(Modifier.animateItem()) { TransferCard(t) } }
+                    }
+                    if (waiting.isNotEmpty()) {
+                        item(key = "h-waiting") { TransferGroupTitle("Waiting", waiting.size) }
+                        items(waiting, key = { "t-" + it.id }) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs)) }
+                    }
+                }
+            }
+            BackupView.Done -> {
+                if (done.isEmpty()) item(key = "none-done") {
+                    EmptyState(R.drawable.ic_cloud, "No finished transfers", "Files that went up to your cloud or came down to this phone are listed here.")
+                } else {
+                    item(key = "h-done") {
+                        TransferGroupTitle("Done", done.size, action = {
+                            GlassButton("Clear", { cloud.clearFinished(CloudTransfer.State.Done) }, icon = R.drawable.ic_clean, kind = ButtonKind.Secondary)
+                        })
+                    }
+                    items(done, key = { "t-" + it.id }) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs)) }
+                }
+            }
+            BackupView.Failed -> {
+                if (failed.isEmpty()) item(key = "none-failed") {
+                    EmptyState(R.drawable.ic_check, "Nothing failed", "Uploads and downloads that stopped or failed show here, to retry or clear.")
+                } else {
+                    item(key = "h-failed") {
+                        TransferGroupTitle("Failed", failed.size, action = {
+                            if (failed.any { cloud.canRetry(it.id) })
+                                GlassButton("Retry all", { cloud.retry(failed.map { it.id }) }, icon = R.drawable.ic_reset, kind = ButtonKind.Secondary)
+                            GlassButton("Clear", { cloud.clearFinished(CloudTransfer.State.Failed) }, icon = R.drawable.ic_clean, kind = ButtonKind.Quiet)
+                        })
+                    }
+                    items(failed, key = { "t-" + it.id }) { t -> Box(Modifier.animateItem()) { TransferCard(t) } }
+                }
+            }
+        }
+    }
+}
+
+/** Cloud → Backup's three views (rc3), as Media → Queue has them. A stopped transfer counts as failed (it can be retried). */
+internal enum class BackupView(val label: String) {
+    Active("Active"), Done("Done"), Failed("Failed");
+
+    fun matches(t: CloudTransfer) = when (this) {
+        Active -> t.state == CloudTransfer.State.Running || t.state == CloudTransfer.State.Waiting
+        Done -> t.state == CloudTransfer.State.Done
+        Failed -> t.state == CloudTransfer.State.Failed
+    }
+}
+
+/** Camera roll and folder backups' own line on Backup → Active: running or not, and the last check. */
+@Composable
+private fun AutomaticBackupPanel(status: CameraBackup.Status) {
+    GlassPanel {
+        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
+                PrismIcon(R.drawable.ic_backup, null, size = 22.dp, tint = if (status.running) PrismColors.Success else PrismColors.Silver)
+            }
+            Column(Modifier.weight(1f)) {
+                PrismText(if (status.running) "Backing up" else "Automatic backup", style = Prism.type.headline)
+                Note(status.message.ifBlank { "Camera roll and folder backups report here. Set them up in Settings and on Files." })
+            }
+        }
+        if (status.running) {
+            GlassProgress(if (status.uploaded + status.waiting > 0) status.uploaded.toFloat() / (status.uploaded + status.waiting) else null)
+            Note("${status.uploaded} uploaded · ${status.waiting.coerceAtLeast(0)} to go")
+        } else if (status.lastRun > 0) Note("Last check ${android.text.format.DateUtils.getRelativeTimeSpanString(status.lastRun)} · ${status.uploaded} uploaded")
+    }
+}
+
+/**
+ * Folder backup (beta25: it replaces the camera-roll backup). Like Google Photos' device folders: pick folders on the
+ * phone, suggested ones first, and PRISM keeps each in your cloud as it is, subfolders included, at the top of the cloud (beta43).
+ * New files go up by themselves (when files change, and every few hours), each only once.
+ */
+@Composable
+internal fun FolderBackupPanel(addFolder: () -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    var settings by remember { mutableStateOf(CameraBackup.settings(context)) }
+    val status by CameraBackup.status.collectAsState()
+    LaunchedEffect(Unit) { CameraBackup.loadStatus(context) }
+    val granted = dev.nostafobic.prism.files.PhoneFiles.granted
+    val suggestions = remember { CameraBackup.suggestions() }
+    fun update(next: CameraBackup.Settings) { settings = next; CameraBackup.save(context, next) }
+    fun toggle(path: String, on: Boolean) {
+        update(settings.copy(folders = if (on) (settings.folders + path).distinct() else settings.folders - path))
+        if (on) { CameraBackup.runNow(context); toast.show("${java.io.File(path).name} will be backed up") }
+    }
+    GlassPanel {
+        SectionTitle("Folder backup", if (settings.folders.isEmpty()) "Off" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}")
+        Note("Pick folders on this phone. PRISM keeps each one in your cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once.")
+        if (settings.folders.isNotEmpty()) {
+            val line = when {
+                status.running -> "Backing up · ${status.waiting} left"
+                status.lastRun > 0 -> listOf(status.message, "Checked ${DateUtils.getRelativeTimeSpanString(status.lastRun)}").filter { it.isNotBlank() }.joinToString(" · ")
+                else -> status.message.ifBlank { "Waiting for the first check." }
+            }
+            Note(line, if (status.running) PrismColors.Cyan else PrismColors.Muted)
+            if (status.running) GlassProgress(null)
+        }
+        if (!granted) {
+            WarningNote("Folder backup needs \"All files access\" for PRISM.")
+            GlassButton("Allow all files access", {
+                runCatching {
+                    context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }, icon = R.drawable.ic_shield, kind = ButtonKind.Primary)
+        }
+        // Suggested folders first, then any others already chosen.
+        val shown = (suggestions.map { it.path } + settings.folders).distinct()
+        shown.forEach { path ->
+            val file = java.io.File(path)
+            val on = path in settings.folders
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(40.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
+                    PrismIcon(if (path.contains("DCIM")) R.drawable.ic_photo else R.drawable.ic_folder, null, size = 20.dp, tint = PrismColors.Silver)
+                }
+                Column(Modifier.weight(1f)) {
+                    PrismText(file.name, style = Prism.type.headline, maxLines = 1)
+                    Note(path.removePrefix(dev.nostafobic.prism.files.PhoneFiles.root.path).trimStart('/').ifBlank { "Internal storage" })
+                }
+                if (granted) dev.nostafobic.prism.design.GlassToggle(on, { toggle(path, it) })
+            }
+        }
+        GlassButton("Add another folder", addFolder, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder_add, enabled = granted)
+        if (settings.folders.isNotEmpty()) {
+            GlassDivider()
+            ToggleRow("Wi-Fi only", "Don't use mobile data.", settings.wifiOnly, { update(settings.copy(wifiOnly = it)) })
+            ToggleRow("Only while charging", null, settings.charging, { update(settings.copy(charging = it)) })
+            val fly = dev.nostafobic.prism.design.LocalFlyFx.current
+            val scope = rememberCoroutineScope()
+            // beta91 (owner: it said "Backing up your folders" even with nothing to back up): it says it's checking, then
+            // what the run found: how many new files are going up, or that there's nothing new.
+            GlassButton("Back up now", {
+                val asked = System.currentTimeMillis()
+                CameraBackup.runNow(context)
+                toast.show(if (settings.wifiOnly) "Checking for new files (on Wi-Fi)…" else "Checking for new files…")
+                scope.launch {
+                    val found = kotlinx.coroutines.withTimeoutOrNull(120_000) {
+                        // The first report of the run that just started.
+                        CameraBackup.status.first { it.lastRun >= asked && (it.running || it.message.isNotBlank()) }
+                    } ?: return@launch
+                    when {
+                        found.running && found.waiting + found.uploaded > 0 -> {
+                            val n = found.waiting + found.uploaded
+                            fly.fly(R.drawable.ic_cloud_upload, "tab:cloud-backup")
+                            toast.show(if (n == 1) "Backing up 1 new file" else "Backing up $n new files")
+                        }
+                        found.uploaded == 0 && found.waiting <= 0 -> toast.show("Nothing new to back up. Everything is in your cloud.")
+                        else -> toast.show(found.message)
+                    }
+                }
+            }, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud_upload)
+        }
+    }
+}

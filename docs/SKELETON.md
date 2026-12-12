@@ -155,24 +155,44 @@ notices on every side via `IncomingFiles`/`ShareNotices`; rc4: send/receive noti
 
 ## 4. Cloud side (Files · Search · Backup · Settings)
 
-### Screens (`CloudScreen.kt`, 2,400 lines: grep the function)
+### Screens (package `dev.nostafobic.prism`, one file per part; bucket list 4, 2026-12-12)
 
-| Area | Functions |
+| File (lines) | What it holds |
 |---|---|
-| Setup / sign-in | `CloudScreen` (entry, tab switch), `CloudGate`, `CloudSetup`, `SetupStep`, `Welcome`, `ConsentDialog`, `AppIdStep`, `PhoneStep`, `CountryPicker`, `CodeStep`, `PasswordStep`, `QrStep`, `SignedOutStep` |
-| Passphrase | `NewPassphraseStep`, `RecoveryStep`, `UnlockStep`, `ForgotCloud`, `StartOverDialog` |
-| Home / browse | `CloudHome`, `CloudFiles`, `CloudHomePage`, `CloudHomeContent`, `HeroCard`, `CloudBrowse` (the explorer: rows, selection, menus, open/play), `CloudEntryRow`, `CloudVideoCard`, `sortCloud`, `NewFolderDialog`, `CloudFolderPicker`, `CloudUploadPicker` (Files browser as picker) |
-| Safe | `SafeGate`, `SafeSetup`, `SafeLocked`, `ForgotSafe`, `DeleteSafeDialog`, `SafeSettingsDialog`, `ChangeSafeSecret`, `SafeCard`, `SafeCopyOrMove`, `MoveAcross` (cloud ↔ Safe) |
-| Albums | `CloudAlbums`, `CloudAlbumsEdit` (UI pieces shared in `AlbumsUi.kt`; Cloud Duplicates was removed in beta94, see section 11) |
-| Search tab | `CloudSearchPage` |
-| Backup tab | `BackupPage` (rc3: Active · Done · Failed by `BackupView`; `AutomaticBackupPanel`, `TransfersSummary`, `TransferCard`, `TransferLine`, `TransferGroupTitle`), `FolderBackupPanel`, `BackupFolderPage`, `PhoneFolderPage`, `CloudFolderPage` |
-| Settings tab | `CloudSettingsPage`, `CloudSettingsContent` (folder list, Tidy now, sign out, start over), `PhoneSpacePanel` (Free up space, Bring back, this phone's backups) |
+| `CloudScreen.kt` (200) | `CloudScreen` (entry, tab switch), `CloudNav`, `CloudHome` (home ↔ explorer ↔ Safe), `CloudFiles`; shared places and kinds (`dirPlace`, `UPLOAD`, `CLOUD_KINDS`, `BACKUP_FOLDERS`, `kindOf`) |
+| `CloudSignIn.kt` (440) | `CloudGate`, `CloudSetup`, `SetupStep`, `Welcome`, `ConsentDialog`, `AppIdStep`, `PhoneStep`, `CountryPicker`, `CodeStep`, `PasswordStep`, `QrStep`, `SignedOutStep`; small pieces `Feature`, `Working` |
+| `CloudPassphrase.kt` (200) | `NewPassphraseStep`, `RecoveryStep`, `UnlockStep`, `ForgotCloud`, `StartOverDialog` |
+| `CloudHomePage.kt` (280) | `CloudHomePage`, `CloudHomeContent` (starred, special folders), `HeroCard`, `SafeCard`; albums: `CloudAlbums`, `CloudAlbumsEdit` (pieces shared in `AlbumsUi.kt`) |
+| `CloudBrowse.kt` (600) | `CloudBrowse`: the explorer (rows, selection, menus, open/play, folder tools, More). One function: grep inside it |
+| `CloudBrowseParts.kt` (220) | `CloudEntryRow`, `CloudVideoCard`, `sortCloud`, `cloudDate`/`cloudKind`, `cloudFilesOf`, `NewFolderDialog`, `CloudFolderPicker`, `cloudLibraryItem`, `savedNote` |
+| `CloudUploadPicker.kt` (180) | `CloudUploadPicker` (Files browser as picker), `FolderUpload`, `FolderTwinsGate` |
+| `CloudSafeScreens.kt` (380) | `SafeGate`, `SafeSetup`, `SafeLocked`, `ForgotSafe`, `DeleteSafeDialog`, `SafeSettingsDialog`, `ChangeSafeSecret`, `SafeCopyOrMove`, `MoveAcross` (cloud ↔ Safe) |
+| `CloudSearchPage.kt` (80) | Search tab: `CloudSearchPage` |
+| `CloudBackupPage.kt` (340) | Backup tab: `BackupPage` (rc3: Active · Done · Failed by `BackupView`), `AutomaticBackupPanel`, `FolderBackupPanel`, `TransfersSummary`, `TransferCard`, `TransferLine`, `TransferGroupTitle` |
+| `CloudFolderPages.kt` (140) | Full-page folder choices: `BackupFolderPage`, `PhoneFolderPage`, `CloudFolderPage` |
+| `CloudSettingsPage.kt` (230) | Settings tab: `CloudSettingsPage`, `CloudSettingsContent` (folder list, Tidy now, sign out, start over), `PhoneSpacePanel` (Free up space, Bring back, this phone's backups) |
 
 ### Engine (`cloud/`)
 
+`Cloud` is one class spread over several files (N-265): `Cloud.kt` holds its state, start-up and constants; each
+part file adds its functions as extensions (`fun Cloud.upload(…)`), so `cloud.upload(…)` reads as before. A caller
+outside `cloud/` imports each function it uses (`import dev.nostafobic.prism.cloud.upload`).
+
 ```
-Cloud.kt (2,200 lines; the facade every screen calls: phases, sign-in, keys, Safe, transfers, uploads/downloads,
-          moves, tidy, start over, albums hooks)
+Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePhase, CloudTransfer, CloudProblem;
+          the Cloud class's state, init, changed(), constants)
+ ├─ CloudConnection.kt  link health (problem mark), the phone's network, reconnect/resume, starting TDLib, app ID
+ ├─ CloudAuth.kt        Telegram sign-in: phone, code, password, email, QR; error wording (friendly)
+ ├─ CloudChannel.kt     opening the cloud: find or make the channel, its key message, create/unlock/recovery,
+ │                      engineFor, refresh; keyStep and channelChoice
+ ├─ CloudAccount.kt     profile, logout, session ended, start over; tidying the log (tidyLog, loadTidy)
+ ├─ CloudSafe.kt        the Safe: set up, unlock (passphrase, PIN, recovery, fingerprint), settings, reset, lock
+ ├─ CloudFolders.kt     makeFolder, rename, move, delete, moveAcross (cloud ↔ Safe), ensureFolder, search, location
+ ├─ CloudUploads.kt     upload, uploadFiles, uploadFolder(Into), uploadSources, previews sent after
+ ├─ CloudDownloads.kt   fetchToCache, streams (streamReader, warmStream, nodeFor), safeImage, save, saveAll
+ ├─ CloudTransfers.kt   transfer list: jobs, stopTransfers, retry, clearFinished, journal/resumeUploads,
+ │                      duplicates, folderTwins, bringBack, deletePhoneBackups
+ ├─ CloudPreviews.kt    thumbnail, cover/coverFor, preview of an upload, sharp previews, songCover
  ├─ Telegram.kt      TDLib client (TelegramCloud), flood waits; the only file that talks to Telegram
  ├─ CloudEngine.kt   uploads/downloads over CloudBackend (Telegram or in-memory in tests), checkpoints (compact);
  │                   UploadResume/UploadJournal: an upload's place after each part, carried on after PRISM closed (beta96)
@@ -305,10 +325,10 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Link won't analyze / download fails / wrong format | `DownloadScreen.kt`, `MediaEngine.kt`, `FastYouTube.kt` (YouTube), `OutboundPolicy.kt`, `DownloadProgress.kt` |
 | Download notification, scheduled downloads (Pick a time…) | `DownloadService.kt`, `DownloadScheduler.kt` (`When.Custom`, `customAllowed`), `DownloadScreen.kt` (`WhenRow`, `PickTimeDialog`), `design/ClockDial.kt` |
 | Open with PRISM / Upload to PRISM Cloud from other apps | `OpenWith.kt`, manifest filters, `PlayerActivity.open` (ClipData grant) |
-| Folder upload asks about files already in the cloud | `cloud/Cloud.kt` (`folderTwins`, `uploadFilesIn` moves), `CloudScreen.kt` (`FolderTwinsGate`, `FolderUpload`), `FilesScreen.kt` (`sendToCloud`) |
-| Starred folders | Files: `files/PhoneFiles.kt` (`Starred`), `FilesScreen.kt` (`BrowseHome`, folder tools); Cloud: `cloud/CloudStars.kt`, `CloudScreen.kt` (`CloudHomeContent` starred, folder tools, More) |
+| Folder upload asks about files already in the cloud | `cloud/CloudTransfers.kt` (`folderTwins`), `cloud/CloudUploads.kt` (`uploadFilesIn` moves), `CloudUploadPicker.kt` (`FolderTwinsGate`, `FolderUpload`), `FilesScreen.kt` (`sendToCloud`) |
+| Starred folders | Files: `files/PhoneFiles.kt` (`Starred`), `FilesScreen.kt` (`BrowseHome`, folder tools); Cloud: `cloud/CloudStars.kt`, `CloudHomePage.kt` (`CloudHomeContent` starred), `CloudBrowse.kt` (folder tools, More) |
 | Queue rows, retry, cancel | `QueueScreen.kt`, `Models.kt` (`DownloadJob`, `GrabStore`), `MediaEngine.kt` (cancel) |
-| Library list, Continue watching (also Files and Cloud videos) | `LibraryScreen.kt`, `VideoCards.kt` (`ContinueWatching`, `continuing`), `PlaybackMemory.kt`; cloud: `CloudScreen.kt` (`cloudLibraryItem`) |
+| Library list, Continue watching (also Files and Cloud videos) | `LibraryScreen.kt`, `VideoCards.kt` (`ContinueWatching`, `continuing`), `PlaybackMemory.kt`; cloud: `CloudBrowseParts.kt` (`cloudLibraryItem`) |
 | Video black / flash on minimize / box | `VideoSurface.kt`, `PlayerHandoff.kt` (`VideoHandoff`, `HandoffStill`), `MiniPlayer.kt` (`MiniBox.incoming`, `FloatingVideo`), `PlayerActivity.kt` (`minimize`, `holdFrame`), `PlayerUi.kt` (`minimizeVideo`, `VideoMinimizer`) |
 | Player controls, gestures (swipe zones upright and full screen, rc3: `MinimizeSwipe`), lock (`SwipeToUnlock`, `accentOnWhite`), skip, Up next | `PlayerUi.kt` (`VideoStage`), `design/Media.kt`, `SwipeZones.kt`, `UpNext.kt`; rotate lock: `PlayerActivity.kt` (`PlayerRotation`, `lockOrientation`) |
 | Seeking fails in a file | `MatroskaSeeking.kt`, `MediaIndex.kt` |
@@ -328,19 +348,19 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | QR scanner | `QrScan.kt` |
 | Remote access / VPN notes | `RemoteAccess.kt`, `HubTls.kt`, `HubScreen.kt` (`RemotePage`) |
 | Web pages' colours/fonts, page not following the app's theme | `WebThemes.kt`, `HubRuntime.theme`, `HubHttp` (`X-Prism-Theme`), `assets/hub/themed.css`, `theme.js` |
-| Telegram sign-in, flood waits, session ended | `cloud/Telegram.kt`, `cloud/Cloud.kt` (phases), `CloudScreen.kt` (setup steps) |
-| Passphrase, unlock, "couldn't read your key" | `cloud/Cloud.kt`, `cloud/CloudCrypto.kt`, `cloud/DeviceSecrets.kt`, `CloudScreen.kt` (`UnlockStep`) |
-| Cloud folders wrong / missing / duplicates | `cloud/CloudIndex.kt`, `cloud/CloudEngine.kt`, `cloud/Cloud.kt` |
-| Upload/download stuck or slow, speed in the notification | `cloud/CloudEngine.kt`, `cloud/Telegram.kt` (`TelegramLimits.slowed`), `cloud/CloudService.kt` (`cloudNotice`), `cloud/Cloud.kt` (transfers) |
-| Upload didn't carry on after PRISM closed, parts left in Telegram | `cloud/CloudEngine.kt` (`upload` resume, `abandon`, `PartWriter`), `cloud/Cloud.kt` (`journal`, `resumeUploads`), `cloud/CloudCrypto.kt` (`encrypt` prefix) |
-| Free up space / Bring back / this phone's backups | `cloud/PhoneSpace.kt`, `cloud/Cloud.kt` (`bringBack`, `deletePhoneBackups`), `CloudScreen.kt` (`PhoneSpacePanel`) |
+| Telegram sign-in, flood waits, session ended | `cloud/Telegram.kt`, `cloud/Cloud.kt` (phases), `cloud/CloudAuth.kt`, `cloud/CloudAccount.kt` (`sessionEnded`), `CloudSignIn.kt` (setup steps) |
+| Passphrase, unlock, "couldn't read your key" | `cloud/CloudChannel.kt`, `cloud/CloudCrypto.kt`, `cloud/DeviceSecrets.kt`, `CloudPassphrase.kt` (`UnlockStep`) |
+| Cloud folders wrong / missing / duplicates | `cloud/CloudIndex.kt`, `cloud/CloudEngine.kt`, `cloud/CloudFolders.kt`, `cloud/CloudChannel.kt` (`refresh`) |
+| Upload/download stuck or slow, speed in the notification | `cloud/CloudEngine.kt`, `cloud/Telegram.kt` (`TelegramLimits.slowed`), `cloud/CloudService.kt` (`cloudNotice`), `cloud/CloudTransfers.kt`, `cloud/CloudUploads.kt`, `cloud/CloudDownloads.kt` |
+| Upload didn't carry on after PRISM closed, parts left in Telegram | `cloud/CloudEngine.kt` (`upload` resume, `abandon`, `PartWriter`), `cloud/CloudTransfers.kt` (`journal`, `resumeUploads`), `cloud/CloudCrypto.kt` (`encrypt` prefix) |
+| Free up space / Bring back / this phone's backups | `cloud/PhoneSpace.kt`, `cloud/CloudTransfers.kt` (`bringBack`, `deletePhoneBackups`), `CloudSettingsPage.kt` (`PhoneSpacePanel`) |
 | Cloud song/video won't play | `cloud/CloudStreams.kt`, `PlaybackService.kt` |
-| Safe (PIN, fingerprint, move in/out) | `cloud/SafeLock.kt`, `cloud/SafeLockTypes.kt`, `cloud/Cloud.kt`, `CloudScreen.kt` (Safe functions), `design/SecureKeys.kt` |
-| Folder backup | `cloud/CameraBackup.kt`, `CloudScreen.kt` (`BackupPage`) |
-| Connection drops in the background | `BackgroundGuide.kt`, `PhoneMaker.kt`, `cloud/Cloud.kt` (reconnect) |
+| Safe (PIN, fingerprint, move in/out) | `cloud/SafeLock.kt`, `cloud/SafeLockTypes.kt`, `cloud/CloudSafe.kt`, `cloud/CloudFolders.kt` (`moveAcross`), `CloudSafeScreens.kt`, `design/SecureKeys.kt` |
+| Folder backup | `cloud/CameraBackup.kt`, `CloudBackupPage.kt` (`FolderBackupPanel`), `CloudFolderPages.kt` |
+| Connection drops in the background | `BackgroundGuide.kt`, `PhoneMaker.kt`, `cloud/CloudConnection.kt` (`reconnect`) |
 | Files list / access / sort / star | `FilesScreen.kt` (`BrowseList`, `AccessGate`), `files/PhoneFiles.kt`, `Explorer.kt` |
 | Clean: large files, duplicates | `FilesScreen.kt` (`CleanPage`, `Duplicates`), `files/PhoneFiles.kt` |
-| Apps backup / install APK, Cloud → Upload → APKs (rc3: Not installed / Installed, `ApkView`) | `FilesScreen.kt` (`AppsPage`, `CloudAppsPicker`, `PhoneBrowserContent`), `files/PhoneFiles.kt` (`installedApks`), `files/ApkInstaller.kt`; `CloudScreen.kt` (`CloudUploadPicker`) |
+| Apps backup / install APK, Cloud → Upload → APKs (rc3: Not installed / Installed, `ApkView`) | `FilesScreen.kt` (`AppsPage`, `CloudAppsPicker`, `PhoneBrowserContent`), `files/PhoneFiles.kt` (`installedApks`), `files/ApkInstaller.kt`; `CloudUploadPicker.kt` |
 | Photo albums wrong or slow | `photos/PhotoAlbums.kt`, `photos/PhotoModel.kt`, `photos/Albums.kt`, `AlbumsUi.kt` |
 | Picture viewer | `ImageViewer.kt`, `MediaGrid.kt` |
 | A colour/contrast issue in one theme | `design/Looks.kt`, `design/Tokens.kt`, `design/Tones.kt` |

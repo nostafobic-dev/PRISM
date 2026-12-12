@@ -23,6 +23,8 @@ import dev.nostafobic.prism.cloud.CloudSource
 import dev.nostafobic.prism.cloud.CloudTransfer
 import dev.nostafobic.prism.cloud.CloudTransferException
 import dev.nostafobic.prism.cloud.PhoneSpace
+import dev.nostafobic.prism.cloud.deletePhoneBackups
+import dev.nostafobic.prism.cloud.openForTest
 import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismTheme

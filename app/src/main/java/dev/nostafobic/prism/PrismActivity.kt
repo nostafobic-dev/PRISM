@@ -42,6 +42,7 @@ import dev.nostafobic.prism.ui.shell.Destination
 import dev.nostafobic.prism.ui.shell.PrismScaffold
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import dev.nostafobic.prism.cloud.resume
 
 class PrismActivity : ComponentActivity() {
     /** beta89: where each touch lands, so a dialog or menu it opens grows from there ([dev.nostafobic.prism.design.TapOrigin]). */
