@@ -66,7 +66,6 @@ import dev.nostafobic.prism.design.PrismRadius
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.glass
-import dev.nostafobic.prism.design.floatingGlass
 import dev.nostafobic.prism.design.prismClickable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -207,7 +206,7 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
                 }
             }
             .prismClickable(label = "Open the player: ${state.title}", shape = shape) { PlayerActivity.expand(context) }
-            .floatingGlass(shape)
+            .glass(shape, Prism.glass)
             .clip(shape)
             .drawBehind {
                 // Progress along the bottom edge.

@@ -120,7 +120,7 @@ fun Note(text: String, color: Color = PrismColors.Muted, modifier: Modifier = Mo
 /** What a [StatusNote] says: something went wrong, or something to watch out for. */
 enum class StatusTone { Error, Warning }
 
-/** An error line: the theme's error colour after a red mark (beta80); shakes a little when it changes. Hidden when blank. */
+/** An error line: the theme's error colour after a red mark (beta80; rc7: it no longer shakes). Hidden when blank. */
 @Composable
 fun ErrorNote(text: String, modifier: Modifier = Modifier) = StatusNote(text, StatusTone.Error, modifier)
 
@@ -138,13 +138,7 @@ fun StatusNote(text: String, tone: StatusTone, modifier: Modifier = Modifier) {
     if (text.isBlank()) return
     val p = Prism.palette
     val colour = if (tone == StatusTone.Error) p.fault else p.caution
-    val shake = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
-    val reduced = rememberReducedMotion()
-    androidx.compose.runtime.LaunchedEffect(text) {
-        if (tone == StatusTone.Error && !reduced) for (x in listOf(6f, -5f, 3f, -2f, 0f))
-            shake.animateTo(x, androidx.compose.animation.core.spring(dampingRatio = 0.4f, stiffness = 2200f))
-    }
-    Row(modifier.graphicsLayer { translationX = shake.value * density }.semantics(mergeDescendants = true) {
+    Row(modifier.semantics(mergeDescendants = true) {
         contentDescription = (if (tone == StatusTone.Error) "Error: " else "Warning: ") + text
     }, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.Top) {
         val mark = if (tone == StatusTone.Error) p.critical else p.caution
@@ -244,11 +238,8 @@ fun GlassButton(
     // ones, plain text for leaving, a marker stroke for links and a small chip for switches.
     val surface = when (kind) {
         ButtonKind.Primary -> Modifier.clip(shape).background(if (enabled) PrismColors.Accent else PrismColors.Well, shape)
-        // rc5 (owner's item 8): the tinted ones are frosted: a light along the top and a rim that fades downwards.
         ButtonKind.Secondary -> Modifier.clip(shape).background(palette.ink.copy(alpha = (if (palette.dark) 0.1f else 0.065f) * (if (enabled) 1f else 0.6f)), shape)
-            .frostSheen(shape).border(1.dp, frostRim(palette), shape)
         ButtonKind.Danger -> Modifier.clip(shape).background(PrismColors.Fault.copy(alpha = if (enabled) 0.14f else 0.05f), shape)
-            .frostSheen(shape).border(1.dp, frostRim(palette), shape)
         ButtonKind.Quiet, ButtonKind.Link -> Modifier.clip(shape)
         // The chip is drawn 36 dp tall inside the 48 dp it can be tapped in.
         ButtonKind.Chip -> Modifier.clip(shape).drawBehind {
@@ -544,9 +535,7 @@ fun <T> GlassSegmented(
                 scaleX = 1f + 0.18f * travel + 0.06f * held; scaleY = 1f - 0.08f * travel - 0.1f * held
             }
             .shadow(1.dp, RoundedCornerShape(50), clip = false)
-            // rc5 (owner's item 8): the chosen segment is a frosted lens on the frosted track.
-            .background(PrismColors.Surface.copy(alpha = 0.92f), RoundedCornerShape(50))
-            .frostSheen(RoundedCornerShape(50)).border(1.dp, frostRim(Prism.palette), RoundedCornerShape(50)))
+            .background(PrismColors.Surface, RoundedCornerShape(50)))
         Row(Modifier.fillMaxSize().selectableGroup().pointerInput(options.size, enabled) {
             if (!enabled) return@pointerInput
             val n = latestOptions.value.size
@@ -618,9 +607,8 @@ fun GlassChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifi
             .liquidPress(source)
             .alpha(if (enabled) 1f else 0.45f)
             .clip(shape)
-            // rc5 (owner's item 8): chosen ones stay solid in the accent; the others are frosted.
-            .background(if (selected) PrismColors.Accent else PrismColors.Surface.copy(alpha = 0.86f), shape)
-            .then(if (!selected) Modifier.frostSheen(shape).border(1.dp, frostRim(Prism.palette), shape) else Modifier)
+            .background(if (selected) PrismColors.Accent else PrismColors.Surface, shape)
+            .then(if (!selected && Prism.palette.dark) Modifier.border(1.dp, PrismColors.Line, shape) else Modifier)
             .selectable(selected, enabled = enabled, role = Role.Checkbox, interactionSource = source, indication = PressIndication) {
                 PrismHaptics.tick(view); onClick()
             }
@@ -849,3 +837,12 @@ fun GlassMenu(items: List<MenuItem>, onDismiss: () -> Unit, alignment: Alignment
         }
     }
 }
+
+/**
+ * rc7 (owner: the series' back button was the same big round one that leaves the Videos page, though "they do
+ * different jobs"): stepping back out of a series or set of movies to all videos, as a small chip above its title,
+ * "‹ All videos": the kit's compact chip (36 dp drawn, 48 dp to tap), unlike the page's round back button.
+ */
+@Composable
+fun SeriesBack(label: String = "All videos", onClick: () -> Unit) =
+    GlassButton(label, onClick, icon = dev.nostafobic.prism.R.drawable.ic_chevron_back, kind = ButtonKind.Chip)

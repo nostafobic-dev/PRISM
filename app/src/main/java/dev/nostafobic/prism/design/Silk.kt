@@ -44,7 +44,11 @@ fun Modifier.prismBackdrop(): Modifier = composed {
     Modifier.drawBehind { paintSilk(seconds.floatValue, palette.background, silk, palette.dark) }
 }
 
-/** One frame of the silk at [t] seconds: the page colour, three drifting glows and a sliding sheen. */
+/**
+ * One frame of the silk at [t] seconds: the page colour, two drifting glows and a sliding sheen. rc7 (owner: "remove
+ * the blurry colour effect near the profile pic … for every theme"): the first colour's glow, which drifted around the
+ * top right corner behind the profile picture, is gone; the glows at the left and lower right stay.
+ */
 internal fun DrawScope.paintSilk(t: Float, background: Color, silk: List<Color>, dark: Boolean) {
     drawRect(background)
     if (silk.size < 3) return
@@ -52,10 +56,8 @@ internal fun DrawScope.paintSilk(t: Float, background: Color, silk: List<Color>,
     val h = size.height
     fun glow(color: Color, alpha: Float, x: Float, y: Float, radius: Float) =
         drawRect(Brush.radialGradient(listOf(color.copy(alpha = alpha), color.copy(alpha = 0f)), Offset(x, y), radius))
-    val a = (t / 53f * 2 * PI).toFloat()
     val b = (t / 67f * 2 * PI).toFloat()
     val c = (t / 83f * 2 * PI).toFloat()
-    glow(silk[0], if (dark) 0.26f else 0.22f, w * (0.84f + 0.14f * sin(a)), h * (0.08f + 0.07f * cos(a * 1.3f)), w * 0.95f)
     glow(silk[1], if (dark) 0.18f else 0.14f, w * (0.08f + 0.16f * cos(b)), h * (0.46f + 0.10f * sin(b * 0.8f)), w * 0.85f)
     glow(silk[2], if (dark) 0.55f else 0.45f, w * (0.92f + 0.10f * sin(c)), h * (0.86f + 0.06f * cos(c * 1.2f)), w * 0.80f)
     // The sheen: a soft diagonal band of light crossing every 41 s.

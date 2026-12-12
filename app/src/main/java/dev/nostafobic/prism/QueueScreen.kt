@@ -54,18 +54,18 @@ import dev.nostafobic.prism.ui.shell.LargeTitle
 import dev.nostafobic.prism.ui.shell.PrismLazyPage
 import kotlinx.coroutines.delay
 
-/** The Queue's three views. Cancelled jobs sit under Failed so they can still be retried or dismissed. */
+/** The Queue's three views. rc7: a download the user stopped leaves the queue, so Failed holds only real failures. */
 internal enum class QueueFilter(val label: String) {
     ACTIVE("Active"), DONE("Done"), FAILED("Failed");
 
     fun matches(job: DownloadJob) = when (this) {
         ACTIVE -> job.state.active
         DONE -> job.state == JobState.DONE
-        FAILED -> job.state == JobState.FAILED || job.state == JobState.CANCELLED
+        FAILED -> job.state == JobState.FAILED
     }
 
     companion object {
-        fun of(job: DownloadJob) = entries.first { it.matches(job) }
+        fun of(job: DownloadJob) = entries.firstOrNull { it.matches(job) } ?: FAILED
     }
 }
 

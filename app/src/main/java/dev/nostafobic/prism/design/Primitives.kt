@@ -38,12 +38,15 @@ fun PrismText(
     textAlign: TextAlign = TextAlign.Unspecified,
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Ellipsis,
+    /** rc7: told how the text was laid out (whether it was cut short, for the notice card's arrow). */
+    onTextLayout: ((androidx.compose.ui.text.TextLayoutResult) -> Unit)? = null,
 ) {
     val resolved = if (color.isSpecified) color else style.color.takeOrElse { LocalContentColor.current }
     BasicText(
         text = text,
         modifier = modifier,
         style = style.merge(TextStyle(color = resolved, textAlign = textAlign)),
+        onTextLayout = onTextLayout,
         maxLines = maxLines,
         overflow = overflow,
     )

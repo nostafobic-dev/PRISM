@@ -379,13 +379,17 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
             if (group != null && kind == LibraryKind.Video) {
                 // beta47: one series or set of movies, in watching order; playing goes on to the next.
                 item(key = "group-title", contentType = "title") {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                        GlassIconButton(R.drawable.ic_chevron_back, "Back to all videos", { openGroup = null })
-                        Column(Modifier.weight(1f)) {
-                            PrismText(group.title, style = Prism.type.title, maxLines = 2)
-                            Note("${group.items.size} videos · ${Formatter.formatShortFileSize(context, group.items.sumOf { it.size })}")
+                    // rc7 (owner: two identical round back buttons "do different jobs"): leaving the series is a small chip above
+                    // its title ("‹ All videos"), not the big round button that leaves the Videos page.
+                    Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+                        dev.nostafobic.prism.design.SeriesBack { openGroup = null }
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                            Column(Modifier.weight(1f)) {
+                                PrismText(group.title, style = Prism.type.title, maxLines = 2)
+                                Note("${group.items.size} videos · ${Formatter.formatShortFileSize(context, group.items.sumOf { it.size })}")
+                            }
+                            GlassButton("Play all", { onPlay(group.items, 0) }, icon = R.drawable.ic_play, kind = ButtonKind.Primary)
                         }
-                        GlassButton("Play all", { onPlay(group.items, 0) }, icon = R.drawable.ic_play, kind = ButtonKind.Primary)
                     }
                 }
                 videoGrid(group.items.map { VideoGroups.Entry.Single(it) },

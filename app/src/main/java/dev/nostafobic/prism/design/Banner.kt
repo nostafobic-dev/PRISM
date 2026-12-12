@@ -67,11 +67,13 @@ import kotlin.math.abs
  *
  * rc4 (owner: "in-app notices too", like ColorOS 17's floating notifications): the same frosted card as the toasts
  * ([FloatingCard]): the notice's glyph in a tile, a bold title with "Just now" at its side, the message, its answers as
- * pills under it, and a handle. [framed] false when a frame above already keeps it clear of the status bar and edges.
+ * pills under it, and a handle. rc7: ColorOS 17's own card, the same in every theme; an accept-or-decline question
+ * gets a red and a green round button at its side, like a call. [framed] false when a frame above already keeps it
+ * clear of the status bar and edges.
  */
 /**
- * beta98 (owner: "make a compact version"): an answer on the banner. rc4: every answer is a pill with its word; a
- * [primary] one in the theme's accent (Accept, Copy, Watch), a [danger] one in a wash of red (Decline).
+ * beta98 (owner: "make a compact version"): an answer on the banner. rc7: a grey pill with its word; a [primary] one
+ * with a [danger] one beside it (Accept and Decline) are the card's green and red round buttons instead.
  */
 class BannerAction(@param:DrawableRes val icon: Int, val label: String, val primary: Boolean = false, val danger: Boolean = false, val onClick: () -> Unit)
 
@@ -106,48 +108,24 @@ fun TopBanner(
                 AnimatedContent(now, contentKey = { it.key }, label = "Banner", transitionSpec = {
                     (fadeIn(tween(160, delayMillis = 40)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.92f)) togetherWith
                         fadeOut(tween(100)) using SizeTransform(clip = false) { _, _ -> spring(dampingRatio = 0.8f, stiffness = 520f) }
-                }) { it.Content(onLater, laterLabel) }
+                }) { it.Content() }
             }
         }
     }
 }
 
-/** One notice as the card shows it. */
+/** One notice as the card shows it (rc7: the ColorOS 17 card's body, [NoticeBody]). */
 private class Shown(val key: Any, @param:DrawableRes val icon: Int, val title: String, val detail: String, val actions: List<BannerAction>?,
     val extra: @Composable ColumnScope.() -> Unit) {
     @Composable
-    fun Content(onLater: () -> Unit, laterLabel: String) {
-        val p = Prism.palette
-        val compact = actions != null
+    fun Content() {
         Column(Modifier.fillMaxWidth().semantics {
             paneTitle = title
             liveRegion = LiveRegionMode.Polite
-        }, verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                GlyphTile(icon, error = false, key = key)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
-                        PrismText(title, Modifier.weight(1f), style = Prism.type.headline, color = p.ink, maxLines = if (compact) 1 else 2)
-                        PrismText(shownAgo(key), style = Prism.type.caption, color = p.muted, maxLines = 1)
-                    }
-                    PrismText(detail, style = Prism.type.callout, color = p.secondary, maxLines = if (compact) 2 else Int.MAX_VALUE)
-                }
-                if (!compact) GlassIconButton(dev.nostafobic.prism.R.drawable.ic_close, laterLabel, onLater)
-            }
-            if (!actions.isNullOrEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                actions.forEach { a -> NoticePill(a.label, Modifier.weight(1f), primary = a.primary, danger = a.danger, icon = a.icon, onClick = a.onClick) }
-            }
-            if (!compact) extra()
+        }, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            NoticeBody(icon, error = false, key = key, title = title, text = detail,
+                actions = actions.orEmpty().map { a -> NoticeAction(a.icon, a.label, accept = a.primary, decline = a.danger, onClick = a.onClick) })
+            extra()
         }
     }
-}
-
-/** "Just now", then "2 min ago", for a notice shown since [key] came. */
-@Composable
-private fun shownAgo(key: Any?): String {
-    val since = remember(key) { SystemClock.elapsedRealtime() }
-    var now by remember(key) { mutableLongStateOf(since) }
-    LaunchedEffect(key) { while (true) { delay(30_000); now = SystemClock.elapsedRealtime() } }
-    val minutes = (now - since) / 60_000
-    return if (minutes < 1) "Just now" else "$minutes min ago"
 }

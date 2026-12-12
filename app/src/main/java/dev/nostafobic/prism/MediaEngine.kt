@@ -220,8 +220,12 @@ object MediaEngine {
         }.toList()
     }
 
+    /** Jobs the user stopped (rc7): they leave the queue instead of showing under Failed. */
+    private val stoppedByUser = ConcurrentHashMap.newKeySet<String>()
+
     /** Stops job [id]: yt-dlp, or FFmpeg (graceful first, forced after 1 s). Safe to call from any thread. */
-    fun cancel(id: String) {
+    fun cancel(id: String, byUser: Boolean = true) {
+        if (byUser) stoppedByUser.add(id)
         cancelled.add(id)
         runCatching { YoutubeDL.destroyProcessById(id) }
         runningFFmpeg[id]?.let { process ->
@@ -400,8 +404,10 @@ object MediaEngine {
                     cover = kept?.absolutePath.orEmpty())
             }
         } catch (error: Exception) {
-            if (job.id in cancelled || error is CancellationException) {
-                store.update(job.id) { it.copy(state = JobState.CANCELLED, status = "Download cancelled") }
+            if (job.id in stoppedByUser) {
+                store.drop(job.id)
+            } else if (job.id in cancelled || error is CancellationException) {
+                store.update(job.id) { it.copy(state = JobState.FAILED, status = DownloadService.STOPPED_BY_ANDROID) }
             } else {
                 PrismLog.w("download", "Download ${job.id} failed: ${userError(error).take(300)}", error)
                 store.update(job.id) { it.copy(state = JobState.FAILED, status = userError(error)) }
@@ -409,6 +415,7 @@ object MediaEngine {
         } finally {
             work.deleteRecursively()
             cancelled.remove(job.id)
+            stoppedByUser.remove(job.id)
         }
     }
 
@@ -635,7 +642,7 @@ object MediaEngine {
      */
     fun addIndex(context: Context, input: File, output: File, jobId: String, durationMs: Long = 0, onProgress: (Float) -> Unit = {}) {
         init(context)
-        try { index(context, jobId, input, output, durationMs, onProgress) } finally { cancelled.remove(jobId) }
+        try { index(context, jobId, input, output, durationMs, onProgress) } finally { cancelled.remove(jobId); stoppedByUser.remove(jobId) }
     }
 
     /**

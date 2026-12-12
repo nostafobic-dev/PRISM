@@ -592,12 +592,12 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                 // One series or set of movies, in watching order; playing goes on to the next.
                 val group = shownGroup
                 item(key = "group-title") {
-                    Row(Modifier.partSlide(slide), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                        dev.nostafobic.prism.design.GlassIconButton(R.drawable.ic_chevron_back, "Back to all videos", { openGroup = null })
-                        Column(Modifier.weight(1f)) {
-                            PrismText(group.title, style = Prism.type.title, maxLines = 2)
-                            Note("${group.items.size} videos · ${Formatter.formatShortFileSize(context, group.items.sumOf { it.size })}")
-                        }
+                    // rc7 (owner: two identical round back buttons "do different jobs"): leaving the series is a small chip above
+                    // its title ("‹ All videos"), not the big round button that leaves the Videos page.
+                    Column(Modifier.partSlide(slide), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+                        dev.nostafobic.prism.design.SeriesBack { openGroup = null }
+                        PrismText(group.title, style = Prism.type.title, maxLines = 2)
+                        Note("${group.items.size} videos · ${Formatter.formatShortFileSize(context, group.items.sumOf { it.size })}")
                     }
                 }
                 videoRows(group.items, { it.path }) { file, modifier, index ->

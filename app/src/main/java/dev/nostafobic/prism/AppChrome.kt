@@ -386,8 +386,7 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quie
                 Modifier.size(32.dp).onGloballyPositioned { menu.anchor = it.boundsInRoot() }
                     .flyTarget(fly, "logo").landingBounce(fly, "logo").graphicsLayer {
                     val t = nudge.value
-                    // Two quick swings that die away, and a little swell.
-                    rotationZ = kotlin.math.sin(t * 4f * Math.PI.toFloat()) * 14f * (1f - t)
+                    // A little swell (rc7: the two sideways swings are gone, owner's word).
                     val s = 1f + 0.1f * kotlin.math.sin(t * Math.PI.toFloat())
                     scaleX = s; scaleY = s
                 })

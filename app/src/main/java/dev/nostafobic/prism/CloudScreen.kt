@@ -1435,18 +1435,12 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
         stop()
         fly.fly(R.drawable.ic_download, "tab:cloud-backup")
         toast.show(if (files.size == 1) "Saving ${files[0].first.name}" else "Saving ${files.size} files")
-        scope.launch {
-            val results = files.map { (node, inside) -> runCatching { cloud.save(node, prefs.destination, space, inside) }.getOrNull() }
-            val saved = results.count { it != null }
-            val already = results.count { it?.existed == true }
-            if (saved == files.size) dev.nostafobic.prism.design.PrismHaptics.confirm(view)
-            toast.show(when {
-                saved < files.size -> "Saved $saved of ${files.size}"
-                already == files.size -> "Already on your phone, in ${prefs.destination.label} / Cloud"
-                already > 0 -> "Saved to ${prefs.destination.label} / Cloud ($already were already there)"
-                else -> "Saved to ${prefs.destination.label} / Cloud"
-            }, error = saved < files.size)
-        }
+        // rc7: the cloud runs the saves (leaving this screen doesn't end them as "Saved 0 of 1"); a stop isn't an error.
+        val where = prefs.destination.label
+        cloud.saveAll(files, prefs.destination, space) { r -> savedNote(r, where)?.let { (text, error) ->
+            if (!error && r.stopped == 0) dev.nostafobic.prism.design.PrismHaptics.confirm(view)
+            toast.show(text, error = error)
+        } }
     }
     /** Share needs the files on the phone: they're downloaded first (to PRISM's cache), then handed to the share sheet. */
     fun share(picks: List<CloudNode>) {
@@ -1489,11 +1483,8 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
                 openElsewhere = if (safe) null else ({ scope.launch { runCatching { openElsewhere(context, GrabFiles.uriFor(context, cloud.fetchToCache(n, space)), n.name) } } }),
                 save = if (safe) null else ({
                     fly.fly(R.drawable.ic_download, "tab:cloud-backup")
-                    scope.launch {
-                        runCatching { cloud.save(n, prefs.destination, space) }
-                            .onSuccess { toast.show(if (it.existed) "Already on your phone, in ${prefs.destination.label} / Cloud" else "Saved to ${prefs.destination.label} / Cloud") }
-                            .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't save ${n.name}.", error = true) }
-                    }
+                    val where = prefs.destination.label
+                    cloud.saveAll(listOf(n to emptyList()), prefs.destination, space) { r -> savedNote(r, where)?.let { (text, error) -> toast.show(text, error = error) } }
                 }),
                 delete = { cloud.delete(n.id, space); true },
             )
@@ -1649,12 +1640,12 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
             videos && shownGroup != null -> {
                 val group = shownGroup
                 item(key = "group-title") {
-                    Row(Modifier.partSlide(slide), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                        GlassIconButton(R.drawable.ic_chevron_back, "Back to all videos", { openGroup = null })
-                        Column(Modifier.weight(1f)) {
-                            PrismText(group.title, style = Prism.type.title, maxLines = 2)
-                            Note("${group.items.size} videos · ${Formatter.formatShortFileSize(context, group.items.sumOf { it.size })}")
-                        }
+                    // rc7 (owner: two identical round back buttons "do different jobs"): leaving the series is a small chip above
+                    // its title ("‹ All videos"), not the big round button that leaves the Videos page.
+                    Column(Modifier.partSlide(slide), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+                        dev.nostafobic.prism.design.SeriesBack { openGroup = null }
+                        PrismText(group.title, style = Prism.type.title, maxLines = 2)
+                        Note("${group.items.size} videos · ${Formatter.formatShortFileSize(context, group.items.sumOf { it.size })}")
                     }
                 }
                 videoRows(group.items, { it.id }) { node, modifier, index ->
@@ -2752,3 +2743,16 @@ internal fun cloudLibraryItem(space: CloudSpace, node: CloudNode) = LibraryItem(
     dev.nostafobic.prism.cloud.CloudStreams.uri(space, node), node.name,
     node.mime.takeIf { it.startsWith("video/") } ?: "video/*", node.size, cloudDate(node), "Cloud",
     node.width, node.height, node.durationMs)
+
+/**
+ * rc7: what a finished [Cloud.saveAll] says, and whether it's an error; null says nothing (every file was stopped by
+ * the user, which is no failure). Only a real failure is an error.
+ */
+internal fun savedNote(r: Cloud.SaveReport, where: String): Pair<String, Boolean>? = when {
+    r.saved + r.stopped < r.total -> (if (r.total == 1) r.error ?: "Couldn't save it." else "Saved ${r.saved} of ${r.total}") to true
+    r.saved == 0 -> null
+    r.stopped > 0 -> "Saved ${r.saved} to $where / Cloud; you stopped ${r.stopped}" to false
+    r.already == r.total -> "Already on your phone, in $where / Cloud" to false
+    r.already > 0 -> "Saved to $where / Cloud (${r.already} were already there)" to false
+    else -> "Saved to $where / Cloud" to false
+}

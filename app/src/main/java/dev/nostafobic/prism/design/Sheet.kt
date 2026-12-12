@@ -1,7 +1,5 @@
 package dev.nostafobic.prism.design
 
-import android.content.Context
-import android.os.Build
 import android.view.Window
 import android.view.WindowManager
 import androidx.compose.animation.core.Animatable
@@ -65,7 +63,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.heading
@@ -81,8 +78,8 @@ import kotlinx.coroutines.launch
 /**
  * rc5 (owner's item 7: "I didn't like these type of pop ups … Can you make it like a slide? With a frosted glass bg
  * effect"; chose "all of them", and in the landscape player "right side panel"): every pop-up is a sheet in its own
- * window. It rises from the bottom as a floating frosted card (the app behind is blurred by the system where the phone
- * allows it, and shows through the sheet's glass), with a handle; drag it down by its top, or pull the content down
+ * window. It rises from the bottom as a floating card with a handle (rc7, owner: no frosted glass but the notification's:
+ * the card is solid and the app behind is only shaded, not blurred); drag it down by its top, or pull the content down
  * from its top, and let go past a quarter (or flick) to close it; a tap outside or Back closes it too. In a landscape
  * window it slides in from the right instead: full height, about 40 % of the width, and drags away to the right.
  *
@@ -113,10 +110,8 @@ fun PrismSheet(
     }
     Dialog(onDismissRequest = { close() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false)) {
-        val context = LocalContext.current
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        val blur = remember(context) { crossWindowBlur(context) }
-        LaunchedEffect(window) { window?.let { glassWindow(it, blur) } }
+        LaunchedEffect(window) { window?.let { sheetWindow(it) } }
         val view = LocalView.current
         LaunchedEffect(Unit) {
             if (reduced) shown.snapTo(1f) else shown.animateTo(1f, spring(dampingRatio = 0.84f, stiffness = 360f))
@@ -148,10 +143,10 @@ fun PrismSheet(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val side = maxWidth > maxHeight
             val gap = with(density) { PrismSpace.s.toPx() * 2 }
-            // The shade behind: light where the app behind is blurred, deeper where it can't be.
+            // The shade behind.
             Box(Modifier.fillMaxSize()
                 .graphicsLayer { alpha = (shown.value * (1f - pull / extent.coerceAtLeast(1f))).coerceIn(0f, 1f) }
-                .background(Color.Black.copy(alpha = if (blur) 0.24f else 0.5f))
+                .background(Color.Black.copy(alpha = SHEET_SHADE))
                 .pointerInput(Unit) { detectTapGestures { close() } })
             val shape = RoundedCornerShape(PrismRadius.sheet)
             val handleInk = Prism.palette.ink.copy(alpha = 0.18f)
@@ -172,7 +167,7 @@ fun PrismSheet(
                     .then(if (side) handle else Modifier)
                     .nestedScroll(pulling)
                     .shadow(28.dp, shape, clip = false, ambientColor = Color(0x33000000), spotColor = Color(0x44000000))
-                    .sheetGlass(shape, blur)
+                    .glass(shape, Prism.glass, solid = true)
                     .then(if (side) Modifier.drawWithContent {
                         drawContent()
                         val w = 5.dp.toPx(); val h = 36.dp.toPx()
@@ -206,44 +201,11 @@ fun PrismSheet(
     }
 }
 
-/** A sheet's frosted glass: the theme's card colour, see-through over the blurred app where the system blurs it. */
-internal fun Modifier.sheetGlass(shape: Shape, blur: Boolean): Modifier = composed {
-    val p = Prism.palette
-    val tint = toastSurface(p)
-    this.background(tint.copy(alpha = if (blur) SHEET_BLURRED else FROST_STATIC), shape)
-        .frostSheen(shape)
-        .border(1.dp, frostRim(p), shape)
-}
+/** How dark the shade behind a sheet is (rc7: nothing behind is blurred any more, so a little deeper than rc5's). */
+internal const val SHEET_SHADE = 0.42f
 
-/** How much of the theme's colour a sheet keeps over the blurred app (rc5). */
-internal const val SHEET_BLURRED = 0.84f
-
-/** A faint light along the top of frosted glass (rc5). */
-internal fun Modifier.frostSheen(shape: Shape): Modifier = composed {
-    val p = Prism.palette
-    val light = Color.White.copy(alpha = if (p.dark) 0.06f else 0.14f)
-    this.drawWithCache {
-        val path = androidx.compose.ui.graphics.Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
-        val brush = Brush.verticalGradient(0f to light, 0.45f to Color.Transparent)
-        onDrawBehind { drawPath(path, brush) }
-    }
-}
-
-/** Frosted glass's rim (rc5): light that fades downwards; a soft line of the text colour on light themes. */
-internal fun frostRim(p: PrismPalette): Brush =
-    if (p.dark) Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.03f)))
-    else Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.85f), p.ink.copy(alpha = 0.06f)))
-
-/** Whether the system blurs what's behind a window here (Android 12+, when the phone allows it: not in battery saver). */
-internal fun crossWindowBlur(context: Context): Boolean =
-    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && runCatching { context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true }.getOrDefault(false)
-
-/** The sheet's window: the app behind blurred by the system, and no dim of its own (the sheet draws its shade). */
-private fun glassWindow(window: Window, blur: Boolean) {
+/** The sheet's window: no dim of its own (the sheet draws its shade), and nothing blurred behind (rc7). */
+private fun sheetWindow(window: Window) {
     window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
     window.setDimAmount(0f)
-    if (blur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-        window.attributes = window.attributes.apply { blurBehindRadius = 64 }
-    }
 }

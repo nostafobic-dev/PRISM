@@ -137,9 +137,9 @@ fun rememberFrost(): FrostSource? {
 fun Modifier.frostPlace(frost: FrostSource?): Modifier = if (frost == null) this else this.onPlaced { frost.place = it }
 
 /** Draws the app behind, blurred, inside [path], under [tint] (rc5). */
-fun DrawScope.drawFrost(frost: FrostSource, path: Path, tint: Color) {
+fun DrawScope.drawFrost(frost: FrostSource, path: Path, tint: Color, grey: Boolean = false) {
     val at = frost.place?.takeIf { it.isAttached }?.positionInRoot() ?: Offset.Zero
-    frost.layer.renderEffect = BlurEffect(frost.radius, frost.radius, TileMode.Clamp)
+    frost.layer.renderEffect = if (grey) greyBlur(frost.radius) else BlurEffect(frost.radius, frost.radius, TileMode.Clamp)
     frost.layer.record { translate(frost.backdrop.origin.x - at.x, frost.backdrop.origin.y - at.y) { drawLayer(frost.backdrop.layer) } }
     clipPath(path) {
         drawLayer(frost.layer)
@@ -153,49 +153,22 @@ fun DrawScope.drawFrost(frost: FrostSource, path: Path, tint: Color) {
  * under a wash of [tint] ([FROST_LIVE]); elsewhere, and in tests, it's [tint] nearly solid ([FROST_STATIC]), so its
  * words always read.
  */
-fun Modifier.frost(shape: Shape, tint: Color): Modifier = composed {
-    val frost = rememberFrost() ?: return@composed this.background(tint.copy(alpha = FROST_STATIC * tint.alpha), shape)
+fun Modifier.frost(shape: Shape, tint: Color, live: Float = FROST_LIVE, still: Float = FROST_STATIC, grey: Boolean = false): Modifier = composed {
+    val frost = rememberFrost() ?: return@composed this.background(tint.copy(alpha = still * tint.alpha), shape)
     this.frostPlace(frost).drawWithCache {
         val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
-        onDrawBehind { drawFrost(frost, path, tint.copy(alpha = FROST_LIVE * tint.alpha)) }
+        onDrawBehind { drawFrost(frost, path, tint.copy(alpha = live * tint.alpha), grey) }
     }
 }
 
 /**
- * rc5 (owner's item 8: "Starting from the tab bar …"; chose "real blur under everything floating"): the tab bar, the
- * mini player and other floating chrome. With live blur, the app behind shows through blurred under the theme's
- * card colour, with a light along the top and a rim; without it, the frosted card look ([glass]).
+ * rc7: a blur that also takes the colour out of what's behind ([drawFrost] with grey), so the notice card stays the same
+ * colour over every theme (owner: "100% identical for every theme"): only light and shade come through, like ColorOS's
+ * frosted cards over a wallpaper. Live blur only runs on Android 12+, where render effects can be chained.
  */
-fun Modifier.floatingGlass(shape: Shape): Modifier = composed {
-    if (LocalBackdrop.current == null) return@composed this.glass(shape, Prism.glass)
-    val p = Prism.palette
-    this.frost(shape, toastSurface(p)).frostSheen(shape).border(1.dp, frostRim(p), shape)
+private fun greyBlur(radius: Float): RenderEffect {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return BlurEffect(radius, radius, TileMode.Clamp)
+    val grey = android.graphics.ColorMatrixColorFilter(android.graphics.ColorMatrix().apply { setSaturation(0f) })
+    return PlatformRenderEffect.createChainEffect(PlatformRenderEffect.createColorFilterEffect(grey),
+        PlatformRenderEffect.createBlurEffect(radius, radius, android.graphics.Shader.TileMode.CLAMP)).asComposeRenderEffect()
 }
-
-/**
- * rc5 (owner's item 8, "… to the notification bar"): the strip behind the status bar and the top bar ([fromTop]), or
- * behind the tab bar: the page scrolling under it shows through blurred under the page colour [tint], fading out
- * towards the page from [solid] (a share of its height). Without live blur, the page colour fades as before.
- */
-fun Modifier.frostStrip(tint: Color, fromTop: Boolean, solid: Float): Modifier = composed {
-    val fade = if (fromTop) Brush.verticalGradient(0f to tint, solid to tint, 1f to tint.copy(alpha = 0f))
-        else Brush.verticalGradient(0f to tint.copy(alpha = 0f), 1f - solid to tint.copy(alpha = 0.92f), 1f to tint)
-    val frost = rememberFrost() ?: return@composed this.background(fade)
-    val strip = rememberGraphicsLayer()
-    this.frostPlace(frost).drawWithCache {
-        val all = Path().apply { addRect(androidx.compose.ui.geometry.Rect(Offset.Zero, size)) }
-        val mask = if (fromTop) Brush.verticalGradient(0f to Color.Black, solid to Color.Black, 1f to Color.Transparent)
-            else Brush.verticalGradient(0f to Color.Transparent, 1f - solid to Color.Black, 1f to Color.Black)
-        strip.compositingStrategy = androidx.compose.ui.graphics.layer.CompositingStrategy.Offscreen
-        onDrawBehind {
-            strip.record {
-                drawFrost(frost, all, tint.copy(alpha = FROST_STRIP))
-                drawRect(mask, blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
-            }
-            drawLayer(strip)
-        }
-    }
-}
-
-/** How much of the page colour lies over the blurred page in the top and bottom strips (rc5). */
-internal const val FROST_STRIP = 0.8f

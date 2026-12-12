@@ -43,7 +43,6 @@ class QueueCardsTest {
         add("Rain sounds for sleep", audio = true) { it.copy(state = JobState.DONE, percent = 100f, status = "Saved to Downloads/PRISM/Audio",
             uri = "content://media/2", fileName = "Rain sounds.mp3") }
         add("Private video") { it.copy(state = JobState.FAILED, status = "This video is private. Sign in with site cookies in Settings and retry.") }
-        add("Long lecture") { it.copy(state = JobState.CANCELLED, status = "Download cancelled") }
         return store
     }
 
@@ -52,8 +51,8 @@ class QueueCardsTest {
         assertEquals(listOf("Active", "Done", "Failed"), QueueFilter.entries.map { it.label })
         assertEquals(2, jobs.count(QueueFilter.ACTIVE::matches))
         assertEquals(2, jobs.count(QueueFilter.DONE::matches))
-        // Cancelled jobs stay reachable (to retry or dismiss) under Failed.
-        assertEquals(setOf(JobState.FAILED, JobState.CANCELLED), jobs.filter(QueueFilter.FAILED::matches).map { it.state }.toSet())
+        // rc7: a download the user stopped leaves the queue; Failed holds only real failures.
+        assertEquals(setOf(JobState.FAILED), jobs.filter(QueueFilter.FAILED::matches).map { it.state }.toSet())
         assertEquals(jobs.size, QueueFilter.entries.sumOf { f -> jobs.count(f::matches) })
     }
 

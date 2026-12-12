@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -317,10 +318,10 @@ class Beta59Test {
         settle(2_500)
         // beta98: the compact notice: who sends what, with Decline and Accept at its side.
         compose.onNodeWithText("sends a file", substring = true).assertExists()
+        // rc7: Accept and Decline are the card's green and red round buttons, named for TalkBack (the list has its own).
         org.junit.Assert.assertTrue("Accept on the notice at the top",
-            compose.onAllNodesWithText("Accept").fetchSemanticsNodes().any { it.boundsInRoot.top < 400f })
-        // rc4: Decline is a pill with its word now, on the notice at the top (the list has its own).
-        org.junit.Assert.assertTrue("Decline on the notice", compose.onAllNodesWithText("Decline").fetchSemanticsNodes().any { it.boundsInRoot.top < 400f })
+            compose.onAllNodesWithContentDescription("Accept").fetchSemanticsNodes().any { it.boundsInRoot.top < 400f })
+        org.junit.Assert.assertTrue("Decline on the notice", compose.onAllNodesWithContentDescription("Decline").fetchSemanticsNodes().any { it.boundsInRoot.top < 400f })
         compose.onNodeWithText("Song.mp3").assertExists()
         shoot("beta59-receive")
         // Put off (swiped up, for later), it leaves nothing behind: the top bar under where it was answers at once.

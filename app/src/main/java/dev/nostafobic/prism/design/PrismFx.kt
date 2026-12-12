@@ -4,7 +4,6 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.Composable
@@ -38,7 +37,7 @@ enum class FxKind { Bloom, Sweep, Success, Failure }
 
 /**
  * Plays short prism-light effects on one element: refraction bloom (toggle on), light sweep
- * (feature start), prismatic success sweep and a failure shake with red shimmer. Each lasts at most
+ * (feature start), prismatic success sweep and a failure's red shimmer (rc7: without the sideways shake). Each lasts at most
  * 450 ms. With reduced motion only a brief fade of light plays and nothing moves.
  */
 @Stable
@@ -48,23 +47,13 @@ class PrismFx internal constructor(
     private val haptic: (Int) -> Unit,
 ) {
     internal val progress = Animatable(1f)
-    internal val shake = Animatable(0f)
     internal var kind by mutableStateOf(FxKind.Sweep)
 
     fun bloom() = play(FxKind.Bloom, 300, null)
     // beta35: the sweep is slower and eases in and out, so it glides across instead of flashing.
     fun start() = play(FxKind.Sweep, 750, null)
     fun success() = play(FxKind.Success, 650, HapticFeedbackConstants.CONFIRM)
-    fun failure() {
-        play(FxKind.Failure, 400, HapticFeedbackConstants.REJECT)
-        if (!reduced) scope.launch {
-            shake.snapTo(0f)
-            shake.animateTo(0f, keyframes {
-                durationMillis = 360
-                -9f at 45; 8f at 105; -6f at 170; 4f at 235; -2f at 300; 0f at 360
-            })
-        }
-    }
+    fun failure() = play(FxKind.Failure, 400, HapticFeedbackConstants.REJECT)
 
     private fun play(next: FxKind, millis: Int, feedback: Int?) {
         kind = next
@@ -99,7 +88,6 @@ fun Modifier.prismFx(fx: PrismFx, shape: Shape = RectangleShape): Modifier = com
 }
 
 private fun Modifier.prismFxDraw(fx: PrismFx, p: PrismPalette, blend: BlendMode, spectrum: List<Color>, shape: Shape): Modifier = this
-    .graphicsLayer { translationX = fx.shake.value * density }
     .drawWithCache {
         val clip = if (shape === RectangleShape) null else Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
         onDrawWithContent {

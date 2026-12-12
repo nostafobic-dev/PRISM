@@ -2,6 +2,33 @@
 
 Newest first.
 
+## 2.0.0-rc7 · 2026-12-12
+
+The owner's rc6 test list: fixes and taking frosted glass back. Decisions N-261…N-264.
+
+**Fixed**
+- **Cloud: "Saved 0 of 1" while the file was downloading.** Saving from the cloud (the download button on chosen files, or Save in the picture viewer) ran on the screen that asked, so leaving it (to watch the download on Backup) ended the count as a failure while the download went on. The cloud now runs the saves itself and says how they went when they finish, wherever you are; a file you stopped is never counted as failed (N-261).
+- **A download or upload you stop isn't put under Failed** (N-261): in Cloud → Backup, Stop all (and the Safe being reset) takes the stopped rows away instead of leaving them under Failed; in Media → Queue, a download you cancel leaves the queue. Only a real failure stays under Failed with Retry; a download Android stops (its time limit for background work) is one. Downloads stopped by an older version, kept as Cancelled, are left out. Hub sharing already showed your own stops as "stopped", not failed.
+
+**Changed**
+- **No left-right shake anywhere:** the error toast's tile, the PIN boxes after a wrong PIN, the red error lines, the failure light effect, Kiln's intro and the logo's nudge no longer shake or swing sideways. A wrong PIN still buzzes.
+- **The notice at the top goes by itself after 10 seconds** (files offered to this phone, a text from another device, a broadcast starting), as if swiped away: files still wait on Hub → Share → Receive (N-264).
+- **Frosted glass is gone, except on the notification card** (N-262): the tab bar (Glass and Meniscus), the strips behind the top bar and the tab bar, the mini player, the sheets, cards, wells, chips and buttons are solid again, as before rc5. The sheets still slide up (and in from the right in landscape); the app behind is only shaded now, not blurred.
+- **No blurred colour near the profile picture** in any theme: the theme's glow that drifted around the top right corner (and Dark's violet glow there) is gone; the glows lower down stay.
+- **Toasts and notices are ColorOS 17 notification cards, the same in every theme** (N-262): a light card (or a dark one when the phone is in dark mode, as on ColorOS), whatever PRISM's theme; the phone's own font; a rounded icon tile (blue, red for an error) with a white glyph; a bold title with "Just now" at its side (and an arrow that opens a message cut short); the message under it; grey pill buttons under it; a handle. Files offered to this phone get a red and a green round button at its side, like a call (✕ declines, ↓ accepts). The card is the only frosted glass left: the app behind shows through it blurred and in grey, so no theme tints it.
+- **A series' back button is a small chip** (N-263): in Files → Videos, Cloud's videos and Media → Library, an opened series shows "‹ All videos" as a small chip above its title instead of a second big round back button like the one that leaves Videos.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-rc7 (315)`.
+- [ ] Cloud: choose a file, tap the download button, then go to Backup at once: no "Saved 0 of 1"; when it's done, "Saved to Downloads / Cloud". Start another and tap Stop all on Backup: the row goes (not under Failed), and no error card.
+- [ ] Media → Download a video, then cancel it in Queue: it leaves the queue; Failed stays empty.
+- [ ] Type a wrong Safe PIN: the phone buzzes, the boxes don't shake. Make an error card appear (e.g. a wrong passphrase): its tile doesn't shake.
+- [ ] Send files to this phone from another device: the card at the top shows ✕ (red) and ↓ (green) at its side; leave it: it goes after 10 seconds, and the files wait in Hub → Share → Receive.
+- [ ] Switch between a few themes (Light, Dark, Voltage, Kiln…) and trigger a toast (copy a link): the card looks the same in each, light; turn on the phone's dark mode: it's the dark card in every theme.
+- [ ] The tab bar, mini player, top strip and menus (⋯ in the player, a dropdown) are solid, not frosted; scroll a long page: nothing blurred shows under the top bar or tab bar.
+- [ ] In a theme with a glowing backdrop (Voltage, Sorbet, Kiln), look at the top right corner by the profile picture: no coloured glow there.
+- [ ] Files → Videos (or Cloud's videos, or Media → Library) with "Group series" on: open a series: a small "‹ All videos" chip above its title takes you back; the big round button still leaves Videos.
+
 ## 2.0.0-rc6 · 2026-12-12
 
 Batch D of the owner's rc2 test list: how a tap feels (item 10), as the owner chose it (N-251: squish, tick and slide). The last of the four batches. Decisions N-259, N-260.

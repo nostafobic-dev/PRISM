@@ -47,7 +47,6 @@ import dev.nostafobic.prism.design.shadowSafeFade
 import dev.nostafobic.prism.design.GlassTab
 import dev.nostafobic.prism.design.GlassTabBar
 import dev.nostafobic.prism.design.GlassToastHost
-import dev.nostafobic.prism.design.frostStrip
 import dev.nostafobic.prism.design.LocalEntrance
 import dev.nostafobic.prism.design.prismBackdrop
 import dev.nostafobic.prism.design.LocalPullInset
@@ -206,14 +205,13 @@ private fun BoxScope.Chrome(
     // Content scrolls under the top bar and tab bar; the page colour fades in behind them so text never clashes.
     // beta21: solid behind the whole top bar, fading only below it, so a page scrolled under it never shows through the
     // logo and the side's name.
-    // rc5 (owner's item 8, "from the tab bar to the notification bar"): with live blur both strips are frosted: the page
-    // scrolling under them shows through blurred under the page colour, fading out towards the page.
-    val status = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val topStrip = status + TopBarHeight + PrismSpace.s + PrismSpace.xl
-    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(topStrip)
-        .frostStrip(background, fromTop = true, solid = (status + (TopBarHeight + PrismSpace.s + PrismSpace.xl) * 0.76f) / topStrip))
+    // rc7 (owner: frosted glass "isn't a good idea", and no blurred colour near the profile picture): the strips behind
+    // the top bar and the tab bar are the page colour fading out again, with nothing blurred through them.
+    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().height(TopBarHeight + PrismSpace.s + PrismSpace.xl)
+        .background(Brush.verticalGradient(0f to background, 0.76f to background, 1f to background.copy(alpha = 0f))))
+    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()).background(background))
     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)
-        .frostStrip(background, fromTop = false, solid = 0.5f))
+        .background(Brush.verticalGradient(listOf(background.copy(alpha = 0f), background.copy(alpha = 0.92f), background))))
     // A page's own top bar (beta22) drops in over the logo row and lifts away again.
     AnimatedContent(
         targetState = bars.top,

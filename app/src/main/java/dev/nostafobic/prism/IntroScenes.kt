@@ -384,22 +384,11 @@ private fun DrawScope.matcha(k: IntroKit, s: Stage, t: Float) {
     }
 }
 
-/** Kiln: stamped down hard, an acid spark, a hard wipe. */
+/** Kiln: stamped down hard, an acid spark, a hard wipe (rc7: the scene no longer shakes on impact, owner's word). */
 private fun DrawScope.kiln(k: IntroKit, s: Stage, t: Float) {
     val p = k.palette
     val g = s.tile * PrismMark.GLYPH
-    val impacts = listOf(280f) + List(4) { 490f + it * 85f }
-    var shakeX = 0f
-    var shakeY = 0f
-    impacts.forEachIndexed { n, at ->
-        val u = span(t, at, 240f)
-        if (u > 0f && u < 1f) {
-            val fall = (1f - u) * (1f - u) * (if (n == 0) 1f else 0.55f)
-            shakeX += fall * sin(u * PI.toFloat() * 7f) * 5f * s.dp
-            shakeY += fall * cos(u * PI.toFloat() * 6f) * 3f * s.dp
-        }
-    }
-    withTransform({ translate(shakeX, shakeY) }) {
+    run {
         val land = inCubic(span(t, 80f, 200f))
         tile(s.center, s.tile * (1.7f - 0.7f * land), p.ink, alpha = land * 1.6f)
         for (i in 0 until 4) {

@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -1772,7 +1773,9 @@ class Cloud private constructor(private val context: Context) {
             // Message ids are logged (never names); a * marks an id that isn't a sent message's, which would be a bug.
             PrismLog.w("cloud", "Download of ${node.id} ${if (stopped) "stopped" else "failed"} · ${node.size} bytes · parts " +
                 node.parts.joinToString { "$it" + if (it and 0xFFFFFL != 0L) "*" else "" } + " · ${authError(e)}", if (stopped) null else e)
-            set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = if (stopped) "Stopped" else authError(e)) }
+            // rc7 (owner: "if I stop a download/upload manually, then don't put them into the failed section"): a stopped
+            // download's row goes; only a real failure stays under Failed.
+            if (stopped) drop(transfer.id) else set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(e)) }
             throw e
         } finally { settle() }
     }
@@ -1883,6 +1886,29 @@ class Cloud private constructor(private val context: Context) {
             withContext(Dispatchers.IO) { GrabFiles.publish(context, file, destination.copy(section = "Cloud"), node.name, inside) }
         }.also { d -> jobs += d; d.invokeOnCompletion { jobs.remove(d) } }.await()
 
+    /** How a [saveAll] went: [saved] of [total] (of which [already] were on the phone), [stopped] by the user, [error] the first failure. */
+    data class SaveReport(val total: Int, val saved: Int, val already: Int, val stopped: Int, val error: String?)
+
+    /**
+     * rc7 (owner: tapping download showed "Saved 0 of 1" while the download went on): saves [files] one by one on
+     * PRISM's own scope, so leaving the screen that asked (to watch it on Backup) no longer ends the count as a
+     * failure; a file the user stopped is counted as stopped, not failed. [done] runs on the main thread.
+     */
+    fun saveAll(files: List<Pair<CloudNode, List<String>>>, destination: dev.nostafobic.prism.Destination, space: CloudSpace,
+        done: (SaveReport) -> Unit) {
+        scope.launch {
+            var saved = 0; var already = 0; var failed = 0; var error: String? = null
+            for ((node, inside) in files) {
+                try { if (save(node, destination, space, inside).existed) already++; saved++ }
+                // Stopped (Stop all): this one and the ones after it aren't saved, and aren't failures.
+                catch (e: CancellationException) { if (!isActive) throw e; break }
+                catch (e: Exception) { failed++; if (error == null) error = e.message ?: "Couldn't save ${node.name}." }
+            }
+            val report = SaveReport(files.size, saved, already, files.size - saved - failed, error)
+            withContext(Dispatchers.Main) { done(report) }
+        }
+    }
+
     private val jobs = java.util.concurrent.CopyOnWriteArrayList<Job>()
     /** beta88: transfers into or out of the Safe, with their rows, so the Safe locking stops them first. */
     private val safeJobs = java.util.concurrent.CopyOnWriteArrayList<Pair<Job, List<String>>>()
@@ -1912,9 +1938,9 @@ class Cloud private constructor(private val context: Context) {
         if (stop) {
             val running = safeJobs.filter { it.first.isActive }
             val rows = running.flatMap { it.second }.toSet()
+            // rc7: stopped rows go (they aren't failures).
             transferState.update { list ->
-                list.map { if (it.id in rows && (it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running))
-                    it.copy(state = CloudTransfer.State.Failed, error = "Stopped") else it }
+                list.filterNot { it.id in rows && (it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running) }
             }
             running.forEach { it.first.cancel() }
         }
@@ -2136,9 +2162,14 @@ class Cloud private constructor(private val context: Context) {
     fun stopTransfers() {
         jobs.forEach { it.cancel() }; jobs.clear()
         CameraBackup.stop(context)
-        transferState.update { list -> list.map { if (it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running) it.copy(state = CloudTransfer.State.Failed, error = "Stopped") else it } }
+        // rc7 (owner: a stopped download or upload isn't a failure): the stopped rows go, instead of waiting under Failed.
+        val stopped = transferState.value.filter { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }.map { it.id }.toSet()
+        transferState.update { list -> list.filterNot { it.id in stopped } }
+        retries.keys.removeAll(stopped)
         settle()
     }
+
+    private fun drop(id: String) { transferState.update { list -> list.filterNot { it.id == id } }; retries.remove(id) }
 
     fun clearFinished() = transferState.update { list -> list.filter { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running } }
 

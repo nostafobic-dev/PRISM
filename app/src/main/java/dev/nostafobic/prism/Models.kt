@@ -225,6 +225,9 @@ class GrabStore private constructor(context: Context) {
         return job
     }
 
+    /** rc7: a download the user stopped leaves the queue (owner: a stopped download isn't a failure). */
+    @Synchronized fun drop(id: String) { if (get(id) != null) saveJobs(jobs.value.filter { it.id != id }) }
+
     @Synchronized fun undo(job: DownloadJob) {
         if (get(job.id) == null) saveJobs((jobs.value + job).sortedByDescending { it.created })
     }
@@ -234,7 +237,8 @@ class GrabStore private constructor(context: Context) {
         jobs.value = items
     }
 
-    private fun readJobs() = readArray("queue").mapNotNull { runCatching { DownloadJob.read(it) }.getOrNull() }
+    // rc7: downloads stopped by an older version (kept as Cancelled under Failed) are left out.
+    private fun readJobs() = readArray("queue").mapNotNull { runCatching { DownloadJob.read(it) }.getOrNull() }.filter { it.state != JobState.CANCELLED }
 
     private fun readArray(key: String): List<JSONObject> {
         val array = runCatching { JSONArray(prefs.getString(key, "[]")) }.getOrElse { JSONArray() }

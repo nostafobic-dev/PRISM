@@ -100,9 +100,10 @@ class Beta98Test {
         compose.waitForIdle()
         val banner = compose.onNodeWithText("Pixel 8 sends 2 files").fetchSemanticsNode().boundsInRoot
         val density = context.resources.displayMetrics.density
-        compose.onNodeWithText("Accept").performClick()
+        // rc7: the card's green and red round buttons, named for TalkBack.
+        compose.onNodeWithContentDescription("Accept").performClick()
         assertEquals("yes", answered)
-        compose.onNodeWithText("Decline").performClick()
+        compose.onNodeWithContentDescription("Decline").performClick()
         assertEquals("no", answered)
         save("beta98-compact-notice")
         // Compact: the title is one line, and the whole card is short (it had a file list and two wide buttons).

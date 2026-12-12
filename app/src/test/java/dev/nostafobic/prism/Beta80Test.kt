@@ -53,7 +53,7 @@ import dev.nostafobic.prism.design.PrismTheme
 import dev.nostafobic.prism.design.ToastState
 import dev.nostafobic.prism.design.WarningNote
 import dev.nostafobic.prism.design.prismField
-import dev.nostafobic.prism.design.toastSurface
+import dev.nostafobic.prism.design.NoticeLight
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -165,9 +165,8 @@ class Beta80Test {
                 val picture = shot("beta80-toast-$look-${if (error) "error" else "done"}")
                 val p = PrismLooks.of(look).palette
                 val pixel = Color(picture.getPixel((bounds.right + 5 * density).toInt(), bounds.center.y.toInt()))
-                assertTrue("$look toast $pixel vs ${toastSurface(p)}", distance(pixel, toastSurface(p)) < 0.06f)
-                // Not the theme's hero colour any more (cream in Kiln, ice in Polar, snow in Voltage).
-                if (look != "light") assertTrue("$look toast still hero", distance(pixel, p.hero) > 0.3f)
+                // rc7 (owner: "100% identical for every theme"): ColorOS 17's card colour, not the theme's.
+                assertTrue("$look toast $pixel vs ${NoticeLight.card}", distance(pixel, NoticeLight.card) < 0.06f)
                 toast.dismiss()
                 compose.mainClock.advanceTimeBy(600)
             }

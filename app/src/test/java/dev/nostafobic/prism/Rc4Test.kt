@@ -31,9 +31,7 @@ import dev.nostafobic.prism.design.ToastGlyph
 import dev.nostafobic.prism.design.ToastState
 import dev.nostafobic.prism.design.TopBanner
 import dev.nostafobic.prism.design.contrastRatio
-import dev.nostafobic.prism.design.glyphInk
 import dev.nostafobic.prism.design.toastParts
-import dev.nostafobic.prism.design.toastSurface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -123,17 +121,6 @@ class Rc4Test {
         assertEquals(ToastGlyph.Info, ToastGlyph.of("Pick files or folders to upload.", false))
         assertEquals(ToastGlyph.Done, ToastGlyph.of("Saved Report.zip", false))
         assertEquals(ToastGlyph.Error, ToastGlyph.of("Couldn't create that folder.", true))
-    }
-
-    @Test fun theGlyphReadsOnTheCardInEveryTheme() {
-        for (look in PrismLooks.all) {
-            val p = look.palette
-            for (error in listOf(false, true)) {
-                val ink = glyphInk(p, error)
-                assertTrue("${look.key} error=$error ${contrastRatio(ink, toastSurface(p))}",
-                    contrastRatio(ink, toastSurface(p)) >= 3f || ink == p.ink || ink == p.fault)
-            }
-        }
     }
 
     /** Each theme's card, with an action and without, an error, and a notice with a toast under it. */

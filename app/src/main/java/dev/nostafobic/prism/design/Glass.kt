@@ -59,63 +59,25 @@ data class GlassStyle(
 }
 
 /**
- * A PRISM surface on any shape (beta08, N-37). [GlassStyle.Tinted] (intensity 1) means a *well* (icon circles, tracks,
- * selected states); anything else is a card. The name stays `glass` so every screen picks the look up.
- *
- * rc5 (owner's item 8: "implement frosted glass effect across the app. Everywhere … while keeping the theme vibe";
- * chose "frost cards", and for the bold themes "frost in own colour"): every card, well and chip is frosted glass of
- * the theme's own colour: see-through ([glassAlpha]: the page's glow shows through, a little), a faint light along its
- * top and a rim that fades downwards. Menus, dialogs and notices ([solid]) stay nearly opaque so their words read over
- * anything. The accent stays solid (primary buttons, selected states).
+ * A PRISM surface on any shape (beta08, N-37): solid, like the cards in the owner's references. [GlassStyle.Tinted]
+ * (intensity 1) means a *well* (icon circles, tracks, selected states); anything else is a card. Dark theme adds a
+ * hairline so cards don't melt into the background. The name stays `glass` so every screen picks the new look up.
+ * rc7 (owner: frosted glass everywhere "isn't a good idea"): rc5's frosted cards, wells and chips are solid again.
  */
 fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: Boolean = false): Modifier = composed {
     val p = LocalPalette.current
     val well = style.intensity >= 0.99f
     val fill = if (well) p.well else p.surface
-    val kind = LocalLook.current.surface
-    val rim = if (kind == SurfaceKind.Glass) Brush.verticalGradient(listOf(p.ink.copy(alpha = if (p.dark) 0.18f else 0.12f), p.ink.copy(alpha = 0.03f)))
-        else frostRim(p)
-    Modifier.clip(shape).background(fill.copy(alpha = frostAlpha(LocalLook.current, well, solid)), shape)
-        .frostSheen(shape)
-        .border(1.dp, rim, shape)
-}
-
-/**
- * How much of the theme's colour a frosted surface keeps in [look] (rc5): [glassAlpha], raised where needed so its text
- * and muted words read as well as on the solid colour (4.5:1 and 3:1, or the solid colour's own when lower) over the
- * brightest the page gets behind it ([frostBehind]). Worked out once per theme.
- */
-internal fun frostAlpha(look: PrismLook, well: Boolean, solid: Boolean): Float = frostAlphas.getOrPut(Triple(look.key, well, solid)) {
-    val p = look.palette
-    var a = glassAlpha(look.surface, p.dark, well, solid)
-    if (solid) return@getOrPut a
-    val fill = if (well) p.well else p.surface
-    val ink = minOf(4.5f, contrastRatio(p.ink, fill)) - 0.01f
-    val muted = minOf(3f, contrastRatio(p.muted, fill)) - 0.01f
-    fun reads(alpha: Float) = frostBehind(look).all { under ->
-        val card = androidx.compose.ui.graphics.lerp(under, fill, alpha)
-        contrastRatio(p.ink, card) >= ink && contrastRatio(p.muted, card) >= muted
+    when (LocalLook.current.surface) {
+        SurfaceKind.Classic -> Modifier.clip(shape).background(fill, shape)
+            .then(if (p.dark && !well) Modifier.border(1.dp, p.line, shape) else Modifier)
+        // beta65: the bold themes' solid colour blocks, edge to edge, no outline.
+        SurfaceKind.Flat -> Modifier.clip(shape).background(fill, shape)
+        // beta65: tinted glass: the backdrop's glow shows through, with a thin light edge that fades downwards. Menus,
+        // dialogs and notices ([solid]) stay opaque so their text reads over anything.
+        SurfaceKind.Glass -> Modifier.clip(shape).background(if (solid) fill else fill.copy(alpha = if (p.dark) 0.62f else 0.68f), shape)
+            .border(1.dp, Brush.verticalGradient(listOf(p.ink.copy(alpha = if (p.dark) 0.18f else 0.12f), p.ink.copy(alpha = 0.03f))), shape)
     }
-    while (a < 0.98f && !reads(a)) a += 0.02f
-    a.coerceAtMost(1f)
-}
-
-private val frostAlphas = java.util.concurrent.ConcurrentHashMap<Triple<String, Boolean, Boolean>, Float>()
-
-/** What can lie behind a card in [look]: the page, or the page under one of its silk's glows at their strongest. */
-internal fun frostBehind(look: PrismLook): List<Color> {
-    val p = look.palette
-    val strength = if (p.dark) listOf(0.26f, 0.18f, 0.55f) else listOf(0.22f, 0.14f, 0.45f)
-    return listOf(p.background) + look.silk.zip(strength).map { (c, a) -> androidx.compose.ui.graphics.lerp(p.background, c, a) }
-}
-
-/** How see-through a frosted surface starts out (rc5); [frostAlpha] raises it where words need it. */
-internal fun glassAlpha(kind: SurfaceKind, dark: Boolean, well: Boolean, solid: Boolean): Float = when {
-    solid -> 0.96f
-    kind == SurfaceKind.Glass -> if (dark) 0.62f else 0.68f
-    well -> if (dark) 0.74f else 0.8f
-    kind == SurfaceKind.Flat -> 0.74f
-    else -> if (dark) 0.84f else 0.88f
 }
 
 /** Small content-sized label: a short word gets a small box. */
@@ -173,9 +135,9 @@ internal fun DrawScope.paintField(spectrum: Boolean, p: PrismPalette = LightPale
     val w = size.width
     val h = size.height
     drawRect(p.background)
+    // rc7 (owner): no glow at the top right, behind the profile picture.
     if (p.dark && spectrum) {
         listOf(
-            Triple(p.violet, Offset(w * 0.92f, h * -0.04f), w * 0.95f),
             Triple(p.blue, Offset(w * -0.10f, h * 0.38f), w * 0.80f),
             Triple(p.rose, Offset(w * 1.05f, h * 0.78f), w * 0.70f),
         ).forEach { (color, center, radius) ->

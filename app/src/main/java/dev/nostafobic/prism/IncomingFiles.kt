@@ -38,6 +38,9 @@ import dev.nostafobic.prism.design.BannerAction
  * and phones that joined it are asked the same way. In the background, a notification opens it.
  */
 
+/** How long a notice at the top stays before it goes by itself (rc7, the owner's 10 seconds). */
+internal const val NOTICE_SHOWN_MS = 10_000L
+
 /** Whether a PRISM screen that asks about incoming files is showing (then no notification is posted). */
 internal object IncomingAlert {
     private val screens = java.util.concurrent.atomic.AtomicInteger()
@@ -91,8 +94,18 @@ internal fun IncomingFiles(framed: Boolean = true) {
     // beta98 (owner: the accept notice was "too big … make a compact version … minimalistic"): one line saying who and
     // what, a short detail, and the answers at its side; swipe it away for later.
     val sender = request?.let { senderName(it.from, it.fromName) }
+    val shownKey = request?.let { it.from + it.files.joinToString { f -> f.id } } ?: notice?.key
+    val putOff = { request?.let { r -> later = later + r.files.map { it.id } } ?: notice?.let { RoomNotices.dismiss(it.key) }; Unit }
+    // rc7 (owner: "the notification for the confirmation stays forever, it should stay for 10 seconds only"): each notice
+    // goes by itself after 10 s, as if swiped away (Later): files still wait on Hub → Share → Receive.
+    val hide by androidx.compose.runtime.rememberUpdatedState(putOff)
+    androidx.compose.runtime.LaunchedEffect(shownKey) {
+        if (shownKey == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(NOTICE_SHOWN_MS)
+        hide()
+    }
     TopBanner(
-        key = request?.let { it.from + it.files.joinToString { f -> f.id } } ?: notice?.key,
+        key = shownKey,
         icon = when (notice) { is RoomNotices.Text -> R.drawable.ic_clipboard; is RoomNotices.Live -> R.drawable.ic_cast; null -> R.drawable.ic_download },
         title = when (notice) {
             is RoomNotices.Text -> "Text from ${notice.fromName}"
@@ -110,7 +123,7 @@ internal fun IncomingFiles(framed: Boolean = true) {
                 ).joinToString(" · ")
             }.orEmpty()
         },
-        onLater = { request?.let { r -> later = later + r.files.map { it.id } } ?: notice?.let { RoomNotices.dismiss(it.key) } },
+        onLater = putOff,
         actions = when {
             request != null -> listOf(
                 BannerAction(R.drawable.ic_close, "Decline", danger = true) { answer(request, false) },

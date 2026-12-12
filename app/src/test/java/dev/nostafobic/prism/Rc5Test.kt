@@ -39,7 +39,6 @@ import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.PrismTheme
 import dev.nostafobic.prism.design.contrastRatio
-import dev.nostafobic.prism.design.frostAlpha
 import dev.nostafobic.prism.design.prismBackdrop
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -175,39 +174,8 @@ class Rc5Test {
     }
 
     // -----------------------------------------------------------------------------------------------------------------
-    // Item 8: frosted glass
+    // Item 8: frosted glass (rc7: taken back by the owner, only the notification card keeps it; see Rc7Test)
     // -----------------------------------------------------------------------------------------------------------------
-
-    /**
-     * Frosted cards let the page through: their words must still read over the brightest the page gets behind them
-     * (its colour, or a glow of the silk at its strongest), in every theme.
-     */
-    @Test fun frostedCardsKeepTheirWordsReadable() {
-        val problems = mutableListOf<String>()
-        for (look in PrismLooks.all) {
-            val p = look.palette
-            val dark = p.dark
-            // What can be behind a card: the page, or the page under one of the silk's glows at its strongest.
-            val glows = look.silk.zip(listOf(if (dark) 0.26f else 0.22f, if (dark) 0.18f else 0.14f, if (dark) 0.55f else 0.45f))
-            val behind = listOf(p.background) + glows.map { (c, a) -> lerp(p.background, c, a) }
-            for (well in listOf(false, true)) {
-                val fill = if (well) p.well else p.surface
-                val a = frostAlpha(look, well, solid = false)
-                assertTrue("${look.key}: frosted, not solid ($a)", a < 1f)
-                // As readable as on the solid colour (4.5:1 for text, 3:1 for muted words, or the solid colour's own when lower).
-                val inkGoal = minOf(4.5f, contrastRatio(p.ink, fill)) - 0.02f
-                val mutedGoal = minOf(3f, contrastRatio(p.muted, fill)) - 0.02f
-                for (under in behind) {
-                    val card = lerp(under, fill, a)
-                    val ink = contrastRatio(p.ink, card)
-                    val muted = contrastRatio(p.muted, card)
-                    if (ink < inkGoal) problems += "${look.key} ${if (well) "well" else "card"} ink $ink < $inkGoal over $under"
-                    if (muted < mutedGoal) problems += "${look.key} ${if (well) "well" else "card"} muted $muted < $mutedGoal over $under"
-                }
-            }
-        }
-        assertTrue(problems.joinToString("\n"), problems.isEmpty())
-    }
 
     @Test fun lookAtTheFrostedGlassInSixThemes() {
         var key by mutableStateOf("light")

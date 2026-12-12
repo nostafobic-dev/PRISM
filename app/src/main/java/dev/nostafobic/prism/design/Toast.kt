@@ -59,6 +59,10 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import dev.nostafobic.prism.R
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -140,8 +144,8 @@ val LocalToast = staticCompositionLocalOf { ToastState() }
 
 /**
  * rc4 (owner: the toasts had "no premium feel"; chose a ColorOS 17-style notification card): a message drops in from
- * the top as one frosted card in the theme's colours: a tile whose glyph says what happened, a bold title, a softer
- * line, its action as a pill, and a handle. A newer message morphs into the card already showing (glyph and words
+ * the top as one frosted card (rc7: ColorOS 17's own card, the same in every theme): a tile whose glyph says what
+ * happened, a bold title, a softer line, its action as a pill, and a handle. A newer message morphs into the card already showing (glyph and words
  * change in place with a small bounce). Swipe it up or aside to put it away; it goes by itself after a few seconds.
  */
 @Composable
@@ -159,7 +163,7 @@ fun GlassToastHost(state: ToastState, modifier: Modifier = Modifier) {
         exit = if (reduced) fadeOut(snap()) else slideOutVertically(tween(220)) { -it - 80 } + fadeOut(tween(180))) {
         val shown = last ?: return@AnimatedVisibility
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            FloatingCard(bounceKey = shown.id, error = shown.error, onDismiss = { state.dismiss(shown.id) },
+            FloatingCard(bounceKey = shown.id, onDismiss = { state.dismiss(shown.id) },
                 modifier = Modifier.shadowSafeFade(this@AnimatedVisibility)) {
                 AnimatedContent(shown, contentKey = { it.id }, label = "Toast", transitionSpec = {
                     (fadeIn(tween(160, delayMillis = 40)) + scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.92f)) togetherWith
@@ -171,55 +175,93 @@ fun GlassToastHost(state: ToastState, modifier: Modifier = Modifier) {
     }
 }
 
-/** One message: the glyph tile, the title and its line, and the action pill. */
+/** One message: the glyph tile, the title and its line, and the action as a pill under them. */
 @Composable
 private fun ToastContent(m: ToastMessage, act: () -> Unit) {
-    val p = Prism.palette
     val (title, line) = m.parts
-    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-        GlyphTile(m.mark.icon, m.error, key = m.id)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
-            PrismText(title, style = Prism.type.headline, color = p.ink, maxLines = 2)
-            if (line != null) PrismText(line, style = Prism.type.callout, color = p.secondary, maxLines = 3)
+    NoticeBody(m.mark.icon, m.error, m.id, title, line,
+        actions = m.action?.let { listOf(NoticeAction(m.mark.icon, it, onClick = act)) }.orEmpty(),
+        modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite })
+}
+
+/** An answer on a notice card: a grey pill with its word; [accept] and [decline] become ColorOS's round call buttons. */
+internal class NoticeAction(@param:DrawableRes val icon: Int, val label: String, val accept: Boolean = false, val decline: Boolean = false,
+    val onClick: () -> Unit)
+
+/**
+ * The inside of a notice card, laid out like ColorOS 17's notifications (rc7, owner: "make it 100% colour 17 type
+ * notification, and everything should be 100% identical for every theme"): the icon tile, the bold title with "Just
+ * now" at its side (and an arrow that opens text cut short), the message under it, and the answers: grey pills in a
+ * row under it, or, for an accept-or-decline question, a red and a green round button at its side, like a call.
+ */
+@Composable
+internal fun NoticeBody(@DrawableRes icon: Int, error: Boolean, key: Any?, title: String, text: String?, actions: List<NoticeAction>,
+    modifier: Modifier = Modifier) {
+    val n = LocalNotice.current
+    val call = actions.size == 2 && actions.any { it.accept } && actions.any { it.decline }
+    var open by remember(key) { mutableStateOf(false) }
+    var more by remember(key) { mutableStateOf(false) }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val alone = text.isNullOrBlank()
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = if (call || alone) Alignment.CenterVertically else Alignment.Top) {
+            GlyphTile(icon, error)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // One line, as on ColorOS, unless it's all the card says.
+                    PrismText(title, Modifier.weight(1f), style = NoticeType.title, color = n.title, maxLines = if (alone) 2 else 1)
+                    // A call-like question leaves the time out, as ColorOS does, so its title has room.
+                    if (!call) PrismText(shownAgo(key), style = NoticeType.time, color = n.time, maxLines = 1)
+                    if (more || open) Box(Modifier.size(28.dp).clip(RoundedCornerShape(50))
+                        .prismClickable(label = if (open) "Show less" else "Show more", shape = RoundedCornerShape(50)) { open = !open },
+                        contentAlignment = Alignment.Center) {
+                        PrismIcon(R.drawable.ic_chevron, null, Modifier.graphicsLayer { rotationZ = if (open) -90f else 90f }, size = 16.dp, tint = n.time)
+                    }
+                }
+                if (!text.isNullOrBlank()) PrismText(text, style = NoticeType.text, color = n.text, maxLines = if (open) 12 else 2,
+                    onTextLayout = { if (!open) more = it.hasVisualOverflow })
+            }
+            if (call) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                actions.sortedBy { it.accept }.forEach { a -> CallButton(a) }
+            }
         }
-        if (m.action != null) NoticePill(m.action, primary = true, onClick = act)
+        if (!call && actions.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            actions.forEach { a -> NoticePill(a.label, Modifier.weight(1f), onClick = a.onClick) }
+        }
+    }
+}
+
+/** ColorOS's round answer for a call-like question: red to decline, green to accept, a white glyph, named for TalkBack. */
+@Composable
+private fun CallButton(a: NoticeAction) {
+    val round = RoundedCornerShape(50)
+    Box(Modifier.size(44.dp).clip(round).prismClickable(label = a.label, shape = round, onClick = a.onClick)
+        .background(if (a.accept) NoticeGreen else NoticeRed, round), contentAlignment = Alignment.Center) {
+        PrismIcon(a.icon, a.label, size = 22.dp, tint = Color.White)
     }
 }
 
 /**
- * The card's glyph in a rounded tile (rc4): the theme's colour on a light wash of it, the error colour for errors. It
- * pops in each time the message changes, and an error's tile shakes.
+ * The card's icon, in a rounded tile like an app icon on ColorOS (rc7): a white glyph that says what happened on a
+ * blue tile, or a red one for an error, the same in every theme.
  */
 @Composable
-internal fun GlyphTile(@DrawableRes icon: Int, error: Boolean, key: Any?, modifier: Modifier = Modifier) {
-    val p = Prism.palette
-    val ink = remember(p, error) { glyphInk(p, error) }
-    val pop = remember(key) { Animatable(0f) }
-    val shake = remember(key) { Animatable(0f) }
-    LaunchedEffect(key) {
-        pop.snapTo(0f); pop.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 420f))
-        if (error) for (x in listOf(5f, -4f, 3f, -2f, 0f)) shake.animateTo(x, spring(dampingRatio = 0.4f, stiffness = 2200f))
-    }
-    val tile = RoundedCornerShape(14.dp)
-    Box(modifier.size(44.dp).graphicsLayer { translationX = shake.value * density }
-        .background(lerp(toastSurface(p), ink, if (p.dark) 0.2f else 0.13f), tile), contentAlignment = Alignment.Center) {
-        Box(Modifier.graphicsLayer { val s = 0.55f + 0.45f * pop.value; scaleX = s; scaleY = s; rotationZ = (1f - pop.value) * -30f; alpha = pop.value.coerceIn(0f, 1f) }) {
-            PrismIcon(icon, null, size = 21.dp, tint = ink)
-        }
+internal fun GlyphTile(@DrawableRes icon: Int, error: Boolean, modifier: Modifier = Modifier) {
+    Box(modifier.size(40.dp).background(if (error) NoticeRed else NoticeBlue, RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
+        PrismIcon(icon, null, size = 22.dp, tint = Color.White)
     }
 }
 
 /**
- * The floating card toasts and notices share (rc4, the owner's ColorOS 17 floating notifications): frosted theme
- * glass with a light rim and a soft shadow, rounded like a notification, and a handle at the bottom. Drag it with the
- * finger; let go past the line (up, or to either side) and it flies off and [onDismiss] runs; otherwise it springs
- * back. Each new [bounceKey] gives it a small bounce, the newest taking the place of the one showing.
+ * The floating card toasts and notices share (rc4; rc7 a ColorOS 17 card, the same in every theme): frosted glass in
+ * [NoticeColors]' light or dark card colour (the app behind blurred through it, where live blur runs; it's the only
+ * frosted glass left in PRISM), a big radius, a soft shadow and a handle at the bottom. Drag it with the finger; let go
+ * past the line (up, or to either side) and it flies off and [onDismiss] runs; otherwise it springs back. Each new
+ * [bounceKey] gives it a small bounce, the newest taking the place of the one showing.
  */
 @Composable
-internal fun FloatingCard(bounceKey: Any?, onDismiss: () -> Unit, modifier: Modifier = Modifier, error: Boolean = false,
+internal fun FloatingCard(bounceKey: Any?, onDismiss: () -> Unit, modifier: Modifier = Modifier,
     dismissLabel: String = "Dismiss", content: @Composable ColumnScope.() -> Unit) {
-    val p = Prism.palette
+    val n = noticeColors()
     val shape = RoundedCornerShape(28.dp)
     val scope = rememberCoroutineScope()
     val view = LocalView.current
@@ -232,26 +274,28 @@ internal fun FloatingCard(bounceKey: Any?, onDismiss: () -> Unit, modifier: Modi
         if (first[0]) { first[0] = false; return@LaunchedEffect }
         pop.snapTo(0.95f); pop.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 520f))
     }
-    val rim = if (error) p.fault.copy(alpha = 0.6f) else if (p.dark) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.7f)
-    Column(
-        modifier.widthIn(max = 520.dp).fillMaxWidth()
-            .graphicsLayer {
-                translationX = drag.value.x
-                translationY = drag.value.y.coerceAtMost(0f) + drag.value.y.coerceAtLeast(0f) * 0.2f
-                alpha = (1f - abs(drag.value.x) / size.width.coerceAtLeast(1f) - (-drag.value.y).coerceAtLeast(0f) / 320f).coerceIn(0f, 1f)
-                scaleX = pop.value; scaleY = pop.value
-            }
-            .pointerInput(Unit) { dragToDismiss(drag, scope, view) { dismiss() } }
-            .shadow(24.dp, shape, clip = false, ambientColor = Color(0x2E000000), spotColor = Color(0x40000000))
-            .frost(shape, toastSurface(p))
-            .border(1.dp, Brush.verticalGradient(listOf(rim, rim.copy(alpha = rim.alpha * 0.25f))), shape)
-            .semantics { customActions = listOf(CustomAccessibilityAction(dismissLabel) { dismiss(); true }) }
-            .padding(start = PrismSpace.m, end = PrismSpace.m, top = PrismSpace.m, bottom = PrismSpace.s),
-        verticalArrangement = Arrangement.spacedBy(PrismSpace.s),
-    ) {
-        content()
-        // The handle: it says the card can be swiped away.
-        Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 4.dp).background(p.ink.copy(alpha = 0.16f), RoundedCornerShape(50)))
+    // The card's own icons and words, whatever the theme and icon style.
+    androidx.compose.runtime.CompositionLocalProvider(LocalNotice provides n, LocalIconStyle provides IconStyle.Prism) {
+        Column(
+            modifier.widthIn(max = 520.dp).fillMaxWidth()
+                .graphicsLayer {
+                    translationX = drag.value.x
+                    translationY = drag.value.y.coerceAtMost(0f) + drag.value.y.coerceAtLeast(0f) * 0.2f
+                    alpha = (1f - abs(drag.value.x) / size.width.coerceAtLeast(1f) - (-drag.value.y).coerceAtLeast(0f) / 320f).coerceIn(0f, 1f)
+                    scaleX = pop.value; scaleY = pop.value
+                }
+                .pointerInput(Unit) { dragToDismiss(drag, scope, view) { dismiss() } }
+                .shadow(18.dp, shape, clip = false, ambientColor = Color(0x22000000), spotColor = Color(0x33000000))
+                .frost(shape, n.card, live = NOTICE_FROST, still = 1f, grey = true)
+                .border(1.dp, n.rim, shape)
+                .semantics { customActions = listOf(CustomAccessibilityAction(dismissLabel) { dismiss(); true }) }
+                .padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            content()
+            // The handle: it says the card can be swiped away.
+            Box(Modifier.align(Alignment.CenterHorizontally).size(32.dp, 4.dp).background(n.handle, RoundedCornerShape(50)))
+        }
     }
 }
 
@@ -274,40 +318,63 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.dragToDi
     ) { change, amount -> change.consume(); scope.launch { drag.snapTo(drag.value + amount) } }
 }
 
-/**
- * An answer on a card, as a pill (rc4): [primary] in the theme's accent, [danger] in a wash of the error colour, the
- * others in the theme's well. [icon] goes before the word when given.
- */
+/** An answer on a notice card (rc7): a grey pill with its word in the middle, like ColorOS's notification buttons. */
 @Composable
-internal fun NoticePill(label: String, modifier: Modifier = Modifier, primary: Boolean = false, danger: Boolean = false,
-    @DrawableRes icon: Int? = null, onClick: () -> Unit) {
-    val p = Prism.palette
+internal fun NoticePill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val n = LocalNotice.current
     val pill = RoundedCornerShape(50)
-    val (fill, ink) = when {
-        primary -> p.accent to p.onAccent
-        danger -> lerp(toastSurface(p), p.fault, if (p.dark) 0.22f else 0.12f) to p.fault
-        else -> lerp(toastSurface(p), p.ink, 0.08f) to p.ink
-    }
-    Row(modifier.heightIn(min = 40.dp).clip(pill).prismClickable(label = label, shape = pill, onClick = onClick)
-        .background(fill, pill).padding(horizontal = PrismSpace.l),
-        horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) PrismIcon(icon, null, size = 16.dp, tint = ink)
-        PrismText(label, style = Prism.type.label, color = ink, maxLines = 1)
+    Box(modifier.heightIn(min = 40.dp).clip(pill).prismClickable(label = label, shape = pill, onClick = onClick)
+        .background(n.pill, pill).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+        PrismText(label, style = NoticeType.pill, color = n.pillText, maxLines = 1)
     }
 }
 
-/** The toast's own colour (beta80): the theme's card, lifted a step toward its text on dark themes so it stands off the cards below. */
-internal fun toastSurface(p: PrismPalette): Color =
-    if (p.dark) lerp(p.surface, p.ink, 0.07f) else p.surface
+/**
+ * The notice card's colours (rc7, owner: "100% colour 17 type … 100% identical for every theme"): ColorOS 17's light
+ * card, or its dark one when the phone is in dark mode, never the theme's.
+ */
+@androidx.compose.runtime.Immutable
+internal class NoticeColors(val card: Color, val title: Color, val text: Color, val time: Color, val pill: Color, val pillText: Color,
+    val handle: Color, val rim: Color)
+
+internal val NoticeLight = NoticeColors(card = Color(0xFFF4F4F6), title = Color(0xE6000000), text = Color(0x99000000), time = Color(0x73000000),
+    pill = Color(0x12000000), pillText = Color(0xE6000000), handle = Color(0x2E000000), rim = Color(0x0F000000))
+internal val NoticeDark = NoticeColors(card = Color(0xFF2A2A2C), title = Color(0xF2FFFFFF), text = Color(0xA6FFFFFF), time = Color(0x80FFFFFF),
+    pill = Color(0x1FFFFFFF), pillText = Color(0xF2FFFFFF), handle = Color(0x40FFFFFF), rim = Color(0x14FFFFFF))
+
+/** ColorOS's blue for the icon tile, its red for errors and declining, its green for accepting. */
+internal val NoticeBlue = Color(0xFF3478F6)
+internal val NoticeRed = Color(0xFFF2453D)
+internal val NoticeGreen = Color(0xFF25B85A)
 
 /**
- * The glyph's colour on the card (rc4): the theme's accent where it reads on the card (3:1), else its next colour that
- * does, else its text colour; for errors its strong red, else its error colour.
+ * How much of the card colour lies over the blurred app, which shows through in grey only (more than other frost: the
+ * card reads the same anywhere); without live blur the card is solid.
  */
-internal fun glyphInk(p: PrismPalette, error: Boolean): Color {
-    val card = toastSurface(p)
-    val tries = if (error) listOf(p.critical, p.fault) else listOf(p.accent, p.blue, p.violet, p.orange, p.rose)
-    return tries.firstOrNull { contrastRatio(it, card) >= 3f } ?: if (error) p.fault else p.ink
+internal const val NOTICE_FROST = 0.86f
+
+/** The phone's dark mode picks the card, as on ColorOS; PRISM's theme doesn't. */
+@Composable
+internal fun noticeColors(): NoticeColors = if (androidx.compose.foundation.isSystemInDarkTheme()) NoticeDark else NoticeLight
+
+internal val LocalNotice = staticCompositionLocalOf { NoticeLight }
+
+/** The card's words: the phone's own font at ColorOS's sizes, never the theme's fonts. */
+internal object NoticeType {
+    val title = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, lineHeight = 21.sp)
+    val text = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = 14.sp, lineHeight = 19.sp)
+    val time = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Normal, fontSize = 12.sp, lineHeight = 16.sp)
+    val pill = TextStyle(fontFamily = FontFamily.Default, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp)
+}
+
+/** "Just now", then "2 min ago", for a card shown since [key] came. */
+@Composable
+internal fun shownAgo(key: Any?): String {
+    val since = remember(key) { android.os.SystemClock.elapsedRealtime() }
+    var now by remember(key) { androidx.compose.runtime.mutableLongStateOf(since) }
+    LaunchedEffect(key) { while (true) { delay(30_000); now = android.os.SystemClock.elapsedRealtime() } }
+    val minutes = (now - since) / 60_000
+    return if (minutes < 1) "Just now" else "$minutes min ago"
 }
 
 internal fun contrastRatio(a: Color, b: Color): Float {

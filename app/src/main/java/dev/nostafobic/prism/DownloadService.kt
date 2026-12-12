@@ -84,7 +84,7 @@ class DownloadService : Service() {
 
     override fun onTimeout(startId: Int, fgsType: Int) {
         store.downloads.value.firstOrNull { it.state == JobState.DOWNLOADING || it.state == JobState.PROCESSING }
-            ?.let { cancelJob(this, it.id) }
+            ?.let { cancelJob(this, it.id, byUser = false) }
         finish()
     }
 
@@ -102,16 +102,22 @@ class DownloadService : Service() {
         fun retryCaptions(context: Context, id: String) = ContextCompat.startForegroundService(context,
             Intent(context, DownloadService::class.java).setAction(ACTION_CAPTION).putExtra("job", id))
 
-        fun cancelJob(context: Context, id: String) {
+        /**
+         * Stops job [id]. rc7 (owner: "if I stop a download manually, then don't put them into the failed section"):
+         * one the user stops ([byUser]) leaves the queue; one Android stops (its time limit) stays under Failed to retry.
+         */
+        fun cancelJob(context: Context, id: String, byUser: Boolean = true) {
             val store = GrabStore.get(context)
             val item = store.get(id) ?: return
             if (item.state == JobState.QUEUED) {
-                store.update(id) { it.copy(state = JobState.CANCELLED, status = "Download cancelled") }
+                if (byUser) store.drop(id) else store.update(id) { it.copy(state = JobState.FAILED, status = STOPPED_BY_ANDROID) }
             } else if (item.state.active) {
                 store.update(id) { it.copy(status = "Cancelling…") }
-                MediaEngine.cancel(id)
+                MediaEngine.cancel(id, byUser)
             }
         }
+
+        internal const val STOPPED_BY_ANDROID = "Android stopped this download before it finished. You can retry."
     }
 }
 
