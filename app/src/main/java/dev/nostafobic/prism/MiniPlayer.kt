@@ -58,6 +58,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import dev.nostafobic.prism.design.GlassIconButton
+import dev.nostafobic.prism.design.chromeGlass
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismHaptics
@@ -207,7 +208,8 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
                 }
             }
             .prismClickable(label = "Open the player: ${state.title}", shape = shape) { PlayerActivity.expand(context) }
-            .glass(shape, Prism.glass)
+            // rc11: floating chrome, so frosted like the tab bar under it (solid where there's no live blur).
+            .chromeGlass(shape)
             .clip(shape)
             .drawBehind {
                 // Progress along the bottom edge.

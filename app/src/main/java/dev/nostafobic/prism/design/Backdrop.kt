@@ -233,6 +233,58 @@ fun Modifier.frost(shape: Shape, tint: Color, live: Float = FROST_LIVE, still: F
 }
 
 /**
+ * rc11 (owner: "increase this blur effect in tab bar too … where it can be increased for a premium experience"): the
+ * glass of PRISM's floating chrome (the tab bars, the mini player), after the notice card's recipe: the page behind
+ * blurred ([CHROME_BLUR]) with its colours a little livelier ([CHROME_VIVID]), under a wash of the theme's [tint] thin
+ * enough to see through ([chromeWash]), and a hairline of light round the edge, brighter at the top ([chromeRim]). Where
+ * there's no live blur (Android 11, low-RAM phones, live blur off) it's the solid surface it was ([glass]), so the words
+ * on it always read. Page cards stay solid (N-262): only floating chrome takes it.
+ */
+fun Modifier.chromeGlass(shape: Shape, tint: Color? = null): Modifier = composed {
+    val p = LocalPalette.current
+    val frost = rememberFrost(blur = CHROME_BLUR, saturation = CHROME_VIVID) ?: return@composed this.glass(shape, Prism.glass)
+    val wash = (tint ?: p.surface).let { it.copy(alpha = chromeWash(p) * it.alpha) }
+    val (top, bottom) = chromeRim(p)
+    this.frostPin(frost).drawWithCache {
+        val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+        val rim = Brush.verticalGradient(listOf(top, bottom))
+        val line = androidx.compose.ui.graphics.drawscope.Stroke(CHROME_RIM.toPx() * 2f)
+        onDrawBehind {
+            drawFrost(frost, path, wash)
+            clipPath(path) { drawPath(path, rim, style = line) }
+        }
+    }
+}
+
+/** rc11: the chrome's blur radius and colour boost (the notice card's are [NOTICE_BLUR] and [NOTICE_VIVID]). */
+internal val CHROME_BLUR = 26.dp
+internal const val CHROME_VIVID = 1.5f
+internal val CHROME_RIM = 1.dp
+
+/** How much of the theme's colour lies over the blur on floating chrome: thinner than rc5's [FROST_LIVE]. */
+internal fun chromeWash(p: PrismPalette): Float = if (p.dark) 0.6f else 0.64f
+
+/** The chrome's hairline of light: top and bottom colours. */
+internal fun chromeRim(p: PrismPalette): Pair<Color, Color> =
+    if (p.dark) Color.White.copy(alpha = 0.22f) to Color.White.copy(alpha = 0.05f)
+    else Color.White.copy(alpha = 0.9f) to Color.White.copy(alpha = 0.35f)
+
+/**
+ * rc11: the top bar's round buttons and pills (owner's Cloud example: the moon and the profile pill as glass). They sit
+ * on the solid strip that keeps pages from showing through the top bar (beta21), so nothing is blurred behind them:
+ * the theme's colour, thinned over the page colour, with the chrome's hairline of light.
+ */
+fun Modifier.chromeTint(shape: Shape): Modifier = composed {
+    val p = LocalPalette.current
+    val (top, bottom) = chromeRim(p)
+    this.clip(shape).background(p.surface.copy(alpha = CHROME_TINT), shape)
+        .border(CHROME_RIM, Brush.verticalGradient(listOf(top, bottom)), shape)
+}
+
+/** How much of the theme's surface colour the top bar's buttons show over the page colour. */
+internal const val CHROME_TINT = 0.58f
+
+/**
  * rc7: a blur that also takes the colour out of what's behind ([drawFrost] with grey), so the notice card stays the same
  * colour over every theme (owner: "100% identical for every theme"): only light and shade come through, like ColorOS's
  * frosted cards over a wallpaper. Live blur only runs on Android 12+, where render effects can be chained.

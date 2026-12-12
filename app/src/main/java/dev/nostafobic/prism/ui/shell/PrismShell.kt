@@ -108,6 +108,8 @@ fun PrismScaffold(
     mini: (@Composable (Modifier) -> Unit)? = null,
     /** rc4: PRISM's own notices (files sent to this phone, hub texts, broadcasts), on the frosted glass above the toasts. */
     notices: @Composable () -> Unit = {},
+    /** rc11: true while a side change should swap at once instead of turning (the sides menu's grown piece hides it). */
+    instantTurn: () -> Boolean = { false },
     content: @Composable (Destination) -> Unit,
 ) {
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -137,7 +139,7 @@ fun PrismScaffold(
                     ) { face ->
                         // -1 … 0 … 1: where this face is in the turn. Both faces are drawn while it runs.
                         val position by transition.animateFloat(
-                            transitionSpec = { if (reduced) snap() else spring(dampingRatio = 0.9f, stiffness = 230f) },
+                            transitionSpec = { if (reduced || instantTurn()) snap() else spring(dampingRatio = 0.9f, stiffness = 230f) },
                             label = "Side turn",
                         ) { state ->
                             when (state) {

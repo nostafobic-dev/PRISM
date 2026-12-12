@@ -33,6 +33,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
@@ -150,8 +151,11 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
                 scope.launch { x.snapTo((x.value + dx).coerceIn(centre(0), centre(latestTabs.value.lastIndex))) }
             }
         }) {
-        // rc7 (owner): the dark bar is solid again (rc5 frosted it).
-        Canvas(Modifier.fillMaxSize()) {
+        // rc7 (owner): the dark bar is solid again (rc5 frosted it). rc11 (owner: "increase this blur effect in tab bar
+        // too"): frosted again, the chrome's blur under a dark wash thick enough that the white icons always read.
+        val frost = rememberFrost(blur = CHROME_BLUR, saturation = CHROME_VIVID)
+        val (rimTop, rimBottom) = chromeRim(p.copy(dark = true))
+        Canvas(Modifier.fillMaxSize().frostPin(frost)) {
             val bx = x.value
             val t = drop.land.value
             val ball = colourAt(bx)
@@ -159,7 +163,13 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
             drawCircle(Brush.radialGradient(listOf(ball.copy(alpha = 0.32f), Color.Transparent), Offset(bx, top + barH), ballR * 3.2f),
                 ballR * 3.2f, Offset(bx, top + barH))
             val shape = meniscus(width, top, barH, bx, ballR, depthScale = 1f + 0.12f * splash(t), ripple = ripple(drop.landAt, t, width, barH, ballR))
-            drawPath(shape, bar)
+            if (frost != null) {
+                drawFrost(frost, shape, bar.copy(alpha = MENISCUS_WASH))
+                clipPath(shape) {
+                    drawPath(shape, Brush.verticalGradient(listOf(rimTop, rimBottom), top, top + barH),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(CHROME_RIM.toPx() * 2f))
+                }
+            } else drawPath(shape, bar)
             if (reduced) return@Canvas
             // The drop's tail, behind the ball as it goes. beta79 (owner: "it lags and jitters"): it grows out of the ball from
             // nothing and back into it, with no step where it appears or vanishes.
@@ -260,6 +270,9 @@ private fun contrast(a: Color, b: Color): Float {
     val x = a.luminance() + 0.05f; val y = b.luminance() + 0.05f
     return kotlin.math.max(x, y) / kotlin.math.min(x, y)
 }
+
+/** rc11: how much of the dark bar's colour lies over the blur behind it (dark enough for white icons over a light page). */
+internal const val MENISCUS_WASH = 0.74f
 
 private val BarHeight = 64.dp
 private val BallSize = 50.dp

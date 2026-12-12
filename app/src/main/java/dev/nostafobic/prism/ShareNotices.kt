@@ -42,6 +42,7 @@ import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismIcon
 import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.glass
+import dev.nostafobic.prism.design.chromeTint
 import dev.nostafobic.prism.design.prismClickable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -121,7 +122,7 @@ internal fun TransferRing(outgoingFlow: StateFlow<List<Sharing.Outgoing>> = Shar
         Box(
             Modifier.size(36.dp).prismClickable(label = label, depth = 0.9f, shape = CircleShape) { onOpen(now.receiving) }
                 .semantics { contentDescription = label }
-                .glass(CircleShape, Prism.glass)
+                .chromeTint(CircleShape)
                 .drawBehind {
                     val stroke = 3.dp.toPx()
                     val inset = stroke / 2 + 3.dp.toPx()

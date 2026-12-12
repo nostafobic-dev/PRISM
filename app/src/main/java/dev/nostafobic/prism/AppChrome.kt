@@ -87,6 +87,7 @@ import dev.nostafobic.prism.design.SectionTitle
 import dev.nostafobic.prism.design.ToastState
 import dev.nostafobic.prism.design.ToggleRow
 import dev.nostafobic.prism.design.glass
+import dev.nostafobic.prism.design.chromeTint
 import dev.nostafobic.prism.design.drawSideGlyph
 import dev.nostafobic.prism.design.watchTouches
 import dev.nostafobic.prism.design.flyTarget
@@ -233,6 +234,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
             side.tabs.map { GlassTab(it.route, it.label, it.icon, if (it == Destination.Queue) active else 0, dot = it in lit) }
         }
         Box(Modifier.fillMaxSize().watchTouches(fly)) {
+            // rc11: the app blurs behind the sides menu (SidesMenu.kt).
+            Box(Modifier.fillMaxSize().sidesBlur(sides, Prism.glass.quality == dev.nostafobic.prism.design.GlassQuality.Backdrop)) {
             PrismScaffold(
                 side = side,
                 selected = page,
@@ -270,6 +273,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                     }
                 },
                 mini = if (playing && !safePlaying) ({ modifier -> MiniPlayer(modifier) }) else null,
+                // rc11: a side picked in the sides menu arrives under the grown piece, with no prism turn.
+                instantTurn = { sides.instant },
             ) { current ->
                 when (current) {
                     Destination.Download -> DownloadScreen(link, { link = it }, prefs, requestNotifications) { go(Destination.Queue) }
@@ -286,6 +291,7 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                     Destination.Files, Destination.FilesSearch, Destination.FilesClean, Destination.FilesApps, Destination.FilesSettings ->
                         FilesScreen(store, prefs, current, ::go)
                 }
+            }
             }
             SidesMenu(sides, side) { quiet.set(true); turn(it) }
             // First run: show once how turning sides works.
@@ -460,7 +466,7 @@ private fun ThemeSwitch(theme: String, set: (String) -> Unit) {
     LaunchedEffect(open, theme) { if (open) { kotlinx.coroutines.delay(2_600); open = false } }
     val pill = RoundedCornerShape(50)
     Row(
-        Modifier.height(44.dp).glass(pill, Prism.glass)
+        Modifier.height(44.dp).chromeTint(pill)
             .animateContentSize(spring(dampingRatio = 0.72f, stiffness = 520f)).padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -499,7 +505,7 @@ internal fun YouButton(profile: CloudProfile?, problem: CloudProblem?, onClick: 
     // The red mark sits outside the round glass, which would clip it (beta28).
     Box(Modifier.size(44.dp)) {
         Box(Modifier.fillMaxSize().prismClickable(label = "App settings" + (problem?.let { ", ${it.label}" } ?: ""), depth = 0.9f, shape = CircleShape, onClick = onClick)
-            .glass(CircleShape, Prism.glass), contentAlignment = Alignment.Center) {
+            .chromeTint(CircleShape), contentAlignment = Alignment.Center) {
             if (profile != null) Avatar(profile, 38.dp) else PrismIcon(R.drawable.ic_person, null, size = 20.dp, tint = PrismColors.Muted)
         }
         if (profile != null && problem != null) {
@@ -555,7 +561,7 @@ internal fun HubIndicator(onClick: () -> Unit) {
         Row(
             Modifier.heightIn(min = 36.dp).prismClickable(label = "Open the Hub tab", depth = 0.94f, shape = pill, onClick = onClick)
                 .semantics { contentDescription = if (kept.value == "Hub") "The hub is on" else "Joined a hub" }
-                .glass(pill, Prism.glass).padding(horizontal = PrismSpace.m, vertical = PrismSpace.xs),
+                .chromeTint(pill).padding(horizontal = PrismSpace.m, vertical = PrismSpace.xs),
             horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -571,7 +577,7 @@ internal fun ProfileButton(profile: CloudProfile?, problem: CloudProblem?, onCli
     val pill = RoundedCornerShape(PrismRadius.control)
     Row(
         Modifier.heightIn(min = 44.dp).prismClickable(label = "Profile and app settings", depth = 0.94f, shape = pill, onClick = onClick)
-            .glass(pill, Prism.glass).padding(start = 4.dp, end = PrismSpace.m, top = 4.dp, bottom = 4.dp),
+            .chromeTint(pill).padding(start = 4.dp, end = PrismSpace.m, top = 4.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {

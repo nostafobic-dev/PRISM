@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,7 +35,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -82,7 +87,33 @@ internal class SidesMenuState {
     /** Counts each time that finger lifts. */
     var lifted by mutableIntStateOf(0)
     fun lift() { finger = null; lifted++ }
+    /** rc11: how blurred the app behind the menu is, 0 to 1 ([sidesBlur]); read only while drawing. */
+    var blur by mutableFloatStateOf(0f)
+        internal set
+    /**
+     * rc11: the side being picked now is hidden under the grown piece, so the frame swaps to it at once instead of
+     * turning the prism ([dev.nostafobic.prism.ui.shell.PrismScaffold]'s instant turn).
+     */
+    var instant = false
+        internal set
 }
+
+/**
+ * rc11 (owner: "instead of theme preset background, use a blur background there, with increased blur effect"): the app
+ * behind the sides menu blurred as the menu opens, [SIDES_BLUR] at its fullest. Only with live blur (Android 12+);
+ * elsewhere the menu's own page-coloured backdrop hides the app as before.
+ */
+internal fun Modifier.sidesBlur(state: SidesMenuState, live: Boolean): Modifier = if (!live) this else this.graphicsLayer {
+    val amount = state.blur
+    renderEffect = if (amount > 0.004f) SIDES_BLUR.toPx().let { r -> BlurEffect(r * amount, r * amount, TileMode.Clamp) } else null
+}
+
+/** rc11: the sides menu's blur radius over the app (owner: "much more" than the notice card's 24 dp). */
+internal val SIDES_BLUR = 64.dp
+
+/** rc11: how long the chosen piece takes to grow over the screen, and the new side's page to show through it after. */
+internal const val SIDES_GROW_MS = 330
+internal const val SIDES_REVEAL_MS = 210
 
 /**
  * Each piece's outline as a region at 10× the glyph's 100-unit box, to tell exactly whether a finger is on a piece
@@ -105,6 +136,27 @@ private fun onPiece(piece: Int, point: Offset, margin: Float): Boolean {
         if (region.contains(((point.x + cos(a) * margin) * 10).toInt(), ((point.y + sin(a) * margin) * 10).toInt())) return true
     }
     return false
+}
+
+/**
+ * rc11: how far each piece reaches from its centroid to its nearest edge, in the glyph's 100-unit box: the grow scales
+ * a piece until even this, its narrowest reach, covers the screen.
+ */
+private val pieceReach: List<Float> by lazy {
+    PrismMark.paths.indices.map { piece ->
+        val c = PrismMark.centroids[piece]
+        (0 until 48).minOf { i ->
+            val a = i * 2f * PI.toFloat() / 48f
+            var r = 0f
+            while (r < 100f && pieceRegions[piece].contains(((c.x + cos(a) * r) * 10).toInt(), ((c.y + sin(a) * r) * 10).toInt())) r += 0.5f
+            r.coerceAtLeast(2f)
+        }
+    }
+}
+
+/** rc11: each piece's box in the glyph's 100-unit space, for its sheen. */
+private val pieceBounds: List<Rect> by lazy {
+    PrismMark.paths.map { path -> android.graphics.RectF().also { path.asAndroidPath().computeBounds(it, true) }.let { Rect(it.left, it.top, it.right, it.bottom) } }
 }
 
 private fun easeOutBack(t: Float): Float {
@@ -135,6 +187,11 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
     val lifts = remember { List(4) { Animatable(0f) } }
     val lean = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     val pull = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    // rc11 (owner: "the chosen piece will grow and the page will switch with the animation"): the chosen piece grows
+    // over the screen ([grow], 0 → 1), the new side is put under it, then shows through as it fades ([reveal], 0 → 1).
+    val grow = remember { Animatable(0f) }
+    val reveal = remember { Animatable(0f) }
+    var growing by remember { mutableStateOf<Int?>(null) }
     val reduced = rememberReducedMotion()
     val scope = rememberCoroutineScope()
     val view = LocalView.current
@@ -152,6 +209,8 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             }
         } else {
             hovered = null
+            // rc11: a side picked with the grow is already on screen: nothing folds home.
+            if (growing != null) return@LaunchedEffect
             var home = false
             launch { pull.animateTo(Offset.Zero, spring(dampingRatio = 0.9f, stiffness = 300f)) }
             progress.animateTo(0f, if (reduced) tween(0) else spring(dampingRatio = 0.82f, stiffness = 210f)) {
@@ -159,13 +218,28 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             }
         }
     }
-    LaunchedEffect(Unit) { snapshotFlow { state.open || progress.value > 0.002f }.collect { state.visible = it } }
+    LaunchedEffect(Unit) { snapshotFlow { state.open || progress.value > 0.002f || growing != null }.collect { state.visible = it } }
+    // rc11: the app behind blurs with the menu's opening, and is sharp again once the grown piece covers it.
+    LaunchedEffect(Unit) {
+        snapshotFlow {
+            val open = progress.value.coerceIn(0f, 1f)
+            when {
+                growing == null -> open
+                reduced -> open * (1f - reveal.value)
+                grow.value >= 1f -> 0f
+                else -> open
+            }
+        }.collect { state.blur = it }
+    }
     BackHandler(state.open) { state.open = false }
-    val visible by remember { derivedStateOf { state.open || progress.value > 0.002f } }
+    val visible by remember { derivedStateOf { state.open || progress.value > 0.002f || growing != null } }
     if (!visible) return
 
     val ink = Prism.palette.ink
     val background = PrismColors.Background
+    // rc11: frosted where the app behind is blurred live; the solid look stays elsewhere (Android 11, low RAM, live blur off).
+    val frosted = Prism.glass.quality == dev.nostafobic.prism.design.GlassQuality.Backdrop
+    val dark = Prism.palette.dark
     val breath = if (reduced) null else rememberInfiniteTransition(label = "Sides drift")
         .animateFloat(0f, 1f, infiniteRepeatable(tween(5200, easing = LinearEasing), RepeatMode.Restart), label = "Drift")
     var origin by remember { mutableStateOf(Offset.Zero) }
@@ -260,7 +334,22 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             chosen = side
             PrismHaptics.select(view)
             leanTo(null)
-            scope.launch {
+            // rc11: the piece grows into the new side's page (reduced motion: the menu fades off the new side).
+            if (side != current) scope.launch {
+                growing = k
+                if (!reduced) grow.animateTo(1f, tween(SIDES_GROW_MS, easing = SidesGrowEasing))
+                state.instant = true
+                pick(side)
+                PrismHaptics.land(view)
+                state.open = false
+                reveal.animateTo(1f, tween(SIDES_REVEAL_MS, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+                progress.snapTo(0f); pull.snapTo(Offset.Zero); lean.snapTo(Offset.Zero)
+                lifts.forEach { it.snapTo(0f) }
+                hovered = null; chosen = null
+                state.instant = false
+                growing = null
+                grow.snapTo(0f); reveal.snapTo(0f)
+            } else scope.launch {
                 val steps = Math.floorMod(side.ordinal - from, 4)
                 if (steps > 0 && !reduced) {
                     var passed = 0
@@ -289,8 +378,17 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             hovered?.let(::choose) ?: leanTo(null)
         }
 
-        // Backdrop: blooms in with the logo; touches here drive the logo.
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (p() * 1.4f).coerceIn(0f, 1f) }.background(background)
+        /** rc11: how far the grow has gone, 0 → 1. */
+        fun g() = if (growing == null) 0f else grow.value
+        /** rc11: what's left of the menu's words and icons while the piece grows over them. */
+        fun words() = (1f - g() * 3f).coerceIn(0f, 1f) * (if (growing != null && reduced) 1f - reveal.value else 1f)
+
+        // Backdrop: blooms in with the logo; touches here drive the logo. rc11: over the blurred app, a shade (dark
+        // themes) or a light veil (light themes) instead of the page colour, so the app shows through, blurred.
+        val shade = if (!frosted) background else if (dark) Color.Black.copy(alpha = SIDES_SHADE_DARK) else Color.White.copy(alpha = SIDES_VEIL_LIGHT)
+        Box(Modifier.fillMaxSize().graphicsLayer {
+            alpha = (p() * 1.4f).coerceIn(0f, 1f) * (if (growing != null && (reduced || grow.value >= 1f)) 1f - reveal.value else 1f)
+        }.background(shade)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -336,20 +434,71 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             val corner = c - Offset(g / 2f, g / 2f)
             val lit = light()
             val anyLift = lifts.maxOf { it.value }
+            val grown = g()
+            val big = growing
+            // rc11: the new side's page shows through the grown piece, which has become the page colour.
+            if (big != null && !reduced && grown >= 1f) {
+                drawRect(background, alpha = 1f - reveal.value)
+                return@Canvas
+            }
+            fun piece(k: Int, extra: Float, fade: Float) {
+                val piece = PrismMark.clockwise[k]
+                val centroid = PrismMark.centroids[piece]
+                val away = (centroid - Offset(50f, 50f)) * spreadOf(k)
+                val lift = lifts[k].value
+                val swell = (1f + 0.14f * lift + (if (chosen?.ordinal == k) 0.06f * travel.value else 0f)) * extra
+                val dim = 1f - 0.3f * (anyLift - lift).coerceAtLeast(0f)
+                val light = sideLight(lit, k)
+                withTransform({
+                    translate(corner.x + away.x * unit, corner.y + away.y * unit)
+                    scale(unit, unit, pivot = Offset.Zero)
+                    rotate(twistOf(k), pivot = centroid)
+                    scale(swell, swell, pivot = centroid)
+                }) {
+                    val path = PrismMark.paths[piece]
+                    if (!frosted) drawPath(path, ink, alpha = (1f - 0.58f * light) * dim * fade)
+                    else glassPiece(path, pieceBounds[piece], ink, dark, (SIDES_PIECE - (SIDES_PIECE - SIDES_CURRENT) * light) * dim * fade,
+                        SIDES_RIM.toPx() / (unit * swell), fade)
+                }
+            }
             rotate(spin(), pivot = c) {
-                PrismMark.clockwise.forEachIndexed { k, piece ->
-                    val centroid = PrismMark.centroids[piece]
-                    val away = (centroid - Offset(50f, 50f)) * spreadOf(k)
-                    val lift = lifts[k].value
-                    val grow = 1f + 0.14f * lift + (if (chosen?.ordinal == k) 0.06f * travel.value else 0f)
-                    val dim = 1f - 0.3f * (anyLift - lift).coerceAtLeast(0f)
-                    val alpha = (1f - 0.58f * sideLight(lit, k)) * dim
-                    withTransform({
-                        translate(corner.x + away.x * unit, corner.y + away.y * unit)
-                        scale(unit, unit, pivot = Offset.Zero)
-                        rotate(twistOf(k), pivot = centroid)
-                        scale(grow, grow, pivot = centroid)
-                    }) { drawPath(PrismMark.paths[piece], ink, alpha = alpha) }
+                PrismMark.clockwise.indices.forEach { k ->
+                    if (k == big && !reduced) return@forEach
+                    // rc11: the others shrink and fade as the chosen piece grows.
+                    piece(k, 1f - 0.35f * grown, (1f - grown * 1.8f).coerceIn(0f, 1f) * (if (big != null && reduced) 1f - reveal.value else 1f))
+                }
+            }
+            if (big != null && !reduced) {
+                // rc11: the chosen piece grows from where it is until even its narrowest part covers the screen, moving
+                // to the middle as it goes, its glass turning into the page colour.
+                val at = pieceCentre(big)
+                val middle = Offset(size.width / 2f, size.height / 2f)
+                val reachPx = pieceReach[PrismMark.clockwise[big]] * unit * (1f + 0.14f * lifts[big].value)
+                val needed = (kotlin.math.hypot(size.width / 2f, size.height / 2f) * 1.06f / reachPx).coerceAtLeast(1f)
+                val s = kotlin.math.exp(kotlin.math.ln(needed) * grown)
+                val move = (middle - at) * grown
+                val turnTo = ((grown - 0.15f) / 0.6f).coerceIn(0f, 1f)
+                withTransform({
+                    translate(move.x, move.y)
+                    scale(s, s, pivot = at)
+                }) {
+                    rotate(spin(), pivot = c) {
+                        val piece = PrismMark.clockwise[big]
+                        val centroid = PrismMark.centroids[piece]
+                        val away = (centroid - Offset(50f, 50f)) * spreadOf(big)
+                        val swell = 1f + 0.14f * lifts[big].value
+                        withTransform({
+                            translate(corner.x + away.x * unit, corner.y + away.y * unit)
+                            scale(unit, unit, pivot = Offset.Zero)
+                            rotate(twistOf(big), pivot = centroid)
+                            scale(swell, swell, pivot = centroid)
+                        }) {
+                            val path = PrismMark.paths[piece]
+                            val start = if (frosted) ink.copy(alpha = SIDES_PIECE) else ink
+                            drawPath(path, androidx.compose.ui.graphics.lerp(start, background, turnTo * turnTo * (3f - 2f * turnTo)))
+                            if (frosted) glassPiece(path, pieceBounds[piece], ink, dark, 0f, SIDES_RIM.toPx() / (unit * swell * s), 1f - turnTo)
+                        }
+                    }
                 }
             }
         }
@@ -367,14 +516,15 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                 }
             }.graphicsLayer {
                 val shown = ((local(k) - 0.45f) / 0.4f).coerceIn(0f, 1f)
-                alpha = shown
+                alpha = shown * words()
                 val s = (0.4f + 0.6f * easeOutBack(shown)) * (1f + 0.18f * lifts[k].value)
                 scaleX = s; scaleY = s
                 rotationZ = spin() + twistOf(k)
             })
             // Its name, sliding out from the piece.
             PrismText(target.title, style = Prism.type.label,
-                color = if (target == (chosen ?: current) || hovered == k) PrismColors.White else PrismColors.Muted,
+                // rc11: on the frosted menu every name is in the ink (owner's example), over the shade.
+                color = if (frosted || target == (chosen ?: current) || hovered == k) PrismColors.White else PrismColors.Muted,
                 modifier = Modifier.layout { measurable, constraints ->
                     val label = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                     layout(label.width, label.height) {
@@ -383,16 +533,47 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                         val at = centre() + dir * reach
                         label.place((at.x - label.width / 2f).toInt(), (at.y - label.height / 2f).toInt())
                     }
-                }.graphicsLayer { alpha = ((local(k) - 0.55f) / 0.4f).coerceIn(0f, 1f) }
+                }.graphicsLayer { alpha = ((local(k) - 0.55f) / 0.4f).coerceIn(0f, 1f) * words() }
                     .prismClickable(label = "${target.title}: ${target.tagline}", shape = RoundedCornerShape(PrismRadius.chip)) { choose(k) }
                     .padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs)
                     .semantics { contentDescription = target.title + if (target == current) ", current side" else "" })
         }
-        PrismText("Slide to a side, or tap one", style = Prism.type.caption, color = PrismColors.Muted, modifier = Modifier.layout { measurable, constraints ->
+        PrismText("Slide to a side, or tap one", style = Prism.type.caption, color = if (frosted) ink.copy(alpha = SIDES_HINT) else PrismColors.Muted, modifier = Modifier.layout { measurable, constraints ->
             val text = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
             layout(text.width, text.height) {
                 text.place((middle.x - text.width / 2f).toInt(), (middle.y + big / 2f + 84.dp.toPx()).toInt())
             }
-        }.graphicsLayer { alpha = ((p() - 0.75f) / 0.25f).coerceIn(0f, 1f) * (1f - lifts.maxOf { it.value } * 0.6f) })
+        }.graphicsLayer { alpha = ((p() - 0.75f) / 0.25f).coerceIn(0f, 1f) * (1f - lifts.maxOf { it.value } * 0.6f) * words() })
     }
 }
+
+/**
+ * rc11: a frosted piece of the menu (owner's example): the ink as light glass over the blurred app ([fill] its opacity),
+ * a soft sheen from its top and a hairline of light round its edge ([rim] wide in the path's units), [fade] taking the
+ * sheen and rim away. Drawn in the glyph's 100-unit space.
+ */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.glassPiece(path: androidx.compose.ui.graphics.Path, box: Rect, ink: Color, dark: Boolean,
+    fill: Float, rim: Float, fade: Float) {
+    if (fill > 0f) drawPath(path, ink, alpha = fill)
+    if (fade <= 0f) return
+    val shine = if (dark) Color.White else Color.White
+    drawPath(path, androidx.compose.ui.graphics.Brush.verticalGradient(listOf(shine.copy(alpha = (if (dark) 0.22f else 0.16f) * fade), Color.Transparent),
+        box.top, box.bottom))
+    clipPath(path) {
+        drawPath(path, androidx.compose.ui.graphics.Brush.verticalGradient(
+            listOf(shine.copy(alpha = (if (dark) 0.55f else 0.4f) * fade), shine.copy(alpha = (if (dark) 0.12f else 0.1f) * fade)), box.top, box.bottom),
+            style = androidx.compose.ui.graphics.drawscope.Stroke(rim * 2f))
+    }
+}
+
+/** rc11: the grow's pace: it gathers speed, then slows as it covers the screen. */
+private val SidesGrowEasing = androidx.compose.animation.core.CubicBezierEasing(0.45f, 0f, 0.2f, 1f)
+
+/** rc11, measured on the owner's example: the pieces' glass (light grey over the darkened blur), the current side's darker. */
+internal const val SIDES_PIECE = 0.56f
+internal const val SIDES_CURRENT = 0.21f
+internal val SIDES_RIM = 1.dp
+/** rc11: the shade over the blurred app in dark themes, the light veil in light themes, and the hint's ink. */
+internal const val SIDES_SHADE_DARK = 0.42f
+internal const val SIDES_VEIL_LIGHT = 0.46f
+internal const val SIDES_HINT = 0.62f

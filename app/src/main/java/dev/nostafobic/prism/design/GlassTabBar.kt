@@ -134,10 +134,11 @@ fun GlassTabBar(
     val accent = PrismColors.Accent
     Box(modifier.height(68.dp)) {
         // The bar's glass, on its own: glass() clips to the bar, and the pill must be free to grow past it. rc7 (owner:
-        // frosted glass "isn't a good idea", only the notification keeps it): the bar is solid again.
+        // frosted glass "isn't a good idea", only the notification keeps it): the bar was solid again. rc11 (owner:
+        // "increase this blur effect in tab bar too"): frosted, the page blurred through the theme's colour.
         Box(Modifier.matchParentSize()
             .shadow(18.dp, pill, clip = false, ambientColor = Color(0x22000000), spotColor = Color(0x33000000))
-            .glass(pill, Prism.glass))
+            .chromeGlass(pill))
         Row(
             Modifier
                 .fillMaxSize()
