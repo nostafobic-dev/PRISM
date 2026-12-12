@@ -1,6 +1,6 @@
 package dev.nostafobic.prism
 
-import androidx.compose.foundation.clickable
+import dev.nostafobic.prism.design.prismClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -262,7 +262,9 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
                 playlist.entries.forEach { entry ->
                     val on = entry.url in picked
                     Row(
-                        Modifier.fillMaxWidth().clickable(role = Role.Checkbox) { picked = if (on) picked - entry.url else picked + entry.url }
+                        // rc6 (owner's item 10): the row squishes and ticks like every other tappable surface.
+                        Modifier.fillMaxWidth().prismClickable(role = Role.Checkbox, depth = dev.nostafobic.prism.design.PrismMotion.PressDepthLarge,
+                            shape = RoundedCornerShape(10.dp)) { picked = if (on) picked - entry.url else picked + entry.url }
                             .padding(vertical = PrismSpace.xs),
                         horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,
                     ) {

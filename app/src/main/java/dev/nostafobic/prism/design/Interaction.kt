@@ -61,10 +61,11 @@ import kotlinx.coroutines.launch
 object PrismMotion {
     /** How far a pressed control sinks: buttons and chips. */
     const val PressDepth = 0.955f
-    /** Large surfaces (tiles, cards, rows) sink less, or they feel heavy. */
-    const val PressDepthLarge = 0.982f
-    /** beta78: a card pressed with lift grows this much toward the finger (its shadow deepens too). */
-    const val LiftDepth = 1.018f
+    /**
+     * Large surfaces (tiles, cards, rows) sink less, or they feel heavy. rc6 (owner's item 10, N-251: "everything
+     * tappable squishes"): deeper than beta22's 0.982, which a finger over a card hid.
+     */
+    const val PressDepthLarge = 0.97f
     /** Going down is quick and critically damped… (beta70: from the chosen motion style, You → Style). */
     val pressIn get() = PrismStyle.motion.press<Float>()
     /** …coming back overshoots a touch, like iOS 27's liquid glass. */
@@ -81,17 +82,35 @@ object PrismHaptics {
     @Volatile var enabled = true
     private const val GAP_MS = 32L
     private var last = 0L
+    /** How many buzzes were asked for, so [tapped] can tell whether a tap's action gave its own. */
+    private var asked = 0
+
+    /** Tests only (R8 strips it): hears each buzz that would play. */
+    @androidx.annotation.VisibleForTesting internal var heard: ((Int) -> Unit)? = null
 
     private fun fire(view: View, constant: Int, gap: Long = GAP_MS) {
+        asked++
         if (!enabled) return
         val now = android.os.SystemClock.uptimeMillis()
         if (now - last < gap) return
         last = now
+        heard?.invoke(constant)
         runCatching { view.performHapticFeedback(constant) }
     }
 
     /** The lightest tick: a step passed (a list snapping, a light moving past a piece). */
     fun tick(view: View) = fire(view, if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_FREQUENT_TICK else HapticFeedbackConstants.CLOCK_TICK)
+    /** rc6 (owner's item 10, N-251: "a light tick on every tap"): the tick a tap gives when its action has none of its own. */
+    fun tap(view: View) = fire(view, if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK)
+    /**
+     * Runs a tap's [action], then ticks ([tap]) unless the action buzzed its own way (a toggle, a select, a confirm), so
+     * every tap is felt once and the richer kinds aren't covered by the tick.
+     */
+    fun tapped(view: View, action: () -> Unit) {
+        val before = asked
+        action()
+        if (asked == before) tap(view)
+    }
     /** A choice made: a tab, a chip, a side. */
     fun select(view: View) = fire(view, if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.SEGMENT_TICK else HapticFeedbackConstants.CLOCK_TICK)
     /** An animation arriving where it was going: one crisp tick as it settles. */
@@ -172,7 +191,7 @@ private class LiquidPressNode(private var source: InteractionSource, private var
 }
 
 /**
- * PRISM's clickable: liquid press + the soft white wash + optional haptic. Use it instead of `clickable` for any
+ * PRISM's clickable: liquid press + the soft white wash + a light tick (rc6: on by default). Use it instead of `clickable` for any
  * tappable surface so the whole app answers touch the same way.
  */
 fun Modifier.prismClickable(
@@ -180,26 +199,29 @@ fun Modifier.prismClickable(
     role: Role = Role.Button,
     label: String? = null,
     depth: Float = PrismMotion.PressDepth,
-    haptic: Boolean = false,
+    /** rc6: a light tick on the tap ([PrismHaptics.tapped]); off only where something else answers the finger. */
+    haptic: Boolean = true,
     /** The visible surface's shape, so the press wash stays inside it even when the clip comes later in the chain. */
     shape: Shape = RectangleShape,
-    /** beta78 (owner: "cards lift slightly on press"): a card rises under the finger (grows a touch, its shadow deepens). */
+    /**
+     * beta78 (owner: "cards lift slightly on press"): a card's shadow deepens under the finger. rc6 (N-251: everything
+     * tappable squishes): it sinks like the other large surfaces instead of growing.
+     */
     lift: Boolean = false,
     onClick: () -> Unit,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
     val view = LocalView.current
     val indication = remember(shape) { if (shape === RectangleShape) PressIndication else ShapedPressIndication(shape) }
-    this.then(if (lift) Modifier.pressShadow(source, shape) else Modifier).liquidPress(source, if (lift) PrismMotion.LiftDepth else depth)
+    this.then(if (lift) Modifier.pressShadow(source, shape) else Modifier).liquidPress(source, if (lift) PrismMotion.PressDepthLarge else depth)
         .clickable(source, indication, enabled = enabled, onClickLabel = label, role = role) {
-        if (haptic) PrismHaptics.press(view)
-        onClick()
+        if (haptic) PrismHaptics.tapped(view, onClick) else onClick()
     }
 }
 
 /**
  * [prismClickable] with a long press as well (beta22: hold a file to select it). The long press buzzes with
- * [PrismHaptics.longPress].
+ * [PrismHaptics.longPress]; a tap ticks (rc6).
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun Modifier.prismCombinedClickable(
@@ -214,7 +236,7 @@ fun Modifier.prismCombinedClickable(
     val view = LocalView.current
     val indication = remember(shape) { if (shape === RectangleShape) PressIndication else ShapedPressIndication(shape) }
     this.liquidPress(source, depth).combinedClickable(source, indication, onClickLabel = label, onLongClickLabel = longLabel, role = Role.Button,
-        onLongClick = { PrismHaptics.longPress(view); onLongClick() }, onClick = onClick)
+        onLongClick = { PrismHaptics.longPress(view); onLongClick() }, onClick = { PrismHaptics.tapped(view, onClick) })
 }
 
 /** A "LIVE" pill with a softly pulsing light (still with reduced motion). */
@@ -333,7 +355,7 @@ fun StateDot(color: Color, key: Any?, modifier: Modifier = Modifier) {
     })
 }
 
-/** beta78: a card's shadow deepens while it's pressed (with [PrismMotion.LiftDepth], it rises toward the finger). */
+/** beta78: a card's shadow deepens while it's pressed (rc6: while the card sinks, [prismClickable]'s `lift`). */
 fun Modifier.pressShadow(source: InteractionSource, shape: Shape): Modifier = composed {
     val pressed = source.collectIsPressedAsState()
     val rise = androidx.compose.animation.core.animateFloatAsState(if (pressed.value) 1f else 0f,

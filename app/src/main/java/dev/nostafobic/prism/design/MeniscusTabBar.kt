@@ -176,7 +176,7 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
                     .size(with(density) { slot.toDp() }, BarHeight)
                     .semantics { contentDescription = if (tab.badge > 0) "${tab.label}, ${tab.badge} active" else tab.label }
                     .flyTarget(fly, "tab:${tab.key}")
-                    .selectable(selected = active, onClick = { if (!active) PrismHaptics.select(view); onSelect(tab.key) },
+                    .selectable(selected = active, onClick = { if (!active) PrismHaptics.select(view) else PrismHaptics.tap(view); onSelect(tab.key) },
                         role = Role.Tab, interactionSource = source, indication = null),
                 contentAlignment = Alignment.Center,
             ) {

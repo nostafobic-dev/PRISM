@@ -152,7 +152,7 @@ internal fun Modifier.mediaGridTouch(touch: MediaGridTouch, selected: SnapshotSt
                     val key = start.first.key
                     if (selecting()) {
                         if (key in selected) { selected.remove(key); PrismHaptics.tick(view) } else { selected.add(key); PrismHaptics.select(view) }
-                    } else { touch.opened = key; open(start.first, start.second) }
+                    } else { PrismHaptics.tap(view); touch.opened = key; open(start.first, start.second) }
                 }
                 return@awaitEachGesture
             }

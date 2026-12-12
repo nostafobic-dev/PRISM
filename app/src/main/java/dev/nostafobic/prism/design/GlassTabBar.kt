@@ -189,7 +189,7 @@ fun GlassTabBar(
                         .clip(pill)
                         .selectable(
                             selected = tab.key == selected,
-                            onClick = { if (tab.key != selected) PrismHaptics.select(view); onSelect(tab.key) },
+                            onClick = { if (tab.key != selected) PrismHaptics.select(view) else PrismHaptics.tap(view); onSelect(tab.key) },
                             role = Role.Tab,
                             interactionSource = source,
                             indication = null,

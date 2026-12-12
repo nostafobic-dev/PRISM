@@ -99,7 +99,19 @@ private class PageDirection { var forward = true }
 class HeaderPin(val offset: () -> Float) {
     /** Where the page and its header are laid out; read when drawing. */
     internal var page: androidx.compose.ui.layout.LayoutCoordinates? = null
-    var header: androidx.compose.ui.layout.LayoutCoordinates? = null
+    private val marks = ArrayList<androidx.compose.ui.layout.LayoutCoordinates>(2)
+
+    /**
+     * Where the still band ends (its bottom). rc6: a view whose own pages move under one switch (Share → Send's places)
+     * has a page arriving and one leaving, each telling it; the latest still laid out counts, so the band doesn't drop
+     * to nothing when the page that told it last goes.
+     */
+    var header: androidx.compose.ui.layout.LayoutCoordinates?
+        get() = marks.lastOrNull { it.isAttached }
+        set(value) {
+            marks.removeAll { !it.isAttached || it === value }
+            if (value != null) marks += value
+        }
 
     /** The band's bottom in the page's own coordinates, a little below the switch so its shadow isn't cut; 0 without one. */
     internal fun band(extra: Float): Float {
@@ -249,4 +261,40 @@ fun AnimatedVisibilityScope.PageFrame(forward: () -> Boolean, pinHeader: Boolean
     }) {
         if (pin != null) CompositionLocalProvider(LocalHeaderPin provides pin) { content() } else content()
     }
+}
+
+/**
+ * rc6 (owner's item 10, N-251: "a page that changes slides in from its side"): a page that changes in place inside one
+ * long list (a series opened among the videos, and back), where [PageSwitch] would lose the list's scroll place. The
+ * arriving part glides in from its side (deeper from the right, back from the left) on the page spring and fades in,
+ * while what stays (the title, the tools) stays; the part leaving goes at once. Read in the draw phase only.
+ */
+@Stable
+class PartSlide internal constructor(start: Float, internal val side: Float) {
+    internal val along = Animatable(start)
+}
+
+/** A [PartSlide] that runs each time [key] changes; [deeper] says whether the change goes in (from the right). */
+@Composable
+fun <K> rememberPartSlide(key: K, deeper: (from: K, to: K) -> Boolean): PartSlide {
+    val last = remember { arrayOf<Any?>(key) }
+    val reduced = rememberReducedMotion()
+    val slide = remember(key) {
+        @Suppress("UNCHECKED_CAST") val from = last[0] as K
+        last[0] = key
+        if (from == key || reduced) PartSlide(1f, 1f) else PartSlide(0f, if (deeper(from, key)) 1f else -1f)
+    }
+    androidx.compose.runtime.LaunchedEffect(slide) { slide.along.animateTo(1f, pageSpring) }
+    return slide
+}
+
+/** How far an arriving part travels: about a tab page's glide on a phone (18 % of the width). */
+private val PartTravel = 72.dp
+
+/** Moves this part of a list with [slide] (see [PartSlide]). */
+fun Modifier.partSlide(slide: PartSlide): Modifier = graphicsLayer {
+    val along = slide.along.value
+    if (along == 1f) return@graphicsLayer
+    translationX = slide.side * (1f - along) * PartTravel.toPx()
+    alpha = smooth(0f, 0.6f, along)
 }

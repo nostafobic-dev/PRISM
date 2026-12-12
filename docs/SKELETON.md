@@ -4,7 +4,7 @@ The map to read **instead of the source** when something breaks. Find the side (
 only the files listed there, follow its **Links out** only if the bug crosses them, and run that side's tests. Leave
 the other sides alone.
 
-Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-rc5`). **Keep it current:** when a commit adds, moves, renames or
+Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-rc6`). **Keep it current:** when a commit adds, moves, renames or
 deletes a file, or makes one side call another, update this file in the same commit (CLAUDE.md asks for it).
 
 Paths below are relative to `app/src/main/java/dev/nostafobic/prism/` unless they start with `app/`, `docs/` or
@@ -109,7 +109,7 @@ Also on this side: `ShareActivity.kt` (share a link from another app → quick d
 | Tab | Screen (in `HubScreen.kt` unless named) | Helpers |
 |---|---|---|
 | Hub | `HubHome` (start/stop, devices, connect), `JoinForm`, `PairSheet`, `QrDialog`/`QrImage`, `NoWifiCard`, `RemotePage` (Remote access), `BrowserSetupPage` | `HubViewModel.kt` (snapshot every 1.5 s while changing), `QrScan.kt` (live camera scanner, photo fallback), `HubTrust.kt` (certificate trust), `RemoteAccess.kt` (VPN/Tailscale only) |
-| Share | `ShareScreen.kt` (`ShareTab`: views Send explorer · Receive list (Retry) · Clipboard (beta94: `ClipboardPage` from `HubScreen.kt`, passed in)) | `Sharing.kt` (rooms: `HostRoom`, `JoinedRoom`, `ShareRoom`), `PhoneSend.kt` (HTTPS client to another PRISM phone), `IncomingFiles.kt` (accept/decline notice), `ShareNotices.kt` (`TransferRing`, `RoomNotices`, `ReceivedNotice`, `ShareActionReceiver`, `ShareNav`), `design/TransferRate.kt`, `HubBoard.kt` (the clipboard view's in-memory board) |
+| Share | `ShareScreen.kt` (`ShareTab`: views Send explorer (rc6: each place a page of its own in a `PageSwitch`, Send to pinned still) · Receive list (Retry) · Clipboard (beta94: `ClipboardPage` from `HubScreen.kt`, passed in)) | `Sharing.kt` (rooms: `HostRoom`, `JoinedRoom`, `ShareRoom`), `PhoneSend.kt` (HTTPS client to another PRISM phone), `IncomingFiles.kt` (accept/decline notice), `ShareNotices.kt` (`TransferRing`, `RoomNotices`, `ReceivedNotice`, `ShareActionReceiver`, `ShareNav`), `design/TransferRate.kt`, `HubBoard.kt` (the clipboard view's in-memory board) |
 | Broadcast | `SubTabs` Go live / Watch, `WatchPage` | `BroadcastActivity.kt` (studio), `BroadcastSession.kt` (items, viewers, watch party), `BroadcastMedia.kt` (picked files → items), `BroadcastTracks.kt` (FFmpeg audio/subtitle prep for browsers), screen cast: `ScreenCaster.kt` → `ScreenFeed.kt` → `ScreenCastService.kt`; watching in the app: `watch/WatchActivity.kt`, `watch/WatchClient.kt`, `watch/LiveDecoder.kt` |
 | Settings | `HubSettingsPage` (port, privacy, access) | `Models.kt` (`hubPort`, `browserTls`, …) |
 
@@ -257,10 +257,10 @@ Rules: no `androidx.compose.material*`, ever; spacing `PrismSpace`, radii `Prism
 | `Style.kt`, `PhosphorIcons.kt` (generated: `tools/icons/`) | Motion/Icons/Tab bar choices; icon lookup |
 | `Primitives.kt` | `PrismText`, `PrismIcon`, press wash, basic clickable |
 | `Controls.kt` (935 lines) | Panels, buttons by action (`ButtonKind`: Primary, Secondary, Danger, Quiet, Link, Chip), `ErrorNote`/`WarningNote`, toggle, field, segmented, select, progress, slider, dialogs, menus |
-| `Interaction.kt`, `PrismFx.kt`, `Feedback.kt`, `DrawnCheck.kt`, `TapOrigin.kt` | Press squish and springs, haptics, motion moments, rings/fly icons, drawn tick, pop-ups growing from the tap |
+| `Interaction.kt`, `PrismFx.kt`, `Feedback.kt`, `DrawnCheck.kt`, `TapOrigin.kt` | Press squish and springs, haptics (rc6: `PrismHaptics.tapped` ticks every tap unless its action buzzes its own way; `prismClickable` and the kit's buttons use it), motion moments, rings/fly icons, drawn tick, pop-ups growing from the tap |
 | `Glass.kt`, `Backdrop.kt` | Glass surfaces (rc5: every `glass` surface frosted, `glassAlpha`/`frostAlpha`/`frostBehind` keep words readable) and the blurred backdrop for floating chrome (`FrostSource`, `drawFrost`, `frost` for toasts and notices, `floatingGlass` for the tab bar and mini player, `frostStrip` for the strips behind the top bar and tab bar) |
 | `Sheet.kt` | rc5: `PrismSheet`, every pop-up (`GlassDialog`, `GlassMenu`, `GlassSelect`'s choices): slide-up frosted sheet, a right side panel in landscape, drag/pull/tap/Back to close; `sheetGlass`, `frostSheen`, `frostRim`, `crossWindowBlur` |
-| `GlassTabBar.kt`, `MeniscusTabBar.kt`, `PageMotion.kt`, `PrismOverscroll.kt` | Tab bars, page switch/glide/swipe, pull mark (beta98: the pill's edges, zoom and pops take the Motion style's springs, `PillEdges.lead/trail(style)`; segmented switches in `Controls.kt` use `motion.tab()`) |
+| `GlassTabBar.kt`, `MeniscusTabBar.kt`, `PageMotion.kt`, `PrismOverscroll.kt` | Tab bars, page switch/glide/swipe (rc6: `HeaderPin` keeps several marks, so a view's own pages can pin their band under the view switch's; `rememberPartSlide`/`partSlide` glide a part of a list that changes in place, a series among the videos), pull mark (beta98: the pill's edges, zoom and pops take the Motion style's springs, `PillEdges.lead/trail(style)`; segmented switches in `Controls.kt` use `motion.tab()`) |
 | `Toast.kt`, `Banner.kt`, `Alerts.kt` | Toasts (rc4: one at a time, the newest morphing into the card showing; `ToastGlyph`, `toastParts` title/line, `FloatingCard` shared with notices, `GlyphTile`, `NoticePill`, `glyphInk`; the host sits at the top in `PrismShell` and `BroadcastActivity`), top notices (`TopBanner(actions = BannerAction…, framed)` on the same card: the compact ask used by `IncomingFiles`), error/warning marks and notes |
 | `Media.kt`, `Skeleton.kt`, `TransferRate.kt` | Player controls, loading skeletons, speed/time left |
 | `ClockDial.kt` | A 12-hour clock face with one draggable hand (beta97: Pick a time…) |
@@ -268,7 +268,7 @@ Rules: no `androidx.compose.material*`, ever; spacing `PrismSpace`, radii `Prism
 | `PrismMark.kt` (generated: `tools/logo/`, keep `PrismMark.kt.in` in step) | The logo |
 
 **Tests:** `PressWashTest`, `Beta67Test` (contrast), `Beta78Test`, `Beta80Test` (buttons, toasts, errors in every
-theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark and end dots in their gaps), `Rc5Test` (sheets, side panel, frosted glass contrast in every theme). Look at `app/build/screenshots/*.png` after UI changes.
+theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark and end dots in their gaps), `Rc5Test` (sheets, side panel, frosted glass contrast in every theme), `Rc6Test` (a tick per tap, cards sink, series glide, Send's places slide). Look at `app/build/screenshots/*.png` after UI changes.
 
 ---
 

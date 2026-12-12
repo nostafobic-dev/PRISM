@@ -2,6 +2,25 @@
 
 Newest first.
 
+## 2.0.0-rc6 · 2026-12-12
+
+Batch D of the owner's rc2 test list: how a tap feels (item 10), as the owner chose it (N-251: squish, tick and slide). The last of the four batches. Decisions N-259, N-260.
+
+**Changed**
+- **A light tick on every tap** (item 10): buttons, icon buttons, rows, cards, kind tiles, the + button, a photo in a grid, even the tab or switch view already chosen. Where a tap already had its own buzz (a switch turning on, a choice, "Done" confirming, a wrong PIN), that one plays instead of the tick, never both. You → Vibration still turns them all off (N-259).
+- **Everything tappable squishes:** cards and rows sink a little further under the finger than before, so it shows past your fingertip; the kind tiles (Images, Videos… in Share and Files), album cards and the Safe's card now sink like the rest instead of growing toward the finger; the labels of the switches (Send / Receive / Clipboard), the choices in a dropdown's sheet and the playlist rows in Download squish too (N-259).
+- **A page that changes slides in from its side** (Hub → Share → Send first): in Send, a kind (Images, Videos, Documents, Installed apps, APK files) or a folder comes in from the right and going back comes in from the left, as on Files; the title, the Send / Receive / Clipboard switch, Send to and what's being sent stay still above it. A series opened in Files → Videos, Cloud's videos or Media → Library glides in from the right (and all the videos back from the left), keeping your place in the list. The Safe slides in from the right from the cloud (and back from the left), and so does the upload picker's Installed apps (N-260).
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-rc6 (314)`.
+- [ ] Hub → Share → Send: tap Images: a light tick, the tile sinks under your finger, and the Images page slides in from the right while Share, the switch and Send to stay still; tap the back arrow (or Back): the kinds slide in from the left. Open Folders, then a folder, then back twice: each deeper one from the right, each back from the left.
+- [ ] Still in Send, tap Receive, then Send: the title and switch stay; only what's below moves.
+- [ ] Tap buttons around the app (Save, Stop, Copy, the ✕ of a field, the + in Receive): each gives one light tick and squishes. Turn a switch on in Settings: its own on-buzz, not a tick as well.
+- [ ] Files → Videos (or Cloud's videos, or Media → Library) with "Group series" on: tap a series: it glides in from the right; back: all the videos glide in from the left, where you were in the list.
+- [ ] Cloud → the Safe's card: the Safe slides in from the right; back: the cloud comes back from the left.
+- [ ] You → Vibration off: no taps buzz.
+- [ ] Android settings → Accessibility → Remove animations on: pages change at once, nothing slides.
+
 ## 2.0.0-rc5 · 2026-12-11
 
 Batch C of the owner's rc2 test list: slide-up frosted sheets and frosted glass (items 7, 8), as the owner chose them (N-251). Batch D (tap feel) follows. Decisions N-256…N-258.

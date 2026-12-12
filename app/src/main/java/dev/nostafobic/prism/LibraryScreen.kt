@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.aspectRatio
+import dev.nostafobic.prism.design.partSlide
 import dev.nostafobic.prism.design.prismCombinedClickable
 import androidx.compose.ui.graphics.Color
 import android.content.ContentUris
@@ -296,6 +297,9 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
     }
     val group = entries.firstNotNullOfOrNull { e -> (e as? VideoGroups.Entry.Group)?.takeIf { it.title == openGroup } }
     androidx.activity.compose.BackHandler(group != null) { openGroup = null }
+    // rc6 (owner's item 10, N-251: "a page that changes slides in from its side"): a series comes in from the right and
+    // the Library back from the left; the list keeps its place.
+    val slide = dev.nostafobic.prism.design.rememberPartSlide(group?.title?.takeIf { kind == LibraryKind.Video }) { _, to -> to != null }
     val share: (LibraryItem) -> Unit = { item -> runCatching { GrabFiles.open(context, item.uri, item.name, true) } }
     // beta94 (owner: "there is no video delete option in Media → Library, when you tap and hold a video, it asks to
     // share"): hold to select, as on the Files side; the tab bar becomes Share and Delete.
@@ -371,7 +375,7 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
     }
     // Pull down to look for new files (beta11).
     dev.nostafobic.prism.design.PullToRefresh({ model.rescan(prefs.destination) }) {
-    PrismLazyPage {
+    PrismLazyPage(Modifier.partSlide(slide)) {
             if (group != null && kind == LibraryKind.Video) {
                 // beta47: one series or set of movies, in watching order; playing goes on to the next.
                 item(key = "group-title", contentType = "title") {

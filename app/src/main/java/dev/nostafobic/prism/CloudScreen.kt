@@ -32,6 +32,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import dev.nostafobic.prism.design.partSlide
 import dev.nostafobic.prism.design.entrance
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.border
@@ -705,13 +706,17 @@ private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String) {
         if (secure) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         onDispose { if (secure) window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE) }
     }
-    // beta27: the cloud only; the phone's files are the Files side's job. beta34: the Files side's explorer.
-    if (space == CloudSpace.Cloud) CloudFiles(cloud, prefs, CloudSpace.Cloud, account, cloudPlace, openSafe = { space = CloudSpace.Safe },
-        moveToSafe = { waiting = it; space = CloudSpace.Safe })
-    else if (safe == SafePhase.Open) CloudFiles(cloud, prefs, CloudSpace.Safe, account, safePlace, leave = { space = CloudSpace.Cloud })
-    else PrismPage {
-        lockedTop()
-        SafeGate(cloud, safe)
+    // beta27: the cloud only; the phone's files are the Files side's job. beta34: the Files side's explorer. rc6 (owner's
+    // item 10, N-251: "a page that changes slides in from its side"): the Safe comes in from the right and the cloud
+    // back from the left, PRISM's page motion.
+    dev.nostafobic.prism.design.PageSwitch(space, label = "Cloud or Safe", forward = { _, to -> to == CloudSpace.Safe }) { shown ->
+        if (shown == CloudSpace.Cloud) CloudFiles(cloud, prefs, CloudSpace.Cloud, account, cloudPlace, openSafe = { space = CloudSpace.Safe },
+            moveToSafe = { waiting = it; space = CloudSpace.Safe })
+        else if (safe == SafePhase.Open) CloudFiles(cloud, prefs, CloudSpace.Safe, account, safePlace, leave = { space = CloudSpace.Cloud })
+        else PrismPage {
+            lockedTop()
+            SafeGate(cloud, safe)
+        }
     }
     if (waiting.isNotEmpty() && space == CloudSpace.Safe && safe == SafePhase.Open)
         MoveAcross(cloud, waiting, CloudSpace.Cloud, CloudSpace.Safe, close = { waiting = emptyList() })
@@ -1028,8 +1033,11 @@ private fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String, 
         GlassButton("From another app", { other.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
     }
     val title = if (safe) "Add to the Safe" else "Upload"
-    if (installed) { dev.nostafobic.prism.CloudAppsPicker(target, space, where) { installed = false }; return }
-    if (!granted) dev.nostafobic.prism.AccessGate(title, onBack = close, extra = fromApps)
+    // rc6 (owner's item 10, N-251): Installed apps comes in from the right, the picker back from the left (its own
+    // Back closes it).
+    dev.nostafobic.prism.design.PageSwitch(installed, label = "Upload installed apps", forward = { _, to -> to }) { apps ->
+    if (apps) dev.nostafobic.prism.CloudAppsPicker(target, space, where) { installed = false }
+    else if (!granted) dev.nostafobic.prism.AccessGate(title, onBack = close, extra = fromApps)
     else dev.nostafobic.prism.PhoneBrowser(prefs, title,
         if (safe) "To $where. Tap files to pick them, or hold a folder to add all of it, with its folders inside."
         else "To $where. Tap files to pick them, or hold a folder to send all of it.",
@@ -1044,6 +1052,7 @@ private fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String, 
             }
         }, uploadLabel = if (safe) "Add" else "Upload", onBack = close, homeExtra = fromOther,
         installedApps = { back -> dev.nostafobic.prism.CloudAppsPicker(target, space, where, title = "APKs", close = back) })
+    }
     FolderTwinsGate(asking) { asking = null }
 
     if (pickedUris.isNotEmpty()) SafeCopyOrMove(if (pickedUris.size == 1) "1 file" else "${pickedUris.size} files", { pickedUris = emptyList() },
@@ -1380,6 +1389,9 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
     }
     val shownGroup = groupEntries.firstNotNullOfOrNull { e -> (e as? VideoGroups.Entry.Group)?.takeIf { it.title == openGroup } }
     BackHandler(shownGroup != null && !selecting) { openGroup = null }
+    // rc6 (owner's item 10, N-251): a series opened comes in from the right, all the videos back from the left; the
+    // title and tools stay, and the list keeps its place.
+    val slide = dev.nostafobic.prism.design.rememberPartSlide(shownGroup?.title) { _, to -> to != null }
     /** A group card picks or drops all of its videos at once (beta94, owner: "I can't select a video group"). */
     fun toggleGroup(ids: List<String>) {
         if (ids.all { it in selected }) { selected.removeAll(ids.toSet()); dev.nostafobic.prism.design.PrismHaptics.tick(view) }
@@ -1613,15 +1625,17 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
             val memory by dev.nostafobic.prism.PlaybackMemory.version.collectAsState()
             val asItems = remember(entries) { entries.associateBy { cloudLibraryItem(space, it) } }
             val going = remember(asItems, memory) { continuing(context, asItems.keys.toList()) }
-            ContinueWatching(going, thumb = { item -> asItems[item]?.let { n -> if (n.thumb != null) cloud.thumbnail(n, space)?.asImageBitmap() else null } }) { item ->
-                asItems[item]?.let(::openNode)
+            Box(Modifier.partSlide(slide)) {
+                ContinueWatching(going, thumb = { item -> asItems[item]?.let { n -> if (n.thumb != null) cloud.thumbnail(n, space)?.asImageBitmap() else null } }) { item ->
+                    asItems[item]?.let(::openNode)
+                }
             }
         }
         if (videos && entries.size > 1 && shownGroup == null) item(key = "grouping") {
             dev.nostafobic.prism.design.GlassChoiceChip("Group series", grouping, {
                 grouping = !grouping
                 groupPrefs.edit().putBoolean("group", grouping).apply()
-            })
+            }, Modifier.partSlide(slide))
         }
         when {
             entries.isEmpty() -> item(key = "empty") {
@@ -1635,7 +1649,7 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
             videos && shownGroup != null -> {
                 val group = shownGroup
                 item(key = "group-title") {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                    Row(Modifier.partSlide(slide), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                         GlassIconButton(R.drawable.ic_chevron_back, "Back to all videos", { openGroup = null })
                         Column(Modifier.weight(1f)) {
                             PrismText(group.title, style = Prism.type.title, maxLines = 2)
@@ -1644,7 +1658,7 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
                     }
                 }
                 videoRows(group.items, { it.id }) { node, modifier, index ->
-                    CloudVideoCard(cloud, node, space, modifier, if (selecting) node.id in selected else null,
+                    CloudVideoCard(cloud, node, space, modifier.partSlide(slide), if (selecting) node.id in selected else null,
                         onClick = {
                             if (selecting) toggle(node.id)
                             else PlayerActivity.open(context, group.items.map { dev.nostafobic.prism.cloud.CloudStreams.uri(space, it) }, group.items.map { it.name }, index, secure = safe)
@@ -1654,12 +1668,12 @@ private fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pla
             }
             videos -> videoRows(groupEntries, { e -> when (e) { is VideoGroups.Entry.Single -> e.item.id; is VideoGroups.Entry.Group -> "group:" + e.title } }) { e, modifier, _ ->
                 when (e) {
-                    is VideoGroups.Entry.Single -> CloudVideoCard(cloud, e.item, space, modifier, if (selecting) e.item.id in selected else null,
+                    is VideoGroups.Entry.Single -> CloudVideoCard(cloud, e.item, space, modifier.partSlide(slide), if (selecting) e.item.id in selected else null,
                         onClick = { if (selecting) toggle(e.item.id) else openNode(e.item) },
                         onHold = { if (!selecting) { selecting = true; selected.add(e.item.id) } else toggle(e.item.id) })
                     is VideoGroups.Entry.Group -> {
                         val ids = e.items.map { it.id }
-                        CloudVideoCard(cloud, e.items.first(), space, modifier, if (selecting) ids.all { it in selected } else null,
+                        CloudVideoCard(cloud, e.items.first(), space, modifier.partSlide(slide), if (selecting) ids.all { it in selected } else null,
                             onClick = { if (selecting) toggleGroup(ids) else openGroup = e.title },
                             onHold = { if (!selecting) { selecting = true; selected.addAll(ids.filter { it !in selected }) } else toggleGroup(ids) }, group = e)
                     }

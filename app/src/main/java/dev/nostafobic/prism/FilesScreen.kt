@@ -51,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.nostafobic.prism.design.partSlide
 import dev.nostafobic.prism.design.toneCard
 import dev.nostafobic.prism.design.SkeletonRow
 import dev.nostafobic.prism.design.SkeletonVideoCards
@@ -446,6 +447,9 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     }
     val shownGroup = groupEntries.firstNotNullOfOrNull { e -> (e as? VideoGroups.Entry.Group)?.takeIf { it.title == openGroup } }
     BackHandler(shownGroup != null && !selecting) { openGroup = null }
+    // rc6 (owner's item 10, N-251): a series opened comes in from the right, all the videos back from the left; the
+    // title and tools stay, and the list keeps its place.
+    val slide = dev.nostafobic.prism.design.rememberPartSlide(shownGroup?.title) { _, to -> to != null }
     // beta94 (owner: selecting all inside a series deleted the videos outside it too): Select all and Invert cover what
     // the page shows, so inside a group only that group's videos.
     val selectable by androidx.compose.runtime.rememberUpdatedState(shownGroup?.items ?: files.orEmpty())
@@ -565,12 +569,14 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             dev.nostafobic.prism.design.GlassChoiceChip("Group series", grouping, {
                 grouping = !grouping
                 groupPrefs.edit().putBoolean("group", grouping).apply()
-            })
+            }, Modifier.partSlide(slide))
         }
         if (videos && list != null && !selecting && shownGroup == null) item(key = "continue") {
             val memory by PlaybackMemory.version.collectAsState()
             val going = remember(list, memory) { continuing(context, list.map { it.asLibraryItem() }) }
-            ContinueWatching(going) { item -> list.firstOrNull { it.asLibraryItem().uri == item.uri }?.let { tap(it) } }
+            Box(Modifier.partSlide(slide)) {
+                ContinueWatching(going) { item -> list.firstOrNull { it.asLibraryItem().uri == item.uri }?.let { tap(it) } }
+            }
         }
         when {
             // beta89 (owner): rows (or video cards) shaped like what's coming stand in while it loads.
@@ -586,7 +592,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                 // One series or set of movies, in watching order; playing goes on to the next.
                 val group = shownGroup
                 item(key = "group-title") {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                    Row(Modifier.partSlide(slide), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                         dev.nostafobic.prism.design.GlassIconButton(R.drawable.ic_chevron_back, "Back to all videos", { openGroup = null })
                         Column(Modifier.weight(1f)) {
                             PrismText(group.title, style = Prism.type.title, maxLines = 2)
@@ -595,7 +601,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                     }
                 }
                 videoRows(group.items, { it.path }) { file, modifier, index ->
-                    VideoCard(file.asLibraryItem(), modifier, number = index + 1, selected = if (selecting) file.path in selected else null, longLabel = "Select",
+                    VideoCard(file.asLibraryItem(), modifier.partSlide(slide), number = index + 1, selected = if (selecting) file.path in selected else null, longLabel = "Select",
                         onClick = {
                             if (selecting) toggle(file)
                             else PlayerActivity.open(context, group.items.map { GrabFiles.uriFor(context, it.file) }, group.items.map { it.name }, index)
@@ -605,12 +611,12 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             }
             videos -> videoRows(groupEntries, { e -> when (e) { is VideoGroups.Entry.Single -> e.item.path; is VideoGroups.Entry.Group -> "group:" + e.title } }) { e, modifier, _ ->
                 when (e) {
-                    is VideoGroups.Entry.Single -> VideoCard(e.item.asLibraryItem(), modifier, selected = if (selecting) e.item.path in selected else null, longLabel = "Select",
+                    is VideoGroups.Entry.Single -> VideoCard(e.item.asLibraryItem(), modifier.partSlide(slide), selected = if (selecting) e.item.path in selected else null, longLabel = "Select",
                         onClick = { tap(e.item) },
                         onHold = { if (!selecting) { selecting = true; selected.add(e.item.path) } else toggle(e.item) })
                     is VideoGroups.Entry.Group -> {
                         val paths = e.items.map { it.path }
-                        VideoCard(e.items.first().asLibraryItem(), modifier,
+                        VideoCard(e.items.first().asLibraryItem(), modifier.partSlide(slide),
                             group = VideoGroups.Entry.Group(e.title, e.items.map { it.asLibraryItem() }),
                             selected = if (selecting) paths.all { it in selected } else null, longLabel = "Select",
                             onClick = { if (selecting) toggleGroup(paths) else openGroup = e.title },

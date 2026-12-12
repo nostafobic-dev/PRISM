@@ -229,6 +229,7 @@ fun GlassButton(
     fx: PrismFx? = null,
 ) {
     val source = remember { MutableInteractionSource() }
+    val view = LocalView.current
     val shape = RoundedCornerShape(PrismRadius.control)
     val palette = Prism.palette
     val content = when {
@@ -264,7 +265,8 @@ fun GlassButton(
             .liquidPress(source)
             .then(surface)
             .then(if (fx != null) Modifier.prismFx(fx, shape) else Modifier)
-            .clickable(interactionSource = source, indication = PressIndication, enabled = enabled, role = Role.Button, onClick = onClick)
+            // rc6 (owner's item 10): a light tick on every tap, unless the action buzzes its own way.
+            .clickable(interactionSource = source, indication = PressIndication, enabled = enabled, role = Role.Button) { PrismHaptics.tapped(view, onClick) }
             .padding(horizontal = if (small) PrismSpace.m else PrismSpace.l, vertical = PrismSpace.s + 2.dp),
         horizontalArrangement = Arrangement.spacedBy(if (kind == ButtonKind.Chip) PrismSpace.xs + 2.dp else PrismSpace.s, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -309,9 +311,12 @@ fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, 
     enabled: Boolean = true, tint: Color = PrismColors.White) {
     // beta27: a ring ripples out and the icon pops when it's tapped, so it's clear the tap did something.
     val source = remember { MutableInteractionSource() }
+    val view = LocalView.current
     Box(
         modifier.size(MinTouch).tapPulse(source).liquidPress(source, 0.9f)
-            .clickable(source, remember { ShapedPressIndication(CircleShape) }, enabled = enabled, onClickLabel = label, role = Role.Button, onClick = onClick)
+            .clickable(source, remember { ShapedPressIndication(CircleShape) }, enabled = enabled, onClickLabel = label, role = Role.Button) {
+                PrismHaptics.tapped(view, onClick)
+            }
             .clip(CircleShape).glass(CircleShape, Prism.glass)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -325,11 +330,12 @@ fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, 
 @Composable
 fun GlassFab(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val source = remember { MutableInteractionSource() }
+    val view = LocalView.current
     Box(
         modifier.size(56.dp).tapPulse(source, CircleShape).liquidPress(source, 0.9f)
             .shadow(14.dp, CircleShape, clip = false)
             .clip(CircleShape).background(PrismColors.Accent, CircleShape)
-            .clickable(source, remember { ShapedPressIndication(CircleShape) }, onClickLabel = label, role = Role.Button, onClick = onClick)
+            .clickable(source, remember { ShapedPressIndication(CircleShape) }, onClickLabel = label, role = Role.Button) { PrismHaptics.tapped(view, onClick) }
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) { PrismIcon(icon, null, size = 24.dp, tint = PrismColors.OnAccent, modifier = Modifier.tapPop(source)) }
@@ -577,10 +583,14 @@ fun <T> GlassSegmented(
         }) {
             options.forEachIndexed { i, (key, label) ->
                 val active = key == selected
+                // rc6 (owner's item 10): each option's label squishes under the finger, and a tap on the chosen one
+                // still ticks.
+                val press = remember { MutableInteractionSource() }
                 Box(
                     Modifier.weight(1f).fillMaxHeight()
-                        .selectable(active, enabled = enabled, role = Role.Tab, interactionSource = null, indication = null) {
-                            if (!active) PrismHaptics.select(view)
+                        .liquidPress(press)
+                        .selectable(active, enabled = enabled, role = Role.Tab, interactionSource = press, indication = null) {
+                            if (!active) PrismHaptics.select(view) else PrismHaptics.tap(view)
                             onSelect(key)
                         },
                     contentAlignment = Alignment.Center,
@@ -655,10 +665,14 @@ fun GlassSelect(
                 Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
                     items.forEach { (key, title) ->
                         val active = key == value
+                        // rc6 (owner's item 10): a choice squishes under the finger like every other row.
+                        val press = remember { MutableInteractionSource() }
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = MinTouch).clip(RoundedCornerShape(16.dp))
+                            Modifier.fillMaxWidth().heightIn(min = MinTouch).liquidPress(press, PrismMotion.PressDepthLarge).clip(RoundedCornerShape(16.dp))
                                 .then(if (active) Modifier.background(PrismColors.Well) else Modifier)
-                                .selectable(active, role = Role.RadioButton) { PrismHaptics.select(view); open = false; onChoice(key) }
+                                .selectable(active, role = Role.RadioButton, interactionSource = press, indication = PressIndication) {
+                                    PrismHaptics.select(view); open = false; onChoice(key)
+                                }
                                 .padding(horizontal = PrismSpace.m),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),

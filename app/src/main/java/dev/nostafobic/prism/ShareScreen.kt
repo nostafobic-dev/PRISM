@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -151,6 +152,13 @@ private fun parentPlace(place: String): String {
     return if (folder.path == PhoneFiles.root.path) HOME else "dir:" + (folder.parentFile?.path ?: return HOME)
 }
 
+/** How deep a place is (the kinds 0, a kind or the phone's storage 1, each folder below one more): sets the slide's side. */
+private fun placeDepth(place: String): Int = when {
+    place == HOME -> 0
+    place.startsWith("dir:") -> 1 + place.removePrefix("dir:").removePrefix(PhoneFiles.root.path).count { it == '/' }
+    else -> 1
+}
+
 /**
  * The Send page: who to send to, what's being sent (live), and the explorer. Also opened from Receive's + ([onBack]
  * then leads back there).
@@ -173,16 +181,6 @@ private fun SendPage(onBack: (() -> Unit)?) {
     var granted by remember { mutableStateOf(PhoneFiles.granted) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { granted = PhoneFiles.granted; onPauseOrDispose { } }
     BackHandler(place != HOME) { place = parentPlace(place) }
-    val files by produceState<List<PhoneFile>?>(null, place, granted) {
-        value = null
-        value = when {
-            place == HOME || place == APPS -> emptyList()
-            !granted -> emptyList()
-            place.startsWith("dir:") -> PhoneFiles.list(File(place.removePrefix("dir:")), false, FileSort())
-            else -> PhoneFiles.category(context, Category.valueOf(place.removePrefix("cat:")), FileSort("date", true), false)
-        }
-    }
-    val apps by produceState<List<InstalledApp>?>(null, place == APPS) { if (place == APPS) value = AppBackup.apps(context, false) }
     fun toggle(pick: Pick) {
         if (picks.remove(pick.key) != null) dev.nostafobic.prism.design.PrismHaptics.tick(view)
         else { picks[pick.key] = pick; dev.nostafobic.prism.design.PrismHaptics.select(view) }
@@ -210,65 +208,88 @@ private fun SendPage(onBack: (() -> Unit)?) {
         onDispose { bars.bottom = null }
     }
 
-    PrismLazyPage {
-        item(key = "title") {
-            LargeTitle(if (onBack != null) "Send files" else "Share", if (onBack != null) "Pick files to send back while you receive." else
-                "Pick files, folders or apps, choose who gets them, and send.", onBack = onBack)
+    // rc6 (owner's item 10, N-251: "a page that changes slides in from its side", Send's kinds first): a kind or a folder
+    // comes in from the right and going back comes in from the left, PRISM's page motion as in Files. The title, the
+    // switch, Send to and what's being sent stay still above it: the switch's view keeps its band ([outer], told by the
+    // title) and each place pins its own band down to the end of Send to ([still]).
+    val outer = dev.nostafobic.prism.design.LocalHeaderPin.current
+    dev.nostafobic.prism.design.PageSwitch(place, label = "Send place", pinHeader = true,
+        forward = { from, to -> placeDepth(to) >= placeDepth(from) }) { shown ->
+        val still = dev.nostafobic.prism.design.LocalHeaderPin.current
+        val files by produceState<List<PhoneFile>?>(null, shown, granted) {
+            value = null
+            value = when {
+                shown == HOME || shown == APPS -> emptyList()
+                !granted -> emptyList()
+                shown.startsWith("dir:") -> PhoneFiles.list(File(shown.removePrefix("dir:")), false, FileSort())
+                else -> PhoneFiles.category(context, Category.valueOf(shown.removePrefix("cat:")), FileSort("date", true), false)
+            }
         }
-        item(key = "to") {
-            GlassPanel {
-                SectionTitle("Send to")
-                when {
-                    devices.isEmpty() -> Note("Nobody else is in the hub yet. Pair a device in the Hub tab; it shows here once it's connected.")
-                    devices.size == 1 -> Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
-                        dev.nostafobic.prism.design.StateDot(PrismColors.Mint, true)
-                        PrismText(senderName(devices.first().id, devices.first().name), Modifier.weight(1f), style = Prism.type.body)
-                    }
-                    else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                        GlassChoiceChip("Everyone · ${devices.size}", everyone, { everyone = true; chosen = emptyList() })
-                        devices.forEach { device ->
-                            val on = !everyone && device.id in chosen
-                            GlassChoiceChip(senderName(device.id, device.name), on, {
-                                val next = if (everyone) listOf(device.id) else if (on) chosen - device.id else chosen + device.id
-                                if (next.isEmpty()) { everyone = true; chosen = emptyList() } else { everyone = false; chosen = next }
-                            })
+        val apps by produceState<List<InstalledApp>?>(null, shown == APPS) { if (shown == APPS) value = AppBackup.apps(context, false) }
+        CompositionLocalProvider(dev.nostafobic.prism.design.LocalHeaderPin provides outer) {
+            PrismLazyPage {
+                item(key = "title") {
+                    LargeTitle(if (onBack != null) "Send files" else "Share", if (onBack != null) "Pick files to send back while you receive." else
+                        "Pick files, folders or apps, choose who gets them, and send.", onBack = onBack)
+                }
+                item(key = "to") {
+                    Column(Modifier.onGloballyPositioned { still?.header = it }, verticalArrangement = Arrangement.spacedBy(PrismSpace.l)) {
+                        GlassPanel {
+                            SectionTitle("Send to")
+                            when {
+                                devices.isEmpty() -> Note("Nobody else is in the hub yet. Pair a device in the Hub tab; it shows here once it's connected.")
+                                devices.size == 1 -> Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+                                    dev.nostafobic.prism.design.StateDot(PrismColors.Mint, true)
+                                    PrismText(senderName(devices.first().id, devices.first().name), Modifier.weight(1f), style = Prism.type.body)
+                                }
+                                else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                                    GlassChoiceChip("Everyone · ${devices.size}", everyone, { everyone = true; chosen = emptyList() })
+                                    devices.forEach { device ->
+                                        val on = !everyone && device.id in chosen
+                                        GlassChoiceChip(senderName(device.id, device.name), on, {
+                                            val next = if (everyone) listOf(device.id) else if (on) chosen - device.id else chosen + device.id
+                                            if (next.isEmpty()) { everyone = true; chosen = emptyList() } else { everyone = false; chosen = next }
+                                        })
+                                    }
+                                }
+                            }
+                            if (trouble.isNotBlank()) WarningNote(trouble)
                         }
+                        if (outgoing.isNotEmpty()) SendingPanel(outgoing)
                     }
                 }
-                if (trouble.isNotBlank()) WarningNote(trouble)
-            }
-        }
-        if (outgoing.isNotEmpty()) item(key = "sending") { SendingPanel(outgoing) }
-        item(key = "where") {
-            if (place == HOME) PickerHome(granted, open = { place = it })
-            else Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                    GlassIconButton(R.drawable.ic_chevron_back, "Back", { place = parentPlace(place) })
-                    Column(Modifier.weight(1f)) {
-                        PrismText(placeTitle(place), style = Prism.type.title)
-                        val count = if (place == APPS) apps?.size else files?.size
-                        Note(when {
-                            count == null -> "Loading…"
-                            place.startsWith("dir:") -> "Tap a file to pick it. Hold a folder to send all of it."
-                            else -> "$count · tap to pick"
-                        })
+                item(key = "where") {
+                    if (shown == HOME) PickerHome(granted, open = { place = it })
+                    else Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                            GlassIconButton(R.drawable.ic_chevron_back, "Back", { place = parentPlace(shown) })
+                            Column(Modifier.weight(1f)) {
+                                PrismText(placeTitle(shown), style = Prism.type.title)
+                                val count = if (shown == APPS) apps?.size else files?.size
+                                Note(when {
+                                    count == null -> "Loading…"
+                                    shown.startsWith("dir:") -> "Tap a file to pick it. Hold a folder to send all of it."
+                                    else -> "$count · tap to pick"
+                                })
+                            }
+                        }
+                        if ((shown == APPS && apps == null) || (shown != APPS && files == null)) GlassProgress(null)
+                        if (shown != APPS && !granted) WarningNote("Allow PRISM to see your files first (on the previous screen).")
                     }
                 }
-                if ((place == APPS && apps == null) || (place != APPS && files == null)) GlassProgress(null)
-                if (place != APPS && !granted) WarningNote("Allow PRISM to see your files first (on the previous screen).")
+                if (shown == APPS) items(apps.orEmpty(), key = { "a:" + it.pkg }) { app ->
+                    val pick = Pick.App(app)
+                    ExplorerRow(app.label, listOf(app.version.takeIf { it.isNotBlank() }?.let { "v$it" }, Formatter.formatShortFileSize(context, app.size),
+                        if (app.split) "in parts" else null).filterNotNull().joinToString(" · "), R.drawable.ic_apps, folder = false, selecting = true,
+                        selected = pick.key in picks, onClick = { toggle(pick) }, thumbKey = app.pkg, thumb = { AppBackup.icon(context, app) })
+                }
+                else if (shown != HOME) items(files.orEmpty(), key = { "f:" + it.path }) { file ->
+                    val pick = Pick.OnPhone(file)
+                    FileRow(file, starred = false, selecting = true, selected = pick.key in picks,
+                        onClick = { if (file.folder) place = "dir:" + file.path else toggle(pick) }, backedUp = false,
+                        onLongClick = if (file.folder) ({ toggle(pick) }) else null)
+                }
             }
-        }
-        if (place == APPS) items(apps.orEmpty(), key = { "a:" + it.pkg }) { app ->
-            val pick = Pick.App(app)
-            ExplorerRow(app.label, listOf(app.version.takeIf { it.isNotBlank() }?.let { "v$it" }, Formatter.formatShortFileSize(context, app.size),
-                if (app.split) "in parts" else null).filterNotNull().joinToString(" · "), R.drawable.ic_apps, folder = false, selecting = true,
-                selected = pick.key in picks, onClick = { toggle(pick) }, thumbKey = app.pkg, thumb = { AppBackup.icon(context, app) })
-        }
-        else if (place != HOME) items(files.orEmpty(), key = { "f:" + it.path }) { file ->
-            val pick = Pick.OnPhone(file)
-            FileRow(file, starred = false, selecting = true, selected = pick.key in picks,
-                onClick = { if (file.folder) place = "dir:" + file.path else toggle(pick) }, backedUp = false,
-                onLongClick = if (file.folder) ({ toggle(pick) }) else null)
         }
     }
 }

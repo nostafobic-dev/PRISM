@@ -93,7 +93,7 @@ fun CountdownButton(text: String, seconds: Int, onClick: () -> Unit, modifier: M
             .liquidPress(source)
             .clip(shape)
             .background(PrismColors.Accent, shape)
-            .clickable(interactionSource = source, indication = PressIndication, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = source, indication = PressIndication, role = Role.Button) { PrismHaptics.tapped(view, onClick) }
             .padding(start = PrismSpace.l, end = PrismSpace.m, top = PrismSpace.s, bottom = PrismSpace.s),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.s, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
