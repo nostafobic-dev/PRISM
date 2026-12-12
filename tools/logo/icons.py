@@ -31,7 +31,7 @@ themes = {
     "gallery":    ("#BE1838", "#E0D1BF", None),
     "modena":     ("#2F110B", "#20B2D4", None),
     "grove":      ("#FF5A10", "#0B4A35", None),
-    "fizz":       ("#EE5001", "#C8FD03", None),
+    "fizz":       ("#C8FD03", "#EE5001", None),
 }
 
 colors = ['<?xml version="1.0" encoding="utf-8"?>',

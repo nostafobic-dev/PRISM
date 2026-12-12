@@ -57,7 +57,7 @@ import kotlin.math.sqrt
  *  Gallery     the crimson tile is painted in three brush strokes, the linen mark is cut out, the name comes up softly.
  *  Modena      a headlight traces the brick tile, the blue pieces drive in, a gleam runs over the paint.
  *  Grove       a cream cloud rises, the orange tile comes up through it, the forest mark, a checker strip under the name.
- *  Fizz        lime bands swipe across, the tangerine tile pops on with a hard black shadow, lime pieces spin in.
+ *  Fizz        lime bands swipe across, a lime sticker tile pops on with a hard black shadow, tangerine pieces spin in.
  */
 
 /** Which opening plays, with the size and spacing of its name. */
@@ -659,7 +659,7 @@ private fun DrawScope.grove(k: IntroKit, s: Stage, t: Float) {
     }
 }
 
-/** Fizz: lime bands swipe across, the tangerine tile pops on with a hard black shadow, lime pieces spin in, the name zooms. */
+/** Fizz: bands swipe across, a lime sticker tile pops on with a hard black shadow, tangerine pieces spin in, the name zooms. */
 private fun DrawScope.fizz(k: IntroKit, s: Stage, t: Float) {
     val p = k.palette
     val g = s.tile * PrismMark.GLYPH
@@ -676,12 +676,12 @@ private fun DrawScope.fizz(k: IntroKit, s: Stage, t: Float) {
     if (pop > 0f) withTransform({ rotate(-12f * (1f - pop), s.center) }) {
         val side = s.tile * pop
         tile(s.center + Offset(6f, 6f) * s.dp, side, p.hero)
-        tile(s.center, side, p.background)
+        tile(s.center, side, p.accent)
         tile(s.center, side, p.hero, stroke = 2.5f * s.dp)
     }
     for (i in 0 until 4) {
         val x = springy(span(t, 560f + i * 60f, 520f), damping = 5f, turns = 1.1f)
-        piece(i, s.center, g, p.accent, alpha = x * 3f, scaleX = x, turn = 90f * (1f - x))
+        piece(i, s.center, g, p.background, alpha = x * 3f, scaleX = x, turn = 90f * (1f - x))
     }
     val shade = Shadow(p.hero, Offset(2.5f, 2.5f) * s.dp, 0f)
     k.letters.indices.forEach { i ->

@@ -159,7 +159,7 @@ class Rc12Test {
             val tile = context.getColor(AppIcons.tiles.getValue(name))
             val p = PrismLooks.of(name).palette
             val mark = mapOf("zest" to p.background, "murano" to p.accent, "pitlane" to p.surface, "gallery" to p.background,
-                "modena" to p.accent, "grove" to p.background, "fizz" to p.accent).getValue(name).toArgb()
+                "modena" to p.accent, "grove" to p.background, "fizz" to p.background).getValue(name).toArgb()
             assertTrue("$name: its tile colour", count(settled, tile) > 900)
             assertTrue("$name: its mark colour (${count(settled, mark)})", count(settled, mark) > 600)
             compose.mainClock.advanceTimeBy(600)

@@ -14,7 +14,7 @@ The owner's rc11 batch, second half, plus two fixes from their rc11 phone test: 
   - **Gallery** (light): raw linen, bottle green, crimson; tall serif capitals (Instrument Serif) with Jost.
   - **Modena** (dark): dark brick, bone, Miami blue; a heavy serif (DM Serif Display).
   - **Grove** (dark): forest, stone cream, electric orange; tall condensed capitals (Bebas Neue) and a checker strip in its intro.
-  - **Fizz** (white words on orange): tangerine, white, acid lime; round heavy letters (Outfit) and a sticker-style intro.
+  - **Fizz** (white words on orange): tangerine, white, acid lime; round heavy letters (Outfit) and a sticker-style intro; its icon is a lime tile, so it isn't a second orange beside Grove's.
 - **Sorbet, Polar, Afterhours and Signal are gone** (N-276; kept in `removed_features/themes-rc11/`). If you had one chosen, PRISM opens in Light (Sorbet) or Dark (the other three); if your launcher icon was one of theirs, it changes to the Light or Dark icon the next time PRISM starts, and PRISM stays on your home screen.
 
 **Fixed**
