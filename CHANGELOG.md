@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.0.0-rc8 (being built) · 2026-12-12
 
-The owner's rc8 list (red dots, the notice card, the hub's web page, swiping the card) and the bucket list's item 4: the two biggest files split into small ones. Decisions N-265…N-267.
+The owner's rc8 list (red dots, the notice card, the hub's web page, swiping the card) and the bucket list's item 4: the two biggest files split into small ones. Decisions N-265…N-268.
 
 **Added**
 - **Red dots where something is going on** (N-266): a tab gets a red dot while something new runs or waits for your answer there, and loses it once you go to that tab: Hub → Share (files offered to this phone, files coming in or going out), Hub → Broadcast (the hub you joined is live), Media → Queue (downloads; its count turns red), Cloud → Backup (uploads and downloads). Inside the tab, the section gets its own dot until you open it: Share's Send and Receive, Broadcast's Watch, Backup's Active. The sides button (top left) has a dot while a tab on another side does.
@@ -13,6 +13,8 @@ The owner's rc8 list (red dots, the notice card, the hub's web page, swiping the
 - **The notice card is frosted glass with a glow** (N-267): the app shows through the card, blurred, most solid at the top and clearer towards the bottom, as on ColorOS 17; it glows softly in the theme's colour and has a light rim. On phones older than Android 12 (no live blur) it's the solid card with the theme's colour rising from its lower half.
 - **The card's buttons are in the theme's colour** (N-267): Accept, the pills (Copy, Undo…) and the icon tile take the theme's accent (with its own text colour, or the other way round when the accent wouldn't show on the card); Decline stays red, or grey with a red ✕ in themes whose colour is red already. Error cards keep their red tile.
 - **The notice at the top goes after 3 seconds** (was 10): files still wait on Hub → Share → Receive.
+- **The hub's web page fits the screen** (N-268): sizes follow the screen instead of fixed pixels, so the page looks the same on every phone and browser, whatever the phone's text size (on ColorOS a larger text size zoomed the page and made it scroll). A phone held upright always gets the phone layout (also in "Desktop site" mode); the header, titles, cards and fields are more compact on phones and computers, so Send and pairing fit without scrolling. The broadcast player page follows the screen the same way.
+- **"Not encrypted" on the web page goes by itself after 5 seconds**, or at once with its ✕; it floats at the bottom instead of pushing the page down.
 - **The notice card only moves sideways:** it follows your finger left and right and flies off past a line; up and down does nothing, so a slip of the finger doesn't drag it around.
 - **Cloud's code is in small files, one part each** (N-265): the Cloud screen (2,758 lines) is now twelve files (sign-in, passphrase, home, the explorer, upload picker, Safe, Search, Backup, Settings…), and the cloud engine (2,493 lines) eleven (connection, sign-in, opening the cloud, account, Safe, folders, uploads, downloads, transfers, pictures). Every line moved unchanged; each file says at its top what it covers, and `docs/SKELETON.md` maps them. The app works the same.
 
@@ -24,6 +26,8 @@ The owner's rc8 list (red dots, the notice card, the hub's web page, swiping the
 - [ ] Join a hub that is broadcasting: Broadcast has a dot, and Watch inside it.
 - [ ] Trigger a toast (copy a link) on a busy page: the card is frosted (the page shows through, blurred, more towards the bottom), with a soft glow in the theme's colour around it. Try it in Light and in the phone's dark mode.
 - [ ] Files offered to this phone: Accept is in the theme's colour, Decline red (grey with a red ✕ in Sorbet or Kiln); the card goes after 3 seconds.
+- [ ] On your ColorOS phone and the HyperOS one, open the hub's address in Brave (plain http://): "Not encrypted" floats at the bottom and goes after 5 seconds (or tap ✕); Send fits without scrolling, the same size on both phones. Pairing on a new browser fits too. Try Brave's "Desktop site": still the phone layout.
+- [ ] On a computer: the page is compact, Send and pairing fit in the window. Open a broadcast: the player looks as before, on the phone two files a row.
 - [ ] Drag the card up or down: it doesn't move. Drag it sideways a thumb's width or more: it flies off; less, and it springs back.
 - [ ] One pass through Cloud: it opens (or signs in and unlocks), Files → a folder, upload a file and a folder, download and open one, play a song and a video, Search finds a file, Backup lists the transfers (Stop all, Retry), Settings → Tidy now.
 - [ ] The Safe: unlock (PIN or passphrase, fingerprint), move a file into it and back out, lock it.

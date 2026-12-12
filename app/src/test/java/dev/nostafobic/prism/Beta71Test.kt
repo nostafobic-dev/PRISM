@@ -171,7 +171,8 @@ class Beta71Test {
         assertTrue(index.contains("use the PRISM app"))
         val ui = File(hub, "ui.js").readText()
         assertTrue(ui.contains("export function plainLink") && ui.contains("100\\.") && ui.contains("execCommand(\"copy\")"))
-        assertTrue(File(hub, "hub.js").readText().contains("by(\"plain-note\").hidden = !plainLink()"))
+        // rc8: the note is held in `note` (it goes after 5 s, Rc8Test); still shown only on a plain link.
+        assertTrue(File(hub, "hub.js").readText().contains("const note = by(\"plain-note\");\n note.hidden = !plainLink();"))
         // Only copyText touches the clipboard API (hidden on plain http://), so Copy works on both.
         for (name in listOf("hub.js", "transfer.js", "watch.js")) assertFalse(name, File(hub, name).readText().contains("clipboard.writeText"))
         assertTrue(File(hub, "watch.js").readText().contains("isSecureContext"))

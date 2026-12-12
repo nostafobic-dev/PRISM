@@ -131,7 +131,13 @@ function defaultDevice() {
   return "Web browser";
 }
 by("device-name").value = defaultDevice(); wireCode(by("pair-code"));
-by("plain-note").hidden = !plainLink();
+// rc8 (owner: "Add a dismiss button and it'll stop showing warning after 5 sec"): the note goes by itself after 5 seconds,
+// or at once with its ×.
+{const note = by("plain-note");
+ note.hidden = !plainLink();
+ const hide = () => { if (note.hidden || note.classList.contains("gone")) return; note.classList.add("gone"); setTimeout(() => { note.hidden = true; }, 320); };
+ by("plain-note-close").addEventListener("click", hide);
+ if (!note.hidden) setTimeout(hide, 5000);}
 // A PRISM phone's Receive QR code carries its pairing code (beta11): fill it in, then drop it from the address bar.
 {const m = /(?:^|[#&])pair=([A-Za-z0-9]{8})(?:&|$)/.exec(location.hash);
  if (m) {const input = by("pair-code"); input.value = m[1]; input.dispatchEvent(new Event("input")); history.replaceState(null,"",location.pathname+location.search);}}

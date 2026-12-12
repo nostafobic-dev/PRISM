@@ -23,8 +23,8 @@
       <span id="session-status" class="connection"><i aria-hidden="true"></i><span>Connecting</span></span>
     </div>
   </header>
-  <!-- beta71 (N-161): shown on plain http:// (Wi-Fi, hotspot); hub.js decides. -->
-  <p id="plain-note" class="plain-note" role="note" hidden><strong>Not encrypted.</strong> Others on this network could see what you send and share. For private files, use the PRISM app on your phone: it always encrypts.</p>
+  <!-- beta71 (N-161): shown on plain http:// (Wi-Fi, hotspot); hub.js decides. rc8: for 5 seconds, or until its ×. -->
+  <p id="plain-note" class="plain-note" role="note" hidden><span><strong>Not encrypted.</strong> Others on this network could see what you send and share. For private files, use the PRISM app on your phone: it always encrypts.</span><button type="button" id="plain-note-close" class="icon-button" aria-label="Dismiss">×</button></p>
 
   <main id="main" tabindex="-1">
     <section id="gate" class="gate">

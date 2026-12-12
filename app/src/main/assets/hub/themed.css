@@ -63,7 +63,7 @@ input::placeholder,textarea::placeholder{color:var(--dim)}
 .connection.online i{background:var(--mint);box-shadow:none}
 .clip-text{color:var(--ink)}
 .row.unseen{box-shadow:inset 3px 0 0 var(--accent)}
-.plain-note{background:color-mix(in srgb,var(--caution) 14%,transparent);border-color:color-mix(in srgb,var(--caution) 45%,transparent);color:var(--ink)}
+.plain-note{background:color-mix(in srgb,var(--caution) 14%,var(--ground));border-color:color-mix(in srgb,var(--caution) 45%,transparent);color:var(--ink)}
 .plain-note strong{color:var(--ink)}
 
 /* Progress and broadcast marks in the accent. */

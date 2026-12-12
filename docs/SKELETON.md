@@ -350,6 +350,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Watching in the app | `watch/WatchActivity.kt`, `watch/WatchClient.kt`, `watch/LiveDecoder.kt` |
 | QR scanner | `QrScan.kt` |
 | Remote access / VPN notes | `RemoteAccess.kt`, `HubTls.kt`, `HubScreen.kt` (`RemotePage`) |
+| Web page too big, too small or scrolls on a phone | rc8: the end blocks of `assets/hub/hub.css` and `watch.css` (root size from the screen; every other length in rem; upright touch screens take the phone layout) |
 | Web pages' colours/fonts, page not following the app's theme | `WebThemes.kt`, `HubRuntime.theme`, `HubHttp` (`X-Prism-Theme`), `assets/hub/themed.css`, `theme.js` |
 | Telegram sign-in, flood waits, session ended | `cloud/Telegram.kt`, `cloud/Cloud.kt` (phases), `cloud/CloudAuth.kt`, `cloud/CloudAccount.kt` (`sessionEnded`), `CloudSignIn.kt` (setup steps) |
 | Passphrase, unlock, "couldn't read your key" | `cloud/CloudChannel.kt`, `cloud/CloudCrypto.kt`, `cloud/DeviceSecrets.kt`, `CloudPassphrase.kt` (`UnlockStep`) |

@@ -155,6 +155,35 @@ class Rc8Test {
     }
 
     // ---------------------------------------------------------------------------------------------------------------
+    // The hub's web pages
+    // ---------------------------------------------------------------------------------------------------------------
+
+    private val hub = File("src/main/assets/hub").takeIf { it.isDirectory } ?: File("app/src/main/assets/hub")
+
+    @Test fun notEncryptedHasACloseButtonAndGoesAfterFiveSeconds() {
+        val index = File(hub, "index.html").readText()
+        assertTrue(index.contains("id=\"plain-note-close\"") && index.contains("aria-label=\"Dismiss\""))
+        val js = File(hub, "hub.js").readText()
+        assertTrue(js.contains("by(\"plain-note-close\").addEventListener(\"click\", hide)"))
+        assertTrue(js.contains("if (!note.hidden) setTimeout(hide, 5000)"))
+        // It floats over the page instead of pushing it down.
+        assertTrue(File(hub, "hub.css").readText().contains(".plain-note{position:fixed;"))
+    }
+
+    @Test fun theWebPagesAreSizedByTheScreenNotInPixels() {
+        for (name in listOf("hub.css", "watch.css")) {
+            val css = File(hub, name).readText()
+            // Outside media queries, only hairlines (borders, 1.5 px strokes) and the root's own sizes are in px.
+            val outside = css.replace(Regex("@media[^{]*"), "")
+            val px = Regex("(?<![\\w.#])-?(\\d*\\.?\\d+)px").findAll(outside).map { it.groupValues[1].toFloat() }.filter { it > 1.5f }.toList()
+            assertTrue("$name: lengths in px: $px", px.all { it in setOf(11.25f, 12f, 15f, 16f, 17f) })
+            // The root's size is a share of the screen, and an upright phone always takes the phone layout.
+            assertTrue(name, css.contains("@media (orientation:portrait) and (pointer:coarse){\n  :root{font-size:min("))
+            assertTrue(name, Regex("max-width:6[45]0px\\),\\(orientation:portrait\\) and \\(pointer:coarse\\)").containsMatchIn(css))
+        }
+    }
+
+    // ---------------------------------------------------------------------------------------------------------------
     // The notice card moves only sideways
     // ---------------------------------------------------------------------------------------------------------------
 
