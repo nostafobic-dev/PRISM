@@ -450,7 +450,8 @@ fun GlassField(
             decorationBox = { field ->
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape)
-                        .background(PrismColors.Surface)
+                        // rc11: on a pop-up's glass, a film of the ink instead of a solid field.
+                        .background(if (LocalOnGlass.current) PrismColors.Well else PrismColors.Surface)
                         .border(1.dp, if (isError) PrismColors.Fault else PrismColors.Line, shape)
                         .padding(horizontal = PrismSpace.m),
                     horizontalArrangement = Arrangement.spacedBy(PrismSpace.s + 2.dp),
@@ -616,8 +617,13 @@ fun GlassChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifi
             .liquidPress(source)
             .alpha(if (enabled) 1f else 0.45f)
             .clip(shape)
-            .background(if (selected) PrismColors.Accent else PrismColors.Surface, shape)
-            .then(if (!selected && Prism.palette.dark) Modifier.border(1.dp, PrismColors.Line, shape) else Modifier)
+            // rc11 (owner's example): on a pop-up's glass, an unchosen chip is only an outline; the chosen one keeps the
+            // theme's accent.
+            .then(if (LocalOnGlass.current) {
+                if (selected) Modifier.background(PrismColors.Accent, shape)
+                else Modifier.border(CHIP_OUTLINE, Prism.palette.ink.copy(alpha = CHIP_OUTLINE_INK), shape)
+            } else Modifier.background(if (selected) PrismColors.Accent else PrismColors.Surface, shape)
+                .then(if (!selected && Prism.palette.dark) Modifier.border(1.dp, PrismColors.Line, shape) else Modifier))
             .selectable(selected, enabled = enabled, role = Role.Checkbox, interactionSource = source, indication = PressIndication) {
                 PrismHaptics.tick(view); onClick()
             }
@@ -628,6 +634,10 @@ fun GlassChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifi
         PrismText(text, style = Prism.type.label, color = tint, maxLines = 1)
     }
 }
+
+/** rc11: an unchosen chip's outline on a pop-up's glass (owner's example, measured: about 1.5 dp, the ink at about 35 %). */
+internal val CHIP_OUTLINE = 1.5.dp
+internal const val CHIP_OUTLINE_INK = 0.35f
 
 /** A labelled glass dropdown (replaces Material menus). */
 @Composable

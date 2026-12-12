@@ -68,6 +68,9 @@ fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: 
     val p = LocalPalette.current
     val well = style.intensity >= 0.99f
     val fill = if (well) p.well else p.surface
+    // rc11: on a pop-up's glass card ([LocalOnGlass]) a card shows the glass itself (as it showed the sheet's colour
+    // before) and a well is a thin film of the ink, so nothing solid sits on the glass.
+    if (LocalOnGlass.current && !solid) return@composed if (well) Modifier.clip(shape).background(p.well, shape) else Modifier.clip(shape)
     when (LocalLook.current.surface) {
         SurfaceKind.Classic -> Modifier.clip(shape).background(fill, shape)
             .then(if (p.dark && !well) Modifier.border(1.dp, p.line, shape) else Modifier)

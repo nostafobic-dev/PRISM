@@ -27,6 +27,16 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.nostafobic.prism.design.prismBackdrop
+import dev.nostafobic.prism.design.ButtonKind
+import dev.nostafobic.prism.design.GlassButton
+import dev.nostafobic.prism.design.GlassChoiceChip
+import dev.nostafobic.prism.design.GlassDialog
+import dev.nostafobic.prism.design.SheetBlurForTests
+import dev.nostafobic.prism.design.SHEET_GLASS_MAX
+import dev.nostafobic.prism.design.filmFor
+import dev.nostafobic.prism.design.contrastRatio
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import androidx.compose.ui.unit.dp
@@ -71,7 +81,7 @@ class Rc11Test {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context get() = compose.activity
 
-    @After fun reset() { PrismStyle.set(Styles()) }
+    @After fun reset() { PrismStyle.set(Styles()); SheetBlurForTests.on = false; SheetBlurForTests.off = false }
 
     private fun save(bitmap: Bitmap, name: String) {
         val folder = File(System.getProperty("prism.screenshots") ?: "build/screenshots").apply { mkdirs() }
@@ -192,5 +202,123 @@ class Rc11Test {
                 compose.mainClock.advanceTimeBy(1_200)
             }
         }
+    }
+
+    // -----------------------------------------------------------------------------------------------------------------
+    // C: every pop-up a floating glass card
+    // -----------------------------------------------------------------------------------------------------------------
+
+    /**
+     * The app window blurred as Android would blur it behind the pop-up (Robolectric can't), with the pop-up's own
+     * window drawn over it.
+     */
+    private fun popUpShot(name: String): Bitmap {
+        val page = shoot()
+        val w = page.width; val h = page.height
+        var blurred = page
+        repeat(3) { blurred = Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(blurred, w / 24, h / 24, true), w, h, true) }
+        val picture = blurred.copy(Bitmap.Config.ARGB_8888, true)
+        compose.runOnIdle {
+            val canvas = Canvas(picture)
+            val global = Class.forName("android.view.WindowManagerGlobal")
+            @Suppress("UNCHECKED_CAST")
+            val views = global.getDeclaredField("mViews").apply { isAccessible = true }.get(global.getMethod("getInstance").invoke(null)) as List<android.view.View>
+            views.filter { it !== context.window.decorView && it.isShown && it.width > 0 }.forEach { it.draw(canvas) }
+        }
+        save(picture, name)
+        return picture
+    }
+
+    private enum class Behind { Video, LightPage, BrightPage }
+
+    @Composable
+    private fun BehindScene(behind: Behind) {
+        when (behind) {
+            Behind.Video -> Box(Modifier.fillMaxSize().background(Color(0xFF2A2326))) {
+                Box(Modifier.padding(top = 200.dp, start = 30.dp).size(350.dp, 200.dp).background(Color(0xFFE9E4EC), RoundedCornerShape(24.dp))) {
+                    PrismText("ফড়িং 2.0", Modifier.padding(30.dp), style = Prism.type.largeTitle, color = Color(0xFFD0148C))
+                }
+                Box(Modifier.padding(top = 520.dp, start = 60.dp).size(260.dp, 300.dp).background(Color(0xFF8A3D5E), RoundedCornerShape(120.dp)))
+            }
+            Behind.LightPage -> Box(Modifier.fillMaxSize().prismBackdrop()) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalPagePadding provides androidx.compose.foundation.layout.PaddingValues(top = 90.dp)) { BusyPage() }
+            }
+            Behind.BrightPage -> Box(Modifier.fillMaxSize().background(Color(0xFFF7F7F7))) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalPagePadding provides androidx.compose.foundation.layout.PaddingValues(top = 90.dp)) { BusyPage() }
+            }
+        }
+    }
+
+    @OptIn(ExperimentalLayoutApi::class)
+    @Composable
+    private fun PlaybackLike(close: () -> Unit) {
+        GlassDialog(close, "Playback", actions = {
+            GlassButton("Close player", close, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+            GlassButton("Done", close, kind = ButtonKind.Primary)
+        }) {
+            PrismText("Speed", style = Prism.type.caption, color = dev.nostafobic.prism.design.PrismColors.Muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("0.5×", "0.75×", "Normal", "1.25×", "1.5×", "1.75×", "2×").forEach { GlassChoiceChip(it, it == "Normal", {}) }
+            }
+            PrismText("Sleep timer", style = Prism.type.caption, color = dev.nostafobic.prism.design.PrismColors.Muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Off", "15 min", "30 min", "45 min", "60 min", "End of item").forEach { GlassChoiceChip(it, it == "Off", {}) }
+            }
+            PrismText("Order", style = Prism.type.caption, color = dev.nostafobic.prism.design.PrismColors.Muted)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { GlassChoiceChip("Repeat off", false, {}); GlassChoiceChip("Shuffle", false, {}) }
+        }
+    }
+
+    private var behind by mutableStateOf(Behind.Video)
+
+    private fun popUp(blur: Boolean) {
+        SheetBlurForTests.on = blur; SheetBlurForTests.off = !blur
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            PrismTheme(look = PrismLooks.of(look), glass = GlassStyle(quality = GlassQuality.Backdrop)) {
+                Box(Modifier.fillMaxSize()) { BehindScene(behind); PlaybackLike {} }
+            }
+        }
+        compose.mainClock.advanceTimeBy(2_000)
+    }
+
+    @Test fun lookAtTheFloatingGlassPopUps() {
+        popUp(blur = true)
+        for ((key, scene) in listOf("kiln" to Behind.Video, "dark" to Behind.Video, "light" to Behind.LightPage, "matcha" to Behind.LightPage, "dark" to Behind.BrightPage)) {
+            compose.runOnIdle { look = key; behind = scene }
+            compose.waitForIdle()
+            compose.mainClock.advanceTimeBy(2_000)
+            popUpShot("rc11-popup-$key-${scene.name}")
+        }
+        // It floats: the gap below it and at its sides.
+        val done = compose.onNodeWithText("Done").fetchSemanticsNode().boundsInRoot
+        val density = context.resources.displayMetrics.density
+        assertTrue("above the bottom edge by its gap (Done at ${done.bottom})", done.bottom < context.resources.displayMetrics.heightPixels - 30 * density)
+    }
+
+    @Test fun withoutTheBlurTheCardIsSolid() {
+        compose.runOnIdle { look = "kiln" }
+        popUp(blur = false)
+        popUpShot("rc11-popup-kiln-solid")
+    }
+
+    @Config(qualifiers = "w891dp-h411dp-xxhdpi")
+    @Test fun inLandscapeTheSidePanelFloatsToo() {
+        compose.runOnIdle { look = "dark" }
+        popUp(blur = true)
+        popUpShot("rc11-popup-landscape")
+        val title = compose.onNodeWithText("Playback").fetchSemanticsNode().boundsInRoot
+        assertTrue("on the right", title.left > context.resources.displayMetrics.widthPixels * 0.5f)
+    }
+
+    /** The dark card's film keeps white words readable over anything: glass at most [SHEET_GLASS_MAX]. */
+    @Test fun theDarkCardsFilmKeepsWhiteWordsReadable() {
+        for (bright in listOf(20f, 60f, 95f, 140f, 200f, 255f)) {
+            val film = filmFor(bright)
+            val glass = bright * (1f - film) * (1f - 0.12f) + 255f * 0.12f
+            val grey = Color(glass / 255f, glass / 255f, glass / 255f)
+            assertTrue("white on the glass over $bright reads (glass $glass, film $film)", contrastRatio(Color.White, grey) >= 4.5f)
+        }
+        assertTrue("over a dark page the film stays thin, as in the owner's example", filmFor(80f) < 0.2f)
     }
 }
