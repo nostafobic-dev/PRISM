@@ -23,3 +23,7 @@ dist/
 
 # Local build output
 build.log
+
+# Python caches from running the skills' scripts (M122)
+__pycache__/
+*.pyc
