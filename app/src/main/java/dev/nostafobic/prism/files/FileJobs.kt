@@ -148,9 +148,13 @@ class FileJobService : Service() {
         if (intent?.action == CANCEL) { FileJobs.cancelAll(); return START_NOT_STICKY }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Copying and moving files", NotificationManager.IMPORTANCE_LOW))
-        val first = FileJobs.running.value ?: run { stopSelf(); return START_NOT_STICKY }
-        runCatching { startForeground(ID, notification(fileJobNotice(first, null)), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
+        // Into the foreground first, always: a service started for it that stops without has PRISM closed by Android.
+        val first = FileJobs.running.value
+        val notice = first?.let { fileJobNotice(it, null) } ?: FileJobNotice("Working on your files", "", null, null)
+        runCatching { startForeground(ID, notification(notice), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
             .onFailure { stopSelf(); return START_NOT_STICKY }
+        // The job was over before the service started.
+        if (first == null && follow?.isActive != true) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(); return START_NOT_STICKY }
         if (follow?.isActive == true) return START_NOT_STICKY
         follow = scope.launch {
             val meter = TransferMeter()

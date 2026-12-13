@@ -188,6 +188,18 @@ class Rc20Test {
         assertTrue(names.toString(), names.containsAll(listOf("album/a.txt", "album/b.txt")))
     }
 
+    @Test fun theFileServiceStartedAfterItsJobEndedStillEntersTheForegroundAndGoes() {
+        // Started 0.7 s into a job that ended just then: Android closes an app whose service started for the
+        // foreground stops without entering it.
+        assertNull(FileJobs.running.value)
+        val controller = org.robolectric.Robolectric.buildService(dev.nostafobic.prism.files.FileJobService::class.java).create()
+        controller.startCommand(0, 1)
+        val service = shadowOf(controller.get())
+        assertTrue("it entered the foreground and left it (id ${service.lastForegroundNotificationId}, removed ${service.isLastForegroundNotificationAttached})", service.isForegroundStopped)
+        assertEquals(797, service.lastForegroundNotificationId)
+        assertTrue("and stopped", service.isStoppedBySelf)
+    }
+
     @Test fun cancelStopsTheJobAndSaysSo() {
         val root = File(context.cacheDir, "rc20-cancel").apply { deleteRecursively(); mkdirs() }
         val files = (1..40).map { File(root, "f$it.bin").apply { writeBytes(ByteArray(1_000_000)) } }
