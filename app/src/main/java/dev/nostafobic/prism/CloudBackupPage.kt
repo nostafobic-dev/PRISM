@@ -271,6 +271,14 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
     LaunchedEffect(Unit) { CameraBackup.loadStatus(context) }
     val granted = dev.nostafobic.prism.files.PhoneFiles.granted
     val suggestions = remember { CameraBackup.suggestions() }
+    // rc13 (owner: folders weren't backed up by themselves): a phone that limits PRISM's battery use pauses the automatic
+    // backup in the background, so the panel says so and opens the background guide. Checked again on coming back.
+    var unrestricted by remember { mutableStateOf(BackgroundSteps.unrestricted(context)) }
+    var guide by remember { mutableStateOf(false) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        unrestricted = BackgroundSteps.unrestricted(context)
+        onPauseOrDispose {}
+    }
     fun update(next: CameraBackup.Settings) { settings = next; CameraBackup.save(context, next) }
     fun toggle(path: String, on: Boolean) {
         update(settings.copy(folders = if (on) (settings.folders + path).distinct() else settings.folders - path))
@@ -287,7 +295,13 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
             }
             Note(line, if (status.running) PrismColors.Cyan else PrismColors.Muted)
             if (status.running) GlassProgress(null)
+            if (!unrestricted) {
+                WarningNote("This phone limits PRISM in the background, so new files may wait until you open PRISM.")
+                GlassButton("Let PRISM run in the background", { guide = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_battery,
+                    kind = ButtonKind.Secondary)
+            }
         }
+        if (guide) BackgroundGuide { guide = false; unrestricted = BackgroundSteps.unrestricted(context) }
         if (!granted) {
             WarningNote("Folder backup needs \"All files access\" for PRISM.")
             GlassButton("Allow all files access", {

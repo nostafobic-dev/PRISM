@@ -14,6 +14,8 @@ class PrismApplication : Application() {
         CrashLog.install(this)
         AppLock.install(this)
         runCatching { dev.nostafobic.prism.cloud.CameraBackup.migrate(this) }
+        // rc13: the automatic folder backup is set up again if anything dropped it (N-279).
+        runCatching { dev.nostafobic.prism.cloud.CameraBackup.ensureScheduled(this) }
         dev.nostafobic.prism.design.PrismHaptics.load(this)
     }
 }

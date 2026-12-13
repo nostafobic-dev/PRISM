@@ -134,17 +134,45 @@ object CameraBackup {
         .setRequiresCharging(settings.charging)
         .setRequiresBatteryNotLow(true)
 
-    /** A check every six hours, plus a wake-up whenever new photos or videos appear. */
+    /**
+     * How often the automatic check runs when no new file woke it. rc13 (owner: "isn't automatically backing up
+     * folders while the option is already on"): every hour, was six, so a file the wake-up missed waits an hour at most.
+     */
+    internal const val EVERY_HOURS = 1L
+
+    private fun periodic(settings: Settings, delayHours: Long = 0) =
+        PeriodicWorkRequestBuilder<CameraBackupWorker>(EVERY_HOURS, TimeUnit.HOURS).setConstraints(constraints(settings).build())
+            .setInitialDelay(delayHours, TimeUnit.HOURS).addTag(TAG).build()
+
+    /** A check every [EVERY_HOURS], plus a wake-up whenever new photos, videos or files appear. */
     fun schedule(context: Context) {
         val work = WorkManager.getInstance(context)
         val settings = settings(context)
         if (!settings.active) { stop(context); return }
-        work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE,
-            PeriodicWorkRequestBuilder<CameraBackupWorker>(6, TimeUnit.HOURS).setConstraints(constraints(settings).build()).addTag(TAG).build())
+        work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, periodic(settings))
         armTrigger(context, settings)
     }
 
+    /**
+     * rc13: makes sure the automatic check and the wake-up are there while backup is on, whatever dropped them (before
+     * rc13, "Stop all" on the cloud notice cancelled both and only changing a setting brought them back). Called when
+     * PRISM starts. A pass that is running (it may be what started PRISM) isn't cut off: the wake-up is kept as it is
+     * ([ExistingWorkPolicy.KEEP]) and the check is only updated ([ExistingPeriodicWorkPolicy.UPDATE], which also moves a
+     * phone's six-hour check to [EVERY_HOURS]).
+     */
+    fun ensureScheduled(context: Context) {
+        val settings = settings(context)
+        if (!settings.active) return
+        val work = WorkManager.getInstance(context)
+        work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, periodic(settings))
+        work.enqueueUniqueWork(TRIGGER, ExistingWorkPolicy.KEEP, triggerRequest(settings))
+    }
+
     private fun armTrigger(context: Context, settings: Settings) {
+        WorkManager.getInstance(context).enqueueUniqueWork(TRIGGER, ExistingWorkPolicy.REPLACE, triggerRequest(settings))
+    }
+
+    private fun triggerRequest(settings: Settings): androidx.work.OneTimeWorkRequest {
         val trigger = constraints(settings)
             .addContentUriTrigger(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true)
             .addContentUriTrigger(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, true)
@@ -153,16 +181,26 @@ object CameraBackup {
             .setTriggerContentUpdateDelay(30, TimeUnit.SECONDS)
             .setTriggerContentMaxDelay(10, TimeUnit.MINUTES)
             .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(TRIGGER, ExistingWorkPolicy.REPLACE,
-            OneTimeWorkRequestBuilder<CameraBackupWorker>().setConstraints(trigger).addTag(TAG).build())
+        return OneTimeWorkRequestBuilder<CameraBackupWorker>().setConstraints(trigger).addTag(TAG).build()
     }
 
-    /** Stops backing up now, including a pass that is uploading this moment (beta11: turning backup off really stops it). */
+    /**
+     * Stops backing up now, including a pass that is uploading this moment (beta11: turning backup off really stops it).
+     * rc13: stopping every job also cancelled the automatic check and the wake-up while backup stayed on ("Stop all" on
+     * the cloud notice), so nothing went up by itself again until a setting changed. While backup is on they're set up
+     * again: the wake-up waits for the next new file, the check starts its count again ([EVERY_HOURS] from now), so the
+     * pass just stopped doesn't start again at once.
+     */
     fun stop(context: Context) {
         val work = WorkManager.getInstance(context)
-        if (!settings(context).active) { work.cancelUniqueWork(PERIODIC); work.cancelUniqueWork(TRIGGER) }
+        val settings = settings(context)
+        if (!settings.active) { work.cancelUniqueWork(PERIODIC); work.cancelUniqueWork(TRIGGER) }
         work.cancelUniqueWork(NOW)
         work.cancelAllWorkByTag(TAG)
+        if (settings.active) {
+            work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, periodic(settings, delayHours = EVERY_HOURS))
+            armTrigger(context, settings)
+        }
         if (statusState.value.running) report(context, statusState.value.copy(running = false, message = "Stopped."))
     }
 

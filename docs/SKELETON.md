@@ -201,7 +201,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  ├─ CloudCrypto.kt   Argon2id, AES-256-GCM STREAM, recovery key
  ├─ DeviceSecrets.kt Keystore-wrapped small secrets (app ID, TDLib key, master key, cached index)
  ├─ SafeLock.kt, SafeLockTypes.kt  fingerprint unlock for the Safe; PIN vs password per keychain
- ├─ CameraBackup.kt  folder backup (WorkManager), skip already-uploaded files, the "Backup complete" notice
+ ├─ CameraBackup.kt  folder backup (WorkManager: hourly check + new-file wake-up, `ensureScheduled` at start, rc13), skip already-uploaded files, the "Backup complete" notice
  ├─ PhoneSpace.kt    Free up space (exact copies), Bring back list, this phone's backups (beta96)
  ├─ CloudStars.kt    starred cloud folders (ids, this phone; beta97)
  ├─ CloudStreams.kt  prism-cloud:// data source: play songs/videos from the cloud, decrypted in memory
@@ -361,6 +361,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Cloud song/video won't play | `cloud/CloudStreams.kt`, `PlaybackService.kt` |
 | Safe (PIN, fingerprint, move in/out) | `cloud/SafeLock.kt`, `cloud/SafeLockTypes.kt`, `cloud/CloudSafe.kt`, `cloud/CloudFolders.kt` (`moveAcross`), `CloudSafeScreens.kt`, `design/SecureKeys.kt` |
 | Folder backup | `cloud/CameraBackup.kt`, `CloudBackupPage.kt` (`FolderBackupPanel`), `CloudFolderPages.kt` |
+| Folder backup only runs with Back up now (nothing goes up by itself) | `cloud/CameraBackup.kt` (`schedule`, `ensureScheduled`, `stop` must keep the automatic jobs while backup is on), `CrashLog.kt` (`PrismApplication` calls `ensureScheduled`), the phone's battery limits (`BackgroundGuide.kt`, shown in `FolderBackupPanel`) |
 | Connection drops in the background | `BackgroundGuide.kt`, `PhoneMaker.kt`, `cloud/CloudConnection.kt` (`reconnect`) |
 | Files list / access / sort / star | `FilesScreen.kt` (`BrowseList`, `AccessGate`), `files/PhoneFiles.kt`, `Explorer.kt` |
 | Clean: large files, duplicates | `FilesScreen.kt` (`CleanPage`, `Duplicates`), `files/PhoneFiles.kt` |

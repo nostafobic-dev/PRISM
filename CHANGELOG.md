@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2.0.0-rc13 · 2026-12-13
+
+The owner's report: folder backup didn't run by itself while it was on, only with Back up now. Decision N-279.
+
+**Fixed**
+- **Folder backup runs by itself again** (N-279): "Stop all" on the cloud transfer notice also cancelled the automatic check and the wake-up for new files, even though folder backup stayed on, and nothing set them up again until a setting was changed (Back up now brought back only the wake-up). Now "Stop all" stops what is uploading and keeps the automatic backup; PRISM also sets the automatic backup up again whenever it starts, so a phone already in that state recovers on the update.
+- **The automatic check runs every hour** (was every six hours), on Wi-Fi (unless Wi-Fi only is off), when the battery isn't low (and on the charger if you chose that), for files the wake-up misses. New photos, videos and files still wake it within about half a minute to ten minutes.
+
+**Changed**
+- **Folder backup says when the phone holds PRISM back** (N-279): when Android limits PRISM's battery use, Cloud → Backup → Folder backup says new files may wait until you open PRISM, with **Let PRISM run in the background**, which opens the same guide as the Cloud home (this phone maker's settings and Android's battery setting). The note goes once PRISM is allowed.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-rc13 (321)`.
+- [ ] Cloud → Backup with a folder on: if the orange note "This phone limits PRISM in the background…" shows, tap **Let PRISM run in the background**, follow the steps (Battery: Unrestricted, and your phone's auto-start setting), come back: the note is gone.
+- [ ] Put a new file (or take a photo) into a backed-up folder, leave PRISM (don't open it), wait 10–15 minutes on Wi-Fi: the file is in the cloud without tapping Back up now (the folder line says "Checked … ago").
+- [ ] While a backup uploads, tap **Stop all** on the cloud notice: it stops. Add another file later without opening PRISM: it still goes up by itself.
+- [ ] Leave a file you added while PRISM was closed for an hour or so on Wi-Fi: it goes up by itself even if the wake-up missed it.
+
 ## 2.0.0-rc12 · 2026-12-12
 
 The owner's rc11 batch, second half, plus two fixes from their rc11 phone test: four themes out and seven new ones in, no box inside see-through glass, and the side picker's grow showing the new side's page. Decisions N-276…N-278.
