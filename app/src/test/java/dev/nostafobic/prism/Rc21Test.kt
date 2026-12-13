@@ -170,7 +170,7 @@ class Rc21Test {
             assertNotNull("$key has a frosted texture", Textures.cached(key)?.soft)
             compose.runOnIdle { look = key; frosted = false }
             compose.mainClock.advanceTimeBy(1_500)
-            val sharp = shoot()
+            val sharp = shoot("rc21-frost-$key-before")
             compose.runOnIdle { frosted = true }
             compose.mainClock.advanceTimeBy(1_500)
             val soft = shoot("rc21-frost-$key")
