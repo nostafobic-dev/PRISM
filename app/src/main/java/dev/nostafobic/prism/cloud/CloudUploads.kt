@@ -199,12 +199,12 @@ fun Cloud.uploadFolderInto(folder: File, parent: String, space: CloudSpace = Clo
     }
 }
 
-/** Uploads already-built sources (camera roll); returns how many succeeded. */
+/** Uploads already-built sources (folder backup: rows marked [CloudTransfer.backup]); returns how many succeeded. */
 suspend fun Cloud.uploadSources(sources: List<CloudSource>, parent: String, onEach: (CloudSource, Boolean) -> Unit = { _, _ -> }): Int {
     val engine = engine ?: return 0
     var ok = 0
     for (source in sources) {
-        val transfer = CloudTransfer(CloudOp.newId(), source.name, upload = true, total = source.size)
+        val transfer = CloudTransfer(CloudOp.newId(), source.name, upload = true, total = source.size, backup = true)
         transferState.update { it + transfer }
         queue.withLock {
             set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }

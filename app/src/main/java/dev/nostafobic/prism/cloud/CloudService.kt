@@ -44,7 +44,7 @@ class CloudService : Service() {
         running = true
         if (watch == null) watch = scope.launch {
             Cloud.get(this@CloudService).transfers.collectLatest { list ->
-                val active = list.filter { it.state == CloudTransfer.State.Running || it.state == CloudTransfer.State.Waiting }
+                val active = noticeRows(list)
                 if (active.isEmpty()) { stopSelf(); return@collectLatest }
                 val current = active.firstOrNull { it.state == CloudTransfer.State.Running } ?: active.first()
                 val now = android.os.SystemClock.elapsedRealtime()
@@ -116,6 +116,13 @@ class CloudService : Service() {
         fun stop(context: Context) { runCatching { context.startService(Intent(context, CloudService::class.java).setAction(STOP)) } }
     }
 }
+
+/**
+ * The transfers the cloud notification follows: those going or waiting, except a folder backup's (rc20: those are on
+ * the backup's own notification, with the whole pass's bar, not twice).
+ */
+internal fun noticeRows(list: List<CloudTransfer>) =
+    list.filter { !it.backup && (it.state == CloudTransfer.State.Running || it.state == CloudTransfer.State.Waiting) }
 
 /** What the cloud transfer notification says (rc4), worked out without Android so it's unit-tested. */
 internal data class CloudNotice(val title: String, val text: String, val sub: String?, val percent: Int?, val upload: Boolean)

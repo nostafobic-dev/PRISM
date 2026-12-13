@@ -738,12 +738,15 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             val list = chosen()
             stop()
             toast.show(if (moving) "Moving ${list.size} item${if (list.size == 1) "" else "s"}…" else "Copying ${list.size} item${if (list.size == 1) "" else "s"}…")
-            scope.launch {
-                val done = list.count { (if (moving) PhoneFiles.moveInto(context, it, target) else PhoneFiles.copyInto(context, it, target)) != null }
+            // rc20: on PRISM's own scope with its progress in a notification, so leaving this screen doesn't stop it.
+            dev.nostafobic.prism.files.FileJobs.copy(context, list, target, moving) { outcome ->
+                val done = outcome.ok
                 reload++
-                if (done == list.size) dev.nostafobic.prism.design.PrismHaptics.confirm(view)
-                toast.show(if (done == list.size) "${if (moving) "Moved" else "Copied"} to ${target.name.ifBlank { "Internal storage" }}"
-                    else "${if (moving) "Moved" else "Copied"} $done of ${list.size}. Some couldn't be ${if (moving) "moved" else "copied"} there.", error = done < list.size)
+                when {
+                    outcome.stopped -> toast.show("${if (moving) "Moving" else "Copying"} stopped")
+                    done == list.size -> { dev.nostafobic.prism.design.PrismHaptics.confirm(view); toast.show("${if (moving) "Moved" else "Copied"} to ${target.name.ifBlank { "Internal storage" }}") }
+                    else -> toast.show("${if (moving) "Moved" else "Copied"} $done of ${list.size}. Some couldn't be ${if (moving) "moved" else "copied"} there.", error = true)
+                }
             }
         }
     }
@@ -754,11 +757,14 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             val into = folder ?: list.firstOrNull()?.parentFile ?: PhoneFiles.root
             stop()
             toast.show("Compressing…")
-            scope.launch {
-                val zip = PhoneFiles.zip(context, list, into, name.trim())
+            dev.nostafobic.prism.files.FileJobs.zip(context, list, into, name.trim()) { outcome ->
+                val zip = outcome.zip
                 reload++
-                if (zip != null) { dev.nostafobic.prism.design.PrismHaptics.confirm(view); toast.show("Saved ${zip.name}") }
-                else toast.show("Couldn't make the ZIP. There may not be enough space.", error = true)
+                when {
+                    outcome.stopped -> toast.show("Compressing stopped")
+                    zip != null -> { dev.nostafobic.prism.design.PrismHaptics.confirm(view); toast.show("Saved ${zip.name}") }
+                    else -> toast.show("Couldn't make the ZIP. There may not be enough space.", error = true)
+                }
             }
         }
     }

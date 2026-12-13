@@ -2,6 +2,33 @@
 
 Newest first.
 
+## 2.0.0-rc20 · 2026-12-13
+
+The owner: "add a progress notification for automatic folder backup. Now, it doesn't show a live progress bar for folder backup. Look out if it lacks somewhere else, and fix it." Decision N-288.
+
+**Folder backup shows its progress**
+- While a backup pass uploads, its notification reads like the other transfers': **"Backing up 3 of 40 files"**, the file going now and how much of the whole pass is done ("IMG_2041.jpg · 1.05 GB / 4.00 GB"), the speed and time left by PRISM's name, a **bar for the whole pass**, and **Stop**. Before, it only said "Uploading 3 of 40".
+- **Stop** stops this pass only: backup stays on, and the next check (hourly, or a new file) carries on. The file it was sending leaves Backup's list (a stop isn't a failure).
+- While files go up it asks to be a **Live Update** (Android 16: a chip with the percentage in the status bar); the minute spent looking for new files doesn't.
+- On the lock screen it says only "Backing up to PRISM Cloud", no file names. Tapping it opens Cloud.
+- A backup's files no longer also show on the cloud transfer notification (one notification, not two).
+
+**Copy, Move and Compress to ZIP in Files** (the other place without progress)
+- They had no progress anywhere, and **leaving the Files screen stopped them** halfway. They now keep going when you leave the screen or PRISM, one at a time in the order you asked.
+- One that takes more than a moment shows a notification: "Copying 3 items to Download", the item going and "1.20 GB / 3.40 GB", the speed and time left, the bar, and **Cancel** (a half-copied file is removed; the originals stay). "Copying stopped" says so in PRISM.
+- Checked and already fine: downloads, cloud uploads and downloads (with Bring back, Save all, folder uploads and the Apps backup), and the hub's sending and receiving all had live bars.
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc20 (328)`.
+- [ ] Turn on Folder backup for a folder with a few big files (or tap **Back up now**), then pull down the notification shade: "Backing up 1 of N files", the file's name, "x MB / y GB" for all of them, the speed and time left, and a bar that fills across the whole backup (not once per file).
+- [ ] On Android 16, while it uploads: a status bar chip with the percentage (if your phone shows Live Updates).
+- [ ] Lock the phone while it backs up: the lock screen shows "Backing up to PRISM Cloud" without file names.
+- [ ] Tap **Stop** on it: the notification goes, Backup's list doesn't show the file as failed, Folder backup is still on, and the next backup carries on by itself.
+- [ ] While a backup runs, upload a file yourself from Cloud: the cloud notification shows your upload (waiting, then going), and the backup keeps its own notification.
+- [ ] **Files:** copy a large video (1 GB or more) or a big folder to another folder, then leave Files (or PRISM): the notification shows the bar, bytes and speed, and the copy finishes. Try Move to another storage and Compress to ZIP too.
+- [ ] Tap **Cancel** on that notification: it stops, no half-copied file is left in the target folder, and PRISM says "Copying stopped".
+- [ ] A small copy (a few photos) finishes without a notification flashing up.
+
 ## 2.0.0-rc19 · 2026-12-13
 
 Part C of the owner's batch (NEXT_SESSION › rc17–rc19 plan): night gets as many themes as day. Decision N-287.

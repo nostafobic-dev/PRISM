@@ -256,26 +256,26 @@ object PhoneFiles {
 
     /**
      * Copies [file] (a folder with everything in it) into [folder] under a free name (beta22). Cancellable between
-     * files; a half-copied file is removed. Returns the copy, or null.
+     * files; a half-copied file is removed. Returns the copy, or null. rc20: [moved] hears each block written.
      */
-    suspend fun copyInto(context: Context, file: File, folder: File): File? = withContext(Dispatchers.IO) {
+    suspend fun copyInto(context: Context, file: File, folder: File, moved: (Long) -> Unit = {}): File? = withContext(Dispatchers.IO) {
         if (folder.canonicalPath.startsWith(file.canonicalPath + File.separator) || folder.canonicalPath == file.canonicalPath) return@withContext null
         val target = freeName(folder, file.name)
-        val ok = runCatching { copy(file, target) }.getOrElse { e -> target.deleteRecursively(); if (e is kotlinx.coroutines.CancellationException) throw e; false }
+        val ok = runCatching { copy(file, target, moved) }.getOrElse { e -> target.deleteRecursively(); if (e is kotlinx.coroutines.CancellationException) throw e; false }
         if (ok) rescanTree(context, target)
         target.takeIf { ok }
     }
 
-    private suspend fun copy(from: File, to: File): Boolean {
+    private suspend fun copy(from: File, to: File, moved: (Long) -> Unit): Boolean {
         coroutineContext.ensureActive()
         if (from.isDirectory) {
             if (!to.mkdirs()) return false
-            return from.listFiles().orEmpty().all { copy(it, File(to, it.name)) }
+            return from.listFiles().orEmpty().all { copy(it, File(to, it.name), moved) }
         }
         try {
             from.inputStream().use { input -> to.outputStream().use { output ->
                 val buffer = ByteArray(256 * 1024)
-                while (true) { coroutineContext.ensureActive(); val n = input.read(buffer); if (n < 0) break; output.write(buffer, 0, n) }
+                while (true) { coroutineContext.ensureActive(); val n = input.read(buffer); if (n < 0) break; output.write(buffer, 0, n); moved(n.toLong()) }
             } }
         } catch (e: Exception) { to.delete(); throw e }
         to.setLastModified(from.lastModified())
@@ -283,21 +283,21 @@ object PhoneFiles {
     }
 
     /** Moves [file] into [folder] under a free name (beta22): a rename on the same storage, else a copy then delete. */
-    suspend fun moveInto(context: Context, file: File, folder: File): File? = withContext(Dispatchers.IO) {
+    suspend fun moveInto(context: Context, file: File, folder: File, moved: (Long) -> Unit = {}): File? = withContext(Dispatchers.IO) {
         if (file.parentFile?.canonicalPath == folder.canonicalPath) return@withContext file
         if (folder.canonicalPath.startsWith(file.canonicalPath + File.separator) || folder.canonicalPath == file.canonicalPath) return@withContext null
         val target = freeName(folder, file.name)
-        if (file.renameTo(target)) { forget(context, file); rescanTree(context, target); return@withContext target }
-        val copied = copyInto(context, file, folder) ?: return@withContext null
+        if (file.renameTo(target)) { moved(sizeOf(listOf(target))); forget(context, file); rescanTree(context, target); return@withContext target }
+        val copied = copyInto(context, file, folder, moved) ?: return@withContext null
         if (!delete(context, file)) return@withContext copied
         copied
     }
 
     /**
      * Packs [files] (folders with everything in them) into a ZIP named [name] in [folder] (beta22). Cancellable; a
-     * half-written archive is removed. Returns the archive, or null.
+     * half-written archive is removed. Returns the archive, or null. rc20: [moved] hears each block read.
      */
-    suspend fun zip(context: Context, files: List<File>, folder: File, name: String): File? = withContext(Dispatchers.IO) {
+    suspend fun zip(context: Context, files: List<File>, folder: File, name: String, moved: (Long) -> Unit = {}): File? = withContext(Dispatchers.IO) {
         val target = freeName(folder, if (name.endsWith(".zip", true)) name else "$name.zip")
         val running = coroutineContext
         val ok = try {
@@ -310,7 +310,10 @@ object PhoneFiles {
                         file.listFiles().orEmpty().forEach { add(it, "$path/${it.name}") }
                     } else {
                         zip.putNextEntry(java.util.zip.ZipEntry(path).apply { time = file.lastModified() })
-                        file.inputStream().use { it.copyTo(zip, 256 * 1024) }
+                        file.inputStream().use { input ->
+                            val buffer = ByteArray(256 * 1024)
+                            while (true) { running.ensureActive(); val n = input.read(buffer); if (n < 0) break; zip.write(buffer, 0, n); moved(n.toLong()) }
+                        }
                         zip.closeEntry()
                     }
                 }

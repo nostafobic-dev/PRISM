@@ -24,9 +24,11 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.nostafobic.prism.R
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -51,6 +53,20 @@ object CameraBackup {
     }
 
     data class Status(val lastRun: Long = 0, val uploaded: Int = 0, val waiting: Int = -1, val message: String = "", val running: Boolean = false)
+
+    /**
+     * rc20: where a pass is, for its notification: the file going now ([index] of [count], [size] bytes), the bytes of
+     * the files before it in this pass ([before]) and of the whole pass ([bytes]).
+     */
+    data class Pass(val index: Int, val count: Int, val name: String, val size: Long, val before: Long, val bytes: Long)
+
+    /** Counts a pass's files and bytes as they go (photos and videos first, then the backed-up folders' files). */
+    internal class PassCounter(val count: Int, val bytes: Long, val report: (Pass) -> Unit) {
+        private var index = 0
+        private var before = 0L
+        fun start(name: String, size: Long) = report(Pass(index, count, name, size.coerceAtLeast(0), before, bytes))
+        fun done(size: Long) { index++; before += size.coerceAtLeast(0) }
+    }
 
     /** One photo or video on the phone. */
     data class Item(val uri: Uri, val key: String, val name: String, val size: Long, val mime: String, val taken: Long, val path: String, val video: Boolean)
@@ -285,7 +301,7 @@ object CameraBackup {
         engine.index.children(parent).firstOrNull { it.folder && it.name == name }?.id ?: engine.makeFolder(parent, name, encrypted).id
 
     /** One backup pass. Returns how many items were uploaded. [stopped] is checked between items. */
-    suspend fun run(context: Context, stopped: () -> Boolean, progress: (Int, Int) -> Unit = { _, _ -> }): Int {
+    suspend fun run(context: Context, stopped: () -> Boolean, progress: (Pass) -> Unit = {}): Int {
         val settings = settings(context)
         if (!settings.active) return 0
         if (settings.on && !hasAccess(context)) { report(context, Status(System.currentTimeMillis(), 0, -1, "PRISM needs access to your photos and videos.")); return 0 }
@@ -302,7 +318,8 @@ object CameraBackup {
             settings.folders.map(::File).filter { it.isDirectory }.flatMap { folder -> walk(folder).map { folder to it } }
                 .filter { (folder, file) -> folderKey(folder, file) !in done }
         else emptyList()
-        if (pending.isEmpty() && folderFiles.isNotEmpty()) return runFolders(context, cloud, engine, settings, folderFiles, stopped, progress)
+        val pass = PassCounter(pending.size + folderFiles.size, pending.sumOf { it.size.coerceAtLeast(0) } + folderFiles.sumOf { it.second.length() }, progress)
+        if (pending.isEmpty() && folderFiles.isNotEmpty()) return runFolders(context, cloud, engine, settings, folderFiles, stopped, pass)
         report(context, Status(System.currentTimeMillis(), 0, pending.size, if (pending.isEmpty()) "Everything is backed up." else "Backing up…", running = pending.isNotEmpty()))
         if (pending.isEmpty()) return 0
         val root = folder(engine, CloudIndex.ROOT, FOLDER, settings.encrypt)
@@ -310,13 +327,14 @@ object CameraBackup {
         var failed = 0
         for ((i, item) in pending.withIndex()) {
             if (stopped() || !settings(context).on) break
-            progress(i, pending.size)
+            pass.start(item.name, item.size)
             val month = folder(engine, root, month(item.taken), settings.encrypt)
             val source = cloud.source(item.uri, item.name, item.key, item.taken)
             if (cloud.uploadSources(listOf(source), month) == 1) uploaded++ else failed++
+            pass.done(item.size)
             report(context, Status(System.currentTimeMillis(), uploaded, pending.size - i - 1, "Backing up…", running = true))
         }
-        if (folderFiles.isNotEmpty() && !stopped()) uploaded += runFolders(context, cloud, engine, settings, folderFiles, stopped, progress)
+        if (folderFiles.isNotEmpty() && !stopped()) uploaded += runFolders(context, cloud, engine, settings, folderFiles, stopped, pass)
         // The last few photos' previews go out together now, not after the quiet wait (beta14).
         cloud.sendPreviews()
         val left = (pending.size + folderFiles.size - uploaded).coerceAtLeast(0)
@@ -355,16 +373,19 @@ object CameraBackup {
 
     /** Uploads files from the backed-up folders into "<folder> / …" at the top of the cloud, keeping their subfolders (beta43). */
     private suspend fun runFolders(context: Context, cloud: Cloud, engine: CloudEngine, settings: Settings,
-        files: List<Pair<File, File>>, stopped: () -> Boolean, progress: (Int, Int) -> Unit): Int {
+        files: List<Pair<File, File>>, stopped: () -> Boolean, pass: PassCounter): Int {
         var uploaded = 0
         for ((i, pair) in files.withIndex()) {
             if (stopped()) break
             val (folder, file) = pair
-            if (folder.path !in settings(context).folders) continue
-            progress(i, files.size)
+            val size = file.length()
+            if (folder.path !in settings(context).folders) { pass.done(size); continue }
+            pass.start(file.name, size)
             val parents = listOf(folder.name) + (file.parentFile?.relativeTo(folder)?.invariantSeparatorsPath?.split('/').orEmpty())
-            val parent = runCatching { cloud.ensureFolder(parents, settings.encrypt) }.getOrNull() ?: continue
+            val parent = runCatching { cloud.ensureFolder(parents, settings.encrypt) }.getOrNull()
+            if (parent == null) { pass.done(size); continue }
             if (cloud.uploadSources(listOf(cloud.fileSource(file, folderKey(folder, file))), parent) == 1) uploaded++
+            pass.done(size)
             report(context, Status(System.currentTimeMillis(), uploaded, files.size - i - 1, "Backing up folders…", running = true))
         }
         cloud.sendPreviews()
@@ -373,11 +394,32 @@ object CameraBackup {
         return uploaded
     }
 
-    internal fun notification(context: Context, text: String): Notification {
+    /**
+     * rc20 (owner: "it doesn't show a live progress bar for folder backup"): the running pass's notification, read like
+     * the other transfers' (rc4): "Backing up 3 of 40 files", the file going now and "1.2 GB / 3.4 GB" of the whole
+     * pass, the speed and time left by the app's name, the pass's bar, and Stop (this pass; backup stays on and the next
+     * check carries on). A Live Update on Android 16 while files go up; nothing private on the lock screen.
+     */
+    internal fun notification(context: Context, notice: BackupNotice): Notification {
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("prism_camera", "Folder backup", NotificationManager.IMPORTANCE_LOW))
-        return Notification.Builder(context, "prism_camera").setSmallIcon(R.drawable.ic_cloud_upload)
-            .setContentTitle("Folder backup").setContentText(text).setOngoing(true).setOnlyAlertOnce(true).build()
+        val flags = android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+        val open = android.app.PendingIntent.getActivity(context, 795, android.content.Intent(context, dev.nostafobic.prism.PrismActivity::class.java)
+            .putExtra("cloud", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP), flags)
+        val stop = android.app.PendingIntent.getBroadcast(context, 796, android.content.Intent(context, CameraBackupStopReceiver::class.java), flags)
+        val builder = Notification.Builder(context, "prism_camera").setSmallIcon(R.drawable.ic_cloud_upload)
+            .setContentTitle(notice.title).setContentText(notice.text)
+            .setContentIntent(open).setCategory(Notification.CATEGORY_PROGRESS)
+            .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
+            .setProgress(100, notice.percent ?: 0, notice.percent == null)
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(Notification.Builder(context, "prism_camera").setSmallIcon(R.drawable.ic_cloud_upload)
+                .setContentTitle("Backing up to PRISM Cloud").build())
+            .addAction(Notification.Action.Builder(null, "Stop", stop).build())
+        notice.sub?.let { builder.setSubText(it) }
+        // Only while files go up: the minute spent looking for new ones isn't worth a chip in the status bar.
+        if (notice.percent != null) dev.nostafobic.prism.LiveUpdate.promote(builder, "${notice.percent}%")
+        return builder.build()
     }
 
     /**
@@ -421,6 +463,31 @@ object CameraBackup {
             .filter { it.isFile && !it.name.startsWith('.') && it.length() > 0 }.take(limit).toList()
 }
 
+/** rc20: what the folder backup notification says (worked out without Android, so it's unit-tested). */
+internal data class BackupNotice(val title: String, val text: String, val sub: String?, val percent: Int?)
+
+/**
+ * The notice for [pass] (null: still looking for new files), the file going now having sent [fileDone] bytes, at
+ * [rate] bytes a second over the whole pass.
+ */
+internal fun backupNotice(pass: CameraBackup.Pass?, fileDone: Long, rate: Float?): BackupNotice {
+    if (pass == null) return BackupNotice("Folder backup", "Looking for new files in your folders", null, null)
+    val title = if (pass.count == 1) "Backing up a file" else "Backing up ${pass.index + 1} of ${pass.count} files"
+    val done = (pass.before + fileDone.coerceIn(0, pass.size)).coerceAtMost(pass.bytes)
+    val percent = if (pass.bytes > 0) (done * 100 / pass.bytes).toInt().coerceIn(0, 100)
+        else (pass.index * 100 / pass.count.coerceAtLeast(1)).coerceIn(0, 100)
+    val text = listOfNotNull(pass.name, dev.nostafobic.prism.bytesLine(done, pass.bytes)).joinToString(" · ")
+    return BackupNotice(title, text, dev.nostafobic.prism.paceLine(rate, done, pass.bytes), percent)
+}
+
+/** rc20: the backup notification's Stop: this pass stops, backup stays on ([CameraBackup.stop]). */
+class CameraBackupStopReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: android.content.Intent) {
+        CameraBackup.stop(context)
+        Cloud.get(context).dropBackupRows()
+    }
+}
+
 /** Runs one camera-roll backup pass in the foreground, then waits for the next new photo. */
 class CameraBackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
@@ -428,8 +495,28 @@ class CameraBackupWorker(context: Context, params: WorkerParameters) : Coroutine
         // A new pass replaces the last one's "complete" notice.
         runCatching { applicationContext.getSystemService(android.app.NotificationManager::class.java).cancel(CameraBackup.FINISHED_ID) }
         try {
-            val uploaded = CameraBackup.run(applicationContext, { isStopped }) { i, total ->
-                runCatching { setForegroundAsync(info("Uploading ${i + 1} of $total")) }
+            val uploaded = kotlinx.coroutines.coroutineScope {
+                // rc20: the notification follows the pass about once a second (Android drops quicker updates): the file
+                // going now from its row on Backup, the pass's bytes, speed and bar.
+                val pass = java.util.concurrent.atomic.AtomicReference<CameraBackup.Pass?>(null)
+                val meter = dev.nostafobic.prism.design.TransferMeter()
+                var shown = ""
+                val follow = launch {
+                    while (true) {
+                        val now = pass.get()
+                        if (now != null) {
+                            val row = Cloud.get(applicationContext).transfers.value
+                                .firstOrNull { it.backup && it.state == CloudTransfer.State.Running }
+                            val fileDone = row?.done ?: 0L
+                            meter.add(android.os.SystemClock.elapsedRealtime(), (now.before + fileDone.coerceIn(0, now.size)).coerceAtMost(now.bytes))
+                            val notice = backupNotice(now, fileDone, meter.rate)
+                            val key = notice.toString()
+                            if (key != shown) { shown = key; runCatching { setForeground(info(notice)) } }
+                        }
+                        delay(1_000)
+                    }
+                }
+                try { CameraBackup.run(applicationContext, { isStopped }) { pass.set(it) } } finally { follow.cancel() }
             }
             CameraBackup.finished(applicationContext, uploaded)
         } catch (e: Exception) {
@@ -440,7 +527,7 @@ class CameraBackupWorker(context: Context, params: WorkerParameters) : Coroutine
         return Result.success()
     }
 
-    override suspend fun getForegroundInfo() = info("Looking for new files in your folders")
+    override suspend fun getForegroundInfo() = info(backupNotice(null, 0, null))
 
-    private fun info(text: String) = ForegroundInfo(793, CameraBackup.notification(applicationContext, text), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+    private fun info(notice: BackupNotice) = ForegroundInfo(793, CameraBackup.notification(applicationContext, notice), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
 }

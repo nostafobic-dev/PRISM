@@ -317,6 +317,15 @@ fun Cloud.clearFinished(state: CloudTransfer.State) {
     retries.keys.removeAll(gone)
 }
 
+/**
+ * rc20: the folder backup notification's Stop: the file it was sending leaves Backup's list (a stop isn't a failure,
+ * rc7), as Stop all's do. A row the stopped upload marks afterwards is already gone ([set] changes only rows there).
+ */
+internal fun Cloud.dropBackupRows() {
+    transferState.update { list -> list.filterNot { it.backup && (it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running) } }
+    settle()
+}
+
 internal fun Cloud.set(id: String, change: (CloudTransfer) -> CloudTransfer) = transferState.update { list -> list.map { if (it.id == id) change(it) else it } }
 
 internal fun Cloud.settle() {

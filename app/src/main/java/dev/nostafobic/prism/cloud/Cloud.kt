@@ -114,6 +114,8 @@ data class CloudTransfer(
     val node: String = "",
     /** beta88: where a file is moving ("the Safe", "the cloud"): down here and up there, in one row. */
     val moveTo: String = "",
+    /** rc20: a folder backup's file: its own notification shows it ([CameraBackupWorker]), the cloud's doesn't. */
+    val backup: Boolean = false,
 ) {
     enum class State { Waiting, Running, Done, Failed }
     val fraction: Float? get() = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null

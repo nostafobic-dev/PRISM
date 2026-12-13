@@ -1,0 +1,201 @@
+package dev.nostafobic.prism.files
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.IBinder
+import android.os.SystemClock
+import androidx.core.content.ContextCompat
+import dev.nostafobic.prism.LiveUpdate
+import dev.nostafobic.prism.PrismActivity
+import dev.nostafobic.prism.PrismLog
+import dev.nostafobic.prism.R
+import dev.nostafobic.prism.bytesLine
+import dev.nostafobic.prism.design.TransferMeter
+import dev.nostafobic.prism.paceLine
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * rc20 (owner: a live progress bar "lacks somewhere else"): copying, moving and compressing phone files ran on the
+ * Files screen's own scope, with no progress anywhere, and leaving the screen stopped them halfway. They run here now,
+ * on PRISM's own scope, one at a time in the order asked, and [FileJobService] shows the one going (what, how much,
+ * the speed, the bar, Cancel) while it takes more than a moment.
+ */
+object FileJobs {
+    enum class Kind(val going: String, val gone: String) { Copy("Copying", "Copied"), Move("Moving", "Moved"), Zip("Compressing", "Compressed") }
+
+    /** The job going now: [count] items into [into] (a folder's name, or the archive's), [done] of [bytes] so far. */
+    data class Running(val kind: Kind, val count: Int, val into: String, val name: String, val done: Long, val bytes: Long, val waiting: Int)
+
+    /** How a job ended: [ok] of [count] items, the archive for a ZIP, or [stopped] by Cancel. */
+    data class Outcome(val kind: Kind, val count: Int, val ok: Int, val into: String, val zip: File? = null, val stopped: Boolean = false)
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val queue = Mutex()
+    private val jobs = mutableSetOf<Job>()
+    private val state = MutableStateFlow<Running?>(null)
+    val running: StateFlow<Running?> = state.asStateFlow()
+
+    /** Copies (or moves, [moving]) [files] into [target]; [done] hears how it went, on the main thread. */
+    fun copy(context: Context, files: List<File>, target: File, moving: Boolean, done: (Outcome) -> Unit) {
+        val kind = if (moving) Kind.Move else Kind.Copy
+        val into = target.name.ifBlank { "Internal storage" }
+        run(context.applicationContext, kind, files, into, done) { moved ->
+            var ok = 0
+            for (file in files) {
+                state.update { it?.copy(name = file.name) }
+                if ((if (moving) PhoneFiles.moveInto(context, file, target, moved) else PhoneFiles.copyInto(context, file, target, moved)) != null) ok++
+            }
+            Outcome(kind, files.size, ok, into)
+        }
+    }
+
+    /** Packs [files] into a ZIP named [name] in [folder]; [done] hears how it went, on the main thread. */
+    fun zip(context: Context, files: List<File>, folder: File, name: String, done: (Outcome) -> Unit) {
+        val archive = if (name.endsWith(".zip", true)) name else "$name.zip"
+        run(context.applicationContext, Kind.Zip, files, archive, done) { moved ->
+            state.update { it?.copy(name = files.singleOrNull()?.name ?: "${files.size} items") }
+            val zip = PhoneFiles.zip(context, files, folder, name, moved)
+            Outcome(Kind.Zip, files.size, if (zip != null) files.size else 0, archive, zip)
+        }
+    }
+
+    /** Cancel on the notification: the job going stops (its half-written file is removed) and the waiting ones go. */
+    fun cancelAll() { synchronized(jobs) { jobs.toList() }.forEach { it.cancel() } }
+
+    private fun run(context: Context, kind: Kind, files: List<File>, into: String, done: (Outcome) -> Unit,
+        work: suspend (moved: (Long) -> Unit) -> Outcome) {
+        // Started ATOMIC, inside the lock on [jobs]: one cancelled at once still runs to its first wait and says it stopped.
+        synchronized(jobs) {
+            val job = scope.launch(start = CoroutineStart.ATOMIC) {
+                val me = coroutineContext[Job]
+                val outcome = try {
+                    queue.withLock {
+                        val bytes = PhoneFiles.sizeOf(files)
+                        state.value = Running(kind, files.size, into, files.firstOrNull()?.name.orEmpty(), 0, bytes, waiting())
+                        // A job over in a moment shows no notification; a longer one does, until the last one ends.
+                        val notice = launch { delay(SHOW_AFTER_MS); FileJobService.start(context) }
+                        try { work { n -> state.update { it?.copy(done = it.done + n) } } } finally { notice.cancel() }
+                    }
+                } catch (e: CancellationException) {
+                    Outcome(kind, files.size, 0, into, stopped = true)
+                } catch (e: Exception) {
+                    PrismLog.w("files", "${kind.going} failed: ${e.javaClass.simpleName}")
+                    Outcome(kind, files.size, 0, into)
+                } finally {
+                    // The next job waiting takes over the notification; after the last one it goes.
+                    if (synchronized(jobs) { jobs.none { it !== me && it.isActive } }) state.value = null
+                }
+                // Also after Cancel, so the screen can say it stopped.
+                withContext(NonCancellable + Dispatchers.Main) { done(outcome) }
+            }
+            jobs += job
+            job.invokeOnCompletion { synchronized(jobs) { jobs -= job }; state.update { it?.copy(waiting = waiting()) } }
+        }
+    }
+
+    private fun waiting() = (synchronized(jobs) { jobs.count { it.isActive } } - 1).coerceAtLeast(0)
+
+    /** How long a job runs before its notification shows. */
+    internal const val SHOW_AFTER_MS = 700L
+}
+
+/** What the file job notification says (worked out without Android, so it's unit-tested). */
+internal data class FileJobNotice(val title: String, val text: String, val sub: String?, val percent: Int?)
+
+/** "Copying 3 items to Download", the item going and "1.2 GB / 3.4 GB", the speed and time left, and the bar. */
+internal fun fileJobNotice(job: FileJobs.Running, rate: Float?): FileJobNotice {
+    val items = if (job.count == 1) "an item" else "${job.count} items"
+    val title = when (job.kind) {
+        FileJobs.Kind.Zip -> "Compressing $items into ${job.into}"
+        else -> "${job.kind.going} $items to ${job.into}"
+    }
+    val text = listOfNotNull(job.name.ifBlank { null }, bytesLine(job.done, job.bytes), if (job.waiting > 0) "${job.waiting} more waiting" else null)
+        .joinToString(" · ")
+    val percent = if (job.bytes > 0) (job.done * 100 / job.bytes).toInt().coerceIn(0, 100) else null
+    return FileJobNotice(title, text, paceLine(rate, job.done, job.bytes), percent)
+}
+
+/** Keeps a file job going while PRISM is in the background, with its notification; it stops when none is left. */
+class FileJobService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var follow: Job? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == CANCEL) { FileJobs.cancelAll(); return START_NOT_STICKY }
+        val manager = getSystemService(NotificationManager::class.java)
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Copying and moving files", NotificationManager.IMPORTANCE_LOW))
+        val first = FileJobs.running.value ?: run { stopSelf(); return START_NOT_STICKY }
+        runCatching { startForeground(ID, notification(fileJobNotice(first, null)), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
+            .onFailure { stopSelf(); return START_NOT_STICKY }
+        if (follow?.isActive == true) return START_NOT_STICKY
+        follow = scope.launch {
+            val meter = TransferMeter()
+            var shown = ""
+            while (true) {
+                val job = FileJobs.running.value ?: break
+                meter.add(SystemClock.elapsedRealtime(), job.done)
+                val notice = fileJobNotice(job, meter.rate)
+                // About once a second (Android drops quicker updates).
+                if (notice.toString() != shown) { shown = notice.toString(); manager.notify(ID, notification(notice)) }
+                delay(1_000)
+            }
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun notification(notice: FileJobNotice): Notification {
+        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val open = PendingIntent.getActivity(this, ID, Intent(this, PrismActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), flags)
+        val cancel = PendingIntent.getService(this, ID + 1, Intent(this, FileJobService::class.java).setAction(CANCEL), flags)
+        val builder = Notification.Builder(this, CHANNEL)
+            .setSmallIcon(R.drawable.ic_folder)
+            .setContentTitle(notice.title).setContentText(notice.text)
+            .setContentIntent(open).setCategory(Notification.CATEGORY_PROGRESS)
+            .setOngoing(true).setOnlyAlertOnce(true).setShowWhen(false)
+            .setProgress(100, notice.percent ?: 0, notice.percent == null)
+            // The files' names stay off the lock screen.
+            .setVisibility(Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_folder).setContentTitle("Working on your files").build())
+            .addAction(Notification.Action.Builder(null, "Cancel", cancel).build())
+        notice.sub?.let { builder.setSubText(it) }
+        LiveUpdate.promote(builder, notice.percent?.let { "$it%" })
+        return builder.build()
+    }
+
+    override fun onDestroy() { scope.coroutineContext[Job]?.cancel(); super.onDestroy() }
+
+    companion object {
+        private const val CHANNEL = "prism_files"
+        private const val ID = 797
+        private const val CANCEL = "dev.nostafobic.prism.files.CANCEL"
+
+        fun start(context: Context) { runCatching { ContextCompat.startForegroundService(context, Intent(context, FileJobService::class.java)) } }
+    }
+}

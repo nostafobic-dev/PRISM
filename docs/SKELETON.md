@@ -209,11 +209,12 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  ├─ CloudCrypto.kt   Argon2id, AES-256-GCM STREAM, recovery key
  ├─ DeviceSecrets.kt Keystore-wrapped small secrets (app ID, TDLib key, master key, cached index)
  ├─ SafeLock.kt, SafeLockTypes.kt  fingerprint unlock for the Safe; PIN vs password per keychain
- ├─ CameraBackup.kt  folder backup (WorkManager: hourly check + new-file wake-up, `ensureScheduled` at start, rc13), skip already-uploaded files, the "Backup complete" notice
+ ├─ CameraBackup.kt  folder backup (WorkManager: hourly check + new-file wake-up, `ensureScheduled` at start, rc13), skip already-uploaded files, the "Backup complete" notice;
+ │                   rc20: the running pass's notification (`backupNotice`, `Pass`: bar, bytes, speed, Stop = `CameraBackupStopReceiver`)
  ├─ PhoneSpace.kt    Free up space (exact copies), Bring back list, this phone's backups (beta96)
  ├─ CloudStars.kt    starred cloud folders (ids, this phone; beta97)
  ├─ CloudStreams.kt  prism-cloud:// data source: play songs/videos from the cloud, decrypted in memory
- ├─ CloudService.kt  foreground service while transfers run
+ ├─ CloudService.kt  foreground service while transfers run (`noticeRows`: a folder backup's rows are on the backup's own notification, rc20)
  └─ Countries.kt     calling codes for sign-in
 ```
 
@@ -224,7 +225,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
 (install from cloud).
 **Tests:** `CloudTest` (engine, crypto, index, backup; in-memory backend), `SafeScreensTest`, `SafeLockTypesTest`,
 `SecureKeysTest`, `Beta28Test`, `Beta34Test`, `Beta35Test`, `Beta51Test`, `Beta56Test`, `Beta72Test`, `Beta77Test`,
-`Beta79Test`, `Beta80Test`, `Beta88Test`, `Rc3Test` (Backup's views).
+`Beta79Test`, `Beta80Test`, `Beta88Test`, `Rc3Test` (Backup's views), `Rc20Test` (the folder backup notification).
 
 ---
 
@@ -236,6 +237,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
 | Search | `FilesSearchPage` | `PhoneFiles` |
 | Clean | `CleanPage`, `LargeFiles`, `Duplicates` | `PhoneFiles` (checksums) |
 | Apps | `AppsPage`, `AppRow` (back up APKs) | `files/ApkInstaller.kt` (install .apk/.apks/.xapk, `InstallReceiver`) |
+| Copy · Move · ZIP (from `BrowseList`) | `FilesScreen.kt` (`BrowseList`: asks, then says how it went) | `files/FileJobs.kt` (rc20: `FileJobs` runs them on PRISM's own scope, one at a time; `FileJobService` + `fileJobNotice`: the notification with bar, bytes, speed, Cancel), `files/PhoneFiles.kt` (`copyInto`, `moveInto`, `zip` count their bytes) |
 | Settings | `FilesSettingsPage` (hidden files, Player memory › Forget what you watched, cleaning) | `Models.kt` (`showHidden`, `fileSort`, `largeMb`), `PlaybackMemory.kt` |
 
 Photo albums (used by Files and Cloud): `photos/Albums.kt` (rules, books), `photos/PhotoAlbums.kt` (sorting runner,
@@ -244,7 +246,7 @@ background `AlbumSortWorker`, phone/cloud items), `photos/PhotoModel.kt` (LiteRT
 
 **Links out:** Cloud ("Upload to Cloud", "To the Safe", backed-up marks via `cloud/Cloud` + `CloudIndex`), Player
 (videos and songs open in `PlayerActivity`), Hub (`Explorer.kt` is also Share's Send explorer).
-**Tests:** `FilesTest`, `FileSelectionTest`, `ImageViewerTest`, `PhotoAlbumsTest`, `Beta34Test`, `Beta56Test`,
+**Tests:** `FilesTest`, `FileSelectionTest`, `Rc20Test` (copy/move/ZIP jobs and their notification), `ImageViewerTest`, `PhotoAlbumsTest`, `Beta34Test`, `Beta56Test`,
 `Beta77Test`, `Beta79Test`, `Beta89Test` (explorer parts).
 
 ---
@@ -372,6 +374,8 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Cloud song/video won't play | `cloud/CloudStreams.kt`, `PlaybackService.kt` |
 | Safe (PIN, fingerprint, move in/out) | `cloud/SafeLock.kt`, `cloud/SafeLockTypes.kt`, `cloud/CloudSafe.kt`, `cloud/CloudFolders.kt` (`moveAcross`), `CloudSafeScreens.kt`, `design/SecureKeys.kt` |
 | Folder backup | `cloud/CameraBackup.kt`, `CloudBackupPage.kt` (`FolderBackupPanel`), `CloudFolderPages.kt` |
+| Folder backup notification (bar, "3 of 40 files", Stop), shown twice | `cloud/CameraBackup.kt` (`CameraBackupWorker`, `backupNotice`, `notification`, `CameraBackupStopReceiver`), `cloud/CloudService.kt` (`noticeRows`), `cloud/CloudTransfers.kt` (`dropBackupRows`) |
+| Copy/move/ZIP of phone files: no progress, stops when the screen is left | `files/FileJobs.kt` (`FileJobs`, `FileJobService`), `FilesScreen.kt` (`BrowseList`), `files/PhoneFiles.kt` |
 | Folder backup only runs with Back up now (nothing goes up by itself) | `cloud/CameraBackup.kt` (`schedule`, `ensureScheduled`, `stop` must keep the automatic jobs while backup is on), `CrashLog.kt` (`PrismApplication` calls `ensureScheduled`), the phone's battery limits (`BackgroundGuide.kt`, shown in `FolderBackupPanel`) |
 | An interrupted upload starts over, sends parts again, or a changed file is mixed with old parts | `cloud/CloudEngine.kt` (`upload`/`uploadOnce`, `PartWriter` hashes), `cloud/UploadResumption.kt`, `cloud/UploadJournals.kt`, `cloud/CloudTransfers.kt` (`withJournal`, `resumeUploads`), `cloud/CloudUploads.kt`; DECISIONS N-281; `Rc15Test` |
 | Cloud uploads slow (measure first) | beta log lines tagged `upload` (`cloud/UploadTrace.kt`, fed by `CloudEngine.upload`, `TelegramCloud.sendFile`/`awaitSent`, `Telegram.patiently`, the speed-limit listener in `CloudChannel.kt`); DECISIONS N-280 |

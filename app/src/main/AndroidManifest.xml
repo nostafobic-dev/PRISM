@@ -475,6 +475,8 @@
         <service android:name=".ScreenCastService" android:exported="false" android:foregroundServiceType="mediaProjection|microphone" />
         <service android:name=".DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".cloud.CloudService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <!-- rc20: copying, moving and compressing phone files, with their progress. -->
+        <service android:name=".files.FileJobService" android:exported="false" android:foregroundServiceType="dataSync" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -490,5 +492,7 @@
             android:theme="@style/Theme.Prism" />
         <receiver android:name=".files.InstallReceiver" android:exported="false" />
         <receiver android:name=".ShareActionReceiver" android:exported="false" />
+        <!-- rc20: Stop on the folder backup notification. -->
+        <receiver android:name=".cloud.CameraBackupStopReceiver" android:exported="false" />
     </application>
 </manifest>
