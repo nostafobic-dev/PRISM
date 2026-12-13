@@ -101,7 +101,7 @@ class Rc5Test {
         // The themed page's silk drifts for ever: the clock is moved by hand.
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            PrismTheme(look = PrismLooks.of("voltage")) {
+            PrismTheme(look = PrismLooks.of("slate")) {
                 Box(Modifier.fillMaxSize().prismBackdrop()) {
                     Column(Modifier.padding(PrismSpace.l, top = 80.dp), verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
                         repeat(4) { GlassPanel { Note("A card behind the sheet, number $it.") } }
@@ -121,7 +121,7 @@ class Rc5Test {
         val done = compose.onNodeWithText("Done").fetchSemanticsNode().boundsInRoot
         assertTrue("it sits at the bottom (title at ${title.top} of $height)", title.top > height * 0.5f)
         assertTrue("its answers at the bottom", done.bottom > height * 0.8f)
-        dialogFrame()?.let { save(it, "rc5-sheet-voltage") }
+        dialogFrame()?.let { save(it, "rc5-sheet-slate") }
         compose.onNodeWithText("Playback").performTouchInput { swipeDown(startY = centerY, endY = centerY + 900f, durationMillis = 200) }
         repeat(10) { compose.mainClock.advanceTimeBy(100) }
         assertEquals("dragged down, it closed", 1, closed)
@@ -200,7 +200,7 @@ class Rc5Test {
                 }
             }
         }
-        for (look in listOf("light", "dark", "voltage", "zest", "modena", "kiln")) {
+        for (look in listOf("light", "dark", "slate", "zest", "cognac", "indigo")) {
             key = look
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
             compose.mainClock.advanceTimeBy(600)

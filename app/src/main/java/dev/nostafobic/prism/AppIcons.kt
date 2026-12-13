@@ -107,19 +107,22 @@ internal object AppIcons {
     val tiles = mapOf(
         "light" to R.color.prism_icon_tile, "dark" to R.color.prism_icon_tile_dark,
         "crema" to R.color.prism_icon_tile_crema, "linen" to R.color.prism_icon_tile_linen, "matcha" to R.color.prism_icon_tile_matcha,
-        "kiln" to R.color.prism_icon_tile_kiln, "voltage" to R.color.prism_icon_tile_voltage,
         // rc12 (N-276)
         "zest" to R.color.prism_icon_tile_zest, "murano" to R.color.prism_icon_tile_murano, "pitlane" to R.color.prism_icon_tile_pitlane,
-        "gallery" to R.color.prism_icon_tile_gallery, "modena" to R.color.prism_icon_tile_modena, "grove" to R.color.prism_icon_tile_grove,
-        "fizz" to R.color.prism_icon_tile_fizz,
+        "gallery" to R.color.prism_icon_tile_gallery,
+        // rc19 (N-287)
+        "obsidian" to R.color.prism_icon_tile_obsidian, "velvet" to R.color.prism_icon_tile_velvet, "tide" to R.color.prism_icon_tile_tide,
+        "aurora" to R.color.prism_icon_tile_aurora, "indigo" to R.color.prism_icon_tile_indigo, "cognac" to R.color.prism_icon_tile_cognac,
+        "slate" to R.color.prism_icon_tile_slate,
     )
     val marks = mapOf(
         "light" to R.drawable.ic_prism_launcher, "dark" to R.drawable.ic_prism_launcher_dark,
         "crema" to R.drawable.ic_prism_launcher_crema, "linen" to R.drawable.ic_prism_launcher_linen, "matcha" to R.drawable.ic_prism_launcher_matcha,
-        "kiln" to R.drawable.ic_prism_launcher_kiln, "voltage" to R.drawable.ic_prism_launcher_voltage,
         "zest" to R.drawable.ic_prism_launcher_zest, "murano" to R.drawable.ic_prism_launcher_murano, "pitlane" to R.drawable.ic_prism_launcher_pitlane,
-        "gallery" to R.drawable.ic_prism_launcher_gallery, "modena" to R.drawable.ic_prism_launcher_modena, "grove" to R.drawable.ic_prism_launcher_grove,
-        "fizz" to R.drawable.ic_prism_launcher_fizz,
+        "gallery" to R.drawable.ic_prism_launcher_gallery,
+        "obsidian" to R.drawable.ic_prism_launcher_obsidian, "velvet" to R.drawable.ic_prism_launcher_velvet, "tide" to R.drawable.ic_prism_launcher_tide,
+        "aurora" to R.drawable.ic_prism_launcher_aurora, "indigo" to R.drawable.ic_prism_launcher_indigo, "cognac" to R.drawable.ic_prism_launcher_cognac,
+        "slate" to R.drawable.ic_prism_launcher_slate,
     )
 
     fun name(key: String): String = PrismLooks.of(key).name
@@ -146,7 +149,8 @@ internal object AppIcons {
     }
 
     /**
-     * rc12: the icons of themes removed since (Sorbet, Polar, Afterhours, Signal; [PrismLooks.retired]). Their launcher
+     * rc12: the icons of themes removed since (Sorbet, Polar, Afterhours, Signal; rc19: Kiln, Voltage, Modena, Grove,
+     * Fizz; [PrismLooks.retired]). Their launcher
      * aliases stay in the manifest, off, showing the icon of the theme that replaces each one, so a phone that used one
      * never loses PRISM from its launcher; at the next start PRISM turns on that theme's icon and the old alias off.
      */

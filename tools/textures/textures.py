@@ -273,6 +273,120 @@ def satin(n):
     return normalise(sheen + 0.015 * band(n, 200, 450, 106), lo=0.3, hi=99.7)
 
 
+# ---- rc19 (N-287): the seven night themes ----------------------------------------------------------------------------
+
+def ripples(n):
+    """Obsidian: slow glassy ripples. A few broad ripples frozen in volcanic glass, a soft sheen along their crests."""
+    flow = band(n, 1, 2.5, 111) + 0.25 * band(n, 2, 4, 112)
+    flow = warp(flow, band(n, 1, 2, 113) * n * 0.06, band(n, 1, 2, 114) * n * 0.06)
+    h = np.sin(flow * 3.2)
+    lit = relief(blur(h, 4.0), light=(-0.7, -0.7), depth=n / 7.0)
+    sheen = np.sign(lit) * np.abs(lit) ** 0.85
+    return normalise(sheen + 0.1 * band(n, 2, 5, 115) + 0.01 * band(n, 200, 450, 116), lo=0.3, hi=99.7)
+
+
+def velvet(n):
+    """Velvet: deep velvet folds. Broad soft folds with a diffuse sheen on their ridges, over a fine, even pile."""
+    yy, xx = np.mgrid[0:n, 0:n].astype(float)
+    a = 2 * math.pi * (1 * xx + 2 * yy) / n + 1.2 * band(n, 1, 2, 121)
+    b = 2 * math.pi * (3 * xx - 1 * yy) / n + 0.8 * band(n, 1, 2, 122)
+    h = np.sin(a) + 0.4 * np.sin(b)
+    h = warp(h, band(n, 1, 3, 123) * n * 0.05, band(n, 1, 3, 124) * n * 0.05)
+    lit = relief(blur(h, 4.0), light=(-0.4, -0.9), depth=n / 5.0)
+    crushed = blur(band(n, 6, 14, 125), 6.0)
+    pile = blur(band(n, 260, 500, 126), 0.6)
+    return normalise(np.tanh(lit * 1.6) + 0.12 * crushed + 0.05 * pile, lo=0.3, hi=99.7)
+
+
+def caustics(n):
+    """Tide: soft water caustics. A bright net of light where the swell focuses it, drifting over deep, uneven water."""
+    def net(lo, hi, seed, width):
+        f = band(n, lo, hi, seed)
+        f = warp(f, band(n, 1, 4, seed + 1) * n * 0.04, band(n, 1, 4, seed + 2) * n * 0.04)
+        return np.exp(-(f / width) ** 2)
+    light = net(3, 6, 131, 0.16) + 0.6 * net(5, 10, 135, 0.12)
+    light = blur(light, 2.2)
+    deep = band(n, 1, 3, 139)
+    return normalise(light - 0.35 - 0.25 * deep, lo=0.5, hi=99.5)
+
+
+def aurora(n):
+    """Aurora: ribbons of light with rays rising from them, and star-dust grain."""
+    yy, xx = np.mgrid[0:n, 0:n].astype(float)
+    rays = 0.55 + 0.45 * unit(band(n, 18, 50, 141, stretch=10, angle=0.0))
+    glow = np.zeros((n, n))
+    for (m, y0, amp, w, seed) in [(1, 0.22, 0.07, 0.035, 142), (2, 0.58, 0.05, 0.03, 143), (1, 0.83, 0.06, 0.025, 144)]:
+        centre = n * (y0 + amp * np.sin(2 * math.pi * m * xx / n + seed) + 0.02 * band(n, 2, 4, seed))
+        dy = (yy - centre + n / 2) % n - n / 2           # wraps, so the tile meets itself
+        up = np.exp(-(np.minimum(dy, 0) / (w * n * 3.0)) ** 2)   # rays reach up from the ribbon
+        down = np.exp(-(np.maximum(dy, 0) / (w * n * 0.6)) ** 2)  # and stop sharply below it
+        glow += up * down * (0.6 + 0.4 * unit(band(n, 1, 3, seed + 10)))
+    rng = np.random.default_rng(149)
+    stars = np.zeros((n, n))
+    pts = rng.integers(0, n, (900, 2))
+    stars[pts[:, 0], pts[:, 1]] = rng.uniform(0.3, 1.0, 900) ** 2
+    stars = blur(stars, 0.7)
+    stars = stars / (stars.max() + 1e-9)
+    return normalise(0.9 * glow * rays + 0.9 * stars - 0.3 + 0.04 * band(n, 200, 450, 150), lo=0.3, hi=99.8)
+
+
+def shibori(n):
+    """Indigo: shibori. Rings of undyed cotton where the cloth was bound, their edges bled, over a fine weave."""
+    cells = 4
+    yy, xx = np.mgrid[0:n, 0:n].astype(float)
+    wx = xx + band(n, 6, 16, 151) * n * 0.006
+    wy = yy + band(n, 6, 16, 152) * n * 0.006
+    cell = n / cells
+    u = (wx % cell) / cell - 0.5; v = (wy % cell) / cell - 0.5
+    d = np.sqrt(u * u + v * v)
+    rings = 0.5 + 0.5 * np.cos(2 * math.pi * d * 4.0)
+    mask = np.clip((0.46 - d) / 0.08, 0, 1)
+    # Diagonal folds between the bound spots (itajime creases).
+    crease = np.exp(-((np.abs(u) - np.abs(v)) / 0.03) ** 2) * (1 - mask)
+    resist = blur(rings * mask + 0.5 * crease, 3.0)
+    cloth = weave(n, 150, 153, slub=0.6, fuzz=0.3)
+    return normalise(resist - 0.35 + 0.18 * relief(blur(cloth, 0.6), depth=2.0) - 0.15 * band(n, 2, 6, 154), lo=0.5, hi=99.5)
+
+
+def cells2(n, cells, seed, jitter=0.9):
+    """Worley distances to the nearest and second-nearest of [cells]² jittered points (in cells)."""
+    rng = np.random.default_rng(seed)
+    pts = (np.stack(np.meshgrid(np.arange(cells), np.arange(cells)), -1).reshape(-1, 2) + 0.5 +
+           rng.uniform(-jitter / 2, jitter / 2, (cells * cells, 2))) * (n / cells)
+    yy, xx = np.mgrid[0:n, 0:n].astype(float)
+    f1 = np.full((n, n), 1e9); f2 = np.full((n, n), 1e9)
+    for px, py in pts:
+        dx = np.abs(xx - px); dx = np.minimum(dx, n - dx)
+        dy = np.abs(yy - py); dy = np.minimum(dy, n - dy)
+        d = np.hypot(dx, dy)
+        f2 = np.where(d < f1, f1, np.minimum(f2, d))
+        f1 = np.minimum(f1, d)
+    return f1 / (n / cells), f2 / (n / cells)
+
+
+def leather(n):
+    """Cognac: pebbled leather grain. Rounded pebbles of uneven size, fine creases between them, a soft mottle."""
+    f1, f2 = cells2(n, 44, 161)
+    edge = f2 - f1
+    pebble = np.tanh(edge / 0.25)
+    h = blur(pebble, 1.2) + 0.15 * band(n, 30, 80, 162)
+    crease = np.exp(-(edge / 0.06) ** 2)
+    return normalise(relief(h, depth=7.0) - 0.35 * blur(crease, 0.8) + 0.12 * band(n, 2, 6, 163), lo=0.4, hi=99.6)
+
+
+def strata(n):
+    """Slate: cleft slate layers. Bands split at different depths, each its own grey, a lit lip where one steps down."""
+    yy, xx = np.mgrid[0:n, 0:n].astype(float)
+    layers = 8
+    t = (yy + band(n, 1, 3, 171) * n * 0.016 + band(n, 3, 8, 172, stretch=4, angle=0.0) * n * 0.006) * layers / n
+    index = np.floor(t).astype(int) % layers          # whole layers across the tile, so it repeats
+    tone = np.random.default_rng(176).uniform(-1, 1, layers)[index]
+    step = t % 1.0
+    lip = np.exp(-(step / 0.035) ** 2) - 0.8 * np.exp(-((1 - step) / 0.05) ** 2)   # the edge above lit, the one below shaded
+    rough = band(n, 30, 90, 173, stretch=6, angle=0.0)
+    grain = band(n, 140, 360, 174, stretch=3, angle=0.0)
+    return normalise(0.45 * tone + 0.8 * blur(lip, 1.0) + 0.25 * rough + 0.12 * grain - 0.1 * band(n, 2, 6, 175), lo=0.4, hi=99.6)
+
 # key → (maker, tile size in pixels). design/Textures.kt says how big each tile is drawn (dp) and how strong.
 TEXTURES = {
     "light": (paper, 1024),
@@ -284,6 +398,14 @@ TEXTURES = {
     "pitlane": (carbon, 1024),
     "gallery": (canvas, 1024),
     "dark": (satin, 1024),
+    # rc19 (N-287)
+    "obsidian": (ripples, 1024),
+    "velvet": (velvet, 1024),
+    "tide": (caustics, 1024),
+    "aurora": (aurora, 1024),
+    "indigo": (shibori, 1024),
+    "cognac": (leather, 1024),
+    "slate": (strata, 1024),
 }
 
 

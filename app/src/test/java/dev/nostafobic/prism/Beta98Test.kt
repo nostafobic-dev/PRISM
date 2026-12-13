@@ -61,7 +61,7 @@ class Beta98Test {
         val toast = ToastState()
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            PrismTheme(look = PrismLooks.of("kiln")) {
+            PrismTheme(look = PrismLooks.of("indigo")) {
                 Box(Modifier.fillMaxSize().background(PrismColors.Background)) {
                     GlassToastHost(toast, Modifier.align(Alignment.TopCenter).padding(PrismSpace.l))
                 }
@@ -116,8 +116,8 @@ class Beta98Test {
             PrismTheme(look = PrismLooks.of("light")) {
                 Column(Modifier.fillMaxSize().background(PrismColors.Background).padding(24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
                     // The dialog draws in its own window; the tile beside it is what the screenshot shows.
-                    DayNightTile("zest", "kiln", 96.dp, Modifier.fillMaxWidth())
-                    AppIconFollowDialog("zest", "kiln") {}
+                    DayNightTile("zest", "indigo", 96.dp, Modifier.fillMaxWidth())
+                    AppIconFollowDialog("zest", "indigo") {}
                 }
             }
         }

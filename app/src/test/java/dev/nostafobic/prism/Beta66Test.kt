@@ -93,11 +93,11 @@ class Beta66Test {
         compose.onNodeWithText("Light").assertExists()
         compose.onNodeWithText("Dark").assertExists()
         shoot("beta66-theme-picker")
-        compose.onNodeWithContentDescription("Kiln", substring = true).performClick()
+        compose.onNodeWithContentDescription("Indigo", substring = true).performClick()
         compose.waitForIdle()
-        assertEquals("kiln", store.settings.value.nightLook)
-        compose.onNodeWithText("Kiln").assertExists()
-        shoot("beta66-theme-picker-kiln")
+        assertEquals("indigo", store.settings.value.nightLook)
+        compose.onNodeWithText("Indigo").assertExists()
+        shoot("beta66-theme-picker-indigo")
     }
 
     @Test fun everyThemeHasItsOwnOpening() {

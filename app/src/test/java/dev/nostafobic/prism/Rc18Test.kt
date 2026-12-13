@@ -91,10 +91,13 @@ class Rc18Test {
     }
 
     @Test fun everyThemeThatStaysHasATextureAndTheLeavingOnesNone() {
-        val staying = listOf("light", "crema", "linen", "matcha", "zest", "murano", "pitlane", "gallery", "dark")
+        // rc19 (N-287): the seven night themes brought theirs, so every theme has one.
+        val staying = listOf("light", "crema", "linen", "matcha", "zest", "murano", "pitlane", "gallery", "dark",
+            "obsidian", "velvet", "tide", "aurora", "indigo", "cognac", "slate")
         assertEquals(staying.toSet(), Textures.all.keys)
+        assertEquals(PrismLooks.all.map { it.key }.toSet(), Textures.all.keys)
         staying.forEach { assertTrue(it, PrismLooks.all.any { look -> look.key == it }) }
-        // rc19 removes these (N-284), so they get none.
+        // rc19 removed these (N-284), so they have none.
         listOf("kiln", "voltage", "modena", "grove", "fizz").forEach { assertNull(it, Textures.of(it)) }
         val files = staying.map { File("src/main/res/raw/texture_$it.webp") }
         files.forEach { assertTrue("${it.name} is there", it.isFile) }
@@ -117,8 +120,6 @@ class Rc18Test {
         assertFalse(plain.contains("--ground")); assertFalse(plain.contains("@font-face"))
         assertTrue(plain.contains("@media (prefers-color-scheme: light){:root{--texture:url(\"/texture/light.webp\");--texture-size:23.75rem}}"))
         assertTrue(plain.contains("@media (prefers-color-scheme: dark){:root{--texture:url(\"/texture/dark.webp\");--texture-size:37.5rem}}"))
-        // A leaving theme keeps its look without a texture.
-        assertFalse(WebThemes.css(PrismLooks.Kiln, "body{}").contains("--texture:"))
         // The pages put the layer in and move it with the page's own scrolling, held still for less motion.
         val script = File("src/main/assets/hub/theme.js").readText()
         assertTrue(script.contains("prism-texture") && script.contains("prefers-reduced-motion: reduce") && script.contains("-0.25 * scrollY"))

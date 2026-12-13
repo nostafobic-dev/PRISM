@@ -54,7 +54,7 @@ import kotlin.math.roundToInt
  * turns it into an overlay at the theme's own strengths below, so one tile serves the app, the pop-ups' faint copy and
  * the hub's pages (HubRuntime serves the same overlay). The strengths are the most each theme's words allow on the
  * page at the texture's darkest and lightest spots: ink and secondary text 4.5:1, muted text and titles 3:1 (Rc18Test).
- * Kiln, Voltage, Modena, Grove and Fizz leave in rc19, so they have none.
+ * rc19: the seven night themes have theirs (N-287); the five night themes that left never had one.
  */
 
 /** One theme's texture: its tile, the size a tile is drawn at, and how strong its light and shade are (0–1). */
@@ -79,6 +79,14 @@ object Textures {
         "pitlane" to ThemeTexture(R.raw.texture_pitlane, tileDp = 300, light = 0.35f, shade = 0.07f),
         "gallery" to ThemeTexture(R.raw.texture_gallery, tileDp = 380, light = 0.50f, shade = 0.11f),
         "dark" to ThemeTexture(R.raw.texture_dark, tileDp = 600, light = 0.18f, shade = 0.60f),
+        // rc19 (N-287): the seven night themes.
+        "obsidian" to ThemeTexture(R.raw.texture_obsidian, tileDp = 640, light = 0.22f, shade = 0.60f),
+        "velvet" to ThemeTexture(R.raw.texture_velvet, tileDp = 600, light = 0.20f, shade = 0.65f),
+        "tide" to ThemeTexture(R.raw.texture_tide, tileDp = 540, light = 0.24f, shade = 0.45f),
+        "aurora" to ThemeTexture(R.raw.texture_aurora, tileDp = 600, light = 0.24f, shade = 0.40f),
+        "indigo" to ThemeTexture(R.raw.texture_indigo, tileDp = 480, light = 0.22f, shade = 0.45f),
+        "cognac" to ThemeTexture(R.raw.texture_cognac, tileDp = 340, light = 0.18f, shade = 0.60f),
+        "slate" to ThemeTexture(R.raw.texture_slate, tileDp = 520, light = 0.20f, shade = 0.60f),
     )
 
     fun of(key: String): ThemeTexture? = all[key]

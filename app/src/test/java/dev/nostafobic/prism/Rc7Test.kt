@@ -154,7 +154,7 @@ class Rc7Test {
         assertEquals(1, RoomNotices.shown.value.size)
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            PrismTheme(look = PrismLooks.of("voltage")) {
+            PrismTheme(look = PrismLooks.of("slate")) {
                 CompositionLocalProvider(LocalToast provides ToastState()) {
                     Box(Modifier.fillMaxSize().background(PrismColors.Background)) { IncomingFiles() }
                 }
@@ -163,7 +163,7 @@ class Rc7Test {
         compose.mainClock.advanceTimeBy(900)
         // The hub phone is named "Hub phone".
         assertTrue(compose.onRoot().printToString(), compose.onNodeWithText("Text from Hub phone").isDisplayed())
-        save(frame(), "rc7-notice-voltage")
+        save(frame(), "rc7-notice-slate")
         compose.mainClock.advanceTimeBy(1_800)
         assertEquals("still there before 3 s", 1, RoomNotices.shown.value.size)
         compose.mainClock.advanceTimeBy(500)
@@ -190,7 +190,7 @@ class Rc7Test {
             }
         }
         val colours = mutableListOf<Int>()
-        for (look in listOf("light", "dark", "voltage", "zest", "kiln", "modena")) {
+        for (look in listOf("light", "dark", "slate", "zest", "indigo", "cognac")) {
             key = look
             Snapshot.sendApplyNotifications()
             toast.show("Saved to Downloads / Cloud", glyph = dev.nostafobic.prism.design.ToastGlyph.Download)
@@ -252,7 +252,7 @@ class Rc7Test {
 
     @Test fun nothingGlowsBehindTheProfilePicture() {
         val size = Size(1233f, 2673f)
-        for (key in listOf("voltage", "zest", "kiln", "modena", "dark")) {
+        for (key in listOf("slate", "zest", "indigo", "cognac", "dark")) {
             val look = PrismLooks.of(key)
             if (look.silk.isEmpty()) continue
             for (t in listOf(0f, 13f, 27f, 40f, 61f, 77f)) {
@@ -275,7 +275,7 @@ class Rc7Test {
         var back = 0
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            PrismTheme(look = PrismLooks.of("voltage")) {
+            PrismTheme(look = PrismLooks.of("slate")) {
                 Column(Modifier.fillMaxSize().prismBackdrop().padding(PrismSpace.l, top = 60.dp), verticalArrangement = Arrangement.spacedBy(PrismSpace.l)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                         GlassIconButton(R.drawable.ic_chevron_back, "Back", {}, Modifier.testTag("page"))

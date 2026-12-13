@@ -149,7 +149,7 @@ class Rc11Test {
         for (bar in listOf(BarStyle.Glass, BarStyle.Meniscus)) {
             PrismStyle.set(Styles(bar = bar))
             compose.waitForIdle()
-            for (key in listOf("light", "dark", "kiln", "matcha", "voltage", "crema")) {
+            for (key in listOf("light", "dark", "indigo", "matcha", "slate", "crema")) {
                 compose.runOnIdle { look = key }
                 compose.waitForIdle()
                 compose.mainClock.advanceTimeBy(600)
@@ -188,12 +188,12 @@ class Rc11Test {
     @Test fun lookAtTheFrostedSidesMenuAndItsGrow() {
         val state = SidesMenuState()
         sides(state)
-        for (key in listOf("dark", "light", "kiln", "matcha")) {
+        for (key in listOf("dark", "light", "indigo", "matcha")) {
             compose.runOnIdle { look = key; side = Side.Hub; state.open = true }
             compose.waitForIdle()
             compose.mainClock.advanceTimeBy(1_800)
             shoot("rc11-sides-$key")
-            if (key == "dark" || key == "kiln") {
+            if (key == "dark" || key == "indigo") {
                 compose.onNodeWithText("Cloud").performClick()
                 for (t in listOf(120, 220, 330, 420, 600)) {
                     compose.mainClock.advanceTimeBy((if (t == 120) 120 else 100).toLong())
@@ -299,7 +299,7 @@ class Rc11Test {
 
     @Test fun lookAtTheFloatingGlassPopUps() {
         popUp(blur = true)
-        for ((key, scene) in listOf("kiln" to Behind.Video, "dark" to Behind.Video, "light" to Behind.LightPage, "matcha" to Behind.LightPage, "dark" to Behind.BrightPage)) {
+        for ((key, scene) in listOf("indigo" to Behind.Video, "dark" to Behind.Video, "light" to Behind.LightPage, "matcha" to Behind.LightPage, "dark" to Behind.BrightPage)) {
             compose.runOnIdle { look = key; behind = scene }
             compose.waitForIdle()
             compose.mainClock.advanceTimeBy(2_000)
@@ -312,9 +312,9 @@ class Rc11Test {
     }
 
     @Test fun withoutTheBlurTheCardIsSolid() {
-        compose.runOnIdle { look = "kiln" }
+        compose.runOnIdle { look = "indigo" }
         popUp(blur = false)
-        popUpShot("rc11-popup-kiln-solid")
+        popUpShot("rc11-popup-indigo-solid")
     }
 
     @Config(qualifiers = "w891dp-h411dp-xxhdpi")
@@ -352,7 +352,7 @@ class Rc11Test {
         val toast = ToastState()
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            PrismTheme(look = PrismLooks.of("kiln")) {
+            PrismTheme(look = PrismLooks.of("tide")) {
                 Box(Modifier.fillMaxSize().background(Color(0xFF101114))) {
                     Box(Modifier.padding(top = 60.dp, start = 18.dp, end = 18.dp)) { GlassToastHost(toast) }
                 }
@@ -363,8 +363,8 @@ class Rc11Test {
             compose.waitForIdle()
             compose.mainClock.advanceTimeBy(1_200)
             val picture = shoot("rc11-notice-tile-${text.length}")
-            // The card: what's lighter than the page; the tile: the dark square inside it (Kiln's lime is too light for
-            // the light card, so the tile takes its ink, with the lime tick on it).
+            // The card: what's lighter than the page; the tile: the dark square inside it (rc19: Tide's cyan is too light for
+            // the light card, so the tile takes its ink, with the cyan tick on it; Kiln's lime before).
             var top = -1; var bottom = -1; var tileTop = -1; var tileBottom = -1
             val x = picture.width / 2
             for (y in 0 until picture.height / 2) {

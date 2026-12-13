@@ -19,6 +19,8 @@ import dev.nostafobic.prism.R
  * accent = buttons, the active tab and highlights), its own fonts, surfaces, backdrop, icons, motion and tab bar.
  * Light or dark follows the main colour: light pages carry dark text, the rest light text. rc12: Sorbet, Polar,
  * Afterhours and Signal went (removed_features/themes-rc11/); seven came from the owner's palette shots (N-276).
+ * rc19: the five night themes other than Dark went (removed_features/themes-rc19/); seven night themes came (N-287), so
+ * day and night have eight each.
  *
  * beta67 (owner: the green "connected" note "doesn't catch the eye" in some themes): success, caution and fault are
  * chosen per theme so they read on its cards (4.5:1 or better; Kiln's clay allows 4.5:1 only on its darker cards), stay
@@ -35,9 +37,12 @@ import dev.nostafobic.prism.R
 enum class SurfaceKind {
     /** Light and Dark: white or charcoal cards, as before. */
     Classic,
-    /** Solid colour blocks, crisp and bold (Kiln, Crema, Voltage, Zest, Pitlane, Gallery, Grove, Fizz). */
+    /** Solid colour blocks, crisp and bold (Crema, Zest, Pitlane, Gallery, Indigo, Cognac, Slate). */
     Flat,
-    /** Tinted glass: the backdrop's colour glows through, with a thin light edge (Linen, Matcha, Murano, Modena). */
+    /**
+     * Tinted glass: the backdrop's colour glows through, with a thin light edge (Linen, Matcha, Murano, Obsidian, Velvet,
+     * Tide, Aurora).
+     */
     Glass,
 }
 
@@ -52,7 +57,6 @@ enum class BarKind { Glass, Meniscus }
 
 private fun family(vararg fonts: Pair<Int, FontWeight>) = FontFamily(fonts.map { (res, weight) -> Font(res, weight) })
 
-private val Anton = family(R.font.theme_anton_400 to FontWeight.Normal)
 private val Archivo = family(R.font.theme_archivo_400 to FontWeight.Normal, R.font.theme_archivo_600 to FontWeight.SemiBold, R.font.theme_archivo_700 to FontWeight.Bold)
 private val ArchivoBlack = family(R.font.theme_archivo_black_400 to FontWeight.Normal)
 private val InstrumentSerif = FontFamily(Font(R.font.theme_instrument_serif_400, FontWeight.Normal),
@@ -61,10 +65,6 @@ private val InstrumentSans = family(R.font.theme_instrument_sans_400 to FontWeig
     R.font.theme_instrument_sans_700 to FontWeight.Bold)
 private val Fraunces = family(R.font.theme_fraunces_600 to FontWeight.SemiBold, R.font.theme_fraunces_700 to FontWeight.Bold)
 private val DmSans = family(R.font.theme_dm_sans_400 to FontWeight.Normal, R.font.theme_dm_sans_600 to FontWeight.SemiBold, R.font.theme_dm_sans_700 to FontWeight.Bold)
-private val SpaceGrotesk = family(R.font.theme_space_grotesk_400 to FontWeight.Normal, R.font.theme_space_grotesk_600 to FontWeight.SemiBold,
-    R.font.theme_space_grotesk_700 to FontWeight.Bold)
-private val Manrope = family(R.font.theme_manrope_400 to FontWeight.Normal, R.font.theme_manrope_600 to FontWeight.SemiBold, R.font.theme_manrope_700 to FontWeight.Bold)
-private val BigShoulders = family(R.font.theme_big_shoulders_display_800 to FontWeight.ExtraBold, R.font.theme_big_shoulders_display_900 to FontWeight.Black)
 // rc12: the seven themes from the owner's palette shots (N-276), Google Fonts under the SIL OFL (licenses/ThemeFonts-OFL.txt).
 private val Rubik = family(R.font.theme_rubik_400 to FontWeight.Normal, R.font.theme_rubik_600 to FontWeight.SemiBold, R.font.theme_rubik_700 to FontWeight.Bold,
     R.font.theme_rubik_900 to FontWeight.Black)
@@ -73,12 +73,28 @@ private val Newsreader = family(R.font.theme_newsreader_400 to FontWeight.Normal
     R.font.theme_newsreader_700 to FontWeight.Bold)
 private val BarlowCondensed = family(R.font.theme_barlow_condensed_800 to FontWeight.ExtraBold)
 private val Barlow = family(R.font.theme_barlow_400 to FontWeight.Normal, R.font.theme_barlow_600 to FontWeight.SemiBold, R.font.theme_barlow_700 to FontWeight.Bold)
-private val DmSerifDisplay = family(R.font.theme_dm_serif_display_400 to FontWeight.Normal)
 private val Jost = family(R.font.theme_jost_400 to FontWeight.Normal, R.font.theme_jost_600 to FontWeight.SemiBold, R.font.theme_jost_700 to FontWeight.Bold)
-private val BebasNeue = family(R.font.theme_bebas_neue_400 to FontWeight.Normal)
-private val Figtree = family(R.font.theme_figtree_400 to FontWeight.Normal, R.font.theme_figtree_600 to FontWeight.SemiBold, R.font.theme_figtree_700 to FontWeight.Bold)
-private val Outfit = family(R.font.theme_outfit_400 to FontWeight.Normal, R.font.theme_outfit_600 to FontWeight.SemiBold, R.font.theme_outfit_700 to FontWeight.Bold,
-    R.font.theme_outfit_800 to FontWeight.ExtraBold)
+// rc19: the seven night themes (N-287), the owner's picks from two pairs each; Google Fonts under the SIL OFL, from
+// Fontsource (licenses/ThemeFonts-OFL.txt). Velvet's display face is Cormorant Garamond's semibold italic, set as its
+// only (normal) face so titles are always italic.
+private val Cinzel = family(R.font.theme_cinzel_600 to FontWeight.SemiBold)
+private val HankenGrotesk = family(R.font.theme_hanken_grotesk_400 to FontWeight.Normal, R.font.theme_hanken_grotesk_600 to FontWeight.SemiBold,
+    R.font.theme_hanken_grotesk_700 to FontWeight.Bold)
+private val CormorantItalic = family(R.font.theme_cormorant_garamond_600_italic to FontWeight.SemiBold)
+private val Mulish = family(R.font.theme_mulish_400 to FontWeight.Normal, R.font.theme_mulish_600 to FontWeight.SemiBold, R.font.theme_mulish_700 to FontWeight.Bold)
+private val Quicksand = family(R.font.theme_quicksand_700 to FontWeight.Bold)
+private val NunitoSans = family(R.font.theme_nunito_sans_400 to FontWeight.Normal, R.font.theme_nunito_sans_600 to FontWeight.SemiBold,
+    R.font.theme_nunito_sans_700 to FontWeight.Bold)
+private val Syne = family(R.font.theme_syne_700 to FontWeight.Bold)
+private val Inter = family(R.font.theme_inter_400 to FontWeight.Normal, R.font.theme_inter_600 to FontWeight.SemiBold, R.font.theme_inter_700 to FontWeight.Bold)
+private val ZillaSlab = family(R.font.theme_zilla_slab_700 to FontWeight.Bold)
+private val WorkSans = family(R.font.theme_work_sans_400 to FontWeight.Normal, R.font.theme_work_sans_600 to FontWeight.SemiBold,
+    R.font.theme_work_sans_700 to FontWeight.Bold)
+private val YoungSerif = family(R.font.theme_young_serif_400 to FontWeight.Normal)
+private val Karla = family(R.font.theme_karla_400 to FontWeight.Normal, R.font.theme_karla_600 to FontWeight.SemiBold, R.font.theme_karla_700 to FontWeight.Bold)
+private val Overpass = family(R.font.theme_overpass_800 to FontWeight.ExtraBold)
+private val PublicSans = family(R.font.theme_public_sans_400 to FontWeight.Normal, R.font.theme_public_sans_600 to FontWeight.SemiBold,
+    R.font.theme_public_sans_700 to FontWeight.Bold)
 
 /**
  * A theme's type: a display face for page titles and dialog titles, a text face for everything else. [caps] sets page
@@ -87,19 +103,22 @@ private val Outfit = family(R.font.theme_outfit_400 to FontWeight.Normal, R.font
 enum class ThemeType(val display: FontFamily?, val text: FontFamily?, val weight: FontWeight, val caps: Boolean,
     val large: TextUnit, val title: TextUnit, val tracking: TextUnit) {
     Classic(null, null, FontWeight.Bold, false, 34.sp, 22.sp, (-1.4).sp),
-    KilnType(Anton, Archivo, FontWeight.Normal, true, 42.sp, 24.sp, 0.4.sp),
     CremaType(ArchivoBlack, Archivo, FontWeight.Normal, true, 32.sp, 21.sp, (-0.8).sp),
     LinenType(InstrumentSerif, InstrumentSans, FontWeight.Normal, false, 40.sp, 26.sp, (-0.6).sp),
     MatchaType(Fraunces, DmSans, FontWeight.Bold, false, 36.sp, 23.sp, (-1.0).sp),
-    VoltageType(BigShoulders, SpaceGrotesk, FontWeight.Black, true, 46.sp, 26.sp, 0.sp),
     // rc12 (N-276): from the lettering in the owner's mock-ups.
     ZestType(Rubik, Rubik, FontWeight.Black, true, 44.sp, 24.sp, (-1.0).sp),
     MuranoType(BodoniModa, Newsreader, FontWeight.Normal, false, 42.sp, 26.sp, (-0.8).sp),
     PitlaneType(BarlowCondensed, Barlow, FontWeight.ExtraBold, true, 48.sp, 26.sp, (-0.2).sp),
-    ModenaType(DmSerifDisplay, Manrope, FontWeight.Normal, false, 40.sp, 25.sp, (-1.0).sp),
     GalleryType(InstrumentSerif, Jost, FontWeight.Normal, true, 48.sp, 27.sp, (-0.6).sp),
-    GroveType(BebasNeue, Figtree, FontWeight.Normal, true, 50.sp, 28.sp, 0.4.sp),
-    FizzType(Outfit, Outfit, FontWeight.ExtraBold, false, 40.sp, 24.sp, (-1.6).sp);
+    // rc19 (N-287): the seven night themes.
+    ObsidianType(Cinzel, HankenGrotesk, FontWeight.SemiBold, true, 34.sp, 22.sp, 1.2.sp),
+    VelvetType(CormorantItalic, Mulish, FontWeight.SemiBold, false, 44.sp, 28.sp, (-0.4).sp),
+    TideType(Quicksand, NunitoSans, FontWeight.Bold, false, 38.sp, 24.sp, (-0.8).sp),
+    AuroraType(Syne, Inter, FontWeight.Bold, false, 36.sp, 23.sp, (-1.0).sp),
+    IndigoType(ZillaSlab, WorkSans, FontWeight.Bold, false, 40.sp, 25.sp, (-0.6).sp),
+    CognacType(YoungSerif, Karla, FontWeight.Normal, false, 38.sp, 24.sp, (-0.8).sp),
+    SlateType(Overpass, PublicSans, FontWeight.ExtraBold, true, 38.sp, 23.sp, 0.2.sp);
 
     /** The full type set for this theme; Classic is PRISM's Geist set, unchanged. */
     fun typography(): PrismTypography {
@@ -197,38 +216,6 @@ object PrismLooks {
         swatches = listOf("Butter cream" to Color(0xFFF4EAD5), "Forest green" to Color(0xFF1E3B2F), "Hot pink" to Color(0xFFFF3EA5)),
     )
 
-    val Kiln = PrismLook(
-        key = "kiln", name = "Kiln", mood = "Clay, bone and an acid spark", surface = SurfaceKind.Flat,
-        motion = MotionKind.Playful, icons = IconKind.Bold, bar = BarKind.Meniscus, type = ThemeType.KilnType,
-        palette = PrismPalette(
-            dark = true,
-            background = Color(0xFFC15334), surface = Color(0xFFA8482D), well = Color(0xFFAF583E), line = Color(0xFFB46249),
-            ink = Color(0xFFF2E8DC), secondary = Color(0xFFEFDFD2), muted = Color(0xFFEBD3C4), faint = Color(0xFFE3BBAA),
-            accent = Color(0xFFB6FF2E), onAccent = Color(0xFF111111),
-            hero = Color(0xFFF2E8DC), heroRaised = Color(0xFFD7CEC4), onHero = Color(0xFF111111),
-            success = Color(0xFF75FF79), fault = Color(0xFFFFE600), caution = Color(0xFFFFE35A),
-            blue = Color(0xFFB6FF2E), violet = Color(0xFFF2E8DC), green = Color(0xFFB6FF2E), orange = Color(0xFFD3F93A), rose = Color(0xFFB6FF2E),
-            title = Color(0xFFF2E8DC),
-        ),
-        swatches = listOf("Clay red" to Color(0xFFC15334), "Bone white" to Color(0xFFF2E8DC), "Acid green" to Color(0xFFB6FF2E)),
-    )
-
-    val Voltage = PrismLook(
-        key = "voltage", name = "Voltage", mood = "Cobalt, snow and acid lime", surface = SurfaceKind.Flat,
-        motion = MotionKind.Playful, icons = IconKind.Fill, bar = BarKind.Meniscus, type = ThemeType.VoltageType,
-        palette = PrismPalette(
-            dark = true,
-            background = Color(0xFF2A3BF5), surface = Color(0xFF2533D5), well = Color(0xFF3A46D8), line = Color(0xFF4652D9),
-            ink = Color(0xFFF6F4EE), secondary = Color(0xFFDEDEEF), muted = Color(0xFFC5C8F0), faint = Color(0xFFA4AAF1),
-            accent = Color(0xFFD6FF3D), onAccent = Color(0xFF2A3BF5),
-            hero = Color(0xFFF6F4EE), heroRaised = Color(0xFFDBD9D3), onHero = Color(0xFF111111),
-            success = Color(0xFF06E91E), fault = Color(0xFFFFD84D), caution = Color(0xFFFEBE06),
-            blue = Color(0xFFD6FF3D), violet = Color(0xFFF6F4EE), green = Color(0xFFB6FF2E), orange = Color(0xFFE6F943), rose = Color(0xFFD6FF3D),
-            title = Color(0xFFF6F4EE),
-        ),
-        swatches = listOf("Cobalt blue" to Color(0xFF2A3BF5), "Snow white" to Color(0xFFF6F4EE), "Acid lime" to Color(0xFFD6FF3D)),
-    )
-
     /*
      * rc12 (owner: "remove these theme's: Afterhours, polar, signal, sorbet … add the theme added as screenshots"; N-276):
      * seven themes from the owner's palette shots, each with the exact three colours (page, text, accent) and the rest
@@ -299,66 +286,139 @@ object PrismLooks {
         swatches = listOf("Raw linen" to Color(0xFFE0D1BF), "Bottle green" to Color(0xFF01321A), "Crimson" to Color(0xFFBE1838)),
     )
 
-    val Modena = PrismLook(
-        key = "modena", name = "Modena", mood = "Dark brick, bone and Miami blue", surface = SurfaceKind.Glass,
-        motion = MotionKind.Calm, icons = IconKind.Regular, bar = BarKind.Meniscus, type = ThemeType.ModenaType,
+    /*
+     * rc19 (owner: "Remove all the night themes except default one … add four new themes for night mode, so, both day
+     * and night mode have equal theme options"; "add best 7"; N-284, N-287): Kiln, Voltage, Modena, Grove and Fizz went
+     * (removed_features/themes-rc19/); seven night themes came, each with its own fonts (the owner's picks), surface,
+     * motion, icons and bar, kept apart from each other and from the day themes. Text on cards 4.5:1 or better, button
+     * words 4.5:1, titles 3:1, status colours as Beta67Test asks (Rc19Test checks each).
+     */
+    val Obsidian = PrismLook(
+        key = "obsidian", name = "Obsidian", mood = "Volcanic black, smoked glass and molten gold", surface = SurfaceKind.Glass,
+        motion = MotionKind.Calm, icons = IconKind.Light, bar = BarKind.Glass, type = ThemeType.ObsidianType,
         palette = PrismPalette(
             dark = true,
-            background = Color(0xFF2F110B), surface = Color(0xFF4A2319), well = Color(0xFF5B3127), line = Color(0xFF6A3D32),
-            ink = Color(0xFFF2E7D4), secondary = Color(0xFFCAB8A7), muted = Color(0xFFAA9384), faint = Color(0xFF8F7366),
-            accent = Color(0xFF20B2D4), onAccent = Color(0xFF2F110B),
-            hero = Color(0xFFF2E7D4), heroRaised = Color(0xFFDCCFBA), onHero = Color(0xFF2F110B),
-            success = Color(0xFF5BE38A), fault = Color(0xFFFF8A7A), caution = Color(0xFFF7C948),
-            blue = Color(0xFF20B2D4), violet = Color(0xFFF2E7D4), green = Color(0xFF5BE38A), orange = Color(0xFFF49A4E), rose = Color(0xFF20B2D4),
-            title = Color(0xFF20B2D4),
+            background = Color(0xFF0B0B0D), surface = Color(0xFF1A1A1F), well = Color(0xFF24242A), line = Color(0xFF2E2E35),
+            ink = Color(0xFFEDE8DF), secondary = Color(0xFFC3BFB9), muted = Color(0xFFA19E9A), faint = Color(0xFF84817F),
+            accent = Color(0xFFE8B84A), onAccent = Color(0xFF1A1405),
+            hero = Color(0xFFE8B84A), heroRaised = Color(0xFFD3A53E), onHero = Color(0xFF1A1405),
+            success = Color(0xFF5EDB8C), fault = Color(0xFFFF6359), caution = Color(0xFFFF8040),
+            blue = Color(0xFFE8B84A), violet = Color(0xFFEDE8DF), green = Color(0xFF5EDB8C), orange = Color(0xFFFF8040), rose = Color(0xFFE8B84A),
+            title = Color(0xFFE8B84A),
         ),
-        swatches = listOf("Dark brick" to Color(0xFF2F110B), "Bone white" to Color(0xFFF2E7D4), "Miami blue" to Color(0xFF20B2D4)),
+        swatches = listOf("Volcanic black" to Color(0xFF0B0B0D), "Warm white" to Color(0xFFEDE8DF), "Molten gold" to Color(0xFFE8B84A)),
     )
 
-    val Grove = PrismLook(
-        key = "grove", name = "Grove", mood = "Forest, stone cream and electric orange", surface = SurfaceKind.Flat,
-        motion = MotionKind.Playful, icons = IconKind.Regular, bar = BarKind.Meniscus, type = ThemeType.GroveType,
+    val Velvet = PrismLook(
+        key = "velvet", name = "Velvet", mood = "Aubergine, blush and champagne", surface = SurfaceKind.Glass,
+        motion = MotionKind.Calm, icons = IconKind.Duotone, bar = BarKind.Meniscus, type = ThemeType.VelvetType,
         palette = PrismPalette(
             dark = true,
-            background = Color(0xFF0B4A35), surface = Color(0xFF083D2C), well = Color(0xFF0F4E39), line = Color(0xFF1A5A45),
-            ink = Color(0xFFEFE7D6), secondary = Color(0xFFC3C7B6), muted = Color(0xFF93A392), faint = Color(0xFF7B9281),
-            accent = Color(0xFFFF5A10), onAccent = Color(0xFF140A04),
-            hero = Color(0xFFEFE7D6), heroRaised = Color(0xFFD8D0BF), onHero = Color(0xFF0B4A35),
-            success = Color(0xFF7DF0A8), fault = Color(0xFFFF8A80), caution = Color(0xFFFFD66B),
-            blue = Color(0xFFFF5A10), violet = Color(0xFFEFE7D6), green = Color(0xFF7DF0A8), orange = Color(0xFFFF8A4C), rose = Color(0xFFFF5A10),
-            title = Color(0xFFEFE7D6),
+            background = Color(0xFF1C0F1E), surface = Color(0xFF2C1A2F), well = Color(0xFF382339), line = Color(0xFF452D46),
+            ink = Color(0xFFF6E7EC), secondary = Color(0xFFCEBEC6), muted = Color(0xFFAD9DA8), faint = Color(0xFF91808E),
+            accent = Color(0xFFF2C9A0), onAccent = Color(0xFF2A1508),
+            hero = Color(0xFF3A2340), heroRaised = Color(0xFF472C4D), onHero = Color(0xFFF6E7EC),
+            success = Color(0xFF7BE3A4), fault = Color(0xFFFF6B86), caution = Color(0xFFFFB347),
+            blue = Color(0xFFF2C9A0), violet = Color(0xFFF6E7EC), green = Color(0xFF7BE3A4), orange = Color(0xFFFFB347), rose = Color(0xFFF2C9A0),
+            title = Color(0xFFF2C9A0),
         ),
-        swatches = listOf("Forest green" to Color(0xFF0B4A35), "Stone cream" to Color(0xFFEFE7D6), "Electric orange" to Color(0xFFFF5A10)),
+        swatches = listOf("Aubergine" to Color(0xFF1C0F1E), "Blush white" to Color(0xFFF6E7EC), "Champagne" to Color(0xFFF2C9A0)),
     )
 
-    val Fizz = PrismLook(
-        key = "fizz", name = "Fizz", mood = "Tangerine, white and acid lime", surface = SurfaceKind.Flat,
-        motion = MotionKind.Electric, icons = IconKind.Duotone, bar = BarKind.Meniscus, type = ThemeType.FizzType,
+    val Tide = PrismLook(
+        key = "tide", name = "Tide", mood = "Deep teal, sea foam and glowing cyan", surface = SurfaceKind.Glass,
+        motion = MotionKind.Playful, icons = IconKind.Regular, bar = BarKind.Meniscus, type = ThemeType.TideType,
         palette = PrismPalette(
             dark = true,
-            background = Color(0xFFEE5001), surface = Color(0xFFA23600), well = Color(0xFFB23D03), line = Color(0xFFC44606),
-            ink = Color(0xFFFCFFFF), secondary = Color(0xFFFDF4EE), muted = Color(0xFFF2E4DA), faint = Color(0xFFE2CFC4),
-            accent = Color(0xFFC8FD03), onAccent = Color(0xFF161616),
-            hero = Color(0xFF161616), heroRaised = Color(0xFF2A2A2A), onHero = Color(0xFFFCFFFF),
-            success = Color(0xFFA6FFD0), fault = Color(0xFFFFF06A), caution = Color(0xFFFFE7C4),
-            blue = Color(0xFFC8FD03), violet = Color(0xFFFCFFFF), green = Color(0xFFA6FFD0), orange = Color(0xFFFFB27A), rose = Color(0xFFC8FD03),
-            title = Color(0xFFFCFFFF),
+            background = Color(0xFF06191C), surface = Color(0xFF0F2A2E), well = Color(0xFF163539), line = Color(0xFF1E4045),
+            ink = Color(0xFFE2F2EE), secondary = Color(0xFFB8CAC8), muted = Color(0xFF96AAA9), faint = Color(0xFF788E8E),
+            accent = Color(0xFF3BE8E0), onAccent = Color(0xFF03201F),
+            hero = Color(0xFF123A3F), heroRaised = Color(0xFF1A474C), onHero = Color(0xFFE2F2EE),
+            success = Color(0xFF8CF08A), fault = Color(0xFFFF7A6B), caution = Color(0xFFFFC857),
+            blue = Color(0xFF3BE8E0), violet = Color(0xFFE2F2EE), green = Color(0xFF8CF08A), orange = Color(0xFFFFC857), rose = Color(0xFF3BE8E0),
+            title = Color(0xFF3BE8E0),
         ),
-        swatches = listOf("Tangerine orange" to Color(0xFFEE5001), "White" to Color(0xFFFCFFFF), "Acid lime" to Color(0xFFC8FD03)),
+        swatches = listOf("Deep teal" to Color(0xFF06191C), "Sea-foam white" to Color(0xFFE2F2EE), "Glowing cyan" to Color(0xFF3BE8E0)),
+    )
+
+    val Aurora = PrismLook(
+        key = "aurora", name = "Aurora", mood = "Night sky, star white and a mint glow", surface = SurfaceKind.Glass,
+        motion = MotionKind.Electric, icons = IconKind.Fill, bar = BarKind.Glass, type = ThemeType.AuroraType,
+        palette = PrismPalette(
+            dark = true,
+            background = Color(0xFF0A0D1A), surface = Color(0xFF161A2E), well = Color(0xFF1F2440), line = Color(0xFF282E4D),
+            ink = Color(0xFFECEFFA), secondary = Color(0xFFC1C4D1), muted = Color(0xFF9FA2B1), faint = Color(0xFF818494),
+            accent = Color(0xFF7CF5C4), onAccent = Color(0xFF04221A),
+            hero = Color(0xFF1E2342), heroRaised = Color(0xFF282E55), onHero = Color(0xFFECEFFA),
+            success = Color(0xFFB5F26B), fault = Color(0xFFFF6E8A), caution = Color(0xFFFFC266),
+            blue = Color(0xFF7CF5C4), violet = Color(0xFFECEFFA), green = Color(0xFFB5F26B), orange = Color(0xFFFFC266), rose = Color(0xFF7CF5C4),
+            title = Color(0xFFECEFFA),
+        ),
+        swatches = listOf("Night sky" to Color(0xFF0A0D1A), "Star white" to Color(0xFFECEFFA), "Mint glow" to Color(0xFF7CF5C4)),
+    )
+
+    val Indigo = PrismLook(
+        key = "indigo", name = "Indigo", mood = "Indigo dye, raw cotton and saffron", surface = SurfaceKind.Flat,
+        motion = MotionKind.Classic, icons = IconKind.Regular, bar = BarKind.Meniscus, type = ThemeType.IndigoType,
+        palette = PrismPalette(
+            dark = true,
+            background = Color(0xFF0E1430), surface = Color(0xFF1B2348), well = Color(0xFF232C55), line = Color(0xFF2D3762),
+            ink = Color(0xFFF1ECE0), secondary = Color(0xFFC6C4C2), muted = Color(0xFFA4A4A9), faint = Color(0xFF868894),
+            accent = Color(0xFFF4B23C), onAccent = Color(0xFF1E1300),
+            hero = Color(0xFFF1ECE0), heroRaised = Color(0xFFDCD6C9), onHero = Color(0xFF0E1430),
+            success = Color(0xFF7DE3A0), fault = Color(0xFFFF7A85), caution = Color(0xFFFFE45C),
+            blue = Color(0xFFF4B23C), violet = Color(0xFFF1ECE0), green = Color(0xFF7DE3A0), orange = Color(0xFFF4B23C), rose = Color(0xFFF4B23C),
+            title = Color(0xFFF1ECE0),
+        ),
+        swatches = listOf("Indigo dye" to Color(0xFF0E1430), "Raw cotton" to Color(0xFFF1ECE0), "Saffron" to Color(0xFFF4B23C)),
+    )
+
+    val Cognac = PrismLook(
+        key = "cognac", name = "Cognac", mood = "Dark leather, cream and cherry", surface = SurfaceKind.Flat,
+        motion = MotionKind.Calm, icons = IconKind.Regular, bar = BarKind.Meniscus, type = ThemeType.CognacType,
+        palette = PrismPalette(
+            dark = true,
+            background = Color(0xFF1A110C), surface = Color(0xFF2B1D15), well = Color(0xFF36261C), line = Color(0xFF433024),
+            ink = Color(0xFFF3E6D3), secondary = Color(0xFFCBBEAD), muted = Color(0xFFAB9E8F), faint = Color(0xFF8F8274),
+            accent = Color(0xFFD8304A), onAccent = Color(0xFFFFFFFF),
+            hero = Color(0xFFF3E6D3), heroRaised = Color(0xFFDED0BC), onHero = Color(0xFF1A110C),
+            success = Color(0xFF8FD9A0), fault = Color(0xFFFF7348), caution = Color(0xFFFFCB5C),
+            blue = Color(0xFFFF7A8C), violet = Color(0xFFF3E6D3), green = Color(0xFF8FD9A0), orange = Color(0xFFFFB067), rose = Color(0xFFFF7A8C),
+            title = Color(0xFFF3E6D3),
+        ),
+        swatches = listOf("Dark leather" to Color(0xFF1A110C), "Cream" to Color(0xFFF3E6D3), "Cherry" to Color(0xFFD8304A)),
+    )
+
+    val Slate = PrismLook(
+        key = "slate", name = "Slate", mood = "Wet slate, chalk and signal yellow", surface = SurfaceKind.Flat,
+        motion = MotionKind.Crisp, icons = IconKind.Bold, bar = BarKind.Glass, type = ThemeType.SlateType,
+        palette = PrismPalette(
+            dark = true,
+            background = Color(0xFF14181D), surface = Color(0xFF222830), well = Color(0xFF2B323B), line = Color(0xFF353D47),
+            ink = Color(0xFFECEEF0), secondary = Color(0xFFC4C6CA), muted = Color(0xFFA3A7AB), faint = Color(0xFF878B90),
+            accent = Color(0xFFFFD23F), onAccent = Color(0xFF161300),
+            hero = Color(0xFF2B323B), heroRaised = Color(0xFF353D47), onHero = Color(0xFFECEEF0),
+            success = Color(0xFF6FE08F), fault = Color(0xFFFF6B6B), caution = Color(0xFFFF9A3C),
+            blue = Color(0xFFFFD23F), violet = Color(0xFFECEEF0), green = Color(0xFF6FE08F), orange = Color(0xFFFF9A3C), rose = Color(0xFFFFD23F),
+            title = Color(0xFFECEEF0),
+        ),
+        swatches = listOf("Wet slate" to Color(0xFF14181D), "Chalk" to Color(0xFFECEEF0), "Signal yellow" to Color(0xFFFFD23F)),
     )
 
     /** Every theme, light ones first. */
-    val all: List<PrismLook> = listOf(Light, Crema, Linen, Matcha, Zest, Murano, Pitlane, Gallery, Dark, Kiln, Voltage, Modena, Grove, Fizz)
+    val all: List<PrismLook> = listOf(Light, Crema, Linen, Matcha, Zest, Murano, Pitlane, Gallery,
+        Dark, Obsidian, Velvet, Tide, Aurora, Indigo, Cognac, Slate)
     val light: List<PrismLook> get() = all.filter { !it.dark }
     val dark: List<PrismLook> get() = all.filter { it.dark }
 
     fun of(key: String?): PrismLook = all.firstOrNull { it.key == key } ?: if (retired[key] == "dark") Dark else Light
 
     /**
-     * rc12: themes removed (removed_features/themes-rc11/), and what a phone that had one shows instead: Sorbet's light
-     * page becomes Light, the three dark ones Dark.
+     * Themes removed, and what a phone that had one shows instead: rc12's (removed_features/themes-rc11/) Sorbet's light
+     * page becomes Light, the three dark ones Dark; rc19's five night themes (removed_features/themes-rc19/) become Dark.
      */
-    val retired: Map<String, String> = mapOf("sorbet" to "light", "polar" to "dark", "afterhours" to "dark", "signal" to "dark")
+    val retired: Map<String, String> = mapOf("sorbet" to "light", "polar" to "dark", "afterhours" to "dark", "signal" to "dark",
+        "kiln" to "dark", "voltage" to "dark", "modena" to "dark", "grove" to "dark", "fizz" to "dark")
 
     /** A saved theme [key] that still exists, or what replaces a removed one ([retired]), else [fallback]. */
     fun kept(key: String, fallback: String): String = if (all.any { it.key == key }) key else retired[key] ?: fallback

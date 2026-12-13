@@ -66,9 +66,8 @@ class Beta67Test {
             listOf("success" to p.success, "caution" to p.caution, "fault" to p.fault).forEach { (role, c) ->
                 assertTrue("${look.name} $role on cards: ${contrast(c, p.surface)}", contrast(c, p.surface) >= 4.5f)
                 assertTrue("${look.name} $role on the page: ${contrast(c, p.background)}", contrast(c, p.background) >= page)
-                // Not mistaken for the theme's titles or buttons. The one exception: on Kiln's clay a red that reads at 4.5:1 is
-                // near-white, so its errors look like its bone text and rely on their words (legibility first).
-                if (!(look == PrismLooks.Kiln && role == "fault")) assertTrue("${look.name} $role vs title", distance(c, p.title) > 0.18f)
+                // Not mistaken for the theme's titles or buttons (rc19: Kiln, whose clay allowed no other red, is gone).
+                assertTrue("${look.name} $role vs title", distance(c, p.title) > 0.18f)
                 assertTrue("${look.name} $role vs accent", distance(c, p.accent) > 0.18f)
             }
             // The three tell apart from one another.

@@ -322,8 +322,8 @@ fun brightAccent(): Color {
 
 /**
  * rc3: the theme's colour for a mark on white (the player's unlock knob): its accent where that reads on white (at
- * least 2.5:1, so Grove's orange and Gallery's crimson stay), else its page colour (Fizz's tangerine), then its other
- * colours (Voltage's cobalt, Kiln's clay), else near black.
+ * least 2.5:1, so Cognac's cherry and Gallery's crimson stay), else its page colour, then its other colours (Slate's
+ * slate behind its yellow, Aurora's night behind its mint), else near black.
  */
 @Composable
 fun accentOnWhite(): Color {

@@ -133,12 +133,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- rc19: the Kiln theme was removed (removed_features/themes-rc19/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps PRISM in its launcher until AppIcons.moveOffRetired moves it. -->
         <activity-alias
             android:name=".IconKiln"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_kiln"
-            android:roundIcon="@mipmap/ic_prism_kiln"
+            android:icon="@mipmap/ic_prism_dark"
+            android:roundIcon="@mipmap/ic_prism_dark"
             android:targetActivity=".PrismActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -184,12 +185,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- rc19: the Voltage theme was removed (removed_features/themes-rc19/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps PRISM in its launcher until AppIcons.moveOffRetired moves it. -->
         <activity-alias
             android:name=".IconVoltage"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_voltage"
-            android:roundIcon="@mipmap/ic_prism_voltage"
+            android:icon="@mipmap/ic_prism_dark"
+            android:roundIcon="@mipmap/ic_prism_dark"
             android:targetActivity=".PrismActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -245,24 +247,52 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- rc19: the Modena theme was removed (removed_features/themes-rc19/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps PRISM in its launcher until AppIcons.moveOffRetired moves it. -->
         <activity-alias
             android:name=".IconModena"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_modena"
-            android:roundIcon="@mipmap/ic_prism_modena"
+            android:icon="@mipmap/ic_prism_dark"
+            android:roundIcon="@mipmap/ic_prism_dark"
             android:targetActivity=".PrismActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- rc19: the Grove theme was removed (removed_features/themes-rc19/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps PRISM in its launcher until AppIcons.moveOffRetired moves it. -->
         <activity-alias
             android:name=".IconGrove"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_grove"
-            android:roundIcon="@mipmap/ic_prism_grove"
+            android:icon="@mipmap/ic_prism_dark"
+            android:roundIcon="@mipmap/ic_prism_dark"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- rc19: the Fizz theme was removed (removed_features/themes-rc19/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps PRISM in its launcher until AppIcons.moveOffRetired moves it. -->
+        <activity-alias
+            android:name=".IconFizz"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_dark"
+            android:roundIcon="@mipmap/ic_prism_dark"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- rc19 (N-287): the seven night themes' icons. -->
+        <activity-alias
+            android:name=".IconObsidian"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_obsidian"
+            android:roundIcon="@mipmap/ic_prism_obsidian"
             android:targetActivity=".PrismActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -270,11 +300,71 @@
             </intent-filter>
         </activity-alias>
         <activity-alias
-            android:name=".IconFizz"
+            android:name=".IconVelvet"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_fizz"
-            android:roundIcon="@mipmap/ic_prism_fizz"
+            android:icon="@mipmap/ic_prism_velvet"
+            android:roundIcon="@mipmap/ic_prism_velvet"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconTide"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_tide"
+            android:roundIcon="@mipmap/ic_prism_tide"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconAurora"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_aurora"
+            android:roundIcon="@mipmap/ic_prism_aurora"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconIndigo"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_indigo"
+            android:roundIcon="@mipmap/ic_prism_indigo"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconCognac"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_cognac"
+            android:roundIcon="@mipmap/ic_prism_cognac"
+            android:targetActivity=".PrismActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconSlate"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/ic_prism_slate"
+            android:roundIcon="@mipmap/ic_prism_slate"
             android:targetActivity=".PrismActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

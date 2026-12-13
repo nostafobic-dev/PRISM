@@ -81,7 +81,8 @@ class Rc12Test {
 
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context get() = compose.activity
-    private val added = listOf("zest", "murano", "pitlane", "gallery", "modena", "grove", "fizz")
+    // rc19: Modena, Grove and Fizz left again (removed_features/themes-rc19/; Rc19Test has the night themes).
+    private val added = listOf("zest", "murano", "pitlane", "gallery")
 
     @After fun reset() { PrismStyle.set(Styles()); SheetBlurForTests.on = false; SheetBlurForTests.off = false }
 
@@ -158,8 +159,8 @@ class Rc12Test {
             val settled = frames.last()
             val tile = context.getColor(AppIcons.tiles.getValue(name))
             val p = PrismLooks.of(name).palette
-            val mark = mapOf("zest" to p.background, "murano" to p.accent, "pitlane" to p.surface, "gallery" to p.background,
-                "modena" to p.accent, "grove" to p.background, "fizz" to p.background).getValue(name).toArgb()
+            val mark = mapOf("zest" to p.background, "murano" to p.accent, "pitlane" to p.surface, "gallery" to p.background)
+                .getValue(name).toArgb()
             assertTrue("$name: its tile colour", count(settled, tile) > 900)
             assertTrue("$name: its mark colour (${count(settled, mark)})", count(settled, mark) > 600)
             compose.mainClock.advanceTimeBy(600)

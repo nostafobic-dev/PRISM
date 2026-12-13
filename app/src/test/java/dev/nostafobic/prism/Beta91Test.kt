@@ -386,12 +386,12 @@ class Beta91Test {
             assertFalse("${plain.name} keeps the pages' colours", css.contains("--ground") || css.contains("@font-face") || css.contains(rules.trim()))
         }
         val day = WebThemes.css(PrismLooks.Zest, rules)
-        val night = WebThemes.css(PrismLooks.Modena, rules)
+        val night = WebThemes.css(PrismLooks.Cognac, rules)
         assertFalse(day.contains("prefers-color-scheme")); assertFalse(night.contains("prefers-color-scheme"))
         assertTrue(day.contains("--accent:#954bf6")); assertTrue(day.contains("--ground:#fcda25")); assertTrue(day.contains("--caps:uppercase"))
-        assertTrue(night.contains("--accent:#20b2d4")); assertTrue(night.contains("--ground:#2f110b")); assertTrue(night.contains("color-scheme:dark"))
+        assertTrue(night.contains("--accent:#d8304a")); assertTrue(night.contains("--ground:#1a110c")); assertTrue(night.contains("color-scheme:dark"))
         assertTrue(day.contains("font-family:\"PRISM Day Display\";src:url(\"/font/theme_rubik_900.ttf\")"))
-        assertTrue(night.contains("font-family:\"PRISM Night Text\";src:url(\"/font/theme_manrope_400.ttf\")"))
+        assertTrue(night.contains("font-family:\"PRISM Night Text\";src:url(\"/font/theme_karla_400.ttf\")"))
         val css = day
         // Every theme's fonts are there to serve.
         PrismLooks.all.filter { it.themed }.forEach { look ->

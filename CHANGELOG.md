@@ -2,6 +2,35 @@
 
 Newest first.
 
+## 2.0.0-rc19 · 2026-12-13
+
+Part C of the owner's batch (NEXT_SESSION › rc17–rc19 plan): night gets as many themes as day. Decision N-287.
+
+**Removed**
+- **Kiln, Voltage, Modena, Grove and Fizz** (the owner: "Remove all the night themes except default one"). They are kept in `removed_features/themes-rc19/` with a note on how to bring one back. A phone that used one opens in **Dark**; a phone whose app icon was one of them gets the Dark icon at the next start (PRISM never disappears from the launcher).
+
+**New: seven night themes**, so day and night have eight each. Each has its own fonts (your picks), colours, surface, motion, icons, tab bar, app icon, splash colour, opening, texture and hub web theme:
+- **Obsidian:** volcanic black, smoked glass and molten gold. Cinzel titles in capitals and Hanken Grotesk. Glassy ripples. The opening: ripples on black glass, then gold rises through the mark.
+- **Velvet:** aubergine, blush and champagne. Cormorant Garamond italic titles and Mulish. Deep velvet folds. The opening: two drapes part.
+- **Tide:** deep teal, sea foam and glowing cyan. Quicksand titles and Nunito Sans. Water caustics. The opening: water rises in the tile, the mark bobs up.
+- **Aurora:** night sky, star white and a mint glow. Syne titles and Inter. Aurora ribbons and star dust. The opening: stars, sweeping ribbons, the mark lights up piece by piece.
+- **Indigo:** indigo dye, raw cotton and saffron. Zilla Slab titles and Work Sans. Shibori rings. The opening: a saffron cloth unfolds, then stitches run under the name.
+- **Cognac:** dark leather, cream and cherry. Young Serif titles and Karla. Pebbled leather. The opening: a cherry seal drops and spreads, the mark is pressed in.
+- **Slate:** wet slate, chalk and signal yellow. Overpass titles in capitals and Public Sans. Cleft slate layers. The opening: slate layers stack, a yellow sign flips over them.
+
+**Changed**
+- **Cognac's cherry is a shade deeper** (#D8304A, planned as #E0344B) so its white button words read at 4.5:1.
+- **Tide and Aurora** both glow cyan-green, as planned. They are kept apart: Tide is teal with a cyan accent and rounded type; Aurora is navy with a mint accent and wide type.
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc19 (327)`.
+- [ ] **You → Themes, Night:** eight themes: Dark, Obsidian, Velvet, Tide, Aurora, Indigo, Cognac, Slate. Kiln, Voltage, Modena, Grove and Fizz are gone.
+- [ ] If your night theme was one of the removed five, PRISM opens in **Dark**. If your app icon was one of them, it is the Dark icon after PRISM's next start, and PRISM is still in the launcher.
+- [ ] Pick each new night theme (Night at the top). Check its page, a pop-up, the tab bar and a long list while scrolling: the texture is clear, the words read easily (also the grey ones), and the buttons' words are legible.
+- [ ] Close PRISM from recents and open it in each new theme: the splash screen is the theme's colour, and the opening ends on that theme's app icon.
+- [ ] **You → App icon:** the seven new icons are there; choose one: the launcher shows it.
+- [ ] Open the hub in a browser with a new night theme on: the page has its colours, fonts and texture.
+
 ## 2.0.0-rc18 · 2026-12-13
 
 Part B of the owner's batch (NEXT_SESSION › rc17–rc19 plan): a texture for every theme that stays, clear like the owner's example. Decision N-286.

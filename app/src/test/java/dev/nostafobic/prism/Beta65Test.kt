@@ -37,11 +37,12 @@ class Beta65ThemesTest {
         val (x, y) = listOf(lum(a), lum(b)).sortedDescending(); return (x + 0.05) / (y + 0.05)
     }
 
-    @Test fun fourteenThemesWithLightAndDarkUnchanged() {
+    @Test fun sixteenThemesWithLightAndDarkUnchanged() {
         // rc12 (N-276): Sorbet, Polar, Afterhours and Signal retired; Zest, Murano, Pitlane, Gallery, Modena, Grove, Fizz came.
-        assertEquals(14, PrismLooks.all.size)
+        // rc19 (N-287): Kiln, Voltage, Modena, Grove and Fizz retired; seven night themes came, eight by day and eight by night.
+        assertEquals(16, PrismLooks.all.size)
         assertEquals(listOf("light", "crema", "linen", "matcha", "zest", "murano", "pitlane", "gallery"), PrismLooks.light.map { it.key })
-        assertEquals(listOf("dark", "kiln", "voltage", "modena", "grove", "fizz"), PrismLooks.dark.map { it.key })
+        assertEquals(listOf("dark", "obsidian", "velvet", "tide", "aurora", "indigo", "cognac", "slate"), PrismLooks.dark.map { it.key })
         // The defaults are exactly the palettes PRISM had.
         assertEquals(dev.nostafobic.prism.design.LightPalette, PrismLooks.Light.palette)
         assertEquals(dev.nostafobic.prism.design.DarkPalette, PrismLooks.Dark.palette)
@@ -50,14 +51,17 @@ class Beta65ThemesTest {
 
     @Test fun theOwnersExactColours() {
         // Main = page, second = titles, accent = buttons, as read from the reference videos.
-        val exact = mapOf("kiln" to Triple(0xFFC15334, 0xFFF2E8DC, 0xFFB6FF2E),
+        val exact = mapOf(
             "crema" to Triple(0xFFFDE152, 0xFF2B1A12, 0xFF2340FF), "linen" to Triple(0xFFF5EFE3, 0xFF222222, 0xFF2346FF),
-            "matcha" to Triple(0xFFF4EAD5, 0xFF1E3B2F, 0xFFFF3EA5), "voltage" to Triple(0xFF2A3BF5, 0xFFF6F4EE, 0xFFD6FF3D),
+            "matcha" to Triple(0xFFF4EAD5, 0xFF1E3B2F, 0xFFFF3EA5),
             // rc12: from the owner's palette shots.
             "zest" to Triple(0xFFFCDA25, 0xFF2A272C, 0xFF954BF6), "murano" to Triple(0xFFDCA997, 0xFF5C1310, 0xFF23B781),
             "pitlane" to Triple(0xFFC6C6D2, 0xFF121216, 0xFF7C23EB), "gallery" to Triple(0xFFE0D1BF, 0xFF01321A, 0xFFBE1838),
-            "modena" to Triple(0xFF2F110B, 0xFFF2E7D4, 0xFF20B2D4), "grove" to Triple(0xFF0B4A35, 0xFFEFE7D6, 0xFFFF5A10),
-            "fizz" to Triple(0xFFEE5001, 0xFFFCFFFF, 0xFFC8FD03))
+            // rc19 (N-284, N-287): the night themes as planned with the owner (Cognac's cherry a shade deeper, so white reads on it).
+            "obsidian" to Triple(0xFF0B0B0D, 0xFFEDE8DF, 0xFFE8B84A), "velvet" to Triple(0xFF1C0F1E, 0xFFF6E7EC, 0xFFF2C9A0),
+            "tide" to Triple(0xFF06191C, 0xFFE2F2EE, 0xFF3BE8E0), "aurora" to Triple(0xFF0A0D1A, 0xFFECEFFA, 0xFF7CF5C4),
+            "indigo" to Triple(0xFF0E1430, 0xFFF1ECE0, 0xFFF4B23C), "cognac" to Triple(0xFF1A110C, 0xFFF3E6D3, 0xFFD8304A),
+            "slate" to Triple(0xFF14181D, 0xFFECEEF0, 0xFFFFD23F))
         exact.forEach { (key, colours) ->
             val look = PrismLooks.of(key)
             assertEquals(key, colours.toList().map { androidx.compose.ui.graphics.Color(it) }, look.swatches.map { it.second })
@@ -91,7 +95,7 @@ class Beta65Test {
 
     private fun shootThemes(destination: Destination, tag: String) {
         val store = GrabStore.get(compose.activity)
-        var key by androidx.compose.runtime.mutableStateOf("kiln")
+        var key by androidx.compose.runtime.mutableStateOf("indigo")
         compose.mainClock.autoAdvance = false
         compose.setContent {
             androidx.compose.runtime.key(key) { PrismApp(store, Incoming(), {}, destination) }
@@ -114,7 +118,7 @@ class Beta65Test {
         compose.setContent {
             PrismTheme(look = PrismLooks.Linen) {
                 Column(Modifier.fillMaxSize().background(PrismColors.Background).padding(PrismSpace.l)) {
-                    ThemeGallery(GrabStore.get(compose.activity), Preferences(dayLook = "linen", nightLook = "grove"))
+                    ThemeGallery(GrabStore.get(compose.activity), Preferences(dayLook = "linen", nightLook = "tide"))
                 }
             }
         }

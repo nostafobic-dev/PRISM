@@ -185,16 +185,16 @@ class Rc16Test {
         assertEquals("six 48 dp icon cells", 6, iconColumns(296.dp))
         assertEquals("five where six would be under 48 dp", 5, iconColumns(280.dp))
         val keys = (PrismLooks.light + PrismLooks.dark).map { it.key }
-        val order = iconOrder(keys, current = "grove", day = "linen", night = "grove")
-        assertEquals("in use, then the day theme's", listOf("grove", "linen"), order.take(2))
+        val order = iconOrder(keys, current = "tide", day = "linen", night = "tide")
+        assertEquals("in use, then the day theme's", listOf("tide", "linen"), order.take(2))
         assertEquals("every icon once", keys.toSet(), order.toSet())
         assertEquals(keys.size, order.size)
     }
 
     @Test fun theIconRowOpensToEveryIcon() {
         compose.setContent {
-            PrismTheme(look = PrismLooks.Grove) {
-                Column(Modifier.fillMaxSize().background(PrismLooks.Grove.palette.background).padding(16.dp).width(296.dp),
+            PrismTheme(look = PrismLooks.Tide) {
+                Column(Modifier.fillMaxSize().background(PrismLooks.Tide.palette.background).padding(16.dp).width(296.dp),
                     verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) { AppIconSettings() }
             }
         }
@@ -202,10 +202,10 @@ class Rc16Test {
         fun icons() = compose.onAllNodes(hasContentDescription(" icon", substring = true)).fetchSemanticsNodes()
             .filter { node -> node.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].none { it.startsWith("Show ") } }
         assertEquals("five, and the cell that opens the rest", 5, icons().size)
-        compose.onNodeWithContentDescription("Show all 14 icons").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithContentDescription("Show all 16 icons").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
         val all = icons()
-        assertEquals(14, all.size)
+        assertEquals(16, all.size)
         val widths = all.map { it.boundsInRoot.width }
         val density = context.resources.displayMetrics.density
         assertTrue("every cell the same, at least 48 dp: $widths", widths.max() - widths.min() < 1.5f && widths.min() >= 48 * density - 1)
@@ -240,7 +240,7 @@ class Rc16Test {
     private fun everyCardOfYou(look: dev.nostafobic.prism.design.PrismLook, name: String) {
         val profile = CloudProfile("ISeeBlueZz", "IseeBlueZz")
         val store = GrabStore.get(context)
-        store.setPreferences { it.copy(dayLook = "linen", nightLook = "grove") }
+        store.setPreferences { it.copy(dayLook = "linen", nightLook = "tide") }
         AppLock.set(context, true)
         AppLock.setAfter(context, 120_000)
         compose.setContent {
@@ -266,19 +266,19 @@ class Rc16Test {
     @Test fun lookAtEveryCardOfYouByDay() = everyCardOfYou(PrismLooks.Linen, "light")
 
     @Config(qualifiers = "w411dp-h2800dp-xxhdpi")
-    @Test fun lookAtEveryCardOfYouByNight() = everyCardOfYou(PrismLooks.Grove, "dark")
+    @Test fun lookAtEveryCardOfYouByNight() = everyCardOfYou(PrismLooks.Tide, "dark")
 
     /** The real pop-up, its top and after scrolling to App lock, with the glass on. */
     @Test fun lookAtTheYouSheet() {
         SheetBlurForTests.on = true
         val store = GrabStore.get(context)
-        store.setPreferences { it.copy(dayLook = "linen", nightLook = "grove", theme = "dark") }
+        store.setPreferences { it.copy(dayLook = "linen", nightLook = "tide", theme = "dark") }
         AppLock.set(context, true)
         AppLock.setAfter(context, 120_000)
         compose.setContent {
             val prefs by store.settings.collectAsState()
-            PrismTheme(look = PrismLooks.Grove) {
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(PrismLooks.Grove.palette.background, PrismLooks.Grove.palette.accent)))) {
+            PrismTheme(look = PrismLooks.Tide) {
+                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(PrismLooks.Tide.palette.background, PrismLooks.Tide.palette.accent)))) {
                     YouSheet(store, prefs, CloudProfile("ISeeBlueZz", "IseeBlueZz"), null, Side.Media, {}, {}, {}, {})
                 }
             }

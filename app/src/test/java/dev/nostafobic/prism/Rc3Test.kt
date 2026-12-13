@@ -152,9 +152,10 @@ class Rc3Test {
             val contrast = 1.05f / (ink.luminance() + 0.05f)
             assertTrue("${look.name}: ${Integer.toHexString(ink.toArgb())} on white ($contrast)", contrast >= 2.5f)
         }
-        assertEquals("Voltage: its cobalt, not the lime", PrismLooks.Voltage.palette.background, onWhite(PrismLooks.Voltage.palette))
-        assertEquals("Grove: its orange", PrismLooks.Grove.palette.accent, onWhite(PrismLooks.Grove.palette))
-        assertEquals("Fizz: its tangerine, not the lime", PrismLooks.Fizz.palette.background, onWhite(PrismLooks.Fizz.palette))
+        // rc19: Voltage, Grove and Fizz went; the night themes whose accent is too light for white use their page instead.
+        assertEquals("Slate: its slate, not the yellow", PrismLooks.Slate.palette.background, onWhite(PrismLooks.Slate.palette))
+        assertEquals("Cognac: its cherry", PrismLooks.Cognac.palette.accent, onWhite(PrismLooks.Cognac.palette))
+        assertEquals("Aurora: its night, not the mint", PrismLooks.Aurora.palette.background, onWhite(PrismLooks.Aurora.palette))
         assertEquals("Murano: its jade", PrismLooks.Murano.palette.accent, onWhite(PrismLooks.Murano.palette))
     }
 
@@ -190,8 +191,8 @@ class Rc3Test {
 
     @Test fun lookAtTheIconGridOnANarrowSheetAndTheWhiteUnlockKnob() {
         compose.setContent {
-            PrismTheme(look = PrismLooks.Voltage) {
-                Column(Modifier.fillMaxSize().background(PrismLooks.Voltage.palette.background).padding(16.dp)) {
+            PrismTheme(look = PrismLooks.Slate) {
+                Column(Modifier.fillMaxSize().background(PrismLooks.Slate.palette.background).padding(16.dp)) {
                     // The owner's phone: a sheet narrower than six 48 dp icons and their gaps.
                     Column(Modifier.width(300.dp)) { AppIconSettings() }
                     androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp))
@@ -201,12 +202,12 @@ class Rc3Test {
         }
         compose.mainClock.advanceTimeBy(800)
         // rc16: the row opens to every icon.
-        compose.onNodeWithContentDescription("Show all 14 icons").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithContentDescription("Show all 16 icons").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.mainClock.advanceTimeBy(800)
         save(frame(), "rc3-icons-and-unlock")
         val icons = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription(" icon", substring = true)).fetchSemanticsNodes()
             .filter { node -> node.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].none { it.startsWith("Show ") } }
-        assertEquals("all fourteen icons", 14, icons.size)
+        assertEquals("all sixteen icons", 16, icons.size)
         val widths = icons.map { it.boundsInRoot.width }
         assertTrue("every icon slot is the same size (none squeezed): $widths", widths.max() - widths.min() < 1.5f)
     }

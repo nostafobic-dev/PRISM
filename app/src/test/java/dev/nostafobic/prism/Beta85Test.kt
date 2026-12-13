@@ -76,7 +76,7 @@ class Beta85Test {
     }
 
     @Test fun everyThemeHasALauncherIconAndOneIsOnAtATime() {
-        assertEquals(14, AppIcons.keys.size)
+        assertEquals(16, AppIcons.keys.size)
         assertEquals(PrismLooks.all.map { it.key }.toSet(), AppIcons.keys.toSet())
         // Each icon is a launcher entry in the manifest (the default keeps the old .MainActivity name).
         for (key in AppIcons.keys) {
@@ -85,14 +85,14 @@ class Beta85Test {
         }
         assertEquals("dev.nostafobic.prism.MainActivity", AppIcons.alias("light"))
         assertEquals(AppIcons.DEFAULT, AppIcons.current(context))
-        AppIcons.apply(context, "kiln")
-        assertEquals("kiln", AppIcons.current(context))
-        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, state("kiln"))
+        AppIcons.apply(context, "indigo")
+        assertEquals("indigo", AppIcons.current(context))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, state("indigo"))
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, state("light"))
-        AppIcons.keys.filter { it != "kiln" && it != "light" }.forEach { assertEquals(it, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state(it)) }
-        AppIcons.apply(context, "modena")
-        assertEquals("modena", AppIcons.current(context))
-        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state("kiln"))
+        AppIcons.keys.filter { it != "indigo" && it != "light" }.forEach { assertEquals(it, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state(it)) }
+        AppIcons.apply(context, "cognac")
+        assertEquals("cognac", AppIcons.current(context))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state("indigo"))
         // Restore: exactly as installed.
         AppIcons.apply(context, AppIcons.DEFAULT)
         assertEquals(AppIcons.DEFAULT, AppIcons.current(context))
@@ -102,13 +102,13 @@ class Beta85Test {
     @Test fun theIconsAsTheLauncherDrawsThem() {
         // The real adaptive icons (mipmap), drawn full-bleed as a launcher would before its mask.
         val side = 216
-        val sheet = Bitmap.createBitmap(side * 7, side * 2, Bitmap.Config.ARGB_8888)
+        val sheet = Bitmap.createBitmap(side * 8, side * 2, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(sheet)
         canvas.drawColor(android.graphics.Color.WHITE)
         AppIcons.keys.forEachIndexed { i, key ->
             val id = context.resources.getIdentifier("ic_prism" + if (key == AppIcons.DEFAULT) "" else "_$key", "mipmap", context.packageName)
             val icon = context.getDrawable(id)!!
-            val x = (i % 7) * side; val y = (i / 7) * side
+            val x = (i % 8) * side; val y = (i / 8) * side  // rc19: day's eight, then night's
             icon.setBounds(x + 12, y + 12, x + side - 12, y + side - 12)
             icon.draw(canvas)
             // The tile is the theme's colour from its intro.
@@ -132,19 +132,19 @@ class Beta85Test {
         }
         fun shows(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
         fun tap(text: String) = compose.onNodeWithText(text).performSemanticsAction(SemanticsActions.OnClick)
-        // Pick Kiln: asked first.
-        compose.onNodeWithContentDescription("Kiln.", substring = true).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { shows("Use the Kiln icon too?") }
+        // Pick Indigo: asked first.
+        compose.onNodeWithContentDescription("Indigo.", substring = true).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { shows("Use the Indigo icon too?") }
         shot("beta85-offer")
         tap("Keep current")
         compose.waitForIdle()
         assertEquals("skipped: the icon stays", AppIcons.DEFAULT, AppIcons.current(context))
-        // Pick Modena, and say yes.
-        compose.onNodeWithContentDescription("Modena.", substring = true).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { shows("Use the Modena icon too?") }
+        // Pick Cognac, and say yes.
+        compose.onNodeWithContentDescription("Cognac.", substring = true).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { shows("Use the Cognac icon too?") }
         tap("Change icon")
         compose.waitForIdle()
-        assertEquals("modena", AppIcons.current(context))
+        assertEquals("cognac", AppIcons.current(context))
         // You › App icon shows it, with Restore default icon.
         compose.waitUntil(5_000) { shows("Restore default icon") }
         shot("beta85-settings")

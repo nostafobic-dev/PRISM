@@ -42,7 +42,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * beta87 (owner's recording: Day at the top turned PRISM to the day theme but the Kiln icon stayed; "while switching to
+ * beta87 (owner's recording: Day at the top turned PRISM to the day theme but the Indigo icon stayed; "while switching to
  * light mode pop up a confirmation. And in the system default mode, it'll ask to change the app icon automatically or
  * not"). Pictures: app/build/screenshots/beta87-*.png.
  */
@@ -53,12 +53,12 @@ class Beta87Test {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context get() = compose.activity
     private val toast = ToastState()
-    private var shown by mutableStateOf("kiln")
+    private var shown by mutableStateOf("indigo")
 
     @Before fun start() {
         AppIcons.setFollowing(context, false)
         AppIcons.question = null
-        AppIcons.apply(context, "kiln")
+        AppIcons.apply(context, "indigo")
     }
 
     @After fun reset() {
@@ -67,13 +67,13 @@ class Beta87Test {
         AppIcons.apply(context, AppIcons.DEFAULT)
     }
 
-    /** The app's root as far as the icon goes: Linen by day, Kiln by night, [shown] on screen now. */
+    /** The app's root as far as the icon goes: Linen by day, Indigo by night, [shown] on screen now. */
     private fun app(withSettings: Boolean = false) = compose.setContent {
         PrismTheme(look = PrismLooks.of(shown)) {
             CompositionLocalProvider(LocalToast provides toast) {
                 Column(Modifier.fillMaxSize().background(PrismColors.Background).padding(16.dp)) {
                     if (withSettings) AppIconSettings()
-                    AppIconPrompts(shown, "linen", "kiln")
+                    AppIconPrompts(shown, "linen", "indigo")
                     GlassToastHost(toast)
                 }
             }
@@ -104,32 +104,32 @@ class Beta87Test {
 
     @Test fun tappingDayAsksForTheDayIcon() {
         app()
-        // Day: PRISM turns Linen; the icon is still Kiln, so it asks.
+        // Day: PRISM turns Linen; the icon is still Indigo, so it asks.
         shown = "linen"
-        AppIcons.themeChosen(context, "light", "linen", "kiln")
+        AppIcons.themeChosen(context, "light", "linen", "indigo")
         compose.waitUntil(5_000) { shows("Use the Linen icon too?") }
         assertTrue(shows("Do this every time"))
         shot("beta87-day-asks")
         tap("Keep current")
         compose.waitForIdle()
-        assertEquals("kept", "kiln", AppIcons.current(context))
+        assertEquals("kept", "indigo", AppIcons.current(context))
         assertFalse(AppIcons.following)
         // Asked again on the next tap; this time yes.
-        AppIcons.themeChosen(context, "light", "linen", "kiln")
+        AppIcons.themeChosen(context, "light", "linen", "indigo")
         compose.waitUntil(5_000) { shows("Use the Linen icon too?") }
         tap("Change icon")
         compose.waitForIdle()
         assertEquals("linen", AppIcons.current(context))
         assertFalse("once, not every time", AppIcons.following)
         // Already matching: no question.
-        AppIcons.themeChosen(context, "light", "linen", "kiln")
+        AppIcons.themeChosen(context, "light", "linen", "indigo")
         assertNull(AppIcons.question)
     }
 
     @Test fun doThisEveryTimeMakesItFollowWithoutAsking() {
         app()
         shown = "linen"
-        AppIcons.themeChosen(context, "light", "linen", "kiln")
+        AppIcons.themeChosen(context, "light", "linen", "indigo")
         compose.waitUntil(5_000) { shows("Use the Linen icon too?") }
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).performSemanticsAction(SemanticsActions.OnClick)
         tap("Change icon")
@@ -137,38 +137,38 @@ class Beta87Test {
         assertTrue(AppIcons.following)
         assertEquals("linen", AppIcons.current(context))
         // Night: no question, the icon follows by itself.
-        shown = "kiln"
-        AppIcons.themeChosen(context, "dark", "linen", "kiln")
+        shown = "indigo"
+        AppIcons.themeChosen(context, "dark", "linen", "indigo")
         compose.waitForIdle()
         assertNull(AppIcons.question)
-        assertEquals("kiln", AppIcons.current(context))
-        assertEquals("App icon now matches Kiln.", toast.current?.text)
+        assertEquals("indigo", AppIcons.current(context))
+        assertEquals("App icon now matches Indigo.", toast.current?.text)
     }
 
     @Test fun choosingAutoAsksOnceWhetherToFollow() {
         app()
-        AppIcons.themeChosen(context, "system", "linen", "kiln")
+        AppIcons.themeChosen(context, "system", "linen", "indigo")
         compose.waitUntil(5_000) { shows("Change the app icon with day and night?") }
         shot("beta87-auto-asks")
         tap("Not now")
         compose.waitForIdle()
         assertFalse(AppIcons.following)
-        assertEquals("kiln", AppIcons.current(context))
+        assertEquals("indigo", AppIcons.current(context))
         // The phone turns light while PRISM shows Linen: nothing changes by itself.
         shown = "linen"
         compose.waitForIdle()
-        assertEquals("kiln", AppIcons.current(context))
+        assertEquals("indigo", AppIcons.current(context))
         // Auto again, and yes: the icon follows from now on, at once to the theme on screen.
-        AppIcons.themeChosen(context, "system", "linen", "kiln")
+        AppIcons.themeChosen(context, "system", "linen", "indigo")
         compose.waitUntil(5_000) { shows("Change the app icon with day and night?") }
         tap("Yes, follow")
         compose.waitForIdle()
         assertTrue(AppIcons.following)
         assertEquals("linen", AppIcons.current(context))
-        // The phone goes dark (PRISM opened again, or open): Kiln's icon.
-        shown = "kiln"
+        // The phone goes dark (PRISM opened again, or open): Indigo's icon.
+        shown = "indigo"
         compose.waitForIdle()
-        assertEquals("kiln", AppIcons.current(context))
+        assertEquals("indigo", AppIcons.current(context))
         // Remembered: a fresh start of PRISM still follows.
         assertTrue(context.getSharedPreferences("prism.icons", 0).getBoolean("follow", false))
     }
@@ -179,14 +179,14 @@ class Beta87Test {
         compose.waitForIdle()
         assertTrue(shows("Change with day and night"))
         shot("beta87-settings")
-        // Pick Modena's icon by hand: following would change it straight back, so it stops. (rc16: the row opens to every icon first.)
-        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Show all 14 icons"))).performSemanticsAction(SemanticsActions.OnClick)
+        // Pick Cognac's icon by hand: following would change it straight back, so it stops. (rc16: the row opens to every icon first.)
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Show all 16 icons"))).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
-        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Modena icon"))).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { shows("Use the Modena icon too?") }
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Cognac icon"))).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { shows("Use the Cognac icon too?") }
         tap("Change icon")
         compose.waitForIdle()
         assertFalse(AppIcons.following)
-        assertEquals("modena", AppIcons.current(context))
+        assertEquals("cognac", AppIcons.current(context))
     }
 }

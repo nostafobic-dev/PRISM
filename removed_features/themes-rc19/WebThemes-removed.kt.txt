@@ -1,0 +1,18 @@
+// rc19: from WebThemes.kt (rc18): the font lists only these themes used, and their `faces` lines. Not compiled.
+
+    private val anton = listOf(f("theme_anton_400", R.font.theme_anton_400, 400))
+    private val spaceGrotesk = listOf(f("theme_space_grotesk_400", R.font.theme_space_grotesk_400, 400),
+        f("theme_space_grotesk_600", R.font.theme_space_grotesk_600, 600), f("theme_space_grotesk_700", R.font.theme_space_grotesk_700, 700))
+    private val manrope = listOf(f("theme_manrope_400", R.font.theme_manrope_400, 400), f("theme_manrope_600", R.font.theme_manrope_600, 600),
+        f("theme_manrope_700", R.font.theme_manrope_700, 700))
+    private val bigShoulders = listOf(f("theme_big_shoulders_display_800", R.font.theme_big_shoulders_display_800, 800),
+        f("theme_big_shoulders_display_900", R.font.theme_big_shoulders_display_900, 900))
+    private val dmSerif = listOf(f("theme_dm_serif_display_400", R.font.theme_dm_serif_display_400, 400))
+    private val bebas = listOf(f("theme_bebas_neue_400", R.font.theme_bebas_neue_400, 400))
+    private val figtree = listOf(f("theme_figtree_400", R.font.theme_figtree_400, 400), f("theme_figtree_600", R.font.theme_figtree_600, 600), f("theme_figtree_700", R.font.theme_figtree_700, 700))
+    private val outfit = listOf(f("theme_outfit_400", R.font.theme_outfit_400, 400), f("theme_outfit_600", R.font.theme_outfit_600, 600), f("theme_outfit_700", R.font.theme_outfit_700, 700), f("theme_outfit_800", R.font.theme_outfit_800, 800))
+        ThemeType.KilnType to (anton to archivo),
+        ThemeType.VoltageType to (bigShoulders to spaceGrotesk),
+        ThemeType.ModenaType to (dmSerif to manrope),
+        ThemeType.GroveType to (bebas to figtree),
+        ThemeType.FizzType to (outfit to outfit),

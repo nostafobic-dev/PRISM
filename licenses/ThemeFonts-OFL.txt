@@ -25,6 +25,25 @@ Added in rc12 (Zest, Murano, Pitlane, Gallery, Modena, Grove, Fizz):
 - figtree: Copyright 2022 The Figtree Project Authors (https://github.com/erikdkennedy/figtree)
 - outfit: Copyright 2021 The Outfit Project Authors (https://github.com/Outfitio/Outfit-Fonts)
 
+Added in rc19 (the night themes Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate; from Fontsource 5.3):
+- cinzel: Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel)
+- hanken-grotesk: Copyright 2021 The Hanken Grotesk Project Authors (https://github.com/marcologous/hanken-grotesk)
+- cormorant-garamond: Copyright 2015 The Cormorant Project Authors (github.com/CatharsisFonts/Cormorant)
+- mulish: Copyright 2016 The Mulish Project Authors (https://github.com/googlefonts/mulish)
+- quicksand: Copyright 2019 The Quicksand Project Authors (https://github.com/andrew-paglinawan/QuicksandFamily.git), with Reserved Font Name "Quicksand"
+- nunito-sans: Copyright 2016 The Nunito Sans Project Authors (https://github.com/Fonthausen/NunitoSans)
+- syne: Copyright 2019 The Syne Project Authors (https://gitlab.com/bonjour-monde/fonderie/syne-typeface)
+- inter: Copyright 2016 The Inter Project Authors (https://github.com/rsms/inter)
+- zilla-slab: Copyright 2017, The Mozilla Foundation
+- work-sans: Copyright 2019 The Work Sans Project Authors (https://github.com/weiweihuanghuang/Work-Sans)
+- young-serif: Copyright 2023 The Young Serif Project Authors (https://github.com/noirblancrouge/YoungSerif)
+- karla: Copyright 2019 The Karla Project Authors (https://github.com/googlefonts/karla)
+- overpass: Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)
+- public-sans: Copyright 2015 The Public Sans Project Authors (https://github.com/uswds/public-sans)
+
+Kept in removed_features/themes-rc19/ with the night themes retired in rc19 (not in the app since then): anton,
+big-shoulders-display, space-grotesk, manrope, dm-serif-display, bebas-neue, figtree, outfit (notices above).
+
 Kept in removed_features/themes-rc11/ with the retired themes (not in the app since rc12):
 - bricolage-grotesque: Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
 - unbounded: Copyright 2022 The Unbounded Project Authors (https://github.com/googlefonts/unbounded)

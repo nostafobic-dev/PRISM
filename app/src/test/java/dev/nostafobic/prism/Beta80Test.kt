@@ -112,7 +112,7 @@ class Beta80Test {
         sqrt((a.red - b.red) * (a.red - b.red) + (a.green - b.green) * (a.green - b.green) + (a.blue - b.blue) * (a.blue - b.blue))
 
     @Test fun buttonsAreToldApartByWhatTheyDo() {
-        var looks by mutableStateOf(listOf("light", "kiln"))
+        var looks by mutableStateOf(listOf("light", "indigo"))
         compose.setContent {
             Row(Modifier.fillMaxSize()) {
                 looks.forEach { key ->
@@ -139,15 +139,15 @@ class Beta80Test {
                 }
             }
         }
-        shot("beta80-buttons-light-kiln")
-        looks = listOf("dark", "modena")
-        shot("beta80-buttons-dark-modena")
+        shot("beta80-buttons-light-indigo")
+        looks = listOf("dark", "cognac")
+        shot("beta80-buttons-dark-cognac")
         assertEquals(4, compose.onAllNodesWithText("Unlock").fetchSemanticsNodes().size)
     }
 
     @Test fun toastsWearTheThemesCardColours() {
         val toast = ToastState()
-        var key by mutableStateOf("kiln")
+        var key by mutableStateOf("indigo")
         compose.setContent {
             PrismTheme(look = PrismLooks.of(key)) {
                 Box(Modifier.fillMaxSize().background(PrismColors.Background)) {
@@ -157,7 +157,7 @@ class Beta80Test {
             }
         }
         val density = compose.activity.resources.displayMetrics.density
-        for (look in listOf("kiln", "modena", "light", "voltage")) {
+        for (look in listOf("indigo", "cognac", "light", "slate")) {
             key = look
             for ((error, text) in listOf(false to "No duplicates in your cloud", true to "That passphrase doesn't open the cloud")) {
                 toast.show(text, error = error)
@@ -208,7 +208,7 @@ class Beta80Test {
 
     @Test fun theSafeOffersThePinPadOnAPhoneThatDoesntKnowIt() {
         compose.setContent {
-            PrismTheme(look = PrismLooks.of("kiln")) {
+            PrismTheme(look = PrismLooks.of("indigo")) {
                 Box(Modifier.fillMaxSize().prismField(true)) { PrismPage { SafeGate(Cloud.get(compose.activity), SafePhase.Locked()) } }
             }
         }
@@ -225,7 +225,7 @@ class Beta80Test {
     @Test fun theCloudsForgotItWarnsTwiceAndWantsDelete() {
         val toast = ToastState()
         compose.setContent {
-            PrismTheme(look = PrismLooks.of("kiln")) {
+            PrismTheme(look = PrismLooks.of("indigo")) {
                 CompositionLocalProvider(LocalToast provides toast) {
                     Box(Modifier.fillMaxSize().prismField(true)) { PrismPage { UnlockStep(Cloud.get(compose.activity), "That passphrase doesn't open the cloud.") } }
                 }

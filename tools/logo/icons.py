@@ -21,17 +21,21 @@ themes = {
     "crema":      ("#2B1A12", "#FDE152", None),
     "linen":      ("#F5EFE3", "#222222", None),
     "matcha":     ("#1E3B2F", "#F4EAD5", None),
-    "kiln":       ("#F2E8DC", "#C15334", None),
-    "voltage":    ("#2A3BF5", "#F6F4EE", None),
     # rc12 (N-276): Sorbet, Polar, Afterhours and Signal are gone (removed_features/themes-rc11/); the seven new themes,
     # each in the colours its intro ends on.
     "zest":       ("#954BF6", "#FCDA25", None),
     "murano":     ("#5C1310", "#23B781", None),
     "pitlane":    ("#7C23EB", "#E2E2EA", None),
     "gallery":    ("#BE1838", "#E0D1BF", None),
-    "modena":     ("#2F110B", "#20B2D4", None),
-    "grove":      ("#FF5A10", "#0B4A35", None),
-    "fizz":       ("#C8FD03", "#EE5001", None),
+    # rc19 (N-287): Kiln, Voltage, Modena, Grove and Fizz are gone (removed_features/themes-rc19/); the seven night
+    # themes, each in the colours its intro ends on.
+    "obsidian":   ("#1A1A1F", "#E8B84A", None),
+    "velvet":     ("#2C1A2F", "#F2C9A0", None),
+    "tide":       ("#0F2A2E", "#3BE8E0", None),
+    "aurora":     ("#161A2E", "#7CF5C4", None),
+    "indigo":     ("#F4B23C", "#0E1430", None),
+    "cognac":     ("#D8304A", "#F3E6D3", None),
+    "slate":      ("#FFD23F", "#14181D", None),
 }
 
 colors = ['<?xml version="1.0" encoding="utf-8"?>',
