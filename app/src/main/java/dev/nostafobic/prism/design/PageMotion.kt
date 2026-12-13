@@ -225,6 +225,18 @@ fun AnimatedVisibilityScope.PageFrame(forward: () -> Boolean, pinHeader: Boolean
         }
     }
     val pin = remember(pinHeader) { if (pinHeader) HeaderPin(offset) else null }
+    // How much of this page shows: the glide's fade (a pushed or pinned page moves whole). rc22: the page's see-through
+    // cards frost the field behind only this much (LocalPageShown), so a page not shown yet leaves no frosted patches.
+    val outer = LocalPageShown.current
+    val fade = remember(motion, pin) {
+        {
+            if (motion != PageMotion.Glide || pin != null) 1f else {
+                val leaving = scope.transition.targetState == EnterExitState.PostExit
+                if (leaving) 1f - smooth(0f, Glide.OUT_FADE, 1f - shown.value) else smooth(Glide.IN_FROM, Glide.IN_FADE, shown.value)
+            }
+        }
+    }
+    val pageShown = remember(outer, fade) { { outer() * fade() } }
     val bandExtra = with(androidx.compose.ui.platform.LocalDensity.current) { 6.dp.toPx() }
     // A pinned page moves when drawn (see HeaderPin); every other page moves its whole layer.
     val split = if (pin == null) Modifier else Modifier
@@ -251,15 +263,16 @@ fun AnimatedVisibilityScope.PageFrame(forward: () -> Boolean, pinHeader: Boolean
             translationX = -side * along * size.width * Glide.OUT + drag()
             val s = 1f - (1f - Glide.OUT_SCALE) * along.coerceIn(0f, 1f)
             scaleX = s; scaleY = s
-            alpha = 1f - smooth(0f, Glide.OUT_FADE, along)
         } else {
             translationX = side * (1f - along) * size.width * Glide.IN + drag()
             val s = Glide.IN_SCALE + (1f - Glide.IN_SCALE) * along
             scaleX = s; scaleY = s
-            alpha = smooth(Glide.IN_FROM, Glide.IN_FADE, along)
         }
+        alpha = fade()
     }) {
-        if (pin != null) CompositionLocalProvider(LocalHeaderPin provides pin) { content() } else content()
+        CompositionLocalProvider(LocalPageShown provides pageShown) {
+            if (pin != null) CompositionLocalProvider(LocalHeaderPin provides pin) { content() } else content()
+        }
     }
 }
 

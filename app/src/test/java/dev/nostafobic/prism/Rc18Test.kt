@@ -84,27 +84,29 @@ class Rc18Test {
         staying.forEach { assertTrue(it, PrismLooks.all.any { look -> look.key == it }) }
         // rc19 removed these (N-284), so they have none.
         listOf("kiln", "voltage", "modena", "grove", "fizz").forEach { assertNull(it, Textures.of(it)) }
-        val files = staying.map { File("src/main/res/raw/texture_$it.webp") }
-        files.forEach { assertTrue("${it.name} is there", it.isFile) }
-        // The size budget (N-284): 4 MB for 16 textures, so a quarter of a megabyte each on average.
-        val total = files.sumOf { it.length() }
-        assertTrue("textures take $total bytes", total <= 250_000L * files.size)
+        // rc22 (owner: "no more different texture. Make every theme's texture like linen", N-290): one tile, Linen's,
+        // for every theme, at the same size; only the strengths are each theme's.
+        val linen = File("src/main/res/raw/texture_linen.webp")
+        assertTrue("${linen.name} is there", linen.isFile)
+        assertTrue("the tile takes ${linen.length()} bytes", linen.length() <= 400_000L)
+        assertEquals("no other tiles", listOf("texture_linen.webp"), File("src/main/res/raw").list()!!.filter { it.startsWith("texture_") })
         Textures.all.forEach { (key, t) ->
+            assertEquals("$key draws Linen's tile", R.raw.texture_linen, t.res)
+            assertEquals("$key draws it as big as Linen", Textures.of("linen")!!.tileDp, t.tileDp)
             assertTrue("$key strengths", t.light in 0f..1f && t.shade in 0f..1f)
-            assertTrue("$key tile size", t.tileDp in 200..900)
         }
     }
 
     @Test fun theWebPagesGetTheSameTexture() {
         val zest = WebThemes.css(PrismLooks.Zest, "body{}")
-        assertTrue(zest.contains("--texture:url(\"/texture/zest.webp\");--texture-size:23.75rem"))
+        assertTrue(zest.contains("--texture:url(\"/texture/zest.webp\");--texture-size:22.5rem"))
         assertTrue(zest.contains(".prism-texture{position:fixed;inset:0;z-index:-2;pointer-events:none;"))
         // Plain Light and Dark keep their pages (they follow the browser's mode); only the texture comes, by mode.
         val plain = WebThemes.css(PrismLooks.Light, "body{}")
         assertEquals(plain, WebThemes.css(PrismLooks.Dark, "body{}"))
         assertFalse(plain.contains("--ground")); assertFalse(plain.contains("@font-face"))
-        assertTrue(plain.contains("@media (prefers-color-scheme: light){:root{--texture:url(\"/texture/light.webp\");--texture-size:23.75rem}}"))
-        assertTrue(plain.contains("@media (prefers-color-scheme: dark){:root{--texture:url(\"/texture/dark.webp\");--texture-size:37.5rem}}"))
+        assertTrue(plain.contains("@media (prefers-color-scheme: light){:root{--texture:url(\"/texture/light.webp\");--texture-size:22.5rem}}"))
+        assertTrue(plain.contains("@media (prefers-color-scheme: dark){:root{--texture:url(\"/texture/dark.webp\");--texture-size:22.5rem}}"))
         // The pages put the layer in; rc21 (owner: "remove the texture move when scrolling"): it holds still.
         val script = File("src/main/assets/hub/theme.js").readText()
         assertTrue(script.contains("prism-texture"))

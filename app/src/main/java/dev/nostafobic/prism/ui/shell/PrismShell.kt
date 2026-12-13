@@ -155,6 +155,8 @@ fun PrismScaffold(
                                 EnterExitState.PostExit -> -turn.direction
                             }
                         }
+                        // rc22: how much of this face shows, for its see-through cards' frost (LocalPageShown).
+                        val faceShown = remember { { (1f - abs(position) * 0.9f).coerceIn(0f, 1f) } }
                         Box(Modifier.fillMaxSize().graphicsLayer {
                             val t = position
                             cameraDistance = 22f * density
@@ -162,8 +164,8 @@ fun PrismScaffold(
                             translationX = size.width * 0.46f * t
                             val depth = 1f - 0.1f * abs(t)
                             scaleX = depth; scaleY = depth
-                            alpha = (1f - abs(t) * 0.9f).coerceIn(0f, 1f)
-                        }) {
+                            alpha = faceShown()
+                        }) { CompositionLocalProvider(dev.nostafobic.prism.design.LocalPageShown provides faceShown) {
                             // The side turning away keeps showing the tab it was on.
                             val page = if (face == side) selected else turn.pages[face] ?: face.home
                             // beta76 (owner: "add the swipe move feature all over the app"): a sideways swipe moves to the
@@ -174,7 +176,7 @@ fun PrismScaffold(
                                 go = { forward -> keys.getOrNull(keys.indexOf(page.route) + if (forward) 1 else -1)?.let(onSelect) },
                                 rubberBand = true)
                             SideFace(page, reduced, swipe) { shown -> pages.SaveableStateProvider(shown.route) { content(shown) } }
-                        }
+                        } }
                     }
                 } }
             },
@@ -192,13 +194,16 @@ fun PrismScaffold(
 private fun SideFace(page: Destination, reduced: Boolean, swipe: dev.nostafobic.prism.design.PageSwipe?, content: @Composable (Destination) -> Unit) {
     val arrive = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) { arrive.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 420f)) }
+    // rc22: the face's own fade times this rise's, for the see-through cards' frost (LocalPageShown).
+    val outer = dev.nostafobic.prism.design.LocalPageShown.current
+    val shown = remember(outer) { { outer() * (0.35f + 0.65f * arrive.value) } }
     Box(Modifier.fillMaxSize().graphicsLayer {
         val t = 1f - arrive.value
         translationY = 18.dp.toPx() * t
         alpha = 0.35f + 0.65f * arrive.value
         compositingStrategy = CompositingStrategy.ModulateAlpha
     }) {
-        CompositionLocalProvider(LocalEntrance provides remember { Entrance() }) {
+        CompositionLocalProvider(LocalEntrance provides remember { Entrance() }, dev.nostafobic.prism.design.LocalPageShown provides shown) {
             // beta64: the tab to the right comes in from the right, the one to the left from the left. beta73 (owner: it
             // looked "linear"): tabs glide (a short move with depth and a crossfade) instead of sliding by side by side.
             dev.nostafobic.prism.design.PageSwitch(page, label = "Tab", motion = dev.nostafobic.prism.design.PageMotion.Glide, swipe = swipe,

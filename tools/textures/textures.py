@@ -9,8 +9,12 @@ darker grey becomes black shade. The app turns it into light and shade at the st
 design/Textures.kt (kept under the contrast its text needs; Rc18Test checks), and the hub's web pages get the same
 picture from the phone.
 
-    python3 tools/textures/textures.py            # writes app/src/main/res/raw/texture_<theme>.webp
-    python3 tools/textures/textures.py --preview DIR   # also a phone-sized picture of each over its page colour
+    python3 tools/textures/textures.py            # writes app/src/main/res/raw/texture_linen.webp
+    python3 tools/textures/textures.py --preview DIR   # also a phone-sized picture of it over each theme's page colour
+
+rc22 (owner: "no more different texture. Make every theme's texture like linen", N-290): every theme draws Linen's
+tile, so only that one is written; design/Textures.kt sets each theme's strengths. The other makers below are rc18's and
+rc19's own textures, kept for the record (`--only` still writes them).
 
 Needs numpy and Pillow (with WebP). Same seeds, same pictures.
 """
@@ -388,6 +392,8 @@ def strata(n):
     return normalise(0.45 * tone + 0.8 * blur(lip, 1.0) + 0.25 * rough + 0.12 * grain - 0.1 * band(n, 2, 6, 175), lo=0.4, hi=99.6)
 
 # key → (maker, tile size in pixels). design/Textures.kt says how big each tile is drawn (dp) and how strong.
+# rc22: only Linen's is in the app (WRITTEN); the rest are the earlier themes' own, for the record.
+WRITTEN = ["linen"]
 TEXTURES = {
     "light": (paper, 1024),
     "crema": (foam, 1024),
@@ -468,7 +474,7 @@ def main():
     parser.add_argument("--only", help="comma-separated theme keys")
     parser.add_argument("--quality", type=int, default=82)
     args = parser.parse_args()
-    keys = args.only.split(",") if args.only else list(TEXTURES)
+    keys = args.only.split(",") if args.only else WRITTEN
     os.makedirs(OUT, exist_ok=True)
     strengths = kotlin_strengths() if args.preview else {}
     colours = page_colours() if args.preview else {}
@@ -478,9 +484,11 @@ def main():
         path = os.path.join(OUT, "texture_%s.webp" % key)
         Image.fromarray(grey, "L").convert("RGB").save(path, "WEBP", quality=args.quality, method=6)
         print("%-8s %4d px  %6.1f KB" % (key, n, os.path.getsize(path) / 1024))
-        if args.preview:
-            os.makedirs(args.preview, exist_ok=True)
-            back = np.asarray(Image.open(path).convert("L"))
+    if args.preview:
+        # rc22: Linen's tile over every theme's page, at that theme's strengths.
+        os.makedirs(args.preview, exist_ok=True)
+        back = np.asarray(Image.open(os.path.join(OUT, "texture_linen.webp")).convert("L"))
+        for key in TEXTURES:
             preview(key, back, args.preview, strengths, colours)
 
 

@@ -67,7 +67,10 @@ import kotlin.math.abs
  * turns it into an overlay at the theme's own strengths below, so one tile serves the app, the pop-ups' faint copy and
  * the hub's pages (HubRuntime serves the same overlay). The strengths are the most each theme's words allow on the
  * page at the texture's darkest and lightest spots: ink and secondary text 4.5:1, muted text and titles 3:1 (Rc18Test).
- * rc19: the seven night themes have theirs (N-287); the five night themes that left never had one.
+ * rc19: the seven night themes have theirs (N-287); the five night themes that left never had one. rc22 (owner: "no more
+ * different texture. Make every theme's texture like linen", N-290): every theme draws Linen's woven tile, at the same
+ * size, with strengths that make it read about as strongly on each theme's page as on Linen's (the same mean change
+ * in lightness, a little more on the night themes' dark pages, as Cognac's had).
  */
 
 /** One theme's texture: its tile, the size a tile is drawn at, and how strong its light and shade are (0–1). */
@@ -87,23 +90,23 @@ class LoadedTexture(val key: String, val image: ImageBitmap, val tileDp: Int, va
 object Textures {
     /** tools/textures/textures.py reads this table for its previews: keep each line in this form. */
     val all: Map<String, ThemeTexture> = mapOf(
-        "light" to ThemeTexture(R.raw.texture_light, tileDp = 380, light = 0.90f, shade = 0.10f),
-        "crema" to ThemeTexture(R.raw.texture_crema, tileDp = 560, light = 0.55f, shade = 0.12f),
+        "light" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.71f, shade = 0.11f),
+        "crema" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.64f, shade = 0.10f),
         "linen" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.70f, shade = 0.11f),
-        "matcha" to ThemeTexture(R.raw.texture_matcha, tileDp = 420, light = 0.70f, shade = 0.10f),
-        "zest" to ThemeTexture(R.raw.texture_zest, tileDp = 380, light = 0.50f, shade = 0.08f),
-        "murano" to ThemeTexture(R.raw.texture_murano, tileDp = 520, light = 0.50f, shade = 0.09f),
-        "pitlane" to ThemeTexture(R.raw.texture_pitlane, tileDp = 300, light = 0.35f, shade = 0.07f),
-        "gallery" to ThemeTexture(R.raw.texture_gallery, tileDp = 380, light = 0.50f, shade = 0.11f),
-        "dark" to ThemeTexture(R.raw.texture_dark, tileDp = 600, light = 0.18f, shade = 0.60f),
+        "matcha" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.67f, shade = 0.11f),
+        "zest" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.62f, shade = 0.09f),
+        "murano" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.44f, shade = 0.07f),
+        "pitlane" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.50f, shade = 0.07f),
+        "gallery" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.55f, shade = 0.09f),
+        "dark" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.21f, shade = 0.63f),
         // rc19 (N-287): the seven night themes.
-        "obsidian" to ThemeTexture(R.raw.texture_obsidian, tileDp = 640, light = 0.22f, shade = 0.60f),
-        "velvet" to ThemeTexture(R.raw.texture_velvet, tileDp = 600, light = 0.20f, shade = 0.65f),
-        "tide" to ThemeTexture(R.raw.texture_tide, tileDp = 540, light = 0.24f, shade = 0.45f),
-        "aurora" to ThemeTexture(R.raw.texture_aurora, tileDp = 600, light = 0.24f, shade = 0.40f),
-        "indigo" to ThemeTexture(R.raw.texture_indigo, tileDp = 480, light = 0.22f, shade = 0.45f),
-        "cognac" to ThemeTexture(R.raw.texture_cognac, tileDp = 340, light = 0.18f, shade = 0.60f),
-        "slate" to ThemeTexture(R.raw.texture_slate, tileDp = 520, light = 0.20f, shade = 0.60f),
+        "obsidian" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.21f, shade = 0.63f),
+        "velvet" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.16f, shade = 0.48f),
+        "tide" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.15f, shade = 0.44f),
+        "aurora" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.19f, shade = 0.58f),
+        "indigo" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.15f, shade = 0.45f),
+        "cognac" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.16f, shade = 0.49f),
+        "slate" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.14f, shade = 0.43f),
     )
 
     fun of(key: String): ThemeTexture? = all[key]
@@ -225,13 +228,21 @@ fun rememberTexture(): LoadedTexture? {
  * Draws [texture] over this area, lined up with the window: [top] is where this area starts in the window, [alpha] how
  * much of it shows. rc21 (owner: "remove the texture move when scrolling"): the field holds still; rc18's parallax
  * (`BackdropScroll`, a quarter of the pages' scroll) is gone. rc21: inside [soft] (where see-through cards lie,
- * [FrostedField.area]) it draws the frosted copy ([LoadedTexture.soft]) instead of the sharp one.
+ * [FrostedField.area]) it draws the frosted copy ([LoadedTexture.soft]) instead of the sharp one. rc22: as much of it
+ * as the cards' pages show ([FrostedField.Patch.weight]), the rest sharp, so a page fading in or out while tabs change
+ * frosts the field only as much as it shows.
  */
-fun DrawScope.drawTexture(texture: LoadedTexture, top: Float = 0f, alpha: Float = 1f, soft: Path? = null) {
+fun DrawScope.drawTexture(texture: LoadedTexture, top: Float = 0f, alpha: Float = 1f, soft: FrostedField.Frost? = null) {
     val frosted = texture.softBrush
     if (soft == null || frosted == null || texture.soft == null) { tiles(texture.brush, texture.image.height, texture.tileDp, top, alpha); return }
-    clipPath(soft, ClipOp.Difference) { tiles(texture.brush, texture.image.height, texture.tileDp, top, alpha) }
-    clipPath(soft) { tiles(frosted, texture.soft.height, texture.tileDp, top, alpha) }
+    clipPath(soft.all, ClipOp.Difference) { tiles(texture.brush, texture.image.height, texture.tileDp, top, alpha) }
+    for (patch in soft.patches) {
+        val w = patch.weight()
+        clipPath(patch.path) {
+            if (w < 1f) tiles(texture.brush, texture.image.height, texture.tileDp, top, alpha * (1f - w))
+            if (w > 0f) tiles(frosted, texture.soft.height, texture.tileDp, top, alpha * w)
+        }
+    }
 }
 
 private fun DrawScope.tiles(brush: ShaderBrush, height: Int, tileDp: Int, top: Float, alpha: Float) {
@@ -257,12 +268,31 @@ private fun DrawScope.tiles(brush: ShaderBrush, height: Int, tileDp: Int, top: F
  * field, whose silk is soft already, so the field draws its texture frosted ([LoadedTexture.soft]) wherever such a card
  * is: each card says where it is ([frostedSpot]), the field leaves its sharp texture out there. Through the card's tint
  * one sees the silk's glow and a blurred texture, as through frosted glass. Cards turned in the sides' 3D turn are left
- * out until they're square again.
+ * out until they're square again. rc22 (owner's recording: frosted patches on the page being left while tabs change):
+ * each card also says how much of its page shows ([LocalPageShown], a page's fade in [PageFrame] and the sides' turn),
+ * and the field frosts its texture only that much there; where cards of two pages overlap, as layered glass would.
  */
 @Stable
 class FrostedField {
-    /** One card: its box in the window ([at], unclipped), the part of it shown ([visible]), and its outline. */
-    internal data class Spot(val at: Rect, val visible: Rect, val shape: Shape, val density: Density, val direction: LayoutDirection)
+    /**
+     * One card: its box in the window ([at], unclipped), the part of it shown ([visible]), its outline, and how much of
+     * its page shows ([shown], read while drawing; the same function for every card of a page).
+     */
+    internal data class Spot(val at: Rect, val visible: Rect, val shape: Shape, val density: Density, val direction: LayoutDirection,
+        val shown: () -> Float = FullyShown)
+
+    /** Where the field frosts its texture: [all] of it, cut into [patches] by which pages' cards lie there. */
+    class Frost internal constructor(internal val all: Path, internal val patches: List<Patch>)
+
+    /** A part of the frosted area under the cards of these pages ([shown]). */
+    class Patch internal constructor(internal val path: Path, internal val shown: List<() -> Float>) {
+        /** How frosted the texture is here: each page's cards frost what the ones below left, like layered glass. */
+        fun weight(): Float {
+            var clear = 1f
+            for (s in shown) clear *= 1f - s().coerceIn(0f, 1f)
+            return 1f - clear
+        }
+    }
 
     private val spots = HashMap<Any, Spot>()
     /** Bumped whenever a card comes, moves or goes, so the field draws again. */
@@ -277,10 +307,11 @@ class FrostedField {
     internal val count: Int get() { version; return spots.size }
 
     /** Where the frosted texture goes, in a field whose top left is at [origin] in the window; null without cards. */
-    internal fun area(origin: Offset): Path? {
+    internal fun area(origin: Offset): Frost? {
         version
         if (spots.isEmpty()) return null
-        var all: Path? = null
+        // Each page's cards as one outline (a page settled is the only one: one patch, as in rc21).
+        val pages = LinkedHashMap<() -> Float, Path>()
         for (s in spots.values) {
             val one = Path().apply {
                 addOutline(s.shape.createOutline(s.at.size, s.direction, s.density))
@@ -289,11 +320,35 @@ class FrostedField {
             // A card cut off by what holds it (a list's edge): only the part shown.
             val shown = if (s.visible.inflate(0.5f).let { it.contains(s.at.topLeft) && it.contains(s.at.bottomRight) }) one
                 else Path().apply { op(one, Path().apply { addRect(s.visible.translate(-origin)) }, PathOperation.Intersect) }
-            all = all?.let { Path().apply { op(it, shown, PathOperation.Union) } } ?: shown
+            pages[s.shown] = pages[s.shown]?.let { Path().apply { op(it, shown, PathOperation.Union) } } ?: shown
         }
-        return all
+        // While tabs change, two pages' cards: split where they overlap, so each part knows whose cards lie over it.
+        var all: Path? = null
+        var patches = emptyList<Patch>()
+        for ((shown, path) in pages) {
+            val before = all
+            if (before == null) { all = path; patches = listOf(Patch(path, listOf(shown))); continue }
+            val next = ArrayList<Patch>(patches.size * 2 + 1)
+            for (p in patches) {
+                Path().apply { op(p.path, path, PathOperation.Intersect) }.takeIf { !it.isEmpty }?.let { next += Patch(it, p.shown + shown) }
+                Path().apply { op(p.path, path, PathOperation.Difference) }.takeIf { !it.isEmpty }?.let { next += Patch(it, p.shown) }
+            }
+            Path().apply { op(path, before, PathOperation.Difference) }.takeIf { !it.isEmpty }?.let { next += Patch(it, listOf(shown)) }
+            patches = next
+            all = Path().apply { op(before, path, PathOperation.Union) }
+        }
+        return Frost(all!!, patches)
     }
 }
+
+/** A page shown whole: the cards outside a page change. */
+internal val FullyShown: () -> Float = { 1f }
+
+/**
+ * rc22: how much of the page around shows (0 … 1, read while drawing): a page fading in or out while tabs change
+ * ([PageFrame]) or sides turn. The cards on it frost the field only that much ([FrostedField]).
+ */
+val LocalPageShown = staticCompositionLocalOf { FullyShown }
 
 /** rc21: the field behind the pages, which softens its texture under see-through cards; null where there is none. */
 val LocalFrostedField = staticCompositionLocalOf<FrostedField?> { null }
@@ -314,8 +369,9 @@ private class FrostedSpotElement(val shape: Shape) : ModifierNodeElement<Frosted
 
 private class FrostedSpotNode(var shape: Shape) : Modifier.Node(), GlobalPositionAwareModifierNode, CompositionLocalConsumerModifierNode {
     private var field: FrostedField? = null
+    private var shown: () -> Float = FullyShown
 
-    override fun onAttach() { field = currentValueOf(LocalFrostedField); report() }
+    override fun onAttach() { field = currentValueOf(LocalFrostedField); shown = currentValueOf(LocalPageShown); report() }
 
     override fun onDetach() { field?.put(this, null); field = null }
 
@@ -324,7 +380,7 @@ private class FrostedSpotNode(var shape: Shape) : Modifier.Node(), GlobalPositio
     // Before its first layout there's nothing to report yet; onGloballyPositioned follows it.
     fun report() { if (isAttached) runCatching { requireLayoutCoordinates() }.getOrNull()?.let(::place) }
 
-    private fun place(c: LayoutCoordinates) { field?.put(this, spotOf(c, shape, requireDensity(), requireLayoutDirection())) }
+    private fun place(c: LayoutCoordinates) { field?.put(this, spotOf(c, shape, requireDensity(), requireLayoutDirection())?.copy(shown = shown)) }
 }
 
 private fun spotOf(c: LayoutCoordinates, shape: Shape, density: Density, direction: LayoutDirection): FrostedField.Spot? {

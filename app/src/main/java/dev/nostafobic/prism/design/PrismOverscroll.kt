@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -78,6 +79,14 @@ fun PullToRefresh(onRefresh: suspend () -> Unit, content: @Composable () -> Unit
     }
     CompositionLocalProvider(LocalPullRefresh provides refresh, content = content)
 }
+
+/**
+ * rc22: the pull mark's colour: the theme's accent where it stands out on the page (3:1, as a mark needs), else its
+ * title colour, then its other colours, else the text colour.
+ */
+internal fun pullMarkColor(palette: PrismPalette): Color =
+    listOf(palette.accent, palette.title, palette.violet, palette.blue, palette.orange, palette.rose)
+        .firstOrNull { contrastRatio(it, palette.background) >= 3f } ?: palette.ink
 
 /**
  * PRISM's edge behaviour for every scrolling page, instead of Android's stretch. At the top, the page gives a
@@ -260,7 +269,9 @@ private class PrismOverscroll : OverscrollEffect {
             if (abs(gap) < 0.5f) return
             // Only full pages show the animation; small scrolling boxes just give a little.
             if (size.height < 320.dp.toPx()) return
-            val ink = currentValueOf(LocalPalette).ink
+            // rc22 (owner: "change the refresh icon colour according to theme. Now, it's always white"): the theme's
+            // colour, not its text colour (white on every night theme); the bottom dots too.
+            val ink = pullMarkColor(currentValueOf(LocalPalette))
             // rc3 (owner: "the refresh logo is positioned lower than the older one … the bottom three dots are overlapping
             // with the texts"): this node draws inside its own placement, the layer that moves the content by the gap
             // (beta94), so the mark landed one gap down on the page and the dots one gap up on its last row. Drawn back
