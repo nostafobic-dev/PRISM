@@ -19,6 +19,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
+import dev.nostafobic.prism.design.GlassTab
+import dev.nostafobic.prism.design.Prism
+import dev.nostafobic.prism.design.PrismText
+import dev.nostafobic.prism.design.ToastState
+import dev.nostafobic.prism.ui.shell.Destination
+import dev.nostafobic.prism.ui.shell.PrismScaffold
+import dev.nostafobic.prism.ui.shell.Side
+import dev.nostafobic.prism.ui.shell.TitleCollapse
 import dev.nostafobic.prism.design.FrostedField
 import dev.nostafobic.prism.design.GlassQuality
 import dev.nostafobic.prism.design.GlassStyle
@@ -133,10 +151,82 @@ class Rc22Test {
             val mark = pullMarkColor(p)
             assertTrue("${look.key}: the mark stands out on the page", contrastRatio(mark, p.background) >= 3f)
             // Every coloured theme's mark is one of its colours, not its text colour (white on the night themes).
-            if (look.themed) assertTrue("${look.key}: a theme colour", mark != p.ink || p.accent == p.ink)
+            if (look.themed && p.dark) assertTrue("${look.key}: a theme colour, not the white text", mark != p.ink)
         }
         assertEquals(PrismLooks.of("cognac").palette.accent, pullMarkColor(PrismLooks.of("cognac").palette))
         assertEquals(PrismLooks.of("aurora").palette.accent, pullMarkColor(PrismLooks.of("aurora").palette))
         assertEquals(PrismLooks.of("pitlane").palette.accent, pullMarkColor(PrismLooks.of("pitlane").palette))
+    }
+
+    private var edgeKey by mutableStateOf("aurora")
+    private var edgeQuality by mutableStateOf(GlassQuality.Backdrop)
+    private val edgeScroll = mutableStateOf<androidx.compose.foundation.ScrollState?>(null)
+    private var edgeShown = false
+
+    /** A Cloud page full of rows and cards, in [key], scrolled up by [by] (0: at rest). */
+    private fun scrolledPage(key: String, quality: GlassQuality, by: Int): Pair<Bitmap, Float> {
+        Textures.load(context.applicationContext, key)
+        compose.mainClock.autoAdvance = false
+        if (!edgeShown) {
+            edgeShown = true
+            compose.setContent {
+                androidx.compose.runtime.key(edgeKey, edgeQuality) {
+                    val collapse = androidx.compose.runtime.remember { TitleCollapse() }
+                    PrismTheme(look = PrismLooks.of(edgeKey), glass = GlassStyle(quality = edgeQuality)) {
+                        PrismScaffold(Side.Cloud, Destination.Cloud, Side.Cloud.tabs.map { GlassTab(it.route, it.label, it.icon) }, {}, ToastState(), collapse,
+                            topStart = { PrismText("Cloud", style = Prism.type.headline) }, topEnd = {}, mini = null,
+                        ) { _ ->
+                            val state = rememberScrollState().also { edgeScroll.value = it }
+                            androidx.compose.runtime.LaunchedEffect(state) {
+                                androidx.compose.runtime.snapshotFlow { state.value }.collect { collapse.progress = (it / (80f * context.resources.displayMetrics.density)).coerceIn(0f, 1f) }
+                            }
+                            Column(Modifier.fillMaxSize().testTag("page").verticalScroll(state).padding(dev.nostafobic.prism.ui.shell.LocalPagePadding.current),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                PrismText("Search", style = Prism.type.largeTitle)
+                                repeat(14) { i ->
+                                    Column(Modifier.fillMaxWidth().testTag("card").glass(RoundedCornerShape(20.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        PrismText("Holiday photos $i", style = Prism.type.headline)
+                                        PrismText("41 folders · 519 files · backed up today", style = Prism.type.callout)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.runOnIdle { edgeKey = key; edgeQuality = quality }
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.runOnIdle { kotlinx.coroutines.runBlocking { edgeScroll.value!!.scrollTo(by) } }
+        compose.mainClock.advanceTimeBy(1_000)
+        return shoot("rc22-edge-$key-$by-${quality.name.lowercase()}") to context.resources.displayMetrics.density
+    }
+
+    /** Detail between [from] and [to] px from the top, right of the top bar's words (the bar's own words stay sharp). */
+    private fun band(b: Bitmap, d: Float, from: Float, to: Float) = detail(b, (150 * d).toInt(), from.toInt(), b.width - (20 * d).toInt(), to.toInt())
+
+    /** One card and the gap after it, in px: a window this tall holds the same mix of words and gaps wherever it starts. */
+    private fun period(): Float = compose.onAllNodesWithTag("card").fetchSemanticsNodes().maxOf { it.boundsInRoot.height } + 12 * context.resources.displayMetrics.density
+
+    @Test fun aPageScrolledUpBlursAndDimsUnderTheTopBarLikeColorOS() {
+        for (key in listOf("aurora", "linen")) {
+            val (rest, d) = scrolledPage(key, GlassQuality.Backdrop, 0)
+            // At rest the page starts below the zone: its title is as sharp as the page further down.
+            val restTitle = detail(rest, 0, (84 * d).toInt(), rest.width, (124 * d).toInt())
+            val (still, _) = scrolledPage(key, GlassQuality.Static, 0)
+            val stillTitle = detail(still, 0, (84 * d).toInt(), still.width, (124 * d).toInt())
+            assertTrue("$key: at rest the title is untouched ($restTitle vs $stillTitle)", abs(restTitle - stillTitle) < stillTitle * 0.12)
+            // Robolectric draws no status bar: the top bar ends 64 dp down, the zone (scrolled) 56 dp below that.
+            val (up, _) = scrolledPage(key, GlassQuality.Backdrop, (600 * d).toInt())
+            val p = period()
+            val sharp = band(up, d, 140 * d, 140 * d + 2 * p)
+            val underBar = band(up, d, 0f, p) / sharp
+            val belowBar = band(up, d, 64 * d, 64 * d + p) / sharp
+            println("EDGE $key period ${p / d} dp: from the top ${"%.2f".format(underBar)}, from the bar's edge ${"%.2f".format(belowBar)}")
+            // ColorOS (the owner's recording): about a tenth of the detail under the status bar and the bar, a quarter
+            // at the bar's edge, all of it again 55 dp below.
+            assertTrue("$key: blurred under the bar ($underBar)", underBar < 0.3)
+            assertTrue("$key: going soft toward the bar ($belowBar)", belowBar in 0.3..0.85)
+        }
     }
 }

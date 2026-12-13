@@ -2,15 +2,38 @@
 
 Newest first.
 
-## Next release (ships with rc22)
+## 2.0.0-rc22 · 2026-12-13
 
-The owner: "Yes, reword the upload note" (after rc21's finding, N-289).
+The owner, with a recording of a tab change and two of ColorOS (Weather and the app drawer): "Fix this blur issue while changing tabs. And no more different texture. Make every theme's texture like linen. Also, I want you to implement the swipe up blur effect on the upper part of the screen like the video I sent you. Make the swipe up effect exactly like them (compare them after implementation). And change the refresh icon colour according to theme. Now, it's always white." And earlier: "Yes, reword the upload note". Decision N-290.
+
+**Changing tabs: no more frosted patches on the wrong page**
+- Since rc21, the background blurs its texture under see-through cards (Obsidian, Velvet, Tide, Aurora, Linen, Matcha, Murano). While a tab changed, the page coming in already blurred it at full strength before it showed, and the page going out kept doing so while it faded. In the recording, the page being left showed soft blurry patches shaped like the new page's cards.
+- Each page now tells its cards how much of it shows while it glides in or out (and while sides turn). The background blurs under them only that much, so the frost fades in and out with its page.
+
+**One texture, Linen's, in every theme**
+- Every theme now has Linen's fine woven texture, at the same size. Each theme's strength is set so the weave stands out about as much on its page as on Linen's (a little more on the night themes' dark pages, as Cognac's did). Words read on it as before (checked for every theme; Zest's and Pitlane's darkest threads are a touch lighter so their grey text keeps 4.5:1).
+- The 15 other textures are gone from the app (about 2.3 MB smaller); the hub's web pages get the same weave.
+
+**Pages blur and dim under the top bar as they scroll up, like ColorOS**
+- Measured from the recordings and matched: what scrolls up under the top bar gets softer the higher it goes. A row just under the bar is softened but still reads, higher up it blurs into a dim haze under the bar and the status bar, and the bar's own words stay sharp. Only the page blurs; the background and its texture stay as they are, as ColorOS's wallpaper does.
+- At rest nothing is blurred: the zone ends where pages start, and reaches further down once the page has scrolled.
+- It replaces the solid strip of page colour behind the top bar. Phones without live blur (Android 11, low-memory phones, blur turned off) keep the strip.
+
+**Pull to refresh in the theme's colour**
+- The PRISM mark that turns while a page refreshes (and the three dots at a page's end) took the text colour, which is white in every night theme. It now takes the theme's own colour: Cognac's cherry, Aurora's mint, Velvet's peach, Tide's cyan, Pitlane's violet… (another of its colours where that one wouldn't stand out on the page). Dark keeps white, its own colour.
 
 **The upload speed-limit note says what's going on**
 - When Telegram slows this account's uploads, the transfers list used to say Telegram does this "to free accounts from time to time". That wasn't right: Telegram slows accounts without Premium once they have uploaded a lot (tens of GB), and Premium lifts it. The note now says so: "Telegram is limiting this account's upload speed. It does this to accounts without Telegram Premium once they have uploaded a lot; Premium lifts it. PRISM keeps going at the speed Telegram allows."
 
 **Test this**
-- Start a big backup on an account Telegram is slowing (no Premium). Open Cloud › Transfers: the warning under the progress bar has the new words, and uploads keep going by themselves.
+- [ ] **You → About PRISM** reads `2.0.0-rc22 (330)`.
+- [ ] In **Aurora** (then Velvet, Tide, Obsidian), switch between Cloud's tabs by tapping and by swiping. No blurry patches appear on the page being left or before the new page shows; the cards' frost comes and goes with their page.
+- [ ] Look through a few themes, day and night: each has the same fine weave as Linen, about as visible, and the words read on it.
+- [ ] Scroll a long page (Cloud › Search results, Files, Library) up slowly. Rows going under the top bar soften, then blur and dim under the bar and the status bar; the bar's words and buttons stay sharp. At the top of a page at rest, its title is sharp.
+- [ ] Compare with the Weather app or the app drawer: the same feel.
+- [ ] Pull a page down to refresh in a night theme: the PRISM mark is in the theme's colour, not white.
+- [ ] Scrolling stays smooth with the blur (the owner's 120 Hz phone).
+- [ ] A big upload on an account Telegram is slowing: Cloud › Transfers shows the new words under the progress bar, and uploads keep going by themselves.
 
 ## 2.0.0-rc21 · 2026-12-13
 

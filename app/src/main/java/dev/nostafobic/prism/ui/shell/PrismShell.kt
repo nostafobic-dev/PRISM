@@ -52,6 +52,7 @@ import dev.nostafobic.prism.design.backdropUpper
 import dev.nostafobic.prism.design.NOTICE_UNDER_BAR
 import dev.nostafobic.prism.design.LocalEntrance
 import dev.nostafobic.prism.design.prismBackdrop
+import dev.nostafobic.prism.design.scrollEdgeBlur
 import dev.nostafobic.prism.design.pageSurface
 import dev.nostafobic.prism.design.FrostedField
 import dev.nostafobic.prism.design.LocalFrostedField
@@ -139,6 +140,9 @@ fun PrismScaffold(
                 // are, and it frosts its texture under them (FrostedField).
                 val frosted = remember { FrostedField() }
                 Box(Modifier.fillMaxSize().prismBackdrop(frosted)) { CompositionLocalProvider(LocalFrostedField provides frosted) {
+                    // rc22 (owner's ColorOS recordings): a page scrolled up under the top bar blurs and dims the higher it
+                    // goes (ScrollEdge.kt); the field behind stays sharp. The zone deepens as the page scrolls.
+                    Box(Modifier.fillMaxSize().scrollEdgeBlur(bar = top + PrismSpace.s + TopBarHeight, rest = contentTop, progress = { collapse.progress })) {
                     AnimatedContent(
                         targetState = side,
                         transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
@@ -177,6 +181,7 @@ fun PrismScaffold(
                                 rubberBand = true)
                             SideFace(page, reduced, swipe) { shown -> pages.SaveableStateProvider(shown.route) { content(shown) } }
                         } }
+                    }
                     }
                 } }
             },
@@ -229,9 +234,13 @@ private fun BoxScope.Chrome(
     // the top bar and the tab bar are the page colour fading out again, with nothing blurred through them.
     // rc18 (N-286): the strips carry the page's texture too, lined up with the field (still since rc21), so it runs on
     // under the bars instead of stopping at a flat band.
+    // rc22: where pages blur under the top bar (scrollEdgeBlur, live blur only), these strips would hide it; they stay
+    // where there's no live blur (Android 11, low-RAM phones, blur off).
+    if (dev.nostafobic.prism.design.LocalBackdrop.current == null) {
     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().height(TopBarHeight + PrismSpace.s + PrismSpace.xl)
         .pageSurface(background, Brush.verticalGradient(0f to background, 0.76f to background, 1f to background.copy(alpha = 0f))))
     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()).pageSurface(background))
+    }
     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)
         .pageSurface(background, Brush.verticalGradient(listOf(background.copy(alpha = 0f), background.copy(alpha = 0.92f), background))))
     // A page's own top bar (beta22) drops in over the logo row and lifts away again.
