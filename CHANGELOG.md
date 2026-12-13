@@ -2,6 +2,29 @@
 
 Newest first.
 
+## 2.0.0-rc17 · 2026-12-13
+
+Part A of the owner's batch (NEXT_SESSION › rc17–rc19 plan): a file over 8 GB sent from a browser said "There is insufficient storage for this file." Decision N-285.
+
+**Fixed**
+- **Big files from the hub's web page are no longer refused** (N-285). The hub had two limits behind that one message:
+  - **A largest file of 8 GiB** (8.59 GB). It's gone. Any size goes, as long as there's room.
+  - **Twice the file's size free.** A file this phone accepted was first saved in PRISM's cache, then copied into Received, so for a moment it needed its size twice. Now it's written **straight into Received** while it arrives, so it needs its size once. Until it's all in and checked, it's hidden from other apps (a Downloads file) or a hidden `.part` file (a folder chosen with All files access); then it gets its name, " (1)" added if that's taken. Stopped, declined or failed transfers remove it, and so does the next start of PRISM if PRISM was closed half-way. A folder whose app can't be written this way (some cloud folders) is filled the old way, by a copy at the end.
+- **The message says which problem it is**, with sizes the way Android writes them:
+  - on the web page and on a PRISM phone sending to this one: "The host phone doesn't have enough free space for this file: it needs 9.66 GB and has 5.97 GB free.";
+  - for a file passing through the host phone to another device (it's still kept there for a moment): "… to pass this file on: …";
+  - if the phone fills up while the file arrives, the same message says how much was still to come.
+  The space is checked where the file is going (Received's storage, an SD card if Received is there), less what other transfers still need and 32 MB kept for the phone.
+- The web page already handled files past 8 GiB: `tools/hub/big-send-check.mjs` sends a sparse 9 GiB file through the real page in Chromium (pieces past 2, 4 and 8 GiB at their right places, the page's SHA-256 matching the file's).
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc17 (325)`.
+- [ ] Start the hub, pair a computer's browser and send the ColorOS zip (over 8 GB) to the phone; accept it. It arrives, is checked, and shows "Saved to Received" with its name. Downloads › PRISM › Received has it once, at its full size.
+- [ ] While it's arriving, look in Files or Downloads › PRISM › Received: it doesn't show (or only as a hidden `.part` file if Received is a folder chosen with All files access) until it's done.
+- [ ] Send a file bigger than the phone's free space: the web page says how much it needs and how much is free, in GB, before anything is sent.
+- [ ] Send a big file, and halfway through decline it on the phone (or close the browser tab and wait until it disconnects): nothing half-written stays in Received.
+- [ ] From another PRISM phone joined to this hub, send a file bigger than this phone's free space: the sending phone's row shows the same message.
+
 ## 2.0.0-rc16 · 2026-12-13
 
 The owner's three points: the app lock's timer, theme chips too small for what's drawn in them, and the example "You" screen's layout (each part its own section) across You and the pop-ups and settings pages where it fits. Decisions N-282 and N-283.

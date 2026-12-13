@@ -19,7 +19,8 @@ internal class HubRuntime(val context: Context, val port: Int = 7743) : HubRoute
         if (exists()) deleteRecursively()
         check(mkdirs()) { "Cannot prepare local sharing storage." }
     }
-    override val library = HubLibrary(base, access)
+    /** rc17: files this phone accepts are written straight into Received as they arrive ([HubReceived]). */
+    override val library = HubLibrary(base, access, received = HubReceived(context))
     override val broadcast = BroadcastHub(access)
     /** beta53: audio tracks and subtitles prepared for broadcast viewers; dropped when a broadcast ends. */
     override val tracks = BroadcastTracks(context).also { t -> broadcast.ended = { id -> t.forget(id) } }
@@ -127,10 +128,15 @@ internal class HubRuntime(val context: Context, val port: Int = 7743) : HubRoute
             "offers" to array(library.offered(who).map { it.json() }), "broadcast" to broadcastSummary(), "clips" to board.json())
     }
 
-    /** Saves a file the Receive screen took into Received, then frees its copy in the hub's staging area (beta11). */
+    /**
+     * Saves a file the Receive screen took into Received (beta11). rc17: one written there as it arrived is made
+     * visible under its name; one staged in the hub's cache (its folder couldn't be written piece by piece) is copied
+     * there and its staged copy freed.
+     */
     private fun autoSave(offer: FileOffer) {
         try {
-            val saved = GrabFiles.publish(context, offer.file, store.settings.value.destination.copy(section = "Received"), offer.name)
+            val saved = (offer.sink as? HubReceived.Saving)?.finish()
+                ?: GrabFiles.publish(context, offer.file, store.settings.value.destination.copy(section = "Received"), offer.name)
             offer.saved = saved.name
             runCatching { offer.file.delete() }
             // beta91 (owner): "Saved to Received · Open".

@@ -16,6 +16,8 @@ class PrismApplication : Application() {
         runCatching { dev.nostafobic.prism.cloud.CameraBackup.migrate(this) }
         // rc13: the automatic folder backup is set up again if anything dropped it (N-279).
         runCatching { dev.nostafobic.prism.cloud.CameraBackup.ensureScheduled(this) }
+        // rc17: a received file left half-written in Received when PRISM closed is removed.
+        runCatching { HubReceived.clearLeftovers(this) }
         dev.nostafobic.prism.design.PrismHaptics.load(this)
     }
 }

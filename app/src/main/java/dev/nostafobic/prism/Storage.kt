@@ -5,13 +5,18 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Environment
+import android.os.ParcelFileDescriptor
 import android.os.storage.StorageManager
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
 import java.io.File
 import java.io.IOException
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
 import java.util.UUID
@@ -84,13 +89,7 @@ object GrabFiles {
             val parts = insideParts(inside)
             when (choice.kind) {
                 "direct" -> {
-                    val base = lookupDirect(context, choice.path)
-                    val top = if (choice.section.isEmpty()) base else File(base, choice.section).also {
-                        check(it.canonicalFile.parentFile == base && (it.isDirectory || it.mkdir())) { "Cannot create the media folder." }
-                    }
-                    val dir = parts.fold(top) { parent, part ->
-                        File(parent, part).also { check(it.canonicalFile.parentFile == parent.canonicalFile && (it.isDirectory || it.mkdir())) { "Cannot create the folder $part." } }
-                    }
+                    val dir = directFolder(context, choice, parts)
                     val output = uniqueName(name) { File(dir, it).exists() }
                     val staging = File(dir, ".grab-${UUID.randomUUID()}.part")
                     try {
@@ -102,14 +101,7 @@ object GrabFiles {
                     } finally { staging.delete() }
                 }
                 "tree" -> {
-                    val base = DocumentFile.fromTreeUri(context, Uri.parse(choice.path)) ?: error("Folder access expired.")
-                    val top = if (choice.section.isEmpty()) base else base.findFile(choice.section)
-                        ?: base.createDirectory(choice.section) ?: error("Cannot create the media folder.")
-                    val folder = parts.fold(top) { parent, part ->
-                        check(parent.isDirectory) { "A file uses the folder name ${parent.name}." }
-                        parent.findFile(part) ?: parent.createDirectory(part) ?: error("Cannot create the folder $part.")
-                    }
-                    check(folder.isDirectory) { "A file uses the media folder name." }
+                    val folder = treeFolder(context, choice, parts)
                     val output = uniqueName(name) { folder.findFile(it) != null }
                     val doc = folder.createFile(mime, output) ?: error("The folder couldn't create this file.")
                     try {
@@ -119,14 +111,7 @@ object GrabFiles {
                 }
                 else -> {
                     val resolver = context.contentResolver
-                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
-                        put(MediaStore.Downloads.DISPLAY_NAME, name)
-                        put(MediaStore.Downloads.MIME_TYPE, mime)
-                        put(MediaStore.Downloads.RELATIVE_PATH, (listOf(Environment.DIRECTORY_DOWNLOADS,
-                            if (choice.label == "Downloads / Grab") "Grab" else "PRISM", choice.section) + parts)
-                            .filter(String::isNotBlank).joinToString("/", postfix = "/"))
-                        put(MediaStore.Downloads.IS_PENDING, 1)
-                    }) ?: error("Downloads couldn't create this file.")
+                    val uri = pendingDownload(context, choice, name, mime, parts)
                     try {
                         copyToUri(context, source, uri)
                         resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
@@ -135,6 +120,117 @@ object GrabFiles {
                 }
             }
         }
+
+    private fun directFolder(context: Context, choice: Destination, parts: List<String>): File {
+        val base = lookupDirect(context, choice.path)
+        val top = if (choice.section.isEmpty()) base else File(base, choice.section).also {
+            check(it.canonicalFile.parentFile == base && (it.isDirectory || it.mkdir())) { "Cannot create the media folder." }
+        }
+        return parts.fold(top) { parent, part ->
+            File(parent, part).also { check(it.canonicalFile.parentFile == parent.canonicalFile && (it.isDirectory || it.mkdir())) { "Cannot create the folder $part." } }
+        }
+    }
+
+    private fun treeFolder(context: Context, choice: Destination, parts: List<String>): DocumentFile {
+        val base = DocumentFile.fromTreeUri(context, Uri.parse(choice.path)) ?: error("Folder access expired.")
+        val top = if (choice.section.isEmpty()) base else base.findFile(choice.section)
+            ?: base.createDirectory(choice.section) ?: error("Cannot create the media folder.")
+        val folder = parts.fold(top) { parent, part ->
+            check(parent.isDirectory) { "A file uses the folder name ${parent.name}." }
+            parent.findFile(part) ?: parent.createDirectory(part) ?: error("Cannot create the folder $part.")
+        }
+        check(folder.isDirectory) { "A file uses the media folder name." }
+        return folder
+    }
+
+    /** A new Downloads entry, hidden from other apps until it's marked done (IS_PENDING). */
+    private fun pendingDownload(context: Context, choice: Destination, name: String, mime: String, parts: List<String>): Uri =
+        context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, ContentValues().apply {
+            put(MediaStore.Downloads.DISPLAY_NAME, name)
+            put(MediaStore.Downloads.MIME_TYPE, mime)
+            put(MediaStore.Downloads.RELATIVE_PATH, (listOf(Environment.DIRECTORY_DOWNLOADS,
+                if (choice.label == "Downloads / Grab") "Grab" else "PRISM", choice.section) + parts)
+                .filter(String::isNotBlank).joinToString("/", postfix = "/"))
+            put(MediaStore.Downloads.IS_PENDING, 1)
+        }) ?: error("Downloads couldn't create this file.")
+
+    /**
+     * rc17: a file saved as it arrives, written at its offsets straight into [choice]'s folder, so a big file needs its
+     * size free once (the hub used to stage it in its cache and copy it, needing twice its size). Downloads: a pending
+     * entry, hidden from other apps until [PendingSave.finish]; a chosen folder: its document; All files access: a
+     * hidden ".part" file beside where it goes, renamed to a free name when finished. Null when the folder's app can't
+     * give a file that can be written at offsets (then the caller stages and copies, as before).
+     */
+    fun begin(context: Context, choice: Destination, requested: String, inside: List<String> = emptyList()): PendingSave? =
+        synchronized(publishLock) {
+            validate(context, choice)
+            require(choice.section in setOf("", "Audio", "Video", "Received", "Images", "Subtitles", "Cloud", "Apps")) { "Unknown media folder." }
+            val name = sanitizeName(requested)
+            val mime = mimeType(name)
+            val parts = insideParts(inside)
+            when (choice.kind) {
+                "direct" -> beginIn(context, directFolder(context, choice, parts), name, mime)
+                "tree" -> {
+                    val folder = treeFolder(context, choice, parts)
+                    val output = uniqueName(name) { folder.findFile(it) != null }
+                    val doc = folder.createFile(mime, output) ?: error("The folder couldn't create this file.")
+                    val channel = seekable(context, doc.uri) ?: run { doc.delete(); return null }
+                    PendingSave("tree\t${doc.uri}", channel, done = { SavedFile(doc.uri, doc.name ?: output) }, drop = { doc.delete() })
+                }
+                else -> {
+                    val resolver = context.contentResolver
+                    val uri = pendingDownload(context, choice, name, mime, parts)
+                    val channel = seekable(context, uri) ?: run { resolver.delete(uri, null, null); return null }
+                    PendingSave("media\t$uri", channel, done = {
+                        resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
+                        SavedFile(uri, fileName(context, uri))
+                    }, drop = { resolver.delete(uri, null, null) })
+                }
+            }
+        }
+
+    /** [begin] for a folder on the phone's storage: a hidden ".part" file there, given a free name when finished. */
+    internal fun beginIn(context: Context, dir: File, name: String, mime: String, link: (File) -> Uri = { uriFor(context, it) }): PendingSave {
+        val staging = File(dir, ".grab-${UUID.randomUUID()}.part")
+        val channel = RandomAccessFile(staging, "rw").channel
+        return PendingSave("file\t${staging.path}", channel, done = {
+            synchronized(publishLock) {
+                val output = uniqueName(name) { File(dir, it).exists() }
+                val target = File(dir, output)
+                Files.move(staging.toPath(), target.toPath())
+                android.media.MediaScannerConnection.scanFile(context, arrayOf(target.path), arrayOf(mime), null)
+                SavedFile(link(target), output)
+            }
+        }, drop = { staging.delete() })
+    }
+
+    /** A channel writing [uri] at any offset, or null when its app hands over something that can't seek (a pipe). */
+    private fun seekable(context: Context, uri: Uri): FileChannel? {
+        val pfd = runCatching { context.contentResolver.openFileDescriptor(uri, "rw") }.getOrNull() ?: return null
+        val ok = runCatching { android.system.Os.lseek(pfd.fileDescriptor, 0, android.system.OsConstants.SEEK_SET) }.isSuccess
+        if (!ok) { runCatching { pfd.close() }; return null }
+        // Closing the channel closes its stream, which closes the descriptor.
+        return ParcelFileDescriptor.AutoCloseOutputStream(pfd).channel
+    }
+
+    /**
+     * rc17: bytes free on the storage [choice] saves to, or null when that can't be told (a folder another app
+     * provides). Downloads and the phone's own folders are on its shared storage; an SD card folder on that card.
+     */
+    fun freeSpace(context: Context, choice: Destination): Long? = runCatching {
+        when (choice.kind) {
+            "direct" -> lookupDirect(context, choice.path).usableSpace
+            "tree" -> {
+                val uri = Uri.parse(choice.path)
+                if (uri.authority != "com.android.externalstorage.documents") return null
+                val volume = DocumentsContract.getTreeDocumentId(uri).substringBefore(':')
+                val dir = if (volume.equals("primary", true)) Environment.getExternalStorageDirectory()
+                    else context.getSystemService(StorageManager::class.java).storageVolumes.firstOrNull { it.uuid.equals(volume, true) }?.directory
+                dir?.usableSpace
+            }
+            else -> Environment.getExternalStorageDirectory().usableSpace
+        }
+    }.getOrNull()?.takeIf { it > 0 }
 
     /**
      * beta94 (owner: "before downloading a file from cloud, it doesn't check if the file already exists. It saves
@@ -245,6 +341,42 @@ object GrabFiles {
         } else Intent(Intent.ACTION_VIEW).setDataAndType(uri, mimeType(name))
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         if (share) context.startActivity(Intent.createChooser(intent, "Share file")) else context.startActivity(intent, options)
+    }
+}
+
+/**
+ * A file being saved as it arrives (rc17, [GrabFiles.begin]): written at its offsets, then [finish]ed (made visible
+ * under a free name) or [abandon]ed (removed). [location] says where it is, so one left half-written when PRISM was
+ * closed can be found and removed later ([HubReceived]).
+ */
+class PendingSave internal constructor(val location: String, private val channel: FileChannel,
+    private val done: () -> SavedFile, private val drop: () -> Unit) : ReceivedSink {
+    private enum class State { Writing, Finished, Abandoned }
+    @Volatile private var state = State.Writing
+
+    override fun write(offset: Long, data: ByteArray) {
+        check(state == State.Writing) { "This file was stopped." }
+        val buffer = ByteBuffer.wrap(data)
+        var at = offset
+        while (buffer.hasRemaining()) at += channel.write(buffer, at)
+    }
+
+    /** Makes it visible under its name (a free one); if that fails it's removed, and the error goes on. */
+    fun finish(): SavedFile {
+        synchronized(this) {
+            check(state == State.Writing) { "This file was stopped." }
+            state = State.Finished
+        }
+        try { channel.close(); return done() } catch (e: Exception) { runCatching(drop); throw e }
+    }
+
+    override fun abandon() {
+        synchronized(this) {
+            if (state != State.Writing) return
+            state = State.Abandoned
+        }
+        runCatching { channel.close() }
+        runCatching(drop)
     }
 }
 

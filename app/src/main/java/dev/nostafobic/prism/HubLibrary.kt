@@ -36,6 +36,8 @@ internal class FileOffer(val id: String, val name: String, val mime: String, val
     internal val running: java.security.MessageDigest = java.security.MessageDigest.getInstance("SHA-256")
     internal var hashedTo = 0L
     internal var received: String? = null
+    /** rc17: where a file this phone accepted is written as it arrives (its Received folder); null while staged. */
+    @Volatile internal var sink: ReceivedSink? = null
     fun fetchedTo(at: Long) { if (at > fetched) fetched = at.coerceAtMost(size.coerceAtLeast(0)) }
     /** [now] makes the lifetime relative, so the browser's clock does not matter. */
     fun json(now: Long = System.currentTimeMillis()) = obj("id" to id, "name" to name, "mime" to mime, "size" to size,
@@ -54,7 +56,54 @@ internal class Fetched(file: File, private val seen: (Long) -> Unit) : java.io.F
 
 internal fun fileScope(itemId: String) = "file:$itemId"
 
-internal class HubLibrary(private val root: File, private val access: HubAccess, private val clock: () -> Long = System::currentTimeMillis) {
+/**
+ * rc17 (owner: an 8 GB file sent from a browser said "There is insufficient storage for this file."): where the files
+ * this phone accepts are saved (its Received folder). They're written there as they arrive, so a file needs its size
+ * free once; before rc17 it was staged in the hub's cache and then copied, needing twice its size for a moment.
+ */
+internal interface ReceivedPlace {
+    /** Bytes free where they're saved, or null when that can't be told (then the hub's own storage is counted). */
+    fun free(): Long?
+    /** A new file there for [name], to be written piece by piece, or null when the place can't take that (then it's staged and copied, as before). */
+    fun open(name: String, mime: String, size: Long): ReceivedSink?
+}
+
+/** A file being saved as it arrives (rc17). */
+internal interface ReceivedSink {
+    /** Writes [data] at [offset]: pieces come in order, and one sent again after a failure overwrites what it left. */
+    fun write(offset: Long, data: ByteArray)
+    /** Removes what was written: declined, stopped, failed, or the hub closed before it was all in. */
+    fun abandon()
+}
+
+/**
+ * "The host phone doesn't have enough free space for this file: it needs 9.12 GB and has 6.10 GB free." (rc17): which
+ * problem it is, with sizes the way Android writes them (1000s, as Files and Settings show them). [passing]: the file
+ * only passes through the host phone on its way to another device.
+ */
+internal fun noRoomMessage(needs: Long, free: Long, passing: Boolean): String {
+    val have = free.coerceAtLeast(0)
+    var need = shortBytes(needs); var left = shortBytes(have)
+    if (need == left && needs != have) {
+        // Two sizes that would read the same ("12.3 GB … 12.3 GB") get more digits, in the larger one's unit.
+        val (unit, scale) = listOf("TB" to 1e12, "GB" to 1e9, "MB" to 1e6, "kB" to 1e3).firstOrNull { needs >= it.second } ?: ("B" to 1.0)
+        for (digits in 1..4) {
+            need = String.format(java.util.Locale.US, "%.${digits}f $unit", needs / scale)
+            left = String.format(java.util.Locale.US, "%.${digits}f $unit", have / scale)
+            if (need != left) break
+        }
+    }
+    val what = if (passing) "to pass this file on" else "for this file"
+    return "The host phone doesn't have enough free space $what: it needs $need and has $left free."
+}
+
+/**
+ * [received]: where files this phone accepts are written as they arrive (rc17; without it they're staged here and
+ * copied once complete). [spaceOf]: free bytes on the volume holding a folder (tests give their own).
+ */
+internal class HubLibrary(private val root: File, private val access: HubAccess,
+    private val received: ReceivedPlace? = null, private val spaceOf: (File) -> Long = { it.usableSpace },
+    private val clock: () -> Long = System::currentTimeMillis) {
     /** How long an offer waits for the recipient's yes (beta55: five minutes, as a person now answers a pop-up). */
     companion object {
         const val OFFER_LIFETIME = 300_000L
@@ -64,7 +113,7 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
     private val items = linkedMapOf<String, HubItem>()
     private val offers = linkedMapOf<String, FileOffer>()
     private var closed = false
-    private val maxFile = 8L * 1024 * 1024 * 1024
+    /** Left free for the phone itself. rc17: no largest file any more (8 GiB before), only the space. */
     private val reserve = 32L * 1024 * 1024
 
     init { check(root.isDirectory || root.mkdirs()) }
@@ -81,15 +130,23 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
         check(dir.mkdir()) { "Cannot create transfer staging area." }
         return File(dir, sanitizeName(name))
     }
-    private fun capacity(size: Long) {
+    /**
+     * Room for a [size]-byte file, else a 413 saying how much it needs and how much there is. One this phone keeps
+     * ([keeping]) needs it where it's saved; one passing on to another device needs it in the hub's staging area.
+     * Every transfer still going keeps what it has left to receive, and [reserve] stays free.
+     */
+    private fun capacity(size: Long, keeping: Boolean) {
+        insist(size >= 0, 400, "The file's size is unknown. Choose the file again.")
         val reservations = offers.values.filter { !it.existing && it.status in setOf("pending","accepted","transferring") }
             .sumOf { it.size - it.offset }
-        insist(size in 0..maxFile && size <= root.usableSpace - reserve - reservations, 413, "There is insufficient storage for this file.")
+        val free = (if (keeping) received?.let { runCatching { it.free() }.getOrNull() } else null) ?: spaceOf(root)
+        val room = free - reserve - reservations
+        if (size > room) throw HubError(413, noRoomMessage(size, room, passing = !keeping))
     }
     fun import(name: String, mime: String, input: InputStream, size: Long?, restricted: Boolean, owner: String? = null): HubItem {
         val target = synchronized(this) {
             insist(!closed && items.size < 100, 409, "The hub library is full or closed.")
-            if (size != null && size >= 0) capacity(size)
+            if (size != null && size >= 0) capacity(size, keeping = false)
             ownedFile(name)
         }
         try {
@@ -101,7 +158,7 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
                     val count = input.read(buffer)
                     if (count < 0) break
                     total += count
-                    insist(total <= maxFile && target.usableSpace > reserve, 413, "This file exceeds the available storage.")
+                    if (spaceOf(root) <= reserve) throw HubError(413, noRoomMessage(maxOf(total, size ?: 0), total, passing = false))
                     hash.update(buffer, 0, count); out.write(buffer, 0, count)
                 }
             }
@@ -158,7 +215,7 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
         insist(offers.values.count { it.from.id == sender.id && it.status == "pending" } < 12, 409, "Too many pending offers.")
         val selected = direct ?: itemId?.let { get(it, sender.id) }
         if (selected == null) {
-            capacity(size)
+            capacity(size, keeping = receiver.id == "host")
             insist(sha.isEmpty() || sha.matches(Regex("[a-fA-F0-9]{64}")), 400, "Invalid file digest.")
         } else insist(!selected.restricted || sender.id == "host" || selected.owner == sender.id, 403, "Only the owner can forward this private file.")
         val key = id()
@@ -169,11 +226,24 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
         offers[key] = item
         return item
     }
-    /** The recipient [who] says yes. Files this phone accepts are saved into Received once they arrive. */
-    @Synchronized fun accept(id: String, who: String) {
+    /**
+     * The recipient [who] says yes. Files this phone accepts are saved into Received: rc17, written there as they
+     * arrive when [received] can open a file for it before the first piece comes, otherwise staged and copied.
+     */
+    fun accept(id: String, who: String) {
         val o = find(id)
-        insist(o.to.id == who && o.status == "pending", 403, "This offer is unavailable.")
-        if (o.existing) { o.offset = o.size; o.status = "complete" } else { o.status = "accepted"; if (who == "host") o.auto = true }
+        synchronized(o) {
+            synchronized(this) {
+                insist(o.to.id == who && o.status == "pending", 403, "This offer is unavailable.")
+                if (o.existing) { o.offset = o.size; o.status = "complete"; return }
+            }
+            val sink = if (who == "host") received?.let { runCatching { it.open(o.name, o.mime, o.size) }.getOrNull() } else null
+            synchronized(this) {
+                // Declined, stopped or expired while the file was being opened.
+                if (o.status != "pending") { sink?.let { runCatching { it.abandon() } }; throw HubError(403, "This offer is unavailable.") }
+                o.sink = sink; o.status = "accepted"; if (who == "host") o.auto = true
+            }
+        }
     }
     @Synchronized fun decline(id: String, who: String) {
         val offer = find(id)
@@ -182,6 +252,8 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
         cancel(offer, "declined")
     }
     private fun cancel(offer: FileOffer, status: String) {
+        // rc17: a file saved as it arrived goes too, unless it was all in (then it's being made visible in Received).
+        if (offer.status != "complete") offer.sink?.let { offer.sink = null; runCatching { it.abandon() } }
         offer.status = status
         if (!offer.existing) offer.file.parentFile?.deleteRecursively()
     }
@@ -192,7 +264,16 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
             insist(access.live(who) && o.from.id == who && o.status in setOf("accepted","transferring"), 403, "Recipient approval required.")
             insist(o.offset == offset && data.isNotEmpty() && data.size <= MAX_CHUNK && offset + data.size <= o.size,
                 409, "Offset changed. Resume from the current byte count.")
-            RandomAccessFile(o.file, "rw").use { output -> output.seek(offset); output.write(data) }
+            val sink = o.sink
+            try {
+                if (sink != null) sink.write(offset, data)
+                else RandomAccessFile(o.file, "rw").use { output -> output.seek(offset); output.write(data) }
+            } catch (e: java.io.IOException) {
+                // rc17: the phone filled up while it arrived (something else took the space): say so, with the sizes.
+                val free = (if (sink != null) received?.let { runCatching { it.free() }.getOrNull() } else null) ?: spaceOf(root)
+                if (free <= reserve + data.size) throw HubError(413, noRoomMessage(o.size - offset, free, passing = o.to.id != "host"))
+                throw e
+            }
             synchronized(this) {
                 insist(!closed && access.live(who) && access.live(o.to.id) && o.status in setOf("accepted","transferring"), 410, "Transfer ended.")
                 o.status = "transferring"; o.offset += data.size
@@ -216,9 +297,11 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
             if (o.status == "complete" && o.digest.equals(digest, true)) return
             insist(o.status in setOf("accepted","transferring") && o.offset == o.size, 409, "Resume the incomplete upload.")
             insist(digest.matches(Regex("[A-Fa-f0-9]{64}")), 400, "Enter a SHA-256 digest.")
-            if (o.size == 0L) o.file.createNewFile()
+            if (o.size == 0L && o.sink == null) o.file.createNewFile()
             // beta83: the digest of the bytes as they arrived; a whole re-read only if that couldn't be kept.
-            val actual = streamed?.lowercase() ?: o.received ?: MessageDigest.getInstance("SHA-256").let { hash ->
+            // rc17: an empty file has nothing to read back (its sink may not be readable).
+            val actual = streamed?.lowercase() ?: o.received ?: (if (o.size == 0L) hex(o.running.digest()).also { o.received = it } else null)
+                ?: MessageDigest.getInstance("SHA-256").let { hash ->
                 o.file.inputStream().use { input ->
                     val buffer = ByteArray(128 * 1024)
                     while (true) {
@@ -266,7 +349,8 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
     }
     @Synchronized fun close() {
         closed = true
-        offers.values.forEach { it.status = "expired" }
+        // rc17: files being saved as they arrived go too; complete ones are left to be made visible.
+        offers.values.forEach { o -> if (o.status != "complete") o.sink?.let { o.sink = null; runCatching { it.abandon() } }; o.status = "expired" }
         items.clear(); offers.clear(); root.deleteRecursively()
     }
 }
