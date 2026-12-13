@@ -2,6 +2,26 @@
 
 Newest first.
 
+## 2.0.0-rc14 · 2026-12-13
+
+Phase 0 of the upload performance investigation (the owner's 10 GB uploads): the beta log now times every part of every cloud upload, so a slow upload can be measured on the phone. Logging only: uploads work exactly as before (part sizes, order, retries, encryption). Decision N-280.
+
+**Changed**
+- **Upload timing in the beta log** (N-280, tag `upload`): each upload gets a short random tag (like `u3fa2`) and these lines:
+  - **start:** size, encrypted or not, part size, number of parts, and parts already sent if it carries on.
+  - **per part:** its size, then where its time went: waiting for the part (reading and encrypting it), PRISM's gap between messages, TDLib starting, sending (with its MB/s), and Telegram storing it; plus speed-limit notices, flood waits and repeat sends during it.
+  - **done:** total size and time, overall and sending speed, idle time split into those parts, speed-limit notices (first and last time) and flood waits.
+  - **failed / stopped:** at which part, after how long, why (Telegram's code, or the kind of error), and how many parts already sent are deleted (as today).
+  - **speed-limit notice:** each time Telegram limits upload speed, with its number; notices less than 10 s apart share one line.
+  
+  No line has a file's or folder's name, a path, the file's content, a key or anything about you.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-rc14 (322)`.
+- [ ] Upload a large file (1 GB or more) to the cloud and let it finish. You → Beta log → **Share log**: the log has lines with `upload u…: start`, one `part N/M` line per part with `send … (… MB/s)`, and `done` at the end; no file or folder names.
+- [ ] Stop an upload part-way (Stop all): a `stopped during part …` line.
+- [ ] Uploads behave exactly as in rc13 (same speed, same parts, Retry and carrying on after PRISM was closed).
+
 ## 2.0.0-rc13 · 2026-12-13
 
 The owner's report: folder backup didn't run by itself while it was on, only with Back up now. Decision N-279.

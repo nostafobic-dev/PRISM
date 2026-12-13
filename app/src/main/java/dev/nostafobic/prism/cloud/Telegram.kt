@@ -190,12 +190,16 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
     suspend fun <T : TdApi.Object> sendPatiently(function: TdApi.Function<T>, patience: Int = TelegramLimits.PATIENCE_S): T =
         patiently(patience) { send(function) }
 
-    /** Runs [block], waiting and retrying while Telegram answers "retry after N" (cancelling stops the wait at once). */
-    suspend fun <T> patiently(patience: Int = TelegramLimits.PATIENCE_S, block: suspend () -> T): T {
+    /**
+     * Runs [block], waiting and retrying while Telegram answers "retry after N" (cancelling stops the wait at once).
+     * [onWait] hears each such answer's seconds (rc14-a: an upload part's timing for the beta log; it changes nothing).
+     */
+    suspend fun <T> patiently(patience: Int = TelegramLimits.PATIENCE_S, onWait: (Int) -> Unit = {}, block: suspend () -> T): T {
         var waited = 0
         while (true) {
             try { return block() } catch (e: TelegramException) {
                 val wait = e.retryAfter ?: throw e
+                runCatching { onWait(wait) }
                 TelegramLimits.slowDown()
                 if (waited + wait > patience) throw e
                 waited += wait
@@ -230,9 +234,14 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
         pace(); awaitSent(TdApi.InputMessageText(TdApi.FormattedText(text, emptyArray()), TdApi.LinkPreviewOptions().apply { isDisabled = true }, false)) {}
     }.also { TelegramLimits.sent() }
 
-    override suspend fun sendFile(file: File, caption: String?, progress: (Long) -> Unit): Long = telegram.patiently {
-        pace(); awaitSent(TdApi.InputMessageDocument(TdApi.InputFileLocal(file.absolutePath), null, true, TdApi.FormattedText(caption.orEmpty(), emptyArray())), progress)
-    }.also { TelegramLimits.sent() }
+    override suspend fun sendFile(file: File, caption: String?, progress: (Long) -> Unit): Long {
+        // rc14-a (N-280): when this file is an upload part being timed, its timing for the beta log (UploadTrace).
+        val part = UploadTrace.partFor(file)
+        return telegram.patiently(onWait = { part?.flood(it) }) {
+            pace(); part?.sending()
+            awaitSent(TdApi.InputMessageDocument(TdApi.InputFileLocal(file.absolutePath), null, true, TdApi.FormattedText(caption.orEmpty(), emptyArray())), part, progress)
+        }.also { TelegramLimits.sent() }
+    }
 
     @Volatile private var captionMax = 0
 
@@ -244,7 +253,7 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
     }
 
     /** Sends [content] and waits until Telegram has stored it (uploads finish first). Cancelling stops the upload. */
-    private suspend fun awaitSent(content: TdApi.InputMessageContent, progress: (Long) -> Unit): Long {
+    private suspend fun awaitSent(content: TdApi.InputMessageContent, part: UploadTrace.Part? = null, progress: (Long) -> Unit): Long {
         val done = CompletableDeferred<Long>()
         val temp = AtomicLong(0)
         val fileId = AtomicLong(0)
@@ -257,11 +266,15 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
                 is TdApi.UpdateMessageSendFailed -> if (update.message.chatId == chatId) {
                     val error = TelegramException(update.error.code, update.error.message)
                     dev.nostafobic.prism.PrismLog.w("tdlib", "Sending to the cloud channel failed: ${update.error.code} ${update.error.message}")
+                    if (temp.get() == update.oldMessageId) part?.sendFailed()
                     // Fire and forget: this runs on TDLib's own thread, which must never wait for an answer.
                     if (error.retryAfter != null) telegram.fire(TdApi.DeleteMessages(chatId, longArrayOf(update.message.id), true))
                     if (temp.get() == update.oldMessageId) done.completeExceptionally(error) else early[update.oldMessageId] = error
                 }
-                is TdApi.UpdateFile -> if (fileId.get() != 0L && update.file.id.toLong() == fileId.get()) progress(update.file.remote.uploadedSize)
+                is TdApi.UpdateFile -> if (fileId.get() != 0L && update.file.id.toLong() == fileId.get()) {
+                    progress(update.file.remote.uploadedSize)
+                    part?.uploading(update.file.remote.uploadedSize, update.file.size, update.file.remote.isUploadingCompleted)
+                }
             }
         }
         try {

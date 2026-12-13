@@ -195,6 +195,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  │                      duplicates, folderTwins, bringBack, deletePhoneBackups
  ├─ CloudPreviews.kt    thumbnail, cover/coverFor, preview of an upload, sharp previews, songCover
  ├─ Telegram.kt      TDLib client (TelegramCloud), flood waits; the only file that talks to Telegram
+ ├─ UploadTrace.kt   rc14: each upload part's timing for the beta log (tag `upload`): wait, pace, start, send MB/s, finish; speed-limit notices, flood waits, failures; never names, paths, content or keys
  ├─ CloudEngine.kt   uploads/downloads over CloudBackend (Telegram or in-memory in tests), checkpoints (compact);
  │                   UploadResume/UploadJournal: an upload's place after each part, carried on after PRISM closed (beta96)
  ├─ CloudIndex.kt    the folder tree as an encrypted log of operations (CloudNode, CloudOp)
@@ -362,6 +363,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Safe (PIN, fingerprint, move in/out) | `cloud/SafeLock.kt`, `cloud/SafeLockTypes.kt`, `cloud/CloudSafe.kt`, `cloud/CloudFolders.kt` (`moveAcross`), `CloudSafeScreens.kt`, `design/SecureKeys.kt` |
 | Folder backup | `cloud/CameraBackup.kt`, `CloudBackupPage.kt` (`FolderBackupPanel`), `CloudFolderPages.kt` |
 | Folder backup only runs with Back up now (nothing goes up by itself) | `cloud/CameraBackup.kt` (`schedule`, `ensureScheduled`, `stop` must keep the automatic jobs while backup is on), `CrashLog.kt` (`PrismApplication` calls `ensureScheduled`), the phone's battery limits (`BackgroundGuide.kt`, shown in `FolderBackupPanel`) |
+| Cloud uploads slow (measure first) | beta log lines tagged `upload` (`cloud/UploadTrace.kt`, fed by `CloudEngine.upload`, `TelegramCloud.sendFile`/`awaitSent`, `Telegram.patiently`, the speed-limit listener in `CloudChannel.kt`); DECISIONS N-280 |
 | Connection drops in the background | `BackgroundGuide.kt`, `PhoneMaker.kt`, `cloud/CloudConnection.kt` (`reconnect`) |
 | Files list / access / sort / star | `FilesScreen.kt` (`BrowseList`, `AccessGate`), `files/PhoneFiles.kt`, `Explorer.kt` |
 | Clean: large files, duplicates | `FilesScreen.kt` (`CleanPage`, `Duplicates`), `files/PhoneFiles.kt` |

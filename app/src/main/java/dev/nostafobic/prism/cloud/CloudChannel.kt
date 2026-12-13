@@ -313,6 +313,8 @@ private suspend fun Cloud.open(master: ByteArray) {
         if (update is TdApi.UpdateSpeedLimitNotification && update.isUpload) {
             if (!TelegramLimits.slowedNow()) PrismLog.i("limits", "Telegram is limiting this account's upload speed")
             TelegramLimits.slowed.value = System.currentTimeMillis()
+            // rc14-a (N-280): every notice counted and timed for the beta log.
+            UploadTrace.speedLimited()
         }
         // Log entries are texts, or captions of uploads and preview packs (beta14).
         // PRISM's own messages still sending are skipped: their temporary ids aren't where the files end up (beta17).

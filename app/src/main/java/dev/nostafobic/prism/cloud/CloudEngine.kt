@@ -465,6 +465,8 @@ class CloudEngine(
         fun entry(partIds: List<Long>) = CloudOp.AddFile(id, parent, name, plainBytes, source.mime, source.modified,
             sha(), encrypted, key, partIds, null, source.width, source.height, source.durationMs, source.source)
         var recorded: CloudOp.AddFile? = null
+        // rc14-a (N-280): the parts' timing for the beta log only; it changes nothing here.
+        val trace = UploadTrace(total, encrypted, limit, skip).also { it.started() }
         try {
             writer = async(Dispatchers.IO) {
                 try {
@@ -509,8 +511,10 @@ class CloudEngine(
                 // Marked before sending: if the upload is stopped while this part goes out, the entry it may have carried is
                 // taken back with a Remove, so no other phone keeps a file whose parts were deleted (beta16).
                 if (caption != null) recorded = caption.first
+                val timing = trace.part(sent.size + 1, length, part.file)
                 val message = backend.sendFile(part.file, caption?.second) { progress(base + it, total) }
                 sent += message
+                trace.sent(timing)
                 if (!part.last) remember()
                 if (caption != null) lock.withLock { if (index.apply(caption.first, message)) version++ }
                 done += length
@@ -521,6 +525,7 @@ class CloudEngine(
             // An entry too long for a caption (a very long name), or a backend without captions: its own message, as before.
             if (recorded == null) { val op = entry(sent.toList()); recorded = op; commit(op) }
             val node = index.get(id) ?: throw CloudTransferException("The upload couldn't be recorded.")
+            trace.done()
             journal?.let { j -> runCatching { j.clear() } }
             // The preview waits for the next pack, encrypted with the file's own key when the file is. A preview that
             // can't be made never undoes the upload.
@@ -533,6 +538,7 @@ class CloudEngine(
             }
             node
         } catch (e: Throwable) {
+            trace.failed(e, sent.size)
             // Don't leave orphaned parts in the channel, nor an entry pointing at them.
             if (recorded != null) withContext(kotlinx.coroutines.NonCancellable) { runCatching { commit(CloudOp.Remove(id)) } }
             if (sent.isNotEmpty()) withContext(kotlinx.coroutines.NonCancellable) { runCatching { backend.delete(sent) } }
