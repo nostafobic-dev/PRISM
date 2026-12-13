@@ -30,6 +30,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -159,7 +160,8 @@ internal fun rememberAmbientLight(on: Boolean, key: Any?, actions: PlayerActions
                     val frame = withTimeoutOrNull(600) {
                         suspendCancellableCoroutine<Bitmap?> { c -> actions.frame(AMBIENT_FRAME_PX) { if (c.isActive) c.resume(it) } }
                     }
-                    if (frame != null) light.show(withContext(Dispatchers.Default) { ambientSoften(frame) })
+                    // The crossfade runs beside the wait, so a new frame comes every second, not every second and a fade.
+                    if (frame != null) withContext(Dispatchers.Default) { ambientSoften(frame) }.let { soft -> launch { light.show(soft) } }
                     last = now
                 }
                 delay(AMBIENT_EVERY_MS)
