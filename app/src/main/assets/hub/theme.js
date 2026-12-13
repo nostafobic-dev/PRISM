@@ -21,19 +21,10 @@ export function followTheme(response) {
 }
 
 // rc18 (owner, N-284/N-286): the theme's texture behind the page (the stylesheet names it, --texture), in a layer of its
-// own so moving it repaints only itself. It moves at a quarter of the page's scrolling (parallax), like the app's, and
-// holds still when the browser or phone asks for less motion.
+// own. rc21 (owner: "remove the texture move when scrolling"): it holds still, as the app's does (rc18 moved it at a
+// quarter of the page's scrolling).
 const layer = document.createElement("div");
 layer.className = "prism-texture";
 layer.setAttribute("aria-hidden", "true");
 const field = document.querySelector("body > .field");
 if (field) field.after(layer); else document.body.prepend(layer);
-const still = matchMedia("(prefers-reduced-motion: reduce)");
-// Only the page's own scrolling moves it, not a list or dialog scrolling inside it.
-let queued = false;
-function place() {
-  queued = false;
-  layer.style.setProperty("--texture-y", still.matches ? "0px" : (-0.25 * scrollY).toFixed(1) + "px");
-}
-addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(place); } }, {passive: true});
-still.addEventListener?.("change", place);

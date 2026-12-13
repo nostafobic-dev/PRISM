@@ -109,7 +109,7 @@ internal object WebThemes {
 
     /** The layer theme.js adds: fixed under the page's glows and content, the tile repeating from the top left. */
     private const val TEXTURE_LAYER = ".prism-texture{position:fixed;inset:0;z-index:-2;pointer-events:none;" +
-        "background:var(--texture,none) 0 var(--texture-y,0)/var(--texture-size,auto) repeat}\n"
+        "background:var(--texture,none) 0 0/var(--texture-size,auto) repeat}\n"
 
     private fun StringBuilder.fontFace(family: String, face: Face) {
         append("@font-face{font-family:\"").append(family).append("\";src:url(\"/font/").append(face.name).append(".ttf\") format(\"truetype\");")

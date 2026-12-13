@@ -111,8 +111,10 @@ class BroadcastActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalToast provides toast, LocalPagePadding provides PaddingValues(
                     start = PrismSpace.l, end = PrismSpace.l, top = insets.calculateTopPadding() + PrismSpace.l,
                     bottom = insets.calculateBottomPadding() + 96.dp)) {
-                    Box(Modifier.fillMaxSize().prismBackdrop()) {
-                        BroadcastStudio(onClose = ::finish)
+                    // rc21: the studio's see-through cards get the field's frosted texture under them (FrostedField).
+                    val frosted = remember { dev.nostafobic.prism.design.FrostedField() }
+                    Box(Modifier.fillMaxSize().prismBackdrop(frosted)) {
+                        CompositionLocalProvider(dev.nostafobic.prism.design.LocalFrostedField provides frosted) { BroadcastStudio(onClose = ::finish) }
                         IncomingFiles()
                         GlassToastHost(toast, Modifier.align(Alignment.TopCenter).fillMaxWidth().padding(insets))
                     }

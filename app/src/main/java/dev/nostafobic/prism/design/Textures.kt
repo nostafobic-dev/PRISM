@@ -5,12 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
@@ -38,14 +34,31 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.prism.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.PathOperation
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
+import androidx.compose.ui.node.GlobalPositionAwareModifierNode
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.currentValueOf
+import androidx.compose.ui.node.requireDensity
+import androidx.compose.ui.node.requireLayoutCoordinates
+import androidx.compose.ui.node.requireLayoutDirection
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.abs
 
 /*
  * rc18 (owner, N-284: "textures clear, like the example", N-286): every theme that stays has its own texture behind its
@@ -61,10 +74,14 @@ import kotlin.math.roundToInt
 @Stable
 data class ThemeTexture(val res: Int, val tileDp: Int, val light: Float, val shade: Float)
 
-/** A theme's texture ready to draw: the overlay tile and the size it's drawn at. */
+/**
+ * A theme's texture ready to draw: the overlay tile and the size it's drawn at. rc21: [soft], for themes with see-through
+ * cards, is the same tile as frosted glass shows it ([Textures.softBitmap]), drawn under those cards ([FrostedField]).
+ */
 @Stable
-class LoadedTexture(val key: String, val image: ImageBitmap, val tileDp: Int) {
+class LoadedTexture(val key: String, val image: ImageBitmap, val tileDp: Int, val soft: ImageBitmap? = null) {
     internal val brush = ShaderBrush(ImageShader(image, TileMode.Repeated, TileMode.Repeated))
+    internal val softBrush = soft?.let { ShaderBrush(ImageShader(it, TileMode.Repeated, TileMode.Repeated)) }
 }
 
 object Textures {
@@ -126,6 +143,52 @@ object Textures {
         return page
     }
 
+    /**
+     * rc21: the texture as frosted glass shows it, for the field under see-through cards ([FrostedField]): the grey tile
+     * at half size (it's soft, so half is plenty), blurred as much as the chrome's glass blurs ([CHROME_BLUR]: a radius r
+     * is a Gaussian of sigma 0.577 r), the blur wrapping round the tile's edges so it stays seamless, then turned into
+     * the overlay at the theme's strengths. Slow-ish (a decode and six passes over 262k pixels): off the main thread.
+     */
+    fun softBitmap(context: Context, key: String): Bitmap? {
+        val t = of(key) ?: return null
+        val full = context.resources.openRawResource(t.res).use { BitmapFactory.decodeStream(it) } ?: return null
+        val small = Bitmap.createScaledBitmap(full, (full.width / 2).coerceAtLeast(1), (full.height / 2).coerceAtLeast(1), true)
+        if (small !== full) full.recycle()
+        val w = small.width; val h = small.height
+        val pixels = IntArray(w * h).also { small.getPixels(it, 0, w, 0, 0, w, h) }
+        small.recycle()
+        // The blur's sigma in the tile's own pixels: the tile's height is drawn tileDp tall.
+        val sigma = SOFT_SIGMA * CHROME_BLUR.value * h / t.tileDp
+        val blurred = blurWrapped(FloatArray(pixels.size) { ((pixels[it] shr 16) and 0xFF).toFloat() }, w, h, sigma.roundToInt())
+        val grey = IntArray(pixels.size) { blurred[it].roundToInt().coerceIn(0, 255) shl 16 }
+        return Bitmap.createBitmap(overlay(grey, t.light, t.shade), w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    /**
+     * rc21: three box blurs of [radius] across and three down (close to a Gaussian of sigma ≈ [radius]), wrapping round
+     * the edges, so a seamless tile stays seamless.
+     */
+    internal fun blurWrapped(values: FloatArray, w: Int, h: Int, radius: Int): FloatArray {
+        if (radius <= 0) return values.copyOf()
+        var a = values.copyOf()
+        var b = FloatArray(values.size)
+        val n = 2f * radius + 1f
+        fun pass(count: Int, length: Int, at: (Int, Int) -> Int) {
+            for (line in 0 until count) {
+                var sum = 0f
+                for (i in -radius..radius) sum += a[at(line, Math.floorMod(i, length))]
+                for (i in 0 until length) {
+                    b[at(line, i)] = sum / n
+                    sum += a[at(line, Math.floorMod(i + radius + 1, length))] - a[at(line, Math.floorMod(i - radius, length))]
+                }
+            }
+            val swap = a; a = b; b = swap
+        }
+        repeat(3) { pass(h, w) { y, x -> y * w + x } }
+        repeat(3) { pass(w, h) { x, y -> y * w + x } }
+        return a
+    }
+
     // The day and night themes' textures stay loaded, so switching between them, pop-ups and new screens draw at once.
     private val loaded = LinkedHashMap<String, LoadedTexture>()
 
@@ -136,7 +199,9 @@ object Textures {
         cached(key)?.let { return it }
         val t = of(key) ?: return null
         val made = runCatching { overlayBitmap(context, key) }.getOrNull() ?: return null
-        val texture = LoadedTexture(key, made.asImageBitmap(), t.tileDp)
+        // rc21: only themes whose cards are see-through need the frosted copy.
+        val soft = if (PrismLooks.of(key).surface == SurfaceKind.Glass) runCatching { softBitmap(context, key) }.getOrNull() else null
+        val texture = LoadedTexture(key, made.asImageBitmap(), t.tileDp, soft?.asImageBitmap())
         synchronized(this) {
             loaded[key] = texture
             while (loaded.size > 2) loaded.remove(loaded.keys.first())
@@ -157,52 +222,125 @@ fun rememberTexture(): LoadedTexture? {
 }
 
 /**
- * How far the pages have scrolled, for the texture's parallax: the field moves at a quarter of the pages' speed, like
- * a surface further back. The shell puts it round its pages ([nestedScroll][androidx.compose.ui.input.nestedscroll.nestedScroll]),
- * so every page's list feeds it without knowing; it's read only while drawing, so scrolling redraws the field and
- * recomposes nothing. Still when Remove animations is on ([moving] false).
+ * Draws [texture] over this area, lined up with the window: [top] is where this area starts in the window, [alpha] how
+ * much of it shows. rc21 (owner: "remove the texture move when scrolling"): the field holds still; rc18's parallax
+ * (`BackdropScroll`, a quarter of the pages' scroll) is gone. rc21: inside [soft] (where see-through cards lie,
+ * [FrostedField.area]) it draws the frosted copy ([LoadedTexture.soft]) instead of the sharp one.
  */
-@Stable
-class BackdropScroll : NestedScrollConnection {
-    /** Pixels scrolled towards the end of the pages, all pages together. */
-    var scrolled by mutableFloatStateOf(0f)
-        private set
-    var moving = true
-
-    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-        // Kept within a whole number of the largest tile's travel, so the float stays precise however far one scrolls.
-        if (moving && consumed.y != 0f) scrolled = (scrolled - consumed.y) % SCROLL_WRAP
-        return Offset.Zero
-    }
-
-    /** How far the field has moved up, in pixels. */
-    val shift: Float get() = scrolled * PARALLAX
+fun DrawScope.drawTexture(texture: LoadedTexture, top: Float = 0f, alpha: Float = 1f, soft: Path? = null) {
+    val frosted = texture.softBrush
+    if (soft == null || frosted == null || texture.soft == null) { tiles(texture.brush, texture.image.height, texture.tileDp, top, alpha); return }
+    clipPath(soft, ClipOp.Difference) { tiles(texture.brush, texture.image.height, texture.tileDp, top, alpha) }
+    clipPath(soft) { tiles(frosted, texture.soft.height, texture.tileDp, top, alpha) }
 }
 
-/** A quarter: the field behind moves at a quarter of the pages' speed. */
-internal const val PARALLAX = 0.25f
-// 4 × 2^16 px: the field's shift wraps at 2^16 px, which every tile's drawn size divides only roughly, so a wrap moves
-// the field by a fraction of a tile once every ~200 screens of scrolling. Nobody sees that.
-private const val SCROLL_WRAP = 4f * 65536f
-
-val LocalBackdropScroll = staticCompositionLocalOf<BackdropScroll?> { null }
-
-/**
- * Draws [texture] over this area, lined up with the window: [top] is where this area starts in the window, [shift]
- * how far the field has moved up (parallax), [alpha] how much of it shows.
- */
-fun DrawScope.drawTexture(texture: LoadedTexture, shift: Float = 0f, top: Float = 0f, alpha: Float = 1f) {
-    val tile = texture.tileDp.dp.toPx()
-    val s = tile / texture.image.height
+private fun DrawScope.tiles(brush: ShaderBrush, height: Int, tileDp: Int, top: Float, alpha: Float) {
+    val tile = tileDp.dp.toPx()
+    val s = tile / height
     // Where the tile starts above this area: within one tile, so the drawn rectangle stays small.
-    val start = -(((top + shift) % tile + tile) % tile)
+    val start = -((top % tile + tile) % tile)
     clipRect {
         translate(0f, start) {
             scale(s, s, pivot = Offset.Zero) {
-                drawRect(texture.brush, size = Size(size.width / s + 1f, (size.height - start) / s + 1f), alpha = alpha)
+                drawRect(brush, size = Size(size.width / s + 1f, (size.height - start) / s + 1f), alpha = alpha)
             }
         }
     }
+}
+
+/**
+ * rc21 (owner: "the blur effect isn't properly implemented in the new themes"): a see-through card ([glass] in a
+ * [SurfaceKind.Glass] theme) is the theme's colour over what's behind it, with nothing blurred, so since rc18 the field's
+ * texture showed through it sharp: clear glass, not frosted. On the night themes (Obsidian, Velvet, Tide, Aurora) it
+ * stood out, a light or dark relief on a dark card showing about four times as much as on a light day card. Blurring
+ * the screen behind each card live would cost a blur pass per card per frame. What lies behind a page's card is the
+ * field, whose silk is soft already, so the field draws its texture frosted ([LoadedTexture.soft]) wherever such a card
+ * is: each card says where it is ([frostedSpot]), the field leaves its sharp texture out there. Through the card's tint
+ * one sees the silk's glow and a blurred texture, as through frosted glass. Cards turned in the sides' 3D turn are left
+ * out until they're square again.
+ */
+@Stable
+class FrostedField {
+    /** One card: its box in the window ([at], unclipped), the part of it shown ([visible]), and its outline. */
+    internal data class Spot(val at: Rect, val visible: Rect, val shape: Shape, val density: Density, val direction: LayoutDirection)
+
+    private val spots = HashMap<Any, Spot>()
+    /** Bumped whenever a card comes, moves or goes, so the field draws again. */
+    private var version by mutableIntStateOf(0)
+
+    internal fun put(key: Any, spot: Spot?) {
+        val before = if (spot == null) spots.remove(key) else spots.put(key, spot)
+        if (before != spot) version++
+    }
+
+    /** How many cards the field knows of (for tests). */
+    internal val count: Int get() { version; return spots.size }
+
+    /** Where the frosted texture goes, in a field whose top left is at [origin] in the window; null without cards. */
+    internal fun area(origin: Offset): Path? {
+        version
+        if (spots.isEmpty()) return null
+        var all: Path? = null
+        for (s in spots.values) {
+            val one = Path().apply {
+                addOutline(s.shape.createOutline(s.at.size, s.direction, s.density))
+                translate(s.at.topLeft - origin)
+            }
+            // A card cut off by what holds it (a list's edge): only the part shown.
+            val shown = if (s.visible.inflate(0.5f).let { it.contains(s.at.topLeft) && it.contains(s.at.bottomRight) }) one
+                else Path().apply { op(one, Path().apply { addRect(s.visible.translate(-origin)) }, PathOperation.Intersect) }
+            all = all?.let { Path().apply { op(it, shown, PathOperation.Union) } } ?: shown
+        }
+        return all
+    }
+}
+
+/** rc21: the field behind the pages, which softens its texture under see-through cards; null where there is none. */
+val LocalFrostedField = staticCompositionLocalOf<FrostedField?> { null }
+
+/**
+ * rc21: tells the field behind ([LocalFrostedField]) where this see-through card is, so it frosts its texture there. A
+ * node of its own, so a card that turns see-through on a laid-out page (switching from a theme with solid cards) says
+ * where it is as soon as it's attached, not only after it next moves.
+ */
+internal fun Modifier.frostedSpot(shape: Shape): Modifier = this then FrostedSpotElement(shape)
+
+private class FrostedSpotElement(val shape: Shape) : ModifierNodeElement<FrostedSpotNode>() {
+    override fun create() = FrostedSpotNode(shape)
+    override fun update(node: FrostedSpotNode) { node.shape = shape; node.report() }
+    override fun equals(other: Any?) = other is FrostedSpotElement && other.shape == shape
+    override fun hashCode() = shape.hashCode()
+}
+
+private class FrostedSpotNode(var shape: Shape) : Modifier.Node(), GlobalPositionAwareModifierNode, CompositionLocalConsumerModifierNode {
+    private var field: FrostedField? = null
+
+    override fun onAttach() { field = currentValueOf(LocalFrostedField); report() }
+
+    override fun onDetach() { field?.put(this, null); field = null }
+
+    override fun onGloballyPositioned(coordinates: LayoutCoordinates) = place(coordinates)
+
+    // Before its first layout there's nothing to report yet; onGloballyPositioned follows it.
+    fun report() { if (isAttached) runCatching { requireLayoutCoordinates() }.getOrNull()?.let(::place) }
+
+    private fun place(c: LayoutCoordinates) { field?.put(this, spotOf(c, shape, requireDensity(), requireLayoutDirection())) }
+}
+
+private fun spotOf(c: LayoutCoordinates, shape: Shape, density: Density, direction: LayoutDirection): FrostedField.Spot? {
+    if (!c.isAttached) return null
+    val w = c.size.width.toFloat(); val h = c.size.height.toFloat()
+    if (w <= 0f || h <= 0f) return null
+    val a = c.localToRoot(Offset.Zero)
+    val b = c.localToRoot(Offset(w, 0f))
+    val d = c.localToRoot(Offset(0f, h))
+    // Turned or tilted (the sides' 3D turn): no frost there until it's square again. A turn about the upright axis
+    // without perspective keeps the edges level but narrows the card, so its shape is checked too (a page's glide
+    // scales both ways alike).
+    if (abs(a.y - b.y) > 1f || abs(a.x - d.x) > 1f || abs((b.x - a.x) / w - (d.y - a.y) / h) > 0.01f) return null
+    val visible = c.boundsInRoot()
+    if (visible.width < 1f || visible.height < 1f) return null
+    return FrostedField.Spot(Rect(a, c.localToRoot(Offset(w, h))), visible, shape, density, direction)
 }
 
 /**
@@ -219,22 +357,24 @@ fun Modifier.faintTexture(shape: Shape, alpha: Float = FAINT_TEXTURE): Modifier 
 
 /**
  * rc18: the page's colour and texture over this area (the strips behind the top bar and the tab bar), lined up with
- * the field behind and moving with it, so the texture runs on under the bars instead of stopping at a flat band.
+ * the field behind, so the texture runs on under the bars instead of stopping at a flat band.
  * [fade], if given, is the strip's gradient of the page colour: its alpha shapes the strip.
  */
 fun Modifier.pageSurface(background: Color, fade: Brush? = null): Modifier = composed {
     val texture = rememberTexture()
         ?: return@composed if (fade != null) Modifier.background(fade) else Modifier.background(background)
-    val scroll = LocalBackdropScroll.current
     val top = remember { floatArrayOf(0f) }
     Modifier.onGloballyPositioned { top[0] = it.positionInRoot().y }
         .then(if (fade != null) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier)
         .drawBehind {
             drawRect(background)
-            drawTexture(texture, scroll?.shift ?: 0f, top[0])
+            drawTexture(texture, top[0])
             if (fade != null) drawRect(fade, blendMode = BlendMode.DstIn)
         }
 }
 
 /** How much of the texture shows on a pop-up's glass. */
 const val FAINT_TEXTURE = 0.15f
+
+/** rc21: Android's blur radius → Gaussian sigma (sigma = 0.577 r), for [Textures.softBitmap]. */
+private const val SOFT_SIGMA = 0.57735f

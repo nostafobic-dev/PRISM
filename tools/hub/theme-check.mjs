@@ -2,8 +2,8 @@
 // theme.js, with each theme's /theme.css and /texture/<key>.webp as the phone serves them (written by
 // Rc18TextureTest.theHubMakesEachTexturesImage into app/build/hub-themes). For a few themes at a phone, a zoomed phone
 // (328×600 at DPR 3.9, as ColorOS's larger text does) and a desktop size it checks that the texture layer is in and
-// drawn, that pairing still fits without scrolling, that scrolling moves the texture at a quarter of the page's speed
-// and that it holds still for reduced motion. Pictures go to the out folder.
+// drawn, that pairing still fits without scrolling and that the texture holds still when the page scrolls (rc21, owner:
+// "remove the texture move when scrolling"; rc18 moved it at a quarter of the page's speed). Pictures go to the out folder.
 //
 //   ./gradlew … :app:testDebugUnitTest --tests '*Rc18TextureTest*'   (once, to write the themes)
 //   node tools/hub/theme-check.mjs [out-dir]
@@ -77,12 +77,13 @@ for (const [key, scheme] of runs) {
       ok(look && look.loaded === 1024 && look.fixed === "fixed" && look.z === "-2", `${tag}: drawn behind the page (${look?.loaded} px, ${look?.size})`);
       ok(look && look.buttonBottom <= look.height, `${tag}: pairing fits without scrolling (${Math.round(look?.buttonBottom)} of ${look?.height})`);
       await page.screenshot({path: path.join(out, `${key}-${name}${reducedMotion === "reduce" ? "-reduced" : ""}.png`)});
-      // Scrolling: make room to scroll, then the layer moves at a quarter of the page's speed (or not at all).
+      // Scrolling: make room to scroll, then the layer is where it was, at the top of the window, its tile unmoved.
+      const before = await page.evaluate(() => getComputedStyle(document.querySelector(".prism-texture")).backgroundPosition);
       await page.evaluate(() => { document.body.style.minHeight = "300vh"; scrollTo(0, 400); });
       await page.waitForTimeout(120);
-      const y = await page.evaluate(() => document.querySelector(".prism-texture").style.getPropertyValue("--texture-y"));
-      if (reducedMotion === "reduce") ok(y === "0px", `${tag}: still with reduced motion (${y})`);
-      else ok(y === "-100.0px", `${tag}: moves a quarter of the scroll (${y})`);
+      const after = await page.evaluate(() => { const l = document.querySelector(".prism-texture");
+        return {at: getComputedStyle(l).backgroundPosition, top: l.getBoundingClientRect().top, scrolled: scrollY}; });
+      ok(after.scrolled > 0 && after.at === before && after.top === 0, `${tag}: still while the page scrolls (${before} → ${after.at}, top ${after.top}, scrolled ${after.scrolled})`);
       await context.close();
     }
   }

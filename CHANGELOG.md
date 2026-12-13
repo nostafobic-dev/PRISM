@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 2.0.0-rc21 · 2026-12-13
+
+The owner: "the blur effect isn't properly implemented in the new themes … everything's okay on the older day themes and default night theme is okay too. And, can you remove the texture move when scrolling? Also, uploads become so slow, it stops every 2-3 seconds. It says telegram is limiting the upload speed … Investigate this first. Find root cause. Check if it's an app side error or not." Decision N-289.
+
+**Frosted cards in the glass themes**
+- Obsidian, Velvet, Tide and Aurora draw their cards (and You's and Settings' section cards) as see-through tinted glass, but nothing behind a card was blurred. Since rc18 put a texture behind the pages, it showed through every card **sharp**: clear glass, not frosted. On a dark card it stood out about four times as much as on a light one, which is why the day themes looked fine.
+- Now the page blurs its texture under those cards, as much as the tab bar's glass blurs. A card shows a soft glow of the texture and the theme's colours, like frosted glass. Around the cards the texture stays sharp. It follows the cards as you scroll.
+- The day glass themes (Linen, Matcha, Murano) get the same frosting; their light cards hid most of the texture anyway, so they change little. Indigo, Cognac, Slate (solid cards), Dark and the other day themes are unchanged.
+- Checked theme by theme: the tab bars, mini player, pop-ups and notice card were already blurring the same way in every theme, and are unchanged.
+
+**The texture holds still**
+- The theme's texture no longer moves when you scroll (rc18 moved it at a quarter of the scroll). Pages now scroll over a still texture. The hub's web pages too.
+
+**Uploads: "Telegram is slowing uploads" (investigated, no change)**
+- The stop-and-go (a burst, then a 2–3 s pause) is Telegram limiting the account, not a PRISM error. Telegram tells free accounts to wait a few seconds between pieces once they have uploaded tens of gigabytes. TDLib waits and carries on by itself, and PRISM shows the notice when Telegram says so. Telegram Premium lifts the limit (Telegram's default figure: uploads up to 10× faster). PRISM's side was checked: it prepares the next part while one uploads and sends nothing twice. Two uploads at once wouldn't help, since the limit is per account.
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc21 (329)`.
+- [ ] Pick **Aurora** as the night theme (then Velvet, Tide, Obsidian) and open **Cloud**, **You** and **Settings**. The texture behind each card is soft and blurred while it's sharp around the card, and the card's words read as before.
+- [ ] Scroll a long page in one of them. The texture behind stays still, and the blurred patch stays exactly under each card as it moves.
+- [ ] Hold the logo and switch sides. During the turn a card may show the sharp texture for a moment; once the turn ends the cards are frosted again.
+- [ ] Day: **Linen**, **Matcha**, **Murano** look as before or slightly softer under the cards. **Indigo**, **Cognac**, **Slate**, Dark and the other day themes look as in rc20.
+- [ ] Open a pop-up (e.g. the player's Playback) in a night theme. It's blurred as before.
+- [ ] Open the hub's page in a browser and scroll it. The texture stays still.
+- [ ] A big upload on a free Telegram account that has already uploaded a lot still goes in bursts with "Telegram is slowing uploads". That's expected (Telegram's limit); it keeps going on its own.
+
 ## 2.0.0-rc20 · 2026-12-13
 
 The owner: "add a progress notification for automatic folder backup. Now, it doesn't show a live progress bar for folder backup. Look out if it lacks somewhere else, and fix it." Decision N-288.

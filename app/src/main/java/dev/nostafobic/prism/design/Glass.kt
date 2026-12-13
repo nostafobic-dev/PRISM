@@ -81,8 +81,10 @@ fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: 
         // beta65: the bold themes' solid colour blocks, edge to edge, no outline.
         SurfaceKind.Flat -> Modifier.clip(shape).background(fill, shape)
         // beta65: tinted glass: the backdrop's glow shows through, with a thin light edge that fades downwards. Menus,
-        // dialogs and notices ([solid]) stay opaque so their text reads over anything.
-        SurfaceKind.Glass -> Modifier.clip(shape).background(if (solid) fill else fill.copy(alpha = if (p.dark) 0.62f else 0.68f), shape)
+        // dialogs and notices ([solid]) stay opaque so their text reads over anything. rc21: the field frosts its
+        // texture under a see-through card ([frostedSpot], [FrostedField]), so the texture doesn't show through sharp.
+        SurfaceKind.Glass -> (if (solid) Modifier else Modifier.frostedSpot(shape))
+            .clip(shape).background(if (solid) fill else fill.copy(alpha = if (p.dark) 0.62f else 0.68f), shape)
             .border(1.dp, Brush.verticalGradient(listOf(p.ink.copy(alpha = if (p.dark) 0.18f else 0.12f), p.ink.copy(alpha = 0.03f))), shape)
     }
 }

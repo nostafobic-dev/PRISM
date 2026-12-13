@@ -14,19 +14,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import dev.nostafobic.prism.design.BackdropScroll
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismLooks
 import dev.nostafobic.prism.design.PrismSpace
@@ -75,20 +72,8 @@ class Rc18Test {
         assertEquals(0xFFFFFF, out[4] and 0xFFFFFF)
     }
 
-    @Test fun theFieldMovesAtAQuarterOfThePagesScrollAndHoldsStillWithoutAnimations() {
-        val scroll = BackdropScroll()
-        // Scrolling towards the end: the page's content moves up (negative y).
-        scroll.onPostScroll(Offset(0f, -400f), Offset.Zero, NestedScrollSource.UserInput)
-        assertEquals(400f, scroll.scrolled, 0.01f)
-        assertEquals("a quarter of the pages' speed", 100f, scroll.shift, 0.01f)
-        scroll.onPostScroll(Offset(30f, 0f), Offset.Zero, NestedScrollSource.UserInput)
-        assertEquals("sideways swipes don't move it", 100f, scroll.shift, 0.01f)
-        scroll.onPostScroll(Offset(0f, 160f), Offset.Zero, NestedScrollSource.SideEffect)
-        assertEquals("flings move it too, and back", 60f, scroll.shift, 0.01f)
-        scroll.moving = false
-        scroll.onPostScroll(Offset(0f, -800f), Offset.Zero, NestedScrollSource.UserInput)
-        assertEquals("Remove animations: still", 60f, scroll.shift, 0.01f)
-    }
+    // rc21 (owner: "remove the texture move when scrolling"): the parallax test went with the parallax; Rc21Test checks
+    // that the field holds still while a page scrolls.
 
     @Test fun everyThemeThatStaysHasATextureAndTheLeavingOnesNone() {
         // rc19 (N-287): the seven night themes brought theirs, so every theme has one.
@@ -120,9 +105,11 @@ class Rc18Test {
         assertFalse(plain.contains("--ground")); assertFalse(plain.contains("@font-face"))
         assertTrue(plain.contains("@media (prefers-color-scheme: light){:root{--texture:url(\"/texture/light.webp\");--texture-size:23.75rem}}"))
         assertTrue(plain.contains("@media (prefers-color-scheme: dark){:root{--texture:url(\"/texture/dark.webp\");--texture-size:37.5rem}}"))
-        // The pages put the layer in and move it with the page's own scrolling, held still for less motion.
+        // The pages put the layer in; rc21 (owner: "remove the texture move when scrolling"): it holds still.
         val script = File("src/main/assets/hub/theme.js").readText()
-        assertTrue(script.contains("prism-texture") && script.contains("prefers-reduced-motion: reduce") && script.contains("-0.25 * scrollY"))
+        assertTrue(script.contains("prism-texture"))
+        assertFalse(script.contains("scrollY") || script.contains("--texture-y"))
+        assertFalse(zest.contains("--texture-y"))
     }
 
     @Test fun theHubServesTheTexturesOfThemesThatHaveOne() {
@@ -202,7 +189,7 @@ class Rc18TextureTest {
             val image = ImageBitmap(width, height)
             CanvasDrawScope().draw(density, LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(image), Size(width.toFloat(), height.toFloat())) {
                 drawRect(Color(0xFFF5EFE3))
-                drawTexture(texture, shift = 437f, top = top)
+                drawTexture(texture, top = top)
             }
             return IntArray(width * height).also { image.asAndroidBitmap().getPixels(it, 0, width, 0, 0, width, height) }
         }
