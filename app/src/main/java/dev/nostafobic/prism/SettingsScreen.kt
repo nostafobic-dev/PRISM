@@ -43,6 +43,7 @@ import dev.nostafobic.prism.design.PrismColors
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.SectionTitle
+import dev.nostafobic.prism.design.SectionCard
 import dev.nostafobic.prism.design.ToggleRow
 import dev.nostafobic.prism.design.liveBlurSupported
 import dev.nostafobic.prism.ui.shell.LargeTitle
@@ -81,18 +82,15 @@ fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
 
     PrismPage {
         LargeTitle("Settings", "Where downloads go, formats and sign-ins for sites.")
-        GlassPanel {
-            SectionTitle("Storage", prefs.destination.label)
+        SectionCard("Storage", detail = prefs.destination.label, icon = R.drawable.ic_storage) {
             Note("Video downloads go in Video, audio in Audio, received files in Received.")
             GlassButton("Change folder", { chooseFolder = true }, icon = R.drawable.ic_folder)
         }
-        GlassPanel {
-            SectionTitle("Downloads")
+        SectionCard("Downloads", icon = R.drawable.ic_download) {
             ToggleRow("Offer copied links", "When you open PRISM after copying a link, offer to download it. Android shows a short notice when PRISM reads the clipboard.",
                 prefs.offerClipboard, { value -> store.setPreferences { it.copy(offerClipboard = value) } })
         }
-        GlassPanel {
-            SectionTitle("Download presets")
+        SectionCard("Download presets", icon = R.drawable.ic_video) {
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
                 GlassSelect("Video format", prefs.videoFormat, videoFormats.map { it to it.uppercase() }, { v ->
                     store.setPreferences { it.copy(videoFormat = v) } }, Modifier.weight(1f))
@@ -106,8 +104,10 @@ fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
                     bitrates.map { it to if (it.isBlank()) "Best" else "$it kbps" }, { v -> store.setPreferences { it.copy(audioBitrate = v) } },
                     Modifier.weight(1f))
             }
-            GlassDivider()
-            SectionTitle("Site cookies", if (prefs.cookiesImported) "Cookies file imported" else "Import a Netscape cookies file for sites that need your sign-in.")
+        }
+        // rc16: its own section, as every part of a settings page is.
+        SectionCard("Site cookies", detail = if (prefs.cookiesImported) "Cookies file imported" else "Import a Netscape cookies file for sites that need your sign-in.",
+            icon = R.drawable.ic_key) {
             dev.nostafobic.prism.design.ButtonRow {
                 GlassButton(if (prefs.cookiesImported) "Replace" else "Import cookies", { cookies.launch(arrayOf("text/*", "application/octet-stream")) }, Modifier.weight(1f))
                 if (prefs.cookiesImported) GlassButton("Remove", {
@@ -117,8 +117,7 @@ fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
                 }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_trash, kind = ButtonKind.Danger)
             }
         }
-        GlassPanel {
-            SectionTitle("Diagnostics")
+        SectionCard("Diagnostics", icon = R.drawable.ic_info) {
             GlassButton("Diagnostics and cleanup", { diagnostics = true }, icon = R.drawable.ic_shield)
         }
     }

@@ -83,7 +83,10 @@ import dev.nostafobic.prism.design.PrismRadius
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.PrismTheme
-import dev.nostafobic.prism.design.SectionTitle
+import dev.nostafobic.prism.cloud.CloudPhase
+import dev.nostafobic.prism.design.sectionSurface
+import dev.nostafobic.prism.design.SectionLabel
+import dev.nostafobic.prism.design.SectionCard
 import dev.nostafobic.prism.design.ToastState
 import dev.nostafobic.prism.design.ToggleRow
 import dev.nostafobic.prism.design.glass
@@ -630,30 +633,100 @@ internal fun Avatar(profile: CloudProfile?, size: Dp, problem: CloudProblem? = n
 // Profile and app settings
 // -------------------------------------------------------------------------------------------------
 
-/** You: the Telegram account, and the settings that belong to all of PRISM (look, privacy, about). */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+/**
+ * You: the Telegram account, and the settings that belong to all of PRISM (look, privacy, about).
+ *
+ * rc16 (owner, with an example picture: "I like the way it is organised. Each separate section"): each part is its own
+ * card ([SectionCard]): the account, Themes, App icon, Style (with Vibration), App lock, About PRISM, then the last
+ * error report and the beta log when there are any.
+ */
 @Composable
-private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile?, problem: CloudProblem?, side: Side, dismiss: () -> Unit,
+internal fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile?, problem: CloudProblem?, side: Side, dismiss: () -> Unit,
     cloudSettings: () -> Unit, connect: () -> Unit, showTour: () -> Unit) {
     var privacy by remember { mutableStateOf(false) }
     var guide by remember { mutableStateOf(false) }
-    val sheetContext = androidx.compose.ui.platform.LocalContext.current
-    val cloud = remember { Cloud.get(sheetContext) }
+    GlassDialog(dismiss, "You", actions = { GlassButton("Done", dismiss, kind = ButtonKind.Primary) }, sectioned = true) {
+        YouCards(store, prefs, profile, problem, side, cloudSettings, connect, showTour, { privacy = true }) { guide = true }
+    }
+    if (privacy) PrivacyDialog { privacy = false }
+    if (guide) BackgroundGuide { guide = false }
+}
+
+/** rc16: You's cards, in order (apart from the pop-up, so a test can see them all at once). */
+@Composable
+internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfile?, problem: CloudProblem?, side: Side, cloudSettings: () -> Unit,
+    connect: () -> Unit, showTour: () -> Unit, showPrivacy: () -> Unit, background: () -> Unit) {
+    AccountCard(profile, problem, side, cloudSettings, connect, background)
+    // beta65 (owner): the theme presets.
+    SectionCard("Themes", detail = "One for the day, one for the night.", icon = R.drawable.ic_palette) { ThemeGallery(store, prefs) }
+    // beta85 (owner): an app icon to match a theme, and Restore default icon.
+    SectionCard("App icon", icon = R.drawable.ic_apps) { AppIconSettings() }
+    // beta70 (owner): motion, icons and the tab bar, chosen like themes. beta22: every buzz in PRISM goes through one switch.
+    SectionCard("Style", detail = "How PRISM moves and feels. Each goes with any theme.", icon = R.drawable.ic_brush) {
+        StylePicker(store, prefs)
+        GlassDivider()
+        val vibrationContext = androidx.compose.ui.platform.LocalContext.current
+        var vibration by remember { mutableStateOf(dev.nostafobic.prism.design.PrismHaptics.enabled) }
+        ToggleRow("Vibration", "Light taps in time with movement: turning sides, swipes, selections and the keypad.", vibration,
+            { on -> dev.nostafobic.prism.design.PrismHaptics.set(vibrationContext, on); vibration = on }, icon = R.drawable.ic_vibrate)
+    }
+    LockCard()
+    SectionCard("About PRISM", detail = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", icon = R.drawable.ic_info) {
+        dev.nostafobic.prism.design.ButtonRow {
+            GlassButton("Tour", showTour, Modifier.weight(1f), icon = R.drawable.ic_sides)
+            GlassButton("Privacy", showPrivacy, Modifier.weight(1f), icon = R.drawable.ic_shield)
+        }
+        Note("By nostafobic-dev (AKA ISeeBlueZz). Free software under the GNU GPL v3.0.")
+    }
+    // The last unexpected error, so a bug report can include it (stays on this phone until copied).
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var report by remember { mutableStateOf(CrashLog.read(context)) }
+    report?.let { text ->
+        SectionCard("Last error report", detail = text.lineSequence().drop(1).firstOrNull().orEmpty(), icon = R.drawable.ic_doc) {
+            dev.nostafobic.prism.design.ButtonRow {
+                dev.nostafobic.prism.design.CopyButton(text, Modifier.weight(1f), label = "Copy report")
+                GlassButton("Clear", { CrashLog.clear(context); report = null }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Secondary)
+            }
+        }
+    }
+    if (PrismLog.available) BetaLogPanel()
+}
+
+/**
+ * rc16: You's first card: the account's photo, name and handle, how the cloud is (connected, or its problem, with
+ * Reconnect), what's in it, and the way to its settings. Fixed from the owner's example: no storage bar (PRISM Cloud
+ * has no quota, so "12.4 / 50 GB" would be made up; it says what's stored instead), one status (the chip, no online dot
+ * beside it), and the whole top row is the link to the settings (beta26: not on the Cloud side, whose Settings tab is
+ * that page), with its chevron, instead of a caption that looks like a link.
+ */
+@Composable
+private fun AccountCard(profile: CloudProfile?, problem: CloudProblem?, side: Side, cloudSettings: () -> Unit, connect: () -> Unit, background: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val cloud = remember { Cloud.get(context) }
     var reconnecting by rememberReconnecting(problem)
-    GlassDialog(dismiss, "You", actions = { GlassButton("Done", dismiss, kind = ButtonKind.Primary) }) {
-        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
+    val phase by cloud.phase.collectAsState()
+    val version by cloud.version.collectAsState()
+    val usage = remember(version, phase, profile) { if (profile == null) null else cloud.engine?.index?.usage() }
+    val opens = side != Side.Cloud && profile != null && problem != CloudProblem.SignedOut
+    val corner = RoundedCornerShape(PrismSpace.m)
+    Column(Modifier.fillMaxWidth().sectionSurface(dev.nostafobic.prism.design.sectionShape()).padding(PrismSpace.l),
+        verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
+        Row(Modifier.fillMaxWidth().then(if (opens) Modifier.clip(corner).prismClickable(label = "Account and cloud settings", shape = corner, onClick = cloudSettings) else Modifier),
+            horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
             Avatar(profile, 56.dp, problem)
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
                 PrismText(profile?.name?.ifBlank { null } ?: if (profile == null) "Not signed in" else "Telegram account", style = Prism.type.headline)
+                Note(when {
+                    profile == null -> "Connect your Telegram to use PRISM Cloud."
+                    profile.username.isNotBlank() -> "${profile.username} · PRISM Cloud"
+                    else -> "PRISM Cloud"
+                })
                 when {
                     profile != null && problem != null -> ErrorNote(problem.detail())
-                    else -> Note(when {
-                        profile == null -> "Connect your Telegram to use PRISM Cloud."
-                        profile.username.isNotBlank() -> "${profile.username} · PRISM Cloud"
-                        else -> "PRISM Cloud"
-                    })
+                    profile != null && phase is CloudPhase.Ready -> ConnectedChip()
                 }
             }
+            if (opens) PrismIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = PrismColors.Muted)
         }
         // beta51 (owner): a connection problem can be fixed from here: reconnect now, or keep PRISM running in the background.
         if (profile != null && problem?.reconnectable() == true) {
@@ -661,75 +734,67 @@ private fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfile
             dev.nostafobic.prism.design.ButtonRow {
                 GlassButton(if (reconnecting) "Reconnecting…" else "Reconnect", { reconnecting = cloud.reconnect() }, Modifier.weight(1f), icon = R.drawable.ic_history,
                     kind = ButtonKind.Primary, enabled = !reconnecting)
-                GlassButton("Background", { guide = true }, Modifier.weight(1f), icon = R.drawable.ic_battery)
+                GlassButton("Background", background, Modifier.weight(1f), icon = R.drawable.ic_battery)
             }
         }
-        // beta26: on the Cloud side its own Settings tab has all of this, so the shortcut only shows on the other sides.
         if (side != Side.Cloud) {
             if (profile == null) GlassButton("Connect Telegram", connect, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
             else if (problem == CloudProblem.SignedOut) GlassButton("Log in again", connect, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
-            else GlassButton("Account and cloud settings", cloudSettings, Modifier.fillMaxWidth(), icon = R.drawable.ic_settings)
         }
-        GlassDivider()
-        SectionTitle("Themes", "One for the day, one for the night.")
-        // beta65 (owner): the theme presets.
-        ThemeGallery(store, prefs)
-        GlassDivider()
-        // beta85 (owner): an app icon to match a theme, and Restore default icon.
-        AppIconSettings()
-        GlassDivider()
-        // beta70 (owner): motion, icons and the tab bar, chosen like themes.
-        SectionTitle("Style", "How PRISM moves, its icons and its tab bar. Each goes with any theme.")
-        StylePicker(store, prefs)
-        // beta22: every buzz in PRISM goes through one switch.
-        val vibrationContext = androidx.compose.ui.platform.LocalContext.current
-        var vibration by remember { mutableStateOf(dev.nostafobic.prism.design.PrismHaptics.enabled) }
-        ToggleRow("Vibration", "Light taps in time with movement: turning sides, swipes, selections and the keypad.", vibration,
-            { on -> dev.nostafobic.prism.design.PrismHaptics.set(vibrationContext, on); vibration = on })
-        GlassDivider()
-        // App lock (beta11): turning it on asks once, so nobody locks themselves out.
-        val lockContext = androidx.compose.ui.platform.LocalContext.current
-        var lockOn by remember { mutableStateOf(AppLock.enabled(lockContext)) }
-        val secure = remember { lockContext.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true }
-        ToggleRow("App lock", if (secure) "Ask for your fingerprint, face or screen lock when PRISM opens." else "Set a screen lock in Android's settings first.",
-            lockOn, { on ->
-                if (!on) { AppLock.set(lockContext, false); lockOn = false }
-                else if (secure) dev.nostafobic.prism.cloud.SafeLock.confirm(lockContext) { ok, _ -> if (ok) { AppLock.set(lockContext, true); lockOn = true } }
-            })
+        // What's stored: Telegram sets no limit, so a size and a count, not a bar.
+        if (usage != null && usage.second > 0) {
+            GlassDivider()
+            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
+                verticalAlignment = Alignment.CenterVertically) {
+                PrismIcon(R.drawable.ic_cloud, null, size = 20.dp, tint = PrismColors.Silver)
+                PrismText("In your cloud", style = Prism.type.body, modifier = Modifier.weight(1f))
+                PrismText("${android.text.format.Formatter.formatShortFileSize(context, usage.first)} · ${usage.second} file${if (usage.second == 1) "" else "s"}",
+                    style = Prism.type.label, color = PrismColors.Muted, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** rc16: "Connected", with the cloud in the theme's success colour (the word says it, not the colour alone). */
+@Composable
+private fun ConnectedChip() {
+    val pill = RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.chip)
+    Row(Modifier.clip(pill).background(PrismColors.Success.copy(alpha = 0.16f), pill).padding(horizontal = PrismSpace.s, vertical = PrismSpace.xxs),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+        PrismIcon(R.drawable.ic_cloud, null, size = 14.dp, tint = PrismColors.Success)
+        PrismText("Connected", style = Prism.type.caption, color = PrismColors.White)
+    }
+}
+
+/** rc16: App lock as its own card: the switch, and once it's on, how long PRISM may stay in the background. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun LockCard() {
+    // App lock (beta11): turning it on asks once, so nobody locks themselves out.
+    val lockContext = androidx.compose.ui.platform.LocalContext.current
+    var lockOn by remember { mutableStateOf(AppLock.enabled(lockContext)) }
+    val secure = remember { lockContext.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true }
+    SectionCard("App lock", detail = if (secure) "Ask for your fingerprint, face or screen lock when PRISM opens." else "Set a screen lock in Android's settings first.",
+        icon = R.drawable.ic_lock) {
+        ToggleRow("Lock PRISM", null, lockOn, { on ->
+            if (!on) { AppLock.set(lockContext, false); lockOn = false }
+            // rc16: through AppLock, so the screen-lock page this opens doesn't count as leaving PRISM.
+            else if (secure) AppLock.confirm(lockContext) { ok, _ -> if (ok) { AppLock.set(lockContext, true); lockOn = true } }
+        })
         // beta21: how long PRISM may stay in the background before it locks again.
         if (lockOn) {
             var after by remember { mutableStateOf(AppLock.after(lockContext)) }
-            PrismText("Lock after", style = Prism.type.label, color = PrismColors.Muted)
+            GlassDivider()
+            SectionLabel("Lock after", AppLock.delays.firstOrNull { it.first == after }?.second, R.drawable.ic_schedule)
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                 AppLock.delays.forEach { (millis, label) ->
                     dev.nostafobic.prism.design.GlassChoiceChip(label, after == millis, { after = millis; AppLock.setAfter(lockContext, millis) })
                 }
             }
-            Note(if (after == 0L) "PRISM locks as soon as you leave it. Starting it afresh always asks." else
-                "PRISM locks once it has been in the background this long. Starting it afresh always asks.")
+            Note(if (after == 0L) "PRISM locks as soon as you leave it. Restarting the phone always asks." else
+                "PRISM locks once it has been in the background this long, even if the phone closed it meanwhile. Restarting the phone always asks.")
         }
-        GlassDivider()
-        SectionTitle("PRISM", "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-        dev.nostafobic.prism.design.ButtonRow {
-            GlassButton("Tour", showTour, Modifier.weight(1f), icon = R.drawable.ic_sides)
-            GlassButton("Privacy", { privacy = true }, Modifier.weight(1f), icon = R.drawable.ic_shield)
-        }
-        Note("By nostafobic-dev (AKA ISeeBlueZz). Free software under the GNU GPL v3.0.")
-        // The last unexpected error, so a bug report can include it (stays on this phone until copied).
-        val context = androidx.compose.ui.platform.LocalContext.current
-        var report by remember { mutableStateOf(CrashLog.read(context)) }
-        report?.let { text ->
-            GlassDivider()
-            SectionTitle("Last error report", text.lineSequence().drop(1).firstOrNull().orEmpty())
-            dev.nostafobic.prism.design.ButtonRow {
-                dev.nostafobic.prism.design.CopyButton(text, Modifier.weight(1f), label = "Copy report")
-                GlassButton("Clear", { CrashLog.clear(context); report = null }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Secondary)
-            }
-        }
-        if (PrismLog.available) BetaLogPanel()
     }
-    if (privacy) PrivacyDialog { privacy = false }
-    if (guide) BackgroundGuide { guide = false }
 }
 
 /**
@@ -744,8 +809,8 @@ internal fun BetaLogPanel() {
     var on by remember { mutableStateOf(PrismLog.enabled) }
     var size by remember { mutableStateOf(PrismLog.size()) }
     var busy by remember { mutableStateOf(false) }
-    GlassDivider()
-    SectionTitle("Beta log", "Test builds only · ${android.text.format.Formatter.formatShortFileSize(context, size)} on this phone")
+    // rc16: its own card, like every part of You.
+    SectionCard("Beta log", detail = "Test builds only · ${android.text.format.Formatter.formatShortFileSize(context, size)} on this phone", icon = R.drawable.ic_doc) {
     ToggleRow("Keep a detailed log", "What PRISM does and every error, plus how smoothly screens draw, to send with a bug report. Never codes, passwords, keys, phone numbers or file names.",
         on, { value -> PrismLog.setEnabled(context, value); on = value })
     dev.nostafobic.prism.design.ButtonRow {
@@ -774,6 +839,7 @@ internal fun BetaLogPanel() {
             }
         }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_copy, kind = ButtonKind.Secondary)
         GlassButton("Clear", { PrismLog.clear(); size = 0; toast.show("Log cleared") }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Secondary)
+    }
     }
 }
 

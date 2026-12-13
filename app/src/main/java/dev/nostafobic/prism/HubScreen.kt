@@ -94,6 +94,7 @@ import dev.nostafobic.prism.design.PrismRadius
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.SectionTitle
+import dev.nostafobic.prism.design.SectionCard
 import dev.nostafobic.prism.design.StatusDot
 import dev.nostafobic.prism.design.ToggleRow
 import dev.nostafobic.prism.design.entrance
@@ -161,8 +162,7 @@ private fun HubSettingsPage(store: GrabStore, prefs: Preferences, snapshot: HubS
     val valid = number != null && number in 1024..65535
     PrismPage {
         LargeTitle("Settings", "How the hub listens and shares.")
-        GlassPanel {
-            SectionTitle("Port", "Browsers open http://this-phone:${prefs.hubPort}")
+        SectionCard("Port", detail = "Browsers open http://this-phone:${prefs.hubPort}", icon = R.drawable.ic_wifi) {
             Note("Change it if another app already uses ${Preferences.HUB_PORT}, or your network blocks it. Any number from 1024 to 65535.")
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
                 GlassField(port, { port = it.filter(Char::isDigit).take(5) }, Modifier.weight(1f), placeholder = Preferences.HUB_PORT.toString(),
@@ -180,8 +180,7 @@ private fun HubSettingsPage(store: GrabStore, prefs: Preferences, snapshot: HubS
             }, icon = dev.nostafobic.prism.R.drawable.ic_reset, kind = ButtonKind.Secondary)
             Note("Paired browsers need the new address after a change; scan the QR code on the Hub tab again.")
         }
-        GlassPanel {
-            SectionTitle("Privacy")
+        SectionCard("Privacy", icon = R.drawable.ic_shield) {
             Note("The hub only answers devices that entered this phone's pairing code. Shared files, clipboard items and sessions are kept in memory and cleared when the hub stops.")
             if (snapshot.running) GlassButton("Stop the hub", { HubService.stop(context) }, kind = ButtonKind.Danger)
         }

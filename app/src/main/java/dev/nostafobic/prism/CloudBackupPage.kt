@@ -56,6 +56,7 @@ import dev.nostafobic.prism.design.PrismIcon
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.SectionTitle
+import dev.nostafobic.prism.design.SectionCard
 import dev.nostafobic.prism.design.ToggleRow
 import dev.nostafobic.prism.design.glass
 import dev.nostafobic.prism.ui.shell.LargeTitle
@@ -284,8 +285,7 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
         update(settings.copy(folders = if (on) (settings.folders + path).distinct() else settings.folders - path))
         if (on) { CameraBackup.runNow(context); toast.show("${java.io.File(path).name} will be backed up") }
     }
-    GlassPanel {
-        SectionTitle("Folder backup", if (settings.folders.isEmpty()) "Off" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}")
+    SectionCard("Folder backup", detail = if (settings.folders.isEmpty()) "Off" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}", icon = R.drawable.ic_backup) {
         Note("Pick folders on this phone. PRISM keeps each one in your cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once.")
         if (settings.folders.isNotEmpty()) {
             val line = when {

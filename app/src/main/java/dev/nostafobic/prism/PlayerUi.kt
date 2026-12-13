@@ -489,18 +489,21 @@ private fun UpNextCard(card: UpNext.Card?, actions: PlayerActions, modifier: Mod
 /** Audio languages and subtitles, picked like in VLC or MX Player, plus a subtitle file from the phone. */
 @Composable
 private fun TracksSheet(view: PlayerView, actions: PlayerActions, dismiss: () -> Unit) {
+    // rc16: Audio and Subtitles each their own card (the owner's sectioned layout, N-282).
     dev.nostafobic.prism.design.GlassDialog(dismiss, "Audio and subtitles", actions = {
         dev.nostafobic.prism.design.GlassButton("Done", dismiss, kind = dev.nostafobic.prism.design.ButtonKind.Primary)
-    }) {
-        dev.nostafobic.prism.design.SectionTitle("Audio")
-        if (view.audioTracks.isEmpty()) dev.nostafobic.prism.design.Note("This file has no separate audio tracks.")
-        view.audioTracks.forEach { track -> TrackRow(track.label, track.selected) { actions.selectAudio(track.id) } }
-        dev.nostafobic.prism.design.GlassDivider()
-        dev.nostafobic.prism.design.SectionTitle("Subtitles")
-        TrackRow("Off", view.textTracks.none { it.selected }) { actions.selectSubtitle(null) }
-        view.textTracks.forEach { track -> TrackRow(track.label, track.selected) { actions.selectSubtitle(track.id) } }
-        dev.nostafobic.prism.design.GlassButton("Load a subtitle file", { dismiss(); actions.loadSubtitle() }, Modifier.fillMaxWidth(),
-            icon = R.drawable.ic_subtitles, kind = dev.nostafobic.prism.design.ButtonKind.Quiet)
+    }, sectioned = true) {
+        dev.nostafobic.prism.design.SectionCard("Audio", icon = R.drawable.ic_sound, value = view.audioTracks.firstOrNull { it.selected }?.label,
+            spacing = PrismSpace.xs) {
+            if (view.audioTracks.isEmpty()) dev.nostafobic.prism.design.Note("This file has no separate audio tracks.")
+            view.audioTracks.forEach { track -> TrackRow(track.label, track.selected) { actions.selectAudio(track.id) } }
+        }
+        dev.nostafobic.prism.design.SectionCard("Subtitles", icon = R.drawable.ic_subtitles, spacing = PrismSpace.xs) {
+            TrackRow("Off", view.textTracks.none { it.selected }) { actions.selectSubtitle(null) }
+            view.textTracks.forEach { track -> TrackRow(track.label, track.selected) { actions.selectSubtitle(track.id) } }
+            dev.nostafobic.prism.design.GlassButton("Load a subtitle file", { dismiss(); actions.loadSubtitle() }, Modifier.fillMaxWidth(),
+                icon = R.drawable.ic_add, kind = dev.nostafobic.prism.design.ButtonKind.Quiet)
+        }
     }
 }
 
@@ -1243,33 +1246,37 @@ private fun SeekReadout(delta: () -> Long, target: () -> Long, duration: Long, m
 @Composable
 private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, dismiss: () -> Unit) {
     val openTracks = LocalOpenTracks.current
+    // rc16: Speed, Sleep timer and Order each their own card (the owner's sectioned layout, N-282).
     GlassDialog(dismiss, "Playback", actions = {
         GlassButton("Close player", { dismiss(); actions.stop() }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton("Done", dismiss, kind = ButtonKind.Primary)
-    }) {
+    }, sectioned = true) {
         // beta21: what used to sit under the video lives here, with speed, sleep and order.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
             PlayerChip(R.drawable.ic_subtitles, if (view.video) "Audio & subtitles" else "Audio track", view.textTracks.any { it.selected }, { dismiss(); openTracks() })
             if (view.video) PlayerChip(R.drawable.ic_pip, "Pop out", false, { dismiss(); actions.pip() })
             actions.openElsewhere?.let { open -> PlayerChip(R.drawable.ic_link, "Open in another app", false, { dismiss(); open() }) }
         }
-        PrismText("Speed", style = Prism.type.caption, color = PrismColors.Muted)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-            PlayerSpeeds.forEach { s -> GlassChoiceChip(if (s == 1f) "Normal" else speedText(s), view.speed == s, { actions.setSpeed(s) }) }
+        dev.nostafobic.prism.design.SectionCard("Speed", icon = R.drawable.ic_speed) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                PlayerSpeeds.forEach { s -> GlassChoiceChip(if (s == 1f) "Normal" else speedText(s), view.speed == s, { actions.setSpeed(s) }) }
+            }
         }
-        PrismText("Sleep timer", style = Prism.type.caption, color = PrismColors.Muted)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-            val sleep = view.sleep
-            GlassChoiceChip("Off", !sleep.active, { actions.setSleep(0) })
-            // beta94 (owner's recording: picking a time dimmed Off but marked nothing): the time chosen is marked.
-            listOf(15, 30, 45, 60).forEach { m -> GlassChoiceChip("$m min", sleep.until > 0 && sleep.minutes == m, { actions.setSleep(m) }) }
-            GlassChoiceChip("End of item", sleep.endOfItem, { actions.setSleep(-1) })
+        dev.nostafobic.prism.design.SectionCard("Sleep timer", icon = R.drawable.ic_schedule) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                val sleep = view.sleep
+                GlassChoiceChip("Off", !sleep.active, { actions.setSleep(0) })
+                // beta94 (owner's recording: picking a time dimmed Off but marked nothing): the time chosen is marked.
+                listOf(15, 30, 45, 60).forEach { m -> GlassChoiceChip("$m min", sleep.until > 0 && sleep.minutes == m, { actions.setSleep(m) }) }
+                GlassChoiceChip("End of item", sleep.endOfItem, { actions.setSleep(-1) })
+            }
+            if (view.sleep.until > 0) Note("Stops at ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(view.sleep.until)}, fading out over the last 10 seconds.")
         }
-        if (view.sleep.until > 0) Note("Stops at ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(view.sleep.until)}, fading out over the last 10 seconds.")
-        PrismText("Order", style = Prism.type.caption, color = PrismColors.Muted)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-            GlassChoiceChip(repeatLabel(view.repeat), view.repeat != Player.REPEAT_MODE_OFF, actions::cycleRepeat)
-            GlassChoiceChip("Shuffle", view.shuffle, actions::toggleShuffle)
+        dev.nostafobic.prism.design.SectionCard("Order", icon = R.drawable.ic_shuffle) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                GlassChoiceChip(repeatLabel(view.repeat), view.repeat != Player.REPEAT_MODE_OFF, actions::cycleRepeat)
+                GlassChoiceChip("Shuffle", view.shuffle, actions::toggleShuffle)
+            }
         }
     }
 }

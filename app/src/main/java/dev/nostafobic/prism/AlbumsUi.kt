@@ -276,9 +276,9 @@ internal fun PhotoAlbumsSettings(side: PhotoAlbums.Side, sortAgain: (() -> Unit)
     val work by shelf.work.collectAsState()
     val version by shelf.version.collectAsState()
     var forgetting by remember { mutableStateOf(false) }
-    GlassPanel {
-        val sorted = remember(version) { shelf.sortedCount() }
-        SectionTitle("Photo albums", if (work == PhotoAlbums.Work.Off) "Off" else "On · ${itemsLabel(sorted)} sorted")
+    val sorted = remember(version) { shelf.sortedCount() }
+    dev.nostafobic.prism.design.SectionCard("Photo albums", detail = if (work == PhotoAlbums.Work.Off) "Off" else "On · ${itemsLabel(sorted)} sorted",
+        icon = R.drawable.ic_albums) {
         Note(if (side == PhotoAlbums.Side.Phone) "Photos are recognised on this phone; what PRISM saw is kept in its private storage here. New photos are sorted as they arrive, even while PRISM is closed."
             else "Photos are recognised on this phone from their small previews; what PRISM saw is kept here, encrypted. The Safe is never sorted.")
         if (work != PhotoAlbums.Work.Off) dev.nostafobic.prism.design.ButtonRow {

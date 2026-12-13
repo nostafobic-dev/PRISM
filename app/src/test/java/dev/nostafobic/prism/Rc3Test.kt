@@ -21,7 +21,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.prism.design.LocalPullBottomInset
@@ -135,13 +137,13 @@ class Rc3Test {
     }
 
     @Test fun appIconSlotsFitANarrowSheet() {
-        // The owner's phone: the last of six icons was squeezed (fixed 48 dp slots on a narrower sheet).
-        for (width in listOf(260, 300, 328, 360, 420)) {
-            val slot = iconSlot(width.dp, 8.dp, 6)
-            assertTrue("six slots and five gaps fit $width dp ($slot)", slot * 6 + 8.dp * 5 <= width.dp + 0.01.dp)
-            assertTrue("never larger than before", slot <= 48.dp)
+        // The owner's phone: the last of six icons was squeezed (fixed 48 dp slots on a narrower sheet). rc16: each icon
+        // has an equal cell of the row's width (in whole pixels), six to a row, five where six would be under 48 dp.
+        for (width in listOf(260, 296, 328, 360, 420)) {
+            val columns = iconColumns(width.dp)
+            assertTrue("$columns cells of ${width / columns} dp at $width dp", width.dp / columns >= 48.dp || columns == 5)
         }
-        assertEquals("wide enough: 48 dp as before", 48.dp, iconSlot(420.dp, 8.dp, 6))
+        assertEquals("wide enough: six", 6, iconColumns(420.dp))
     }
 
     @Test fun theUnlockKnobsLockReadsOnWhiteInEveryTheme() {
@@ -198,9 +200,12 @@ class Rc3Test {
             }
         }
         compose.mainClock.advanceTimeBy(800)
-        val shot = frame()
-        save(shot, "rc3-icons-and-unlock")
+        // rc16: the row opens to every icon.
+        compose.onNodeWithContentDescription("Show all 14 icons").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.mainClock.advanceTimeBy(800)
+        save(frame(), "rc3-icons-and-unlock")
         val icons = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription(" icon", substring = true)).fetchSemanticsNodes()
+            .filter { node -> node.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].none { it.startsWith("Show ") } }
         assertEquals("all fourteen icons", 14, icons.size)
         val widths = icons.map { it.boundsInRoot.width }
         assertTrue("every icon slot is the same size (none squeezed): $widths", widths.max() - widths.min() < 1.5f)

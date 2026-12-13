@@ -86,9 +86,10 @@ class Beta66Test {
             }
         }
         compose.waitForIdle()
-        // The two rows and the note fit in well under a third of the screen (beta65's cards took more than half).
+        // The two rows and the note fit in well under a third of the screen (beta65's cards took more than half). rc16 (owner:
+        // the chips were too small for what's drawn in them): previews four to a row, two rows a half, still under half the screen.
         val height = compose.onNodeWithTag("picker").getUnclippedBoundsInRoot().let { it.bottom - it.top }
-        assertTrue("picker is $height tall", height < 260.dp)
+        assertTrue("picker is $height tall", height < 440.dp)
         compose.onNodeWithText("Light").assertExists()
         compose.onNodeWithText("Dark").assertExists()
         shoot("beta66-theme-picker")

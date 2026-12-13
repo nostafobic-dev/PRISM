@@ -95,6 +95,7 @@ import dev.nostafobic.prism.design.PrismRadius
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.SectionTitle
+import dev.nostafobic.prism.design.SectionCard
 import dev.nostafobic.prism.design.ToggleRow
 import dev.nostafobic.prism.design.entrance
 import dev.nostafobic.prism.design.glass
@@ -1373,8 +1374,7 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
     val toast = LocalToast.current
     PrismPage {
         LargeTitle("Settings", "How the Files side shows and cleans your phone.")
-        GlassPanel {
-            SectionTitle("Access", if (granted) "All files access is on" else "All files access is off")
+        SectionCard("Access", detail = if (granted) "All files access is on" else "All files access is off", icon = R.drawable.ic_shield) {
             Note("Files needs Android's \"All files access\" to see every file. It's the same permission PRISM uses for custom download folders. Nothing leaves the phone unless you upload it.")
             GlassButton(if (granted) "Review in Android settings" else "Allow in Android settings", {
                 runCatching {
@@ -1383,8 +1383,7 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
                 }
             }, icon = R.drawable.ic_shield, kind = if (granted) ButtonKind.Secondary else ButtonKind.Primary)
         }
-        GlassPanel {
-            SectionTitle("Showing files")
+        SectionCard("Showing files", icon = R.drawable.ic_eye) {
             ToggleRow("Hidden files", "Files and folders whose names start with a dot.", prefs.showHidden, { v -> store.setPreferences { it.copy(showHidden = v) } })
             GlassSelect("Sort by", prefs.fileSort, listOf("name" to "Name A–Z", "-name" to "Name Z–A", "-date" to "Newest first", "date" to "Oldest first",
                 "-size" to "Largest first", "size" to "Smallest first", "type" to "Type"), { v -> store.setPreferences { it.copy(fileSort = v) } }, Modifier.fillMaxWidth())
@@ -1396,18 +1395,16 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
         })
         // beta89: what the player remembers (where you stopped, speeds, audio tracks), and a way to forget it. beta91 (owner):
         // here in Files → Settings, not Media's.
-        GlassPanel {
-            val memory by PlaybackMemory.version.collectAsState()
-            val going = remember(memory) { PlaybackMemory.unfinished(context).size }
-            SectionTitle("Player memory", if (going == 0) "Nothing part-watched" else "$going part-watched")
+        val memory by PlaybackMemory.version.collectAsState()
+        val going = remember(memory) { PlaybackMemory.unfinished(context).size }
+        SectionCard("Player memory", detail = if (going == 0) "Nothing part-watched" else "$going part-watched", icon = R.drawable.ic_history) {
             Note("The player remembers where you stopped in each video (and long audio), the speed and audio track you picked for it, and your speed, repeat and shuffle. Only on this phone; never for the Safe.")
             GlassButton("Forget what you watched", {
                 PlaybackMemory.forgetAll(context)
                 toast.show("The player forgot what you watched")
             }, icon = R.drawable.ic_clean, kind = ButtonKind.Secondary)
         }
-        GlassPanel {
-            SectionTitle("Cleaning")
+        SectionCard("Cleaning", icon = R.drawable.ic_clean) {
             GlassSelect("Large file size", prefs.largeMb.toString(), listOf(50, 100, 250, 500, 1024).map { it.toString() to if (it >= 1024) "${it / 1024} GB" else "$it MB" },
                 { v -> store.setPreferences { it.copy(largeMb = v.toInt()) } }, Modifier.fillMaxWidth())
             Note("App backups are saved in ${prefs.destination.label} / Apps, or in PRISM Cloud → App backups.")

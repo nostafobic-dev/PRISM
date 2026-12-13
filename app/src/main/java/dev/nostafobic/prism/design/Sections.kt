@@ -1,0 +1,129 @@
+package dev.nostafobic.prism.design
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+
+/*
+ * rc16 (owner, with an example picture of a "You" screen: "I like the way it is organised. Each separate section. Can you
+ * implement all over the app (where it's suitable, or similar pop up windows)"): a section of a page or pop-up is its
+ * own card, opened by a header with an icon, its title and a line saying what it holds, and at its end what's chosen
+ * (or a chevron when the header opens something). Inside, parts of the section open with a [SectionLabel] (a small
+ * icon, its name, the choice) and are parted by a hairline ([GlassDivider]).
+ *
+ * The picture's mistakes, left out (N-282): its storage bar out of a made-up 50 GB (PRISM Cloud has no quota), an online
+ * dot beside a "connected" chip that says the same, a check badge cut off by its card's corner, "Current selection"
+ * beside a "Selected" chip, a "Restore defaults" that doesn't say what it restores, chevrons on rows that open nothing,
+ * a floating "Manage …" caption that looks like a link and isn't one, and its subtitle written for a designer
+ * ("miniature theme previews").
+ */
+
+/**
+ * One section as its own card ([sectionSurface]): the header, then [content] spaced by [spacing]. [icon] leads the
+ * header (decorative: the title says it), [value] stands at its end, and [onClick] makes the whole header a row you
+ * tap, ending in a chevron, e.g. to open a page.
+ */
+@Composable
+fun SectionCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    @DrawableRes icon: Int? = null,
+    value: String? = null,
+    onClick: (() -> Unit)? = null,
+    spacing: androidx.compose.ui.unit.Dp = PrismSpace.m,
+    content: @Composable ColumnScope.() -> Unit = {},
+) {
+    val shape = sectionShape()
+    Column(
+        modifier.then(if (LocalOnGlass.current) Modifier else Modifier.entrance()).fillMaxWidth().sectionSurface(shape).padding(PrismSpace.l),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+    ) {
+        SectionHeader(title, detail, icon, value, onClick)
+        content()
+    }
+}
+
+/** [SectionCard]'s header on its own, for a card whose top is laid out by the caller. */
+@Composable
+fun SectionHeader(title: String, detail: String? = null, @DrawableRes icon: Int? = null, value: String? = null, onClick: (() -> Unit)? = null) {
+    val tap = if (onClick == null) Modifier else Modifier
+        .clip(RoundedCornerShape(PrismRadius.control / 4))
+        .prismClickable(label = title, shape = RoundedCornerShape(PrismRadius.control / 4), onClick = onClick)
+    Row(
+        Modifier.fillMaxWidth().then(tap).heightIn(min = if (onClick != null) MinTouch else 0.dp),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The icon stands beside the title, not halfway down a long detail.
+        if (icon != null) PrismIcon(icon, null, Modifier.align(if (detail.isNullOrBlank()) Alignment.CenterVertically else Alignment.Top).padding(top = PrismSpace.xxs),
+            size = SECTION_ICON, tint = PrismColors.White)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+            PrismText(title, style = Prism.type.headline, modifier = Modifier.semantics { heading() })
+            if (!detail.isNullOrBlank()) PrismText(detail, style = Prism.type.callout, color = PrismColors.Muted)
+        }
+        if (value != null) PrismText(value, style = Prism.type.label, color = PrismColors.Muted, maxLines = 1)
+        if (onClick != null) PrismIcon(dev.nostafobic.prism.R.drawable.ic_chevron, null, size = 18.dp, tint = PrismColors.Muted)
+    }
+}
+
+/**
+ * A part of a section: a small [icon], its [text], and at its end [value] (what's chosen there, crossfading when it
+ * changes). Read out as one heading, "Day theme, Linen".
+ */
+@Composable
+fun SectionLabel(text: String, value: String? = null, @DrawableRes icon: Int? = null, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().semantics(mergeDescendants = true) { heading() },
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) PrismIcon(icon, null, size = 18.dp, tint = PrismColors.Muted)
+        PrismText(text, style = Prism.type.label, color = PrismColors.Silver, modifier = Modifier.weight(1f))
+        if (value != null) Crossfade(value, animationSpec = tween(220), label = "$text choice") { PrismText(it, style = Prism.type.label, maxLines = 1) }
+    }
+}
+
+/**
+ * A section card's corners: on a page, a card's; on a pop-up, the pop-up's own less the gap round the cards, so the
+ * corners run parallel to its edge.
+ */
+@Composable
+fun sectionShape(): Shape = RoundedCornerShape(if (LocalOnGlass.current) SHEET_RADIUS - SHEET_SECTIONED_SIDE else PrismRadius.card)
+
+/**
+ * A section card's surface: on a page, PRISM's card ([glass]); on a pop-up's glass ([LocalOnGlass]), where a card would
+ * be see-through, a step lighter than the glass with a hairline edge, so sections stand apart over any blur.
+ */
+fun Modifier.sectionSurface(shape: Shape): Modifier = composed {
+    if (!LocalOnGlass.current) return@composed this.glass(shape, Prism.glass)
+    val p = Prism.palette
+    this.clip(shape)
+        .background(if (p.dark) Color.White.copy(alpha = SECTION_FILM_DARK) else Color.White.copy(alpha = SECTION_FILM_LIGHT), shape)
+        .border(1.dp, if (p.dark) Color.White.copy(alpha = 0.1f) else p.ink.copy(alpha = 0.07f), shape)
+}
+
+/** rc16: a section header's icon, and how much lighter a section is than a pop-up's glass in dark and light themes. */
+internal val SECTION_ICON = 22.dp
+internal const val SECTION_FILM_DARK = 0.06f
+internal const val SECTION_FILM_LIGHT = 0.5f

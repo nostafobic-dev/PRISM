@@ -47,14 +47,26 @@ import kotlinx.coroutines.flow.asStateFlow
  * preview is blanked, so nothing of PRISM can be seen or used before that.
  *
  * beta21: it can wait before locking ([after]): right away when you leave PRISM, or after 1, 2, 5 or 10 minutes away.
- * Starting PRISM afresh always asks.
+ *
+ * rc16 (owner: "The timer on lock app isn't working, it locks immediately"): the time PRISM went to the background was
+ * kept only in memory, so whenever Android closed PRISM's process in the background (ColorOS does this within seconds
+ * to save memory), coming back counted as a fresh start and locked at once. Where PRISM left off ([Away]) is now kept
+ * on disk with the phone's boot count, and the delay holds across a closed process. It still always locks after the
+ * phone restarted, when PRISM stopped while on screen (a crash), when it was closed from the recent apps (where
+ * Android says so) or backed out of, and when the clock went backwards. Uptime is used, not the clock, so changing the
+ * phone's time can't stretch the delay. The lock cover's own check no longer counts as leaving (its screen-lock page
+ * stopped PRISM, which with "When I leave" locked again right after unlocking).
  */
 object AppLock {
     private val lockedState = MutableStateFlow(false)
     val locked: StateFlow<Boolean> = lockedState.asStateFlow()
     private var started = 0
-    /** When the last PRISM screen went to the background (elapsed real time), or 0 while one is showing. */
-    private var leftAt = 0L
+    /** rc16: no PRISM screen has started in this process yet. */
+    private var fresh = true
+    /** rc16: Android says the last process was closed from the recent apps (read once, at the process's start). */
+    private var closedFromRecents = false
+    /** rc16: the lock cover's check is up; its screen-lock page stopping PRISM isn't leaving it. */
+    @Volatile private var confirming = false
 
     /** The choices for [after]: 0 is right away. */
     val delays: List<Pair<Long, String>> = listOf(0L to "When I leave", 60_000L to "1 min", 120_000L to "2 min", 300_000L to "5 min", 600_000L to "10 min")
@@ -69,6 +81,27 @@ object AppLock {
     /** Whether time away [away] (ms) is long enough to lock, for a delay of [after] ms. */
     fun due(away: Long, after: Long): Boolean = away >= after
 
+    /** rc16: when the last PRISM screen went to the background ([at], uptime ms), in which boot, and whether PRISM was closed. */
+    internal data class Away(val at: Long, val boot: Int, val closed: Boolean)
+
+    /**
+     * rc16: whether PRISM locks as a screen of it comes back, [now] in uptime ms of boot [boot]. Without an [away] (PRISM
+     * never went to the background: its first start, or it stopped while on screen), after a restart, a clock that went
+     * backwards or a close, always; otherwise once it has been away [after] ms.
+     */
+    internal fun shouldLock(away: Away?, now: Long, boot: Int, after: Long, closedFromRecents: Boolean = false): Boolean = when {
+        away == null || away.closed || closedFromRecents -> true
+        away.boot != boot || now < away.at -> true
+        else -> due(now - away.at, after)
+    }
+
+    private fun boot(context: Context): Int =
+        runCatching { android.provider.Settings.Global.getInt(context.contentResolver, android.provider.Settings.Global.BOOT_COUNT, -1) }.getOrDefault(-1)
+
+    private fun readAway(context: Context): Away? = prefs(context).let { p ->
+        if (!p.contains("awayAt")) null else Away(p.getLong("awayAt", 0L), p.getInt("awayBoot", -1), p.getBoolean("awayClosed", true))
+    }
+
     fun set(context: Context, on: Boolean) {
         prefs(context).edit().putBoolean("on", on).apply()
         if (!on) lockedState.value = false
@@ -76,30 +109,73 @@ object AppLock {
 
     fun unlock() { lockedState.value = false }
 
+    /** rc16: the lock cover's check; while it's up, PRISM going behind its screen-lock page isn't leaving. */
+    fun confirm(context: Context, done: (Boolean, String?) -> Unit) {
+        confirming = true
+        SafeLock.confirm(context) { ok, message -> confirming = false; done(ok, message) }
+    }
+
     /** Locks at start and each time the last PRISM screen goes to the background. */
     fun install(app: Application) {
-        lockedState.value = enabled(app)
+        processStarted(app, enabled(app) && exitedFromRecents(app))
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, state: Bundle?) = protect(activity)
             override fun onActivityStarted(activity: Activity) {
-                if (started == 0 && leftAt != 0L && enabled(app) && due(SystemClock.elapsedRealtime() - leftAt, after(app))) lockedState.value = true
-                if (started == 0) leftAt = 0L
-                started++
+                screenStarted(app)
                 protect(activity)
             }
-            override fun onActivityStopped(activity: Activity) {
-                started = (started - 1).coerceAtLeast(0)
-                if (started == 0 && enabled(app) && !activity.isChangingConfigurations) {
-                    leftAt = SystemClock.elapsedRealtime()
-                    if (after(app) == 0L) lockedState.value = true
-                }
+            override fun onActivityStopped(activity: Activity) =
+                screenStopped(app, activity.isChangingConfigurations, activity is PrismActivity && activity.isFinishing)
+            override fun onActivityDestroyed(activity: Activity) {
+                // Closed from the recent apps while in the background, with the process kept (a service runs).
+                if (started == 0 && activity is PrismActivity && activity.isFinishing && !activity.isChangingConfigurations)
+                    prefs(app).edit().putBoolean("awayClosed", true).apply()
             }
             override fun onActivityResumed(activity: Activity) = Unit
             override fun onActivityPaused(activity: Activity) = Unit
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
-            override fun onActivityDestroyed(activity: Activity) = Unit
         })
     }
+
+    /** rc16: a new process: locked if a PRISM screen showing now would be ([shouldLock]). */
+    internal fun processStarted(context: Context, closedFromRecents: Boolean) {
+        started = 0; fresh = true; confirming = false
+        this.closedFromRecents = closedFromRecents
+        lockedState.value = enabled(context) &&
+            shouldLock(readAway(context), SystemClock.elapsedRealtime(), boot(context), after(context), closedFromRecents)
+    }
+
+    /** rc16: a PRISM screen started; the first one after the background (or of this process) checks the time away. */
+    internal fun screenStarted(context: Context) {
+        if (started == 0) {
+            val away = readAway(context)
+            // Without a record in a process that has shown PRISM already, the stop was the lock cover's own check.
+            if (enabled(context) && (away != null || fresh) &&
+                shouldLock(away, SystemClock.elapsedRealtime(), boot(context), after(context), fresh && closedFromRecents)) lockedState.value = true
+            if (away != null) prefs(context).edit().remove("awayAt").remove("awayBoot").remove("awayClosed").apply()
+            fresh = false
+        }
+        started++
+    }
+
+    /** rc16: a PRISM screen stopped; the last one going to the background writes down when, so the delay survives Android closing PRISM. */
+    internal fun screenStopped(context: Context, changing: Boolean, closing: Boolean) {
+        started = (started - 1).coerceAtLeast(0)
+        if (started != 0 || changing || confirming) return
+        prefs(context).edit().putLong("awayAt", SystemClock.elapsedRealtime()).putInt("awayBoot", boot(context)).putBoolean("awayClosed", closing).apply()
+        if (enabled(context) && (after(context) == 0L || closing)) lockedState.value = true
+    }
+
+    /**
+     * rc16: whether Android closed PRISM's last process because it was removed from the recent apps (or the user was
+     * stopped). A process closed to save memory, or by the phone maker's battery rules, doesn't count.
+     */
+    private fun exitedFromRecents(context: Context): Boolean = runCatching {
+        val last = context.getSystemService(android.app.ActivityManager::class.java)
+            ?.getHistoricalProcessExitReasons(context.packageName, 0, 1)?.firstOrNull() ?: return false
+        last.reason == android.app.ApplicationExitInfo.REASON_USER_STOPPED ||
+            (last.reason == android.app.ApplicationExitInfo.REASON_USER_REQUESTED && last.description.orEmpty().contains("remove task", ignoreCase = true))
+    }.getOrDefault(false)
 
     /** No PRISM content in the recent-apps preview while the lock is on. */
     private fun protect(activity: Activity) {
@@ -124,7 +200,7 @@ private fun LockCover() {
     val context = LocalContext.current
     var error by remember { mutableStateOf("") }
     val ask = {
-        SafeLock.confirm(context) { ok, message -> if (ok) AppLock.unlock() else error = message.orEmpty() }
+        AppLock.confirm(context) { ok, message -> if (ok) AppLock.unlock() else error = message.orEmpty() }
     }
     LaunchedEffect(Unit) { ask() }
     BackHandler { (context as? Activity)?.moveTaskToBack(true) }

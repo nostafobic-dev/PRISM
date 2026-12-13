@@ -396,14 +396,18 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
     }
 }
 
-/** A labelled row with a [GlassToggle]; the whole row is the touch target. */
+/** A labelled row with a [GlassToggle]; the whole row is the touch target. rc16: [icon] leads it, as in a [SectionCard]. */
 @Composable
-fun ToggleRow(title: String, detail: String?, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+fun ToggleRow(title: String, detail: String?, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier,
+    @DrawableRes icon: Int? = null) {
     Row(
         modifier.fillMaxWidth().heightIn(min = MinTouch),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Beside the title, not halfway down a long detail.
+        if (icon != null) PrismIcon(icon, null, Modifier.align(if (detail.isNullOrBlank()) Alignment.CenterVertically else Alignment.Top).padding(top = PrismSpace.xxs),
+            size = 20.dp, tint = PrismColors.Silver)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
             PrismText(title, style = Prism.type.body)
             if (!detail.isNullOrBlank()) Note(detail)
@@ -801,8 +805,10 @@ fun GlassDialog(
     title: String,
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit = {},
+    /** rc16: made of [SectionCard]s (see [PrismSheet]). */
+    sectioned: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
-) = PrismSheet(onDismiss, title, modifier, actions, content)
+) = PrismSheet(onDismiss, title, modifier, actions, sectioned, content)
 
 /**
  * Buttons side by side, sharing the width equally (beta55, owner: rows of buttons of different widths wrapped onto

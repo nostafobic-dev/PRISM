@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.animateContentSize
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +49,6 @@ import dev.nostafobic.prism.design.PrismLook
 import dev.nostafobic.prism.design.PrismLooks
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
-import dev.nostafobic.prism.design.SectionTitle
 import dev.nostafobic.prism.design.prismClickable
 
 /**
@@ -314,7 +316,15 @@ internal fun AppIconDialog(key: String, every: Boolean = false, done: () -> Unit
     }
 }
 
-/** You → App icon: the icon now, every theme's icon to pick from, and Restore default icon. */
+/**
+ * You → App icon: the icon now, every theme's icon to pick from, and Restore default icon.
+ *
+ * rc16 (owner's example of a sectioned "You" screen, "put the prism logo in the app icon"): the icon in use stands large
+ * with its name and what it's doing, then a row of icons: the one in use, your day and night themes' (the likeliest
+ * picks), then the rest, with "+9" opening every icon in place (the order is kept while You is open, so nothing jumps).
+ * Each icon has a whole cell to itself, six to a row (five where six would be under 48 dp), so the touch area is never
+ * smaller than Android asks (rc3's grid gave each about 35 dp).
+ */
 @Composable
 internal fun AppIconSettings() {
     val context = LocalContext.current
@@ -322,44 +332,82 @@ internal fun AppIconSettings() {
     // Read again after any change (here, or offered with a theme), so the chosen one moves.
     val current = remember(AppIcons.changes) { AppIcons.current(context) }
     androidx.compose.runtime.LaunchedEffect(Unit) { AppIcons.load(context) }
-    SectionTitle("App icon", if (current == AppIcons.DEFAULT) "Default" else AppIcons.name(current))
-    // beta87: the icon can follow Day and Night by itself (asked when Auto is chosen, or "every time" after a tap).
-    dev.nostafobic.prism.design.ToggleRow("Change with day and night", "Your day theme's icon by day, your night theme's by night, changed while PRISM is open.",
-        AppIcons.following, { on -> AppIcons.setFollowing(context, on) })
-    // rc3 (owner: "the last app icon option is squeezed … fix this issue for all device/os"): each icon had a fixed 48 dp,
-    // so where the sheet is narrower (a bigger display size, a smaller phone) the last one got only what was left. The
-    // slots now share the width they have, as the theme chips above do: at most 48 dp, the same size in both rows.
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val gap = PrismSpace.s
-        // rc12: in whole pixels, so eight slots rounded up a fraction each can't overrun the row and squeeze the last.
-        val slot = with(androidx.compose.ui.platform.LocalDensity.current) {
-            val columns = maxOf(PrismLooks.light.size, PrismLooks.dark.size)
-            minOf(((maxWidth.roundToPx() - gap.roundToPx() * (columns - 1)) / columns).toDp(), iconSlot(maxWidth, gap, columns))
+    val prefs by GrabStore.get(context).settings.collectAsState()
+    val looks = PrismLooks.light + PrismLooks.dark
+    val order = remember { iconOrder(looks.map { it.key }, current, prefs.dayLook, prefs.nightLook) }
+    var all by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    // The icon in use, large.
+    Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.l), verticalAlignment = Alignment.CenterVertically) {
+        AppIconImage(current, 64.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+            PrismText(if (current == AppIcons.DEFAULT) "PRISM" else AppIcons.name(current), style = Prism.type.headline)
+            Note(when {
+                AppIcons.following -> "${AppIcons.name(prefs.dayLook)} by day, ${AppIcons.name(prefs.nightLook)} by night"
+                current == AppIcons.DEFAULT -> "The default icon, on your home screen"
+                else -> "On your home screen"
+            })
         }
-        val corner = RoundedCornerShape(slot * (14f / 48f))
-        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
-            listOf(PrismLooks.light, PrismLooks.dark).forEach { looks ->
-                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    looks.forEach { look: PrismLook ->
-                        val chosen = look.key == current
-                        Box(Modifier.size(slot).clip(corner)
-                            // The one in use has a ring, as the chosen theme chips do.
-                            .then(if (chosen) Modifier.border(2.dp, PrismColors.White, corner) else Modifier)
-                            .prismClickable(label = "${look.name} icon", shape = corner) { if (!chosen) asking = look.key }
-                            .semantics { selected = chosen; contentDescription = "${look.name} icon" + if (chosen) ", in use" else "" },
-                            contentAlignment = Alignment.Center) {
-                            AppIconImage(look.key, slot * if (chosen) 44f / 48f else 38f / 48f)
-                        }
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val columns = iconColumns(maxWidth)
+        // In whole pixels (rc12), so the cells can't overrun the row.
+        val cell = with(androidx.compose.ui.platform.LocalDensity.current) { (maxWidth.roundToPx() / columns).toDp() }
+        val shown = if (all) order else order.take(columns - 1)
+        val tiles: List<String?> = shown + null // null: the "+9" / fewer cell
+        Column(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f))) {
+            tiles.chunked(columns).forEach { row ->
+                Row {
+                    row.forEach { key ->
+                        if (key == null) MoreIcons(all, order.size - shown.size, order.size, cell) { all = !all }
+                        else IconCell(key, key == current, cell) { if (key != current) asking = key }
                     }
                 }
             }
         }
     }
+    // beta87: the icon can follow Day and Night by itself (asked when Auto is chosen, or "every time" after a tap).
+    dev.nostafobic.prism.design.GlassDivider()
+    dev.nostafobic.prism.design.ToggleRow("Change with day and night", "Your day theme's icon by day, your night theme's by night, changed while PRISM is open.",
+        AppIcons.following, { on -> AppIcons.setFollowing(context, on) }, icon = R.drawable.ic_theme_auto)
     if (current != AppIcons.DEFAULT) GlassButton("Restore default icon", { asking = AppIcons.DEFAULT }, Modifier.fillMaxWidth(),
         icon = R.drawable.ic_reset, kind = ButtonKind.Secondary)
     asking?.let { key -> AppIconDialog(key) { asking = null } }
 }
 
-/** rc3: one icon slot of the App icon grid, so [columns] slots and their gaps fit [width] (at most 48 dp each). */
-internal fun iconSlot(width: androidx.compose.ui.unit.Dp, gap: androidx.compose.ui.unit.Dp, columns: Int): androidx.compose.ui.unit.Dp =
-    minOf((width - gap * (columns - 1)) / columns, 48.dp)
+/** rc16: one icon's cell: the icon, a ring round the one in use. */
+@Composable
+private fun IconCell(key: String, chosen: Boolean, cell: Dp, onClick: () -> Unit) {
+    val tile = cell * 0.82f
+    val corner = RoundedCornerShape(tile * (14f / 48f))
+    Box(Modifier.size(cell)
+        .prismClickable(label = "${AppIcons.name(key)} icon", shape = corner, onClick = onClick)
+        .semantics { selected = chosen; contentDescription = "${AppIcons.name(key)} icon" + if (chosen) ", in use" else "" },
+        contentAlignment = Alignment.Center) {
+        Box(Modifier.size(tile).then(if (chosen) Modifier.border(2.dp, PrismColors.White, corner) else Modifier), contentAlignment = Alignment.Center) {
+            AppIconImage(key, tile * if (chosen) 0.84f else 1f)
+        }
+    }
+}
+
+/** rc16: the cell after the row: "+9" opens every icon; once open, a chevron folds them away again. */
+@Composable
+private fun MoreIcons(open: Boolean, hidden: Int, total: Int, cell: Dp, onClick: () -> Unit) {
+    val tile = cell * 0.82f
+    val corner = RoundedCornerShape(tile * (14f / 48f))
+    val label = if (open) "Show fewer icons" else "Show all $total icons"
+    Box(Modifier.size(cell).prismClickable(label = label, shape = corner, onClick = onClick)
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(tile).clip(corner).background(PrismColors.Well), contentAlignment = Alignment.Center) {
+            if (open) dev.nostafobic.prism.design.PrismIcon(R.drawable.ic_chevron, null, size = tile * 0.42f, tint = PrismColors.White,
+                modifier = Modifier.graphicsLayer { rotationZ = -90f })
+            else PrismText("+$hidden", style = Prism.type.label, color = PrismColors.White)
+        }
+    }
+}
+
+/** rc16: the icons in the order shown: the one in use, the day and night themes', then the rest as the themes go. */
+internal fun iconOrder(keys: List<String>, current: String, day: String, night: String): List<String> =
+    (listOf(current, day, night).filter { it in keys } + keys).distinct()
+
+/** rc16: six icons to a row, five where six cells would be under [MinTouch]. */
+internal fun iconColumns(width: Dp): Int = if (width / 6 >= dev.nostafobic.prism.design.MinTouch) 6 else 5

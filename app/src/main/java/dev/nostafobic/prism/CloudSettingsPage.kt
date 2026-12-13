@@ -46,6 +46,7 @@ import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.SectionTitle
+import dev.nostafobic.prism.design.SectionCard
 import dev.nostafobic.prism.ui.shell.LargeTitle
 import dev.nostafobic.prism.ui.shell.PrismPage
 import kotlinx.coroutines.launch
@@ -88,8 +89,7 @@ private fun PhoneSpacePanel(cloud: Cloud) {
     var mine by remember { mutableStateOf<List<CloudNode>?>(null) }
     var looking by remember { mutableStateOf(false) }
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
-    GlassPanel {
-        SectionTitle("Space on this phone", if (freed.isEmpty()) null else "${freed.size} file${if (freed.size == 1) "" else "s"} freed · ${size(freed.sumOf { it.size })}")
+    SectionCard("Space on this phone", detail = if (freed.isEmpty()) null else "${freed.size} file${if (freed.size == 1) "" else "s"} freed · ${size(freed.sumOf { it.size })}", icon = R.drawable.ic_storage) {
         Note("Free up space deletes files on this phone that have an exact copy in your cloud (checked by their content, not their name). Your cloud keeps them, and Bring back downloads them to where they were.")
         if (!granted) Note("It needs All files access: open the Files side once to allow it.")
         checking?.let { (n, of) ->
@@ -186,23 +186,20 @@ private fun CloudSettingsContent(cloud: Cloud, addFolder: () -> Unit) {
             val albums = dev.nostafobic.prism.photos.PhotoAlbums
             if (albums.cloudOpen(cloud)) { albums.sortAgain(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) { albums.cloudItems(cloud) }; toast.show("Sorting your cloud's photos again") }
         })
-        GlassPanel {
-            SectionTitle("Unlocking", "This phone remembers the cloud's key")
+        SectionCard("Unlocking", detail = "This phone remembers the cloud's key", icon = R.drawable.ic_key) {
             Note("You type the passphrase once per phone. The key is kept encrypted by Android's Keystore on this phone only, and is gone if PRISM is uninstalled, its data is cleared, or you sign out. Another phone asks for the passphrase or recovery key once.")
             GlassButton("Forget the key on this phone", { forget = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Danger)
         }
         // beta72 (owner: "the cloud log compacted over time", N-163).
         val tidy by cloud.tidy.collectAsState()
         LaunchedEffect(Unit) { cloud.loadTidy() }
-        GlassPanel {
-            SectionTitle("Folder list", "Small encrypted notes in your channel")
+        SectionCard("Folder list", detail = "Small encrypted notes in your channel", icon = R.drawable.ic_list) {
             Note("Each change to your folders (new, renamed, moved, deleted) is a small note in the PRISM Cloud channel. Once a day PRISM replaces old notes with one encrypted summary, checked before anything is removed, so another phone opens your cloud sooner. Your files are never touched.")
             Note(if (tidy.at > 0) "Last tidied ${android.text.format.DateUtils.getRelativeTimeSpanString(tidy.at)} · ${tidy.removed} notes" else "Not tidied on this phone yet")
             GlassButton(if (tidy.running) "Tidying…" else "Tidy now", { cloud.tidyLog(manual = true) { toast.show(it) } }, Modifier.fillMaxWidth(),
                 icon = R.drawable.ic_clean, kind = ButtonKind.Secondary, enabled = !tidy.running)
         }
-        GlassPanel {
-            SectionTitle("This phone")
+        SectionCard("This phone", icon = R.drawable.ic_phone) {
             // beta51: the phone maker's background switches, so the cloud stays connected while PRISM is in recents.
             GlassButton("Keep PRISM connected", { guide = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_battery, kind = ButtonKind.Secondary)
             GlassButton("Clear downloaded copies", {

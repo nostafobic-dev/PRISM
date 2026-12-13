@@ -266,7 +266,9 @@ internal fun SafeSettingsDialog(cloud: Cloud, close: () -> Unit) {
     var changing by remember { mutableStateOf<Boolean?>(null) }
     var deleting by remember { mutableStateOf(false) }
     val word = if (cloud.safeUsesPin) "PIN" else "password"
-    GlassDialog(close, "Safe settings", actions = { GlassButton("Done", close, kind = ButtonKind.Primary) }) {
+    // rc16: unlocking and the Safe's own actions each their own card (the owner's sectioned layout, N-282).
+    GlassDialog(close, "Safe settings", actions = { GlassButton("Done", close, kind = ButtonKind.Primary) }, sectioned = true) {
+        dev.nostafobic.prism.design.SectionCard("Unlocking", icon = R.drawable.ic_fingerprint) {
         if (canUse) {
             ToggleRow("Unlock with fingerprint", "On this phone only. The $word always works too.", finger, { on ->
                 cloud.setSafeFingerprint(on); finger = cloud.safeFingerprint; strict = cloud.strict
@@ -280,11 +282,14 @@ internal fun SafeSettingsDialog(cloud: Cloud, close: () -> Unit) {
             })
             Note("The Safe's key is kept sealed by Android's Keystore and opens only with a fingerprint, never the phone's screen lock. A new phone, or PRISM after reinstalling, asks for the $word once.")
         } else Note("Fingerprint unlock needs a fingerprint set up in Android's settings. Until then the Safe asks for its $word.")
-        GlassDivider()
-        GlassButton(if (cloud.safeUsesPin) "Switch to a password" else "Switch to a 6-digit PIN", { changing = !cloud.safeUsesPin },
-            Modifier.fillMaxWidth(), icon = R.drawable.ic_key)
-        GlassButton("Lock now", { close(); cloud.lockSafe() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock)
-        GlassButton("Delete the Safe", { deleting = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
+        }
+        dev.nostafobic.prism.design.SectionCard("The Safe", detail = if (cloud.safeUsesPin) "Opens with a 6-digit PIN" else "Opens with a password",
+            icon = R.drawable.ic_lock_folder) {
+            GlassButton(if (cloud.safeUsesPin) "Switch to a password" else "Switch to a 6-digit PIN", { changing = !cloud.safeUsesPin },
+                Modifier.fillMaxWidth(), icon = R.drawable.ic_key)
+            GlassButton("Lock now", { close(); cloud.lockSafe() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock)
+            GlassButton("Delete the Safe", { deleting = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
+        }
     }
     changing?.let { toPin -> ChangeSafeSecret(cloud, toPin) { changing = null } }
     if (deleting) DeleteSafeDialog(cloud) { deleting = false; close() }

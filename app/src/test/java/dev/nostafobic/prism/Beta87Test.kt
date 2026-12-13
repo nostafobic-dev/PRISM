@@ -179,7 +179,9 @@ class Beta87Test {
         compose.waitForIdle()
         assertTrue(shows("Change with day and night"))
         shot("beta87-settings")
-        // Pick Modena's icon by hand: following would change it straight back, so it stops.
+        // Pick Modena's icon by hand: following would change it straight back, so it stops. (rc16: the row opens to every icon first.)
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Show all 14 icons"))).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
         compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Modena icon"))).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5_000) { shows("Use the Modena icon too?") }
         tap("Change icon")

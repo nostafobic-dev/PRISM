@@ -100,6 +100,9 @@ import kotlinx.coroutines.launch
  * the card is the theme's surface, nearly solid, over the shade.
  *
  * [title] null leaves the heading out (menus). [actions] sit in a row at the bottom, at its end.
+ *
+ * rc16: [sectioned] for a pop-up made of section cards ([SectionCard]): the cards come closer to its edges
+ * ([SHEET_SECTIONED_SIDE]), since each has its own padding; the title stays where every pop-up's is.
  */
 @Composable
 fun PrismSheet(
@@ -107,6 +110,7 @@ fun PrismSheet(
     title: String?,
     modifier: Modifier = Modifier,
     actions: (@Composable () -> Unit)? = null,
+    sectioned: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val dismiss by rememberUpdatedState(onDismiss)
@@ -227,7 +231,8 @@ fun PrismSheet(
                             androidx.compose.ui.geometry.CornerRadius(w / 2))
                     } else Modifier)
                     .semantics { if (title != null) paneTitle = title }
-                    .padding(start = PrismSpace.xl, end = PrismSpace.xl, bottom = PrismSpace.l),
+                    .padding(start = if (sectioned) SHEET_SECTIONED_SIDE else PrismSpace.xl, end = if (sectioned) SHEET_SECTIONED_SIDE else PrismSpace.xl,
+                        bottom = PrismSpace.l),
                 verticalArrangement = Arrangement.spacedBy(PrismSpace.m),
             ) {
                 // rc11: on the glass, the theme's quieter greys are raised so they read over whatever is blurred behind.
@@ -237,7 +242,8 @@ fun PrismSheet(
                     // In landscape the handle stands on its left edge instead (it drags away to the right).
                     if (!side) Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 5.dp).background(handleInk, RoundedCornerShape(50)))
                     else androidx.compose.foundation.layout.Spacer(Modifier.size(1.dp, PrismSpace.s))
-                    if (title != null) PrismText(title, style = Prism.type.title, modifier = Modifier.semantics { heading() })
+                    if (title != null) PrismText(title, style = Prism.type.title, modifier = Modifier
+                        .padding(start = if (sectioned) PrismSpace.xl - SHEET_SECTIONED_SIDE else 0.dp).semantics { heading() })
                 }
                 // beta53: the scroll area reaches into the gaps above and below it, so a tap's ring on its first or last
                 // control isn't cut off. rc3: the page's insets for the pull mark don't apply in a sheet.
@@ -259,6 +265,8 @@ fun PrismSheet(
 /** rc11: true on a pop-up's glass card, where chips, fields, wells and cards are see-through ([glass], [GlassChoiceChip]). */
 val LocalOnGlass = staticCompositionLocalOf { false }
 
+/** rc16: how far a [PrismSheet]'s section cards stand from its edges (other pop-ups keep [PrismSpace.xl]). */
+internal val SHEET_SECTIONED_SIDE = PrismSpace.m
 /** rc11: the floating card's corners and its gap from the screen's edges (and above the navigation bar). */
 internal val SHEET_RADIUS = 28.dp
 internal val SHEET_GAP = 16.dp

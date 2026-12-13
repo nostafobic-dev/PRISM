@@ -2,6 +2,53 @@
 
 Newest first.
 
+## 2.0.0-rc16 · 2026-12-13
+
+The owner's three points: the app lock's timer, theme chips too small for what's drawn in them, and the example "You" screen's layout (each part its own section) across You and the pop-ups and settings pages where it fits. Decisions N-282 and N-283.
+
+**Fixed**
+- **App lock: Lock after 1, 2, 5 or 10 min works** (N-283). PRISM kept the time it went to the background only in memory. When Android closed PRISM in the background to save memory (ColorOS does this within seconds), coming back counted as a fresh start and locked at once. The time is now kept on the phone with its boot count, so the delay holds even after Android closed PRISM. It still always asks:
+  - after the phone restarted;
+  - after PRISM was closed from the recent apps (where Android reports it) or backed out of;
+  - after a crash.
+  It counts the phone's uptime, not the clock, so changing the time can't stretch it.
+- **App lock: "When I leave" no longer locks again right after you unlock with your PIN.** The screen-lock page counted as leaving PRISM. Turning the lock on had the same problem.
+- **Theme chips: nothing inside overlaps any more.** Eight chips shared one row, about 35 dp each on a phone, with a fixed "Aa" and a coloured pill inside that ran into each other (more so with larger text). Each theme is now a small preview of its screen, four to a row (three on a very narrow pop-up). It shows the page colour, "Aa" in the theme's font and a little tab bar in its card and accent colours. Everything inside is sized from the preview itself, whatever the phone's text size. The chosen one has a ring and a check inside its corner.
+
+**Changed**
+- **You is made of sections** (N-282), following the owner's example picture:
+  - **The account** has your photo, name, handle and how the cloud is ("Connected", or the problem with Reconnect). It also shows what's stored ("In your cloud · 12.4 GB · 312 files"). The whole top row opens Account and cloud settings (chevron), except on the Cloud side.
+  - **Themes** has Day theme (sun) and Night theme (moon) with the new previews.
+  - **App icon** shows the icon in use large, with its name and what it's doing (on your home screen, or "Linen by day, Grove by night"). Below it is a row of icons: the one in use, your day and night themes' icons, then **+9**, which opens every icon in place. Each icon has a full 48 dp cell. Then **Change with day and night** and **Restore default icon**.
+  - **Style**, with Vibration now in it.
+  - **App lock**, with Lock after.
+  - **About PRISM**, then the last error report and the beta log when there are any.
+- **The example's mistakes were left out:**
+  - a storage bar out of a made-up 50 GB (PRISM Cloud has no limit);
+  - a green online dot beside a "connected" chip that says the same;
+  - a check badge cut off by its card's corner;
+  - "Current selection" beside a "Selected" chip;
+  - a "Restore defaults" button that doesn't say what it restores;
+  - chevrons on rows that open nothing;
+  - a "Manage …" caption that looked like a link;
+  - a subtitle written for designers.
+- **The same sections elsewhere:**
+  - **Pop-ups:** Audio and subtitles (Audio, Subtitles), Playback (Speed, Sleep timer, Order) and Safe settings (Unlocking, The Safe).
+  - **Settings pages:** each side's Settings page gets icons in its section headers. Media's Site cookies is now its own section.
+  - **New in the design kit:** `SectionCard`, `SectionHeader`, `SectionLabel`, `ToggleRow(icon = …)` and `GlassDialog(sectioned = true)`. On a pop-up, sections are a step lighter than its glass and have a hairline edge, with corners parallel to the pop-up's.
+- **New icons:** palette (Themes) and vibrate (Vibration), drawn for PRISM, with their Phosphor versions for the other icon styles.
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc16 (324)`.
+- [ ] **App lock** on, **Lock after 2 min**. Go to the home screen, open a few heavy apps, and come back within a minute: PRISM opens without asking. Wait more than 2 minutes and come back: it asks.
+- [ ] Same setting: close PRISM from the recent apps and open it again. Note whether it asks (it should, where ColorOS tells Android it was removed from recents).
+- [ ] **Lock after: When I leave.** Lock PRISM, then unlock with your PIN instead of your fingerprint: it opens and stays open.
+- [ ] **You → Themes:** the previews are four to a row with nothing overlapping, in the day and the night theme, also with the phone's largest text size. Tap one: the ring and the check move to it, and its name shows beside Day theme or Night theme.
+- [ ] **You → App icon:** the icon in use is large with its name. Tap **+9** and every icon opens below. Pick one: you're asked first, as before.
+- [ ] **You:** each part is its own card. The account card's row opens Account and cloud settings (not on the Cloud side). "In your cloud" shows the size and number of files once the cloud is open.
+- [ ] Player → ⋯ → **Playback**, and **Audio and subtitles**; Cloud → Safe → **Safe settings**: their parts are cards.
+- [ ] Each side's **Settings** page: section headers have icons. Media → Settings has **Site cookies** as its own card.
+
 ## 2.0.0-rc15 · 2026-12-13
 
 Phase 1 of the upload investigation: an interrupted upload no longer sends again what it already sent. Part sizes, the order of parts, encryption and the cloud's format are unchanged. Decision N-281.

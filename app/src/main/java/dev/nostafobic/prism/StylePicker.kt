@@ -1,10 +1,8 @@
 package dev.nostafobic.prism
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -103,13 +101,9 @@ internal fun StylePicker(store: GrabStore, prefs: Preferences) {
     }
 }
 
+/** rc16: a part's label and its choice, as every section's parts open ([dev.nostafobic.prism.design.SectionLabel]). */
 @Composable
-private fun Header(label: String, chosen: String) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        PrismText(label, style = Prism.type.label, color = PrismColors.Muted, modifier = Modifier.weight(1f))
-        Crossfade(chosen, animationSpec = tween(220), label = "$label choice") { PrismText(it, style = Prism.type.label) }
-    }
-}
+private fun Header(label: String, chosen: String) = dev.nostafobic.prism.design.SectionLabel(label, chosen)
 
 /** A chip's frame: a ring that springs in when chosen, like the theme chips. */
 @Composable
