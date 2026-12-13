@@ -150,7 +150,8 @@ class Beta88Test {
         val safeChannel = Channel()
         val key = CloudCrypto.randomKey()
         val cloudEngine = CloudEngine(cloudChannel, CloudCrypto.randomKey(), temp.newFolder())
-        val safe = CloudEngine(safeChannel, key, temp.newFolder(), safe = true)
+        // rc15: retries kept short here (a failing Safe channel would otherwise take ~30 s of backoff to fail).
+        val safe = CloudEngine(safeChannel, key, temp.newFolder(), safe = true, retry = dev.nostafobic.prism.cloud.UploadRetry(attempts = 3, firstDelayMs = 10))
         cloud.openForTest(cloudEngine, safe, key)
         return Setup(cloudChannel, safeChannel, cloudEngine, safe, key)
     }
