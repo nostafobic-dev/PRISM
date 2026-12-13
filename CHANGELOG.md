@@ -2,6 +2,39 @@
 
 Newest first.
 
+## 2.0.0-rc18 · 2026-12-13
+
+Part B of the owner's batch (NEXT_SESSION › rc17–rc19 plan): a texture for every theme that stays, clear like the owner's example. Decision N-286.
+
+**New**
+- **Every theme has its own texture** behind its pages (N-286). Each is an original seamless picture made by a new script (`tools/textures/textures.py`: numpy, no outside images or AI services):
+  - **Light:** paper with pale fibres;
+  - **Crema:** a soft latte-foam swirl;
+  - **Linen:** woven linen;
+  - **Matcha:** washi paper with long fibres;
+  - **Zest:** citrus-peel dimples;
+  - **Murano:** marble veins;
+  - **Pitlane:** carbon fibre;
+  - **Gallery:** raw canvas;
+  - **Dark:** satin folds.
+  Kiln, Voltage, Modena, Grove and Fizz leave in rc19 (N-284), so they get none.
+- **It moves when you scroll**, at a quarter of the page's speed, as if it sat further back. With Remove animations on, it stays still.
+- **It runs on under the top bar and the tab bar** (no flat band of colour there), and the frosted tab bar and notices blur it like the rest of the page.
+- **Pop-ups show a faint copy** (15 %) on their glass.
+- **The hub's web pages have it too**, behind the hub and the broadcast page: the same texture, on the phone's theme (plain Light and Dark follow the browser's light or dark mode). It moves with the page's scrolling and stays still when the browser or phone asks for less motion. The phone sends each texture once a day at most (26–96 KB).
+
+**Changed**
+- **How strong each texture is:** as strong as each theme's words allow at the texture's darkest and lightest spots: body text at least 4.5:1, quieter grey text and titles at least 3:1 (Rc18Test checks every theme). No theme's colours needed changing for this.
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc18 (326)`.
+- [ ] Go through the themes (Light, Crema, Linen, Matcha, Zest, Murano, Pitlane, Gallery, and Dark at night): each page shows its texture plainly, and the words on it read easily, also the grey ones.
+- [ ] Scroll a long list (Library, Hub): the texture moves up more slowly than the list. With Android's Settings › Accessibility › Remove animations on, it stays still.
+- [ ] Look at the top bar and the tab bar while scrolling: the texture runs on under them without a band, and moves with the rest.
+- [ ] Open a pop-up (e.g. Save to): a faint copy of the texture shows on its glass.
+- [ ] Open the hub in a computer's browser: the page shows the phone's theme with its texture; scrolling moves it. Change the theme on the phone: the page follows.
+- [ ] Switch between your day and night themes a few times: the texture is there at once, without a flash.
+
 ## 2.0.0-rc17 · 2026-12-13
 
 Part A of the owner's batch (NEXT_SESSION › rc17–rc19 plan): a file over 8 GB sent from a browser said "There is insufficient storage for this file." Decision N-285.

@@ -19,6 +19,13 @@ class PrismApplication : Application() {
         // rc17: a received file left half-written in Received when PRISM closed is removed.
         runCatching { HubReceived.clearLeftovers(this) }
         dev.nostafobic.prism.design.PrismHaptics.load(this)
+        // rc18: the day and night themes' textures are made in the background now, so the first screen has its texture.
+        Thread({
+            runCatching {
+                val prefs = GrabStore.get(this).settings.value
+                listOf(prefs.dayLook, prefs.nightLook).forEach { dev.nostafobic.prism.design.Textures.load(this, it) }
+            }
+        }, "textures").apply { priority = Thread.MIN_PRIORITY }.start()
     }
 }
 

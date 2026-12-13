@@ -116,6 +116,16 @@ internal class HubRuntime(val context: Context, val port: Int = 7743) : HubRoute
     }
     @Volatile private var themeCache: Pair<String, String>? = null
     override fun font(name: String) = WebThemes.fonts[name]?.let { runCatching { context.resources.openRawResource(it) }.getOrNull() }
+    /** rc18: the theme's page with its texture, as the app shows it, as WebP; made once per theme (the last two kept). */
+    override fun texture(key: String): ByteArray? {
+        synchronized(textures) { textures[key]?.let { return it } }
+        val bitmap = runCatching { dev.nostafobic.prism.design.Textures.pageBitmap(context, key) }.getOrNull() ?: return null
+        val bytes = java.io.ByteArrayOutputStream().also { bitmap.compress(android.graphics.Bitmap.CompressFormat.WEBP_LOSSY, 80, it) }.toByteArray()
+        bitmap.recycle()
+        synchronized(textures) { textures[key] = bytes; while (textures.size > 2) textures.remove(textures.keys.first()) }
+        return bytes
+    }
+    private val textures = LinkedHashMap<String, ByteArray>()
 
     /** What paired devices learn about a running broadcast: enough to open and join it (beta69: they're the only viewers). */
     private fun broadcastSummary() = broadcast.current?.let { obj("active" to true, "id" to it.id, "title" to it.title,

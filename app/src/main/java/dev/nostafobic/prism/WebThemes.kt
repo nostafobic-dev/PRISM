@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.toArgb
 import dev.nostafobic.prism.design.PrismLook
 import dev.nostafobic.prism.design.SurfaceKind
 import dev.nostafobic.prism.design.ThemeType
+import dev.nostafobic.prism.design.Textures
 
 /**
  * beta91 (owner: "redesign/reimagine the webpage for each theme with the colour presets"; chose "Follow the phone"): the
@@ -74,14 +75,34 @@ internal object WebThemes {
      * mode (it was the day theme in light mode and the night theme in dark mode), so the pages look like the app.
      */
     fun css(look: PrismLook, rules: String): String = buildString {
-        if (!look.themed) return@buildString
+        if (!look.themed) { append(plainTextures()); return@buildString }
         val name = if (look.dark) "Night" else "Day"
         val (display, text) = faces[look.type] ?: return@buildString
         append("/* PRISM: the theme this phone shows, for the hub's pages (beta94). */\n")
         display.forEach { fontFace("PRISM $name Display", it) }
         text.forEach { fontFace("PRISM $name Text", it) }
-        append(":root{").append(vars(look, name)).append("}\n").append(rules.trim()).append("\n")
+        append(":root{").append(vars(look, name)).append(texture(look.key)).append("}\n").append(rules.trim()).append("\n").append(TEXTURE_LAYER)
     }
+
+    /**
+     * rc18 (N-286): the theme's texture behind the pages: the theme's page with its texture as the app shows it
+     * ([Textures.pageBitmap]), served at /texture/<key>.webp, a tile as wide as in the app (in rem: 1 rem is 16 px at
+     * the pages' base size). theme.js puts the layer in and moves it with scrolling. "" for a theme without one.
+     */
+    internal fun texture(key: String): String {
+        val t = Textures.of(key) ?: return ""
+        return ";--texture:url(\"/texture/$key.webp\");--texture-size:${"%.4f".format(java.util.Locale.ROOT, t.tileDp / 16f).trimEnd('0').trimEnd('.')}rem"
+    }
+
+    /** rc18: plain Light and Dark keep their pages (which follow the browser's mode), with the matching texture. */
+    private fun plainTextures(): String =
+        "/* PRISM: Light's and Dark's textures, by the browser's mode (rc18). */\n" +
+            "@media (prefers-color-scheme: light){:root{${texture("light").removePrefix(";")}}}\n" +
+            "@media (prefers-color-scheme: dark){:root{${texture("dark").removePrefix(";")}}}\n" + TEXTURE_LAYER
+
+    /** The layer theme.js adds: fixed under the page's glows and content, the tile repeating from the top left. */
+    private const val TEXTURE_LAYER = ".prism-texture{position:fixed;inset:0;z-index:-2;pointer-events:none;" +
+        "background:var(--texture,none) 0 var(--texture-y,0)/var(--texture-size,auto) repeat}\n"
 
     private fun StringBuilder.fontFace(family: String, face: Face) {
         append("@font-face{font-family:\"").append(family).append("\";src:url(\"/font/").append(face.name).append(".ttf\") format(\"truetype\");")

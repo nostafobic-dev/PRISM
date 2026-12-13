@@ -52,6 +52,10 @@ import dev.nostafobic.prism.design.backdropUpper
 import dev.nostafobic.prism.design.NOTICE_UNDER_BAR
 import dev.nostafobic.prism.design.LocalEntrance
 import dev.nostafobic.prism.design.prismBackdrop
+import dev.nostafobic.prism.design.BackdropScroll
+import dev.nostafobic.prism.design.LocalBackdropScroll
+import dev.nostafobic.prism.design.pageSurface
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import dev.nostafobic.prism.design.LocalPullInset
 import dev.nostafobic.prism.design.LocalToast
 import dev.nostafobic.prism.design.Entrance
@@ -125,13 +129,16 @@ fun PrismScaffold(
     turn.pages[side] = selected
     if (turn.last != side) { turn.direction = sign((side.ordinal - turn.last.ordinal).toFloat()).takeIf { it != 0f } ?: 1f; turn.last = side }
     val bars = remember { ShellBars() }
+    val backdropScroll = remember { BackdropScroll() }
+    backdropScroll.moving = !reduced
     CompositionLocalProvider(LocalToast provides toast, LocalPagePadding provides padding, LocalPullInset provides contentTop, LocalShellBars provides bars,
         dev.nostafobic.prism.design.LocalPullBottomInset provides bottom + TabBarClearance + PrismSpace.l + miniRoom,
-        LocalTitleCollapse provides collapse) {
+        LocalTitleCollapse provides collapse, LocalBackdropScroll provides backdropScroll) {
         BackdropHost(
             Modifier.fillMaxSize(),
             content = {
-                Box(Modifier.fillMaxSize().prismBackdrop()) {
+                // rc18: the pages' scrolling moves the field's texture at a quarter of their speed (parallax).
+                Box(Modifier.fillMaxSize().nestedScroll(backdropScroll).prismBackdrop()) {
                     AnimatedContent(
                         targetState = side,
                         transitionSpec = { EnterTransition.None togetherWith ExitTransition.None },
@@ -215,11 +222,13 @@ private fun BoxScope.Chrome(
     // logo and the side's name.
     // rc7 (owner: frosted glass "isn't a good idea", and no blurred colour near the profile picture): the strips behind
     // the top bar and the tab bar are the page colour fading out again, with nothing blurred through them.
+    // rc18 (N-286): the strips carry the page's texture too, lined up with the field and moving with it, so it runs on
+    // under the bars instead of stopping at a flat band.
     Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().height(TopBarHeight + PrismSpace.s + PrismSpace.xl)
-        .background(Brush.verticalGradient(0f to background, 0.76f to background, 1f to background.copy(alpha = 0f))))
-    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()).background(background))
+        .pageSurface(background, Brush.verticalGradient(0f to background, 0.76f to background, 1f to background.copy(alpha = 0f))))
+    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()).pageSurface(background))
     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)
-        .background(Brush.verticalGradient(listOf(background.copy(alpha = 0f), background.copy(alpha = 0.92f), background))))
+        .pageSurface(background, Brush.verticalGradient(listOf(background.copy(alpha = 0f), background.copy(alpha = 0.92f), background))))
     // A page's own top bar (beta22) drops in over the logo row and lifts away again.
     AnimatedContent(
         targetState = bars.top,

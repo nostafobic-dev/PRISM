@@ -224,6 +224,8 @@ fun PrismSheet(
                     .then(if (blurred) Modifier.glassShadow(shape, 22.dp, 8.dp, Color(0x38000000))
                         else Modifier.shadow(28.dp, shape, clip = false, ambientColor = Color(0x33000000), spotColor = Color(0x44000000)))
                     .sheetGlass(shape, blurred, palette, { i -> films[i].value }, Prism.glass)
+                    // rc18 (N-286): a faint copy of the theme's texture on the glass.
+                    .faintTexture(shape)
                     .then(if (side) Modifier.drawWithContent {
                         drawContent()
                         val w = 5.dp.toPx(); val h = 36.dp.toPx()

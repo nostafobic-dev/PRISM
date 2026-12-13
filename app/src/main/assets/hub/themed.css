@@ -8,7 +8,7 @@ html,body{background:var(--ground);color:var(--ink)}
 body:before,.field{background:
   radial-gradient(ellipse at 92% -4%,color-mix(in srgb,var(--accent) 26%,transparent),transparent 44%),
   radial-gradient(ellipse at -10% 40%,color-mix(in srgb,var(--title) 14%,transparent),transparent 40%),
-  radial-gradient(ellipse at 105% 82%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 38%),var(--ground)}
+  radial-gradient(ellipse at 105% 82%,color-mix(in srgb,var(--accent) 14%,transparent),transparent 38%)}
 h1,h2,.page-head h1,.intro h1,.dialog-head h2,.room-title,.hero-title{font-family:var(--font-display),var(--font-text),Geist,sans-serif;
   font-weight:var(--display-weight);text-transform:var(--caps);letter-spacing:var(--tracking);color:var(--title)}
 h3,strong{color:var(--ink)}

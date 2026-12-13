@@ -380,8 +380,11 @@ class Beta91Test {
     @Test fun theWebPagesShowThePhonesThemeOfNow() {
         val rules = File("src/main/assets/hub/themed.css").readText()
         // beta94: one theme, the one the phone shows, whatever mode the browser is in (it was a light and a dark block).
-        assertEquals("plain Light keeps the pages as they were", "", WebThemes.css(PrismLooks.Light, rules))
-        assertEquals("plain Dark keeps the pages as they were", "", WebThemes.css(PrismLooks.Dark, rules))
+        // rc18: plain Light and Dark keep the pages' own colours and fonts; only their textures come (Rc18Test).
+        listOf(PrismLooks.Light, PrismLooks.Dark).forEach { plain ->
+            val css = WebThemes.css(plain, rules)
+            assertFalse("${plain.name} keeps the pages' colours", css.contains("--ground") || css.contains("@font-face") || css.contains(rules.trim()))
+        }
         val day = WebThemes.css(PrismLooks.Zest, rules)
         val night = WebThemes.css(PrismLooks.Modena, rules)
         assertFalse(day.contains("prefers-color-scheme")); assertFalse(night.contains("prefers-color-scheme"))

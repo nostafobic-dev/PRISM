@@ -12,6 +12,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import kotlin.math.PI
 import kotlin.math.cos
@@ -25,8 +27,21 @@ import kotlin.math.sin
  * animations off or in battery saver. Light and Dark keep their own still field ([prismField]).
  */
 
-/** The page backdrop for the current theme. */
+/**
+ * The page backdrop for the current theme. rc18 (N-286): the theme's texture lies over it, moved by the pages' scroll
+ * ([LocalBackdropScroll]) when the shell gives one; read only while drawing.
+ */
 fun Modifier.prismBackdrop(): Modifier = composed {
+    val texture = rememberTexture()
+    val scroll = LocalBackdropScroll.current
+    val field = backdropField()
+    if (texture == null) return@composed field
+    val top = remember { floatArrayOf(0f) }
+    field.onGloballyPositioned { top[0] = it.positionInRoot().y }.drawBehind { drawTexture(texture, scroll?.shift ?: 0f, top[0]) }
+}
+
+/** The theme's page under its texture: Light and Dark's still field, the themes' moving silk. */
+private fun Modifier.backdropField(): Modifier = composed {
     val look = LocalLook.current
     if (!look.themed) return@composed Modifier.prismField(LocalSpectrum.current)
     val reduced = rememberReducedMotion()

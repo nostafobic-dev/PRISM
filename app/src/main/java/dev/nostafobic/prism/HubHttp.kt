@@ -27,6 +27,8 @@ internal interface HubRoutes {
     fun theme(): String = ""
     /** beta91: one of the themes' font files, by name ([WebThemes.fonts]). */
     fun font(name: String): InputStream? = null
+    /** rc18: a theme's texture for the pages, as WebP ([dev.nostafobic.prism.design.Textures]); null without one. */
+    fun texture(key: String): ByteArray? = null
     /** Changes whenever bundled web assets change, for ETag revalidation. */
     val assetVersion: String get() = "1"
 }
@@ -294,6 +296,16 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             if (req.headers["if-none-match"] == tag) return notModified(tag, "max-age=86400")
             val input = WebThemes.fonts[file]?.let { routes.font(file) } ?: throw HubError(404, "Font unavailable.")
             return newChunkedResponse(Response.Status.OK, "font/ttf", input).also {
+                it.addHeader("ETag", tag); it.addHeader("Cache-Control", "max-age=86400")
+            }
+        }
+        // rc18: the themes' textures behind the pages.
+        if (name.startsWith("texture/") && name.endsWith(".webp")) {
+            val key = name.removePrefix("texture/").removeSuffix(".webp")
+            val tag = "\"${routes.assetVersion}-texture-$key\""
+            if (req.headers["if-none-match"] == tag) return notModified(tag, "max-age=86400")
+            val image = dev.nostafobic.prism.design.Textures.of(key)?.let { routes.texture(key) } ?: throw HubError(404, "Texture unavailable.")
+            return newFixedLengthResponse(Response.Status.OK, "image/webp", java.io.ByteArrayInputStream(image), image.size.toLong()).also {
                 it.addHeader("ETag", tag); it.addHeader("Cache-Control", "max-age=86400")
             }
         }

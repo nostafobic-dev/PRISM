@@ -1,0 +1,91 @@
+// rc18: checks the hub's pages with the themes' textures (N-286) in real Chromium: the real index.html, hub.css and
+// theme.js, with each theme's /theme.css and /texture/<key>.webp as the phone serves them (written by
+// Rc18TextureTest.theHubMakesEachTexturesImage into app/build/hub-themes). For a few themes at a phone, a zoomed phone
+// (328×600 at DPR 3.9, as ColorOS's larger text does) and a desktop size it checks that the texture layer is in and
+// drawn, that pairing still fits without scrolling, that scrolling moves the texture at a quarter of the page's speed
+// and that it holds still for reduced motion. Pictures go to the out folder.
+//
+//   ./gradlew … :app:testDebugUnitTest --tests '*Rc18TextureTest*'   (once, to write the themes)
+//   node tools/hub/theme-check.mjs [out-dir]
+import {createRequire} from "node:module";
+import http from "node:http";
+import fs from "node:fs";
+import path from "node:path";
+import {fileURLToPath} from "node:url";
+
+const {chromium} = createRequire(import.meta.url)("playwright");
+const here = path.dirname(fileURLToPath(import.meta.url));
+const assets = path.resolve(here, "../../app/src/main/assets/hub");
+const themes = path.resolve(here, "../../app/build/hub-themes");
+const out = path.resolve(process.argv[2] || "build/theme-check");
+fs.mkdirSync(out, {recursive: true});
+if (!fs.existsSync(path.join(themes, "theme-zest.css"))) { console.error("Run Rc18TextureTest first (no " + themes + ")."); process.exit(2); }
+
+const types = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff", ".webp": "image/webp"};
+let theme = "zest";
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, "http://x");
+  let file;
+  if (url.pathname === "/theme.css") file = path.join(themes, `theme-${theme}.css`);
+  else if (url.pathname.startsWith("/texture/")) file = path.join(themes, "texture-" + path.basename(url.pathname));
+  else if (url.pathname.startsWith("/api/")) { res.writeHead(401, {"content-type": "application/json"}); return res.end('{"error":"Pair first."}'); }
+  else if (url.pathname.startsWith("/b/")) file = path.join(assets, "watch.html");
+  else file = path.join(assets, url.pathname === "/" ? "index.html" : path.basename(url.pathname));
+  if (!fs.existsSync(file)) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, {"content-type": types[path.extname(file)] || "application/octet-stream"});
+  fs.createReadStream(file).pipe(res);
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const origin = `http://127.0.0.1:${server.address().port}`;
+
+const sizes = {phone: {width: 411, height: 891, deviceScaleFactor: 1}, zoomed: {width: 328, height: 600, deviceScaleFactor: 3.9}, desktop: {width: 1280, height: 800, deviceScaleFactor: 1}};
+const runs = [["light", "light"], ["zest", "light"], ["murano", "light"], ["pitlane", "light"], ["dark", "dark"]];
+const browser = await chromium.launch();
+let failed = 0;
+const ok = (good, what) => { console.log((good ? "ok   " : "FAIL ") + what); if (!good) failed++; };
+for (const [key, scheme] of runs) {
+  theme = key;
+  for (const [name, size] of Object.entries(sizes)) {
+    for (const reducedMotion of name === "phone" ? ["no-preference", "reduce"] : ["no-preference"]) {
+      const context = await browser.newContext({viewport: {width: size.width, height: size.height}, deviceScaleFactor: size.deviceScaleFactor,
+        colorScheme: scheme, reducedMotion, isMobile: name !== "desktop", hasTouch: name !== "desktop"});
+      const page = await context.newPage();
+      await page.goto(origin + "/", {waitUntil: "networkidle"});
+      if (name === "phone" && reducedMotion === "no-preference") {
+        // The broadcast page has the layer too, under its ambient light.
+        const watch = await context.newPage();
+        await watch.goto(origin + "/b/testroom1234", {waitUntil: "networkidle"});
+        const url = await watch.evaluate(() => { const l = document.querySelector(".prism-texture"); return l && getComputedStyle(l).backgroundImage; });
+        ok(url && url.includes(`/texture/${key}.webp`), `${key} watch page: the texture layer is in`);
+        await watch.screenshot({path: path.join(out, `${key}-watch.png`)});
+        await watch.close();
+      }
+      const look = await page.evaluate(async () => {
+        const layer = document.querySelector(".prism-texture");
+        if (!layer) return null;
+        const css = getComputedStyle(layer);
+        const url = (css.backgroundImage.match(/url\("?([^")]+)"?\)/) || [])[1];
+        const loaded = url ? await new Promise((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = url; }) : 0;
+        const button = document.querySelector("#pair-form button[type=submit]").getBoundingClientRect();
+        return {url, loaded, size: css.backgroundSize, z: css.zIndex, fixed: css.position, buttonBottom: button.bottom, height: innerHeight,
+          scrollable: document.documentElement.scrollHeight > innerHeight + 4};
+      });
+      const tag = `${key} ${name}${reducedMotion === "reduce" ? " reduced" : ""}`;
+      ok(look && look.url && look.url.endsWith(`/texture/${key}.webp`), `${tag}: the texture layer is in (${look?.url})`);
+      ok(look && look.loaded === 1024 && look.fixed === "fixed" && look.z === "-2", `${tag}: drawn behind the page (${look?.loaded} px, ${look?.size})`);
+      ok(look && look.buttonBottom <= look.height, `${tag}: pairing fits without scrolling (${Math.round(look?.buttonBottom)} of ${look?.height})`);
+      await page.screenshot({path: path.join(out, `${key}-${name}${reducedMotion === "reduce" ? "-reduced" : ""}.png`)});
+      // Scrolling: make room to scroll, then the layer moves at a quarter of the page's speed (or not at all).
+      await page.evaluate(() => { document.body.style.minHeight = "300vh"; scrollTo(0, 400); });
+      await page.waitForTimeout(120);
+      const y = await page.evaluate(() => document.querySelector(".prism-texture").style.getPropertyValue("--texture-y"));
+      if (reducedMotion === "reduce") ok(y === "0px", `${tag}: still with reduced motion (${y})`);
+      else ok(y === "-100.0px", `${tag}: moves a quarter of the scroll (${y})`);
+      await context.close();
+    }
+  }
+}
+await browser.close();
+server.close();
+console.log(failed ? `${failed} failed` : "all ok");
+process.exit(failed ? 1 : 0);
