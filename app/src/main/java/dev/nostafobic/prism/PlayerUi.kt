@@ -192,7 +192,7 @@ internal data class PlayerView(
     val fixNote: String = "",
     /** beta46: the player keeps its upright or full-screen mode whatever way the phone is turned (its own sides still turn). */
     val rotationLocked: Boolean = false,
-    /** rc23: the video's colours glow into the black around it, upright (YouTube's ambient mode; [AmbientGlow]). */
+    /** rc23: the video's colours glow into the black around it (YouTube's ambient mode; [AmbientGlow]); rc24: full screen too. */
     val ambient: Boolean = true,
 ) {
     val position get() = if (queue.size > 1) "${index + 1} of ${queue.size}" else ""
@@ -419,7 +419,7 @@ internal fun PlayerUi(
         }
         ResumeChip(view.resumedAt, actions::startOver, Modifier.align(Alignment.TopCenter))
         UpNextCard(view.upNext, actions, Modifier.align(Alignment.BottomEnd))
-        if (options) PlaybackOptions(view, actions, zoom = if (zoomable) fill else null, onFill = { fill = it }) { options = false }
+        if (options) PlaybackOptions(view, actions) { options = false }
         if (tracks) TracksSheet(view, actions) { tracks = false }
     }
     }
@@ -993,9 +993,10 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         zoomNote = if (fill) "Zoomed to fill" else "Original"
         delay(ZOOM_NOTE_MS); zoomNote = null
     }
-    // rc23: ambient mode (upright only, as YouTube): the frame's colours, softened, glow around the picture. Not read
-    // while a zoomed picture covers the screen.
-    val light = rememberAmbientLight(view.ambient && !fullscreen && !(fill && zoomable), view.index, actions, { view.playing }, { clock.position })
+    // rc23: ambient mode: the frame's colours, softened, glow around the picture. rc24 (owner: "ambient mode doesn't
+    // work"): in full screen's bars too, not upright only as YouTube; a wide video turns the player sideways by itself,
+    // so upright the glow hardly ever showed. Not read while a zoomed picture covers the screen.
+    val light = rememberAmbientLight(view.ambient && !(fill && zoomable), view.index, actions, { view.playing }, { clock.position })
 
     fun skip(side: Int) {
         // beta44: in a video without an index nothing would happen; the controls come up with the note and the fix.
@@ -1152,10 +1153,9 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         }
         // While the picture shrinks toward the floating box, it unzooms in the first quarter of the way.
         val zoomed = { zoom.value + (1f - zoom.value) * (shrink() * 4f).coerceIn(0f, 1f) }
-        if (view.ambient) {
-            val ambientShown = animateFloatAsState(if (fullscreen) 0f else 1f, tween(if (fullscreen) 240 else 600), label = "Ambient")
-            AmbientGlow(light, view.aspect, { ambientShown.value * (1f - shrink()).coerceIn(0f, 1f) }, Modifier.fillMaxSize())
-        }
+        // It fades while the picture shrinks away and while the screen turns (it's drawn at the picture's new place at once).
+        if (view.ambient) AmbientGlow(light, view.aspect,
+            { (1f - shrink()).coerceIn(0f, 1f) * (1f - kotlin.math.abs(turn.value) / 90f).coerceIn(0f, 1f) }, Modifier.fillMaxSize())
         var videoBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
         Box(Modifier.onGloballyPositioned { videoBounds = it.boundsInRoot() }.graphicsLayer {
             val p = shrink().coerceIn(0f, 1f)
@@ -1393,9 +1393,7 @@ private fun SeekReadout(delta: () -> Long, target: () -> Long, duration: Long, m
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlaybackOptions(view: PlayerView, actions: PlayerActions,
-    /** rc23: whether the picture fills the screen, where zoom to fill applies (else null, and no switch shows). */
-    zoom: Boolean? = null, onFill: (Boolean) -> Unit = {}, dismiss: () -> Unit) {
+private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, dismiss: () -> Unit) {
     val openTracks = LocalOpenTracks.current
     // rc16: Speed, Sleep timer and Order each their own card (the owner's sectioned layout, N-282).
     GlassDialog(dismiss, "Playback", actions = {
@@ -1407,10 +1405,10 @@ private fun PlaybackOptions(view: PlayerView, actions: PlayerActions,
             PlayerChip(R.drawable.ic_subtitles, if (view.video) "Audio & subtitles" else "Audio track", view.textTracks.any { it.selected }, { dismiss(); openTracks() })
             if (view.video) PlayerChip(R.drawable.ic_pip, "Pop out", false, { dismiss(); actions.pip() })
             actions.openElsewhere?.let { open -> PlayerChip(R.drawable.ic_link, "Open in another app", false, { dismiss(); open() }) }
-            // rc23: zoom to fill without a pinch (where it applies), and ambient mode, each on or off.
-            fun Modifier.onOff(on: Boolean) = semantics { stateDescription = if (on) "On" else "Off" }
-            if (zoom != null) PlayerChip(R.drawable.ic_fullscreen, "Zoom to fill", zoom, { onFill(!zoom) }, Modifier.onOff(zoom))
-            if (view.video) PlayerChip(R.drawable.ic_sun, "Ambient mode", view.ambient, { actions.setAmbient(!view.ambient) }, Modifier.onOff(view.ambient))
+            // rc23: ambient mode on or off. rc24 (owner: "remove the zoom to fill button from the three dot menu"): zoom to
+            // fill is the pinch's alone.
+            if (view.video) PlayerChip(R.drawable.ic_sun, "Ambient mode", view.ambient, { actions.setAmbient(!view.ambient) },
+                Modifier.semantics { stateDescription = if (view.ambient) "On" else "Off" })
         }
         dev.nostafobic.prism.design.SectionCard("Speed", icon = R.drawable.ic_speed) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {

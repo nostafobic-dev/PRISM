@@ -8,10 +8,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.compose.ui.test.swipe
@@ -194,26 +192,7 @@ class Rc23Test {
         assertTrue("whole again", android.graphics.Color.red(bar) < 12 && android.graphics.Color.blue(bar) < 12)
     }
 
-    @Test @Config(qualifiers = "w891dp-h411dp-land-xxhdpi") fun theOptionsSwitchZoomAndAmbient() {
-        player(fullscreen = true, ambientOn = true, playing = false)
-        compose.mainClock.advanceTimeBy(500)
-        compose.onNodeWithContentDescription("Playback options").performClick()
-        compose.mainClock.advanceTimeBy(600)
-        compose.onNodeWithText("Zoom to fill").performClick()
-        compose.onNodeWithText("Ambient mode").performClick()
-        compose.mainClock.advanceTimeBy(400)
-        assertTrue("ambient mode switched off: $calls", "ambient false" in calls)
-        compose.onNodeWithText("Zoomed to fill").assertExists()
-    }
-
-    @Test fun uprightWideVideosOfferNoZoom() {
-        player(fullscreen = false, playing = false)
-        compose.mainClock.advanceTimeBy(500)
-        compose.onNodeWithContentDescription("Playback options").performClick()
-        compose.mainClock.advanceTimeBy(600)
-        compose.onNodeWithText("Ambient mode").assertExists()
-        compose.onNodeWithText("Zoom to fill").assertDoesNotExist()
-    }
+    // rc24: the options' zoom switch is gone (the owner's word); its tests are in Rc24Test.
 
     /** The glow's colour at [yDp] down the screen, a fifth of the way across. */
     private fun glowAt(bitmap: Bitmap, yDp: Float): Int {

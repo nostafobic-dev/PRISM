@@ -2,6 +2,29 @@
 
 Newest first.
 
+## 2.0.0-rc24 · 2026-12-13
+
+The owner, after trying rc23: "Zoom to fill works, ambient mode doesn't. Investigate it and remove the zoom to fill button from the three dot menu." Decision N-292.
+
+**Ambient mode now shows in full screen too**
+- What was wrong: PRISM turns a wide video sideways into full screen by itself, and rc23 kept the glow to the upright view, as YouTube does. So it hardly ever showed: only when a wide video was turned back upright, or around a tall video.
+- Now the black bars beside the video in full screen glow too, each in the colour of the picture next to it.
+- The glow is now a soft reflection of the picture's nearest half on each side (it used to be one stretched copy). The light right beside an edge matches the picture there, and colours from the far side of the frame never show.
+- It fades out while the screen turns and comes back at the picture's new place.
+- If your phone can't read the video's frames, ambient mode can't show. When **You → Beta log → Keep a detailed log** is on, the log now says so ("Ambient mode: the picture's frame couldn't be read" or "… read all black"), so a log you send tells us.
+
+**Zoom to fill: the pinch only**
+- **⋯ → Zoom to fill** is gone from the menu; spread or pinch two fingers as before.
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc24 (332)`.
+- [ ] Play a colourful wide video; it turns sideways into full screen. The black bars at the left and right glow softly in the colours of the picture beside them, and change with the scenes without flicker.
+- [ ] Turn the phone upright (or tap the upright button): the glow fades while the screen turns, then shows above and below the video.
+- [ ] Zoom to fill with a pinch: the picture covers the bars. Pinch back: the glow is there again within a second.
+- [ ] **⋯** has **Ambient mode** but no **Zoom to fill**. Ambient mode off: plain black bars, upright and in full screen; it stays off after closing the player.
+- [ ] If the bars stay black with ambient mode on: turn on **You → Beta log → Keep a detailed log**, play a video for a few seconds, then **Share log**.
+- [ ] Playing stays smooth with the glow on (120 Hz).
+
 ## 2.0.0-rc23 · 2026-12-13
 
 The owner: "Hey, can you add YouTube's ambient mode and zoom to fill feature? And also, when I try to pull down the control center or notification panel, the volume/brightness changes. Can you fix that too?" Decision N-291.

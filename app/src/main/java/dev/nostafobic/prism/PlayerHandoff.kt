@@ -57,6 +57,16 @@ internal object VideoHandoff {
      * The frame showing in [view], scaled to at most [maxWidth] wide, to [done] on the main thread (null when it can't
      * be read, such as a protected video). A SurfaceView is copied by Android's PixelCopy; a TextureView reads itself.
      */
+    /** The last time a failed copy was noted ([failed]), so the beta log gets one line a minute at most. */
+    private var failedAt = 0L
+
+    private fun failed(why: String) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (failedAt != 0L && now - failedAt < 60_000) return
+        failedAt = now
+        PrismLog.w("player", "Reading the picture's frame failed: $why")
+    }
+
     fun capture(view: View, maxWidth: Int, done: (Bitmap?) -> Unit) {
         val w = view.width; val h = view.height
         if (w <= 0 || h <= 0) { done(null); return }
@@ -68,8 +78,12 @@ internal object VideoHandoff {
                 val bitmap = runCatching { Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888) }.getOrNull() ?: return done(null)
                 val main = Handler(Looper.getMainLooper())
                 runCatching {
-                    PixelCopy.request(view, bitmap, { result -> done(if (result == PixelCopy.SUCCESS) bitmap else null) }, main)
-                }.onFailure { done(null) }
+                    PixelCopy.request(view, bitmap, { result ->
+                        // rc24: why a copy failed, in the beta log (ambient mode, the carried frame).
+                        if (result != PixelCopy.SUCCESS) failed("PixelCopy result $result")
+                        done(if (result == PixelCopy.SUCCESS) bitmap else null)
+                    }, main)
+                }.onFailure { failed(it.toString()); done(null) }
             }
             else -> done(null)
         }

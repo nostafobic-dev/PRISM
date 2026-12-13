@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.Lifecycle
@@ -38,12 +39,14 @@ import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
 /**
- * rc23 (owner: "add YouTube's ambient mode"): upright, the video's own colours glow softly into the black around it,
- * as YouTube's player does. A small copy of the frame showing ([PlayerActions.frame], [AMBIENT_FRAME_PX] wide) is taken
+ * rc23 (owner: "add YouTube's ambient mode"): the video's own colours glow softly into the black around it, as
+ * YouTube's player does. A small copy of the frame showing ([PlayerActions.frame], [AMBIENT_FRAME_PX] wide) is taken
  * every [AMBIENT_EVERY_MS] while it plays (and once after a pause or a jump), blurred on the CPU ([softenPixels]),
- * drawn stretched behind the picture and faded out away from it; each new copy crossfades over the last
- * ([AMBIENT_FADE_MS]), so the light follows the scene without flicker. Full screen keeps its black bars, as YouTube
- * does. A switch in the player's options turns it off ([PlayerView.ambient]).
+ * drawn mirrored out from the picture's edges behind it and faded out away from it; each new copy crossfades over the last
+ * ([AMBIENT_FADE_MS]), so the light follows the scene without flicker. rc23 kept full screen's bars black, as YouTube
+ * does; rc24 (owner: "ambient mode doesn't work") lights them too, since PRISM turns a wide video sideways by itself and
+ * the upright view seldom shows. A switch in the player's options turns it off ([PlayerView.ambient]). Frames that
+ * can't be read, or read all black, are noted in the beta log ([AmbientLog]), once each per video.
  */
 internal const val AMBIENT_FRAME_PX = 64
 internal const val AMBIENT_EVERY_MS = 1_000L
@@ -86,6 +89,36 @@ private fun line(ch: IntArray, tmp: IntArray, start: Int, step: Int, n: Int, rad
     }
 }
 
+/**
+ * rc24: notes in the beta log ([PrismLog], when on) that ambient mode got no frame from the picture, or only black ones
+ * (a phone whose PixelCopy can't read the video's surface returns either), once each per video ([reset]), so a log
+ * the owner sends says which.
+ */
+internal object AmbientLog {
+    private var unread = false
+    private var black = 0
+
+    fun reset() { unread = false; black = 0 }
+
+    fun unread() {
+        if (unread) return
+        unread = true
+        PrismLog.w("player", "Ambient mode: the picture's frame couldn't be read")
+    }
+
+    /** Logged after a few black frames in a row (a video may well begin dark). */
+    fun black() {
+        if (++black == 5) PrismLog.w("player", "Ambient mode: the picture's frames read all black")
+    }
+}
+
+/** Whether every pixel of this (small) bitmap is black or nearly. */
+internal fun Bitmap.allBlack(): Boolean {
+    val px = IntArray(width * height)
+    getPixels(px, 0, width, 0, 0, width, height)
+    return px.all { ((it shr 16) and 0xFF) < 8 && ((it shr 8) and 0xFF) < 8 && (it and 0xFF) < 8 }
+}
+
 /** The frame, softened for the glow: blurred by about a sixth of its width. */
 internal fun ambientSoften(frame: Bitmap): ImageBitmap {
     val w = frame.width; val h = frame.height
@@ -104,7 +137,10 @@ internal fun fitRect(stage: Size, aspect: Float): Rect {
     return Rect(left, top, left + w, top + h)
 }
 
-/** The glow's area: the picture grown by [AMBIENT_REACH] of its shorter side on every side. */
+/**
+ * The glow's area: the picture grown by [AMBIENT_REACH] of its shorter side on every side (less than a whole picture,
+ * so the mirrored copies always cover it).
+ */
 internal fun glowRect(picture: Rect): Rect {
     val reach = minOf(picture.width, picture.height) * AMBIENT_REACH
     return Rect(picture.left - reach, picture.top - reach, picture.right + reach, picture.bottom + reach)
@@ -120,6 +156,28 @@ internal fun falloff(near: Float, far: Float, length: Float, steps: Int = 8): Ar
     val rise = (0..steps).map { k -> val f = k / steps.toFloat(); a * f to Color.Black.copy(alpha = f * f) }
     val drop = (0..steps).map { k -> val f = k / steps.toFloat(); b + (1f - b) * f to Color.Black.copy(alpha = (1f - f) * (1f - f)) }
     return (rise + drop).toTypedArray()
+}
+
+/**
+ * rc24: the four edges, in whole px, of the picture's mirrored neighbours along one axis: the copy before it from
+ * [from] − size to [from], the picture itself, the copy after it to [to] + size.
+ */
+internal fun mirrorEdges(from: Float, to: Float): IntArray {
+    val size = to - from
+    return intArrayOf((from - size).roundToInt(), from.roundToInt(), to.roundToInt(), (to + size).roundToInt())
+}
+
+/**
+ * rc24: the part of a frame [size] px along one axis that the mirrored copy at [place] shows (0 before the picture,
+ * 1 beside it, 2 after it), as start and length: the nearer half before or after, the whole beside.
+ */
+internal fun mirrorSource(place: Int, size: Int): Pair<Int, Int> {
+    val half = (size / 2).coerceAtLeast(1)
+    return when (place) {
+        0 -> 0 to half
+        2 -> (size - half) to half
+        else -> 0 to size
+    }
 }
 
 /** The two softened frames being shown: [shown] fading in ([fade], 0…1) over [under]. */
@@ -152,6 +210,7 @@ internal fun rememberAmbientLight(on: Boolean, key: Any?, actions: PlayerActions
     val at by rememberUpdatedState(position)
     LaunchedEffect(on, key, lifecycle) {
         if (!on) return@LaunchedEffect
+        AmbientLog.reset()
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             var last = Long.MIN_VALUE
             while (true) {
@@ -161,6 +220,7 @@ internal fun rememberAmbientLight(on: Boolean, key: Any?, actions: PlayerActions
                         suspendCancellableCoroutine<Bitmap?> { c -> actions.frame(AMBIENT_FRAME_PX) { if (c.isActive) c.resume(it) } }
                     }
                     // The crossfade runs beside the wait, so a new frame comes every second, not every second and a fade.
+                    if (frame == null) AmbientLog.unread() else if (frame.allBlack()) AmbientLog.black()
                     if (frame != null) withContext(Dispatchers.Default) { ambientSoften(frame) }.let { soft -> launch { light.show(soft) } }
                     last = now
                 }
@@ -172,8 +232,8 @@ internal fun rememberAmbientLight(on: Boolean, key: Any?, actions: PlayerActions
 }
 
 /**
- * The glow behind a picture of [aspect]: the softened frame stretched over [glowRect], strongest at the picture's
- * edge and fading to nothing at the glow's own edge. [strength] (0…1) is read while drawing, so fading it in or out
+ * The glow behind a picture of [aspect]: the softened frame mirrored out from the picture's edges, strongest by them
+ * and fading to nothing at the edge of [glowRect]. [strength] (0…1) is read while drawing, so fading it in or out
  * only redraws this.
  */
 @Composable
@@ -187,10 +247,25 @@ internal fun AmbientGlow(light: AmbientLight, aspect: Float, strength: () -> Flo
         val picture = fitRect(size, aspect)
         if (picture.isEmpty) return@Canvas
         val glow = glowRect(picture)
-        val at = IntOffset(glow.left.roundToInt(), glow.top.roundToInt())
-        val to = IntSize(glow.width.roundToInt(), glow.height.roundToInt())
-        fun paint(image: ImageBitmap, alpha: Float) = drawImage(image, IntOffset.Zero, IntSize(image.width, image.height), at, to,
-            alpha = alpha, filterQuality = FilterQuality.Low)
+        // rc24: the frame mirrored out from each edge (and corner), so the light by an edge is the colour of the picture
+        // there, as a reflection; rc23 stretched one copy over the glow, which put the frame's middle beside its edges.
+        // Edges are rounded once and shared, so neighbouring copies meet without a seam.
+        val xs = mirrorEdges(picture.left, picture.right)
+        val ys = mirrorEdges(picture.top, picture.bottom)
+        fun paint(image: ImageBitmap, alpha: Float) {
+            for (i in 0..2) for (j in 0..2) {
+                if (i == 1 && j == 1) continue
+                val left = xs[i]; val top = ys[j]; val w = xs[i + 1] - left; val h = ys[j + 1] - top
+                if (w <= 0 || h <= 0) continue
+                // Each copy takes the frame's nearer half only, so the light never carries its far side's colours.
+                val (sx, sw) = mirrorSource(i, image.width)
+                val (sy, sh) = mirrorSource(j, image.height)
+                scale(if (i == 1) 1f else -1f, if (j == 1) 1f else -1f, pivot = androidx.compose.ui.geometry.Offset(left + w / 2f, top + h / 2f)) {
+                    drawImage(image, IntOffset(sx, sy), IntSize(sw, sh), IntOffset(left, top), IntSize(w, h),
+                        alpha = alpha, filterQuality = FilterQuality.Low)
+                }
+            }
+        }
         light.under?.let { paint(it, 1f) }
         light.shown?.let { paint(it, light.fade.value) }
         // Strongest by the picture, gone at the glow's edge, on each side (the gradients span the glow, which may reach

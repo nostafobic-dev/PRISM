@@ -257,7 +257,7 @@ background `AlbumSortWorker`, phone/cloud items), `photos/PhotoModel.kt` (LiteRT
 open: PlayerActivity.open(context, uris, names, index)      (Library, Files, Cloud, notices)
 PlayerActivity (PiP actions: pipKeys) ── hosts ──> PlayerUi (stateless screen: controls, gestures, lock, subtitles, Up next card)
       │                        ├─ design/Media.kt (seek bar, buttons, SwipeToUnlock), SwipeZones.kt
-      │                        ├─ PlayerAmbient.kt (rc23: ambient mode, the frame's colours glowing around the picture upright)
+      │                        ├─ PlayerAmbient.kt (rc23/rc24: ambient mode, the frame's colours glowing around the picture)
       │                        └─ VideoSurface.kt (SurfaceArbiter: one picture owner, FULL/MINI; never Media3's PlayerSurface)
       └─ PlayerLink (in PlaybackService.kt: the shared MediaController)
 PlaybackService (MediaSessionService: background audio, notification, sleep timer, SafeMedia hides Safe names)
@@ -273,7 +273,7 @@ Media side also has `MediaIndex.kt` (Fix for unjumpable videos). Pictures use `I
 **Tests:** `PlayerScreenshotTest`, `Beta38Test`, `Beta39Test`, `Beta41Test`, `Beta43Test`, `Beta44Test`,
 `Beta45Test`, `Beta46Test`, `Beta47Test`, `Beta48Test`, `Beta51Test`, `Beta52Test`, `Beta57Test`, `Beta79Test`,
 `Beta80Test`, `Beta88Test`, `Beta89Test`, `Beta90Test`, `Rc3Test` (minimize swipe, unlock knob), `Rc23Test` (edge swipes, zoom to
-fill, ambient mode). For mid-animation checks set
+fill, ambient mode), `Rc24Test` (ambient mode in full screen, mirrored copies, the menu). For mid-animation checks set
 `compose.mainClock.autoAdvance = false` before the click.
 
 ---
@@ -350,7 +350,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Library list, Continue watching (also Files and Cloud videos) | `LibraryScreen.kt`, `VideoCards.kt` (`ContinueWatching`, `continuing`), `PlaybackMemory.kt`; cloud: `CloudBrowseParts.kt` (`cloudLibraryItem`) |
 | Video black / flash on minimize / box | `VideoSurface.kt`, `PlayerHandoff.kt` (`VideoHandoff`, `HandoffStill`), `MiniPlayer.kt` (`MiniBox.incoming`, `FloatingVideo`), `PlayerActivity.kt` (`minimize`, `holdFrame`), `PlayerUi.kt` (`minimizeVideo`, `VideoMinimizer`) |
 | Player controls, gestures (swipe zones upright and full screen, rc3: `MinimizeSwipe`; rc23: swipes from the top/bottom edge left to the system, `fromSystemEdge`, `systemEdgeBands`), lock (`SwipeToUnlock`, `accentOnWhite`), skip, Up next | `PlayerUi.kt` (`VideoStage`), `design/Media.kt`, `SwipeZones.kt`, `UpNext.kt`; rotate lock: `PlayerActivity.kt` (`PlayerRotation`, `lockOrientation`) |
-| Zoom to fill (pinch, ⋯ switch), ambient mode (glow upright, ⋯ switch) | `PlayerUi.kt` (`VideoStage`: `fillScale`, `pinchFill`, `ZoomNote`; `PlaybackOptions`), `PlayerAmbient.kt` (`rememberAmbientLight`, `AmbientGlow`), `PlayerActivity.kt` (`frame`, `setAmbient`, prefs `ambient`) |
+| Zoom to fill (pinch only), ambient mode (glow upright and in full screen's bars, ⋯ switch; frames not read: beta log) | `PlayerUi.kt` (`VideoStage`: `fillScale`, `pinchFill`, `ZoomNote`; `PlaybackOptions`), `PlayerAmbient.kt` (`rememberAmbientLight`, `AmbientGlow`, `mirrorEdges`, `AmbientLog`), `PlayerActivity.kt` (`frame`, `setAmbient`, prefs `ambient`), `PlayerHandoff.kt` (`VideoHandoff.capture`) |
 | Seeking fails in a file | `MatroskaSeeking.kt`, `MediaIndex.kt` |
 | Subtitles / audio tracks | `PlayerSubtitles.kt`, `PlaybackMemory.kt`, `PlayerActivity.kt` (track menus) |
 | Notification / lock screen / PiP buttons | `PlaybackService.kt` (`SafeMedia`: Safe names hidden), `PlayerActivity.kt` (`pipKeys`) |
