@@ -116,7 +116,7 @@ class PlayerActivity : ComponentActivity() {
             override fun handleOnBackPressed() = actions.minimize()
         })
         rotationLocked = playerPrefs.getBoolean(ROTATION_LOCKED, false)
-        view = view.copy(rotationLocked = rotationLocked)
+        view = view.copy(rotationLocked = rotationLocked, ambient = playerPrefs.getBoolean(AMBIENT, true))
         // Locked: the player opens the way the phone is now and stays so (only its sides still turn in full screen).
         if (rotationLocked) lockOrientation(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
         val uris = IntentCompat.getParcelableArrayListExtra(intent, "uris", Uri::class.java).orEmpty()
@@ -422,6 +422,15 @@ class PlayerActivity : ComponentActivity() {
         override fun fullscreen(on: Boolean) = lockOrientation(on)
         override fun see(through: Boolean) { runCatching { setTranslucent(through) } }
         override fun upright() = lockOrientation(false)
+        override fun frame(maxWidth: Int, done: (android.graphics.Bitmap?) -> Unit) {
+            // rc23: ambient mode's copy of the frame showing (PixelCopy; null for a protected video or no picture yet).
+            val picture = VideoHandoff.findPicture(window.decorView) ?: return done(null)
+            VideoHandoff.capture(picture, maxWidth, done)
+        }
+        override fun setAmbient(on: Boolean) {
+            playerPrefs.edit().putBoolean(AMBIENT, on).apply()
+            view = view.copy(ambient = on)
+        }
         override fun holdFrame(): Boolean {
             val picture = VideoHandoff.findPicture(window.decorView) ?: return false
             VideoHandoff.capture(picture, 960) { still -> if (still != null) VideoHandoff.keep(still) }
@@ -820,6 +829,8 @@ internal object PlayerRotation {
 }
 
 private const val ROTATION_LOCKED = "rotationLocked"
+/** rc23: ambient mode on (the default, as YouTube) or off. */
+private const val AMBIENT = "ambient"
 
 /**
  * beta89: the pop-up window's buttons, left to right: Previous (when there's an item before), Play or Pause, Next (when

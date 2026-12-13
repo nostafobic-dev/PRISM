@@ -56,6 +56,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -92,6 +95,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -187,6 +192,8 @@ internal data class PlayerView(
     val fixNote: String = "",
     /** beta46: the player keeps its upright or full-screen mode whatever way the phone is turned (its own sides still turn). */
     val rotationLocked: Boolean = false,
+    /** rc23: the video's colours glow into the black around it, upright (YouTube's ambient mode; [AmbientGlow]). */
+    val ambient: Boolean = true,
 ) {
     val position get() = if (queue.size > 1) "${index + 1} of ${queue.size}" else ""
     val kind get() = queue.getOrNull(index)?.type.orEmpty().let { t -> listOf(t, if (video) "Video" else "Audio").filter { it.isNotBlank() }.joinToString(" · ") }
@@ -252,6 +259,10 @@ internal interface PlayerActions {
     /** beta90: Up next's buttons. */
     fun playNext() {}
     fun cancelNext() {}
+    /** rc23: a small copy of the frame showing, at most [maxWidth] wide, to [done] (null when it can't be read). */
+    fun frame(maxWidth: Int, done: (android.graphics.Bitmap?) -> Unit) = done(null)
+    /** rc23: ambient mode on or off (kept for next time; see [PlayerView.ambient]). */
+    fun setAmbient(on: Boolean) {}
 }
 
 /** Opens the audio and subtitles sheet from anywhere in the player. */
@@ -282,6 +293,10 @@ internal fun PlayerUi(
 ) {
     var options by remember { mutableStateOf(false) }
     var tracks by remember { mutableStateOf(false) }
+    // rc23 (owner: "add YouTube's … zoom to fill"): the picture fills the screen, its edges cropped, where it's the
+    // video's own screen (full screen; a tall video upright). Kept while the player is open, across videos and turns.
+    var fill by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val zoomable = view.video && (fullscreen || !view.wide)
     // beta21: swiping down shrinks the player towards the bottom, where the mini player takes over.
     val drop = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -395,7 +410,8 @@ internal fun PlayerUi(
             // beta21: video always fills the screen, upright or sideways as the video is; its options are in the menu.
             if (view.video) VideoStage(view, clock, actions, surface, fullscreen = fullscreen, rotation = rotation, openOptions = { options = true },
                 minimizer = minimizer, modifier = Modifier.fillMaxSize(),
-                shrink = { shrink.value }, fromMini = fromMini, onMinimize = minimizeVideo)
+                shrink = { shrink.value }, fromMini = fromMini, onMinimize = minimizeVideo,
+                fill = fill, zoomable = zoomable, onFill = { fill = it })
             else {
                 Ambient(art, tint, false)
                 AudioLayout(view, clock, actions, art, drag) { options = true }
@@ -403,7 +419,7 @@ internal fun PlayerUi(
         }
         ResumeChip(view.resumedAt, actions::startOver, Modifier.align(Alignment.TopCenter))
         UpNextCard(view.upNext, actions, Modifier.align(Alignment.BottomEnd))
-        if (options) PlaybackOptions(view, actions) { options = false }
+        if (options) PlaybackOptions(view, actions, zoom = if (zoomable) fill else null, onFill = { fill = it }) { options = false }
         if (tracks) TracksSheet(view, actions) { tracks = false }
     }
     }
@@ -860,6 +876,62 @@ internal fun videoZone(x: Float, width: Float): VideoZone = when {
 }
 
 /**
+ * rc23 (owner: "when I try to pull down the control center or notification panel, the volume/brightness changes"): the
+ * system's own swipes start at the screen's top edge (the notification shade, ColorOS's control centre) and bottom edge
+ * (home, recents). Full screen hides the bars, and the swipe that brings them back reaches the player too; upright,
+ * one that starts just under the status bar did. A swipe whose touch went down at [y] within [top] px of the top or
+ * [bottom] px of the bottom of a screen [height] px tall is the system's: no brightness, volume, minimize or seek.
+ */
+internal fun fromSystemEdge(y: Float, height: Float, top: Float, bottom: Float): Boolean = y < top || y > height - bottom
+
+/** The least height of a system edge band, and how far past the system's own area it reaches (a thumb lands loosely). */
+internal val SYSTEM_EDGE_LEAST = 24.dp
+internal val SYSTEM_EDGE_SLACK = 16.dp
+
+/** rc23: the top and bottom bands, in px, for [fromSystemEdge]: the status and navigation bars' and the system's gesture areas, shown or not. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun systemEdgeBands(): Pair<Float, Float> {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    val least = with(d) { SYSTEM_EDGE_LEAST.toPx() }
+    val slack = with(d) { SYSTEM_EDGE_SLACK.toPx() }
+    val top = maxOf(WindowInsets.statusBarsIgnoringVisibility.getTop(d), WindowInsets.systemGestures.getTop(d)).toFloat()
+    val bottom = maxOf(WindowInsets.navigationBarsIgnoringVisibility.getBottom(d), WindowInsets.systemGestures.getBottom(d)).toFloat()
+    return maxOf(top, least) + slack to maxOf(bottom, least) + slack
+}
+
+/**
+ * rc23: zoom to fill: how much a picture of [aspect] (width / height), fitted whole in a [stageW]×[stageH] screen, grows
+ * to cover it (its overflowing edges cropped, as YouTube's "Zoomed to fill"). 1 when it already covers it.
+ */
+internal fun fillScale(stageW: Float, stageH: Float, aspect: Float): Float {
+    if (stageW <= 0f || stageH <= 0f || aspect <= 0f) return 1f
+    val screen = stageW / stageH
+    return maxOf(screen / aspect, aspect / screen)
+}
+
+/** rc23: how far two fingers must spread ([PINCH_OUT]) or close ([PINCH_IN]) to zoom to fill or back. */
+internal const val PINCH_OUT = 1.08f
+internal const val PINCH_IN = 0.92f
+
+/** Whether a pinch that has spread its fingers to [ratio] times their first distance leaves the picture filling the screen. */
+internal fun pinchFill(ratio: Float, filling: Boolean): Boolean = when {
+    ratio >= PINCH_OUT -> true
+    ratio <= PINCH_IN -> false
+    else -> filling
+}
+
+/** How long "Zoomed to fill" or "Original" shows after a change. */
+internal const val ZOOM_NOTE_MS = 1_400L
+
+/** rc23: "Zoomed to fill" or "Original", over the video for a moment (and read out by screen readers). */
+@Composable
+private fun ZoomNote(text: String, modifier: Modifier) {
+    PrismText(text, modifier.background(Color(0xB3000000), RoundedCornerShape(50)).padding(horizontal = PrismSpace.l, vertical = PrismSpace.s)
+        .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }, style = Prism.type.label, color = Color.White)
+}
+
+/**
  * The video with its overlay controls. Tap shows or hides them (they hide on their own after 3 s of play),
  * double-tap the left or right third to skip 10 s, the middle to play/pause. Sideways (beta21), swipe up or down on
  * the left for brightness and on the right for volume; upright, swiping down shrinks the player to the mini player.
@@ -871,7 +943,8 @@ internal fun videoZone(x: Float, width: Float): VideoZone = when {
 @Composable
 private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActions, surface: @Composable (Modifier) -> Unit,
     fullscreen: Boolean, rotation: Int, openOptions: () -> Unit, modifier: Modifier, minimizer: VideoMinimizer? = null,
-    shrink: () -> Float = { 0f }, fromMini: androidx.compose.ui.geometry.Rect? = null, onMinimize: () -> Unit = actions::minimize) {
+    shrink: () -> Float = { 0f }, fromMini: androidx.compose.ui.geometry.Rect? = null, onMinimize: () -> Unit = actions::minimize,
+    fill: Boolean = false, zoomable: Boolean = false, onFill: (Boolean) -> Unit = {}) {
     var chrome by remember { mutableStateOf(true) }
     var poke by remember { mutableIntStateOf(0) }
     var scrubbing by remember { mutableStateOf(false) }
@@ -903,6 +976,26 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     val lastWidth = remember { mutableIntStateOf(0) }
     val turnedFrom = remember { mutableIntStateOf(rotation) }
     val currentRotation by androidx.compose.runtime.rememberUpdatedState(rotation)
+    // rc23: where each touch went down, and the bands at the screen's edges where the system's own swipes start.
+    val downY = remember { FloatArray(1) }
+    val edges by androidx.compose.runtime.rememberUpdatedState(systemEdgeBands())
+    fun systemSwipe(height: Int) = fromSystemEdge(downY[0], height.toFloat(), edges.first, edges.second)
+    // rc23: zoom to fill: the picture's scale (1 = whole, shown fitted), following a pinch while [pinching].
+    val zoom = remember { Animatable(1f) }
+    var pinching by remember { mutableStateOf(false) }
+    val currentFill by androidx.compose.runtime.rememberUpdatedState(fill)
+    val currentAspect by androidx.compose.runtime.rememberUpdatedState(view.aspect)
+    var zoomNote by remember { mutableStateOf<String?>(null) }
+    val fillSeen = remember { booleanArrayOf(false) }
+    LaunchedEffect(fill) {
+        // Says what the picture now does, as YouTube does ("Zoomed to fill", "Original"); not when the player opens.
+        if (!fillSeen[0]) { fillSeen[0] = true; return@LaunchedEffect }
+        zoomNote = if (fill) "Zoomed to fill" else "Original"
+        delay(ZOOM_NOTE_MS); zoomNote = null
+    }
+    // rc23: ambient mode (upright only, as YouTube): the frame's colours, softened, glow around the picture. Not read
+    // while a zoomed picture covers the screen.
+    val light = rememberAmbientLight(view.ambient && !fullscreen && !(fill && zoomable), view.index, actions, { view.playing }, { clock.position })
 
     fun skip(side: Int) {
         // beta44: in a video without an index nothing would happen; the controls come up with the note and the fix.
@@ -934,6 +1027,43 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 }
             } else Modifier
             .pointerInput(Unit) {
+                // rc23: the swipes below learn where a touch went down (they hear of it only past the touch slop).
+                awaitEachGesture { downY[0] = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial).position.y }
+            }
+            .pointerInput(zoomable) {
+                if (!zoomable) return@pointerInput
+                // rc23 (owner: "zoom to fill", as YouTube): two fingers spreading fill the screen, pinching in shows the
+                // whole picture again. The picture follows the fingers and settles when they lift; from the second finger
+                // on, the touch is the pinch's (it's taken before the swipes and taps see it, so they let go).
+                val first = androidx.compose.ui.input.pointer.PointerEventPass.Initial
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = first)
+                    var start = 0f
+                    var from = 1f
+                    var wants = currentFill
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent(first)
+                            val pressed = event.changes.filter { it.pressed }
+                            if (pressed.isEmpty()) break
+                            if (pressed.size < 2 && start == 0f) continue
+                            event.changes.forEach { it.consume() }
+                            if (pressed.size < 2) continue
+                            val apart = (pressed[0].position - pressed[1].position).getDistance()
+                            if (start == 0f) { start = apart.coerceAtLeast(1f); from = zoom.value; pinching = true; continue }
+                            val ratio = apart / start
+                            val most = fillScale(size.width.toFloat(), size.height.toFloat(), currentAspect)
+                            scope.launch { zoom.snapTo((from * ratio).coerceIn(PINCH_IN, most / PINCH_IN)) }
+                            val now = pinchFill(ratio, currentFill)
+                            if (now != wants) { wants = now; PrismHaptics.select(haptics) }
+                        }
+                        if (start > 0f && wants != currentFill) onFill(wants)
+                    } finally {
+                        pinching = false
+                    }
+                }
+            }
+            .pointerInput(Unit) {
                 detectTapGestures(
                     onTap = { chrome = !chrome; poke++ },
                     onDoubleTap = { o ->
@@ -947,16 +1077,19 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 // down minimizes, as upright (it used to be brightness or volume across the whole width).
                 // beta95 (owner: "swipe to control volume and brightness doesn't work on portrait mode, apply same rules
                 // like full screen mode"): upright too; the middle third's swipe down still shrinks it to the box.
-                var zone = VideoZone.Volume
+                // rc23 (owner: "when I try to pull down the control center or notification panel, the volume/brightness
+                // changes"): a swipe that starts at the top or bottom edge is the system's, and does nothing here (no zone).
+                var zone: VideoZone? = VideoZone.Volume
                 var swipe = MinimizeSwipe(size.height.toFloat(), density)
                 val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
                 detectVerticalDragGestures(
                     onDragStart = { o ->
-                        zone = videoZone(o.x, size.width.toFloat()).let { if (it == VideoZone.Minimize && minimizer == null) VideoZone.Volume else it }
+                        zone = if (systemSwipe(size.height)) null
+                            else videoZone(o.x, size.width.toFloat()).let { if (it == VideoZone.Minimize && minimizer == null) VideoZone.Volume else it }
                         activeZone = zone
                         swipe = MinimizeSwipe(size.height.toFloat(), density)
                         speed.resetTracking()
-                        if (zone != VideoZone.Minimize) {
+                        if (zone != null && zone != VideoZone.Minimize) {
                             val kind = if (zone == VideoZone.Brightness) Level.Brightness else Level.Volume
                             levelValue.floatValue = if (kind == Level.Brightness) actions.brightness() else actions.volume()
                             level = kind
@@ -965,6 +1098,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     onDragEnd = { level = null; activeZone = null; if (zone == VideoZone.Minimize) minimizer?.end(swipe.minimizes(speed.calculateVelocity().y)) },
                     onDragCancel = { level = null; activeZone = null; if (zone == VideoZone.Minimize) minimizer?.cancel() },
                 ) { change, dy ->
+                    if (zone == null) return@detectVerticalDragGestures
                     if (zone == VideoZone.Minimize) {
                         swipe.add(dy)
                         speed.addPosition(change.uptimeMillis, change.position)
@@ -985,9 +1119,11 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 // jumps there when the finger lifts (one jump, which also suits videos streamed from the cloud).
                 detectHorizontalDragGestures(
                     onDragStart = {
+                        // rc23: nor does a sideways one from those edges (a shade pulled down at a slant).
+                        val system = systemSwipe(size.height)
                         seekFrom.longValue = clock.position; seekTo.longValue = clock.position
-                        seeking = clock.duration > 0 && !view.unseekable
-                        if (seeking) PrismHaptics.tick(haptics) else if (view.unseekable) { chrome = true; poke++ }
+                        seeking = !system && clock.duration > 0 && !view.unseekable
+                        if (seeking) PrismHaptics.tick(haptics) else if (!system && view.unseekable) { chrome = true; poke++ }
                     },
                     onDragEnd = { if (seeking) { actions.seekTo(seekTo.longValue); poke++ }; seeking = false },
                     onDragCancel = { seeking = false },
@@ -1009,6 +1145,16 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         val stageH = constraints.maxHeight.toFloat()
         val miniTarget = remember(stageW, stageH, navBottom, view.aspect, fullscreen, fromMini) {
             if (fromMini != null && !fullscreen) fromMini else MiniBox.rect(stageW, stageH, navBottom, view.aspect, density)
+        }
+        val zoomTo = if (fill && zoomable) fillScale(stageW, stageH, view.aspect) else 1f
+        LaunchedEffect(zoomTo, pinching) {
+            if (!pinching) { if (reduced) zoom.snapTo(zoomTo) else zoom.animateTo(zoomTo, spring(dampingRatio = 0.9f, stiffness = 380f)) }
+        }
+        // While the picture shrinks toward the floating box, it unzooms in the first quarter of the way.
+        val zoomed = { zoom.value + (1f - zoom.value) * (shrink() * 4f).coerceIn(0f, 1f) }
+        if (view.ambient) {
+            val ambientShown = animateFloatAsState(if (fullscreen) 0f else 1f, tween(if (fullscreen) 240 else 600), label = "Ambient")
+            AmbientGlow(light, view.aspect, { ambientShown.value * (1f - shrink()).coerceIn(0f, 1f) }, Modifier.fillMaxSize())
         }
         var videoBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
         Box(Modifier.onGloballyPositioned { videoBounds = it.boundsInRoot() }.graphicsLayer {
@@ -1051,9 +1197,9 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 if (guessing) { delay(900); hidden = false }
             }
             val show = animateFloatAsState(if (hidden) 0f else 1f, tween(if (hidden) 0 else 220), label = "Picture shown")
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = show.value }) { surface(Modifier.fillMaxSize()) }
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = show.value; val z = zoomed(); scaleX = z; scaleY = z }) { surface(Modifier.fillMaxSize()) }
             // beta89: the floating box's last frame, until the player has drawn on this screen (no black moment).
-            HandoffStill(Modifier.fillMaxSize())
+            HandoffStill(Modifier.fillMaxSize().graphicsLayer { val z = zoomed(); scaleX = z; scaleY = z })
             // beta43: the subtitles move up out of the way only when the controls cover the bottom of the picture.
             // beta79 (owner: "the subtitle goes up almost to the middle … it should be positioned a little up from the seek
             // bar"): they rise only as far as needed to clear the seek bar, measured, and settle back when it goes.
@@ -1080,6 +1226,9 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
 
         // beta51: full screen shows its three swipe zones the first time (beta52: only then, no light on later swipes).
         SwipeZones(activeZone.takeUnless { locked }, Modifier.fillMaxSize(), labelsAt = if (fullscreen) 0.5f else 0.3f)
+
+        val note = zoomNote
+        if (note != null && level == null) ZoomNote(note, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 64.dp))
 
         level?.let { kind ->
             LevelPill(if (kind == Level.Brightness) R.drawable.ic_brightness else R.drawable.ic_volume, { levelValue.floatValue },
@@ -1244,7 +1393,9 @@ private fun SeekReadout(delta: () -> Long, target: () -> Long, duration: Long, m
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, dismiss: () -> Unit) {
+private fun PlaybackOptions(view: PlayerView, actions: PlayerActions,
+    /** rc23: whether the picture fills the screen, where zoom to fill applies (else null, and no switch shows). */
+    zoom: Boolean? = null, onFill: (Boolean) -> Unit = {}, dismiss: () -> Unit) {
     val openTracks = LocalOpenTracks.current
     // rc16: Speed, Sleep timer and Order each their own card (the owner's sectioned layout, N-282).
     GlassDialog(dismiss, "Playback", actions = {
@@ -1256,6 +1407,10 @@ private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, dismiss: (
             PlayerChip(R.drawable.ic_subtitles, if (view.video) "Audio & subtitles" else "Audio track", view.textTracks.any { it.selected }, { dismiss(); openTracks() })
             if (view.video) PlayerChip(R.drawable.ic_pip, "Pop out", false, { dismiss(); actions.pip() })
             actions.openElsewhere?.let { open -> PlayerChip(R.drawable.ic_link, "Open in another app", false, { dismiss(); open() }) }
+            // rc23: zoom to fill without a pinch (where it applies), and ambient mode, each on or off.
+            fun Modifier.onOff(on: Boolean) = semantics { stateDescription = if (on) "On" else "Off" }
+            if (zoom != null) PlayerChip(R.drawable.ic_fullscreen, "Zoom to fill", zoom, { onFill(!zoom) }, Modifier.onOff(zoom))
+            if (view.video) PlayerChip(R.drawable.ic_sun, "Ambient mode", view.ambient, { actions.setAmbient(!view.ambient) }, Modifier.onOff(view.ambient))
         }
         dev.nostafobic.prism.design.SectionCard("Speed", icon = R.drawable.ic_speed) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {

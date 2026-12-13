@@ -2,6 +2,38 @@
 
 Newest first.
 
+## 2.0.0-rc23 · 2026-12-13
+
+The owner: "Hey, can you add YouTube's ambient mode and zoom to fill feature? And also, when I try to pull down the control center or notification panel, the volume/brightness changes. Can you fix that too?" Decision N-291.
+
+**Pulling down the notification panel or control centre no longer changes brightness or volume**
+- In full screen the bars are hidden, and the swipe that brings them back also reached the player: from the top left it changed the brightness, from the top right the volume, from the middle it began to minimize the video.
+- A swipe that starts at the top edge of the screen (the status bar's height and a little more) is now left to the phone, upright and in full screen. So is one that starts at the bottom edge (home and recents), and a slanted pull doesn't seek either. The same swipes a little further in work as before.
+
+**Zoom to fill, as on YouTube**
+- In full screen, spread two fingers on the video: it grows to fill the whole screen, its edges cropped, and "Zoomed to fill" shows for a moment. Pinch in to see the whole picture again ("Original"). The picture follows your fingers and settles when they lift; a pinch never counts as a swipe or a tap.
+- A tall video watched upright zooms the same way.
+- It stays as you left it for the next videos and when you turn the phone, until the player closes. Upright, a wide video always shows whole (as YouTube does).
+- No pinch needed: **⋯ → Zoom to fill** turns it on or off wherever it applies.
+
+**Ambient mode, as on YouTube**
+- Upright, the video's own colours now glow softly into the black above and below it (or beside a tall video), following the scenes: a small copy of the picture is taken every second while it plays, blurred, and faded in over the last.
+- Full screen keeps its black bars, as YouTube does.
+- It's on by default; **⋯ → Ambient mode** turns it off (remembered).
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc23 (331)`.
+- [ ] Play a wide video in full screen. Pull the notification panel down from the top left, then the control centre from the top right, then from the middle: brightness, volume and the video stay as they were (no brightness or volume bar appears, the video doesn't start to shrink).
+- [ ] Swipe up from the bottom edge to go home in full screen: no volume or brightness change. Back in the player, swipe up or down a little further in on the left and right: brightness and volume still change.
+- [ ] Upright, pull the notification panel down over the player: nothing changes in the player.
+- [ ] In full screen, spread two fingers on the video: it fills the screen and "Zoomed to fill" shows. Pinch in: the whole picture again, "Original". Try it while the controls show and while they're hidden; a two-finger touch doesn't pause, skip or seek.
+- [ ] Zoomed, play the next video and turn the phone upright and back: still zoomed in full screen, whole upright.
+- [ ] **⋯ → Zoom to fill** in full screen does the same as the pinch.
+- [ ] Upright, play a colourful video: its colours glow above and below it and change with the scenes, without flicker. Pause and jump: the glow follows the new picture.
+- [ ] **⋯ → Ambient mode** off: plain black around the video; close and open the player: still off. Turn it back on.
+- [ ] Minimize a zoomed video and a glowing one to the floating box: the picture shrinks cleanly, nothing spills outside the box.
+- [ ] Playing stays smooth with the glow on (the owner's 120 Hz phone).
+
 ## 2.0.0-rc22 · 2026-12-13
 
 The owner, with a recording of a tab change and two of ColorOS (Weather and the app drawer): "Fix this blur issue while changing tabs. And no more different texture. Make every theme's texture like linen. Also, I want you to implement the swipe up blur effect on the upper part of the screen like the video I sent you. Make the swipe up effect exactly like them (compare them after implementation). And change the refresh icon colour according to theme. Now, it's always white." And earlier: "Yes, reword the upload note". Decision N-290.
