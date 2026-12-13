@@ -384,7 +384,8 @@ class CloudTest {
 
     @Test fun aFailedUploadLeavesNoOrphanedPartsAndNoEntry() = runBlocking {
         val channel = FakeChannel().apply { failAfterParts = 2 }
-        val engine = CloudEngine(channel, CloudCrypto.randomKey(), temp.newFolder(), encryptedPart = 1L shl 20)
+        // rc15: without a journal and without retries, a failed upload cleans up as before (Rc15Test has the rest).
+        val engine = CloudEngine(channel, CloudCrypto.randomKey(), temp.newFolder(), encryptedPart = 1L shl 20, retry = dev.nostafobic.prism.cloud.UploadRetry.NONE)
         val big = Random(3).nextBytes(4 * CloudCrypto.SEGMENT)
         val error = runCatching { engine.upload(source("big.bin", big), "") }.exceptionOrNull()
         assertTrue(error is CloudTransferException)
@@ -607,7 +608,8 @@ class CloudTest {
     @Test fun anUploadThatFailsAfterItsEntryWentOutIsTakenBack() = runBlocking {
         val channel = FakeChannel().apply { loseCaptionedReply = true }
         val master = CloudCrypto.randomKey()
-        val engine = CloudEngine(channel, master, temp.newFolder(), encryptedPart = 1L shl 20)
+        // rc15: without retries (with them, the part is sent again and the file recorded: Rc15Test).
+        val engine = CloudEngine(channel, master, temp.newFolder(), encryptedPart = 1L shl 20, retry = dev.nostafobic.prism.cloud.UploadRetry.NONE)
         val error = runCatching { engine.upload(source("AdAway.apk", Random(8).nextBytes(2 * CloudCrypto.SEGMENT + 99)), "") }.exceptionOrNull()
         assertTrue(error is CloudTransferException)
         assertEquals("nothing listed here", 0, engine.index.size)

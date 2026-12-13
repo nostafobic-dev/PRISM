@@ -192,6 +192,9 @@ object CameraBackup {
      * pass just stopped doesn't start again at once.
      */
     fun stop(context: Context) {
+        // rc15 (N-281): only the user stops backups this way (Stop all, backup turned off): the parts of a backup going
+        // now are deleted, not kept to carry on from (a stop by Android keeps them).
+        UploadStops.byUser()
         val work = WorkManager.getInstance(context)
         val settings = settings(context)
         if (!settings.active) { work.cancelUniqueWork(PERIODIC); work.cancelUniqueWork(TRIGGER) }

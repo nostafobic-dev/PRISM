@@ -145,21 +145,31 @@ internal class UploadTrace(
      * The upload stopped or failed with [error] after [sentParts] parts (resumed ones included). Today PRISM then
      * deletes the parts already sent, so they count as bytes to send again.
      */
-    fun failed(error: Throwable, sentParts: Int) = guard {
+    fun failed(error: Throwable, sentParts: Int, kept: Boolean = false) = guard {
         val elapsed = clock() - began
         val inFlight = current.get()?.takeIf { it.trace === this }
         current.compareAndSet(inFlight, null)
         active.compareAndSet(this, null)
+        // rc15: a cancellation caused by a failure (the part writer failing, a changed file) is told as that failure.
+        val cause = failureOf(error)
         write(true, buildString {
-            append("$tag: ${if (error is CancellationException) "stopped" else "failed"}")
+            append("$tag: ${if (cause is CancellationException) "stopped" else "failed"}")
             if (inFlight != null) append(" during part ${inFlight.number}/${expectedParts ?: "?"}")
-            append(" after ${secs(elapsed)} · ${reason(error)}")
+            append(" after ${secs(elapsed)} · ${reason(cause)}")
             append(" · ${mb(bytes)} sent in $parts part(s) this time")
-            if (sentParts > 0) append(" · its $sentParts sent part(s) are deleted (as PRISM does today)")
+            if (sentParts > 0) append(if (kept) " · its $sentParts sent part(s) are kept to carry on from" else " · its $sentParts sent part(s) are deleted")
             if (inFlight != null && inFlight.floodWaits.get() > 0) append(" · flood waits on that part ${inFlight.floodWaits.get()} (${inFlight.floodSecs.get()} s)")
             append(" · ${notices()}")
         })
     }
+
+    /** rc15 (N-281): part [part]'s send failed with [error]; it goes again (send [attempt] of at most [max]) after [waitMs]. */
+    fun retrying(part: Part, attempt: Int, max: Int, waitMs: Long, error: Throwable) = guard {
+        write(true, "$tag: part ${part.number}/${expectedParts ?: "?"} failed (${reason(error)}) · sending it again in ${secs(waitMs)} (try $attempt of $max)")
+    }
+
+    /** rc15: a step of carrying on (parts checked, an earlier attempt deleted), for the log. */
+    fun note(text: String) = guard { write(false, "$tag: $text") }
 
     private fun notices(): String {
         val n = notices.get() - noticesAtStart

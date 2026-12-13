@@ -55,7 +55,11 @@ fun Cloud.upload(uris: List<Uri>, parent: String, space: CloudSpace = CloudSpace
                     return@withLock
                 }
                 runCatching {
-                    engine.upload(source(uri, transfer.name), parent, journal(transfer.id, space, "uri:$uri")) { done, total -> set(transfer.id) { it.copy(done = done, total = total) } }
+                    // rc15 (N-281): an earlier attempt at the same file into the same folder carries on from its next part.
+                    val stops = UploadStops.probe()
+                    withJournal(engine, transfer.id, space, "uri:$uri", parent) { journal, resume ->
+                        engine.upload(source(uri, transfer.name), parent, journal, resume, stops) { done, total -> set(transfer.id) { it.copy(done = done, total = total) } }
+                    }
                 }.onSuccess { node ->
                     PrismLog.i("cloud", "Uploaded ${node.id} (${node.size} bytes) · parts ${node.parts.joinToString()}")
                     set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }
@@ -117,7 +121,12 @@ private fun Cloud.uploadFilesIn(engine: CloudEngine, files: List<File>, parent: 
                 after(file, true)
                 return@withLock
             }
-            val result = runCatching { engine.upload(fileSource(file), parent, journal(transfer.id, space, "file:${file.path}")) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } } }
+            val stops = UploadStops.probe()
+            val result = runCatching {
+                withJournal(engine, transfer.id, space, "file:${file.path}", parent) { journal, resume ->
+                    engine.upload(fileSource(file), parent, journal, resume, stops) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } }
+                }
+            }
             (result.exceptionOrNull() as? CancellationException)?.let { throw it }
             if (result.isSuccess) { set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed(space) }
             else {
@@ -207,7 +216,20 @@ suspend fun Cloud.uploadSources(sources: List<CloudSource>, parent: String, onEa
                 onEach(source, true)
                 return@withLock
             }
-            val result = runCatching { engine.upload(source, parent, journal(transfer.id, CloudSpace.Cloud, "backup:${source.source.orEmpty()}")) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } } }
+            // rc15 (N-281): a backup carries on across runs (a background job stopped by Android, PRISM closed): the
+            // journal is found by the backup's key, and an older version of the same file's journal goes first.
+            val from = source.source?.let { "backup:$it" } ?: "backup-once:${transfer.id}"
+            runCatching {
+                journals.olderVersions(from).forEach { old ->
+                    if (journals.claim(old.transfer)) try { if (engine.abandon(old.state)) PrismLog.i("cloud", "An older version's backup parts were deleted") ; old.file.delete() } finally { journals.release(old.transfer) }
+                }
+            }
+            val stops = UploadStops.probe()
+            val result = runCatching {
+                withJournal(engine, transfer.id, CloudSpace.Cloud, from, parent) { journal, resume ->
+                    engine.upload(source, parent, journal, resume, stops) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } }
+                }
+            }
             if (result.isSuccess) {
                 ok++; set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed()
                 // beta96: known as this phone's backup later (Cloud → Settings → This phone's backups).

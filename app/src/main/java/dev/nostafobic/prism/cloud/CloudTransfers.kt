@@ -20,7 +20,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
 import dev.nostafobic.prism.cloud.Cloud.Companion.SAFE_INDEX
 import dev.nostafobic.prism.cloud.Cloud.Companion.SAFE_INDEX_PURPOSE
@@ -49,6 +48,8 @@ internal fun Cloud.dropSafeKey(engine: CloudEngine?, stop: Boolean) {
     safeKey = null
     if (safeJobs.none { it.first.isActive }) { key.fill(0); return }
     if (stop) {
+        // rc15: the Safe being reset: its uploads' parts go, not kept to carry on from.
+        UploadStops.byUser()
         val running = safeJobs.filter { it.first.isActive }
         val rows = running.flatMap { it.second }.toSet()
         // rc7: stopped rows go (they aren't failures).
@@ -187,86 +188,114 @@ fun Cloud.retry(ids: Collection<String>) {
 internal val Cloud.journalDir get() = File(context.filesDir, "cloud-uploads").apply { mkdirs() }
 
 /**
- * Where an upload keeps its place ([UploadResume]) after each part: a small file of PRISM's. The file's own key is
- * sealed with this phone's Keystore ([DeviceSecrets]); without it (no Keystore) the place is kept without the key,
- * so the parts can still be cleared away. [from] says where the file is read from ("file:", "uri:", "backup:").
+ * Where an upload keeps its place ([UploadResume]) after each part: a small file of PRISM's ([UploadJournals], rc15:
+ * versioned, with each sent part's hash). The file's own key is sealed with this phone's Keystore ([DeviceSecrets]);
+ * without it (no Keystore) the place is kept without the key, so the parts can still be cleared away. [from] says
+ * where the file is read from ("file:", "uri:", "backup:").
  */
-internal fun Cloud.journal(transfer: String, space: CloudSpace, from: String): UploadJournal = object : UploadJournal {
-    val file = File(journalDir, "$transfer.json")
-    override fun save(state: UploadResume) {
-        val json = JSONObject().put("transfer", transfer).put("space", if (space == CloudSpace.Safe) "safe" else "cloud").put("from", from)
-            .put("id", state.id).put("parent", state.parent).put("name", state.name).put("encrypted", state.encrypted)
-            .put("size", state.size).put("part", state.part).put("sent", org.json.JSONArray(state.sent))
-        state.key?.let { k -> runCatching { secrets.seal(k) }.getOrNull()?.let { json.put("key", it) } }
-        state.prefix?.let { json.put("prefix", CloudCrypto.b64(it)) }
-        val temp = File(journalDir, "$transfer.tmp")
-        temp.writeText(json.toString())
-        temp.renameTo(file)
-    }
-    override fun clear() { file.delete() }
-}
+internal val Cloud.journals get() = UploadJournals(journalDir, { secrets.seal(it) }, { secrets.open(it) })
 
-private fun Cloud.readJournal(json: JSONObject): UploadResume? = runCatching {
-    val sent = json.getJSONArray("sent").let { a -> (0 until a.length()).map { a.getLong(it) } }
-    UploadResume(json.getString("id"), json.getString("parent"), json.getString("name"), json.getBoolean("encrypted"),
-        json.optString("key").takeIf { it.isNotBlank() }?.let { secrets.open(it) },
-        json.optString("prefix").takeIf { it.isNotBlank() }?.let { CloudCrypto.unb64(it) }, json.getLong("size"), json.getLong("part"), sent)
-}.getOrNull()
+internal val CloudSpace.journalKey get() = if (this == CloudSpace.Safe) "safe" else "cloud"
+
+internal fun Cloud.journal(transfer: String, space: CloudSpace, from: String): UploadJournal = journals.journal(transfer, space.journalKey, from)
+
+/**
+ * rc15 (N-281): runs [block] with the journal for an upload of [from] into [parent]: the one of an earlier attempt at
+ * the same file that can carry on (its state goes to the engine as the resume; the engine checks every part before it
+ * skips it), or a new one named [transfer]. The journal is claimed while [block] runs, so nothing else carries it on
+ * at the same time. An earlier journal whose file is already in the cloud is just removed.
+ */
+internal suspend fun <T> Cloud.withJournal(engine: CloudEngine, transfer: String, space: CloudSpace, from: String, parent: String,
+    block: suspend (UploadJournal, UploadResume?) -> T): T {
+    val store = journals
+    var earlier = runCatching { store.find(space.journalKey, from, parent) }.getOrNull()?.takeIf { store.claim(it.transfer) }
+    if (earlier != null && engine.index.get(earlier.state.id) != null) { earlier.file.delete(); store.release(earlier.transfer); earlier = null }
+    val name = earlier?.transfer ?: transfer.also { store.claim(it) }
+    if (earlier != null) PrismLog.i("cloud", "Carrying on an earlier upload of this file after ${earlier.state.sent.size} part(s)")
+    try {
+        return block(store.journal(name, space.journalKey, from), earlier?.state)
+    } finally { store.release(name) }
+}
 
 /**
  * beta96 (owner: "if the app is killed in background and the upload stops, reopening the app doesn't resume it …
  * make sure the chunks of broken uploaded files are deleted from telegram"): once the cloud is open, each upload
- * that was cut off carries on from its next part when its file can still be read as it was (from the phone's
- * storage, or a file another app shared that PRISM may still read); otherwise its parts are deleted from the
- * channel. Backups aren't carried on (their next run sends the file again); the Safe's only when it's open.
+ * that was cut off carries on from its next part when its file can still be read (from the phone's storage, or a
+ * file another app shared that PRISM may still read); otherwise its parts are deleted from the channel. The Safe's
+ * only when it's open.
+ *
+ * rc15 (N-281): what [UploadJournals.plan] says: backups are left for the next backup run, which carries them on;
+ * journals not carried on for [UploadJournals.RETENTION_MS] and journals from before part hashes are abandoned
+ * (their parts deleted, unless the file made it into the cloud); unreadable ones are removed; ones from a newer PRISM
+ * and ones in use are left alone.
  */
 internal suspend fun Cloud.resumeUploads() {
-    val files = journalDir.listFiles().orEmpty().filter { it.name.endsWith(".json") }
-    for (f in files) {
-        val json = runCatching { JSONObject(f.readText()) }.getOrNull() ?: run { f.delete(); null } ?: continue
-        val state = readJournal(json) ?: run { f.delete(); null } ?: continue
-        val space = if (json.optString("space") == "safe") CloudSpace.Safe else CloudSpace.Cloud
-        val engine = engineFor(space) ?: continue
-        val from = json.optString("from")
-        val transfer = json.optString("transfer").ifBlank { CloudOp.newId() }
-        if (engine.index.get(state.id) != null) { f.delete(); continue }
-        val source: CloudSource? = runCatching {
-            when {
-                from.startsWith("file:") -> File(from.removePrefix("file:")).takeIf { it.isFile && it.length() == state.size }?.let { fileSource(it) }
-                from.startsWith("uri:") -> Uri.parse(from.removePrefix("uri:")).takeIf { uri -> size(uri) == state.size &&
-                    context.contentResolver.openInputStream(uri)?.use { true } == true }?.let { source(it, state.name) }
-                else -> null
-            }
-        }.getOrNull()
-        val resumable = source != null && (!state.encrypted || (state.key != null && state.prefix != null))
-        if (!resumable) {
-            runCatching { if (engine.abandon(state)) PrismLog.i("cloud", "A cut-off upload's ${state.sent.size} part(s) were deleted from the channel") }
-            f.delete()
-            continue
+    val store = journals
+    for (step in store.plan()) when (step) {
+        is UploadJournals.Step.Leave -> Unit
+        is UploadJournals.Step.Remove -> { PrismLog.w("cloud", "An upload journal was removed (${step.why})"); step.file.delete() }
+        is UploadJournals.Step.Abandon -> {
+            // The Safe's wait until it's open (its list says whether the file made it).
+            val engine = engineFor(if (step.space == "safe") CloudSpace.Safe else CloudSpace.Cloud) ?: continue
+            runCatching { if (step.state != null && engine.abandon(step.state)) PrismLog.i("cloud", "An upload's ${step.state.sent.size} part(s) were deleted from the channel (${step.why})") }
+            step.file.delete()
         }
-        PrismLog.i("cloud", "Carrying on a cut-off upload after ${state.sent.size} part(s)")
-        val row = CloudTransfer(transfer, source!!.name, upload = true, total = state.size, done = state.part * state.sent.size, state = CloudTransfer.State.Waiting)
-        transferState.update { list -> list.filter { it.id != transfer } + row }
-        CloudService.start(context)
-        transferJob(listOf(transfer), space == CloudSpace.Safe) {
-            queue.withLock {
-                set(transfer) { it.copy(state = CloudTransfer.State.Running) }
-                val result = runCatching { engine.upload(source, state.parent, journal(transfer, space, from), state) { d, t -> set(transfer) { it.copy(done = d, total = t) } } }
-                (result.exceptionOrNull() as? CancellationException)?.let { throw it }
-                if (result.isSuccess) { set(transfer) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed(space) }
-                else set(transfer) { it.copy(state = CloudTransfer.State.Failed, error = authError(result.exceptionOrNull()!!)) }
+        is UploadJournals.Step.LeaveForBackup -> {
+            val engine = engine ?: continue
+            if (engine.index.get(step.entry.state.id) != null) step.entry.file.delete()
+        }
+        is UploadJournals.Step.CarryOn -> {
+            val entry = step.entry
+            val state = entry.state
+            val space = if (entry.space == "safe") CloudSpace.Safe else CloudSpace.Cloud
+            val engine = engineFor(space) ?: continue
+            if (engine.index.get(state.id) != null) { entry.file.delete(); continue }
+            val from = entry.from
+            val source: CloudSource? = runCatching {
+                when {
+                    from.startsWith("file:") -> File(from.removePrefix("file:")).takeIf { it.isFile && it.length() == state.size }?.let { fileSource(it) }
+                    from.startsWith("uri:") -> Uri.parse(from.removePrefix("uri:")).takeIf { uri -> size(uri) == state.size &&
+                        context.contentResolver.openInputStream(uri)?.use { true } == true }?.let { source(it, state.name) }
+                    else -> null
+                }
+            }.getOrNull()
+            val resumable = source != null && (!state.encrypted || (state.key != null && state.prefix != null))
+            if (!resumable) {
+                runCatching { if (engine.abandon(state)) PrismLog.i("cloud", "A cut-off upload's ${state.sent.size} part(s) were deleted from the channel") }
+                entry.file.delete()
+                continue
             }
-            sendPreviews()
-            settle()
+            if (!store.claim(entry.transfer)) continue
+            val transfer = entry.transfer
+            PrismLog.i("cloud", "Carrying on a cut-off upload after ${state.sent.size} part(s)")
+            val row = CloudTransfer(transfer, source!!.name, upload = true, total = state.size, done = state.part * state.sent.size, state = CloudTransfer.State.Waiting)
+            transferState.update { list -> list.filter { it.id != transfer } + row }
+            CloudService.start(context)
+            transferJob(listOf(transfer), space == CloudSpace.Safe) {
+                try {
+                    queue.withLock {
+                        set(transfer) { it.copy(state = CloudTransfer.State.Running) }
+                        val stops = UploadStops.probe()
+                        val result = runCatching { engine.upload(source, state.parent, journal(transfer, space, from), state, stops) { d, t -> set(transfer) { it.copy(done = d, total = t) } } }
+                        (result.exceptionOrNull() as? CancellationException)?.let { throw it }
+                        if (result.isSuccess) { set(transfer) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed(space) }
+                        else set(transfer) { it.copy(state = CloudTransfer.State.Failed, error = authError(result.exceptionOrNull()!!)) }
+                    }
+                } finally { store.release(transfer) }
+                sendPreviews()
+                settle()
+            }
         }
     }
 }
 
 /**
- * Stops every upload and download now (beta11): running ones are cancelled (a part already sent is removed from
+ * Stops every upload and download now (beta11): running ones are cancelled (the parts already sent are removed from
  * the channel), waiting ones are dropped, and a camera or folder backup in progress stops too.
  */
 fun Cloud.stopTransfers() {
+    // rc15 (N-281): the user stopped them: their parts already sent are deleted, not kept to carry on from.
+    UploadStops.byUser()
     jobs.forEach { it.cancel() }; jobs.clear()
     CameraBackup.stop(context)
     // rc7 (owner: a stopped download or upload isn't a failure): the stopped rows go, instead of waiting under Failed.

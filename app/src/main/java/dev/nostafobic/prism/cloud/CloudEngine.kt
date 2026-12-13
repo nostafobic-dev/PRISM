@@ -175,7 +175,11 @@ open class CloudTransferException(message: String, cause: Throwable? = null) : E
  * so the parts already sent stay valid. [sent] are their messages, in order.
  */
 class UploadResume(val id: String, val parent: String, val name: String, val encrypted: Boolean, val key: ByteArray?,
-    val prefix: ByteArray?, val size: Long, val part: Long, val sent: List<Long>)
+    val prefix: ByteArray?, val size: Long, val part: Long, val sent: List<Long>,
+    /** rc15 (N-281): the SHA-256 of each sent part's stored bytes, in order; a part is skipped only if it's made again the same. */
+    val hashes: List<String> = emptyList(),
+    /** rc15: the hash of the part that was going out when the upload stopped (some of it may be on Telegram's servers). */
+    val pending: String? = null)
 
 /** Where [CloudEngine.upload] keeps its [UploadResume] (a file of PRISM's, the key sealed by the phone's Keystore). */
 interface UploadJournal {
@@ -200,6 +204,8 @@ class CloudEngine(
     index: CloudIndex = CloudIndex(),
     /** Encrypted parts are kept smaller than the limit so a phone needs less free space while uploading. */
     private val encryptedPart: Long = 512L shl 20,
+    /** rc15 (N-281): how often a part whose send failed for a reason that may pass is sent again. */
+    private val retry: UploadRetry = UploadRetry.DEFAULT,
 ) {
     @Volatile var index: CloudIndex = index
         private set
@@ -435,38 +441,67 @@ class CloudEngine(
     /**
      * Uploads [source] into [parent]. Encrypted files are encrypted while they're read, in parts of at most
      * [encryptedPart] bytes; at most two parts are on disk at once. [progress] gets (bytes sent, total).
+     *
+     * rc15 (N-281): with a [journal], an upload that Android, the network or PRISM closing interrupts keeps the parts it
+     * already sent and its journal, so a later call with that [resume] carries on from the next part instead of sending
+     * them again; one the user stopped ([stoppedByUser]), whose file changed, or that Telegram or PRISM refused for good
+     * deletes them, as before. A part whose send fails for a reason that may pass is sent again, at most [retry]'s
+     * attempts, waiting longer each time (and at least as long as Telegram asks). Before a resumed upload skips a part,
+     * that part made again from the file must have the hash the journal kept for it, and so must the part that was going
+     * out when it stopped; if not, the file changed: the old parts are deleted and the upload starts over once, with a
+     * fresh key and nonce prefix, so no AES-GCM nonce is used again with different plaintext under the same key.
      */
     suspend fun upload(source: CloudSource, parent: String, journal: UploadJournal? = null, resume: UploadResume? = null,
-        progress: (Long, Long) -> Unit = { _, _ -> }): CloudNode = coroutineScope {
+        stoppedByUser: () -> Boolean = { false }, progress: (Long, Long) -> Unit = { _, _ -> }): CloudNode =
+        try {
+            uploadOnce(source, parent, journal, resume, stoppedByUser, progress)
+        } catch (e: SourceChangedException) {
+            // The old parts and journal are gone (uploadOnce saw to it): start over, nothing carried on.
+            uploadOnce(source, parent, journal, null, stoppedByUser, progress)
+        }
+
+    private suspend fun uploadOnce(source: CloudSource, parent: String, journal: UploadJournal?, resume: UploadResume?,
+        stoppedByUser: () -> Boolean, progress: (Long, Long) -> Unit): CloudNode = coroutineScope {
         // beta96: carrying on an upload that was cut off (only when nothing about it changed: the same folder, the same
-        // encryption, the same size, and the part size this phone uses).
+        // encryption, the same size, and the part size this phone uses). rc15: and only with a hash for each part sent.
         val encrypted = encrypts(parent)
         val limit = if (encrypted) minOf(encryptedPart, backend.maxPart) else backend.maxPart
         val going = resume?.takeIf { r -> r.parent == parent && r.encrypted == encrypted && r.size == source.size && r.size >= 0 && r.part == limit &&
-            (!r.encrypted || (r.key?.size == 32 && r.prefix?.size == 7)) && index.get(r.id) == null && (parent == CloudIndex.ROOT || index.get(parent) != null) }
+            (!r.encrypted || (r.key?.size == 32 && r.prefix?.size == 7)) && r.hashes.size == r.sent.size &&
+            index.get(r.id) == null && (parent == CloudIndex.ROOT || index.get(parent) != null) }
+        val total = if (source.size < 0) -1 else if (encrypted) CloudCrypto.encryptedSize(source.size) else source.size
+        val sent = (going?.sent ?: emptyList()).toMutableList()
+        // The parts already in the channel: the writer makes them again (the same bytes) but doesn't hand them over.
+        val skip = sent.size
+        // rc15 (N-280/N-281): the parts' timing for the beta log only.
+        val trace = UploadTrace(total, encrypted, limit, skip).also { it.started() }
+        // rc15: a journal that can't be carried on (another folder or size, a part size this phone doesn't use, an older
+        // journal without hashes): its parts are deleted first, unless its file made it into the cloud after all.
+        if (resume != null && going == null) runCatching {
+            if (abandon(resume)) trace.note("an earlier attempt can't be carried on: its ${resume.sent.size} part(s) were deleted")
+        }
+        // A fresh key and nonce prefix unless carrying on with the very same bytes (checked part by part below).
         val key = if (encrypted) going?.key ?: CloudCrypto.randomKey() else null
         val prefix = if (encrypted) going?.prefix ?: CloudCrypto.randomBytes(7) else null
-        val total = if (source.size < 0) -1 else if (encrypted) CloudCrypto.encryptedSize(source.size) else source.size
         val work = File(temp, "up-" + CloudOp.newId()).apply { mkdirs() }
         val name = going?.name ?: index.freeName(parent, CloudOp.cleanName(source.name))
         val digest = CloudCrypto.sha256()
         val parts = Channel<Part>(Channel.RENDEZVOUS)
         var plainBytes = 0L
-        val sent = (going?.sent ?: emptyList()).toMutableList()
-        // The parts already in the channel: the writer makes them again (the same bytes) but doesn't hand them over.
-        val skip = sent.size
+        // rc15: the SHA-256 of each sent part's stored bytes, in order, kept in the journal.
+        val hashes = (going?.hashes ?: emptyList()).toMutableList()
         var writer: kotlinx.coroutines.Deferred<Unit>? = null
         val captions = backend.captionLimit()
-        val id = going?.id ?: CloudOp.newId()
-        fun remember() = journal?.let { j -> runCatching { j.save(UploadResume(id, parent, name, encrypted, key, prefix, source.size, limit, sent.toList())) } }
+        var id = going?.id ?: CloudOp.newId()
+        // rc15: the hash of the part going out now (some of it may reach Telegram's servers before it's stored).
+        var inFlight: String? = going?.pending
+        fun remember() = journal?.let { j -> runCatching { j.save(UploadResume(id, parent, name, encrypted, key, prefix, source.size, limit, sent.toList(), hashes.toList(), inFlight)) } }
         // digest() resets the digest, so it's read once, after the whole file went through it.
         var sha: String? = null
         fun sha() = sha ?: digest.digest().joinToString("") { "%02x".format(it) }.also { sha = it }
         fun entry(partIds: List<Long>) = CloudOp.AddFile(id, parent, name, plainBytes, source.mime, source.modified,
             sha(), encrypted, key, partIds, null, source.width, source.height, source.durationMs, source.source)
         var recorded: CloudOp.AddFile? = null
-        // rc14-a (N-280): the parts' timing for the beta log only; it changes nothing here.
-        val trace = UploadTrace(total, encrypted, limit, skip).also { it.started() }
         try {
             writer = async(Dispatchers.IO) {
                 try {
@@ -474,7 +509,11 @@ class CloudEngine(
                         if (encrypted) CloudCrypto.b64(CloudCrypto.randomBytes(9)).replace('-', 'x').replace('_', 'y') + ".prsm"
                         else if (total in 0..limit) sanitize(name) else sanitize(name) + ".%03d".format(i + 1)
                     }
-                    val out = PartWriter(work, limit, partName, skip) { part -> if (parts.trySendBlocking(part).isFailure) throw CancellationException("Upload stopped.") }
+                    // rc15: a part already sent, made again from the file (the same key and nonces), must be what was sent.
+                    val check: (Int, String) -> Unit = { i, hash ->
+                        if (going?.hashes?.getOrNull(i) != hash) throw SourceChangedException("Part ${i + 1} is no longer what was sent.")
+                    }
+                    val out = PartWriter(work, limit, partName, skip, check) { part -> if (parts.trySendBlocking(part).isFailure) throw CancellationException("Upload stopped.") }
                     try {
                         source.open().use { input ->
                             if (key != null) CloudCrypto.encrypt(key, input, out, { b, n -> digest.update(b, 0, n); plainBytes += n }, prefix!!)
@@ -500,23 +539,59 @@ class CloudEngine(
             if (skip > 0) progress(done, total)
             for (part in parts) {
                 ensureActive()
+                val number = sent.size + 1
+                if (number == skip + 1 && skip > 0) {
+                    // The writer checked every part already sent before handing this one over.
+                    // rc15: the part that was going out when it stopped may be partly on Telegram's servers: it may only go
+                    // again with the very same bytes.
+                    if (going?.pending != null && going.pending != part.hash) throw SourceChangedException("The part being sent when the upload stopped is no longer the same.")
+                    trace.note("the $skip part(s) already sent match the file: carrying on from part $number")
+                }
                 val base = done
                 val length = part.file.length()
                 // The last part is handed over only once the whole file was read, so its entry is complete: it rides
                 // in that part's caption instead of being a message of its own (beta14).
-                val caption = if (part.last && captions > 0) {
+                var caption = if (part.last && captions > 0) {
                     if (source.size >= 0 && plainBytes != source.size) throw CloudTransferException("The file changed while it was being uploaded.")
                     entry(sent + 0L).let { op -> CloudMessages.op(masterKey, op, safe).takeIf { it.length <= captions }?.let { op to it } }
                 } else null
                 // Marked before sending: if the upload is stopped while this part goes out, the entry it may have carried is
                 // taken back with a Remove, so no other phone keeps a file whose parts were deleted (beta16).
                 if (caption != null) recorded = caption.first
-                val timing = trace.part(sent.size + 1, length, part.file)
-                val message = backend.sendFile(part.file, caption?.second) { progress(base + it, total) }
-                sent += message
+                // rc15: in the journal before it goes, so a later attempt knows what may already be on Telegram's servers.
+                inFlight = part.hash
+                remember()
+                val timing = trace.part(number, length, part.file)
+                var message: Long? = null
+                var attempt = 1
+                while (message == null) {
+                    try {
+                        message = backend.sendFile(part.file, caption?.second) { progress(base + it, total) }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Throwable) {
+                        if (attempt >= retry.attempts || !UploadRetry.recoverable(e)) throw e
+                        // rc15: the entry may have reached the channel with the message that failed: it's taken back, and
+                        // the file is recorded under a new id, in a message of its own, once its last part is in.
+                        val carried = caption
+                        if (carried != null) {
+                            withContext(kotlinx.coroutines.NonCancellable) { kotlinx.coroutines.withTimeoutOrNull(TAKE_BACK_MS) { runCatching { commit(CloudOp.Remove(carried.first.id)) } } }
+                            id = CloudOp.newId(); recorded = null; caption = null
+                            remember()
+                        }
+                        attempt++
+                        val wait = retry.delayBefore(attempt, e)
+                        trace.retrying(timing, attempt, retry.attempts, wait, e)
+                        retry.sleep(wait)
+                    }
+                }
+                val stored = message
+                sent += stored
+                hashes += part.hash
+                inFlight = null
                 trace.sent(timing)
                 if (!part.last) remember()
-                if (caption != null) lock.withLock { if (index.apply(caption.first, message)) version++ }
+                caption?.let { c -> lock.withLock { if (index.apply(c.first, stored)) version++ } }
                 done += length
                 part.file.delete()
             }
@@ -538,11 +613,28 @@ class CloudEngine(
             }
             node
         } catch (e: Throwable) {
-            trace.failed(e, sent.size)
-            // Don't leave orphaned parts in the channel, nor an entry pointing at them.
-            if (recorded != null) withContext(kotlinx.coroutines.NonCancellable) { runCatching { commit(CloudOp.Remove(id)) } }
-            if (sent.isNotEmpty()) withContext(kotlinx.coroutines.NonCancellable) { runCatching { backend.delete(sent) } }
-            journal?.let { j -> runCatching { j.clear() } }
+            val failure = failureOf(e)
+            val byUser = runCatching { stoppedByUser() }.getOrDefault(false)
+            // rc15: an interruption that leaves the sent parts good to carry on from keeps them and the journal (which
+            // already lists them); the user stopping, the file changing or a refusal deletes them, as before.
+            val keep = journal != null && !byUser && source.size >= 0 && sent.isNotEmpty() && UploadRetry.keepsParts(failure)
+            trace.failed(e, sent.size, kept = keep)
+            if (keep) {
+                // Stopped while the last part (carrying the entry) went out: the entry is taken back, and the file will be
+                // recorded under a new id when it carries on, so no phone lists it before all its parts are in.
+                val carried = recorded
+                if (carried != null) {
+                    withContext(kotlinx.coroutines.NonCancellable) { kotlinx.coroutines.withTimeoutOrNull(TAKE_BACK_MS) { runCatching { commit(CloudOp.Remove(carried.id)) } } }
+                    id = CloudOp.newId(); recorded = null
+                }
+                remember()
+            } else {
+                // Don't leave orphaned parts in the channel, nor an entry pointing at them.
+                if (recorded != null) withContext(kotlinx.coroutines.NonCancellable) { runCatching { commit(CloudOp.Remove(id)) } }
+                if (sent.isNotEmpty()) withContext(kotlinx.coroutines.NonCancellable) { runCatching { backend.delete(sent) } }
+                journal?.let { j -> runCatching { j.clear() } }
+            }
+            if (failure is SourceChangedException) throw failure
             throw if (e is CancellationException || e is CloudTransferException) e else CloudTransferException(e.message ?: "The upload failed.", e)
         } finally {
             parts.cancel()
@@ -663,6 +755,8 @@ class CloudEngine(
         /** A pack goes out once this many previews, or this many bytes of them, are waiting. */
         const val PACK_FILES = 10
         const val PACK_BYTES = 1 shl 20
+        /** rc15: how long taking back an entry may take while an upload stops (offline, it can't). */
+        const val TAKE_BACK_MS = 20_000L
         /** A tidy runs by itself once this many old entries could go (beta72). */
         const val COMPACT_MINIMUM = 100
 
@@ -671,7 +765,8 @@ class CloudEngine(
 }
 
 /** One finished part of an upload; [last] once the whole source has been read. */
-private class Part(val file: File, val last: Boolean)
+/** A part ready to send; [hash] is the SHA-256 of its stored bytes (rc15, kept in the journal). */
+private class Part(val file: File, val last: Boolean, val hash: String)
 
 /**
  * Cuts a stream into numbered files of at most [limit] bytes and hands each one over when it's complete. A full
@@ -684,7 +779,12 @@ private object Discard : OutputStream() {
 }
 
 private class PartWriter(private val dir: File, private val limit: Long, private val name: (Int) -> String, private val skip: Int = 0,
+    /** rc15: a part already in the channel, made again: its number (from 0) and its bytes' hash, to check against the journal. */
+    private val skipped: (Int, String) -> Unit = { _, _ -> },
     private val ready: (Part) -> Unit) : OutputStream() {
+    /** rc15: the hash of the part being written; read and reset when it's finished. */
+    private val digest = CloudCrypto.sha256()
+    private var fullHash = ""
     private var index = 0
     private var out: OutputStream? = null
     private var file: File? = null
@@ -699,10 +799,10 @@ private class PartWriter(private val dir: File, private val limit: Long, private
         var o = off
         var l = len
         while (l > 0) {
-            full?.let { ready(Part(it, last = false)); full = null }
+            full?.let { ready(Part(it, last = false, fullHash)); full = null }
             if (out == null) open()
             val n = minOf(l.toLong(), limit - written).toInt()
-            out!!.write(b, o, n); written += n; o += n; l -= n; wroteAny = true
+            out!!.write(b, o, n); digest.update(b, o, n); written += n; o += n; l -= n; wroteAny = true
             if (written == limit) finishPart()
         }
     }
@@ -717,19 +817,22 @@ private class PartWriter(private val dir: File, private val limit: Long, private
 
     private fun finishPart() {
         out?.close(); out = null
-        full = file; file = null
+        val hash = digest.digest().joinToString("") { "%02x".format(it) }
+        // rc15: a part already in the channel only has its hash checked; a new one is handed over with its hash.
+        if (file == null) skipped(index - 1, hash) else { full = file; fullHash = hash }
+        file = null
     }
 
     override fun close() {
         // An empty plain file still becomes one (empty) part.
         if (!wroteAny && out == null && full == null) open()
         if (out != null) finishPart()
-        full?.let { ready(Part(it, last = true)); full = null }
+        full?.let { ready(Part(it, last = true, fullHash)); full = null }
     }
 
     /** Stops after a failure: closes the open part and hands nothing more over. */
     fun abort() {
-        runCatching { out?.close() }; out = null; file = null; full = null
+        runCatching { out?.close() }; out = null; file = null; full = null; digest.reset()
     }
 }
 

@@ -2,6 +2,33 @@
 
 Newest first.
 
+## 2.0.0-rc15 · 2026-12-13
+
+Phase 1 of the upload investigation: an interrupted upload no longer sends again what it already sent. Part sizes, the order of parts, encryption and the cloud's format are unchanged. Decision N-281.
+
+**Changed**
+- **Interrupted uploads carry on from where they stopped** (N-281):
+  - **What keeps the parts:** network loss, Android stopping a backup job, PRISM being closed, or a temporary Telegram error. The parts already in your cloud channel stay there, with PRISM's note of where the upload was. The next attempt sends only the parts not sent yet:
+    - **Retry** on Backup, or uploading the same file to the same folder again;
+    - the next start of PRISM, for an upload PRISM was closed during;
+    - the next backup run, for a backup.
+  - **What still deletes them:** **Stop all**, turning folder backup off, a changed file, or Telegram refusing the upload for good. The parts are deleted, as before.
+- **Backups carry on across runs:** a large backup Android stops part-way continues in the next run, instead of starting over every time.
+- **A failed part is tried again:** up to 5 tries, waiting 2, 4, 8 and then 16 s, and always at least as long as Telegram asks. A wait Telegram asks for of more than 5 minutes stops the upload with its parts kept. A refusal (for example no permission to post) isn't retried.
+- **A changed file is never mixed with old parts:**
+  - Each part sent is fingerprinted (SHA-256). When an upload carries on, PRISM rebuilds the parts already sent from the file and checks each fingerprint, including the part that was going out when it stopped.
+  - If anything differs, the old parts are deleted and the file goes up again with a completely new encryption key and nonce prefix.
+  - Downloads still check the whole file's SHA-256.
+- **Old upload notes are cleaned up:** an upload not carried on for 7 days has its parts deleted when the cloud opens. Notes from before rc15 (without fingerprints) and damaged ones are cleared once.
+
+**Test this**
+- [ ] **You → PRISM** reads `2.0.0-rc15 (323)`.
+- [ ] Upload a big file (2 GB or more) and turn on airplane mode half-way. When it fails, turn the network back on and tap **Retry** on Backup: the progress starts from where it was, not from 0.
+- [ ] Upload a big file and close PRISM from the recent apps half-way. Open PRISM again: the upload carries on from its last part. The beta log has "already sent match the file: carrying on from part N".
+- [ ] Put a big file in a backed-up folder. Let the backup start, then turn Wi-Fi off (with Wi-Fi only on) so Android stops it. Turn Wi-Fi back on: the next run carries on instead of starting over.
+- [ ] Start a big upload and tap **Stop all**: it stops and nothing is left behind (the beta log says its parts are deleted).
+- [ ] Download a file that carried on after an interruption: it opens fine (its SHA-256 is checked on the way).
+
 ## 2.0.0-rc14 · 2026-12-13
 
 Phase 0 of the upload performance investigation (the owner's 10 GB uploads): the beta log now times every part of every cloud upload, so a slow upload can be measured on the phone. Logging only: uploads work exactly as before (part sizes, order, retries, encryption). Decision N-280.

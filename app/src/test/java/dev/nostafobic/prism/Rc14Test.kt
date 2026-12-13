@@ -146,7 +146,7 @@ class Rc14Test {
         val failed = lines.single { it.first }.second
         assertTrue(failed, failed.contains("failed during part 2/3"))
         assertTrue(failed, failed.contains("Telegram 400 Failed to open file <path>"))
-        assertTrue(failed, failed.contains("its 1 sent part(s) are deleted (as PRISM does today)"))
+        assertTrue(failed, failed.contains("its 1 sent part(s) are deleted"))
         assertFalse(failed, failed.contains("Secret") || failed.contains("holiday") || failed.contains("emulated"))
     }
 
