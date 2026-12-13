@@ -23,6 +23,7 @@ import dev.nostafobic.prism.cloud.CloudSource
 import dev.nostafobic.prism.cloud.CloudTransfer
 import dev.nostafobic.prism.cloud.CloudTransferException
 import dev.nostafobic.prism.cloud.PhoneSpace
+import dev.nostafobic.prism.cloud.TelegramLimits
 import dev.nostafobic.prism.cloud.deletePhoneBackups
 import dev.nostafobic.prism.cloud.openForTest
 import dev.nostafobic.prism.design.PrismColors
@@ -173,5 +174,19 @@ class Beta96Test {
         compose.runOnIdle { root.draw(android.graphics.Canvas(bitmap)) }
         val folder = File(System.getProperty("prism.screenshots") ?: "build/screenshots").apply { mkdirs() }
         File(folder, "beta96-transfers.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    /** The owner (2026-12-13): the speed-limit note said Telegram slows free accounts "from time to time"; it says when and what lifts it. */
+    @Test fun theSpeedLimitNoteSaysWhenTelegramSlowsUploadsAndWhatLiftsIt() {
+        val list = listOf(CloudTransfer("r", "Holiday.mkv", upload = true, done = 1_000_000_000, total = 9_400_000_000, state = CloudTransfer.State.Running))
+        TelegramLimits.slowed.value = System.currentTimeMillis()
+        try {
+            compose.setContent { PrismTheme { Column(Modifier.fillMaxSize().background(PrismColors.Background).padding(PrismSpace.l)) { TransfersSummary(list) {} } } }
+            compose.waitForIdle()
+            assertTrue(compose.onAllNodesWithText("once they have uploaded a lot; Premium lifts it", substring = true).fetchSemanticsNodes().isNotEmpty())
+            assertTrue(compose.onAllNodesWithText("from time to time", substring = true).fetchSemanticsNodes().isEmpty())
+        } finally {
+            TelegramLimits.slowed.value = 0L
+        }
     }
 }

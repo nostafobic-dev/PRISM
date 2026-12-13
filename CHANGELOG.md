@@ -2,6 +2,16 @@
 
 Newest first.
 
+## Next release (ships with rc22)
+
+The owner: "Yes, reword the upload note" (after rc21's finding, N-289).
+
+**The upload speed-limit note says what's going on**
+- When Telegram slows this account's uploads, the transfers list used to say Telegram does this "to free accounts from time to time". That wasn't right: Telegram slows accounts without Premium once they have uploaded a lot (tens of GB), and Premium lifts it. The note now says so: "Telegram is limiting this account's upload speed. It does this to accounts without Telegram Premium once they have uploaded a lot; Premium lifts it. PRISM keeps going at the speed Telegram allows."
+
+**Test this**
+- Start a big backup on an account Telegram is slowing (no Premium). Open Cloud › Transfers: the warning under the progress bar has the new words, and uploads keep going by themselves.
+
 ## 2.0.0-rc21 · 2026-12-13
 
 The owner: "the blur effect isn't properly implemented in the new themes … everything's okay on the older day themes and default night theme is okay too. And, can you remove the texture move when scrolling? Also, uploads become so slow, it stops every 2-3 seconds. It says telegram is limiting the upload speed … Investigate this first. Find root cause. Check if it's an app side error or not." Decision N-289.

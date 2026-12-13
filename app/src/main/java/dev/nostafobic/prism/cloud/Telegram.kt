@@ -26,8 +26,9 @@ object TelegramLimits {
     val until = MutableStateFlow(0L)
     /**
      * beta96 (owner: large uploads went "10 MB/s for 1–2 s, then almost nothing for 1–2 s, repeating"): when Telegram
-     * last told TDLib it slows this account's uploads (`updateSpeedLimitNotification`: free accounts' upload speed is
-     * capped from time to time). PRISM can't lift it; it says so instead of looking stuck.
+     * last told TDLib it slows this account's uploads (`updateSpeedLimitNotification`: Telegram caps the upload speed of
+     * accounts without Premium once they have uploaded tens of GB; Premium lifts it, N-289). PRISM can't lift it; it says
+     * so instead of looking stuck.
      */
     val slowed = MutableStateFlow(0L)
     /** Whether Telegram slowed uploads within the last minute and a half. */

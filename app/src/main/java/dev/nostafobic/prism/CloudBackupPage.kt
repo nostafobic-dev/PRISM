@@ -103,7 +103,7 @@ internal fun TransfersSummary(list: List<CloudTransfer>, clear: () -> Unit) {
         // Telegram's own limits: PRISM waits them out and goes on by itself.
         if (until > now) WarningNote("Telegram asked PRISM to slow down. Uploads continue in ${((until - now) / 1000).let { "%d:%02d".format(it / 60, it % 60) }}, by themselves.")
         if (active.any { it.upload } && dev.nostafobic.prism.cloud.TelegramLimits.slowedNow(now))
-            WarningNote("Telegram is limiting this account's upload speed right now (it does this to free accounts from time to time). PRISM keeps going at the speed Telegram allows.")
+            WarningNote("Telegram is limiting this account's upload speed. It does this to accounts without Telegram Premium once they have uploaded a lot; Premium lifts it. PRISM keeps going at the speed Telegram allows.")
     }
 }
 
