@@ -55,8 +55,9 @@ android {
         // (prism.telegramApiId / prism.telegramApiHash) or the environment. Never committed. Without one, the app
         // asks the user for their own from my.telegram.org.
         buildConfigField("int", "TELEGRAM_API_ID", (localSetting("prism.telegramApiId", "PRISM_TELEGRAM_API_ID") ?: "0").toIntOrNull()?.toString() ?: "0")
-        // The beta log (PrismLog): on in test builds (debug, optimized), never in a store release.
-        buildConfigField("boolean", "BETA_LOG", "false")
+        // The log (PrismLog): in every build. rc26 (owner: "keep the logging system in stable version"); it was in test
+        // builds (debug, optimized) only. Still on the phone only, until the user shares it.
+        buildConfigField("boolean", "BETA_LOG", "true")
         buildConfigField("String", "TELEGRAM_API_HASH", "\"" + (localSetting("prism.telegramApiHash", "PRISM_TELEGRAM_API_HASH") ?: "").filter { it.isLetterOrDigit() } + "\"")
     }
 
@@ -74,7 +75,6 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            buildConfigField("boolean", "BETA_LOG", "true")
         }
         release {
             // 2.0.0-rc1 (N-241, owner's item 13: "sudden fps drops … maybe we didn't shrink the code (R8)"): R8 removes
@@ -95,7 +95,6 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-optimized"
             matchingFallbacks += "release"
-            buildConfigField("boolean", "BETA_LOG", "true")
         }
     }
 

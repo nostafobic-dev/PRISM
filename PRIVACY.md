@@ -1,6 +1,6 @@
 # PRISM privacy policy
 
-Version 2026-12-08.1 · applies to PRISM 2.0.0-beta91 and later
+Version 2026-12-14.1 · applies to PRISM 2.0.0-rc26 and later
 
 PRISM is a free, open-source Android app by nostafobic-dev. This policy says, in plain words, what PRISM does with your data. It is not legal advice; if you publish or distribute PRISM yourself, have it reviewed for your country.
 
@@ -37,9 +37,9 @@ PRISM sends nothing anywhere else.
 - **What the player remembers** (beta89): for videos a minute or longer and audio 20 minutes or longer that you play in PRISM's player, the file's name, its length, where you stopped, and the speed and audio track you picked for it; also your speed, repeat and shuffle, the audio language you picked last, and the tab PRISM was last on. It's how a file resumes where you stopped and how Continue watching works. In PRISM's private storage; files from the Safe are never remembered. Files → Settings → **Forget what you watched** clears it (it was under Media → Settings until beta90).
 - Android app backups are turned off for PRISM, so none of this goes into a phone or Google backup.
 
-## Beta log (test builds only)
+## Troubleshooting log
 
-Test builds of PRISM, like the ones shared for testing, keep a detailed log on the phone so problems can be found. It's on by default; You → Beta log turns it off, clears it or shares it. Store releases don't have it.
+PRISM keeps a detailed log on the phone so problems can be found. It's on by default; You → Troubleshooting log turns it off, clears it or shares it.
 
 - **What it holds:** which screens and steps PRISM goes through, Telegram's connection state, transfers with their sizes and counts, the names of Telegram requests that failed with Telegram's answer, and every error with its technical details. It also keeps warnings from Telegram's library, and the phone's state when PRISM opens: whether it's online and on what kind of network (Wi-Fi, mobile data…), free storage, whether the battery or data saver is on, and the Android version.
 - **What it never holds:** codes, passwords, passphrases, PINs, keys, cookies, phone numbers or message text. PRISM's own lines don't name files or folders; a warning from Telegram's library or a download error can include a file name or a web address.

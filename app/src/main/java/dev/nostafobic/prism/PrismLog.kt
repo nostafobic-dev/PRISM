@@ -10,9 +10,10 @@ import java.util.concurrent.LinkedBlockingQueue
 
 /**
  * The beta log (beta15, owner: "a log option that'll save every log, for beta testing builds only, for better
- * troubleshooting"). On test builds ([BuildConfig.BETA_LOG]: debug and optimized, never a store release) PRISM writes
+ * troubleshooting"; rc26, N-299: "keep the logging system in stable version", so [BuildConfig.BETA_LOG] is on in every build,
+ * shown as You → Troubleshooting log). PRISM writes
  * what it does and everything that goes wrong to a file in its private storage, on by default, off and cleared from
- * You → Beta log. Sharing it adds Android's log of PRISM's own process and Telegram's library warnings.
+ * You → Troubleshooting log. Sharing it adds Android's log of PRISM's own process and Telegram's library warnings.
  *
  * What it never writes: codes, passwords, passphrases, PINs, keys, cookies, tokens, phone numbers, message text, or
  * the names of files and folders in the cloud. Callers log steps, counts, sizes, ids and error messages only.

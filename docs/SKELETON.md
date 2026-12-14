@@ -64,7 +64,7 @@ dispatch is the `when (current)` in `PrismApp` (`AppChrome.kt`).
 | `Models.kt` | `Preferences` (every setting) and `GrabStore` (SharedPreferences `grab` + the download queue flow), `DownloadJob`, formatting helpers. Adding a setting = field + read + write here. |
 | `Storage.kt` | `GrabFiles`: save locations (Downloads/PRISM, picked folder), `publish` into shared storage (rc2: `inside` sub-folders, cleaned by `insideParts`), rc17: `begin` → `PendingSave` (a file written at its offsets straight into its folder, then `finish`ed or `abandon`ed), `freeSpace` (bytes free where a destination saves), Uri helpers (`fromUri`, `uriFor`, `open`, `mimeType`); `sanitizeName`. |
 | `CrashLog.kt` | `PrismApplication` (app class: crash report, beta log, vibration setting). |
-| `PrismLog.kt` | Beta log (test builds only). Never log codes, passwords, keys, names, message text (N-51). |
+| `PrismLog.kt` | The beta log, shown as You → Troubleshooting log (every build since rc26, N-299). Never log codes, passwords, keys, names, message text (N-51). |
 | `SystemCheck.kt`, `FrameStats.kt` | Phone check during the opening (into the beta log); JankStats per tab. |
 | `BackgroundGuide.kt`, `PhoneMaker.kt` | "Let PRISM run in the background" guide per phone maker, Reconnect, one-tap battery Allow. |
 | `OpeningProgress.kt` | Despite the name, shared: progress ring/bar of a cloud file being opened (`OpeningRing`, `OpeningBar`). |

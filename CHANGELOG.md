@@ -28,6 +28,9 @@ The owner's batch before stable: "I can't see/download any photos/videos/any fil
 **Smaller buttons on the Cloud card**
 - Upload, Folder and Sync are 48 dp pills with the icon beside the word, like PRISM's other buttons (they were 84 dp tiles with the icon above). On a narrow phone with large text the icon steps aside so the word stays whole, and with very large text the three stack one under another.
 
+**The log stays in the stable release**
+- You → Beta log is now **You → Troubleshooting log**, and it's in every build, the stable release too (it was in test builds only). Same rules: on by default, on the phone only until you share it, never codes, passwords, keys, phone numbers or message text. The privacy policy says so (version 2026-12-14.1), so PRISM shows it once more after this update. Its storage line names only PRISM's own folders.
+
 **Test this**
 - [ ] **You → About PRISM** reads `2.0.0-rc26 (334)`.
 - [ ] Android's Settings › Apps › PRISM › Storage: open PRISM once, wait a minute, look again: Data is back to a few hundred MB.
@@ -37,6 +40,7 @@ The owner's batch before stable: "I can't see/download any photos/videos/any fil
 - [ ] Cloud › Settings › This phone: the Clear downloaded copies button shows a size; tap it: the size drops.
 - [ ] In Linen or Aurora: put a finger on the Photos tile on the Files tab and hold it, then swipe up: the tile sinks with a soft shadow under its edges and nothing dark shows inside it. The same on an album and on Cloud's Safe card.
 - [ ] Cloud: the card's Upload, Folder and Sync are slim pills in one row, and each still opens what it did. With Android's largest text size they stack and every word reads whole.
+- [ ] After updating, the privacy policy shows once (version 2026-12-14.1) and its log section says the stable release keeps it. You → Troubleshooting log: size, toggle and Share log work as before.
 
 ## 2.0.0-rc25 · 2026-12-14
 

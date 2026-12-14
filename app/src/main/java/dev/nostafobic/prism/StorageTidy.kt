@@ -101,7 +101,9 @@ object StorageTidy {
         return "PRISM's storage: " + places.joinToString(" · ") { (label, dir) ->
             val parts = dir?.listFiles().orEmpty().map { it.name to it.walkTopDown().filter { f -> f.isFile }.sumOf { f -> f.length() } }
                 .sortedByDescending { it.second }
-            val big = parts.filter { it.second >= 1L shl 20 }.take(5).joinToString { "${it.first} ${size(it.second)}" }
+            // Only PRISM's own folders are named; a loose file could carry the name of one of yours.
+            val folders = dir?.listFiles().orEmpty().filter { it.isDirectory }.map { it.name }.toSet()
+            val big = parts.filter { it.first in folders && it.second >= 1L shl 20 }.take(5).joinToString { "${it.first} ${size(it.second)}" }
             "$label ${size(parts.sumOf { it.second })}" + if (big.isNotEmpty()) " ($big)" else ""
         }
     }

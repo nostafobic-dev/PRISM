@@ -798,7 +798,7 @@ private fun LockCard() {
 }
 
 /**
- * The beta log's controls (beta15, test builds only): keep it on or off, share it as one file (with Android's log of
+ * The beta log's controls (beta15; rc26: every build, as the troubleshooting log): keep it on or off, share it as one file (with Android's log of
  * PRISM and Telegram's library warnings), copy its newest part, or clear it.
  */
 @Composable
@@ -810,7 +810,8 @@ internal fun BetaLogPanel() {
     var size by remember { mutableStateOf(PrismLog.size()) }
     var busy by remember { mutableStateOf(false) }
     // rc16: its own card, like every part of You.
-    SectionCard("Beta log", detail = "Test builds only · ${android.text.format.Formatter.formatShortFileSize(context, size)} on this phone", icon = R.drawable.ic_doc) {
+    // rc26: in the stable release too (owner), so no longer "Test builds only".
+    SectionCard("Troubleshooting log", detail = "${android.text.format.Formatter.formatShortFileSize(context, size)} on this phone · it leaves only if you share it", icon = R.drawable.ic_doc) {
     ToggleRow("Keep a detailed log", "What PRISM does and every error, plus how smoothly screens draw, to send with a bug report. Never codes, passwords, keys, phone numbers or file names.",
         on, { value -> PrismLog.setEnabled(context, value); on = value })
     dev.nostafobic.prism.design.ButtonRow {
@@ -824,17 +825,17 @@ internal fun BetaLogPanel() {
                 val uri = GrabFiles.uriFor(context, file)
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"; putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                    putExtra(android.content.Intent.EXTRA_SUBJECT, "PRISM beta log")
-                    clipData = android.content.ClipData.newRawUri("PRISM beta log", uri)
+                    putExtra(android.content.Intent.EXTRA_SUBJECT, "PRISM troubleshooting log")
+                    clipData = android.content.ClipData.newRawUri("PRISM troubleshooting log", uri)
                     addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                runCatching { context.startActivity(android.content.Intent.createChooser(send, "Share the beta log").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                runCatching { context.startActivity(android.content.Intent.createChooser(send, "Share the troubleshooting log").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
         }, Modifier.weight(1.3f), icon = R.drawable.ic_share, enabled = !busy)
         GlassButton("Copy", {
             scope.launch {
                 val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PrismLog.tail(100_000) }
-                context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("PRISM beta log", text))
+                context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("PRISM troubleshooting log", text))
                 toast.show(if (text.isEmpty()) "The log is empty" else "Copied the newest part of the log")
             }
         }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_copy, kind = ButtonKind.Secondary)
