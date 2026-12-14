@@ -204,7 +204,7 @@ internal fun AccessGate(title: String, onBack: (() -> Unit)? = null, extra: @Com
 // Browser (also the picker behind the Cloud side's Upload buttons, beta72)
 // -------------------------------------------------------------------------------------------------
 
-/** A place in the browser, saved as text: "home", "starred", "cat:Images" or "dir:/storage/emulated/0/DCIM". */
+/** A place in the browser, saved as text: "home", "cat:Images", "album:<key>" or "dir:/storage/emulated/0/DCIM". */
 private fun parentOf(place: String): String {
     if (!place.startsWith("dir:")) return "home"
     val path = place.removePrefix("dir:")
@@ -234,13 +234,24 @@ internal fun PhoneBrowser(prefs: Preferences, title: String, summary: String?, u
 private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: String?, upload: ((List<File>, List<File>) -> Unit)?, uploadLabel: String,
     onBack: (() -> Unit)?, homeExtra: @Composable () -> Unit, installedApps: (@Composable (back: () -> Unit) -> Unit)?) {
     var place by rememberSaveable { mutableStateOf("home") }
-    BackHandler(place != "home") { place = parentOf(place) }
+    // rc29: Back returns where a page was opened from (Places → Download back to this home, not Internal storage).
+    val trail = rememberPlaceTrail()
+    fun open(from: String, to: String) {
+        if (to == place) return
+        if (from == place) trail.opened(from)
+        place = to
+    }
+    fun back() {
+        place = trail.back() ?: parentOf(place)
+        if (place == "home") trail.clear()
+    }
+    BackHandler(place != "home") { back() }
     // beta64: into a folder the page comes in from the right; back, from the left (PRISM's page motion).
     dev.nostafobic.prism.design.PageSwitch(place, label = "Files place", forward = { from, to -> depth(to) >= depth(from) }) { current ->
         when {
-            current == "home" -> BrowseHome(title, summary, onBack, homeExtra, albums = upload == null, hidden = prefs.showHidden) { place = it }
+            current == "home" -> BrowseHome(title, summary, onBack, homeExtra, albums = upload == null, hidden = prefs.showHidden) { open(current, it) }
             // beta77: Edit albums, from the Albums section.
-            current == ALBUMS_EDIT -> PhoneAlbumsEdit(prefs) { place = "home" }
+            current == ALBUMS_EDIT -> PhoneAlbumsEdit(prefs) { back() }
             // rc3 (owner: "put installed apk inside apks option and make 2 separate sections, one not installed apk, one
             // installed apk"): as the Cloud's Upload picker, APKs has two views under its title: the APK files on the
             // phone, and the installed apps (their install files go up).
@@ -248,12 +259,12 @@ private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: Stri
                 var view by rememberSaveable { mutableStateOf(ApkView.Files) }
                 SubTabs(ApkView.entries.map { it to it.label }, view, { view = it }) { shown ->
                     when (shown) {
-                        ApkView.Files -> BrowseList(prefs, current, upload, uploadLabel, open = { place = it }, up = { place = parentOf(current) })
-                        ApkView.Installed -> installedApps { place = parentOf(current) }
+                        ApkView.Files -> BrowseList(prefs, current, upload, uploadLabel, open = { open(current, it) }, up = ::back)
+                        ApkView.Installed -> installedApps(::back)
                     }
                 }
             }
-            else -> BrowseList(prefs, current, upload, uploadLabel, open = { place = it }, up = { place = parentOf(current) })
+            else -> BrowseList(prefs, current, upload, uploadLabel, open = { open(current, it) }, up = ::back)
         }
     }
 }
@@ -285,8 +296,8 @@ private fun BrowseHome(title: String, summary: String?, onBack: (() -> Unit)? = 
         if (albums) PhoneAlbums(hidden, reload, open)
         GroupLabel("Places")
         GlassPanel(spacing = PrismSpace.xs, contentPadding = androidx.compose.foundation.layout.PaddingValues(PrismSpace.s)) {
-            PlaceRow(R.drawable.ic_star, "Starred", if (starred.isEmpty()) "Star files and folders to find them here" else "${starred.size} starred") { open("starred") }
-            // beta97 (owner: "star most used folders"): starred folders, a tap away.
+            // beta97 (owner: "star most used folders"): starred folders, a tap away. rc29 (owner: "remove Files → Places →
+            // Starred"): the list of everything starred is gone; starred folders stay here, starred files keep their star.
             val folders = remember(starred) { starred.map(::File).filter { it.isDirectory }.sortedBy { it.name.lowercase() } }
             folders.forEach { f ->
                 PlaceRow(R.drawable.ic_star_filled, f.name, f.parentFile?.path?.removePrefix(PhoneFiles.root.path)?.trimStart('/')?.ifBlank { null } ?: "Internal storage") { open("dir:${f.path}") }
@@ -306,7 +317,6 @@ private fun icon(category: Category) = when (category) {
     Category.Documents -> R.drawable.ic_doc
     Category.Archives -> R.drawable.ic_archive
     Category.Apks -> R.drawable.ic_apps
-    Category.Downloads -> R.drawable.ic_download
 }
 
 @DrawableRes private fun icon(kind: FileKind) = fileKindIcon(kind)
@@ -336,7 +346,7 @@ private fun StorageCard(used: Long, total: Long) {
 }
 
 /**
- * A folder, a kind of file or the starred files, as a sortable list with selection.
+ * A folder, a kind of file or an album, as a sortable list with selection.
  *
  * beta22: hold a file or folder to start selecting (or tap Select). While selecting, the top bar shows how many are
  * picked and how big they are, with Select all; the tab bar becomes the actions: To cloud, Move, Copy, Delete and More
@@ -372,7 +382,6 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     val files by produceState<List<PhoneFile>?>(null, place, sortKey, reload, prefs.showHidden, if (album != null) albumsVersion else 0) {
         value = when {
             folder != null -> PhoneFiles.list(folder, prefs.showHidden, sort)
-            place == "starred" -> Starred.files(context, sort)
             album != null -> PhoneFiles.sorted(PhoneFiles.media(context, prefs.showHidden).filter { it.kind == FileKind.Image && dev.nostafobic.prism.photos.PhotoAlbums.phone.albumOf(it.path) == album }, sort)
             else -> PhoneFiles.category(context, Category.valueOf(place.removePrefix("cat:")), sort, prefs.showHidden)
         }
@@ -384,7 +393,6 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     }
     val title = when {
         folder != null -> if (folder.path == PhoneFiles.root.path) "Internal storage" else folder.name
-        place == "starred" -> "Starred"
         album != null -> albumSet.label(album)
         else -> Category.valueOf(place.removePrefix("cat:")).label
     }
@@ -584,9 +592,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                 else items(8, key = { "loading-$it" }) { SkeletonRow(it) }
             list.isEmpty() && videos -> item(key = "empty") { EmptyState(R.drawable.ic_video, "Nothing here", "Videos on this phone appear here.") }
             list.isEmpty() -> item(key = "empty") {
-                EmptyState(if (place == "starred") R.drawable.ic_star else R.drawable.ic_folder,
-                    if (place == "starred") "Nothing starred yet" else "Nothing here",
-                    if (place == "starred") "Hold a file, then More → Star, to keep it close." else "This place has no files.")
+                EmptyState(R.drawable.ic_folder, "Nothing here", "This place has no files.")
             }
             videos && shownGroup != null -> {
                 // One series or set of movies, in watching order; playing goes on to the next.
@@ -1381,7 +1387,7 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
                     context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
-            }, icon = R.drawable.ic_shield, kind = if (granted) ButtonKind.Secondary else ButtonKind.Primary)
+            }, Modifier.fillMaxWidth(), icon = R.drawable.ic_shield, kind = if (granted) ButtonKind.Secondary else ButtonKind.Primary)
         }
         SectionCard("Showing files", icon = R.drawable.ic_eye) {
             ToggleRow("Hidden files", "Files and folders whose names start with a dot.", prefs.showHidden, { v -> store.setPreferences { it.copy(showHidden = v) } })
@@ -1402,7 +1408,7 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
             GlassButton("Forget what you watched", {
                 PlaybackMemory.forgetAll(context)
                 toast.show("The player forgot what you watched")
-            }, icon = R.drawable.ic_clean, kind = ButtonKind.Secondary)
+            }, Modifier.fillMaxWidth(), icon = R.drawable.ic_clean, kind = ButtonKind.Secondary)
         }
         SectionCard("Cleaning", icon = R.drawable.ic_clean) {
             GlassSelect("Large file size", prefs.largeMb.toString(), listOf(50, 100, 250, 500, 1024).map { it.toString() to if (it >= 1024) "${it / 1024} GB" else "$it MB" },

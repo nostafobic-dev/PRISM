@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.input.VisualTransformation
@@ -415,6 +416,47 @@ fun ToggleRow(title: String, detail: String?, checked: Boolean, onChange: (Boole
         GlassToggle(checked, onChange)
     }
 }
+
+/**
+ * rc29 (owner, of the Save location sheet: "a poorly organized button structure", its choices stacked as buttons of
+ * three widths): one choice of a few, as a full-width row: its icon in a round well, its name and a line under it, and
+ * a round mark at its end, filled and ticked for the one in use. [opens]: choosing it goes through another step first
+ * (Android's folder picker, a typed path), shown by a chevron until it's the one in use. Put the rows in a
+ * `Column(Modifier.selectableGroup())` so TalkBack reads them as one set.
+ */
+@Composable
+fun ChoiceRow(@DrawableRes icon: Int, title: String, detail: String?, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
+    opens: Boolean = false) {
+    val shape = RoundedCornerShape(PrismRadius.control)
+    Row(
+        modifier.fillMaxWidth().heightIn(min = CHOICE_ROW_HEIGHT)
+            .then(if (selected) Modifier.glass(shape, GlassStyle.Tinted, raised = false) else Modifier)
+            .prismClickable(role = Role.RadioButton, label = title, depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(PrismColors.Well), contentAlignment = Alignment.Center) {
+            PrismIcon(icon, null, size = 20.dp, tint = PrismColors.White)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+            PrismText(title, style = Prism.type.headline)
+            if (!detail.isNullOrBlank()) Note(detail)
+        }
+        when {
+            selected -> Box(Modifier.size(CHOICE_MARK).clip(CircleShape).background(PrismColors.Accent), contentAlignment = Alignment.Center) {
+                PrismIcon(dev.nostafobic.prism.R.drawable.ic_check, null, size = 14.dp, tint = PrismColors.OnAccent)
+            }
+            opens -> PrismIcon(dev.nostafobic.prism.R.drawable.ic_chevron, null, size = 18.dp, tint = PrismColors.Muted)
+            else -> Box(Modifier.size(CHOICE_MARK).border(2.dp, PrismColors.Muted, CircleShape))
+        }
+    }
+}
+
+/** rc29: a [ChoiceRow]'s least height and its round mark. */
+val CHOICE_ROW_HEIGHT = 60.dp
+val CHOICE_MARK = 22.dp
 
 // ---------------------------------------------------------------------------------------------
 // Text field

@@ -482,7 +482,7 @@ private fun ReceivedList(onAdd: () -> Unit) {
                         if (o.phase == Sharing.InPhase.Asking) ButtonRow {
                             GlassButton("Decline", { Sharing.answer(listOf(o.id), false) }, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
                             GlassButton("Accept", { Sharing.answer(listOf(o.id), true) }, Modifier.weight(1f), icon = R.drawable.ic_download, kind = ButtonKind.Primary)
-                        } else if (o.phase == Sharing.InPhase.Receiving) GlassButton("Stop", { Sharing.stopReceiving(o.id) }, icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
+                        } else if (o.phase == Sharing.InPhase.Receiving) GlassButton("Stop", { Sharing.stopReceiving(o.id) }, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
                     }
                 }
                 if (incoming.any { !it.phase.active }) GlassButton("Clear finished", Sharing::clearReceived, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Secondary)

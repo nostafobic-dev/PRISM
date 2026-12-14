@@ -177,12 +177,12 @@ private fun HubSettingsPage(store: GrabStore, prefs: Preferences, snapshot: HubS
                 port = Preferences.HUB_PORT.toString()
                 store.setPreferences { it.copy(hubPort = Preferences.HUB_PORT) }
                 if (snapshot.running) { HubService.stop(context); HubService.start(context) }
-            }, icon = dev.nostafobic.prism.R.drawable.ic_reset, kind = ButtonKind.Secondary)
+            }, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_reset, kind = ButtonKind.Secondary)
             Note("Paired browsers need the new address after a change; scan the QR code on the Hub tab again.")
         }
         SectionCard("Privacy", icon = R.drawable.ic_shield) {
             Note("The hub only answers devices that entered this phone's pairing code. Shared files, clipboard items and sessions are kept in memory and cleared when the hub stops.")
-            if (snapshot.running) GlassButton("Stop the hub", { HubService.stop(context) }, kind = ButtonKind.Danger)
+            if (snapshot.running) GlassButton("Stop the hub", { HubService.stop(context) }, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_stop, kind = ButtonKind.Danger)
         }
     }
 }

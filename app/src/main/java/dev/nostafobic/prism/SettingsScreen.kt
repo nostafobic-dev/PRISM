@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -27,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.documentfile.provider.DocumentFile
 import dev.nostafobic.prism.design.ButtonKind
+import dev.nostafobic.prism.design.ChoiceRow
 import dev.nostafobic.prism.design.GlassButton
 import dev.nostafobic.prism.design.GlassDialog
 import dev.nostafobic.prism.design.GlassDivider
@@ -84,7 +86,7 @@ fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
         LargeTitle("Settings", "Where downloads go, formats and sign-ins for sites.")
         SectionCard("Storage", detail = prefs.destination.label, icon = R.drawable.ic_storage) {
             Note("Video downloads go in Video, audio in Audio, received files in Received.")
-            GlassButton("Change folder", { chooseFolder = true }, icon = R.drawable.ic_folder)
+            GlassButton("Change folder", { chooseFolder = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder)
         }
         SectionCard("Downloads", icon = R.drawable.ic_download) {
             ToggleRow("Offer copied links", "When you open PRISM after copying a link, offer to download it. Android shows a short notice when PRISM reads the clipboard.",
@@ -118,7 +120,7 @@ fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
             }
         }
         SectionCard("Diagnostics", icon = R.drawable.ic_info) {
-            GlassButton("Diagnostics and cleanup", { diagnostics = true }, icon = R.drawable.ic_shield)
+            GlassButton("Diagnostics and cleanup", { diagnostics = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_shield)
         }
     }
     if (chooseFolder) DestinationDialog(prefs.destination, { chooseFolder = false }, { choice ->
@@ -203,28 +205,38 @@ fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Dest
         } else GlassButton("Done", onClose, kind = ButtonKind.Primary)
     }) {
         if (!direct) {
-            Note("Current · ${current.label}")
-            GlassButton("Downloads / PRISM", { onChoose(Destination()) }, icon = R.drawable.ic_download)
-            GlassButton("Pick a folder", { folder.launch(null) }, icon = R.drawable.ic_folder)
-            GlassButton("Custom path", {
-                if (GrabFiles.sharedGranted) { direct = true; browse(null) }
-                else {
-                    val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
-                    runCatching { settings.launch(intent) }.onFailure {
-                        runCatching { settings.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
-                            .onFailure { problem = "Open Android Settings to grant All files access." }
-                    }
-                }
-            }, icon = R.drawable.ic_settings)
-            Note("Custom paths use Android's All files access permission.")
+            // rc29 (owner: "a poorly organized button structure"): the three ways are one set of full-width rows, the
+            // one in use ticked (it was three buttons of three widths, with "Current · …" above them).
+            val kind = current.kind.takeIf { it == "tree" || it == "direct" } ?: "downloads"
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
+                ChoiceRow(R.drawable.ic_download, "Downloads / PRISM", "PRISM's own folder in Downloads", kind == "downloads", { onChoose(Destination()) })
+                ChoiceRow(R.drawable.ic_folder, "Pick a folder", if (kind == "tree") current.label else "Any folder, chosen in Android's folder picker",
+                    kind == "tree", { folder.launch(null) }, opens = true)
+                ChoiceRow(R.drawable.ic_edit, "Custom path", if (kind == "direct") current.label else "A folder you type in shared storage. Uses Android's All files access.",
+                    kind == "direct", {
+                        if (GrabFiles.sharedGranted) { direct = true; browse(null) }
+                        else {
+                            val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
+                            runCatching { settings.launch(intent) }.onFailure {
+                                runCatching { settings.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+                                    .onFailure { problem = "Open Android Settings to grant All files access." }
+                            }
+                        }
+                    }, opens = true)
+            }
         } else {
-            GlassField(path, { path = it }, label = "Shared-storage folder", placeholder = "Movies/PRISM")
+            GlassField(path, { path = it }, Modifier.fillMaxWidth(), label = "Shared-storage folder", placeholder = "Movies/PRISM")
             if (listedPath.isNotBlank()) {
                 Note(listedPath)
                 GlassButton("Storage roots", { browse(null) }, icon = dev.nostafobic.prism.R.drawable.ic_storage, kind = ButtonKind.Link)
             }
-            children.take(30).forEach { directory ->
-                GlassButton(directory.name.ifBlank { directory.path }, { path = directory.path; browse(path) }, icon = R.drawable.ic_folder)
+            // rc29: the folders to go into are rows, as in Files, not buttons of every width.
+            Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+                children.take(30).forEach { directory ->
+                    PlaceRow(R.drawable.ic_folder, directory.name.ifBlank { directory.path }, directory.path.takeIf { listedPath.isBlank() }) {
+                        path = directory.path; browse(path)
+                    }
+                }
             }
         }
         ErrorNote(problem)

@@ -2,6 +2,33 @@
 
 Newest first.
 
+## 2.0.0-rc29 · 2026-12-14
+
+The owner: "Remove File→Kinds→Downloads section, and remove Files→Places→Starred section. Also, if I navigate to Files→Places→Download and press back, it goes back to internal storage, where it should be in the files home page. Fix this type of loophole. And I have sent you an poorly organized button structure screenshot [the Save location sheet]. Fix it and search for similar issues across the app. Also, if you find similar loopholes in the cloud side … fix them too."
+
+**Files home**
+- Kinds: Downloads is gone (Places → Download is the same folder). The six kinds left fill three even rows.
+- Places: the Starred row and the list it opened are gone. Folders you star still show in Places, a tap away. A starred file keeps its star in lists.
+
+**Back goes where you came from**
+- Why: Back climbed to the parent folder, wherever a folder had been opened from. Places → Download, then Back, went to Download's parent, Internal storage.
+- Now every explorer remembers the page each place was opened from, and Back (or the title's back arrow) returns there. Places → Download → Back is the Files home again. Download → Holiday → Back is Download, then the home. A folder you reach by going in from Internal storage still climbs back the way you went in.
+- Files: Download, Camera and your starred folders under Places; the Upload picker behind Cloud's Upload (it's the same browser).
+- Cloud: a starred folder or a backup folder (Folders backed up, Camera backup, App backups, From phone) under Places used to go back to the top of the cloud (Cloud Explorer); now it goes back to the Cloud home. A folder opened from Search (or a file held there to show its folder) goes back to Search, with the Files tab where it was before. Upload here and Edit albums go back the same way.
+
+**Buttons laid out evenly**
+- Save location: Downloads / PRISM, Pick a folder and Custom path were three buttons of three widths under "Current · …". They're one set of full-width rows now: an icon, a line saying what each does, and a tick on the one in use (the picked folder's name or the typed path shows under it). The two that lead to another step show an arrow. TalkBack reads them as a set of choices, the one in use selected. Custom path's folders are rows too, not buttons of every width.
+- Searched the app for the same thing: a stack of buttons of mixed widths, or a lone button as wide as its words in a card where everything else fills the width. Made full width: Media › Settings (Change folder, Diagnostics and cleanup), Files › Settings (Allow / Review in Android settings, Forget what you watched), Hub › Settings (Back to 8080, Stop the hub, now with its stop icon), Cloud › Backup › Folder backup (Allow all files access, between two full-width buttons) and Hub › Share › Receive (Stop, where Accept and Decline fill the width). The rest already lined up (Cloud › Settings, the Safe's settings, the sign-in steps, button pairs).
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc29 (337)`.
+- [ ] Files › Browse: no Downloads among the kinds, no Starred in Places. Star a folder (open it, tap the star): it shows in Places.
+- [ ] Places → Download → Back: the Files home. Places → Download → a folder → Back → Back: Download, then the home. Internal storage → Download → Back: Internal storage. The title's back arrow does the same.
+- [ ] Cloud › Files: a starred folder or Folders backed up under Places → Back: the Cloud home. Cloud › Search, open a folder → Back: Search again.
+- [ ] Cloud › Files › Upload, then Places → Download in the picker → Back: the picker's home; Back again: where you pressed Upload.
+- [ ] Media › Settings › Change folder: three even rows, the one in use ticked; pick a folder and reopen: it's ticked with its name. Custom path lists folders as rows.
+- [ ] Media, Files and Hub › Settings: each card's button is as wide as the card.
+
 ## 2.0.0-rc28 · 2026-12-14
 
 The owner, before stable: "check for deep security risk test one last time before stable release … after the start up page, the homepage appears for a fraction of a second before showing privacy policy … I can skip the privacy policy? Though the app doesn't work after that … in the default dark mode, the options buttons are less blurry, and on the other theme, they are full blurry … make every theme's options buttons like the default dark theme. Don't touch the tab bar … typing a wrong pin automatically switches to password and says it's a wrong password where it's a wrong pin."

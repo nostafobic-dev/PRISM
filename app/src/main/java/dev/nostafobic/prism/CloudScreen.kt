@@ -45,7 +45,7 @@ internal fun CloudScreen(prefs: Preferences, tab: Destination, go: (Destination)
     val phase by cloud.phase.collectAsState()
     val current = phase
     when {
-        tab == Destination.Cloud && current is CloudPhase.Ready -> CloudHome(cloud, prefs, current.account)
+        tab == Destination.Cloud && current is CloudPhase.Ready -> CloudHome(cloud, prefs, current.account) { go(Destination.CloudSearch) }
         tab == Destination.Cloud -> CloudSetup(cloud, current)
         current !is CloudPhase.Ready -> CloudGate(tab.label) { go(Destination.Cloud) }
         tab == Destination.CloudSearch -> CloudSearchPage(cloud) { folder -> CloudNav.open(folder); go(Destination.Cloud) }
@@ -62,13 +62,23 @@ private object CloudNav {
 
 /** The cloud once it's open: the main cloud and the Safe, switched at the top. */
 @Composable
-private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String) {
+private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String, toSearch: () -> Unit) {
     var space by rememberSaveable { mutableStateOf(CloudSpace.Cloud) }
     // beta34: where the Cloud side and the Safe are: the home, a folder ("dir:<id>") or a kind ("kind:<key>").
     val cloudPlace = rememberSaveable { mutableStateOf(HOME) }
     val safePlace = rememberSaveable { mutableStateOf(dirPlace(CloudIndex.ROOT)) }
+    // rc29: where Back goes from each (the page a place was opened from), kept here with the places.
+    val cloudTrail = rememberPlaceTrail()
+    val safeTrail = rememberPlaceTrail()
     val wanted by CloudNav.folder.collectAsState()
-    LaunchedEffect(wanted) { wanted?.let { cloudPlace.value = dirPlace(it); space = CloudSpace.Cloud; CloudNav.folder.value = null } }
+    LaunchedEffect(wanted) {
+        wanted?.let {
+            // rc29: a folder opened from Search goes back to Search, and this tab to where it was.
+            val to = dirPlace(it)
+            if (cloudPlace.value != to) { cloudTrail.opened(FROM_SEARCH + cloudPlace.value); cloudPlace.value = to }
+            space = CloudSpace.Cloud; CloudNav.folder.value = null
+        }
+    }
     val safe by cloud.safe.collectAsState()
     BackHandler(space == CloudSpace.Safe) { space = CloudSpace.Cloud }
     // beta88: files from the cloud waiting to move into the Safe while it's unlocked (or set up) for them.
@@ -118,9 +128,9 @@ private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String) {
     // item 10, N-251: "a page that changes slides in from its side"): the Safe comes in from the right and the cloud
     // back from the left, PRISM's page motion.
     dev.nostafobic.prism.design.PageSwitch(space, label = "Cloud or Safe", forward = { _, to -> to == CloudSpace.Safe }) { shown ->
-        if (shown == CloudSpace.Cloud) CloudFiles(cloud, prefs, CloudSpace.Cloud, account, cloudPlace, openSafe = { space = CloudSpace.Safe },
-            moveToSafe = { waiting = it; space = CloudSpace.Safe })
-        else if (safe == SafePhase.Open) CloudFiles(cloud, prefs, CloudSpace.Safe, account, safePlace, leave = { space = CloudSpace.Cloud })
+        if (shown == CloudSpace.Cloud) CloudFiles(cloud, prefs, CloudSpace.Cloud, account, cloudPlace, cloudTrail, openSafe = { space = CloudSpace.Safe },
+            moveToSafe = { waiting = it; space = CloudSpace.Safe }, toSearch = toSearch)
+        else if (safe == SafePhase.Open) CloudFiles(cloud, prefs, CloudSpace.Safe, account, safePlace, safeTrail, leave = { space = CloudSpace.Cloud })
         else PrismPage {
             lockedTop()
             SafeGate(cloud, safe)
@@ -135,6 +145,9 @@ private fun kotlinx.coroutines.CoroutineScope.cancel() = coroutineContext[kotlin
 private const val HOME = "home"
 internal fun dirPlace(id: String) = "dir:$id"
 
+/** rc29: a trail step that returns to the Search tab, this tab then showing the place after it. */
+private const val FROM_SEARCH = "search:"
+
 /** The Upload picker's place: "upload:" and the cloud folder files go to (empty: the top of the cloud). */
 internal const val UPLOAD = "upload:"
 
@@ -147,14 +160,20 @@ internal const val UPLOAD = "upload:"
  * (downloads first) and the Safe, which is the same explorer behind its lock.
  */
 @Composable
-private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, account: String, placeState: MutableState<String>,
-    openSafe: () -> Unit = {}, leave: () -> Unit = {}, moveToSafe: (List<String>) -> Unit = {}) {
+private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, account: String, placeState: MutableState<String>, trail: PlaceTrail,
+    openSafe: () -> Unit = {}, leave: () -> Unit = {}, moveToSafe: (List<String>) -> Unit = {}, toSearch: () -> Unit = {}) {
     var place by placeState
     val safe = space == CloudSpace.Safe
     // beta72 (owner: the Cloud side shows only the cloud): Upload opens the Files browser as a picker ("upload:<folder id>"),
     // a page deeper than where it was opened; Back or an upload returns there.
     var returnTo by rememberSaveable { mutableStateOf(HOME) }
-    fun go(from: String, to: String) { if (to.startsWith(UPLOAD)) returnTo = from; place = to }
+    fun go(from: String, to: String) {
+        if (to == place) return
+        if (to.startsWith(UPLOAD)) returnTo = from
+        // rc29: Back returns here (Places → a backup folder back to this home, not the top of the cloud).
+        if (from == place) trail.opened(from)
+        place = to
+    }
     LaunchedEffect(Unit) { cloud.refresh() }
     fun depth(p: String): Int = when {
         p == HOME -> 0
@@ -172,15 +191,20 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, acco
         p == HOME -> null
         else -> HOME
     }
-    fun up(p: String) { parentOf(p)?.let { place = it } ?: leave() }
-    BackHandler(parentOf(place) != null) { up(place) }
+    fun up(p: String) {
+        val to = trail.back() ?: parentOf(p) ?: return leave()
+        if (to.startsWith(FROM_SEARCH)) { place = to.removePrefix(FROM_SEARCH); toSearch(); return }
+        place = to
+        if (to == HOME) trail.clear()
+    }
+    BackHandler(!trail.isEmpty || parentOf(place) != null) { up(place) }
     // beta64: into a folder the page comes in from the right; back, from the left (PRISM's page motion).
     dev.nostafobic.prism.design.PageSwitch(place, label = "Cloud place", forward = { from, to -> depth(to) >= depth(from) }) { current ->
         when {
             current == HOME -> CloudHomePage(cloud, account, openSafe) { go(current, it) }
-            current.startsWith(UPLOAD) -> CloudUploadPicker(cloud, prefs, current.removePrefix(UPLOAD), space) { place = returnTo }
+            current.startsWith(UPLOAD) -> CloudUploadPicker(cloud, prefs, current.removePrefix(UPLOAD), space) { up(current) }
             // beta77: photo albums' Edit albums and Look-alikes, from the home's Albums section.
-            current == ALBUMS_EDIT -> CloudAlbumsEdit(cloud) { place = HOME }
+            current == ALBUMS_EDIT -> CloudAlbumsEdit(cloud) { up(current) }
             else -> CloudBrowse(cloud, prefs, space, current, open = { go(current, it) }, up = { up(current) }, moveToSafe = moveToSafe)
         }
     }

@@ -315,7 +315,7 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
                     context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
-            }, icon = R.drawable.ic_shield, kind = ButtonKind.Primary)
+            }, Modifier.fillMaxWidth(), icon = R.drawable.ic_shield, kind = ButtonKind.Primary)
         }
         // Suggested folders first, then any others already chosen.
         val shown = (suggestions.map { it.path } + settings.folders).distinct()

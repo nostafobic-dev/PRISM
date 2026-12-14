@@ -238,6 +238,33 @@ internal fun KindTile(title: String, detail: String, @DrawableRes icon: Int, mod
     }
 }
 
+/**
+ * rc29 (owner: "if I navigate to Files → Places → Download and press back, it goes back to internal storage, where it
+ * should be in the files home page. Fix this type of loophole"): the pages an explorer was opened from, so Back returns
+ * where you came from (a place, a starred folder, a search result back to the page that opened it; a folder opened from
+ * its parent back to that parent) instead of climbing to the folder's parent. Saved with the place it goes with.
+ */
+@androidx.compose.runtime.Stable
+internal class PlaceTrail(private val pages: androidx.compose.runtime.MutableState<List<String>>) {
+    val isEmpty: Boolean get() = pages.value.isEmpty()
+    /** Back from the page opened next comes to [from]. */
+    fun opened(from: String) { pages.value = (pages.value + from).takeLast(TRAIL_MAX) }
+    /** Where Back goes, taken off the trail; null when nothing was kept (the caller climbs to the parent instead). */
+    fun back(): String? = pages.value.lastOrNull()?.also { pages.value = pages.value.dropLast(1) }
+    fun clear() { if (pages.value.isNotEmpty()) pages.value = emptyList() }
+}
+
+/** How many pages back a trail keeps; past that, Back climbs to the parent as before. */
+internal const val TRAIL_MAX = 64
+
+private val TrailSaver = androidx.compose.runtime.saveable.listSaver<List<String>, String>(save = { it }, restore = { it })
+
+@Composable
+internal fun rememberPlaceTrail(): PlaceTrail {
+    val pages = rememberSaveable(stateSaver = TrailSaver) { mutableStateOf(emptyList<String>()) }
+    return remember(pages) { PlaceTrail(pages) }
+}
+
 /** rc27: a kind tile's height, its sides, its icon's well, and all a tile takes beside its words. */
 internal val KIND_TILE_HEIGHT = 64.dp
 internal val KIND_TILE_SIDE = 12.dp
@@ -245,7 +272,7 @@ internal val KIND_WELL = 40.dp
 internal val KIND_TILE_CHROME = KIND_TILE_SIDE * 2 + KIND_WELL + PrismSpace.m
 
 @Composable
-internal fun PlaceRow(@DrawableRes icon: Int, title: String, detail: String, onClick: () -> Unit) {
+internal fun PlaceRow(@DrawableRes icon: Int, title: String, detail: String?, onClick: () -> Unit) {
     val shape = RoundedCornerShape(PrismRadius.tile - 6.dp)
     Row(
         Modifier.fillMaxWidth().heightIn(min = 60.dp).prismClickable(label = "Open $title", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
@@ -257,7 +284,7 @@ internal fun PlaceRow(@DrawableRes icon: Int, title: String, detail: String, onC
         }
         Column(Modifier.weight(1f)) {
             PrismText(title, style = Prism.type.headline)
-            Note(detail)
+            if (detail != null) Note(detail)
         }
         PrismIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = PrismColors.Muted)
     }

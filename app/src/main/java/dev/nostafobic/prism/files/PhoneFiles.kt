@@ -37,7 +37,7 @@ data class PhoneFile(val path: String, val name: String, val size: Long, val mod
 
 /** The Files side's sections of the phone. */
 enum class Category(val label: String) {
-    Images("Images"), Videos("Videos"), Audio("Audio"), Documents("Documents"), Archives("Archives"), Apks("APKs"), Downloads("Downloads");
+    Images("Images"), Videos("Videos"), Audio("Audio"), Documents("Documents"), Archives("Archives"), Apks("APKs");
 }
 
 /** Sort order: field and direction, written like "size" or "-date". */
@@ -129,8 +129,6 @@ object PhoneFiles {
         Category.Documents -> DOCUMENTS.joinToString(" OR ") { "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?" } to DOCUMENTS.map { "%.$it" }.toTypedArray()
         Category.Archives -> ARCHIVES.joinToString(" OR ") { "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?" } to ARCHIVES.map { "%.$it" }.toTypedArray()
         Category.Apks -> "${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ? OR ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?" to arrayOf("%.apk", "%.apks")
-        @Suppress("DEPRECATION")
-        Category.Downloads -> "${MediaStore.MediaColumns.DATA} LIKE ?" to arrayOf(File(root, Environment.DIRECTORY_DOWNLOADS).path + "/%")
     }
 
     suspend fun category(context: Context, category: Category, sort: FileSort, hidden: Boolean, limit: Int = 3000): List<PhoneFile> = withContext(Dispatchers.IO) {
@@ -435,14 +433,6 @@ object Starred {
         val next = if (path in state.value) state.value - path else state.value + path
         state.value = next
         prefs(context).edit().putStringSet("starred", next).apply()
-    }
-
-    /** Starred files that still exist, as files. */
-    suspend fun files(context: Context, sort: FileSort): List<PhoneFile> = withContext(Dispatchers.IO) {
-        load(context)
-        PhoneFiles.sorted(state.value.map(::File).filter { it.exists() }.map {
-            PhoneFile(it.path, it.name, if (it.isDirectory) it.list()?.size?.toLong() ?: 0 else it.length(), it.lastModified(), it.isDirectory)
-        }, sort)
     }
 }
 
