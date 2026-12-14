@@ -22,7 +22,7 @@ The plan to make PRISM look and feel premium. Written 2026-12-14 at `2.0.0-rc24`
 | D6 | Icon style choice | One family | | |
 | D7 | Motion style choice | One set | | |
 | D8 | Tab bar choice | One bar | | |
-| D9 | When to redesign | After 2.0.0 stable, as 2.1.0 | | |
+| D9 | When to redesign | After 2.0.0 stable, as 2.1.0 | Stable 2.0.0 first, then the redesign as 2.1.0 (2026-12-14) | N-293 |
 | D10 | The opening | Full once a day, short otherwise, tap to skip | | |
 | D11 | Primary button in named themes | Accent fill (ink in Light/Dark) | | |
 
