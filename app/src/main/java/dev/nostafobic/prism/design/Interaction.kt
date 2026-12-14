@@ -216,7 +216,8 @@ fun Modifier.prismClickable(
     val source = interactions ?: own
     val view = LocalView.current
     val indication = remember(shape) { if (shape === RectangleShape) PressIndication else ShapedPressIndication(shape) }
-    this.then(if (lift) Modifier.pressShadow(source, shape) else Modifier).liquidPress(source, if (lift) PrismMotion.PressDepthLarge else depth)
+    // rc26: the lift's shadow sinks with the card (inside its press layer), so it hugs the card's edge.
+    this.liquidPress(source, if (lift) PrismMotion.PressDepthLarge else depth).then(if (lift) Modifier.pressShadow(source, shape) else Modifier)
         .clickable(source, indication, enabled = enabled, onClickLabel = label, role = role) {
         if (haptic) PrismHaptics.tapped(view, onClick) else onClick()
     }
@@ -358,12 +359,19 @@ fun StateDot(color: Color, key: Any?, modifier: Modifier = Modifier) {
     })
 }
 
-/** beta78: a card's shadow deepens while it's pressed (rc6: while the card sinks, [prismClickable]'s `lift`). */
+/**
+ * beta78: a card's shadow deepens while it's pressed (rc6: while the card sinks, [prismClickable]'s `lift`).
+ * rc26 (owner: "when I click a button and swipe, a rectangular box shadow appears inside the button … the default dark
+ * mode doesn't have this bug"): it was Android's elevation shadow, which takes the card as solid and leaves a box
+ * inset from its corners; through the see-through glass themes' cards (the Photos and Videos tiles, albums) that box
+ * showed while a finger rested on the card, as at the start of a swipe. Now it's [glassShadow], drawn only outside
+ * the card, faded in by the press and read at draw.
+ */
 fun Modifier.pressShadow(source: InteractionSource, shape: Shape): Modifier = composed {
     val pressed = source.collectIsPressedAsState()
     val rise = androidx.compose.animation.core.animateFloatAsState(if (pressed.value) 1f else 0f,
         spring(dampingRatio = 0.6f, stiffness = 500f), label = "Lift")
-    Modifier.graphicsLayer { shadowElevation = 14.dp.toPx() * rise.value; this.shape = shape; clip = false }
+    Modifier.glassShadow(shape, blur = 14.dp, drop = 6.dp, color = Color.Black.copy(alpha = 0.32f), alpha = { rise.value })
 }
 
 /**

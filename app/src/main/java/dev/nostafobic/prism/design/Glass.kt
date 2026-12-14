@@ -98,7 +98,9 @@ fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: 
  * soft anyway), with [blur] of softness, [drop] lower than the shape, nothing inside it, and redrawn only when the
  * shape's size changes.
  */
-fun Modifier.glassShadow(shape: Shape, blur: androidx.compose.ui.unit.Dp, drop: androidx.compose.ui.unit.Dp, color: Color): Modifier = this.drawWithCache {
+fun Modifier.glassShadow(shape: Shape, blur: androidx.compose.ui.unit.Dp, drop: androidx.compose.ui.unit.Dp, color: Color,
+    /** rc26: how much of it shows, read at draw (a press fading it in), so it never recomposes anything. */
+    alpha: (() -> Float)? = null): Modifier = this.drawWithCache {
     val r = blur.toPx(); val dy = drop.toPx()
     val margin = r * 2f + dy
     val w = ((size.width + margin * 2f) * SHADOW_SCALE).toInt().coerceAtLeast(1)
@@ -117,9 +119,11 @@ fun Modifier.glassShadow(shape: Shape, blur: androidx.compose.ui.unit.Dp, drop: 
     }
     val image = bitmap.asImageBitmap()
     onDrawBehind {
+        val shown = alpha?.invoke()?.coerceIn(0f, 1f) ?: 1f
+        if (shown <= 0.004f) return@onDrawBehind
         drawImage(image, dstOffset = androidx.compose.ui.unit.IntOffset(-margin.toInt(), -margin.toInt()),
             dstSize = androidx.compose.ui.unit.IntSize((size.width + margin * 2f).toInt(), (size.height + margin * 2f).toInt()),
-            filterQuality = FilterQuality.Low)
+            alpha = shown, filterQuality = FilterQuality.Low)
     }
 }
 

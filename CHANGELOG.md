@@ -22,6 +22,9 @@ The owner's batch before stable: "I can't see/download any photos/videos/any fil
 - Cloud › Settings › This phone: "Clear downloaded copies" shows how much they take and also empties Telegram's cache.
 - The beta log now says where PRISM's storage goes at each start ("PRISM's storage: files … · cache …", folder names only).
 
+**No box inside a held card**
+- In the see-through themes (Linen, Matcha, Murano, Obsidian, Velvet, Tide, Aurora), holding a big tile (Photos, Videos … on Files, Cloud and Share), an album or the Safe card (as at the start of a swipe) showed a square-cornered dark box inside it: Android's shadow under the card, which treats it as solid. The lifted card's shadow is now drawn only outside it and sinks with it. Dark and Light have solid cards, so it never showed there.
+
 **Test this**
 - [ ] **You → About PRISM** reads `2.0.0-rc26 (334)`.
 - [ ] Android's Settings › Apps › PRISM › Storage: open PRISM once, wait a minute, look again: Data is back to a few hundred MB.
@@ -29,6 +32,7 @@ The owner's batch before stable: "I can't see/download any photos/videos/any fil
 - [ ] Cloud explorer: New folder with the name of a folder already there (try other capitals too): the dialog says so and Create stays off. Rename a folder to a sibling's name: the same.
 - [ ] Upload three files; in Backup › Active tap Stop on the second (waiting), then on the first (running): only they stop; the third uploads. Stop a folder-backup file: the backup goes on with the next.
 - [ ] Cloud › Settings › This phone: the Clear downloaded copies button shows a size; tap it: the size drops.
+- [ ] In Linen or Aurora: put a finger on the Photos tile on the Files tab and hold it, then swipe up: the tile sinks with a soft shadow under its edges and nothing dark shows inside it. The same on an album and on Cloud's Safe card.
 
 ## 2.0.0-rc25 · 2026-12-14
 

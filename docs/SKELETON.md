@@ -229,7 +229,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
 **Tests:** `CloudTest` (engine, crypto, index, backup; in-memory backend), `SafeScreensTest`, `SafeLockTypesTest`,
 `SecureKeysTest`, `Beta28Test`, `Beta34Test`, `Beta35Test`, `Beta51Test`, `Beta56Test`, `Beta72Test`, `Beta77Test`,
 `Beta79Test`, `Beta80Test`, `Beta88Test`, `Rc3Test` (Backup's views), `Rc20Test` (the folder backup notification),
-`Rc26Test` (downloads beside uploads, taken names, one row's Stop, PRISM's storage).
+`Rc26Test` (downloads beside uploads, taken names, one row's Stop, PRISM's storage), `Rc26UiTest` (a held card's lift shadow stays outside see-through cards).
 
 ---
 
