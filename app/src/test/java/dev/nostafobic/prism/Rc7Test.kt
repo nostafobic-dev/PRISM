@@ -247,7 +247,11 @@ class Rc7Test {
         val card = compose.onNodeWithTag("card").getBoundsInRoot()
         val d = context.resources.displayMetrics.density
         val pixel = frame().getPixel(((card.right.value - 30f) * d).toInt(), ((card.bottom.value - 30f) * d).toInt())
-        assertEquals("the theme's own card colour, nothing showing through", PrismLooks.of("zest").palette.surface.toArgb(), pixel)
+        // rc27 (N-300, the owner: cards should "seamlessly adopt the bg"): a bold theme's card is 90 % its own colour over
+        // the page, so a hint of the weave shows; still the theme's card colour (no rc5 frost, nothing blurred).
+        val surface = PrismLooks.of("zest").palette.surface
+        assertTrue("the theme's own card colour, only a hint of the page (${distance(Color(pixel), surface)})", distance(Color(pixel), surface) < 0.03f)
+        assertTrue("not the page's colour", distance(Color(pixel), surface) < distance(Color(pixel), PrismLooks.of("zest").palette.background))
     }
 
     @Test fun nothingGlowsBehindTheProfilePicture() {
