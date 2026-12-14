@@ -11,6 +11,8 @@ import dev.nostafobic.prism.PrismLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
@@ -249,7 +251,7 @@ internal suspend fun Cloud.resumeUploads() {
             val state = entry.state
             val space = if (entry.space == "safe") CloudSpace.Safe else CloudSpace.Cloud
             val engine = engineFor(space) ?: continue
-            if (engine.index.get(state.id) != null) { entry.file.delete(); continue }
+            if (engine.index.get(state.id) != null) { entry.file.delete(); dropSharedCopy(entry.from); continue }
             val from = entry.from
             val source: CloudSource? = runCatching {
                 when {
@@ -263,6 +265,7 @@ internal suspend fun Cloud.resumeUploads() {
             if (!resumable) {
                 runCatching { if (engine.abandon(state)) PrismLog.i("cloud", "A cut-off upload's ${state.sent.size} part(s) were deleted from the channel") }
                 entry.file.delete()
+                dropSharedCopy(from)
                 continue
             }
             if (!store.claim(entry.transfer)) continue
@@ -274,11 +277,13 @@ internal suspend fun Cloud.resumeUploads() {
             transferJob(listOf(transfer), space == CloudSpace.Safe) {
                 try {
                     queue.withLock {
+                        if (skipStopped(transfer)) return@withLock
                         set(transfer) { it.copy(state = CloudTransfer.State.Running) }
-                        val stops = UploadStops.probe()
-                        val result = runCatching { engine.upload(source, state.parent, journal(transfer, space, from), state, stops) { d, t -> set(transfer) { it.copy(done = d, total = t) } } }
+                        val stops = stopsFor(transfer)
+                        val result = runCatching { stoppable(transfer) { engine.upload(source, state.parent, journal(transfer, space, from), state, stops) { d, t -> set(transfer) { it.copy(done = d, total = t) } } } }
                         (result.exceptionOrNull() as? CancellationException)?.let { throw it }
-                        if (result.isSuccess) { set(transfer) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed(space) }
+                        if (result.exceptionOrNull() is RowStoppedException) { dropSharedCopy(from); return@withLock }
+                        if (result.isSuccess) { set(transfer) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed(space); dropSharedCopy(from) }
                         else set(transfer) { it.copy(state = CloudTransfer.State.Failed, error = authError(result.exceptionOrNull()!!)) }
                     }
                 } finally { store.release(transfer) }
@@ -305,6 +310,59 @@ fun Cloud.stopTransfers() {
     settle()
 }
 
+/**
+ * rc26 (owner's 8.37 GB of Data): a file shared into PRISM Cloud from another app is a copy in PRISM's files; once its
+ * upload is done, stopped or can't carry on, the copy goes ([from] is where the upload read it: "file:…").
+ */
+internal fun Cloud.dropSharedCopy(from: String) {
+    val root = File(context.filesDir, dev.nostafobic.prism.StorageTidy.SHARED)
+    val file = File(from.removePrefix("file:")).takeIf { from.startsWith("file:") && it.path.startsWith(root.path + File.separator) } ?: return
+    runCatching {
+        file.delete()
+        var dir = file.parentFile
+        while (dir != null && dir != root && dir.listFiles().isNullOrEmpty()) { dir.delete(); dir = dir.parentFile }
+    }
+}
+
+/** rc26: a row's own Stop ended its transfer. Not a cancellation: the batch it belongs to goes on with its next file. */
+internal class RowStoppedException : Exception("You stopped it.")
+
+/**
+ * rc26 (owner: "there is no individual stop uploading button in the backup section"): Stop on one row of Backup. A
+ * waiting row leaves the list and is skipped when its turn comes; a running upload or download is cancelled (an
+ * upload's parts already sent are deleted, as with Stop all), and everything else carries on.
+ */
+fun Cloud.stopOne(id: String) {
+    val row = transferState.value.firstOrNull { it.id == id } ?: return
+    if (row.state != CloudTransfer.State.Waiting && row.state != CloudTransfer.State.Running) return
+    stoppedRows += id
+    rowJobs[id]?.cancel()
+    if (!row.upload && row.moveTo.isEmpty()) synchronized(downloads) { downloads[row.node] }?.cancel()
+    drop(id)
+    settle()
+}
+
+/** rc26: true (and forgotten) when [row] was stopped by its own Stop before its turn came. */
+internal fun Cloud.skipStopped(row: String) = stoppedRows.remove(row)
+
+/** rc26: the user stopped this upload, by Stop all or by its own Stop (its parts already sent are then deleted). */
+internal fun Cloud.stopsFor(row: String): () -> Boolean { val all = UploadStops.probe(); return { all() || row in stoppedRows } }
+
+/**
+ * rc26: runs [row]'s transfer so that its own Stop ([stopOne]) cancels it alone: it then throws [RowStoppedException].
+ * Stop all, or the Safe locking, cancel it as before (a cancellation, which ends the whole batch).
+ */
+internal suspend fun <T> Cloud.stoppable(row: String, block: suspend () -> T): T = coroutineScope {
+    if (stoppedRows.remove(row)) throw RowStoppedException()
+    val work = async { block() }
+    rowJobs[row] = work
+    try { work.await() }
+    catch (e: CancellationException) {
+        if (isActive && stoppedRows.remove(row)) throw RowStoppedException()
+        throw e
+    } finally { rowJobs.remove(row) }
+}
+
 internal fun Cloud.drop(id: String) { transferState.update { list -> list.filterNot { it.id == id } }; retries.remove(id) }
 
 fun Cloud.clearFinished() = transferState.update { list -> list.filter { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running } }
@@ -329,7 +387,11 @@ internal fun Cloud.dropBackupRows() {
 internal fun Cloud.set(id: String, change: (CloudTransfer) -> CloudTransfer) = transferState.update { list -> list.map { if (it.id == id) change(it) else it } }
 
 internal fun Cloud.settle() {
-    if (transferState.value.none { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }) CloudService.stop(context)
+    if (transferState.value.none { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }) {
+        CloudService.stop(context)
+        // rc26: a quiet moment: Telegram's cache is trimmed if it's been six hours.
+        trimTelegramCache()
+    }
 }
 
 /** The decrypted preview of [node], cached in memory (Safe previews are dropped when it locks). */

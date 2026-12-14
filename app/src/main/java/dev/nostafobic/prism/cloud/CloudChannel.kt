@@ -307,6 +307,8 @@ private suspend fun Cloud.open(master: ByteArray) {
         if (safeKeychain == null) runCatching { backend.texts(0).mapNotNull { CloudMessages.readKeychain(it.second, safe = true) }.lastOrNull()?.let(::foundSafe) }
         if (safeKeychain == null) safeState.value = SafePhase.NotSetUp
     }
+    // rc26 (owner's 8.37 GB): once opening has settled, Telegram's cache is trimmed if it's been six hours.
+    scope.launch { kotlinx.coroutines.delay(90_000); trimTelegramCache() }
     // Pick up changes made on another phone as they arrive.
     watcher?.invoke()
     watcher = telegram?.listen { update ->

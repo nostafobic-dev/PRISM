@@ -273,12 +273,17 @@ internal fun MenuRow(@DrawableRes icon: Int, text: String, danger: Boolean, onCl
 }
 
 @Composable
-internal fun NameDialog(title: String, initial: String, action: String, dismiss: () -> Unit, done: (String) -> Unit) {
+internal fun NameDialog(title: String, initial: String, action: String, dismiss: () -> Unit, taken: (String) -> String? = { null }, done: (String) -> Unit) {
     var name by rememberSaveable { mutableStateOf(initial) }
+    // rc26: a name already used next to it says so as it's typed, and can't be chosen.
+    val clash = name.trim().takeIf { it.isNotEmpty() && it != initial.trim() }?.let(taken)
     GlassDialog(dismiss, title, actions = {
         GlassButton("Cancel", dismiss, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton(action, { done(name) }, kind = ButtonKind.Primary, enabled = name.isNotBlank() && '/' !in name)
-    }) { GlassField(name, { name = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "Name") }
+        GlassButton(action, { done(name) }, kind = ButtonKind.Primary, enabled = name.isNotBlank() && '/' !in name && clash == null)
+    }) {
+        GlassField(name, { name = it.take(200) }, Modifier.fillMaxWidth(), placeholder = "Name")
+        clash?.let { dev.nostafobic.prism.design.ErrorNote(it) }
+    }
 }
 
 /**

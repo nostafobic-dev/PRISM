@@ -455,7 +455,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     }
     }
 
-    if (newFolder && folderId != null) NewFolderDialog(encrypted, safe, { newFolder = false }) { name, enc ->
+    if (newFolder && folderId != null) NewFolderDialog(encrypted, safe, { newFolder = false }, taken = { cloudNameTaken(index, folderId, it) }) { name, enc ->
         newFolder = false
         cloud.makeFolder(folderId, name, enc, space) { error -> if (error != null) toast.show(error, error = true) }
     }
@@ -537,9 +537,9 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
         }
     }
     renaming?.let { node ->
-        NameDialog("Rename", node.name, "Rename", { renaming = null }) { name ->
+        NameDialog("Rename", node.name, "Rename", { renaming = null }, taken = { cloudNameTaken(index, node.parent, it, except = node.id) }) { name ->
             renaming = null
-            cloud.rename(node.id, name.trim(), space); stop()
+            cloud.rename(node.id, name.trim(), space) { error -> if (error != null) toast.show(error, error = true) }; stop()
         }
     }
     if (details) {

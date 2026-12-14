@@ -15,7 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -55,18 +55,21 @@ private suspend fun Cloud.fetchNow(asked: CloudNode, space: CloudSpace): File {
     } else asked
     val folder = File(context.cacheDir, (if (space == CloudSpace.Safe) "safe-open/" else "cloud-open/") + node.id).apply { mkdirs() }
     val target = File(folder, CloudEngine.sanitize(node.name))
-    if (target.isFile && target.length() == node.size) return target
+    // rc26: opened again, it counts as new for [StorageTidy.pruneOpened] (newest kept).
+    if (target.isFile && target.length() == node.size) return target.also { folder.setLastModified(System.currentTimeMillis()) }
     val transfer = CloudTransfer(CloudOp.newId(), node.name, upload = false, total = node.size, node = transferKey(space, asked.id))
     transferState.update { it + transfer }
     CloudService.start(context)
     try {
-        queue.withLock {
+        downloadGate.withPermit {
             set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
             val partial = File(folder, target.name + ".part")
             partial.outputStream().use { out -> engine.download(node, out) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } } }
             partial.renameTo(target)
             set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }
         }
+        // rc26 (owner's 8.37 GB): copies of opened cloud files are kept up to 1 GB, newest first; older ones go.
+        if (space == CloudSpace.Cloud) runCatching { dev.nostafobic.prism.StorageTidy.pruneOpened(folder.parentFile!!, dev.nostafobic.prism.StorageTidy.OPENED_KEEP, except = target) }
         PrismLog.i("cloud", "Downloaded ${node.id} (${node.size} bytes, ${node.parts.size} part(s))")
         return target
     } catch (e: Exception) {
@@ -181,6 +184,8 @@ suspend fun Cloud.save(node: CloudNode, destination: dev.nostafobic.prism.Destin
         withContext(Dispatchers.IO) { GrabFiles.existing(context, destination.copy(section = "Cloud"), node.name, node.size, inside) }?.let { return@async it }
         val file = fetchToCache(node, space)
         withContext(Dispatchers.IO) { GrabFiles.publish(context, file, destination.copy(section = "Cloud"), node.name, inside) }
+            // rc26 (owner's 8.37 GB): it's in Downloads now, so the copy fetched for it doesn't stay in PRISM's cache too.
+            .also { if (space == CloudSpace.Cloud) runCatching { file.parentFile?.deleteRecursively() } }
     }.also { d -> jobs += d; d.invokeOnCompletion { jobs.remove(d) } }.await()
 
 /**
@@ -202,3 +207,34 @@ fun Cloud.saveAll(files: List<Pair<CloudNode, List<String>>>, destination: dev.n
         withContext(Dispatchers.Main) { done(report) }
     }
 }
+
+/**
+ * rc26 (owner: "what's the reason behind this huge storage consumption?"): TDLib keeps what it fetched (every video
+ * streamed, every part read) in PRISM's cache until told otherwise. Trimmed to [TELEGRAM_CACHE_KEEP] at most every
+ * six hours when nothing is moving; [manual] (Settings › Clear downloaded copies) empties it. [done] gets the bytes
+ * left, or null when transfers or playback are running (then nothing is touched).
+ */
+fun Cloud.trimTelegramCache(manual: Boolean = false, done: (Long?) -> Unit = {}) {
+    val prefs = context.getSharedPreferences("cloud-cache", android.content.Context.MODE_PRIVATE)
+    val now = System.currentTimeMillis()
+    if (!manual && now - prefs.getLong("trimmed", 0) < TRIM_EVERY_MS) return
+    val busy = transferState.value.any { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running } ||
+        synchronized(readers) { readers.values.any { it.users.get() > 0 } }
+    val tdlib = telegram
+    if (busy || tdlib == null) { if (manual) done(null); return }
+    scope.launch {
+        val left = runCatching {
+            if (manual) tdlib.trimCache(0, 0, 0) else tdlib.trimCache(TELEGRAM_CACHE_KEEP, 2 * 24 * 3600, 3600)
+        }.onFailure { PrismLog.w("storage", "Telegram's cache couldn't be trimmed: ${it.javaClass.simpleName}") }.getOrNull()
+        if (left != null) {
+            prefs.edit().putLong("trimmed", now).apply()
+            PrismLog.i("storage", "Telegram's cache trimmed${if (manual) " (asked)" else ""}: ${dev.nostafobic.prism.StorageTidy.size(left)} left")
+        }
+        withContext(Dispatchers.Main) { done(left) }
+    }
+}
+
+/** rc26: what Telegram's cache may keep between trims (recent videos play again sooner), and how often it's trimmed. */
+const val TELEGRAM_CACHE_KEEP = 512L shl 20
+private const val TRIM_EVERY_MS = 6L * 3600 * 1000
+

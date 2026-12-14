@@ -174,7 +174,7 @@ notices on every side via `IncomingFiles`/`ShareNotices`; rc4: send/receive noti
 | `CloudUploadPicker.kt` (180) | `CloudUploadPicker` (Files browser as picker), `FolderUpload`, `FolderTwinsGate` |
 | `CloudSafeScreens.kt` (380) | `SafeGate`, `SafeSetup`, `SafeLocked`, `ForgotSafe`, `DeleteSafeDialog`, `SafeSettingsDialog`, `ChangeSafeSecret`, `SafeCopyOrMove`, `MoveAcross` (cloud ↔ Safe) |
 | `CloudSearchPage.kt` (80) | Search tab: `CloudSearchPage` |
-| `CloudBackupPage.kt` (340) | Backup tab: `BackupPage` (rc3: Active · Done · Failed by `BackupView`), `AutomaticBackupPanel`, `FolderBackupPanel`, `TransfersSummary`, `TransferCard`, `TransferLine`, `TransferGroupTitle` |
+| `CloudBackupPage.kt` (340) | Backup tab: `BackupPage` (rc3: Active · Done · Failed by `BackupView`), `AutomaticBackupPanel`, `FolderBackupPanel`, `TransfersSummary`, `TransferCard`, `TransferLine` (rc26: its own Stop → `Cloud.stopOne`), `TransferGroupTitle` |
 | `CloudFolderPages.kt` (140) | Full-page folder choices: `BackupFolderPage`, `PhoneFolderPage`, `CloudFolderPage` |
 | `CloudSettingsPage.kt` (230) | Settings tab: `CloudSettingsPage`, `CloudSettingsContent` (folder list, Tidy now, sign out, start over), `PhoneSpacePanel` (Free up space, Bring back, this phone's backups) |
 
@@ -193,11 +193,14 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  │                      engineFor, refresh; keyStep and channelChoice
  ├─ CloudAccount.kt     profile, logout, session ended, start over; tidying the log (tidyLog, loadTidy)
  ├─ CloudSafe.kt        the Safe: set up, unlock (passphrase, PIN, recovery, fingerprint), settings, reset, lock
- ├─ CloudFolders.kt     makeFolder, rename, move, delete, moveAcross (cloud ↔ Safe), ensureFolder, search, location
+ ├─ CloudFolders.kt     makeFolder, rename (rc26: a taken name refused, `takenNote`, one at a time on `folderOps`),
+ │                      move, delete, moveAcross (cloud ↔ Safe), ensureFolder, search, location
  ├─ CloudUploads.kt     upload, uploadFiles, uploadFolder(Into), uploadSources, previews sent after
- ├─ CloudDownloads.kt   fetchToCache, streams (streamReader, warmStream, nodeFor), safeImage, save, saveAll
+ ├─ CloudDownloads.kt   fetchToCache (rc26: its own `downloadGate`, beside the upload `queue`), streams (streamReader,
+ │                      warmStream, nodeFor), safeImage, save, saveAll; rc26: trimTelegramCache (TDLib's cache)
  ├─ CloudTransfers.kt   transfer list: jobs, stopTransfers, retry, clearFinished, journal/resumeUploads,
- │                      duplicates, folderTwins, bringBack, deletePhoneBackups
+ │                      duplicates, folderTwins, bringBack, deletePhoneBackups; rc26: stopOne/stoppable (one row's
+ │                      Stop), dropSharedCopy (a share-sheet copy goes once its upload ends)
  ├─ CloudPreviews.kt    thumbnail, cover/coverFor, preview of an upload, sharp previews, songCover
  ├─ Telegram.kt      TDLib client (TelegramCloud), flood waits; the only file that talks to Telegram
  ├─ UploadResumption.kt rc15: UploadRetry (bounded retries, which failures keep parts), UploadStops (the user's stop), SourceChangedException
@@ -225,7 +228,8 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
 (install from cloud).
 **Tests:** `CloudTest` (engine, crypto, index, backup; in-memory backend), `SafeScreensTest`, `SafeLockTypesTest`,
 `SecureKeysTest`, `Beta28Test`, `Beta34Test`, `Beta35Test`, `Beta51Test`, `Beta56Test`, `Beta72Test`, `Beta77Test`,
-`Beta79Test`, `Beta80Test`, `Beta88Test`, `Rc3Test` (Backup's views), `Rc20Test` (the folder backup notification).
+`Beta79Test`, `Beta80Test`, `Beta88Test`, `Rc3Test` (Backup's views), `Rc20Test` (the folder backup notification),
+`Rc26Test` (downloads beside uploads, taken names, one row's Stop, PRISM's storage).
 
 ---
 
@@ -325,6 +329,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | `TabDots.kt` | frame ← Hub (`Sharing`), Media (downloads), Cloud (transfers); Share, Broadcast, Backup sections | red dots |
 | `Models.kt` (`Preferences`, `GrabStore`) | everything | settings, queue |
 | `Storage.kt` | Media, Hub, Cloud, Files | where files are saved |
+| `StorageTidy.kt` | frame (start), Cloud (`pruneOpened`, `SHARED`) | rc26: PRISM's own storage: share-sheet copies and upload scratch left behind removed at start, opened copies capped, the beta log's "PRISM's storage" line |
 | `OpeningProgress.kt` | Cloud, Files, design | open progress rings |
 
 ---
@@ -383,6 +388,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Copy/move/ZIP of phone files: no progress, stops when the screen is left | `files/FileJobs.kt` (`FileJobs`, `FileJobService`), `FilesScreen.kt` (`BrowseList`), `files/PhoneFiles.kt` |
 | Folder backup only runs with Back up now (nothing goes up by itself) | `cloud/CameraBackup.kt` (`schedule`, `ensureScheduled`, `stop` must keep the automatic jobs while backup is on), `CrashLog.kt` (`PrismApplication` calls `ensureScheduled`), the phone's battery limits (`BackgroundGuide.kt`, shown in `FolderBackupPanel`) |
 | An interrupted upload starts over, sends parts again, or a changed file is mixed with old parts | `cloud/CloudEngine.kt` (`upload`/`uploadOnce`, `PartWriter` hashes), `cloud/UploadResumption.kt`, `cloud/UploadJournals.kt`, `cloud/CloudTransfers.kt` (`withJournal`, `resumeUploads`), `cloud/CloudUploads.kt`; DECISIONS N-281; `Rc15Test` |
+| PRISM takes a lot of storage (Android's Data / Cache) | the beta log's `storage` lines (`StorageTidy.kt`), `OpenWith.kt` (`copyIn` → share-cloud), `cloud/CloudTransfers.kt` (`dropSharedCopy`), `cloud/CloudDownloads.kt` (`trimTelegramCache`, cloud-open), `CloudSettingsPage.kt` (Clear downloaded copies) |
 | Cloud uploads slow (measure first) | beta log lines tagged `upload` (`cloud/UploadTrace.kt`, fed by `CloudEngine.upload`, `TelegramCloud.sendFile`/`awaitSent`, `Telegram.patiently`, the speed-limit listener in `CloudChannel.kt`); DECISIONS N-280 |
 | Connection drops in the background | `BackgroundGuide.kt`, `PhoneMaker.kt`, `cloud/CloudConnection.kt` (`reconnect`) |
 | Files list / access / sort / star | `FilesScreen.kt` (`BrowseList`, `AccessGate`), `files/PhoneFiles.kt`, `Explorer.kt` |

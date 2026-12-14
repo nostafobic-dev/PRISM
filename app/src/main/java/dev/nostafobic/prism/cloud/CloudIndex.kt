@@ -302,6 +302,13 @@ class CloudIndex {
     fun sources(): Set<String> = nodes.values.mapNotNullTo(HashSet()) { it.source }
 
     /** A name not used by another item in [parent]: "photo.jpg", "photo (2).jpg", … */
+    /**
+     * rc26 (owner: "it allows the user to create multiple folders with the same name"): what already has [name] in
+     * [parent] (folders and files, case aside, as [freeName] counts them), apart from [except]; null when it's free.
+     */
+    fun taken(parent: String, name: String, except: String? = null): CloudNode? =
+        children(parent).firstOrNull { it.id != except && it.name.lowercase() == name.lowercase() }
+
     fun freeName(parent: String, name: String): String {
         val taken = children(parent).mapTo(HashSet()) { it.name.lowercase() }
         if (name.lowercase() !in taken) return name

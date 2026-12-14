@@ -187,6 +187,15 @@ internal class Telegram(private val parameters: () -> TdApi.SetTdlibParameters) 
         }
     }
 
+    /**
+     * rc26 (owner's 8.37 GB): trims TDLib's own cache (pieces of files streamed or fetched, upload parts it kept) to
+     * [keepBytes], the most recently used kept, and drops what wasn't used for [ttlS] seconds; nothing touched in the
+     * last [immunityS] seconds goes. Every cloud file is in Telegram, so nothing here is the only copy. Returns the
+     * cache's size after.
+     */
+    suspend fun trimCache(keepBytes: Long, ttlS: Int, immunityS: Int): Long =
+        send(TdApi.OptimizeStorage(keepBytes, ttlS, -1, immunityS, null, null, null, false, 0)).size
+
     /** [send], waiting out Telegram's flood limits up to [patience] seconds in total (shown as a countdown). */
     suspend fun <T : TdApi.Object> sendPatiently(function: TdApi.Function<T>, patience: Int = TelegramLimits.PATIENCE_S): T =
         patiently(patience) { send(function) }

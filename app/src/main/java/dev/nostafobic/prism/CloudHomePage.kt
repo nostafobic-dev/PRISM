@@ -87,7 +87,7 @@ internal fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, 
             onSync = { cloud.refresh(); toast.show("Checking for changes") }, openSafe = openSafe, open = open,
             banner = { CloudConnectionCard(cloud, problem) }, albums = { CloudAlbums(cloud, version, open) })
     }
-    if (newFolder) NewFolderDialog(true, false, { newFolder = false }) { name, encrypted ->
+    if (newFolder) NewFolderDialog(true, false, { newFolder = false }, taken = { cloudNameTaken(cloud.engine?.index, CloudIndex.ROOT, it) }) { name, encrypted ->
         newFolder = false
         cloud.makeFolder(CloudIndex.ROOT, name, encrypted) { error -> if (error != null) toast.show(error, error = true) }
     }

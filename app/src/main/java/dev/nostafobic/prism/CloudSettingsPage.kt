@@ -17,6 +17,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -35,6 +36,7 @@ import dev.nostafobic.prism.cloud.forgetSafeKey
 import dev.nostafobic.prism.cloud.loadTidy
 import dev.nostafobic.prism.cloud.logout
 import dev.nostafobic.prism.cloud.tidyLog
+import dev.nostafobic.prism.cloud.trimTelegramCache
 import dev.nostafobic.prism.design.ButtonKind
 import dev.nostafobic.prism.design.GlassButton
 import dev.nostafobic.prism.design.GlassDialog
@@ -202,9 +204,21 @@ private fun CloudSettingsContent(cloud: Cloud, addFolder: () -> Unit) {
         SectionCard("This phone", icon = R.drawable.ic_phone) {
             // beta51: the phone maker's background switches, so the cloud stays connected while PRISM is in recents.
             GlassButton("Keep PRISM connected", { guide = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_battery, kind = ButtonKind.Secondary)
-            GlassButton("Clear downloaded copies", {
+            // rc26 (owner: "what's the reason behind this huge storage consumption?"): how much opened files and
+            // Telegram's own cache (videos streamed) take, and both cleared here.
+            var measured by remember { mutableStateOf(0) }
+            val copies by produceState<Long?>(null, measured) {
+                value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    listOf("cloud-open", "tdlib").sumOf { java.io.File(context.cacheDir, it).walkTopDown().filter { f -> f.isFile }.sumOf { f -> f.length() } }
+                }
+            }
+            GlassButton("Clear downloaded copies" + (copies?.takeIf { it >= 1L shl 20 }?.let { " · " + android.text.format.Formatter.formatShortFileSize(context, it) } ?: ""), {
                 java.io.File(context.cacheDir, "cloud-open").deleteRecursively()
-                toast.show("Copies of opened cloud files were removed from this phone")
+                cloud.trimTelegramCache(manual = true) { left ->
+                    measured++
+                    toast.show(if (left == null) "Copies of opened files were removed. Telegram's cache is cleared once nothing is uploading or playing."
+                        else "Copies of opened cloud files and Telegram's cache were removed from this phone")
+                }
             }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Secondary)
             GlassButton("Sign out of Telegram", { logout = true }, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Danger)
             Note("Signing out forgets the Telegram session and the keys here. Your files stay in Telegram.")

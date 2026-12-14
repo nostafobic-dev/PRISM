@@ -47,6 +47,7 @@ fun Cloud.upload(uris: List<Uri>, parent: String, space: CloudSpace = CloudSpace
         for ((transfer, uri) in items) {
             ensureActive()
             queue.withLock {
+                if (skipStopped(transfer.id)) return@withLock
                 set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
                 // The same file (by content) anywhere in this space isn't uploaded again (beta18); the phone copy stays.
                 alreadyThere(engine, space, transfer.total) { requireNotNull(context.contentResolver.openInputStream(uri)) { "File is unavailable." } }?.let { note ->
@@ -56,9 +57,11 @@ fun Cloud.upload(uris: List<Uri>, parent: String, space: CloudSpace = CloudSpace
                 }
                 runCatching {
                     // rc15 (N-281): an earlier attempt at the same file into the same folder carries on from its next part.
-                    val stops = UploadStops.probe()
-                    withJournal(engine, transfer.id, space, "uri:$uri", parent) { journal, resume ->
-                        engine.upload(source(uri, transfer.name), parent, journal, resume, stops) { done, total -> set(transfer.id) { it.copy(done = done, total = total) } }
+                    val stops = stopsFor(transfer.id)
+                    stoppable(transfer.id) {
+                        withJournal(engine, transfer.id, space, "uri:$uri", parent) { journal, resume ->
+                            engine.upload(source(uri, transfer.name), parent, journal, resume, stops) { done, total -> set(transfer.id) { it.copy(done = done, total = total) } }
+                        }
                     }
                 }.onSuccess { node ->
                     PrismLog.i("cloud", "Uploaded ${node.id} (${node.size} bytes) · parts ${node.parts.joinToString()}")
@@ -67,6 +70,7 @@ fun Cloud.upload(uris: List<Uri>, parent: String, space: CloudSpace = CloudSpace
                     if (removeOriginals && !removeOriginal(uri)) kept++
                 }.onFailure { e ->
                     if (e is CancellationException) throw e
+                    if (e is RowStoppedException) return@onFailure
                     PrismLog.w("cloud", "Upload failed (${transfer.total} bytes): ${authError(e)}", e)
                     set(transfer.id) { it.copy(state = CloudTransfer.State.Failed, error = authError(e)) }
                     // beta96: Retry on Backup sends it again.
@@ -104,6 +108,7 @@ private fun Cloud.uploadFilesIn(engine: CloudEngine, files: List<File>, parent: 
     transferJob(items.map { it.first.id }, space == CloudSpace.Safe) {
         for ((transfer, file) in items) queue.withLock {
             ensureActive()
+            if (skipStopped(transfer.id)) { after(file, false); return@withLock }
             set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
             // beta97 (owner: "if some files of the folder already exist in cloud, don't upload the files twice, instead,
             // move the existing files in that uploaded folder"): the cloud's copy moves here instead (asked first).
@@ -121,13 +126,16 @@ private fun Cloud.uploadFilesIn(engine: CloudEngine, files: List<File>, parent: 
                 after(file, true)
                 return@withLock
             }
-            val stops = UploadStops.probe()
+            val stops = stopsFor(transfer.id)
             val result = runCatching {
-                withJournal(engine, transfer.id, space, "file:${file.path}", parent) { journal, resume ->
-                    engine.upload(fileSource(file), parent, journal, resume, stops) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } }
+                stoppable(transfer.id) {
+                    withJournal(engine, transfer.id, space, "file:${file.path}", parent) { journal, resume ->
+                        engine.upload(fileSource(file), parent, journal, resume, stops) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } }
+                    }
                 }
             }
             (result.exceptionOrNull() as? CancellationException)?.let { throw it }
+            if (result.exceptionOrNull() is RowStoppedException) { after(file, false); return@withLock }
             if (result.isSuccess) { set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed(space) }
             else {
                 PrismLog.w("cloud", "Upload failed (${transfer.total} bytes): ${authError(result.exceptionOrNull()!!)}", result.exceptionOrNull())
@@ -200,13 +208,16 @@ fun Cloud.uploadFolderInto(folder: File, parent: String, space: CloudSpace = Clo
 }
 
 /** Uploads already-built sources (folder backup: rows marked [CloudTransfer.backup]); returns how many succeeded. */
-suspend fun Cloud.uploadSources(sources: List<CloudSource>, parent: String, onEach: (CloudSource, Boolean) -> Unit = { _, _ -> }): Int {
+suspend fun Cloud.uploadSources(sources: List<CloudSource>, parent: String, onEach: (CloudSource, Boolean) -> Unit = { _, _ -> },
+    stopped: (CloudSource) -> Unit = {}): Int {
     val engine = engine ?: return 0
     var ok = 0
     for (source in sources) {
         val transfer = CloudTransfer(CloudOp.newId(), source.name, upload = true, total = source.size, backup = true)
         transferState.update { it + transfer }
         queue.withLock {
+            // rc26: its own Stop in Backup came first: this file waits for the next backup pass ([stopped]).
+            if (skipStopped(transfer.id)) { stopped(source); return@withLock }
             set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
             // A backed-up photo or file whose content is already in the cloud counts as backed up (beta18).
             alreadyThere(engine, CloudSpace.Cloud, source.size, source.open)?.let { note ->
@@ -224,11 +235,18 @@ suspend fun Cloud.uploadSources(sources: List<CloudSource>, parent: String, onEa
                     if (journals.claim(old.transfer)) try { if (engine.abandon(old.state)) PrismLog.i("cloud", "An older version's backup parts were deleted") ; old.file.delete() } finally { journals.release(old.transfer) }
                 }
             }
-            val stops = UploadStops.probe()
+            val stops = stopsFor(transfer.id)
             val result = runCatching {
-                withJournal(engine, transfer.id, CloudSpace.Cloud, from, parent) { journal, resume ->
-                    engine.upload(source, parent, journal, resume, stops) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } }
+                stoppable(transfer.id) {
+                    withJournal(engine, transfer.id, CloudSpace.Cloud, from, parent) { journal, resume ->
+                        engine.upload(source, parent, journal, resume, stops) { d, t -> set(transfer.id) { it.copy(done = d, total = t) } }
+                    }
                 }
+            }
+            if (result.exceptionOrNull() is RowStoppedException) {
+                PrismLog.i("backup", "One file stopped by its own Stop (${transfer.total} bytes); the backup goes on")
+                stopped(source)
+                return@withLock
             }
             if (result.isSuccess) {
                 ok++; set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed()

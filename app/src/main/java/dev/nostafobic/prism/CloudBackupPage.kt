@@ -38,6 +38,7 @@ import dev.nostafobic.prism.cloud.canRetry
 import dev.nostafobic.prism.cloud.clearFinished
 import dev.nostafobic.prism.cloud.retry
 import dev.nostafobic.prism.cloud.stopTransfers
+import dev.nostafobic.prism.cloud.stopOne
 import dev.nostafobic.prism.design.ButtonKind
 import dev.nostafobic.prism.design.EmptyState
 import dev.nostafobic.prism.design.GlassButton
@@ -109,9 +110,9 @@ internal fun TransfersSummary(list: List<CloudTransfer>, clear: () -> Unit) {
 
 /** One transfer as a card: name, state, and while it runs its progress, speed and time left (beta96: shown for every file). */
 @Composable
-internal fun TransferCard(t: CloudTransfer) {
+internal fun TransferCard(t: CloudTransfer, stop: (() -> Unit)? = null) {
     GlassPanel {
-        TransferLine(t)
+        TransferLine(t, stop = stop)
         if (t.state == CloudTransfer.State.Running) {
             GlassProgress(t.fraction)
             dev.nostafobic.prism.design.TransferRateNote(t.id, t.done, t.total)
@@ -122,10 +123,14 @@ internal fun TransferCard(t: CloudTransfer) {
     }
 }
 
-/** One transfer on a line: which way, its name, and its state or size. */
+/**
+ * One transfer on a line: which way, its name, and its state or size. rc26 (owner: "there is no individual stop
+ * uploading button in the backup section"): a waiting or running one has its own Stop at the end ([stop]).
+ */
 @Composable
-internal fun TransferLine(t: CloudTransfer, modifier: Modifier = Modifier) {
+internal fun TransferLine(t: CloudTransfer, modifier: Modifier = Modifier, stop: (() -> Unit)? = null) {
     val context = LocalContext.current
+    val active = t.state == CloudTransfer.State.Waiting || t.state == CloudTransfer.State.Running
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
         PrismIcon(if (t.upload) R.drawable.ic_cloud_upload else R.drawable.ic_download, null, size = 16.dp, tint = PrismColors.Muted)
         PrismText(t.name, Modifier.weight(1f), style = Prism.type.body, maxLines = 1)
@@ -139,6 +144,7 @@ internal fun TransferLine(t: CloudTransfer, modifier: Modifier = Modifier) {
             CloudTransfer.State.Failed -> PrismColors.Fault
             else -> PrismColors.Muted
         })
+        if (stop != null && active) dev.nostafobic.prism.design.PlainIconButton(R.drawable.ic_stop, "Stop ${t.name}", stop, tint = PrismColors.Fault)
     }
 }
 
@@ -189,11 +195,11 @@ internal fun BackupPage(cloud: Cloud) {
                     item(key = "summary") { TransfersSummary(transfers, cloud::clearFinished) }
                     if (running.isNotEmpty()) {
                         item(key = "h-now") { TransferGroupTitle("Now", running.size) }
-                        items(running, key = { "t-" + it.id }) { t -> Box(Modifier.animateItem()) { TransferCard(t) } }
+                        items(running, key = { "t-" + it.id }) { t -> Box(Modifier.animateItem()) { TransferCard(t, stop = { cloud.stopOne(t.id) }) } }
                     }
                     if (waiting.isNotEmpty()) {
                         item(key = "h-waiting") { TransferGroupTitle("Waiting", waiting.size) }
-                        items(waiting, key = { "t-" + it.id }) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs)) }
+                        items(waiting, key = { "t-" + it.id }) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs), stop = { cloud.stopOne(t.id) }) }
                     }
                 }
             }

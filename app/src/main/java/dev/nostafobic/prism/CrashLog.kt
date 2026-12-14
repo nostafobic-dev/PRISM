@@ -18,6 +18,9 @@ class PrismApplication : Application() {
         runCatching { dev.nostafobic.prism.cloud.CameraBackup.ensureScheduled(this) }
         // rc17: a received file left half-written in Received when PRISM closed is removed.
         runCatching { HubReceived.clearLeftovers(this) }
+        // rc26 (owner's 8.37 GB of Data): copies and work files nothing uses any more go, and the beta log says where
+        // PRISM's storage goes.
+        runCatching { StorageTidy.run(this) }
         dev.nostafobic.prism.design.PrismHaptics.load(this)
         // rc18: the day and night themes' textures are made in the background now, so the first screen has its texture.
         Thread({

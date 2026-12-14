@@ -2,6 +2,34 @@
 
 Newest first.
 
+## 2.0.0-rc26 · 2026-12-14
+
+The owner's batch before stable: "I can't see/download any photos/videos/any files while uploading anything. Can it be fixed or is it telegram restriction? … it allows the user to create multiple folders with under same name … there is no individual stop uploading button in the backup section … what's the reason behind this huge storage consumption?" (Android: Data 8.37 GB, Cache 0 B).
+
+**Photos, videos and downloads open while something uploads**
+- Not a Telegram limit: PRISM ran downloads on the same one-at-a-time queue as uploads, so opening a photo waited for the whole upload (your log: nine photos held for 100 s by a 4.7 GB backup, all done within 10 s of Stop). Downloads now have their own lane, three at a time, beside the upload. Telegram sends and receives over separate connections.
+
+**One name per folder**
+- New folder and Rename say "A folder called “Photos” is already here. Choose another name." as you type (any mix of capitals counts), and Create or Rename stays off until the name is free. Two quick taps on Create no longer make two folders.
+- A folder or file moved next to one with the same name takes "Name (2)".
+
+**Stop one transfer**
+- Every waiting or running upload and download in Backup (Active) has its own Stop. Only that file stops; the rest carry on. A stopped upload's parts already sent are removed from Telegram, as with Stop all. A folder-backup file you stop is tried again on the next backup run.
+
+**PRISM's storage**
+- What filled it: a file shared into PRISM Cloud from another app is copied into PRISM first, so its upload can carry on after PRISM closes. If that upload was carried on after a restart, or stopped, the copy stayed for good, and Clear cache can't reach it (your log: an 8.8 GB video at 12:16; 8.23 GiB plus about 140 MB of PRISM's own data is the 8.37 your phone shows). The copy now goes when its upload finishes or stops, and copies nothing uses any more go when PRISM starts. **Your 8 GB comes back the first time you open rc26.**
+- The cache (what Clear cache removed, about 16 GB by your log's free space) was Telegram's copies of videos you streamed and files PRISM opened. Telegram's cache is now trimmed to 512 MB every six hours when nothing is moving, copies of opened cloud files are kept up to 1 GB (newest first), a file saved to Downloads doesn't keep a second copy in the cache, and upload scratch files left by a PRISM that closed mid-way are removed at start.
+- Cloud › Settings › This phone: "Clear downloaded copies" shows how much they take and also empties Telegram's cache.
+- The beta log now says where PRISM's storage goes at each start ("PRISM's storage: files … · cache …", folder names only).
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc26 (334)`.
+- [ ] Android's Settings › Apps › PRISM › Storage: open PRISM once, wait a minute, look again: Data is back to a few hundred MB.
+- [ ] Start a big upload (a long video), then open a few cloud photos and a video, and save one file: they open and save while the upload goes on.
+- [ ] Cloud explorer: New folder with the name of a folder already there (try other capitals too): the dialog says so and Create stays off. Rename a folder to a sibling's name: the same.
+- [ ] Upload three files; in Backup › Active tap Stop on the second (waiting), then on the first (running): only they stop; the third uploads. Stop a folder-backup file: the backup goes on with the next.
+- [ ] Cloud › Settings › This phone: the Clear downloaded copies button shows a size; tap it: the size drops.
+
 ## 2.0.0-rc25 · 2026-12-14
 
 The owner's batch of 2026-12-13 (› rc25 plan in NEXT_SESSION): "in pitlane theme, the video buffering logo animates in white colour, while it should be purple/violate. Also, to video watching-time indicator in continue watching list (check the other themes too). Also, the app opening animation lags just before it finishes it (when vibrates) … It's like a mini stutter. … I can still notice some stuttering while switching tabs/sides. One more thing, when I swipe to switch tabs, some buttons got smaller and curved. Fix them (example: the broadcast tab logo in hub)." And: fix the four themes whose colours are hard to read (Matcha, Zest, Murano, Pitlane) with the colours in `docs/redesign/theme-roles.json`. No redesign work (N-293). Decisions N-294 to N-298.

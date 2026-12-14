@@ -32,6 +32,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.prism.cloud.Cloud
 import dev.nostafobic.prism.cloud.CloudIndex
+import dev.nostafobic.prism.cloud.CloudOp
+import dev.nostafobic.prism.cloud.takenNote
+import dev.nostafobic.prism.design.ErrorNote
 import dev.nostafobic.prism.cloud.CloudNode
 import dev.nostafobic.prism.cloud.CloudSpace
 import dev.nostafobic.prism.cloud.engineFor
@@ -151,27 +154,34 @@ internal fun CloudFolderPicker(cloud: Cloud, space: CloudSpace, moving: List<Str
         if (across) { if (space == CloudSpace.Cloud && !index.encrypts(at)) WarningNote("Files here are stored as they are, not encrypted.") }
         else if (space == CloudSpace.Cloud && nodes.any { !it.folder && index.encrypts(at) != it.encrypted }) WarningNote("Files keep how they were uploaded: encrypted ones stay encrypted, others stay as they are. Upload again to change that.")
     }
-    if (creating) NameDialog("New folder", "", "Create", { creating = false }) { name ->
+    if (creating) NameDialog("New folder", "", "Create", { creating = false }, taken = { cloudNameTaken(index, at, it) }) { name ->
         creating = false
         cloud.makeFolder(at, name.trim(), index.encrypts(at), space) { error -> if (error != null) toast.show(error, error = true) }
     }
 }
 
 @Composable
-internal fun NewFolderDialog(parentEncrypted: Boolean, safe: Boolean, dismiss: () -> Unit, create: (String, Boolean) -> Unit) {
+internal fun NewFolderDialog(parentEncrypted: Boolean, safe: Boolean, dismiss: () -> Unit, taken: (String) -> String? = { null }, create: (String, Boolean) -> Unit) {
     var name by rememberSaveable { mutableStateOf("") }
     var encrypted by rememberSaveable { mutableStateOf(parentEncrypted) }
+    // rc26 (owner: "it allows the user to create multiple folders with the same name"): said as it's typed.
+    val clash = name.trim().takeIf { it.isNotEmpty() }?.let(taken)
     GlassDialog(dismiss, "New folder", actions = {
         GlassButton("Cancel", dismiss, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton("Create", { create(name, safe || encrypted) }, kind = ButtonKind.Primary, enabled = name.isNotBlank())
+        GlassButton("Create", { create(name, safe || encrypted) }, kind = ButtonKind.Primary, enabled = name.isNotBlank() && clash == null)
     }) {
         GlassField(name, { name = it.take(120) }, Modifier.fillMaxWidth(), placeholder = "Folder name")
+        clash?.let { ErrorNote(it) }
         if (!safe) {
             ToggleRow("Encrypt files in this folder", "Recommended. Can't be changed later.", encrypted, { encrypted = it })
             if (!encrypted) WarningNote("Files in this folder are uploaded as they are. Anyone who gets into your Telegram account, and Telegram itself, can see them, and you can open them in Telegram's own apps. The folder's name stays private.")
         }
     }
 }
+
+/** rc26: what the naming dialogs say when [name] is already used in [parent] of [index] (null: it's free). */
+internal fun cloudNameTaken(index: CloudIndex?, parent: String, name: String, except: String? = null): String? =
+    index?.taken(parent, CloudOp.cleanName(name), except)?.let(::takenNote)
 
 /** beta50: a cloud video as the Library's card: its preview, resolution and length from what was saved with it. */
 @Composable

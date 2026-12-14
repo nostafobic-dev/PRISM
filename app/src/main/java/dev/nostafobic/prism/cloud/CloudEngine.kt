@@ -413,6 +413,8 @@ class CloudEngine(
     suspend fun move(id: String, parent: String) {
         val node = index.get(id) ?: return
         if (node.parent == parent || (node.folder && index.isInside(parent, id))) return
+        // rc26: never two of the same name side by side: one moved next to its namesake takes "Name (2)" first.
+        if (index.taken(parent, node.name, except = id) != null) commit(CloudOp.Rename(id, index.freeName(parent, node.name)))
         commit(CloudOp.Move(id, parent))
     }
 

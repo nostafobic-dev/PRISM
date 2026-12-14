@@ -298,7 +298,8 @@ object CameraBackup {
     }
 
     private suspend fun folder(engine: CloudEngine, parent: String, name: String, encrypted: Boolean): String =
-        engine.index.children(parent).firstOrNull { it.folder && it.name == name }?.id ?: engine.makeFolder(parent, name, encrypted).id
+        engine.index.children(parent).let { c -> c.firstOrNull { it.folder && it.name == name } ?: c.firstOrNull { it.folder && it.name.equals(name, ignoreCase = true) } }?.id
+            ?: engine.makeFolder(parent, name, encrypted).id
 
     /** One backup pass. Returns how many items were uploaded. [stopped] is checked between items. */
     suspend fun run(context: Context, stopped: () -> Boolean, progress: (Pass) -> Unit = {}): Int {
@@ -330,7 +331,8 @@ object CameraBackup {
             pass.start(item.name, item.size)
             val month = folder(engine, root, month(item.taken), settings.encrypt)
             val source = cloud.source(item.uri, item.name, item.key, item.taken)
-            if (cloud.uploadSources(listOf(source), month) == 1) uploaded++ else failed++
+            var stoppedOne = false
+            if (cloud.uploadSources(listOf(source), month, stopped = { stoppedOne = true }) == 1) uploaded++ else if (!stoppedOne) failed++
             pass.done(item.size)
             report(context, Status(System.currentTimeMillis(), uploaded, pending.size - i - 1, "Backing up…", running = true))
         }

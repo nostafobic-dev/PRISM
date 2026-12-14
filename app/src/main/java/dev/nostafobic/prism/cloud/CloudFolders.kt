@@ -16,16 +16,45 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
+/**
+ * rc26 (owner: "it allows the user to create multiple folders with the same name"): a name already used in that
+ * folder is refused with [takenNote] (the dialogs say so as you type; this catches a double tap and a change from
+ * another phone). One folder change at a time ([folderOps]), so two quick taps can't both find the name free.
+ */
 fun Cloud.makeFolder(parent: String, name: String, encrypted: Boolean, space: CloudSpace = CloudSpace.Cloud, done: (String?) -> Unit = {}) {
     val engine = engineFor(space) ?: return
     scope.launch {
-        val result = runCatching { engine.makeFolder(parent, name, encrypted) }
+        val result = runCatching {
+            folderOps.withLock {
+                val clean = CloudOp.cleanName(name)
+                engine.index.taken(parent, clean)?.let { throw CloudTransferException(takenNote(it)) }
+                engine.makeFolder(parent, clean, encrypted)
+            }
+        }
         changed(space)
         withContext(Dispatchers.Main) { done(result.exceptionOrNull()?.let(::authError)) }
     }
 }
 
-fun Cloud.rename(id: String, name: String, space: CloudSpace = CloudSpace.Cloud) { val e = engineFor(space) ?: return; scope.launch { runCatching { e.rename(id, name) }; changed(space) } }
+/** Renames [id]; a name another item in its folder has is refused (rc26), and [done] hears why. */
+fun Cloud.rename(id: String, name: String, space: CloudSpace = CloudSpace.Cloud, done: (String?) -> Unit = {}) {
+    val e = engineFor(space) ?: return
+    scope.launch {
+        val result = runCatching {
+            folderOps.withLock {
+                val node = e.index.get(id) ?: return@withLock
+                e.index.taken(node.parent, CloudOp.cleanName(name), except = id)?.let { throw CloudTransferException(takenNote(it)) }
+                e.rename(id, name)
+            }
+        }
+        changed(space)
+        withContext(Dispatchers.Main) { done(result.exceptionOrNull()?.let(::authError)) }
+    }
+}
+
+/** rc26: what the dialogs and a refused change say when [existing] already has the name. */
+fun takenNote(existing: CloudNode) = (if (existing.folder) "A folder" else "A file") + " called “${existing.name}” is already here. Choose another name."
+
 fun Cloud.move(id: String, parent: String, space: CloudSpace = CloudSpace.Cloud) { val e = engineFor(space) ?: return; scope.launch { runCatching { e.move(id, parent) }; changed(space) } }
 fun Cloud.delete(id: String, space: CloudSpace = CloudSpace.Cloud) { val e = engineFor(space) ?: return; scope.launch { runCatching { e.delete(id) }; changed(space) } }
 
@@ -64,11 +93,12 @@ fun Cloud.moveAcross(ids: List<String>, from: CloudSpace, to: CloudSpace, parent
         val cache = File(context.cacheDir, "move").apply { mkdirs() }
         for ((transfer, item) in items) queue.withLock {
             ensureActive()
+            if (skipStopped(transfer.id)) return@withLock
             val (node, path) = item
             set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
-            val result = runCatching {
+            val result = runCatching { stoppable(transfer.id) {
                 val encrypted = target.encrypts(parent)
-                if (node.folder) { ensureFolderIn(target, path + node.name, encrypted, parent); return@runCatching }
+                if (node.folder) { ensureFolderIn(target, path + node.name, encrypted, parent); return@stoppable }
                 // Room for one copy on the phone at a time (it's deleted before the next file).
                 if (cache.usableSpace < node.size + (64L shl 20)) throw CloudTransferException(
                     "Not enough free space on this phone to move it (it needs ${android.text.format.Formatter.formatShortFileSize(context, node.size)} for a moment).")
@@ -83,8 +113,10 @@ fun Cloud.moveAcross(ids: List<String>, from: CloudSpace, to: CloudSpace, parent
                 } finally { dir.deleteRecursively() }
                 // Stored over there: now it can go from here.
                 source.delete(node.id)
-            }
+            } }
             (result.exceptionOrNull() as? CancellationException)?.let { throw it }
+            // rc26: its own Stop: it stays where it was (a copy that reached the other side is kept there too).
+            if (result.exceptionOrNull() is RowStoppedException) return@withLock
             if (result.isSuccess) { moved++; set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) } }
             else {
                 failed++
@@ -110,7 +142,9 @@ suspend fun Cloud.ensureFolder(names: List<String>, encrypted: Boolean = true, f
 internal suspend fun Cloud.ensureFolderIn(engine: CloudEngine, names: List<String>, encrypted: Boolean, from: String): String {
     var parent = from
     for (name in names.filter { it.isNotBlank() }) {
-        parent = engine.index.children(parent).firstOrNull { it.folder && it.name == name }?.id ?: engine.makeFolder(parent, name, encrypted).id
+        // rc26: "photos" is taken as "Photos" (a new one would become "Photos (2)" and be made again each time).
+        parent = engine.index.children(parent).let { c -> c.firstOrNull { it.folder && it.name == name } ?: c.firstOrNull { it.folder && it.name.equals(name, ignoreCase = true) } }?.id
+            ?: engine.makeFolder(parent, name, encrypted).id
     }
     changed()
     return parent

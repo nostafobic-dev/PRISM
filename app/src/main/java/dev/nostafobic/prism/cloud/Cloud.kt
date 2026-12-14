@@ -177,7 +177,20 @@ class Cloud private constructor(internal val context: Context) {
     internal var keychain: Keychain? = null
     internal var pendingMaster: ByteArray? = null
     internal var account = ""
+    /** Uploads (and moves across) run one at a time on this queue. Downloads don't wait for it (rc26). */
     internal val queue = Mutex()
+    /**
+     * rc26 (owner: "I can't see/download any photos/videos/any files while uploading"): downloads had waited on [queue]
+     * behind the whole upload (their log: nine small photos held 100 s by a 4.7 GB backup, all done within 10 s of
+     * Stop). Telegram downloads and uploads over separate connections, so they now run beside uploads, a few at a time.
+     */
+    internal val downloadGate = kotlinx.coroutines.sync.Semaphore(DOWNLOADS_AT_ONCE)
+    /** rc26: new folders and renames one at a time, so a name is checked and taken in one step. */
+    internal val folderOps = Mutex()
+    /** rc26: rows the user stopped one by one in Backup ([stopOne]); a waiting one is skipped when its turn comes. */
+    internal val stoppedRows: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    /** rc26: the running transfer of each row ([stoppable]), so its Stop cancels that one alone. */
+    internal val rowJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
     internal var watcher: (() -> Unit)? = null
     private var saveJob: Job? = null
     // beta91: counted in bytes (they used to count pictures, so none was ever let go), now that previews are sharper.
@@ -272,6 +285,8 @@ class Cloud private constructor(internal val context: Context) {
     internal var coverFlush: Job? = null
 
     companion object {
+        /** rc26: downloads running at once, beside the upload queue. */
+        const val DOWNLOADS_AT_ONCE = 3
         /** The log is tidied by itself at most this often (beta72). */
         internal const val TIDY_EVERY_MS = 24 * 3_600_000L
         internal const val NO_COVER = "none"
