@@ -25,6 +25,9 @@ The owner's batch before stable: "I can't see/download any photos/videos/any fil
 **No box inside a held card**
 - In the see-through themes (Linen, Matcha, Murano, Obsidian, Velvet, Tide, Aurora), holding a big tile (Photos, Videos … on Files, Cloud and Share), an album or the Safe card (as at the start of a swipe) showed a square-cornered dark box inside it: Android's shadow under the card, which treats it as solid. The lifted card's shadow is now drawn only outside it and sinks with it. Dark and Light have solid cards, so it never showed there.
 
+**Smaller buttons on the Cloud card**
+- Upload, Folder and Sync are 48 dp pills with the icon beside the word, like PRISM's other buttons (they were 84 dp tiles with the icon above). On a narrow phone with large text the icon steps aside so the word stays whole, and with very large text the three stack one under another.
+
 **Test this**
 - [ ] **You → About PRISM** reads `2.0.0-rc26 (334)`.
 - [ ] Android's Settings › Apps › PRISM › Storage: open PRISM once, wait a minute, look again: Data is back to a few hundred MB.
@@ -33,6 +36,7 @@ The owner's batch before stable: "I can't see/download any photos/videos/any fil
 - [ ] Upload three files; in Backup › Active tap Stop on the second (waiting), then on the first (running): only they stop; the third uploads. Stop a folder-backup file: the backup goes on with the next.
 - [ ] Cloud › Settings › This phone: the Clear downloaded copies button shows a size; tap it: the size drops.
 - [ ] In Linen or Aurora: put a finger on the Photos tile on the Files tab and hold it, then swipe up: the tile sinks with a soft shadow under its edges and nothing dark shows inside it. The same on an album and on Cloud's Safe card.
+- [ ] Cloud: the card's Upload, Folder and Sync are slim pills in one row, and each still opens what it did. With Android's largest text size they stack and every word reads whole.
 
 ## 2.0.0-rc25 · 2026-12-14
 

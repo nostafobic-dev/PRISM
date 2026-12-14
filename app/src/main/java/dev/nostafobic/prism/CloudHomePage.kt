@@ -228,25 +228,55 @@ internal fun HeroCard(files: Long, folders: Int, size: String, onUpload: () -> U
             PrismText(if (files == 1L) "file" else "files", Modifier.padding(bottom = 10.dp), style = Prism.type.title, color = p.muted)
         }
         PrismText("in $folders folder${if (folders == 1) "" else "s"} · $size · safe in your account", style = Prism.type.callout, color = p.muted)
-        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-            HeroAction(R.drawable.ic_cloud_upload, "Upload", Modifier.weight(1f), onUpload)
-            HeroAction(R.drawable.ic_folder_add, "Folder", Modifier.weight(1f), onFolder)
-            HeroAction(R.drawable.ic_history, "Sync", Modifier.weight(1f), onSync)
+        // rc26: side by side while the three words fit whole; on a narrow phone with large text, one under another.
+        val actions = listOf(Triple(R.drawable.ic_cloud_upload, "Upload", onUpload), Triple(R.drawable.ic_folder_add, "Folder", onFolder),
+            Triple(R.drawable.ic_history, "Sync", onSync))
+        val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+        val wordStyle = Prism.type.label
+        val gap = with(androidx.compose.ui.platform.LocalDensity.current) { PrismSpace.s.roundToPx() }
+        androidx.compose.foundation.layout.BoxWithConstraints {
+            val widest = actions.maxOf { measurer.measure(it.second, wordStyle, maxLines = 1).size.width }
+            // Each pill has [gap] of room on either side of its word.
+            val slot = (constraints.maxWidth - 2 * gap) / 3
+            if (widest + 2 * gap <= slot) Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                actions.forEach { (icon, word, act) -> HeroAction(icon, word, Modifier.weight(1f), act) }
+            } else Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+                actions.forEach { (icon, word, act) -> HeroAction(icon, word, Modifier.fillMaxWidth(), act) }
+            }
         }
     }
 }
 
+/**
+ * rc26 (owner: "compact the buttons in the cloud card … looks classic"): a pill with the icon beside the word, as tall as
+ * the kit's buttons ([dev.nostafobic.prism.design.MinTouch]); it was an 84 dp tile with the icon above. Where the two
+ * don't fit side by side (a narrow phone, large text), the word alone.
+ */
 @Composable
 private fun HeroAction(@DrawableRes icon: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
     val p = Prism.palette
-    val shape = RoundedCornerShape(22.dp)
-    Column(
-        modifier.heightIn(min = 84.dp).prismClickable(label = label, depth = 0.94f, haptic = true, shape = shape, onClick = onClick)
-            .clip(shape).background(p.well, shape).padding(vertical = PrismSpace.m),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PrismSpace.s, Alignment.CenterVertically),
-    ) {
-        PrismIcon(icon, null, size = 22.dp, tint = p.ink)
-        PrismText(label, style = Prism.type.label, color = p.ink)
+    val shape = RoundedCornerShape(PrismRadius.control)
+    androidx.compose.ui.layout.Layout(
+        content = {
+            PrismIcon(icon, null, size = 18.dp, tint = p.ink)
+            PrismText(label, style = Prism.type.label, color = p.ink, maxLines = 1)
+        },
+        modifier = modifier.heightIn(min = dev.nostafobic.prism.design.MinTouch)
+            .prismClickable(label = label, haptic = true, shape = shape, onClick = onClick)
+            .clip(shape).background(p.well, shape).padding(horizontal = PrismSpace.s),
+    ) { (iconPart, wordPart), c ->
+        val gap = PrismSpace.xs.roundToPx() + 2.dp.roundToPx()
+        val glyph = iconPart.measure(androidx.compose.ui.unit.Constraints())
+        val both = glyph.width + gap + wordPart.maxIntrinsicWidth(c.maxHeight) <= c.maxWidth
+        val word = wordPart.measure(androidx.compose.ui.unit.Constraints(maxWidth = if (both) c.maxWidth - glyph.width - gap else c.maxWidth))
+        val inner = if (both) glyph.width + gap + word.width else word.width
+        val w = if (c.hasBoundedWidth) c.maxWidth.coerceAtLeast(inner) else inner
+        val h = maxOf(c.minHeight, glyph.height, word.height)
+        layout(w, h) {
+            var x = (w - inner) / 2
+            if (both) { glyph.place(x, (h - glyph.height) / 2); x += glyph.width + gap }
+            word.place(x, (h - word.height) / 2)
+        }
     }
 }
 

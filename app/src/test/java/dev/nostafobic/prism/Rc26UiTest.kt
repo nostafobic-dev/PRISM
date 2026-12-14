@@ -6,6 +6,21 @@ import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.unit.Density
+import dev.nostafobic.prism.design.Prism
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
@@ -143,6 +158,40 @@ class Rc26UiTest {
             val back = area(letGo, 542, 556) - area(resting, 542, 556)
             assertTrue("$theme: let go, the shadow is gone (${"%.2f".format(back)})", abs(back) < 0.5)
             println("rc26 lift $theme: inside ${"%.2f".format(inside)}, below ${"%.2f".format(below)}, after ${"%.2f".format(back)}")
+        }
+    }
+
+    /**
+     * rc26 (owner: "compact the buttons in the cloud card"): Upload, Folder and Sync are 48 dp pills with the icon beside
+     * the word; on a narrow phone with large text the words still fit whole.
+     */
+    @Test fun theCloudCardsButtonsAreCompactPillsAndTheirWordsFit() {
+        compose.setContent {
+            PrismTheme(look = PrismLooks.of("dark")) {
+                Column(Modifier.fillMaxSize().background(Prism.palette.background).verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // A 328 dp phone with ColorOS's larger text, and larger still; then this phone as it comes.
+                    for (scale in listOf(1.3f, 1.6f)) Box(Modifier.width(296.dp)) {
+                        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = scale)) {
+                            HeroCard(128, 6, "2.4 GB", {}, {}, {})
+                        }
+                    }
+                    HeroCard(128, 6, "2.4 GB", {}, {}, {})
+                }
+            }
+        }
+        compose.waitForIdle()
+        shoot("rc26-cloud-card-buttons")
+        for (word in listOf("Upload", "Folder", "Sync")) {
+            val buttons = compose.onAllNodes(hasClickAction() and hasText(word)).fetchSemanticsNodes()
+            assertEquals("three cards with $word", 3, buttons.size)
+            for (b in buttons) assertEquals("$word is 48 dp tall", 48f, b.size.height / context.resources.displayMetrics.density, 0.6f)
+            for (n in compose.onAllNodesWithText(word, useUnmergedTree = true).fetchSemanticsNodes()) {
+                val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+                n.config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+                val l = layouts.single()
+                assertFalse("$word is whole, not cut short", l.isLineEllipsized(0) || l.multiParagraph.intrinsics.maxIntrinsicWidth > l.size.width + 1)
+            }
         }
     }
 }
