@@ -22,6 +22,7 @@ import org.json.JSONObject
  * - **Where you stopped**, per file: videos a minute or longer and audio 20 minutes or longer resume there, with a
  *   "Resumed at … · Start over" chip ([resumed]); a file you'd almost finished starts from the beginning.
  * - **The audio track you picked**, per file, and its language for other files ([AUDIO_LANGUAGE]).
+ * - rc31: **the subtitle you picked**, per file ([saveSubtitle]): Off, a track of the file or a subtitle file you loaded.
  * - **The speed**: per file, and the last one you picked for files without one of their own.
  * - **Repeat and shuffle**, kept after PRISM closes.
  *
@@ -30,7 +31,9 @@ import org.json.JSONObject
  */
 internal object PlaybackMemory {
     data class Entry(val name: String, val position: Long, val duration: Long, val at: Long, val video: Boolean,
-        val uri: String = "", val speed: Float? = null, val audio: String? = null) {
+        val uri: String = "", val speed: Float? = null, val audio: String? = null,
+        /** rc31: the subtitle picked for this file ([PlayerSubtitles.encode]). */
+        val subtitle: String? = null) {
         /** Watched to the end, or close to it (the last 5 %, at least 30 s: credits). */
         val finished get() = duration > 0 && position >= duration - maxOf(30_000L, duration / 20)
         /** How far, 0 to 1, for the thin bar on a thumbnail. */
@@ -74,7 +77,7 @@ internal object PlaybackMemory {
             json.keys().forEach { k ->
                 val o = json.getJSONObject(k)
                 map[k] = Entry(o.optString("name", k), o.optLong("p"), o.optLong("d"), o.optLong("t"), o.optBoolean("v"), o.optString("u"),
-                    o.optDouble("s", Double.NaN).takeIf { !it.isNaN() }?.toFloat(), o.optString("a").ifBlank { null })
+                    o.optDouble("s", Double.NaN).takeIf { !it.isNaN() }?.toFloat(), o.optString("a").ifBlank { null }, o.optString("c").ifBlank { null })
             }
         }
         entries = map
@@ -88,7 +91,7 @@ internal object PlaybackMemory {
         val json = JSONObject()
         map.forEach { (k, e) ->
             json.put(k, JSONObject().put("name", e.name).put("p", e.position).put("d", e.duration).put("t", e.at).put("v", e.video).put("u", e.uri)
-                .apply { e.speed?.let { put("s", it.toDouble()) }; e.audio?.let { put("a", it) } })
+                .apply { e.speed?.let { put("s", it.toDouble()) }; e.audio?.let { put("a", it) }; e.subtitle?.let { put("c", it) } })
         }
         prefs(context).edit().putString("entries", json.toString()).apply()
         versionState.value++
@@ -137,6 +140,15 @@ internal object PlaybackMemory {
         if (key == null) return
         update(context, key) { old -> (old ?: Entry(name, 0, 0, System.currentTimeMillis(), true)).copy(audio = "${language.orEmpty()}|${label.orEmpty()}") }
     }
+
+    /** rc31: the subtitle picked for [key] (Off, a track of the file, a file loaded from the phone). */
+    fun saveSubtitle(context: Context, key: String?, name: String, choice: PlayerSubtitles.Choice) {
+        if (key == null) return
+        update(context, key) { old -> (old ?: Entry(name, 0, 0, System.currentTimeMillis(), true)).copy(subtitle = PlayerSubtitles.encode(choice)) }
+    }
+
+    /** rc31: what [saveSubtitle] kept for [key], if anything. */
+    fun subtitleFor(context: Context, key: String?): PlayerSubtitles.Choice? = PlayerSubtitles.decode(entry(context, key)?.subtitle)
 
     fun audioLanguage(context: Context): String? = prefs(context).getString(AUDIO_LANGUAGE, null)
     fun normalSpeed(context: Context): Float = prefs(context).getFloat(SPEED, 1f)

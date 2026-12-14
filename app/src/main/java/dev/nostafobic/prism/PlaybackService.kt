@@ -52,7 +52,9 @@ class PlaybackService : MediaSessionService() {
         // beta90: "Up next" between videos (UpNext); songs play straight on.
         upNext = UpNext(player, sleepsAtEnd = { sleepState.value.endOfItem }, onSleep = { clearSleep() }).also(player::addListener)
         // beta88 (owner: "the subtitles aren't working"): a subtitle track is turned on once each file's tracks are known.
-        player.addListener(PlayerSubtitles.AutoOn(player, { playerPrefs.getString(PlayerSubtitles.KEY, null) }, { PlayerSubtitles.phoneLanguages(this) }))
+        // rc31: a file's own pick first (PlaybackMemory.subtitleFor).
+        player.addListener(PlayerSubtitles.AutoOn(player, { playerPrefs.getString(PlayerSubtitles.KEY, null) }, { PlayerSubtitles.phoneLanguages(this) },
+            own = { PlaybackMemory.subtitleFor(this, PlaybackMemory.keyOf(player.currentMediaItem)) }))
         player.addListener(object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 // "End of item" sleep: stop when the item that was playing finishes.

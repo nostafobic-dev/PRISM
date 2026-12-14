@@ -94,17 +94,97 @@ internal object PlayerSubtitles {
 
     /**
      * The playback service's helper: Media3 turns a track on only when the file marks it "default", and most don't, so
-     * once a file's tracks are known [turnOn] runs, once per file ([remembered] and [phone] are read then).
+     * once a file's tracks are known [turnOn] runs, once per file ([remembered] and [phone] are read then). rc31: a
+     * file's own pick ([own], kept by [PlaybackMemory]) comes first, whatever was turned on by itself.
      */
-    class AutoOn(private val player: androidx.media3.common.Player, private val remembered: () -> String?, private val phone: () -> List<String>) :
-        androidx.media3.common.Player.Listener {
+    class AutoOn(
+        private val player: androidx.media3.common.Player, private val remembered: () -> String?, private val phone: () -> List<String>,
+        private val own: () -> Choice? = { null },
+    ) : androidx.media3.common.Player.Listener {
         private var done = false
         override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
             if (done || tracks.groups.none { it.type == androidx.media3.common.C.TRACK_TYPE_TEXT }) return
             done = true
+            own()?.let { if (restore(player, it)) return }
             turnOn(player, remembered(), phone())
         }
         override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) { done = false }
+    }
+
+    /**
+     * rc31 (owner: "PRISM doesn't remember which subtitle I used last time", for one video): the subtitle picked for one
+     * file, put back when it's opened again. A track of the file is known by its language, label and which of the tracks
+     * alike it was ([nth]: two unnamed English tracks, full and SDH); a file loaded from the phone by its address.
+     */
+    sealed interface Choice {
+        data object Off : Choice
+        data class Track(val language: String, val label: String, val nth: Int) : Choice
+        data class File(val uri: String, val mime: String, val label: String) : Choice
+    }
+
+    /** [choice] as kept in [PlaybackMemory] (a small JSON object). */
+    fun encode(choice: Choice): String = org.json.JSONObject().apply {
+        when (choice) {
+            Choice.Off -> put("k", "off")
+            is Choice.Track -> put("k", "track").put("l", choice.language).put("n", choice.label).put("i", choice.nth)
+            is Choice.File -> put("k", "file").put("u", choice.uri).put("m", choice.mime).put("n", choice.label)
+        }
+    }.toString()
+
+    /** What [encode] wrote, or null for anything else. */
+    fun decode(text: String?): Choice? = runCatching {
+        val o = org.json.JSONObject(text ?: return null)
+        when (o.optString("k")) {
+            "off" -> Choice.Off
+            "track" -> Choice.Track(o.optString("l"), o.optString("n"), o.optInt("i"))
+            "file" -> Choice.File(o.getString("u"), o.optString("m"), o.optString("n")).takeIf { it.uri.isNotBlank() }
+            else -> null
+        }
+    }.getOrNull()
+
+    /** The playable subtitle tracks of [player]'s file, in order: ("group:track", its format). */
+    private fun textTracks(player: androidx.media3.common.Player): List<Pair<String, androidx.media3.common.Format>> =
+        player.currentTracks.groups.flatMapIndexed { g, group ->
+            if (group.type != androidx.media3.common.C.TRACK_TYPE_TEXT) emptyList()
+            else (0 until group.length).filter { group.isTrackSupported(it) }.map { t -> "$g:$t" to group.getTrackFormat(t) }
+        }
+
+    private fun language(format: androidx.media3.common.Format) = format.language?.takeIf { it.isNotBlank() && it != "und" }.orEmpty()
+    private fun alike(format: androidx.media3.common.Format, language: String, label: String) =
+        (if (language.isEmpty()) language(format).isEmpty() else same(format.language, language)) && format.label.orEmpty() == label
+
+    /** The [Choice] that picking [id] ("group:track"; null for Off) in [player]'s file makes. */
+    fun choiceOf(player: androidx.media3.common.Player, id: String?): Choice? {
+        if (id == null) return Choice.Off
+        val tracks = textTracks(player)
+        val format = tracks.firstOrNull { it.first == id }?.second ?: return null
+        val language = language(format)
+        val label = format.label.orEmpty()
+        val nth = tracks.filter { alike(it.second, language, label) }.indexOfFirst { it.first == id }.coerceAtLeast(0)
+        return Choice.Track(language, label, nth)
+    }
+
+    /** The track [choice] names in [tracks] ("group:track"), or null when the file has none like it. */
+    fun find(tracks: List<Pair<String, androidx.media3.common.Format>>, choice: Choice): String? = when (choice) {
+        Choice.Off -> null
+        is Choice.Track -> tracks.filter { alike(it.second, choice.language, choice.label) }.let { it.getOrNull(choice.nth) ?: it.firstOrNull() }?.first
+        is Choice.File -> tracks.firstOrNull { it.second.label == choice.label }?.first
+    }
+
+    /** Shows [choice] in [player]: Off turns subtitles off, a track is chosen. False if the file has no such track. */
+    fun restore(player: androidx.media3.common.Player, choice: Choice): Boolean {
+        val text = androidx.media3.common.C.TRACK_TYPE_TEXT
+        if (choice == Choice.Off) {
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverridesOfType(text).setTrackTypeDisabled(text, true).build()
+            return true
+        }
+        val id = find(textTracks(player), choice) ?: return false
+        val (g, t) = id.split(':').map(String::toInt)
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(text, false)
+            .setOverrideForType(androidx.media3.common.TrackSelectionOverride(player.currentTracks.groups[g].mediaTrackGroup, t))
+            .build()
+        return true
     }
 
     /** Whether two language codes name the same language ("en", "en-US", "eng" all do). */

@@ -2,6 +2,34 @@
 
 Newest first.
 
+## 2.0.0-rc31 · 2026-12-14
+
+The owner (with a screen recording and two screenshots): "Fix the transition effect while minimizing a video, the screen should stay static without showing any transition effect or black flash screen that feels like stuttering. Look for similar issues and fix them all. Also, the audio text went vertical suddenly … This is only happening with the larger ones. … Also, prism doesn't remember which subtitle I used last time (talking about individual video)." The same message asked for several Telegram accounts at once: that is planned (N-305) and is built from rc32, in parts.
+
+**Minimizing a sideways video, and opening it again from the small box**
+- Why: measured frame by frame in your recording. Android's part was already a quick cut; the turn you saw was PRISM's own. After the screen turned upright, PRISM drew the picture as it had been (turned on its side, full size) on black and spun it into place, and only then did the page appear and the picture shrink into the box. Opening the box again grew the video upright, waited about a second on black, then turned and spun again.
+- Now nothing spins after any turn of the screen: the picture is simply in its new place (also when you tap full screen, or turn the phone).
+- Minimizing from full screen: the picture keeps going down and in as you let go, and the app is there with the small box holding the video. No upright step on black, no turn.
+- Tapping or swiping up the small box of a wide video opens it in full screen at once, showing the box's picture until the video draws. Upright videos still grow out of the box as before.
+- PRISM's main screen and the broadcast watch screen ask Android for a cut instead of its turning picture too, so coming back from a sideways video (or turning the phone) doesn't show the old screen turning over black.
+
+**A long audio track's name**
+- Why: in Audio and subtitles, the chosen track's name sits beside "Audio". It was allowed to take the whole row, so "Audio" was squeezed into a column of letters.
+- Now the name takes at most half the row and ends in "…"; the title keeps its line. The same in every settings section that shows its choice at the end (themes, the app lock's delay).
+
+**The subtitle you picked, per video**
+- Why: PRISM remembered only one subtitle language for all videos. A video with two English tracks (full and SDH), a track you chose for that one video only, Off for one video, or a subtitle file you loaded came back as something else.
+- Now each video keeps its own: the exact track (by language, name and which of the look-alikes), Off, or the subtitle file you loaded from the phone (while the phone still lets PRISM read it). Other videos still start in the language you picked last.
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc31 (339)`.
+- [ ] Play a wide video (it goes full screen). Swipe down the middle or press Back: the picture drops and you're on the page with the small box playing. No turning picture, no spin, no black moment.
+- [ ] Tap the small box: the video is in full screen at once. Same with a swipe up on the box. With the rotate lock on, or an upright video, it grows out of the box as before.
+- [ ] In full screen, tap the full screen button off and on, and turn the phone (auto-rotate on): the picture is in its new place without spinning.
+- [ ] A broadcast you watch: full screen on and off, no turning picture over black.
+- [ ] Audio and subtitles on the video with the long track names: "Audio" on one line, the track's name cut short with "…".
+- [ ] Pick the second English subtitle (or Off) in one video, close it, play another video, then open the first again: it's back on the one you picked. Load a subtitle file into a video, close and reopen it: the file is on again.
+
 ## 2.0.0-rc30 · 2026-12-14
 
 The owner: "Our stable version is almost ready, now we need to work on smoothness. 1. The transitions are not seamless, it feels like there's a tiny stutter before ending transition (video attached). 2. Similar stutter detected in the progress bar of the storage info card (video attached). 3. Look for similar lags, stutter across the app and fix and ensure a seamless navigation and a smooth experience. 4. I don't like the fonts of linen and velvet, they looks cheap, use bold, modern fonts."

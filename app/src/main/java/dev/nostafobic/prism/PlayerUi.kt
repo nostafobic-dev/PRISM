@@ -245,13 +245,6 @@ internal interface PlayerActions {
     fun toggleRotationLock() {}
     /** beta89: the window lets the page behind show (while shrinking into the floating box or growing out of it), or not. */
     fun see(through: Boolean) {}
-    /** beta89: turns the screen upright (a sideways video minimizes upright, so the page behind is never shown sideways). */
-    fun upright() {}
-    /**
-     * beta95: shows the picture's current frame over it ([VideoHandoff]) while the screen turns, so no stretched frame
-     * shows. True when a frame is being read (it arrives a moment later).
-     */
-    fun holdFrame(): Boolean = false
     /** beta89: the player has grown out of the floating box and covers the screen: it can turn sideways now if the video is wide. */
     fun settled() {}
     /** beta89: back to the beginning of a file that was resumed where it was stopped. */
@@ -286,7 +279,6 @@ internal fun PlayerUi(
     tint: Color?,
     fullscreen: Boolean,
     thumbnail: suspend (QueueEntry) -> ImageBitmap?,
-    rotation: Int = 0,
     /** beta47: where the floating mini player was when it was tapped (window pixels), to grow the video out of it. */
     fromMini: androidx.compose.ui.geometry.Rect? = null,
     surface: @Composable (Modifier) -> Unit,
@@ -336,13 +328,14 @@ internal fun PlayerUi(
             PrismHaptics.select(haptics)
             scope.launch {
                 if (latestFullscreen && view.video) {
-                    // beta95: the frame of this moment covers the picture while the screen turns upright.
-                    val before = VideoHandoff.serial
-                    if (actions.holdFrame()) kotlinx.coroutines.withTimeoutOrNull(160) { androidx.compose.runtime.snapshotFlow { VideoHandoff.serial }.first { it != before } }
-                    actions.upright()
-                    kotlinx.coroutines.withTimeoutOrNull(1_500) { androidx.compose.runtime.snapshotFlow { latestFullscreen }.first { !it } }
-                    launch { pull.animateTo(0f, tween(260)) }
-                    delay(90)
+                    // rc31 (owner: minimizing showed the screen turning over black, then the picture spinning and the
+                    // page popping in; N-304): no upright detour. The pull goes on down and in, and the player closes
+                    // from full screen onto the floating box (its frame goes with it): one cut, which Android makes once
+                    // the page has drawn, so nothing turns or flashes black on the way.
+                    pull.animateTo(1f, tween(((1f - pull.value) * FULLSCREEN_DROP_MS).toInt().coerceAtLeast(90), easing = androidx.compose.animation.core.FastOutLinearInEasing))
+                    MiniBox.handoff = android.os.SystemClock.uptimeMillis()
+                    actions.minimize()
+                    return@launch
                 }
                 MiniBox.incoming = true
                 actions.see(true)
@@ -408,7 +401,7 @@ internal fun PlayerUi(
             shape = RoundedCornerShape(28.dp * t.coerceAtMost(0.3f) / 0.3f); clip = t > 0f
         }) {
             // beta21: video always fills the screen, upright or sideways as the video is; its options are in the menu.
-            if (view.video) VideoStage(view, clock, actions, surface, fullscreen = fullscreen, rotation = rotation, openOptions = { options = true },
+            if (view.video) VideoStage(view, clock, actions, surface, fullscreen = fullscreen, openOptions = { options = true },
                 minimizer = minimizer, modifier = Modifier.fillMaxSize(),
                 shrink = { shrink.value }, fromMini = fromMini, onMinimize = minimizeVideo,
                 fill = fill, zoomable = zoomable, onFill = { fill = it })
@@ -923,6 +916,8 @@ internal fun pinchFill(ratio: Float, filling: Boolean): Boolean = when {
 
 /** How long "Zoomed to fill" or "Original" shows after a change. */
 internal const val ZOOM_NOTE_MS = 1_400L
+/** rc31: how long the full-screen pull takes to finish its way down and in once let go (from where the finger left it). */
+internal const val FULLSCREEN_DROP_MS = 200
 
 /** rc23: "Zoomed to fill" or "Original", over the video for a moment (and read out by screen readers). */
 @Composable
@@ -942,7 +937,7 @@ private fun ZoomNote(text: String, modifier: Modifier) {
  */
 @Composable
 private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActions, surface: @Composable (Modifier) -> Unit,
-    fullscreen: Boolean, rotation: Int, openOptions: () -> Unit, modifier: Modifier, minimizer: VideoMinimizer? = null,
+    fullscreen: Boolean, openOptions: () -> Unit, modifier: Modifier, minimizer: VideoMinimizer? = null,
     shrink: () -> Float = { 0f }, fromMini: androidx.compose.ui.geometry.Rect? = null, onMinimize: () -> Unit = actions::minimize,
     fill: Boolean = false, zoomable: Boolean = false, onFill: (Boolean) -> Unit = {}) {
     var chrome by remember { mutableStateOf(true) }
@@ -971,11 +966,6 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     val seekTo = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     val showChrome = (chrome || !view.playing || scrubbing) && !locked
     val reduced = rememberReducedMotion()
-    val turn = remember { Animatable(0f) }
-    val grow = remember { Animatable(1f) }
-    val lastWidth = remember { mutableIntStateOf(0) }
-    val turnedFrom = remember { mutableIntStateOf(rotation) }
-    val currentRotation by androidx.compose.runtime.rememberUpdatedState(rotation)
     // rc23: where each touch went down, and the bands at the screen's edges where the system's own swipes start.
     val downY = remember { FloatArray(1) }
     val edges by androidx.compose.runtime.rememberUpdatedState(systemEdgeBands())
@@ -1153,9 +1143,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         }
         // While the picture shrinks toward the floating box, it unzooms in the first quarter of the way.
         val zoomed = { zoom.value + (1f - zoom.value) * (shrink() * 4f).coerceIn(0f, 1f) }
-        // It fades while the picture shrinks away and while the screen turns (it's drawn at the picture's new place at once).
-        if (view.ambient) AmbientGlow(light, view.aspect,
-            { (1f - shrink()).coerceIn(0f, 1f) * (1f - kotlin.math.abs(turn.value) / 90f).coerceIn(0f, 1f) }, Modifier.fillMaxSize())
+        // It fades while the picture shrinks away.
+        if (view.ambient) AmbientGlow(light, view.aspect, { (1f - shrink()).coerceIn(0f, 1f) }, Modifier.fillMaxSize())
         var videoBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
         Box(Modifier.onGloballyPositioned { videoBounds = it.boundsInRoot() }.graphicsLayer {
             val p = shrink().coerceIn(0f, 1f)
@@ -1169,25 +1158,10 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 shape = RoundedCornerShape((PrismRadius.media.value * p / scaleX.coerceAtLeast(0.1f)).dp); clip = true
             }
         }) {
-        Box(Modifier.aspectRatio(view.aspect, matchHeightConstraintsFirst = wide)
-            .onSizeChanged { now ->
-                // Turned between upright and sideways: start as the picture was on screen and turn into place.
-                val delta = Math.floorMod(currentRotation - turnedFrom.intValue, 360).let { if (it > 180) it - 360 else it }
-                if (lastWidth.intValue > 0 && kotlin.math.abs(delta) == 90 && !reduced) {
-                    val from = lastWidth.intValue.toFloat() / now.width.coerceAtLeast(1)
-                    scope.launch {
-                        turn.snapTo(-delta.toFloat()); grow.snapTo(from)
-                        launch { turn.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 190f)) }
-                        grow.animateTo(1f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.86f, stiffness = 190f))
-                    }
-                }
-                lastWidth.intValue = now.width
-                turnedFrom.intValue = currentRotation
-            }
-            .graphicsLayer {
-                rotationZ = turn.value
-                scaleX = grow.value; scaleY = grow.value
-            }) {
+        // rc31 (owner: "the screen should stay static without showing any transition effect"; N-304): after the screen
+        // turns, the picture is simply in its new place. beta21 started it as it was on screen, turned 90°, and spun it
+        // into place over black, which read as a stutter on every turn (minimize, the mini player, full screen, the phone).
+        Box(Modifier.aspectRatio(view.aspect, matchHeightConstraintsFirst = wide)) {
             // beta57: while a new file's shape isn't known yet (a moment after moving on), its picture waits unseen
             // instead of showing stretched to the last one's shape; it fades in once it fits (and the screen has turned).
             val guessing = !view.shaped

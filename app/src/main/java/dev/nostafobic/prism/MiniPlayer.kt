@@ -320,8 +320,8 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
     val expand = { from: androidx.compose.ui.geometry.Rect ->
         PrismHaptics.select(haptics)
         val view = picture
-        if (view != null) VideoHandoff.capture(view, 640) { still -> VideoHandoff.keep(still); PlayerActivity.expand(context, from) }
-        else PlayerActivity.expand(context, from)
+        if (view != null) VideoHandoff.capture(view, 640) { still -> VideoHandoff.keep(still); PlayerActivity.expand(context, from, state.aspect) }
+        else PlayerActivity.expand(context, from, state.aspect)
         // Covered by the player by then: back in its corner for when the video comes back to it.
         scope.launch { delay(700); drag.snapTo(Offset.Zero) }
     }

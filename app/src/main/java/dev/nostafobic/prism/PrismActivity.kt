@@ -59,6 +59,10 @@ class PrismActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         splash.setOnExitAnimationListener { it.remove() }
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        // rc31 (owner: "the screen should stay static" when a sideways video is minimized; N-304): when the screen turns
+        // with PRISM in front (back from a sideways player, or the phone turned), it cuts to the new side instead of
+        // Android's turning picture over black, as the player's own window does.
+        window.attributes = window.attributes.apply { rotationAnimation = android.view.WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT }
         receive(intent)
         resumeQueue()
         // beta28: while the opening plays, look at the phone (network, storage, savers) and quietly start the cloud, so

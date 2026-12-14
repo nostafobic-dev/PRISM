@@ -324,7 +324,6 @@ class Beta89Test {
         override fun fullscreen(on: Boolean) {}
         override fun minimize() { events += "minimize" }
         override fun see(through: Boolean) { events += "see:$through" }
-        override fun upright() { events += "upright" }
         override fun settled() { events += "settled" }
         override fun startOver() { events += "startOver" }
     }
@@ -438,16 +437,16 @@ class Beta89Test {
         }
     }
 
-    @Test fun minimizingSidewaysTurnsUprightThenShrinksOverThePage() {
-        var fullscreen by mutableStateOf(true)
+    @Test fun minimizingSidewaysClosesStraightOntoTheBox() {
+        // rc31 (N-304): sideways, the player no longer turns upright and shrinks over the page (the screen turned over
+        // black, then the picture spun into place): the pull goes on down and in, and the player closes onto the box.
         compose.mainClock.autoAdvance = false
         val clock = PlayerClock().apply { position = 83_000; duration = 214_000 }
         compose.setContent {
             PrismTheme(dark = true) {
-                // The page behind the see-through player.
                 Box(Modifier.fillMaxSize().background(Color(0xFFE04030))) {
                     PlayerUi(PlayerView("Movie", playing = true, video = true, shaped = true, aspect = 16f / 9, index = 0,
-                        queue = listOf(QueueEntry(android.net.Uri.parse("content://media/1"), "Movie.mkv"))), clock, noActions, null, null, fullscreen, { null }) { m ->
+                        queue = listOf(QueueEntry(android.net.Uri.parse("content://media/1"), "Movie.mkv"))), clock, noActions, null, null, true, { null }) { m ->
                         Box(m.background(Color(0xFF203050)))
                     }
                 }
@@ -457,22 +456,11 @@ class Beta89Test {
         noActions.events.clear()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.mainClock.advanceTimeBy(100)
-        // Sideways: first upright, nothing see-through yet (the page behind is upright).
-        assertEquals(listOf("upright"), noActions.events)
-        fullscreen = false
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        compose.mainClock.advanceTimeBy(200)
-        assertEquals(listOf("upright", "see:true"), noActions.events)
-        // Half-way, the page shows behind the shrinking picture (not a blank page in the theme's colour).
-        compose.mainClock.advanceTimeBy(160)
-        val red = Color(0xFFE04030)
-        val mid = frame()
-        var page = 0
-        for (y in 0 until mid.height step 8) for (x in 0 until mid.width step 8) if (near(mid.getPixel(x, y), red, 60)) page++
-        assertTrue("the page shows through ($page)", page > 200)
-        save(mid, "beta89-minimize-midway")
-        compose.mainClock.advanceTimeBy(600)
-        assertEquals(listOf("upright", "see:true", "minimize"), noActions.events)
+        // On its way down: nothing see-through, nothing turned.
+        assertEquals(emptyList<String>(), noActions.events)
+        save(frame(), "beta89-minimize-midway")
+        compose.mainClock.advanceTimeBy(300)
+        assertEquals(listOf("minimize"), noActions.events)
     }
 
     @Test fun openingFromTheBoxGrowsOverThePageThenSettles() {

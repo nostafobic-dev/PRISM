@@ -129,6 +129,8 @@ class WatchActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // rc31 (N-304): full screen and back cut to the new side, as the player does, instead of Android's turning picture.
+        window.attributes = window.attributes.apply { rotationAnimation = android.view.WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT }
         volumeControlStream = AudioManager.STREAM_MUSIC
         WatchTrust.install()
         val id = intent.getStringExtra(BROADCAST).orEmpty()

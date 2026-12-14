@@ -20,9 +20,11 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /*
  * rc16 (owner, with an example picture of a "You" screen: "I like the way it is organised. Each separate section. Can you
@@ -82,7 +84,9 @@ fun SectionHeader(title: String, detail: String? = null, @DrawableRes icon: Int?
             PrismText(title, style = Prism.type.headline, modifier = Modifier.semantics { heading() })
             if (!detail.isNullOrBlank()) PrismText(detail, style = Prism.type.callout, color = PrismColors.Muted)
         }
-        if (value != null) PrismText(value, style = Prism.type.label, color = PrismColors.Muted, maxLines = 1)
+        // rc31 (owner: a long audio track's name turned "Audio" into a column of letters): the value takes at most
+        // [VALUE_SHARE] of the row and ends in "…", so the title always keeps its line.
+        if (value != null) PrismText(value, Modifier.atMostShare(VALUE_SHARE), style = Prism.type.label, color = PrismColors.Muted, maxLines = 1)
         if (onClick != null) PrismIcon(dev.nostafobic.prism.R.drawable.ic_chevron, null, size = 18.dp, tint = PrismColors.Muted)
     }
 }
@@ -100,8 +104,21 @@ fun SectionLabel(text: String, value: String? = null, @DrawableRes icon: Int? = 
     ) {
         if (icon != null) PrismIcon(icon, null, size = 18.dp, tint = PrismColors.Muted)
         PrismText(text, style = Prism.type.label, color = PrismColors.Silver, modifier = Modifier.weight(1f))
-        if (value != null) Crossfade(value, animationSpec = tween(220), label = "$text choice") { PrismText(it, style = Prism.type.label, maxLines = 1) }
+        if (value != null) Crossfade(value, Modifier.atMostShare(VALUE_SHARE), animationSpec = tween(220), label = "$text choice") { PrismText(it, style = Prism.type.label, maxLines = 1) }
     }
+}
+
+/** rc31: the most of a section row's width its [SectionHeader]/[SectionLabel] value may take; the title keeps the rest. */
+internal const val VALUE_SHARE = 0.5f
+
+/**
+ * rc31: no wider than [share] of the width offered (a row offers its unweighted children what its fixed parts leave), so
+ * a long one-line value is cut short with "…" instead of squeezing the weighted title beside it to a letter a line.
+ */
+internal fun Modifier.atMostShare(share: Float): Modifier = layout { measurable, constraints ->
+    val cap = if (constraints.hasBoundedWidth) (constraints.maxWidth * share).roundToInt() else constraints.maxWidth
+    val placeable = measurable.measure(constraints.copy(minWidth = minOf(constraints.minWidth, cap), maxWidth = cap))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
 }
 
 /**

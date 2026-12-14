@@ -24,12 +24,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -79,8 +81,6 @@ class PlayerActivity : ComponentActivity() {
     private val clock = PlayerClock()
     private var orientationWatch: OrientationEventListener? = null
     private var secure = false
-    /** The screen's turn in degrees, so the video can turn into place when it changes (beta21). */
-    private var rotation by mutableStateOf(0)
     /** The item whose own shape (wide or upright) the screen was last turned to. */
     private var fitted: String? = null
     /** beta46: the rotate lock (kept between videos): no switching between upright and full screen by itself. */
@@ -108,9 +108,9 @@ class PlayerActivity : ComponentActivity() {
         secure = intent.getBooleanExtra("secure", false)
         // Safe files: no screenshots, screen recordings or app-switcher previews.
         if (secure) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        // The video turns into place itself (beta21), so Android's own rotation fade is skipped.
+        // beta21: Android's own rotation (the old picture turned over black) is skipped: the screen cuts to the new side.
+        // rc31 (N-304): and the picture is simply in its new place, no spin into it.
         window.attributes = window.attributes.apply { rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT }
-        rotation = degrees()
         // Back shrinks the player into the mini player; it keeps playing.
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = actions.minimize()
@@ -124,6 +124,12 @@ class PlayerActivity : ComponentActivity() {
         val subtitles = intent.getStringArrayListExtra("subtitles").orEmpty()
         val start = intent.getIntExtra("start", 0)
         growing = savedInstanceState == null && intent.hasExtra(FROM_MINI)
+        // rc31 (owner: opening from the floating box sat upright on black for a second, then turned and spun; N-304): a
+        // wide video that would turn sideways anyway opens in full screen at once, showing the box's last frame until it
+        // draws, instead of growing upright first. One cut, no turn.
+        val straight = growing && PlayerRotation.opensFullScreen(intent.getFloatExtra(ASPECT, 0f), rotationLocked,
+            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+        if (straight) growing = false
         // beta27: the app's one shared connection (see PlayerLink), so the mini player can't blank this picture.
         PlayerLink.acquire(this) { c ->
             if (isDestroyed) return@acquire
@@ -131,13 +137,13 @@ class PlayerActivity : ComponentActivity() {
             if (savedInstanceState == null && uris.isNotEmpty()) {
                 PlaybackService.markSecure(secure)
                 c.setMediaItems(uris.mapIndexed { i, uri ->
+                    val name = names.getOrNull(i) ?: if (uri.scheme == "https") uri.lastPathSegment.orEmpty() else GrabFiles.fileName(this, uri)
                     MediaItem.Builder().setUri(uri).setMediaId(uri.toString())
                         .setSubtitleConfigurations(subtitles.getOrNull(i)?.takeIf { it.isNotBlank() }?.let {
                             listOf(MediaItem.SubtitleConfiguration.Builder(Uri.parse(it)).setMimeType(androidx.media3.common.MimeTypes.TEXT_VTT)
                                 .setLabel("Subtitles").setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build())
-                        }.orEmpty())
+                        }.orEmpty() + listOfNotNull(if (secure) null else loadedBefore(name)))
                         .setMediaMetadata(run {
-                            val name = names.getOrNull(i) ?: if (uri.scheme == "https") uri.lastPathSegment.orEmpty() else GrabFiles.fileName(this, uri)
                             // beta72: a Safe file's name stays inside PRISM; Android shows "From the Safe".
                             if (secure) SafeMedia.metadata(this).also { SafeMedia.remember(uri.toString(), name) }
                             else MediaMetadata.Builder().setTitle(name).build()
@@ -152,7 +158,7 @@ class PlayerActivity : ComponentActivity() {
             tick(c)
         }
         // beta47: opened by tapping the floating mini player: the video grows out of where it was.
-        val fromMini = if (savedInstanceState == null) intent.getFloatArrayExtra(FROM_MINI)?.takeIf { it.size == 4 }
+        val fromMini = if (savedInstanceState == null && !straight) intent.getFloatArrayExtra(FROM_MINI)?.takeIf { it.size == 4 }
             ?.let { androidx.compose.ui.geometry.Rect(it[0], it[1], it[2], it[3]) } else null
         val store = GrabStore.get(this)
         lifecycleScope.launch { PlaybackService.sleep.collect { view = view.copy(sleep = it) } }
@@ -177,10 +183,13 @@ class PlayerActivity : ComponentActivity() {
                 val c = controller
                 when {
                     // beta89: growing out of the floating box, nothing covers the page until the picture is there.
-                    c == null -> Box(Modifier.fillMaxSize().then(if (growing) Modifier else Modifier.background(Color.Black)))
+                    c == null -> Box(Modifier.fillMaxSize().then(if (growing) Modifier else Modifier.background(Color.Black)), contentAlignment = Alignment.Center) {
+                        // rc31: straight to full screen from the box: its frame shows even before the player is joined.
+                        if (straight) HandoffStill(Modifier.aspectRatio(intent.getFloatExtra(ASPECT, 16f / 9).coerceIn(0.3f, 4f)))
+                    }
                     // beta39: the full player's picture wins over the mini player's while this screen is started (PiP too).
                     pip -> VideoSurface(c, Modifier.fillMaxSize().background(Color.Black), FULL, androidx.lifecycle.Lifecycle.State.STARTED)
-                    else -> PlayerUi(view, clock, actions, art, tint, fullscreen, ::thumbnail, rotation = rotation, fromMini = fromMini) { modifier ->
+                    else -> PlayerUi(view, clock, actions, art, tint, fullscreen, ::thumbnail, fromMini = fromMini) { modifier ->
                         VideoSurface(c, modifier, FULL, androidx.lifecycle.Lifecycle.State.STARTED)
                     }
                 }
@@ -188,6 +197,7 @@ class PlayerActivity : ComponentActivity() {
         } }
         // beta89: the window is see-through only while shrinking into the floating box or growing out of it.
         if (!growing) runCatching { setTranslucent(false) }
+        if (straight) lockOrientation(true)
         androidx.core.content.ContextCompat.registerReceiver(this, pipReceiver, android.content.IntentFilter(PIP_ACTION),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
     }
@@ -235,7 +245,7 @@ class PlayerActivity : ComponentActivity() {
             fitted = id
             // beta46: not with the rotate lock on; the player keeps the mode it's in.
             if (PlayerRotation.fitsVideo(rotationLocked)) {
-                if (aspect > 1.05f) lockOrientation(true)
+                if (aspect > PlayerRotation.WIDE) lockOrientation(true)
                 else if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) lockOrientation(false)
             }
         }
@@ -421,7 +431,6 @@ class PlayerActivity : ComponentActivity() {
         override fun close() = finish()
         override fun fullscreen(on: Boolean) = lockOrientation(on)
         override fun see(through: Boolean) { runCatching { setTranslucent(through) } }
-        override fun upright() = lockOrientation(false)
         override fun frame(maxWidth: Int, done: (android.graphics.Bitmap?) -> Unit) {
             // rc23: ambient mode's copy of the frame showing (PixelCopy; null for a protected video or no picture yet).
             val picture = VideoHandoff.findPicture(window.decorView) ?: return done(null)
@@ -430,11 +439,6 @@ class PlayerActivity : ComponentActivity() {
         override fun setAmbient(on: Boolean) {
             playerPrefs.edit().putBoolean(AMBIENT, on).apply()
             view = view.copy(ambient = on)
-        }
-        override fun holdFrame(): Boolean {
-            val picture = VideoHandoff.findPicture(window.decorView) ?: return false
-            VideoHandoff.capture(picture, 960) { still -> if (still != null) VideoHandoff.keep(still) }
-            return true
         }
         override fun settled() {
             if (!growing) return
@@ -486,6 +490,11 @@ class PlayerActivity : ComponentActivity() {
             val remembered = PlayerSubtitles.remembered(c, id)
             playerPrefs.edit().putString(PlayerSubtitles.KEY, remembered).apply()
             c.trackSelectionParameters = PlayerSubtitles.preferences(c.trackSelectionParameters, remembered, PlayerSubtitles.phoneLanguages(this@PlayerActivity))
+            // rc31: and for this file itself, exactly that track (or Off), whatever other files do.
+            PlayerSubtitles.choiceOf(c, id)?.let { choice ->
+                val item = c.currentMediaItem
+                PlaybackMemory.saveSubtitle(this@PlayerActivity, PlaybackMemory.keyOf(item), item?.mediaMetadata?.title?.toString().orEmpty(), choice)
+            }
             if (id != null) choose(C.TRACK_TYPE_TEXT, id)
         }
         override fun loadSubtitle() { runCatching { subtitlePicker.launch(arrayOf("*/*")) } }
@@ -500,6 +509,18 @@ class PlayerActivity : ComponentActivity() {
             .setTrackTypeDisabled(type, false)
             .setOverrideForType(androidx.media3.common.TrackSelectionOverride(g.mediaTrackGroup, track))
             .build()
+    }
+
+    /**
+     * rc31: the subtitle file loaded for the video called [name] last time, joined to it again, if it was the subtitle
+     * picked for it and the phone still lets PRISM read it (the playback service then chooses it, [PlayerSubtitles.AutoOn]).
+     */
+    private fun loadedBefore(name: String): MediaItem.SubtitleConfiguration? {
+        val file = PlaybackMemory.subtitleFor(this, PlaybackMemory.key(name)) as? PlayerSubtitles.Choice.File ?: return null
+        val uri = Uri.parse(file.uri)
+        if (runCatching { contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrNull() != true) return null
+        return MediaItem.SubtitleConfiguration.Builder(uri).setMimeType(file.mime).setLabel(file.label)
+            .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
     }
 
     /** The label of a subtitle file just loaded, until its track is chosen ([chooseLoadedSubtitle]). */
@@ -535,6 +556,9 @@ class PlayerActivity : ComponentActivity() {
         // track is found by its label once the player knows it, and chosen over the video's own (which won by language).
         val label = "${name.substringBeforeLast('.')} · file"
         loadedSubtitle = label
+        // rc31: this video opens with the file again next time (while the phone still lets PRISM read it).
+        PlaybackMemory.saveSubtitle(this, PlaybackMemory.keyOf(item), item.mediaMetadata.title?.toString().orEmpty(),
+            PlayerSubtitles.Choice.File(uri.toString(), mime, label))
         val subtitle = MediaItem.SubtitleConfiguration.Builder(uri).setMimeType(mime).setLabel(label)
             .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
         val position = c.currentPosition
@@ -593,11 +617,6 @@ class PlayerActivity : ComponentActivity() {
         android.view.Surface.ROTATION_180 -> 180
         android.view.Surface.ROTATION_270 -> 270
         else -> 0
-    }
-
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        rotation = degrees()
     }
 
     private fun autoRotate() = runCatching { Settings.System.getInt(contentResolver, Settings.System.ACCELEROMETER_ROTATION) == 1 }.getOrDefault(false)
@@ -715,15 +734,21 @@ class PlayerActivity : ComponentActivity() {
             context.startActivity(Intent(context, PlayerActivity::class.java), rise(context))
         }
 
-        /** beta47: opens the player growing out of the floating mini player at [from] (window pixels). */
-        fun expand(context: Context, from: androidx.compose.ui.geometry.Rect) {
+        /**
+         * beta47: opens the player growing out of the floating mini player at [from] (window pixels). rc31: [aspect], the
+         * video's shape, lets a wide one open in full screen at once ([PlayerRotation.opensFullScreen]).
+         */
+        fun expand(context: Context, from: androidx.compose.ui.geometry.Rect, aspect: Float = 0f) {
             // beta89: no window animation: the player's first frame is the box itself, and it grows from there over the page.
             val intent = Intent(context, PlayerActivity::class.java).putExtra(FROM_MINI, floatArrayOf(from.left, from.top, from.right, from.bottom))
+                .putExtra(ASPECT, aspect)
                 .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
             context.startActivity(intent)
         }
 
         internal const val FROM_MINI = "fromMini"
+        /** rc31: the floating box's video shape (width over height), with [FROM_MINI]. */
+        internal const val ASPECT = "aspect"
         private const val PIP_ACTION = "dev.nostafobic.prism.PIP"
         private const val PIP_WHAT = "what"
         internal const val PIP_PREVIOUS = 1
@@ -822,6 +847,14 @@ internal object PlayerRotation {
         lockedAt == 270 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
         else -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
     }
+    /** A video wider than this (width over height) turns the screen sideways, into full screen. */
+    const val WIDE = 1.05f
+    /**
+     * rc31 (N-304): opening from the floating box, whether a video of [aspect] goes straight to full screen (it would turn
+     * sideways as soon as it had grown upright): wide, the rotate lock off, and the screen upright now.
+     */
+    fun opensFullScreen(aspect: Float, rotationLocked: Boolean, landscapeNow: Boolean) =
+        aspect > WIDE && fitsVideo(rotationLocked) && !landscapeNow
     /** Whether a newly read video turns the screen to its own shape (wide: full screen). */
     fun fitsVideo(rotationLocked: Boolean) = !rotationLocked
     /** Whether turning the phone may switch between upright and full screen. */
