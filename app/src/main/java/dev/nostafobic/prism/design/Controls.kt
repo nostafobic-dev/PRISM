@@ -536,7 +536,7 @@ class SegmentLens internal constructor(start: Float) {
  * How a segmented highlight travels: a quick spring that settles with a hint of give. beta98 (owner: taps should
  * "follow the moving effects … everywhere"): the Motion style's tab spring (Classic's is about this).
  */
-private val SegmentSpring get() = PrismStyle.motion.tab<Float>()
+private val SegmentSpring get() = PrismStyle.motion.fineTab()
 
 /** A [SegmentLens] that slides to [index] whenever it changes (and isn't being dragged). */
 @Composable
@@ -778,9 +778,11 @@ fun GlassProgress(progress: Float?, modifier: Modifier = Modifier) {
     )
 }
 
-/** beta89: how a progress bar follows [target]: critically damped (never overshoots), stiffer near the end. */
-internal fun progressSpring(target: Float) =
-    spring<Float>(dampingRatio = 1f, stiffness = 140f + 1500f * target * target * target)
+/**
+ * beta89: how a progress bar follows [target]: critically damped (never overshoots), stiffer near the end. rc30: settles
+ * to FINE_SETTLE, so it doesn't jump the last 1 % of the track when it catches up.
+ */
+internal fun progressSpring(target: Float) = fineSpring(dampingRatio = 1f, stiffness = 140f + 1500f * target * target * target)
 
 /** Glass slider for 0..1 values (glass intensity). */
 @Composable

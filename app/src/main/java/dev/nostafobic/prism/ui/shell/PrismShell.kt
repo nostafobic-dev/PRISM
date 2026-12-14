@@ -150,7 +150,7 @@ fun PrismScaffold(
                     ) { face ->
                         // -1 … 0 … 1: where this face is in the turn. Both faces are drawn while it runs.
                         val position by transition.animateFloat(
-                            transitionSpec = { if (reduced || instantTurn()) snap() else spring(dampingRatio = 0.9f, stiffness = 230f) },
+                            transitionSpec = { if (reduced || instantTurn()) snap() else dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.9f, stiffness = 230f) },
                             label = "Side turn",
                         ) { state ->
                             when (state) {
@@ -198,7 +198,7 @@ fun PrismScaffold(
 @Composable
 private fun SideFace(page: Destination, reduced: Boolean, swipe: dev.nostafobic.prism.design.PageSwipe?, content: @Composable (Destination) -> Unit) {
     val arrive = remember { Animatable(if (reduced) 1f else 0f) }
-    LaunchedEffect(Unit) { arrive.animateTo(1f, spring(dampingRatio = 0.9f, stiffness = 420f)) }
+    LaunchedEffect(Unit) { arrive.animateTo(1f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.9f, stiffness = 420f)) }
     // rc22: the face's own fade times this rise's, for the see-through cards' frost (LocalPageShown).
     val outer = dev.nostafobic.prism.design.LocalPageShown.current
     val shown = remember(outer) { { outer() * (0.35f + 0.65f * arrive.value) } }

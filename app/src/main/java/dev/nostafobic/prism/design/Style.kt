@@ -1,6 +1,7 @@
 package dev.nostafobic.prism.design
 
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,11 +64,33 @@ enum class MotionStyle(
     fun <T> page(): FiniteAnimationSpec<T> = spring(dampingRatio = pageDamping, stiffness = pageStiffness)
     fun <T> tab(): FiniteAnimationSpec<T> = spring(dampingRatio = tabDamping, stiffness = tabStiffness)
 
+    /** rc30: the same springs for a scale or a 0…1 share of a long way, settling to [FINE_SETTLE] (no last-frame jump). */
+    fun fineRelease(): SpringSpec<Float> = fineSpring(releaseDamping, releaseStiffness)
+    fun finePress(): SpringSpec<Float> = fineSpring(1f, pressStiffness)
+    fun fineEntrance(): SpringSpec<Float> = fineSpring(entranceDamping, entranceStiffness)
+    fun finePop(): SpringSpec<Float> = fineSpring(popDamping, popStiffness)
+    fun finePage(): SpringSpec<Float> = fineSpring(pageDamping, pageStiffness)
+    fun fineTab(): SpringSpec<Float> = fineSpring(tabDamping, tabStiffness)
+
     /** A pressed control's resting scale for a [depth] tuned for Classic. */
     fun depth(depth: Float): Float = (1f - (1f - depth) * depthScale).coerceIn(0.8f, 1.05f)
 
     companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Classic }
 }
+
+/**
+ * rc30 (owner's recordings: "a tiny stutter before ending transition", the same in the storage bar): how near its
+ * target a spring over a scale or a 0…1 share settles before it stops. Compose stops a spring once it is within 0.01
+ * of its target and jumps the rest in one frame; on a share of a page's width, a sheet's height or a bar's track that
+ * last 1 % was a 6–15 px jump at the very end (measured: 11 px on a push, 7 px on the storage bar), and on a pressed
+ * card's scale it cut the springy release off mid-bounce (5 px at a full-width card's edges). 0.0002 of the way is
+ * under half a pixel on any screen, so the move fades out into place. Distances in pixels or dp don't need it.
+ */
+const val FINE_SETTLE = 0.0002f
+
+/** A spring for a scale or a 0…1 share of a long way that settles without a last-frame jump ([FINE_SETTLE]). */
+fun fineSpring(dampingRatio: Float = 1f, stiffness: Float = androidx.compose.animation.core.Spring.StiffnessMedium): SpringSpec<Float> =
+    spring(dampingRatio = dampingRatio, stiffness = stiffness, visibilityThreshold = FINE_SETTLE)
 
 /** Which icons PRISM draws: its own, or Phosphor's in one of five weights (licenses/Phosphor-MIT.txt). */
 enum class IconStyle(val key: String, val label: String) {

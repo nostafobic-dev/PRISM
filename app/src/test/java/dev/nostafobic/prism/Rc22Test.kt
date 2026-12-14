@@ -229,11 +229,18 @@ class Rc22Test {
             val stillTitle = detail(still, 0, (84 * d).toInt(), still.width, (124 * d).toInt())
             assertTrue("$key: at rest the title is untouched ($restTitle vs $stillTitle)", abs(restTitle - stillTitle) < stillTitle * 0.12)
             // Robolectric draws no status bar: the top bar ends 64 dp down, the zone (scrolled) 56 dp below that.
-            val (up, _) = scrolledPage(key, GlassQuality.Backdrop, (600 * d).toInt())
+            // Averaged over three scroll positions a third of a card apart (rc30): where the words land in the zone
+            // depends on the theme's fonts (Linen's taller Manrope put a card's words just under the zone at the list's
+            // end, where 600 dp landed).
             val p = period()
-            val sharp = band(up, d, 140 * d, 140 * d + 2 * p)
-            val underBar = band(up, d, 0f, p) / sharp
-            val belowBar = band(up, d, 64 * d, 64 * d + p) / sharp
+            val parts = (0 until 3).map { k ->
+                val (up, _) = scrolledPage(key, GlassQuality.Backdrop, (300 * d + k * p / 3).toInt())
+                val sharp = band(up, d, 140 * d, 140 * d + 2 * p)
+                band(up, d, 0f, p) / sharp to band(up, d, 64 * d, 64 * d + p) / sharp
+            }
+            println("EDGE $key by position: " + parts.joinToString { "%.2f/%.2f".format(it.first, it.second) })
+            val underBar = parts.map { it.first }.average()
+            val belowBar = parts.map { it.second }.average()
             println("EDGE $key period ${p / d} dp: from the top ${"%.2f".format(underBar)}, from the bar's edge ${"%.2f".format(belowBar)}")
             // ColorOS (the owner's recording): about a tenth of the detail under the status bar and the bar, a quarter
             // at the bar's edge, all of it again 55 dp below.

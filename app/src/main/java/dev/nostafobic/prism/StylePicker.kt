@@ -143,9 +143,9 @@ private fun MotionPreview(motion: MotionStyle) {
     LaunchedEffect(motion) {
         if (reduced) { x.snapTo(1f - x.value.coerceIn(0f, 1f).let { if (it > 0.5f) 1f else 0f }); return@LaunchedEffect }
         val to = if (x.value > 0.5f) 0f else 1f
-        squash.animateTo(motion.depth(0.85f), motion.press())
+        squash.animateTo(motion.depth(0.85f), motion.finePress())
         coroutineScope {
-            launch { squash.animateTo(1f, motion.release()) }
+            launch { squash.animateTo(1f, motion.fineRelease()) }
             x.animateTo(to, motion.tab())
         }
     }

@@ -297,7 +297,7 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
     val drag = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     val gone = remember { Animatable(0f) }
     val appear = remember { Animatable(if (MiniBox.handedOver()) 1f else 0f) }
-    LaunchedEffect(Unit) { appear.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 420f)) }
+    LaunchedEffect(Unit) { appear.animateTo(1f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.72f, stiffness = 420f)) }
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     var picture by remember { mutableStateOf<android.view.View?>(null) }
     val screen = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize

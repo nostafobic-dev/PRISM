@@ -149,7 +149,7 @@ fun PrismSheet(
             }
         }
         LaunchedEffect(Unit) {
-            if (reduced) shown.snapTo(1f) else shown.animateTo(1f, spring(dampingRatio = 0.84f, stiffness = 360f))
+            if (reduced) shown.snapTo(1f) else shown.animateTo(1f, fineSpring(dampingRatio = 0.84f, stiffness = 360f))
         }
         val density = LocalDensity.current
         val flick = with(density) { 1_200.dp.toPx() }

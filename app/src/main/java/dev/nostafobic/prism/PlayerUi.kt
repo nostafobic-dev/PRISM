@@ -323,7 +323,7 @@ internal fun PlayerUi(
     // first, so that page is never shown on its side.
     val shrink = remember { Animatable(if (fromMini != null) 1f else 0f) }
     LaunchedEffect(Unit) {
-        if (shrink.value > 0f) shrink.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 260f))
+        if (shrink.value > 0f) shrink.animateTo(0f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.86f, stiffness = 260f))
         actions.settled()
     }
     // beta89: full screen, a swipe down pulls the picture down and in under the finger; let go far enough and it minimizes.
@@ -377,7 +377,7 @@ internal fun PlayerUi(
                     latestFullscreen -> scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) }
                     minimize -> minimizeVideo()
                     // Let go early: it settles back and the window covers the page again.
-                    else -> scope.launch { shrink.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)); if (!leaving) { actions.see(false); MiniBox.incoming = false } }
+                    else -> scope.launch { shrink.animateTo(0f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.8f, stiffness = 500f)); if (!leaving) { actions.see(false); MiniBox.incoming = false } }
                 }
             },
             cancel = { scope.launch { pull.animateTo(0f); shrink.animateTo(0f); if (!leaving) { actions.see(false); MiniBox.incoming = false } } },
@@ -721,7 +721,7 @@ private fun TopBar(title: String, close: () -> Unit, more: () -> Unit) {
 @Composable
 private fun ArtCard(art: ImageBitmap?, playing: Boolean, size: androidx.compose.ui.unit.Dp) {
     val reduced = rememberReducedMotion()
-    val scale by animateFloatAsState(if (playing || reduced) 1f else 0.9f, spring(dampingRatio = 0.62f, stiffness = 260f), label = "Art")
+    val scale by animateFloatAsState(if (playing || reduced) 1f else 0.9f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.62f, stiffness = 260f), label = "Art")
     val shape = RoundedCornerShape(30.dp)
     Box(
         Modifier.size(size)
@@ -1149,7 +1149,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         }
         val zoomTo = if (fill && zoomable) fillScale(stageW, stageH, view.aspect) else 1f
         LaunchedEffect(zoomTo, pinching) {
-            if (!pinching) { if (reduced) zoom.snapTo(zoomTo) else zoom.animateTo(zoomTo, spring(dampingRatio = 0.9f, stiffness = 380f)) }
+            if (!pinching) { if (reduced) zoom.snapTo(zoomTo) else zoom.animateTo(zoomTo, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.9f, stiffness = 380f)) }
         }
         // While the picture shrinks toward the floating box, it unzooms in the first quarter of the way.
         val zoomed = { zoom.value + (1f - zoom.value) * (shrink() * 4f).coerceIn(0f, 1f) }
@@ -1178,7 +1178,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     scope.launch {
                         turn.snapTo(-delta.toFloat()); grow.snapTo(from)
                         launch { turn.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 190f)) }
-                        grow.animateTo(1f, spring(dampingRatio = 0.86f, stiffness = 190f))
+                        grow.animateTo(1f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.86f, stiffness = 190f))
                     }
                 }
                 lastWidth.intValue = now.width
@@ -1263,7 +1263,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 }
                 // Middle: skip back, play/pause, skip ahead.
                 Row(Modifier.align(Alignment.Center)
-                    .animateEnterExit(enter = scaleIn(spring(dampingRatio = 0.7f, stiffness = 520f), initialScale = 0.86f) + fadeIn(tween(160)),
+                    .animateEnterExit(enter = scaleIn(dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.7f, stiffness = 520f), initialScale = 0.86f) + fadeIn(tween(160)),
                         exit = scaleOut(tween(220), targetScale = 0.92f) + fadeOut(tween(200)))
                     .graphicsLayer { alpha = if (seeking) 0f else 1f },
                     horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 44.dp else PrismSpace.xxl),

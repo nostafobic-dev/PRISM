@@ -66,10 +66,13 @@ object PrismMotion {
      * tappable squishes"): deeper than beta22's 0.982, which a finger over a card hid.
      */
     const val PressDepthLarge = 0.97f
-    /** Going down is quick and critically damped… (beta70: from the chosen motion style, You → Style). */
-    val pressIn get() = PrismStyle.motion.press<Float>()
+    /**
+     * Going down is quick and critically damped… (beta70: from the chosen motion style, You → Style). rc30: both settle
+     * to FINE_SETTLE: with Compose's 0.01 a 0.97 press stopped its bounce back a third of the way into it and jumped.
+     */
+    val pressIn get() = PrismStyle.motion.finePress()
     /** …coming back overshoots a touch, like iOS 27's liquid glass. */
-    val pressOut get() = PrismStyle.motion.release<Float>()
+    val pressOut get() = PrismStyle.motion.fineRelease()
 }
 
 /**
@@ -309,7 +312,7 @@ fun Modifier.entrance(): Modifier = composed {
     val motion = LocalMotionStyle.current
     androidx.compose.runtime.LaunchedEffect(Unit) {
         kotlinx.coroutines.delay(minOf(order, 9) * motion.entranceStepMs)
-        t.animateTo(1f, motion.entrance())
+        t.animateTo(1f, motion.fineEntrance())
     }
     Modifier.graphicsLayer { alpha = t.value.coerceIn(0f, 1f); translationY = (1f - t.value) * motion.entranceRiseDp.dp.toPx() }
 }

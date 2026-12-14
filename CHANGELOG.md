@@ -2,6 +2,39 @@
 
 Newest first.
 
+## 2.0.0-rc30 · 2026-12-14
+
+The owner: "Our stable version is almost ready, now we need to work on smoothness. 1. The transitions are not seamless, it feels like there's a tiny stutter before ending transition (video attached). 2. Similar stutter detected in the progress bar of the storage info card (video attached). 3. Look for similar lags, stutter across the app and fix and ensure a seamless navigation and a smooth experience. 4. I don't like the fonts of linen and velvet, they looks cheap, use bold, modern fonts."
+
+**The stutter at the end of every page change**
+- Why: measured frame by frame in your recording (120 Hz). A page slid in smoothly, each frame moving a little less, then the very last frame jumped about 11 px into place. Every spring stops once it's within 1 % of where it's going and jumps the rest. For a move measured in pixels that's nothing, but a page's move is a share of the screen's width, so that last 1 % was 1 % of the width.
+- Now those moves finish to within half a pixel, so the page eases into place with nothing left to jump. Same for: going deeper and back in every explorer, switching tabs, turning to another side, pop-up sheets rising, the picture viewer opening, zooming and closing, the sides menu, the player shrinking to its small box and back, its zoom to fill, the welcome tour, the Cloud and Files photo grids' landing, the transfer ring, the notice card's pop, the Hub's Start/Stop button and the player's middle controls.
+- Pressing: every card and button springs back when you let go, and that bounce was cut off a third of the way through (the same 1 % rule on its size), ending with a small jump at the card's edges. It finishes the whole bounce now.
+
+**The storage card's bar**
+- Why: the same. Your recording shows it growing about 1 px a frame, then the last 7 px in one frame.
+- Now it eases to its end. It's also drawn without rebuilding the card on every frame of its fill. The progress bars for downloads and transfers end the same smooth way.
+
+**Lags found and fixed elsewhere**
+- Opening a page (and Back): every raised card drew its own soft shadow the first time it appeared, on the screen's own thread, and a card that lifts when pressed drew a second one that only shows while held. The Files home built about 18 as Back began, which is the short freeze at the start of Back in your recording. Cards of one size now share one shadow, made once and kept, and a press's shadow is made the first time you press. Lists build them once instead of for each row that scrolls in.
+- See-through themes (Linen, Matcha, Murano, Obsidian, Velvet, Tide, Aurora): while a page moved, the textured background worked out the outline of every card on both pages again on every frame, with slow shape maths. It now just adds the outlines together, which costs next to nothing.
+
+**Linen and Velvet: bold, modern fonts**
+- Linen: Bricolage Grotesque ExtraBold for titles, Manrope for everything else (was Instrument Serif and Instrument Sans).
+- Velvet: Plus Jakarta Sans ExtraBold for titles, Figtree for everything else (was Cormorant Garamond italic and Mulish).
+- The Hub's web pages use them too when the phone shows one of these themes. Fonts under the SIL Open Font License, as before.
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc30 (338)`.
+- [ ] Files: open a kind (Images) and go back, several times. The page should glide all the way into place with no flick at the end. Same going into folders, Cloud's explorer and Settings pages.
+- [ ] Switch tabs (tap and swipe) and turn to another side from the sides menu: no flick as they settle.
+- [ ] Files home: the storage bar grows and stops smoothly each time you come back to Browse.
+- [ ] Back to the Files home from a kind: it starts moving straight away, without the short freeze.
+- [ ] Press and release a kind tile or album card: it sinks and springs back fully, no tick at the end.
+- [ ] Open and close a pop-up (⋯ on a file), the picture viewer (tap a photo, pinch, double-tap, swipe down), the sides menu.
+- [ ] You → Themes → Linen, then Velvet: page titles in heavy modern lettering, everything else in a clean sans. Open the Hub's page in a browser while in each: the same fonts.
+- [ ] A see-through theme (Aurora or Linen): switch tabs and go in and out of pages; the cards' frosted look is as before.
+
 ## 2.0.0-rc29 · 2026-12-14
 
 The owner: "Remove File→Kinds→Downloads section, and remove Files→Places→Starred section. Also, if I navigate to Files→Places→Download and press back, it goes back to internal storage, where it should be in the files home page. Fix this type of loophole. And I have sent you an poorly organized button structure screenshot [the Save location sheet]. Fix it and search for similar issues across the app. Also, if you find similar loopholes in the cloud side … fix them too."

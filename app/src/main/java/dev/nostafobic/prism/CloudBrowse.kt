@@ -322,7 +322,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     val touch = remember { MediaGridTouch(gridState, scope) }
     gridTouch = touch
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        if (touch.opened != null) scope.launch { touch.landing.snapTo(1.08f); touch.landing.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 320f)) }
+        if (touch.opened != null) scope.launch { touch.landing.snapTo(1.08f); touch.landing.animateTo(1f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.5f, stiffness = 320f)) }
         onPauseOrDispose { }
     }
     val cloudStars by dev.nostafobic.prism.cloud.CloudStars.ids.collectAsState()

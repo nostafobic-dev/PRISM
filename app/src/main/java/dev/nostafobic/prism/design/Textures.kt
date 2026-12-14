@@ -229,21 +229,35 @@ fun rememberTexture(): LoadedTexture? {
  * much of it shows. rc21 (owner: "remove the texture move when scrolling"): the field holds still; rc18's parallax
  * (`BackdropScroll`, a quarter of the pages' scroll) is gone. rc21: inside [soft] (where see-through cards lie,
  * [FrostedField.area]) it draws the frosted copy ([LoadedTexture.soft]) instead of the sharp one. rc22: as much of it
- * as the cards' pages show ([FrostedField.Patch.weight]), the rest sharp, so a page fading in or out while tabs change
+ * as the cards' pages show ([FrostedField.Page.shown]), the rest sharp, so a page fading in or out while tabs change
  * frosts the field only as much as it shows.
  */
 fun DrawScope.drawTexture(texture: LoadedTexture, top: Float = 0f, alpha: Float = 1f, soft: FrostedField.Frost? = null) {
     val frosted = texture.softBrush
     if (soft == null || frosted == null || texture.soft == null) { tiles(texture.brush, texture.image.height, texture.tileDp, top, alpha); return }
     clipPath(soft.all, ClipOp.Difference) { tiles(texture.brush, texture.image.height, texture.tileDp, top, alpha) }
-    for (patch in soft.patches) {
-        val w = patch.weight()
-        clipPath(patch.path) {
-            if (w < 1f) tiles(texture.brush, texture.image.height, texture.tileDp, top, alpha * (1f - w))
-            if (w > 0f) tiles(frosted, texture.soft.height, texture.tileDp, top, alpha * w)
+    // rc30: each part of the frosted area by which pages' cards lie over it (a settled page: one part; while pages
+    // change, where both pages' cards lie and where only one's), cut out with nested clips rather than path operations.
+    // Each page's cards frost what the ones below left, like layered glass.
+    val pages = soft.pages
+    val canvas = drawContext.canvas
+    for (mask in 1 until (1 shl pages.size)) {
+        var clear = 1f
+        canvas.save()
+        pages.forEachIndexed { i, page ->
+            val over = mask and (1 shl i) != 0
+            if (over) clear *= 1f - page.shown().coerceIn(0f, 1f)
+            canvas.clipPath(page.path, if (over) ClipOp.Intersect else ClipOp.Difference)
         }
+        val w = 1f - clear
+        if (w < 1f) tiles(texture.brush, texture.image.height, texture.tileDp, top, alpha * (1f - w))
+        if (w > 0f) tiles(frosted, texture.soft.height, texture.tileDp, top, alpha * w)
+        canvas.restore()
     }
 }
+
+/** rc30: how many pages' cards the field frosts apart at once (two while a page changes; a third if one is cut short). */
+internal const val MAX_FROST_PAGES = 3
 
 private fun DrawScope.tiles(brush: ShaderBrush, height: Int, tileDp: Int, top: Float, alpha: Float) {
     val tile = tileDp.dp.toPx()
@@ -281,18 +295,18 @@ class FrostedField {
     internal data class Spot(val at: Rect, val visible: Rect, val shape: Shape, val density: Density, val direction: LayoutDirection,
         val shown: () -> Float = FullyShown)
 
-    /** Where the field frosts its texture: [all] of it, cut into [patches] by which pages' cards lie there. */
-    class Frost internal constructor(internal val all: Path, internal val patches: List<Patch>)
+    /**
+     * Where the field frosts its texture: [all] of it, and each page's cards ([pages]) with how much that page shows.
+     * rc30 (owner: "look for similar lags across the app"): built without boolean path operations. Every card moves on
+     * every frame of a page change, so this was built again each frame, and it joined the cards one Path.op at a time
+     * and then cut the two pages' outlines against each other: several milliseconds of a 120 Hz frame's 8 on the UI
+     * thread. Now a page's cards are just added into one outline (none overlap, all wound alike), a card cut off by what
+     * holds it is cut as a rectangle, and where two pages' cards overlap is left to nested clips while drawing.
+     */
+    class Frost internal constructor(internal val all: Path, internal val pages: List<Page>)
 
-    /** A part of the frosted area under the cards of these pages ([shown]). */
-    class Patch internal constructor(internal val path: Path, internal val shown: List<() -> Float>) {
-        /** How frosted the texture is here: each page's cards frost what the ones below left, like layered glass. */
-        fun weight(): Float {
-            var clear = 1f
-            for (s in shown) clear *= 1f - s().coerceIn(0f, 1f)
-            return 1f - clear
-        }
-    }
+    /** One page's cards and how much of the page shows ([shown], read while drawing). */
+    class Page internal constructor(internal val path: Path, internal val shown: () -> Float)
 
     private val spots = HashMap<Any, Spot>()
     /** Bumped whenever a card comes, moves or goes, so the field draws again. */
@@ -310,34 +324,61 @@ class FrostedField {
     internal fun area(origin: Offset): Frost? {
         version
         if (spots.isEmpty()) return null
-        // Each page's cards as one outline (a page settled is the only one: one patch, as in rc21).
+        // Each page's cards as one outline (a page settled is the only one).
         val pages = LinkedHashMap<() -> Float, Path>()
+        val all = Path()
         for (s in spots.values) {
-            val one = Path().apply {
-                addOutline(s.shape.createOutline(s.at.size, s.direction, s.density))
-                translate(s.at.topLeft - origin)
-            }
-            // A card cut off by what holds it (a list's edge): only the part shown.
-            val shown = if (s.visible.inflate(0.5f).let { it.contains(s.at.topLeft) && it.contains(s.at.bottomRight) }) one
-                else Path().apply { op(one, Path().apply { addRect(s.visible.translate(-origin)) }, PathOperation.Intersect) }
-            pages[s.shown] = pages[s.shown]?.let { Path().apply { op(it, shown, PathOperation.Union) } } ?: shown
+            val path = pages.getOrPut(s.shown) { Path() }
+            addCard(path, s, origin)
         }
-        // While tabs change, two pages' cards: split where they overlap, so each part knows whose cards lie over it.
-        var all: Path? = null
-        var patches = emptyList<Patch>()
-        for ((shown, path) in pages) {
-            val before = all
-            if (before == null) { all = path; patches = listOf(Patch(path, listOf(shown))); continue }
-            val next = ArrayList<Patch>(patches.size * 2 + 1)
-            for (p in patches) {
-                Path().apply { op(p.path, path, PathOperation.Intersect) }.takeIf { !it.isEmpty }?.let { next += Patch(it, p.shown + shown) }
-                Path().apply { op(p.path, path, PathOperation.Difference) }.takeIf { !it.isEmpty }?.let { next += Patch(it, p.shown) }
-            }
-            Path().apply { op(path, before, PathOperation.Difference) }.takeIf { !it.isEmpty }?.let { next += Patch(it, listOf(shown)) }
-            patches = next
-            all = Path().apply { op(before, path, PathOperation.Union) }
+        for (path in pages.values) all.addPath(path)
+        val list = pages.map { (shown, path) -> Page(path, shown) }
+        if (list.size <= MAX_FROST_PAGES) return Frost(all, list)
+        // More pages at once than are frosted apart (pages changing quickly): the rest go in with the last one kept.
+        val rest = list.drop(MAX_FROST_PAGES - 1)
+        val merged = Page(Path().apply { rest.forEach { addPath(it.path) } }) { rest.maxOf { it.shown() } }
+        return Frost(all, list.take(MAX_FROST_PAGES - 1) + merged)
+    }
+}
+
+/**
+ * rc30: adds [s]'s outline to [path], moved into the field's own coordinates, and only the part shown ([Spot.visible])
+ * when what holds it cuts it off (a list's edge, the screen's while a page slides). A rounded card is cut as a rectangle
+ * keeping the rounding of the corners left whole; the corner of a cut side is square, a sliver hidden by that very cut.
+ */
+private fun addCard(path: Path, s: FrostedField.Spot, origin: Offset) {
+    val outline = s.shape.createOutline(s.at.size, s.direction, s.density)
+    val at = s.at.translate(-origin)
+    val visible = s.visible.translate(-origin)
+    val whole = visible.inflate(0.5f).let { it.contains(at.topLeft) && it.contains(at.bottomRight) }
+    when (outline) {
+        is androidx.compose.ui.graphics.Outline.Rectangle -> {
+            val r = outline.rect.translate(at.topLeft)
+            val cut = if (whole) r else r.intersect(visible)
+            if (cut.width > 0f && cut.height > 0f) path.addRect(cut)
         }
-        return Frost(all!!, patches)
+        is androidx.compose.ui.graphics.Outline.Rounded -> {
+            val o = outline.roundRect
+            val rr = androidx.compose.ui.geometry.RoundRect(o.left + at.left, o.top + at.top, o.right + at.left, o.bottom + at.top,
+                o.topLeftCornerRadius, o.topRightCornerRadius, o.bottomRightCornerRadius, o.bottomLeftCornerRadius)
+            if (whole) { path.addRoundRect(rr); return }
+            val box = Rect(rr.left, rr.top, rr.right, rr.bottom)
+            val cut = box.intersect(visible)
+            if (cut.width <= 0f || cut.height <= 0f) return
+            val left = cut.left <= box.left + 0.5f; val top = cut.top <= box.top + 0.5f
+            val right = cut.right >= box.right - 0.5f; val bottom = cut.bottom >= box.bottom - 0.5f
+            val none = androidx.compose.ui.geometry.CornerRadius.Zero
+            path.addRoundRect(androidx.compose.ui.geometry.RoundRect(cut,
+                topLeft = if (left && top) rr.topLeftCornerRadius else none,
+                topRight = if (right && top) rr.topRightCornerRadius else none,
+                bottomRight = if (right && bottom) rr.bottomRightCornerRadius else none,
+                bottomLeft = if (left && bottom) rr.bottomLeftCornerRadius else none))
+        }
+        is androidx.compose.ui.graphics.Outline.Generic -> {
+            val one = Path().apply { addPath(outline.path, at.topLeft) }
+            if (whole) path.addPath(one)
+            else path.addPath(Path().apply { op(one, Path().apply { addRect(visible) }, PathOperation.Intersect) })
+        }
     }
 }
 

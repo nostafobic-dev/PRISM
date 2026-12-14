@@ -113,7 +113,7 @@ internal fun TransferRing(outgoingFlow: StateFlow<List<Sharing.Outgoing>> = Shar
         exit = androidx.compose.animation.scaleOut(tween(180), targetScale = 0.6f) + androidx.compose.animation.fadeOut(tween(160))) {
         val now = shown ?: return@AnimatedVisibility
         val target = if (totals == null) 1f else now.progress
-        val progress by animateFloatAsState(target, spring(dampingRatio = 1f, stiffness = 120f), label = "Transfer ring")
+        val progress by animateFloatAsState(target, dev.nostafobic.prism.design.fineSpring(dampingRatio = 1f, stiffness = 120f), label = "Transfer ring")
         val ring = PrismColors.Accent
         val track = PrismColors.Faint
         val what = if (now.receiving) "Receiving" else "Sending"

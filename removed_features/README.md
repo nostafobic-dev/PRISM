@@ -10,3 +10,4 @@ README that says how to put it back.
 | [`wifi-direct/`](wifi-direct/) | Wi-Fi Direct (Nearby) and the native Fast transfer link (J-PAKE + TLS 1.3) | stable prep (2026-12-08) | Unused since beta11; the owner: move it out before the stable release, keep it restorable |
 | [`cloud-duplicates/`](cloud-duplicates/) | Cloud → Places → Duplicates (exact copies by checksum) | beta94 (2026-12-11) | Owner: PRISM already skips a file whose content is in the cloud, so the page isn't needed |
 | [`themes-rc11/`](themes-rc11/) | The Sorbet, Polar, Afterhours and Signal themes: looks, fonts, intros, app icons | rc12 (2026-12-12) | Owner: "remove these theme's: Afterhours, polar, signal, sorbet"; seven themes from the owner's palettes came instead |
+| [`fonts-rc30/`](fonts-rc30/) | Linen's Instrument Sans and Velvet's Cormorant Garamond italic and Mulish | rc30 (2026-12-14) | Owner: Linen's and Velvet's fonts "looks cheap, use bold, modern fonts" (N-303) |

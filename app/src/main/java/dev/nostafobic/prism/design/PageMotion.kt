@@ -85,6 +85,12 @@ private fun smooth(from: Float, to: Float, x: Float): Float {
 /** The spring every page change uses: no bounce, quick but plainly visible (beta70: the chosen motion style's). */
 private val pageSpring get() = PrismStyle.motion.page<Float>()
 
+/**
+ * rc30: the same spring for a page's 0…1 share of the way. It settles to under half a pixel instead of jumping the last
+ * 1 % of the width (≈ 11 px on the owner's phone) in the final frame: the "tiny stutter before ending" (FINE_SETTLE).
+ */
+private val pageShare get() = PrismStyle.motion.finePage()
+
 /** How the next change goes: forward (the new page comes from the right) or back (from the left). */
 private class PageDirection { var forward = true }
 
@@ -211,7 +217,7 @@ fun <S> PageSwitch(target: S, modifier: Modifier = Modifier, label: String = "Pa
 fun AnimatedVisibilityScope.PageFrame(forward: () -> Boolean, pinHeader: Boolean, modifier: Modifier = Modifier,
     motion: PageMotion = PageMotion.Push, drag: () -> Float = { 0f }, content: @Composable () -> Unit) {
     val reduced = rememberReducedMotion()
-    val shown = transition.animateFloat(transitionSpec = { if (reduced) snap() else pageSpring }, label = "Page change") { state ->
+    val shown = transition.animateFloat(transitionSpec = { if (reduced) snap() else pageShare }, label = "Page change") { state ->
         if (state == EnterExitState.Visible) 1f else 0f
     }
     val width = remember { FloatArray(1) }
@@ -297,7 +303,7 @@ fun <K> rememberPartSlide(key: K, deeper: (from: K, to: K) -> Boolean): PartSlid
         last[0] = key
         if (from == key || reduced) PartSlide(1f, 1f) else PartSlide(0f, if (deeper(from, key)) 1f else -1f)
     }
-    androidx.compose.runtime.LaunchedEffect(slide) { slide.along.animateTo(1f, pageSpring) }
+    androidx.compose.runtime.LaunchedEffect(slide) { slide.along.animateTo(1f, pageShare) }
     return slide
 }
 

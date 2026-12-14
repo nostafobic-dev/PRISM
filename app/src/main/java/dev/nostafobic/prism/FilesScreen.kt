@@ -9,8 +9,6 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -42,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -321,14 +320,17 @@ private fun icon(category: Category) = when (category) {
 
 @DrawableRes private fun icon(kind: FileKind) = fileKindIcon(kind)
 
-/** Used and free space, with the bar filling as the page opens. */
+/**
+ * Used and free space, with the bar filling as the page opens. rc30 (owner's recording: the bar stuttered as it ended):
+ * it settles to under half a pixel (fineSpring; it jumped its last 1 %, 7 px, in one frame) and is read when drawn, so
+ * the card isn't composed again on every frame of the fill.
+ */
 @Composable
 private fun StorageCard(used: Long, total: Long) {
     val context = LocalContext.current
     val target = if (total > 0) used.toFloat() / total else 0f
-    var shown by remember { mutableStateOf(0f) }
-    LaunchedEffect(target) { delay(120); shown = target }
-    val fill by animateFloatAsState(shown, spring(dampingRatio = 0.9f, stiffness = 120f), label = "Storage")
+    val fill = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(target) { delay(120); fill.animateTo(target, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.9f, stiffness = 120f)) }
     val p = dev.nostafobic.prism.design.Prism.palette
     // beta79 (owner chose the Cloud card's new look for this one too): the theme's own tones.
     Column(
@@ -337,9 +339,12 @@ private fun StorageCard(used: Long, total: Long) {
     ) {
         PrismText("Phone storage", style = Prism.type.callout, color = p.muted)
         dev.nostafobic.prism.design.RollingText("${Formatter.formatShortFileSize(context, used)} used", style = Prism.type.title, color = p.ink)
-        Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(p.well)) {
-            Box(Modifier.fillMaxWidth(fill.coerceIn(0f, 1f)).height(10.dp).clip(CircleShape).background(p.accent))
-        }
+        val accent = p.accent
+        Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(p.well).drawBehind {
+            val w = size.width * fill.value.coerceIn(0f, 1f)
+            if (w > 0f) drawRoundRect(accent, size = androidx.compose.ui.geometry.Size(w, size.height),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2f))
+        })
         PrismText("${Formatter.formatShortFileSize(context, (total - used).coerceAtLeast(0))} free of ${Formatter.formatShortFileSize(context, total)}",
             style = Prism.type.caption, color = p.muted)
     }
@@ -515,7 +520,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     val touch = remember { MediaGridTouch(gridState, scope) }
     gridTouch = touch
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        if (touch.opened != null) scope.launch { touch.landing.snapTo(1.08f); touch.landing.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 320f)) }
+        if (touch.opened != null) scope.launch { touch.landing.snapTo(1.08f); touch.landing.animateTo(1f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.5f, stiffness = 320f)) }
         onPauseOrDispose { }
     }
     val titleSummary = files.let { list ->

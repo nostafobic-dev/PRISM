@@ -262,7 +262,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                     }
                 }
                 AnimatedContent(status == HubStatus.Off, transitionSpec = {
-                    (scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.8f) + fadeIn(tween(160))) togetherWith
+                    (scaleIn(dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.8f) + fadeIn(tween(160))) togetherWith
                         (scaleOut(tween(140), targetScale = 0.85f) + fadeOut(tween(120))) using androidx.compose.animation.SizeTransform(clip = false)
                 }, label = "Hub switch") { off ->
                     when {

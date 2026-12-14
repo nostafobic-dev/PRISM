@@ -194,9 +194,9 @@ internal fun ImageViewer(state: ImageViewerState) {
             // Grow once the first picture is decoded (a large photo can take a moment), so it never pops in afterwards.
             val first = state.items.getOrNull(state.start)?.key
             kotlinx.coroutines.withTimeoutOrNull(450) { androidx.compose.runtime.snapshotFlow { loaded[first] == true }.first { it } }
-            appear.animateTo(1f, if (reduced) tween(0) else spring(dampingRatio = 0.86f, stiffness = 280f))
+            appear.animateTo(1f, if (reduced) tween(0) else dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.86f, stiffness = 280f))
         } else {
-            appear.animateTo(0f, if (reduced) tween(0) else spring(dampingRatio = 0.92f, stiffness = 340f))
+            appear.animateTo(0f, if (reduced) tween(0) else dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.92f, stiffness = 340f))
             drop.snapTo(0f)
         }
     }
@@ -346,14 +346,14 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
                         scope.launch {
                             if (zoom.value > 1.05f) {
                                 launch { pan.animateTo(Offset.Zero, spring(dampingRatio = 0.85f, stiffness = 380f)) }
-                                zoom.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 380f)); onZoom(false)
+                                zoom.animateTo(1f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.85f, stiffness = 380f)); onZoom(false)
                             } else {
                                 val target = 2.6f
                                 val centre = Offset(size.width / 2f, size.height / 2f)
                                 val goal = clampPan((at - centre) * (1f - target), target)
                                 onZoom(true)
                                 launch { pan.animateTo(goal, spring(dampingRatio = 0.85f, stiffness = 380f)) }
-                                zoom.animateTo(target, spring(dampingRatio = 0.85f, stiffness = 380f))
+                                zoom.animateTo(target, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.85f, stiffness = 380f))
                             }
                         }
                     },
@@ -403,7 +403,7 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
                     if (mode == 2) onDropEnd(dragY > size.height * 0.12f)
                     if (zoom.value < 1f) scope.launch {
                         launch { pan.animateTo(Offset.Zero, spring(dampingRatio = 0.8f, stiffness = 400f)) }
-                        zoom.animateTo(1f, spring(dampingRatio = 0.8f, stiffness = 400f)); onZoom(false)
+                        zoom.animateTo(1f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.8f, stiffness = 400f)); onZoom(false)
                     } else if (zoom.value <= 1.02f) onZoom(false)
                 }
             }) {

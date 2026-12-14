@@ -139,7 +139,7 @@ internal fun WelcomeTour(done: () -> Unit) {
 private fun MarkArt(active: Float) {
     val reduced = rememberReducedMotion()
     val build = remember { Animatable(if (reduced) 1f else 0f) }
-    LaunchedEffect(active) { if (active > 0f && !reduced) { build.snapTo(0f); build.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = 90f)) } }
+    LaunchedEffect(active) { if (active > 0f && !reduced) { build.snapTo(0f); build.animateTo(1f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.7f, stiffness = 90f)) } }
     val breathe by rememberInfiniteTransition(label = "Mark").animateFloat(0f, 1f,
         infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Reverse), label = "Breathe")
     val (tile, glyph) = PrismMark.colors()

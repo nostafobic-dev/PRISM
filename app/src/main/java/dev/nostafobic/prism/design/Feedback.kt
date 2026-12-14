@@ -99,7 +99,7 @@ fun Modifier.tapPop(source: InteractionSource): Modifier = composed {
     val reduced = rememberReducedMotion()
     LaunchedEffect(source) {
         source.interactions.collect { interaction ->
-            if (interaction is PressInteraction.Release && !reduced) launch { val m = PrismStyle.motion; s.snapTo(m.popFrom); s.animateTo(1f, m.pop()) }
+            if (interaction is PressInteraction.Release && !reduced) launch { val m = PrismStyle.motion; s.snapTo(m.popFrom); s.animateTo(1f, m.finePop()) }
         }
     }
     this.graphicsLayer { scaleX = s.value; scaleY = s.value }

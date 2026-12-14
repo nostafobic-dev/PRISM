@@ -347,7 +347,7 @@ internal fun FloatingCard(bounceKey: Any?, onDismiss: () -> Unit, modifier: Modi
     LaunchedEffect(bounceKey) {
         drag.snapTo(Offset.Zero)
         if (first[0]) { first[0] = false; return@LaunchedEffect }
-        pop.snapTo(0.98f); pop.animateTo(1f, spring(dampingRatio = 1f, stiffness = 600f))
+        pop.snapTo(0.98f); pop.animateTo(1f, fineSpring(dampingRatio = 1f, stiffness = 600f))
     }
     // The card's own icons and words, whatever the theme and icon style.
     androidx.compose.runtime.CompositionLocalProvider(LocalNotice provides n, LocalIconStyle provides IconStyle.Prism) {

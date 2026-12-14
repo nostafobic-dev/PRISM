@@ -61,8 +61,6 @@ private val Archivo = family(R.font.theme_archivo_400 to FontWeight.Normal, R.fo
 private val ArchivoBlack = family(R.font.theme_archivo_black_400 to FontWeight.Normal)
 private val InstrumentSerif = FontFamily(Font(R.font.theme_instrument_serif_400, FontWeight.Normal),
     Font(R.font.theme_instrument_serif_400_italic, FontWeight.Normal, FontStyle.Italic))
-private val InstrumentSans = family(R.font.theme_instrument_sans_400 to FontWeight.Normal, R.font.theme_instrument_sans_600 to FontWeight.SemiBold,
-    R.font.theme_instrument_sans_700 to FontWeight.Bold)
 private val Fraunces = family(R.font.theme_fraunces_600 to FontWeight.SemiBold, R.font.theme_fraunces_700 to FontWeight.Bold)
 private val DmSans = family(R.font.theme_dm_sans_400 to FontWeight.Normal, R.font.theme_dm_sans_600 to FontWeight.SemiBold, R.font.theme_dm_sans_700 to FontWeight.Bold)
 // rc12: the seven themes from the owner's palette shots (N-276), Google Fonts under the SIL OFL (licenses/ThemeFonts-OFL.txt).
@@ -75,13 +73,10 @@ private val BarlowCondensed = family(R.font.theme_barlow_condensed_800 to FontWe
 private val Barlow = family(R.font.theme_barlow_400 to FontWeight.Normal, R.font.theme_barlow_600 to FontWeight.SemiBold, R.font.theme_barlow_700 to FontWeight.Bold)
 private val Jost = family(R.font.theme_jost_400 to FontWeight.Normal, R.font.theme_jost_600 to FontWeight.SemiBold, R.font.theme_jost_700 to FontWeight.Bold)
 // rc19: the seven night themes (N-287), the owner's picks from two pairs each; Google Fonts under the SIL OFL, from
-// Fontsource (licenses/ThemeFonts-OFL.txt). Velvet's display face is Cormorant Garamond's semibold italic, set as its
-// only (normal) face so titles are always italic.
+// Fontsource (licenses/ThemeFonts-OFL.txt).
 private val Cinzel = family(R.font.theme_cinzel_600 to FontWeight.SemiBold)
 private val HankenGrotesk = family(R.font.theme_hanken_grotesk_400 to FontWeight.Normal, R.font.theme_hanken_grotesk_600 to FontWeight.SemiBold,
     R.font.theme_hanken_grotesk_700 to FontWeight.Bold)
-private val CormorantItalic = family(R.font.theme_cormorant_garamond_600_italic to FontWeight.SemiBold)
-private val Mulish = family(R.font.theme_mulish_400 to FontWeight.Normal, R.font.theme_mulish_600 to FontWeight.SemiBold, R.font.theme_mulish_700 to FontWeight.Bold)
 private val Quicksand = family(R.font.theme_quicksand_700 to FontWeight.Bold)
 private val NunitoSans = family(R.font.theme_nunito_sans_400 to FontWeight.Normal, R.font.theme_nunito_sans_600 to FontWeight.SemiBold,
     R.font.theme_nunito_sans_700 to FontWeight.Bold)
@@ -93,6 +88,15 @@ private val WorkSans = family(R.font.theme_work_sans_400 to FontWeight.Normal, R
 private val YoungSerif = family(R.font.theme_young_serif_400 to FontWeight.Normal)
 private val Karla = family(R.font.theme_karla_400 to FontWeight.Normal, R.font.theme_karla_600 to FontWeight.SemiBold, R.font.theme_karla_700 to FontWeight.Bold)
 private val Overpass = family(R.font.theme_overpass_800 to FontWeight.ExtraBold)
+// rc30 (owner: Linen's and Velvet's fonts "looks cheap, use bold, modern fonts"): Linen's Instrument Serif + Instrument
+// Sans and Velvet's Cormorant Garamond italic + Mulish give way to two heavy grotesques, each with a quiet text face
+// (N-303). The same Fontsource TTFs the retired Sorbet, Signal, Polar and Fizz had (licenses/ThemeFonts-OFL.txt).
+private val BricolageGrotesque = family(R.font.theme_bricolage_grotesque_800 to FontWeight.ExtraBold)
+private val Manrope = family(R.font.theme_manrope_400 to FontWeight.Normal, R.font.theme_manrope_600 to FontWeight.SemiBold,
+    R.font.theme_manrope_700 to FontWeight.Bold)
+private val PlusJakartaSans = family(R.font.theme_plus_jakarta_sans_800 to FontWeight.ExtraBold)
+private val Figtree = family(R.font.theme_figtree_400 to FontWeight.Normal, R.font.theme_figtree_600 to FontWeight.SemiBold,
+    R.font.theme_figtree_700 to FontWeight.Bold)
 private val PublicSans = family(R.font.theme_public_sans_400 to FontWeight.Normal, R.font.theme_public_sans_600 to FontWeight.SemiBold,
     R.font.theme_public_sans_700 to FontWeight.Bold)
 
@@ -104,7 +108,7 @@ enum class ThemeType(val display: FontFamily?, val text: FontFamily?, val weight
     val large: TextUnit, val title: TextUnit, val tracking: TextUnit) {
     Classic(null, null, FontWeight.Bold, false, 34.sp, 22.sp, (-1.4).sp),
     CremaType(ArchivoBlack, Archivo, FontWeight.Normal, true, 32.sp, 21.sp, (-0.8).sp),
-    LinenType(InstrumentSerif, InstrumentSans, FontWeight.Normal, false, 40.sp, 26.sp, (-0.6).sp),
+    LinenType(BricolageGrotesque, Manrope, FontWeight.ExtraBold, false, 38.sp, 25.sp, (-1.0).sp),
     MatchaType(Fraunces, DmSans, FontWeight.Bold, false, 36.sp, 23.sp, (-1.0).sp),
     // rc12 (N-276): from the lettering in the owner's mock-ups.
     ZestType(Rubik, Rubik, FontWeight.Black, true, 44.sp, 24.sp, (-1.0).sp),
@@ -113,7 +117,7 @@ enum class ThemeType(val display: FontFamily?, val text: FontFamily?, val weight
     GalleryType(InstrumentSerif, Jost, FontWeight.Normal, true, 48.sp, 27.sp, (-0.6).sp),
     // rc19 (N-287): the seven night themes.
     ObsidianType(Cinzel, HankenGrotesk, FontWeight.SemiBold, true, 34.sp, 22.sp, 1.2.sp),
-    VelvetType(CormorantItalic, Mulish, FontWeight.SemiBold, false, 44.sp, 28.sp, (-0.4).sp),
+    VelvetType(PlusJakartaSans, Figtree, FontWeight.ExtraBold, false, 38.sp, 25.sp, (-1.0).sp),
     TideType(Quicksand, NunitoSans, FontWeight.Bold, false, 38.sp, 24.sp, (-0.8).sp),
     AuroraType(Syne, Inter, FontWeight.Bold, false, 36.sp, 23.sp, (-1.0).sp),
     IndigoType(ZillaSlab, WorkSans, FontWeight.Bold, false, 40.sp, 25.sp, (-0.6).sp),

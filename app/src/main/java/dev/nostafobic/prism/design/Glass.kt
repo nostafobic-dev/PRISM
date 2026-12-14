@@ -165,27 +165,60 @@ fun Modifier.glassShadow(shape: Shape, blur: androidx.compose.ui.unit.Dp, drop: 
     alpha: (() -> Float)? = null): Modifier = this.drawWithCache {
     val r = blur.toPx(); val dy = drop.toPx()
     val margin = r * 2f + dy
-    val w = ((size.width + margin * 2f) * SHADOW_SCALE).toInt().coerceAtLeast(1)
-    val h = ((size.height + margin * 2f) * SHADOW_SCALE).toInt().coerceAtLeast(1)
-    val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-    val outline = androidx.compose.ui.graphics.Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
-    fun placed(down: Float) = android.graphics.Path(outline.asAndroidPath()).apply {
-        transform(android.graphics.Matrix().apply { setTranslate(margin, margin + down); postScale(SHADOW_SCALE, SHADOW_SCALE) })
-    }
-    android.graphics.Canvas(bitmap).run {
-        clipOutPath(placed(0f))
-        drawPath(placed(dy), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            this.color = color.toArgb()
-            if (r > 0f) maskFilter = android.graphics.BlurMaskFilter(r * SHADOW_SCALE, android.graphics.BlurMaskFilter.Blur.NORMAL)
-        })
-    }
-    val image = bitmap.asImageBitmap()
+    val key = Shadows.Key(shape, size.width.toInt(), size.height.toInt(), layoutDirection, density, r, dy, color.toArgb())
+    // rc30: a press's shadow is made the first time it shows, not with the card.
+    var image: ImageBitmap? = if (alpha == null) Shadows.get(key, this) else null
     onDrawBehind {
         val shown = alpha?.invoke()?.coerceIn(0f, 1f) ?: 1f
         if (shown <= 0.004f) return@onDrawBehind
-        drawImage(image, dstOffset = androidx.compose.ui.unit.IntOffset(-margin.toInt(), -margin.toInt()),
+        val made = image ?: Shadows.get(key, this@drawWithCache).also { image = it }
+        drawImage(made, dstOffset = androidx.compose.ui.unit.IntOffset(-margin.toInt(), -margin.toInt()),
             dstSize = androidx.compose.ui.unit.IntSize((size.width + margin * 2f).toInt(), (size.height + margin * 2f).toInt()),
             alpha = shown, filterQuality = FilterQuality.Low)
+    }
+}
+
+/**
+ * rc30 (owner: "look for similar lags, stutter across the app"): [glassShadow]'s pictures, kept by what they look like.
+ * Since rc27 every raised card made its own the first time it was drawn, a bitmap and a software blur on the UI thread,
+ * and a card that lifts when pressed made a second one that shows only while held: a page made a dozen or more in its
+ * first frame (as it starts to slide in) and a list one or two per row scrolled into view. Cards of one size (the
+ * kinds, rows, albums) now share one picture, made once.
+ */
+internal object Shadows {
+    data class Key(val shape: Shape, val width: Int, val height: Int, val direction: androidx.compose.ui.unit.LayoutDirection,
+        val density: Float, val blur: Float, val drop: Float, val color: Int)
+
+    /** About 6 MB: some forty full-width cards' shadows at [SHADOW_SCALE]. */
+    private val made = object : android.util.LruCache<Key, ImageBitmap>(6 * 1024 * 1024) {
+        override fun sizeOf(key: Key, value: ImageBitmap) = value.width * value.height * 4
+    }
+
+    /** How many pictures were made (for tests). */
+    @Volatile internal var count = 0
+
+    fun get(key: Key, density: androidx.compose.ui.unit.Density): ImageBitmap = made.get(key) ?: make(key, density).also { made.put(key, it) }
+
+    private fun make(key: Key, density: androidx.compose.ui.unit.Density): ImageBitmap {
+        count++
+        val r = key.blur; val dy = key.drop
+        val margin = r * 2f + dy
+        val w = ((key.width + margin * 2f) * SHADOW_SCALE).toInt().coerceAtLeast(1)
+        val h = ((key.height + margin * 2f) * SHADOW_SCALE).toInt().coerceAtLeast(1)
+        val bitmap = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
+        val size = androidx.compose.ui.geometry.Size(key.width.toFloat(), key.height.toFloat())
+        val outline = androidx.compose.ui.graphics.Path().apply { addOutline(key.shape.createOutline(size, key.direction, density)) }
+        fun placed(down: Float) = android.graphics.Path(outline.asAndroidPath()).apply {
+            transform(android.graphics.Matrix().apply { setTranslate(margin, margin + down); postScale(SHADOW_SCALE, SHADOW_SCALE) })
+        }
+        android.graphics.Canvas(bitmap).run {
+            clipOutPath(placed(0f))
+            drawPath(placed(dy), android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = key.color
+                if (r > 0f) maskFilter = android.graphics.BlurMaskFilter(r * SHADOW_SCALE, android.graphics.BlurMaskFilter.Blur.NORMAL)
+            })
+        }
+        return bitmap.asImageBitmap()
     }
 }
 

@@ -233,7 +233,7 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
         if (state.open) {
             from = current.ordinal; chosen = null; hovered = null; travel.snapTo(0f); pull.snapTo(Offset.Zero)
             var locked = false
-            progress.animateTo(1f, if (reduced) tween(0) else spring(dampingRatio = 0.6f, stiffness = 150f)) {
+            progress.animateTo(1f, if (reduced) tween(0) else dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.6f, stiffness = 150f)) {
                 if (!locked && value > 0.97f) { locked = true; PrismHaptics.tick(view) }
             }
         } else {
@@ -245,7 +245,7 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             if (progress.value == 0f && pull.value == Offset.Zero) return@LaunchedEffect
             var home = false
             launch { pull.animateTo(Offset.Zero, spring(dampingRatio = 0.9f, stiffness = 300f)) }
-            progress.animateTo(0f, if (reduced) tween(0) else spring(dampingRatio = 0.82f, stiffness = 210f)) {
+            progress.animateTo(0f, if (reduced) tween(0) else dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.82f, stiffness = 210f)) {
                 if (!home && value < 0.05f) { home = true; PrismHaptics.land(view) }
             }
         }
@@ -495,7 +495,7 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                                 progress.value < 0.72f -> state.open = false
                                 else -> scope.launch {
                                     launch { pull.animateTo(Offset.Zero, spring(dampingRatio = 0.6f, stiffness = 260f)) }
-                                    progress.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 220f))
+                                    progress.animateTo(1f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.6f, stiffness = 220f))
                                 }
                             }
                             break
