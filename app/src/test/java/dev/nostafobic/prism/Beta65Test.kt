@@ -62,9 +62,13 @@ class Beta65ThemesTest {
             "tide" to Triple(0xFF06191C, 0xFFE2F2EE, 0xFF3BE8E0), "aurora" to Triple(0xFF0A0D1A, 0xFFECEFFA, 0xFF7CF5C4),
             "indigo" to Triple(0xFF0E1430, 0xFFF1ECE0, 0xFFF4B23C), "cognac" to Triple(0xFF1A110C, 0xFFF3E6D3, 0xFFD8304A),
             "slate" to Triple(0xFF14181D, 0xFFECEEF0, 0xFFFFD23F))
+        // rc25 (N-295): Matcha, Zest, Murano and Pitlane take their page and accent from docs/redesign/theme-roles.json
+        // (checked in Rc25Test); their three named colours stay these, the roles' seeds.
+        val generated = setOf("matcha", "zest", "murano", "pitlane")
         exact.forEach { (key, colours) ->
             val look = PrismLooks.of(key)
             assertEquals(key, colours.toList().map { androidx.compose.ui.graphics.Color(it) }, look.swatches.map { it.second })
+            if (key in generated) return@forEach
             assertEquals(key, androidx.compose.ui.graphics.Color(colours.first), look.palette.background)
             assertEquals(key, androidx.compose.ui.graphics.Color(colours.third), look.palette.accent)
         }
