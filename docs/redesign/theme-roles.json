@@ -1,0 +1,642 @@
+{
+ "light": {
+  "dark": false,
+  "seeds": [
+   "#F2F1EE",
+   "#0E0E10",
+   "#0E0E10"
+  ],
+  "roles": {
+   "bgPage": "#F2F1EE",
+   "bgCard": "#FFFFFF",
+   "bgCardMuted": "#EAE9E4",
+   "borderSubtle": "#E2E1DB",
+   "textPrimary": "#0E0E10",
+   "textSecondary": "#4F4E4A",
+   "textTertiary": "#6A6964",
+   "borderControl": "#8A8983",
+   "accent": "#0E0E10",
+   "onAccent": "#FFFFFF",
+   "accentText": "#0E0E10",
+   "hero": "#F2F1EE",
+   "onHero": "#0E0E10"
+  },
+  "contrast_today": {
+   "muted_page": 3.86,
+   "muted_card": 4.36,
+   "accent_page": 17.07,
+   "offtrack_card": 1.19,
+   "onaccent": 19.28
+  },
+  "contrast_generated": {
+   "tertiary_page": 4.87,
+   "tertiary_card": 5.5,
+   "accent_min": 15.86,
+   "control_card": 3.51,
+   "onaccent": 19.28,
+   "link": 17.4,
+   "primary": 17.4,
+   "secondary": 7.66
+  }
+ },
+ "dark": {
+  "dark": true,
+  "seeds": [
+   "#0B0B0D",
+   "#F4F4F7",
+   "#F4F4F7"
+  ],
+  "roles": {
+   "bgPage": "#0B0B0D",
+   "bgCard": "#161619",
+   "bgCardMuted": "#26262B",
+   "borderSubtle": "#2C2C32",
+   "textPrimary": "#F4F4F7",
+   "textSecondary": "#C6C6CD",
+   "textTertiary": "#9C9CA5",
+   "borderControl": "#6E6E77",
+   "accent": "#F4F4F7",
+   "onAccent": "#0E0E10",
+   "accentText": "#F4F4F7",
+   "hero": "#262629",
+   "onHero": "#FFFFFF"
+  },
+  "contrast_today": {
+   "muted_page": 7.04,
+   "muted_card": 6.4,
+   "accent_page": 17.91,
+   "offtrack_card": 1.16,
+   "onaccent": 17.57
+  },
+  "contrast_generated": {
+   "tertiary_page": 7.22,
+   "tertiary_card": 6.63,
+   "accent_min": 13.72,
+   "control_card": 3.58,
+   "onaccent": 17.57,
+   "link": 16.46,
+   "primary": 17.91,
+   "secondary": 7.01
+  }
+ },
+ "crema": {
+  "dark": false,
+  "seeds": [
+   "#FDE152",
+   "#2B1A12",
+   "#2340FF"
+  ],
+  "roles": {
+   "bgPage": "#F8F4DF",
+   "bgCard": "#FFFEF8",
+   "bgCardMuted": "#EEEAD5",
+   "borderSubtle": "#E0DDCD",
+   "textPrimary": "#2B1A12",
+   "textSecondary": "#5A504B",
+   "textTertiary": "#6F6662",
+   "borderControl": "#8A8672",
+   "accent": "#2340FF",
+   "onAccent": "#FFFFFF",
+   "accentText": "#2340FF",
+   "hero": "#FDE152",
+   "onHero": "#0E0E10"
+  },
+  "contrast_today": {
+   "muted_page": 5.1,
+   "muted_card": 5.68,
+   "accent_page": 4.95,
+   "offtrack_card": 1.17,
+   "onaccent": 6.46
+  },
+  "contrast_generated": {
+   "tertiary_page": 5.06,
+   "tertiary_card": 5.54,
+   "accent_min": 5.35,
+   "control_card": 3.62,
+   "onaccent": 6.46,
+   "link": 5.85,
+   "primary": 15.09,
+   "secondary": 7.74
+  }
+ },
+ "linen": {
+  "dark": false,
+  "seeds": [
+   "#F5EFE3",
+   "#222222",
+   "#2346FF"
+  ],
+  "roles": {
+   "bgPage": "#F5F3F0",
+   "bgCard": "#FEFDFC",
+   "bgCardMuted": "#EBE9E6",
+   "borderSubtle": "#DEDCD9",
+   "textPrimary": "#222222",
+   "textSecondary": "#525252",
+   "textTertiary": "#676767",
+   "borderControl": "#878683",
+   "accent": "#2346FF",
+   "onAccent": "#FFFFFF",
+   "accentText": "#2346FF",
+   "hero": "#F5EFE3",
+   "onHero": "#0E0E10"
+  },
+  "contrast_today": {
+   "muted_page": 5.16,
+   "muted_card": 5.61,
+   "accent_page": 5.41,
+   "offtrack_card": 1.16,
+   "onaccent": 6.19
+  },
+  "contrast_generated": {
+   "tertiary_page": 5.11,
+   "tertiary_card": 5.57,
+   "accent_min": 5.11,
+   "control_card": 3.58,
+   "onaccent": 6.19,
+   "link": 5.59,
+   "primary": 14.37,
+   "secondary": 7.69
+  }
+ },
+ "matcha": {
+  "dark": false,
+  "seeds": [
+   "#F4EAD5",
+   "#1E3B2F",
+   "#FF3EA5"
+  ],
+  "roles": {
+   "bgPage": "#F6F3ED",
+   "bgCard": "#FEFDFC",
+   "bgCardMuted": "#ECE9E3",
+   "borderSubtle": "#DEDCD7",
+   "textPrimary": "#122F24",
+   "textSecondary": "#47554E",
+   "textTertiary": "#5E6A64",
+   "borderControl": "#888680",
+   "accent": "#F3309B",
+   "onAccent": "#0E0E10",
+   "accentText": "#CE2182",
+   "hero": "#F4EAD5",
+   "onHero": "#0E0E10"
+  },
+  "contrast_today": {
+   "muted_page": 4.23,
+   "muted_card": 4.73,
+   "accent_page": 2.71,
+   "offtrack_card": 1.15,
+   "onaccent": 5.83
+  },
+  "contrast_generated": {
+   "tertiary_page": 5.1,
+   "tertiary_card": 5.55,
+   "accent_min": 3.04,
+   "control_card": 3.58,
+   "onaccent": 5.24,
+   "link": 4.55,
+   "primary": 13.01,
+   "secondary": 7.72
+  }
+ },
+ "zest": {
+  "dark": false,
+  "seeds": [
+   "#FCDA25",
+   "#2A272C",
+   "#954BF6"
+  ],
+  "roles": {
+   "bgPage": "#F8F4DF",
+   "bgCard": "#FFFEF8",
+   "bgCardMuted": "#EEEAD5",
+   "borderSubtle": "#E0DDCD",
+   "textPrimary": "#2A272C",
+   "textSecondary": "#535254",
+   "textTertiary": "#69676A",
+   "borderControl": "#8A8671",
+   "accent": "#954BF6",
+   "onAccent": "#FFFFFF",
+   "accentText": "#8E42EE",
+   "hero": "#FCDA25",
+   "onHero": "#0E0E10"
+  },
+  "contrast_today": {
+   "muted_page": 3.71,
+   "muted_card": 4.74,
+   "accent_page": 3.29,
+   "offtrack_card": 1.15,
+   "onaccent": 4.55
+  },
+  "contrast_generated": {
+   "tertiary_page": 5.07,
+   "tertiary_card": 5.54,
+   "accent_min": 3.76,
+   "control_card": 3.63,
+   "onaccent": 4.55,
+   "link": 4.56,
+   "primary": 13.33,
+   "secondary": 7.69
+  }
+ },
+ "murano": {
+  "dark": false,
+  "seeds": [
+   "#DCA997",
+   "#5C1310",
+   "#23B781"
+  ],
+  "roles": {
+   "bgPage": "#FFF0EB",
+   "bgCard": "#FFFDFC",
+   "bgCardMuted": "#F6E6E0",
+   "borderSubtle": "#E7D9D4",
+   "textPrimary": "#481B17",
+   "textSecondary": "#654C49",
+   "textTertiary": "#79635F",
+   "borderControl": "#92837E",
+   "accent": "#0B9769",
+   "onAccent": "#0E0E10",
+   "accentText": "#1F7E59",
+   "hero": "#DCA997",
+   "onHero": "#0E0E10"
+  },
+  "contrast_today": {
+   "muted_page": 4.64,
+   "muted_card": 7.27,
+   "accent_page": 1.25,
+   "offtrack_card": 1.23,
+   "onaccent": 6.6
+  },
+  "contrast_generated": {
+   "tertiary_page": 5.03,
+   "tertiary_card": 5.5,
+   "accent_min": 3.07,
+   "control_card": 3.59,
+   "onaccent": 5.18,
+   "link": 4.52,
+   "primary": 13.09,
+   "secondary": 7.72
+  }
+ },
+ "pitlane": {
+  "dark": false,
+  "seeds": [
+   "#C6C6D2",
+   "#121216",
+   "#7C23EB"
+  ],
+  "roles": {
+   "bgPage": "#F3F3F7",
+   "bgCard": "#FDFDFE",
+   "bgCardMuted": "#E9E9ED",
+   "borderSubtle": "#DCDCDF",
+   "textPrimary": "#121216",
+   "textSecondary": "#525255",
+   "textTertiary": "#676769",
+   "borderControl": "#858588",
+   "accent": "#7C23EB",
+   "onAccent": "#FFFFFF",
+   "accentText": "#7C23EB",
+   "hero": "#C6C6D2",
+   "onHero": "#0E0E10"
+  },
+  "contrast_today": {
+   "muted_page": 3.53,
+   "muted_card": 4.63,
+   "accent_page": 3.76,
+   "offtrack_card": 1.15,
+   "onaccent": 6.37
+  },
+  "contrast_generated": {
+   "tertiary_page": 5.1,
+   "tertiary_card": 5.55,
+   "accent_min": 5.26,
+   "control_card": 3.62,
+   "onaccent": 6.37,
+   "link": 5.75,
+   "primary": 16.88,
+   "secondary": 7.66
+  }
+ },
+ "gallery": {
+  "dark": false,
+  "seeds": [
+   "#E0D1BF",
+   "#01321A",
+   "#BE1838"
+  ],
+  "roles": {
+   "bgPage": "#F7F3ED",
+   "bgCard": "#FEFDFC",
+   "bgCardMuted": "#EDE9E3",
+   "borderSubtle": "#DFDCD7",
+   "textPrimary": "#003119",
+   "textSecondary": "#425749",
+   "textTertiary": "#5C6C61",
+   "borderControl": "#898580",
+   "accent": "#BE1838",
+   "onAccent": "#FFFFFF",
+   "accentText": "#BE1838",
+   "hero": "#E0D1BF",
+   "onHero": "#0E0E10"
+  },
+  "contrast_today": {
+   "muted_page": 3.95,
+   "muted_card": 4.74,
+   "accent_page": 4.16,
+   "offtrack_card": 1.13,
+   "onaccent": 6.22
+  },
+  "contrast_generated": {
+   "tertiary_page": 5.04,
+   "tertiary_card": 5.48,
+   "accent_min": 5.14,
+   "control_card": 3.61,
+   "onaccent": 6.22,
+   "link": 5.63,
+   "primary": 13.07,
+   "secondary": 7.68
+  }
+ },
+ "obsidian": {
+  "dark": true,
+  "seeds": [
+   "#0B0B0D",
+   "#EDE8DF",
+   "#E8B84A"
+  ],
+  "roles": {
+   "bgPage": "#0B0B0D",
+   "bgCard": "#161618",
+   "bgCardMuted": "#212124",
+   "borderSubtle": "#1F1F21",
+   "textPrimary": "#EDE8DF",
+   "textSecondary": "#A3A19D",
+   "textTertiary": "#8B8986",
+   "borderControl": "#6B6B6C",
+   "accent": "#E8B84A",
+   "onAccent": "#0E0E10",
+   "accentText": "#E8B84A",
+   "hero": "#262629",
+   "onHero": "#FFFFFF"
+  },
+  "contrast_today": {
+   "muted_page": 7.37,
+   "muted_card": 6.5,
+   "accent_page": 10.66,
+   "offtrack_card": 1.12,
+   "onaccent": 9.93
+  },
+  "contrast_generated": {
+   "tertiary_page": 5.64,
+   "tertiary_card": 5.18,
+   "accent_min": 8.71,
+   "control_card": 3.39,
+   "onaccent": 10.46,
+   "link": 9.8,
+   "primary": 16.11,
+   "secondary": 7.01
+  }
+ },
+ "velvet": {
+  "dark": true,
+  "seeds": [
+   "#1C0F1E",
+   "#F6E7EC",
+   "#F2C9A0"
+  ],
+  "roles": {
+   "bgPage": "#1C0F1E",
+   "bgCard": "#281A2A",
+   "bgCardMuted": "#342736",
+   "borderSubtle": "#312532",
+   "textPrimary": "#F6E7EC",
+   "textSecondary": "#AEA7A9",
+   "textTertiary": "#979294",
+   "borderControl": "#7A717B",
+   "accent": "#F2C9A0",
+   "onAccent": "#0E0E10",
+   "accentText": "#F2C9A0",
+   "hero": "#3A2B3C",
+   "onHero": "#FFFFFF"
+  },
+  "contrast_today": {
+   "muted_page": 7.18,
+   "muted_card": 6.3,
+   "accent_page": 12.0,
+   "offtrack_card": 1.13,
+   "onaccent": 11.28
+  },
+  "contrast_generated": {
+   "tertiary_page": 6.03,
+   "tertiary_card": 5.39,
+   "accent_min": 9.16,
+   "control_card": 3.52,
+   "onaccent": 12.52,
+   "link": 10.73,
+   "primary": 15.45,
+   "secondary": 7.0
+  }
+ },
+ "tide": {
+  "dark": true,
+  "seeds": [
+   "#06191C",
+   "#E2F2EE",
+   "#3BE8E0"
+  ],
+  "roles": {
+   "bgPage": "#06191C",
+   "bgCard": "#122528",
+   "bgCardMuted": "#203134",
+   "borderSubtle": "#1F2E31",
+   "textPrimary": "#E2F2EE",
+   "textSecondary": "#A7AEAC",
+   "textTertiary": "#929897",
+   "borderControl": "#6E797B",
+   "accent": "#3BE8E0",
+   "onAccent": "#0E0E10",
+   "accentText": "#3BE8E0",
+   "hero": "#23363A",
+   "onHero": "#FFFFFF"
+  },
+  "contrast_today": {
+   "muted_page": 7.41,
+   "muted_card": 6.2,
+   "accent_page": 11.86,
+   "offtrack_card": 1.15,
+   "onaccent": 11.22
+  },
+  "contrast_generated": {
+   "tertiary_page": 6.15,
+   "tertiary_card": 5.42,
+   "accent_min": 8.9,
+   "control_card": 3.55,
+   "onaccent": 12.68,
+   "link": 10.45,
+   "primary": 15.62,
+   "secondary": 7.04
+  }
+ },
+ "aurora": {
+  "dark": true,
+  "seeds": [
+   "#0A0D1A",
+   "#ECEFFA",
+   "#7CF5C4"
+  ],
+  "roles": {
+   "bgPage": "#0A0D1A",
+   "bgCard": "#151826",
+   "bgCardMuted": "#212431",
+   "borderSubtle": "#1F222D",
+   "textPrimary": "#ECEFFA",
+   "textSecondary": "#A2A3A9",
+   "textTertiary": "#8C8D91",
+   "borderControl": "#6B6E76",
+   "accent": "#7CF5C4",
+   "onAccent": "#0E0E10",
+   "accentText": "#7CF5C4",
+   "hero": "#252938",
+   "onHero": "#FFFFFF"
+  },
+  "contrast_today": {
+   "muted_page": 7.63,
+   "muted_card": 6.78,
+   "accent_page": 14.48,
+   "offtrack_card": 1.13,
+   "onaccent": 12.58
+  },
+  "contrast_generated": {
+   "tertiary_page": 5.84,
+   "tertiary_card": 5.32,
+   "accent_min": 11.54,
+   "control_card": 3.46,
+   "onaccent": 14.43,
+   "link": 13.2,
+   "primary": 16.85,
+   "secondary": 7.01
+  }
+ },
+ "indigo": {
+  "dark": true,
+  "seeds": [
+   "#0E1430",
+   "#F1ECE0",
+   "#F4B23C"
+  ],
+  "roles": {
+   "bgPage": "#10152B",
+   "bgCard": "#1B2138",
+   "bgCardMuted": "#272E43",
+   "borderSubtle": "#262B3E",
+   "textPrimary": "#F1ECE0",
+   "textSecondary": "#AEACA6",
+   "textTertiary": "#989792",
+   "borderControl": "#717788",
+   "accent": "#F4B23C",
+   "onAccent": "#0E0E10",
+   "accentText": "#F4B23C",
+   "hero": "#293250",
+   "onHero": "#FFFFFF"
+  },
+  "contrast_today": {
+   "muted_page": 7.29,
+   "muted_card": 6.13,
+   "accent_page": 9.71,
+   "offtrack_card": 1.13,
+   "onaccent": 9.82
+  },
+  "contrast_generated": {
+   "tertiary_page": 6.16,
+   "tertiary_card": 5.43,
+   "accent_min": 7.24,
+   "control_card": 3.55,
+   "onaccent": 10.36,
+   "link": 8.54,
+   "primary": 15.3,
+   "secondary": 7.0
+  }
+ },
+ "cognac": {
+  "dark": true,
+  "seeds": [
+   "#1A110C",
+   "#F3E6D3",
+   "#D8304A"
+  ],
+  "roles": {
+   "bgPage": "#1A110C",
+   "bgCard": "#261C17",
+   "bgCardMuted": "#322924",
+   "borderSubtle": "#2E2622",
+   "textPrimary": "#F3E6D3",
+   "textSecondary": "#AEA79F",
+   "textTertiary": "#97928B",
+   "borderControl": "#78726F",
+   "accent": "#D8304A",
+   "onAccent": "#FFFFFF",
+   "accentText": "#EF485C",
+   "hero": "#382D28",
+   "onHero": "#FFFFFF"
+  },
+  "contrast_today": {
+   "muted_page": 7.1,
+   "muted_card": 6.22,
+   "accent_page": 3.93,
+   "offtrack_card": 1.13,
+   "onaccent": 4.73
+  },
+  "contrast_generated": {
+   "tertiary_page": 6.02,
+   "tertiary_card": 5.39,
+   "accent_min": 3.0,
+   "control_card": 3.52,
+   "onaccent": 4.73,
+   "link": 4.56,
+   "primary": 15.11,
+   "secondary": 7.0
+  }
+ },
+ "slate": {
+  "dark": true,
+  "seeds": [
+   "#14181D",
+   "#ECEEF0",
+   "#FFD23F"
+  ],
+  "roles": {
+   "bgPage": "#14181D",
+   "bgCard": "#1F2429",
+   "bgCardMuted": "#2C3035",
+   "borderSubtle": "#2A2D32",
+   "textPrimary": "#ECEEF0",
+   "textSecondary": "#ADAEAF",
+   "textTertiary": "#98999A",
+   "borderControl": "#76787C",
+   "accent": "#FFD23F",
+   "onAccent": "#0E0E10",
+   "accentText": "#FFD23F",
+   "hero": "#31353B",
+   "onHero": "#FFFFFF"
+  },
+  "contrast_today": {
+   "muted_page": 7.36,
+   "muted_card": 6.13,
+   "accent_page": 12.34,
+   "offtrack_card": 1.15,
+   "onaccent": 12.9
+  },
+  "contrast_generated": {
+   "tertiary_page": 6.25,
+   "tertiary_card": 5.48,
+   "accent_min": 9.2,
+   "control_card": 3.54,
+   "onaccent": 13.35,
+   "link": 10.83,
+   "primary": 15.32,
+   "secondary": 7.04
+  }
+ }
+}

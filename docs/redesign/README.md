@@ -1,0 +1,38 @@
+# PRISM redesign: start here
+
+The plan to make PRISM look and feel premium. Written 2026-12-14 at `2.0.0-rc24`.
+
+| File | What it is | Read it when |
+|---|---|---|
+| [REVIEW.md](REVIEW.md) | The review of the audit: plain-language summary with before/after pictures (§1), checks and corrections (§2), screens newly rendered (§3), additions (§4), decisions (§5), **session-by-session plan with a prompt to paste (§6)**, ten phone checks (§7). **Wins where it differs from AUDIT.md.** | First. |
+| [AUDIT.md](AUDIT.md) | The full audit and redesign plan (the owner's uploaded document, five corrections marked *Corrected*): design system, every screen, change register (§14), phases (§15), test checklist (§17). | For the session you're in: grep it for the IDs and sections REVIEW §6 names; don't read it whole. |
+| [theme-roles.json](theme-roles.json) | Every theme's generated colour roles and contrast, today and after (REVIEW §4.1). | Session 2 (themes). |
+| `img/` | Before/after pictures: `themes-day.jpg`, `themes-night.jpg`, `screens.jpg`, `texture.jpg`. | To see the direction. |
+| `tools/` | The prototype scripts behind the pictures (`theme_roles.py`, `theme_sheet.py`, `mockups.py`). Not app code. | To regenerate a picture or add a theme. |
+
+## Decisions (fill in at session 0)
+
+| ID | Question (REVIEW §5) | Recommendation | Owner's answer | N-number |
+|---|---|---|---|---|
+| D1 | What is a theme? | Colours only | | |
+| D2 | Which themes stay? | 4 day + 4 night (or all 16 regenerated) | | |
+| D3 | How are the four sides reached? | Bottom bar | | |
+| D4 | Where does Day/Night/Auto go? | Settings › Appearance + avatar long-press | | |
+| D5 | The texture | Keep, refined (page only, fine grain) | | |
+| D6 | Icon style choice | One family | | |
+| D7 | Motion style choice | One set | | |
+| D8 | Tab bar choice | One bar | | |
+| D9 | When to redesign | After 2.0.0 stable, as 2.1.0 | | |
+| D10 | The opening | Full once a day, short otherwise, tap to skip | | |
+| D11 | Primary button in named themes | Accent fill (ink in Light/Dark) | | |
+
+## Progress
+
+| # | Session (REVIEW §6) | Status | Version |
+|---|---|---|---|
+| 0 | Decisions | not started | |
+| 1 | Tokens | not started | |
+| 2 | Themes | not started | |
+| 3–18 | See REVIEW §6 | not started | |
+
+Update this table at the end of each redesign session, with the Live log in `docs/NEXT_SESSION.md`.
