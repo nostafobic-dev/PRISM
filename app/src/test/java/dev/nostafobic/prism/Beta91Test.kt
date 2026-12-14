@@ -450,6 +450,8 @@ class Beta91ShareSheetTest {
         val phone = access.session(access.pair("Pixel", access.issue("pair").code, "10.0.0.2", app = true))
         Sharing.hosting(HostRoom(access, library))
         withTimeout(10_000) { Sharing.devices.first { list -> list.any { it.id == phone.id } } }
+        // rc28: the share sheet's windows wait for the privacy policy to be agreed to (Rc28Test checks that).
+        PrivacyPolicy.accept(context)
         // PRISM's own files and raw paths are refused; only the other app's file goes.
         val intent = Intent(context, HubSendActivity::class.java).setAction(Intent.ACTION_SEND_MULTIPLE).setType("*/*")
             .putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(Uri.parse("content://test.lent/notes.txt"),

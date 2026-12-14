@@ -126,6 +126,28 @@ class Rc28Test {
         compose.runOnIdle { assertEquals(1, agreed); assertEquals(1, gone) }
     }
 
+    /**
+     * Before the policy is agreed to, quick download from the share sheet does nothing itself (it looked the link up at
+     * once): PRISM opens on its privacy page, carrying the link, which is offered after Agree.
+     */
+    @Test fun theShareSheetWaitsForTheAgreement() {
+        val app = RuntimeEnvironment.getApplication()
+        app.getSharedPreferences("prism.privacy", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        val link = "https://www.youtube.com/watch?v=abc123"
+        val shared = android.content.Intent(app, ShareActivity::class.java).setAction(android.content.Intent.ACTION_SEND)
+            .setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, link)
+        androidx.test.core.app.ActivityScenario.launch<ShareActivity>(shared).use { scenario ->
+            assertEquals(androidx.lifecycle.Lifecycle.State.DESTROYED, scenario.state)
+        }
+        val next = shadowOf(app).nextStartedActivity
+        assertEquals(PrismActivity::class.java.name, next.component?.className)
+        assertEquals(android.content.Intent.ACTION_SEND, next.action)
+        assertEquals(normalizedLink(link), next.getStringExtra(android.content.Intent.EXTRA_TEXT))
+        // Once agreed to, the share sheet works as before.
+        PrivacyPolicy.accept(app)
+        assertFalse(PrivacyPolicy.askFirst(compose.activity))
+    }
+
     /** The app isn't drawn until the policy is agreed to, and the page sits under the opening, over the app. */
     @Test fun theAppWaitsForTheAgreement() {
         val source = (File("src/main/java/dev/nostafobic/prism/PrismActivity.kt").takeIf { it.isFile }
