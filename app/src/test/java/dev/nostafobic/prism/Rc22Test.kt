@@ -130,7 +130,19 @@ class Rc22Test {
         val d = context.resources.displayMetrics.density
         // Where the card will be, away from where it glides in from (the right).
         fun area(b: Bitmap) = detail(b, (40 * d).toInt(), (330 * d).toInt(), (220 * d).toInt(), (530 * d).toInt())
-        val sharp = area(shoot("rc22-tabs-plain"))
+        // The texture may not be in the cache when the field is composed: in the full suite an earlier test's load can
+        // finish on Dispatchers.Default and push it out (the cache keeps two), and the field then loads it again in the
+        // background, in real time. rc23's one failure was that: the baseline was the bare page (0.49 against 8.5), so
+        // the first checks passed for nothing and "left, the field is sharp again" failed. Wait until it's drawn.
+        var sharp = area(shoot())
+        val waitUntil = System.currentTimeMillis() + 10_000
+        while (sharp <= 3.0 && System.currentTimeMillis() < waitUntil) {
+            Thread.sleep(20)
+            compose.mainClock.advanceTimeByFrame()
+            sharp = area(shoot())
+        }
+        assertTrue("the field draws its texture before tabs change ($sharp)", sharp > 3.0)
+        shoot("rc22-tabs-plain")
         compose.runOnIdle { tab = "cards" }
         compose.mainClock.advanceTimeByFrame(); compose.mainClock.advanceTimeByFrame()
         val starting = area(shoot("rc22-tabs-arriving"))
