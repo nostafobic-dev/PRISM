@@ -11,16 +11,16 @@
         <item name="windowSplashScreenBackground">#F5EFE3</item>
     </style>
     <style name="Theme.Prism.Starting.Matcha" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#F4EAD5</item>
+        <item name="windowSplashScreenBackground">#F6F3ED</item>
     </style>
     <style name="Theme.Prism.Starting.Zest" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#FCDA25</item>
+        <item name="windowSplashScreenBackground">#F8F4DF</item>
     </style>
     <style name="Theme.Prism.Starting.Murano" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#DCA997</item>
+        <item name="windowSplashScreenBackground">#FFF0EB</item>
     </style>
     <style name="Theme.Prism.Starting.Pitlane" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#C6C6D2</item>
+        <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
     <style name="Theme.Prism.Starting.Gallery" parent="Theme.Prism.Starting">
         <item name="windowSplashScreenBackground">#E0D1BF</item>
@@ -116,100 +116,100 @@
         <item name="windowSplashScreenBackground">#F5EFE3</item>
     </style>
     <style name="Theme.Prism.Starting.MatchaDark" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#F4EAD5</item>
+        <item name="windowSplashScreenBackground">#F6F3ED</item>
     </style>
     <style name="Theme.Prism.Starting.MatchaObsidian" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#F4EAD5</item>
+        <item name="windowSplashScreenBackground">#F6F3ED</item>
     </style>
     <style name="Theme.Prism.Starting.MatchaVelvet" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#F4EAD5</item>
+        <item name="windowSplashScreenBackground">#F6F3ED</item>
     </style>
     <style name="Theme.Prism.Starting.MatchaTide" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#F4EAD5</item>
+        <item name="windowSplashScreenBackground">#F6F3ED</item>
     </style>
     <style name="Theme.Prism.Starting.MatchaAurora" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#F4EAD5</item>
+        <item name="windowSplashScreenBackground">#F6F3ED</item>
     </style>
     <style name="Theme.Prism.Starting.MatchaIndigo" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#F4EAD5</item>
+        <item name="windowSplashScreenBackground">#F6F3ED</item>
     </style>
     <style name="Theme.Prism.Starting.MatchaCognac" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#F4EAD5</item>
+        <item name="windowSplashScreenBackground">#F6F3ED</item>
     </style>
     <style name="Theme.Prism.Starting.MatchaSlate" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#F4EAD5</item>
+        <item name="windowSplashScreenBackground">#F6F3ED</item>
     </style>
     <style name="Theme.Prism.Starting.ZestDark" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#FCDA25</item>
+        <item name="windowSplashScreenBackground">#F8F4DF</item>
     </style>
     <style name="Theme.Prism.Starting.ZestObsidian" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#FCDA25</item>
+        <item name="windowSplashScreenBackground">#F8F4DF</item>
     </style>
     <style name="Theme.Prism.Starting.ZestVelvet" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#FCDA25</item>
+        <item name="windowSplashScreenBackground">#F8F4DF</item>
     </style>
     <style name="Theme.Prism.Starting.ZestTide" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#FCDA25</item>
+        <item name="windowSplashScreenBackground">#F8F4DF</item>
     </style>
     <style name="Theme.Prism.Starting.ZestAurora" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#FCDA25</item>
+        <item name="windowSplashScreenBackground">#F8F4DF</item>
     </style>
     <style name="Theme.Prism.Starting.ZestIndigo" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#FCDA25</item>
+        <item name="windowSplashScreenBackground">#F8F4DF</item>
     </style>
     <style name="Theme.Prism.Starting.ZestCognac" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#FCDA25</item>
+        <item name="windowSplashScreenBackground">#F8F4DF</item>
     </style>
     <style name="Theme.Prism.Starting.ZestSlate" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#FCDA25</item>
+        <item name="windowSplashScreenBackground">#F8F4DF</item>
     </style>
     <style name="Theme.Prism.Starting.MuranoDark" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#DCA997</item>
+        <item name="windowSplashScreenBackground">#FFF0EB</item>
     </style>
     <style name="Theme.Prism.Starting.MuranoObsidian" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#DCA997</item>
+        <item name="windowSplashScreenBackground">#FFF0EB</item>
     </style>
     <style name="Theme.Prism.Starting.MuranoVelvet" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#DCA997</item>
+        <item name="windowSplashScreenBackground">#FFF0EB</item>
     </style>
     <style name="Theme.Prism.Starting.MuranoTide" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#DCA997</item>
+        <item name="windowSplashScreenBackground">#FFF0EB</item>
     </style>
     <style name="Theme.Prism.Starting.MuranoAurora" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#DCA997</item>
+        <item name="windowSplashScreenBackground">#FFF0EB</item>
     </style>
     <style name="Theme.Prism.Starting.MuranoIndigo" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#DCA997</item>
+        <item name="windowSplashScreenBackground">#FFF0EB</item>
     </style>
     <style name="Theme.Prism.Starting.MuranoCognac" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#DCA997</item>
+        <item name="windowSplashScreenBackground">#FFF0EB</item>
     </style>
     <style name="Theme.Prism.Starting.MuranoSlate" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#DCA997</item>
+        <item name="windowSplashScreenBackground">#FFF0EB</item>
     </style>
     <style name="Theme.Prism.Starting.PitlaneDark" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#C6C6D2</item>
+        <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
     <style name="Theme.Prism.Starting.PitlaneObsidian" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#C6C6D2</item>
+        <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
     <style name="Theme.Prism.Starting.PitlaneVelvet" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#C6C6D2</item>
+        <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
     <style name="Theme.Prism.Starting.PitlaneTide" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#C6C6D2</item>
+        <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
     <style name="Theme.Prism.Starting.PitlaneAurora" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#C6C6D2</item>
+        <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
     <style name="Theme.Prism.Starting.PitlaneIndigo" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#C6C6D2</item>
+        <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
     <style name="Theme.Prism.Starting.PitlaneCognac" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#C6C6D2</item>
+        <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
     <style name="Theme.Prism.Starting.PitlaneSlate" parent="Theme.Prism.Starting">
-        <item name="windowSplashScreenBackground">#C6C6D2</item>
+        <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
     <style name="Theme.Prism.Starting.GalleryDark" parent="Theme.Prism.Starting">
         <item name="windowSplashScreenBackground">#E0D1BF</item>

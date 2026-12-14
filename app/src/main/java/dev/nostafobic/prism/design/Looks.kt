@@ -205,12 +205,12 @@ object PrismLooks {
         motion = MotionKind.Calm, icons = IconKind.Regular, bar = BarKind.Meniscus, type = ThemeType.MatchaType,
         palette = PrismPalette(
             dark = false,
-            background = Color(0xFFF4EAD5), surface = Color(0xFFFBF7EF), well = Color(0xFFE9E8E0), line = Color(0xFFDEDFD6),
-            ink = Color(0xFF1E3B2F), secondary = Color(0xFF455A4D), muted = Color(0xFF627364), faint = Color(0xFF899282),
-            accent = Color(0xFFFF3EA5), onAccent = Color(0xFF111111),
+            background = Color(0xFFF6F3ED), surface = Color(0xFFFEFDFC), well = Color(0xFFECE9E3), line = Color(0xFFDEDCD7),
+            ink = Color(0xFF122F24), secondary = Color(0xFF47554E), muted = Color(0xFF5E6A64), faint = Color(0xFF888680),
+            accent = Color(0xFFF3309B), onAccent = Color(0xFF0E0E10),
             hero = Color(0xFF1E3B2F), heroRaised = Color(0xFF395348), onHero = Color(0xFFFFFFFF),
             success = Color(0xFF01770A), fault = Color(0xFFCD0417), caution = Color(0xFF905A02),
-            blue = Color(0xFF1E3B2F), violet = Color(0xFF1E3B2F), green = Color(0xFF0F5130), orange = Color(0xFFBD3C63), rose = Color(0xFFFF3EA5),
+            blue = Color(0xFF1E3B2F), violet = Color(0xFF1E3B2F), green = Color(0xFF0F5130), orange = Color(0xFFBD3C63), rose = Color(0xFFF3309B),
             title = Color(0xFF1E3B2F),
         ),
         swatches = listOf("Butter cream" to Color(0xFFF4EAD5), "Forest green" to Color(0xFF1E3B2F), "Hot pink" to Color(0xFFFF3EA5)),
@@ -221,14 +221,19 @@ object PrismLooks {
      * seven themes from the owner's palette shots, each with the exact three colours (page, text, accent) and the rest
      * of the palette worked out to read: text on cards 4.5:1 or better, button words 4.5:1, titles 3:1, status colours
      * as Beta67Test asks. The four removed ones are in removed_features/themes-rc11/.
+     * rc25 (owner: "fix the four themes whose colours are hard to read (Matcha, Zest, Murano, Pitlane)"; N-295): their
+     * page, cards, wells, lines, text, faint, accent and on-accent are docs/redesign/theme-roles.json's generated roles
+     * (a calm tint of the main colour for the page; helper text 4.6:1 on the well; the accent's lightness moved until it
+     * reads 3:1 on page, card and well; faint = the control outline, 3:1 on the well). Hero (the Meniscus bar), status
+     * and decoration colours stay; the ones that were the old accent follow the new one.
      */
     val Zest = PrismLook(
         key = "zest", name = "Zest", mood = "Lemon, charcoal and electric lavender", surface = SurfaceKind.Flat,
         motion = MotionKind.Playful, icons = IconKind.Fill, bar = BarKind.Meniscus, type = ThemeType.ZestType,
         palette = PrismPalette(
             dark = false,
-            background = Color(0xFFFCDA25), surface = Color(0xFFFFF6D8), well = Color(0xFFF7E7A0), line = Color(0xFFEAD58A),
-            ink = Color(0xFF2A272C), secondary = Color(0xFF575250), muted = Color(0xFF726D66), faint = Color(0xFF817C73),
+            background = Color(0xFFF8F4DF), surface = Color(0xFFFFFEF8), well = Color(0xFFEEEAD5), line = Color(0xFFE0DDCD),
+            ink = Color(0xFF2A272C), secondary = Color(0xFF535254), muted = Color(0xFF69676A), faint = Color(0xFF8A8671),
             accent = Color(0xFF954BF6), onAccent = Color(0xFFFFFFFF),
             hero = Color(0xFF2A272C), heroRaised = Color(0xFF423E45), onHero = Color(0xFFFFF6D8),
             success = Color(0xFF0B6B2C), fault = Color(0xFFB3122E), caution = Color(0xFF7A4A00),
@@ -243,12 +248,12 @@ object PrismLooks {
         motion = MotionKind.Calm, icons = IconKind.Light, bar = BarKind.Meniscus, type = ThemeType.MuranoType,
         palette = PrismPalette(
             dark = false,
-            background = Color(0xFFDCA997), surface = Color(0xFFF2DCD2), well = Color(0xFFE6C4B6), line = Color(0xFFD9B1A2),
-            ink = Color(0xFF5C1310), secondary = Color(0xFF69211C), muted = Color(0xFF72312D), faint = Color(0xFF894F4A),
-            accent = Color(0xFF23B781), onAccent = Color(0xFF3A0C0A),
+            background = Color(0xFFFFF0EB), surface = Color(0xFFFFFDFC), well = Color(0xFFF6E6E0), line = Color(0xFFE7D9D4),
+            ink = Color(0xFF481B17), secondary = Color(0xFF654C49), muted = Color(0xFF79635F), faint = Color(0xFF92837E),
+            accent = Color(0xFF0B9769), onAccent = Color(0xFF0E0E10),
             hero = Color(0xFF5C1310), heroRaised = Color(0xFF74261F), onHero = Color(0xFFF7E8E1),
             success = Color(0xFF0A4A2B), fault = Color(0xFF8A0057), caution = Color(0xFF4F4400),
-            blue = Color(0xFF0E6B4A), violet = Color(0xFF5C1310), green = Color(0xFF0A4A2B), orange = Color(0xFF8A3B12), rose = Color(0xFF23B781),
+            blue = Color(0xFF0E6B4A), violet = Color(0xFF5C1310), green = Color(0xFF0A4A2B), orange = Color(0xFF8A3B12), rose = Color(0xFF0B9769),
             title = Color(0xFF5C1310),
         ),
         swatches = listOf("Rose marble" to Color(0xFFDCA997), "Oxblood" to Color(0xFF5C1310), "Jade green" to Color(0xFF23B781)),
@@ -259,8 +264,8 @@ object PrismLooks {
         motion = MotionKind.Crisp, icons = IconKind.Bold, bar = BarKind.Glass, type = ThemeType.PitlaneType,
         palette = PrismPalette(
             dark = false,
-            background = Color(0xFFC6C6D2), surface = Color(0xFFE2E2EA), well = Color(0xFFD3D3DE), line = Color(0xFFBDBDCA),
-            ink = Color(0xFF121216), secondary = Color(0xFF48484D), muted = Color(0xFF636369), faint = Color(0xFF6B6B71),
+            background = Color(0xFFF3F3F7), surface = Color(0xFFFDFDFE), well = Color(0xFFE9E9ED), line = Color(0xFFDCDCDF),
+            ink = Color(0xFF121216), secondary = Color(0xFF525255), muted = Color(0xFF676769), faint = Color(0xFF858588),
             accent = Color(0xFF7C23EB), onAccent = Color(0xFFFFFFFF),
             hero = Color(0xFF121216), heroRaised = Color(0xFF2A2A31), onHero = Color(0xFFFFFFFF),
             success = Color(0xFF0B5E22), fault = Color(0xFFB00D25), caution = Color(0xFF6B4300),

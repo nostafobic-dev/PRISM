@@ -2,6 +2,38 @@
 
 Newest first.
 
+## 2.0.0-rc25 · 2026-12-14
+
+The owner's batch of 2026-12-13 (› rc25 plan in NEXT_SESSION): "in pitlane theme, the video buffering logo animates in white colour, while it should be purple/violate. Also, to video watching-time indicator in continue watching list (check the other themes too). Also, the app opening animation lags just before it finishes it (when vibrates) … It's like a mini stutter. … I can still notice some stuttering while switching tabs/sides. One more thing, when I swipe to switch tabs, some buttons got smaller and curved. Fix them (example: the broadcast tab logo in hub)." And: fix the four themes whose colours are hard to read (Matcha, Zest, Murano, Pitlane) with the colours in `docs/redesign/theme-roles.json`. No redesign work (N-293). Decisions N-294 to N-298.
+
+**Your theme's colour on videos, never white**
+- The buffering mark in the player, the seek bar, the up-next ring and the "how far you got" bar on Continue watching and the video cards now use your theme's colour, made light enough to read over a dark picture. It used to fall back to white when the theme's colour was dark (Pitlane's violet, Crema's and Linen's blue, Gallery's and Cognac's red, Zest's purple).
+- Themes whose colour is already bright keep it as it is. Light and Dark (grey accents) keep their blue and white.
+
+**Matcha, Zest, Murano and Pitlane are easier to read**
+- Their page, card, line and text colours and their accents come from the generated colour roles: every text colour reads at 4.5:1 or more on the page, cards and wells, and the accent at 3:1.
+- Matcha's accent is now pink, Murano's jade, Zest's a deeper purple, Pitlane's a deeper violet. The splash screens follow.
+
+**The opening ends smoothly**
+- The app behind the opening is now built only once every opening has stopped moving (1.72 s), and the opening waits for a few smooth frames before it fades. It used to be built at 1.2 s, in the middle of the movement, which made the hitch you saw.
+- The vibration at the end is gone: it came from the closed sides menu saying "landed" when the app was built.
+- Aurora's stars and light now ease to a stop, Matcha's bubbles finish sooner, and six openings land their name by 1.7 s instead of up to 1.9 s.
+
+**Switching tabs and sides is smoother**
+- Measured first: during every tab change and side turn, the tab bar's colour change made the app rebuild the bar on each of about ten frames. Now only the icon and the word are redrawn. Building the new page or side once, at the start of the move, is the cost that remains.
+
+**Tab icons no longer shrink or tilt**
+- When a tab lights up, its icon used to start at 70 to 80 % of its size and turned (the "smaller and curved" look), and on two quick changes in a row the new tab could squeeze its icon and clip it round. Now the icon only grows a little and settles, upright, and a tab is never narrower than its icon.
+- The tab's name fades in once its pill has room, instead of being cut mid-word while the pill grows.
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc25 (333)`.
+- [ ] Pitlane: play a video on a slow connection (or seek far ahead): the buffering mark is violet, not white. Continue watching's bar is violet too. Try Crema, Linen, Gallery and Cognac as well.
+- [ ] Matcha, Zest, Murano and Pitlane (You → Style): text on pages, cards and pop-ups reads clearly; buttons use the new accent.
+- [ ] Open PRISM from the launcher a few times, in two or three themes: the opening runs to its end without a hitch and without a buzz.
+- [ ] Switch tabs by tapping and by swiping, and turn between sides: the moves look smoother than in rc24.
+- [ ] In the Hub, swipe quickly from Share to Broadcast and back: no icon gets smaller or tilts; the lit tab's name fades in.
+
 ## 2.0.0-rc24 · 2026-12-13
 
 The owner, after trying rc23: "Zoom to fill works, ambient mode doesn't. Investigate it and remove the zoom to fill button from the three dot menu." Decision N-292.

@@ -240,6 +240,9 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             hovered = null
             // rc11: a side picked with the grow is already on screen: nothing folds home.
             if (growing != null) return@LaunchedEffect
+            // rc25 (N-296): closed and never opened (the app's first frame, behind the opening): nothing to fold, and
+            // no landing tick (it buzzed under the opening's end).
+            if (progress.value == 0f && pull.value == Offset.Zero) return@LaunchedEffect
             var home = false
             launch { pull.animateTo(Offset.Zero, spring(dampingRatio = 0.9f, stiffness = 300f)) }
             progress.animateTo(0f, if (reduced) tween(0) else spring(dampingRatio = 0.82f, stiffness = 210f)) {

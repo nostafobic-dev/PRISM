@@ -151,6 +151,17 @@ internal fun DrawScope.drawIntro(k: IntroKit, t: Float) {
 // ---- Timing curves -------------------------------------------------------------------------------------------------
 
 private fun span(t: Float, start: Float, length: Float) = ((t - start) / length).coerceIn(0f, 1f)
+
+/**
+ * rc25 (N-296): the clock for a motion that never ends by itself (Aurora's sway and twinkling stars): it slows from
+ * 500 ms before [IntroTimeline.STILL] and stops there, so every opening is a still picture when the app is composed.
+ */
+internal fun easedToStill(t: Float): Float {
+    val from = IntroTimeline.STILL - 500f
+    if (t <= from) return t
+    val x = (t - from).coerceAtMost(500f)
+    return from + x - x * x / 1_000f
+}
 private fun outCubic(x: Float) = 1f - (1f - x).let { it * it * it }
 private fun inCubic(x: Float) = x * x * x
 private fun inOutCubic(x: Float) = if (x < 0.5f) 4f * x * x * x else 1f - (-2f * x + 2f).let { it * it * it } / 2f
@@ -349,8 +360,10 @@ private fun DrawScope.matcha(k: IntroKit, s: Stage, t: Float) {
     val p = k.palette
     val g = s.tile * PrismMark.GLYPH
     // Pink fizz rises around the tile (behind it, so it streams past its sides) and is gone before the name settles.
+    // rc25 (N-296): a little closer together and quicker, so the last bubble is gone by 1.7 s (it rose until 1.87 s,
+    // through the moment the app is composed behind the opening).
     for (j in 0 until 8) {
-        val u = span(t, 560f + j * 70f, 820f)
+        val u = span(t, 560f + j * 55f, 760f)
         if (u <= 0f || u >= 1f) continue
         val x = s.center.x + (j - 3.5f) * s.tile * 0.30f + sin(u * 6f + j) * 6f * s.dp
         val y = s.center.y + s.tile * 0.70f - u * s.tile * 1.5f
@@ -368,7 +381,8 @@ private fun DrawScope.matcha(k: IntroKit, s: Stage, t: Float) {
         piece(i, s.center, g, p.background, alpha = x * 1.5f, scaleX = x, turn = -28f * (1f - x), pivot = stem)
     }
     k.letters.indices.forEach { i ->
-        val x = outCubic(span(t, 1000f + i * 55f, 620f))
+        // rc25 (N-296): every name has landed by 1.7 s, before the app is composed (Matcha's was 1.84 s).
+        val x = outCubic(span(t, 960f + i * 45f, 560f))
         letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * 12f * s.dp, p.title, alpha = x)
     }
 }
@@ -444,7 +458,7 @@ private fun DrawScope.murano(k: IntroKit, s: Stage, t: Float) {
     sheen(s.center, s.tile, run, p.accent, 0.55f)
     sheen(s.center, s.tile, run, Color.White, 0.22f)
     k.letters.indices.forEach { i ->
-        val x = outCubic(span(t, 960f + i * 60f, 540f))
+        val x = outCubic(span(t, 960f + i * 50f, 540f)) // rc25: lands by 1.7 s (was 1.74)
         val shift = (1f - x) * 7f * s.dp
         letter(k, i, s.wordLeft + k.offsets[i] + shift, s.wordTop, p.accent, alpha = x * (1f - x) * 2.4f)
         letter(k, i, s.wordLeft + k.offsets[i] - shift * 0.4f, s.wordTop, p.title, alpha = x)
@@ -510,7 +524,7 @@ private fun DrawScope.gallery(k: IntroKit, s: Stage, t: Float) {
         piece(i, s.center, g, p.background, alpha = x, scaleX = 0.92f + 0.08f * x)
     }
     k.letters.indices.forEach { i ->
-        val x = outCubic(span(t, 960f + i * 60f, 540f))
+        val x = outCubic(span(t, 960f + i * 50f, 540f)) // rc25: lands by 1.7 s (was 1.74)
         letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * 10f * s.dp, p.ink, alpha = x)
     }
 }
@@ -560,7 +574,7 @@ private fun DrawScope.velvet(k: IntroKit, s: Stage, t: Float) {
     }
     sheen(s.center, s.tile, span(t, 1150f, 560f), p.accent, 0.2f)
     k.letters.indices.forEach { i ->
-        val x = outCubic(span(t, 980f + i * 70f, 640f))
+        val x = outCubic(span(t, 940f + i * 55f, 540f)) // rc25: lands by 1.7 s (was 1.9)
         letter(k, i, s.wordLeft + k.offsets[i] + (1f - x) * 12f * s.dp, s.wordTop, p.title, alpha = x)
     }
     // The drapes, over everything until they've drawn back: soft vertical folds, darker where they meet.
@@ -618,8 +632,8 @@ private fun DrawScope.tide(k: IntroKit, s: Stage, t: Float) {
         }
     }
     k.letters.indices.forEach { i ->
-        val x = springy(span(t, 960f + i * 60f, 640f), damping = 4.6f, turns = 1.1f)
-        letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * 16f * s.dp, p.title, alpha = span(t, 960f + i * 60f, 200f))
+        val x = springy(span(t, 940f + i * 50f, 560f), damping = 4.6f, turns = 1.1f) // rc25: lands by 1.7 s (was 1.84)
+        letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * 16f * s.dp, p.title, alpha = span(t, 940f + i * 50f, 200f))
     }
 }
 
@@ -627,9 +641,10 @@ private fun DrawScope.tide(k: IntroKit, s: Stage, t: Float) {
 private fun DrawScope.aurora(k: IntroKit, s: Stage, t: Float) {
     val p = k.palette
     val g = s.tile * PrismMark.GLYPH
+    val still = easedToStill(t)
     for (j in 0 until 28) {
         val at = Offset(size.width * ((j * 37) % 100) / 100f, size.height * ((j * 61 + 13) % 100) / 100f)
-        val a = span(t, 30f + (j % 7) * 60f, 300f) * (0.35f + 0.3f * sin(t * 0.006f + j))
+        val a = span(t, 30f + (j % 7) * 60f, 300f) * (0.35f + 0.3f * sin(still * 0.006f + j))
         drawCircle(p.ink, (0.8f + (j % 3) * 0.5f) * s.dp, at, alpha = a)
     }
     // Three ribbons of rays above the mark, sweeping in from the left and settling faint.
@@ -644,7 +659,7 @@ private fun DrawScope.aurora(k: IntroKit, s: Stage, t: Float) {
         for (n in 0..48) {
             val x = size.width * n / 48f
             if (x > reach) break
-            val y = base + s.tile * 0.16f * sin(n / 48f * 2f * PI.toFloat() * 1.4f + r * 1.7f + t * 0.0025f)
+            val y = base + s.tile * 0.16f * sin(n / 48f * 2f * PI.toFloat() * 1.4f + r * 1.7f + still * 0.0025f)
             drawLine(Brush.verticalGradient(listOf(Color.Transparent, tint.copy(alpha = strength), Color.Transparent), y - ray / 2f, y + ray / 2f),
                 Offset(x, y - ray / 2f), Offset(x, y + ray / 2f), size.width / 48f * 0.7f)
         }
@@ -661,7 +676,7 @@ private fun DrawScope.aurora(k: IntroKit, s: Stage, t: Float) {
     }
     val shade = Shadow(p.accent.copy(alpha = 0.55f), Offset.Zero, 14f * s.dp)
     k.letters.indices.forEach { i ->
-        val x = outCubic(span(t, 1000f + i * 60f, 560f))
+        val x = outCubic(span(t, 960f + i * 50f, 540f)) // rc25: lands by 1.7 s (was 1.8)
         letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * 8f * s.dp, p.title, alpha = x, glow = shade)
     }
 }

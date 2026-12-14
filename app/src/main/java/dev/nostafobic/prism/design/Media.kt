@@ -273,13 +273,15 @@ fun MediaButton(
  * Loading, for the player and the picture viewer. beta89 (owner: "the spinning bar of the video player is old fashioned";
  * chose the PRISM mark): the mark's four pieces on a soft glass disc, lit one after another clockwise in the theme's
  * accent (its next bright colour where the accent is too dark to read over a picture, like Light's black), each
- * swelling a little as the light reaches it. [color] is the unlit pieces'. With reduced motion it's the still mark.
+ * swelling a little as the light reaches it. [color] is the unlit pieces'; unspecified, the lit colour's (rc25: the
+ * whole mark in the theme's colour, not white). With reduced motion it's the still mark.
  */
 @Composable
-fun PrismSpinner(modifier: Modifier = Modifier, size: Dp = 44.dp, color: Color = Color.White) {
+fun PrismSpinner(modifier: Modifier = Modifier, size: Dp = 44.dp, color: Color = Color.Unspecified) {
     val reduced = rememberReducedMotion()
     val palette = Prism.palette
     val lit = brightAccent()
+    val unlit = if (color == Color.Unspecified) lit else color
     val light = if (reduced) null else rememberInfiniteTransition(label = "Spinner").animateFloat(
         0f, 4f, infiniteRepeatable(tween(SPIN_MS, easing = LinearEasing)), label = "Light",
     )
@@ -302,7 +304,7 @@ fun PrismSpinner(modifier: Modifier = Modifier, size: Dp = 44.dp, color: Color =
                     translate(away.x * unit, away.y * unit)
                     scale(unit, unit, pivot = Offset.Zero)
                     scale(grow, grow, pivot = centroid)
-                }) { drawPath(PrismMark.paths[piece], androidx.compose.ui.graphics.lerp(color.copy(alpha = 0.32f), lit, on)) }
+                }) { drawPath(PrismMark.paths[piece], androidx.compose.ui.graphics.lerp(unlit.copy(alpha = 0.32f), lit, on)) }
             }
         }
     }
@@ -310,13 +312,74 @@ fun PrismSpinner(modifier: Modifier = Modifier, size: Dp = 44.dp, color: Color =
 
 /**
  * beta89: the theme's accent where it reads over a picture, else its next bright colour (Light's accent is black):
- * for the spinner and the watched bar on video cards.
+ * for the spinner and the watched bar on video cards. rc25 (owner: "in pitlane theme, the video buffering logo animates
+ * in white colour, while it should be purple/violate"): a coloured accent too dark for a picture (Pitlane's violet,
+ * Crema's and Linen's blues, Zest's lavender, Gallery's crimson, Cognac's cherry) is lightened until it reads on dark,
+ * its hue kept, instead of falling back to white. A grey accent (Light's black, Dark's white) keeps beta89's rule.
  */
 @Composable
 fun brightAccent(): Color {
     val palette = Prism.palette
-    return remember(palette) {
-        listOf(palette.accent, palette.blue, palette.violet, palette.orange, palette.rose).firstOrNull { it.luminance() > 0.2f } ?: Color.White
+    return remember(palette) { videoAccent(palette) }
+}
+
+/** What [brightAccent] picks for [palette] (outside composition, for tests). */
+internal fun videoAccent(palette: PrismPalette): Color {
+    if (Oklab.chroma(palette.accent) >= 0.05) return liftForDark(palette.accent)
+    return listOf(palette.accent, palette.blue, palette.violet, palette.orange, palette.rose).firstOrNull { it.luminance() > ON_DARK } ?: Color.White
+}
+
+/** The luminance a mark needs to read over a dark picture: 5:1 against black. */
+internal const val ON_DARK = 0.2f
+
+/**
+ * rc25: [c] made light enough to read on dark ([ON_DARK]): its OKLab lightness raised step by step with the hue kept,
+ * the chroma lowered only as far as sRGB needs at each lightness. A colour already light enough comes back as it is.
+ */
+internal fun liftForDark(c: Color): Color {
+    if (c.luminance() >= ON_DARK) return c
+    val (l0, a0, b0) = Oklab.of(c)
+    val chroma = kotlin.math.hypot(a0, b0)
+    val hue = kotlin.math.atan2(b0, a0)
+    var l = l0
+    while (l < 1.0) {
+        l += 0.005
+        var ch = chroma
+        while (ch > 0.0 && Oklab.toColor(l, ch * kotlin.math.cos(hue), ch * kotlin.math.sin(hue)) == null) ch -= 0.002
+        val out = Oklab.toColor(l, ch.coerceAtLeast(0.0) * kotlin.math.cos(hue), ch.coerceAtLeast(0.0) * kotlin.math.sin(hue)) ?: continue
+        if (out.luminance() >= ON_DARK) return out
+    }
+    return Color.White
+}
+
+/** OKLab (Björn Ottosson's), enough for [liftForDark]. */
+internal object Oklab {
+    private fun lin(v: Float): Double = v.toDouble().let { if (it <= 0.04045) it / 12.92 else Math.pow((it + 0.055) / 1.055, 2.4) }
+    private fun gamma(v: Double): Float = (if (v <= 0.0031308) 12.92 * v else 1.055 * Math.pow(v, 1 / 2.4) - 0.055).toFloat()
+
+    fun of(c: Color): Triple<Double, Double, Double> {
+        val r = lin(c.red); val g = lin(c.green); val b = lin(c.blue)
+        val l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b)
+        val m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b)
+        val s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b)
+        return Triple(0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)
+    }
+
+    fun chroma(c: Color): Double = of(c).let { (_, a, b) -> kotlin.math.hypot(a, b) }
+
+    /** The sRGB colour at OKLab ([l], [a], [b]), or null when it lies outside sRGB. */
+    fun toColor(l: Double, a: Double, b: Double): Color? {
+        val l3 = (l + 0.3963377774 * a + 0.2158037573 * b).let { it * it * it }
+        val m3 = (l - 0.1055613458 * a - 0.0638541728 * b).let { it * it * it }
+        val s3 = (l - 0.0894841775 * a - 1.2914855480 * b).let { it * it * it }
+        val r = 4.0767416621 * l3 - 3.3077115913 * m3 + 0.2309699292 * s3
+        val g = -1.2684380046 * l3 + 2.6097574011 * m3 - 0.3413193965 * s3
+        val bl = -0.0041960863 * l3 - 0.7034186147 * m3 + 1.7076147010 * s3
+        val slack = 1e-4
+        if (listOf(r, g, bl).any { it < -slack || it > 1 + slack }) return null
+        return Color(gamma(r.coerceIn(0.0, 1.0)), gamma(g.coerceIn(0.0, 1.0)), gamma(bl.coerceIn(0.0, 1.0)))
     }
 }
 

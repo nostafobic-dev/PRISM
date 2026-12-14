@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.requiredWidthIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -182,7 +183,10 @@ fun GlassTabBar(
             tabs.forEach { tab ->
                 val source = remember { MutableInteractionSource() }
                 val active = tab.key == shown
-                val tint by animateColorAsState(if (active) PrismColors.OnAccent else PrismColors.Muted, label = "Tab tint")
+                // rc25 (owner: "I can still notice some stuttering while switching tabs/sides"; N-297): measured, this
+                // colour was the one thing recomposing the app on every frame of a tab change and a side turn (about ten
+                // frames of the bar); it's now read only where the icon and the label are drawn.
+                val tint = animateColorAsState(if (active) PrismColors.OnAccent else PrismColors.Muted, label = "Tab tint")
                 Row(
                     Modifier
                         // beta94 (owner: "while swiping the tab bar in glass mode, the icons got smaller… the setting button
@@ -190,6 +194,12 @@ fun GlassTabBar(
                         // left, its label cut short with "…" if it must be, so an icon is never squeezed.
                         .then(if (active) Modifier.weight(1f, fill = false) else Modifier)
                         .fillMaxHeight()
+                        // rc25 (owner: "when I swipe to switch tabs, some buttons got smaller and curved … the broadcast
+                        // tab logo in hub"; N-298): on two quick changes the tab left a moment ago is still wide, and the
+                        // new lit one, given what was left, squeezed its icon and its pill clipped it round. A tab is never
+                        // narrower than its icon and padding (for a moment it reaches over its neighbour instead), and
+                        // inside it the label is what gives way.
+                        .requiredWidthIn(min = TabIcon + (if (active) TabPadLit else TabPad) * 2)
                         .onPlaced { places[tab.key] = it; if (tab.key == latestShown.value) aim() }
                         .semantics { contentDescription = tab.spoken }
                         .flyTarget(fly, "tab:${tab.key}")
@@ -205,20 +215,25 @@ fun GlassTabBar(
                             indication = null,
                         )
                         .animateContentSize(motion.tab())
-                        .padding(horizontal = if (active) 18.dp else 14.dp),
+                        .padding(horizontal = if (active) TabPadLit else TabPad),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     // beta22: the chosen tab's icon dips and springs back as its pill grows. beta78: it pops (grows past its size,
-                    // with a little turn) and settles.
+                    // with a little turn) and settles. rc25 (owner: "some buttons got smaller and curved"; N-298): it started
+                    // at 72-80 % of its size, turned 8-16°; now it only grows a little (more in a bouncier motion style) and
+                    // settles, never under its size and never turned.
                     val bounce = remember { androidx.compose.animation.core.Animatable(1f) }
                     val seen = remember { booleanArrayOf(false) }
                     androidx.compose.runtime.LaunchedEffect(active) {
-                        if (active && seen[0] && !reduced) { bounce.snapTo(motion.popFrom - 0.1f); bounce.animateTo(1f, motion.pop()) }
+                        if (active && seen[0] && !reduced) {
+                            bounce.animateTo(1f + (1f - motion.popFrom) * POP_GROW, androidx.compose.animation.core.tween(POP_RISE_MS))
+                            bounce.animateTo(1f, motion.pop())
+                        }
                         seen[0] = true
                     }
-                    Box(Modifier.landingBounce(fly, "tab:${tab.key}").graphicsLayer { scaleX = bounce.value; scaleY = bounce.value; rotationZ = (1f - bounce.value) * -40f }) {
-                        PrismIcon(tab.icon, contentDescription = null, size = 22.dp, tint = tint)
+                    Box(Modifier.landingBounce(fly, "tab:${tab.key}").graphicsLayer { val g = bounce.value.coerceAtLeast(1f); scaleX = g; scaleY = g }) {
+                        PrismIcon(tab.icon, contentDescription = null, size = TabIcon, tint = { tint.value })
                         if (tab.badge > 0) Box(
                             Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp).heightIn(min = 16.dp).widthIn(min = 16.dp)
                                 .background(if (tab.dot) PrismColors.Critical else PrismColors.Cyan, RoundedCornerShape(50)).padding(horizontal = 4.dp),
@@ -227,7 +242,20 @@ fun GlassTabBar(
                         else if (tab.dot) Box(Modifier.align(Alignment.TopEnd).offset(x = 3.dp, y = (-3).dp).size(9.dp)
                             .background(PrismColors.Critical, CircleShape))
                     }
-                    if (active) PrismText(tab.label, style = Prism.type.label.copy(fontSize = 15.sp), color = tint, maxLines = 1)
+                    // rc25: the label fades in once its pill has most of its room, instead of being cut mid-word
+                    // while the pill grows (the tab's size animation clips it).
+                    val labelIn = remember { androidx.compose.animation.core.Animatable(if (active) 1f else 0f) }
+                    val labelSeen = remember { booleanArrayOf(false) }
+                    androidx.compose.runtime.LaunchedEffect(active) {
+                        if (active && labelSeen[0] && !reduced) {
+                            labelIn.snapTo(0f)
+                            kotlinx.coroutines.delay(LABEL_DELAY_MS)
+                            labelIn.animateTo(1f, androidx.compose.animation.core.tween(LABEL_FADE_MS))
+                        } else labelIn.snapTo(if (active) 1f else 0f)
+                        labelSeen[0] = true
+                    }
+                    if (active) PrismText(tab.label, Modifier.weight(1f, fill = false).graphicsLayer { alpha = labelIn.value },
+                        style = Prism.type.label.copy(fontSize = 15.sp), maxLines = 1, tint = { tint.value })
                 }
             }
         }
@@ -287,3 +315,14 @@ internal class PillEdges {
         fun trail(style: MotionStyle) = style.tabStiffness * (TRAIL.first / 420f) to (style.tabDamping + 0.08f).coerceAtMost(1f)
     }
 }
+
+/** rc25: a tab's icon, and the least room around it ([GlassTabBar]'s tabs never get narrower than both). */
+private val TabIcon = 22.dp
+private val TabPad = 14.dp
+private val TabPadLit = 18.dp
+/** rc25: the lit tab's label waits until its pill has grown most of the way, then fades in. */
+private const val LABEL_DELAY_MS = 110L
+private const val LABEL_FADE_MS = 150
+/** rc25: how much the lit icon grows, as a share of its motion style's old dip (Classic 9 %, Calm 3 %), and how fast. */
+private const val POP_GROW = 0.5f
+private const val POP_RISE_MS = 90

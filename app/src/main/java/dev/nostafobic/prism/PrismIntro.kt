@@ -12,6 +12,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -53,11 +54,26 @@ internal fun PrismWordmark(modifier: Modifier = Modifier, fontSize: TextUnit = 2
 @Composable
 internal fun PrismLogo(modifier: Modifier = Modifier) = PrismMarkTile(modifier)
 
-/** Opening timeline in milliseconds (N-38). The app is composed underneath at [PREPARE], shown at [FINISH]. */
+/**
+ * Opening timeline in milliseconds (N-38). The app is composed underneath at [PREPARE], shown at [FINISH].
+ * rc25 (owner: "the app opening animation lags just before it finishes it (when vibrates) … like a mini stutter";
+ * N-296): the app's first composition and first frame are the start's heaviest, and at 1200 ms they fell in the middle
+ * of every opening's last move. [PREPARE] is now [STILL], when every opening holds still on its icon, so a long frame
+ * there can't be seen; the fade then waits until frames come smoothly again ([SMOOTH] in a row under [SMOOTH_NS]), at
+ * most [SETTLE_MAX] past [FINISH].
+ */
 internal object IntroTimeline {
-    const val PREPARE = 1200L
+    /**
+     * Every opening holds still: their moves are over, the name's last letters ease in by under a pixel from here, and
+     * Aurora's sway and stars have eased to a stop ([easedToStill]).
+     */
+    const val STILL = 1720L
+    const val PREPARE = STILL
     const val FINISH = 1880L
     const val FADE = 240
+    const val SETTLE_MAX = 400L
+    const val SMOOTH = 3
+    const val SMOOTH_NS = 24_000_000L
 }
 
 /**
@@ -81,7 +97,18 @@ internal fun PrismIntro(look: PrismLook, onPrepare: () -> Unit, onFinish: () -> 
             launch {
                 delay(IntroTimeline.PREPARE)
                 handoff.prepare()
-                delay(IntroTimeline.FINISH - IntroTimeline.PREPARE)
+                // The app behind is composed in the next frame; hold the still icon until frames are smooth again.
+                val from = withFrameNanos { it }
+                var last = from
+                var smooth = 0
+                while (true) {
+                    val now = withFrameNanos { it }
+                    smooth = if (now - last < IntroTimeline.SMOOTH_NS) smooth + 1 else 0
+                    last = now
+                    val at = IntroTimeline.PREPARE + (now - from) / 1_000_000
+                    if (at >= IntroTimeline.FINISH && smooth >= IntroTimeline.SMOOTH) break
+                    if (at >= IntroTimeline.FINISH + IntroTimeline.SETTLE_MAX) break
+                }
                 opacity.animateTo(0f, tween(IntroTimeline.FADE))
                 handoff.finish()
             }

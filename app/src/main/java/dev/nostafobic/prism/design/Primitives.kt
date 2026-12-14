@@ -5,6 +5,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -14,6 +15,12 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.takeOrElse
@@ -40,6 +47,8 @@ fun PrismText(
     overflow: TextOverflow = TextOverflow.Ellipsis,
     /** rc7: told how the text was laid out (whether it was cut short, for the notice card's arrow). */
     onTextLayout: ((androidx.compose.ui.text.TextLayoutResult) -> Unit)? = null,
+    /** rc25 (N-297): a colour read when the text is drawn, over [color]: an animated colour redraws it, nothing recomposes. */
+    tint: ColorProducer? = null,
 ) {
     val resolved = if (color.isSpecified) color else style.color.takeOrElse { LocalContentColor.current }
     BasicText(
@@ -49,6 +58,7 @@ fun PrismText(
         onTextLayout = onTextLayout,
         maxLines = maxLines,
         overflow = overflow,
+        color = tint,
     )
 }
 
@@ -66,6 +76,27 @@ fun PrismIcon(
         contentDescription = contentDescription,
         modifier = modifier.size(size),
         colorFilter = ColorFilter.tint(tint),
+    )
+}
+
+/**
+ * rc25 (N-297): an icon whose colour is read when it's drawn, so an animated tint (the tab bar's) redraws it each frame
+ * instead of recomposing it.
+ */
+@Composable
+fun PrismIcon(
+    @DrawableRes icon: Int,
+    contentDescription: String?,
+    tint: ColorProducer,
+    modifier: Modifier = Modifier,
+    size: Dp = 22.dp,
+) {
+    val painter = painterResource(PhosphorIcons.of(icon, LocalIconStyle.current))
+    Box(
+        modifier
+            .size(size)
+            .then(if (contentDescription == null) Modifier else Modifier.semantics { this.contentDescription = contentDescription; role = Role.Image })
+            .drawBehind { with(painter) { draw(this@drawBehind.size, colorFilter = ColorFilter.tint(tint())) } },
     )
 }
 
