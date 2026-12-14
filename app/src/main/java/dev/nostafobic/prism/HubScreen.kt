@@ -417,7 +417,7 @@ private fun JoinForm() {
         when (val s = state) {
             is PhoneSend.State.Confirm -> {
                 Note("A typed address can't prove which phone answers. Check that this matches the fingerprint in Hub › Browser setup on the other phone.")
-                Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(PrismRadius.control)).padding(PrismSpace.m)) {
+                Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(PrismRadius.control), raised = false).padding(PrismSpace.m)) {
                     dev.nostafobic.prism.watch.WatchTrust.pretty(s.ca).forEach {
                         PrismText(it, style = Prism.type.callout.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
                     }
@@ -493,10 +493,12 @@ private fun Tile(title: String, detail: String, icon: Int, modifier: Modifier, w
     status: String? = null, onClick: () -> Unit) {
     val shape = RoundedCornerShape(PrismRadius.tile)
     Box(
-        modifier.entrance().heightIn(min = if (wide) 92.dp else 132.dp)
+        // rc27 (owner: compact box-shaped buttons): a wide tile is as tall as a kind tile, its words beside its icon.
+        modifier.entrance().heightIn(min = if (wide) KIND_TILE_HEIGHT else 132.dp)
             .prismClickable(label = "Open $title", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
             .glass(shape, Prism.glass)
-            .padding(PrismSpace.l)
+            .padding(if (wide) androidx.compose.foundation.layout.PaddingValues(horizontal = KIND_TILE_SIDE, vertical = PrismSpace.m)
+                else androidx.compose.foundation.layout.PaddingValues(PrismSpace.l))
             .semantics { contentDescription = "$title. $detail" },
     ) {
         if (wide) Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
@@ -548,7 +550,7 @@ internal fun QrImage(text: String, description: String, modifier: Modifier = Mod
         val pixels = IntArray(code.width * code.height) { i -> if (code[i % code.width, i / code.width]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
         Bitmap.createBitmap(pixels, code.width, code.height, Bitmap.Config.ARGB_8888).asImageBitmap()
     }
-    Image(image, description, modifier.aspectRatio(1f).glass(RoundedCornerShape(22.dp), GlassStyle.Clear).padding(PrismSpace.s))
+    Image(image, description, modifier.aspectRatio(1f).glass(RoundedCornerShape(22.dp), GlassStyle.Clear, raised = false).padding(PrismSpace.s))
 }
 
 // ---------------------------------------------------------------------------------------------

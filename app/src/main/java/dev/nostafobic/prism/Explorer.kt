@@ -171,7 +171,7 @@ internal fun SelectionBar(enabled: Boolean, keys: List<SelectionKey>) {
         Modifier.fillMaxWidth().height(68.dp)
             // rc11.1: in glass themes the bar is see-through, so its shadow is drawn outside it only.
             .glassShadow(pill, 18.dp, 6.dp, Color(0x2E000000))
-            .glass(pill, Prism.glass).padding(6.dp),
+            .glass(pill, Prism.glass, raised = false).padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         keys.forEach { ActionKey(it.icon, it.label, enabled, it.danger, it.onClick) }
@@ -182,23 +182,67 @@ internal fun SelectionBar(enabled: Boolean, keys: List<SelectionKey>) {
 internal fun GroupLabel(text: String) =
     PrismText(text, Modifier.padding(start = PrismSpace.xs, top = PrismSpace.xs), style = Prism.type.label, color = PrismColors.Muted)
 
+/** One kind in a [KindGrid]: its title, the line under it, its icon and what a tap opens. */
+internal class KindItem(val title: String, val detail: String, @DrawableRes val icon: Int, val onClick: () -> Unit)
+
+/**
+ * rc27 (owner: "compact every button that looks like a box … place the texts beside the icon"): the kinds (Cloud's and
+ * Files' homes, Share's Send) two to a row as compact tiles, each icon beside its words. A title too long for its half
+ * goes on to a second line between its words ("Installed apps"), the row's tiles growing together; where a single word
+ * or a tile's line wouldn't fit beside the icon in half the width (a narrow phone, ColorOS's larger text, a theme's
+ * wider face), one to a row, so no word is ever cut short.
+ */
+@Composable
+internal fun KindGrid(items: List<KindItem>) {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val title = Prism.type.headline
+    val line = Prism.type.callout
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = PrismSpace.m
+        val widest = items.maxOfOrNull { item ->
+            maxOf(item.title.split(' ').maxOf { measurer.measure(it, title, maxLines = 1).size.width },
+                measurer.measure(item.detail, line, maxLines = 1).size.width)
+        } ?: 0
+        val room = with(androidx.compose.ui.platform.LocalDensity.current) { ((maxWidth - gap) / 2 - KIND_TILE_CHROME).roundToPx() }
+        val perRow = if (widest <= room) 2 else 1
+        Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+            items.chunked(perRow).forEach { row ->
+                Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    row.forEach { KindTile(it.title, it.detail, it.icon, Modifier.weight(1f).fillMaxHeight(), it.onClick) }
+                    repeat(perRow - row.size) { Box(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A kind to open: rc27, a compact tile, its icon beside its title and line (it was a 112 dp box with the icon above the
+ * words), as tall as a list row.
+ */
 @Composable
 internal fun KindTile(title: String, detail: String, @DrawableRes icon: Int, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(PrismRadius.tile)
-    Column(
-        modifier.entrance().heightIn(min = 112.dp).prismClickable(label = "Open $title", shape = shape, lift = true, onClick = onClick)
-            .glass(shape, Prism.glass).padding(PrismSpace.l),
-        verticalArrangement = Arrangement.SpaceBetween,
+    Row(
+        modifier.entrance().heightIn(min = KIND_TILE_HEIGHT).prismClickable(label = "Open $title", shape = shape, lift = true, onClick = onClick)
+            .glass(shape, Prism.glass).padding(horizontal = KIND_TILE_SIDE, vertical = PrismSpace.m),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(PrismColors.Well), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(KIND_WELL).clip(CircleShape).background(PrismColors.Well), contentAlignment = Alignment.Center) {
             PrismIcon(icon, null, size = 20.dp, tint = PrismColors.White)
         }
-        Column {
-            PrismText(title, style = Prism.type.headline)
+        Column(Modifier.weight(1f)) {
+            PrismText(title, style = Prism.type.headline, maxLines = 2)
             dev.nostafobic.prism.design.RollingText(detail)
         }
     }
 }
+
+/** rc27: a kind tile's height, its sides, its icon's well, and all a tile takes beside its words. */
+internal val KIND_TILE_HEIGHT = 64.dp
+internal val KIND_TILE_SIDE = 12.dp
+internal val KIND_WELL = 40.dp
+internal val KIND_TILE_CHROME = KIND_TILE_SIDE * 2 + KIND_WELL + PrismSpace.m
 
 @Composable
 internal fun PlaceRow(@DrawableRes icon: Int, title: String, detail: String, onClick: () -> Unit) {

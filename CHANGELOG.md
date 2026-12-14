@@ -2,6 +2,36 @@
 
 Newest first.
 
+## 2.0.0-rc27 · 2026-12-14
+
+The owner, with a picture of Cloud › Files in Dark: "Can you compact every buttons that looks like a box shape? … you can place the texts beside the icon … No matter how we upgrade the background, it'll still look cheap, cause the option buttons are cheap too. We need to do something for them so that they seamlessly adopt the bg."
+
+**Cards that belong to the page**
+- Why they looked cheap: every card was an opaque slab of one grey with the same grey line all round it. Over the woven background that reads as stickers on fabric: the weave stops dead at every edge, and nothing says where the light comes from.
+- Now each card is raised out of the page instead. The page's weave carries on through it, quieter (about a third as strong), so card and page are one material. The edge catches light at the top and fades away towards the bottom where the flat grey line was, a faint sheen sits along the top, and a soft shadow sets the card on the page.
+- In every theme: Light and Dark as above; the bold themes (Crema, Zest, Pitlane, Gallery, Indigo, Cognac, Slate) keep their solid colour blocks, with only a hint of the weave, the lit edge and the shadow; the see-through themes keep their frosted cards and gain the shadow.
+- This isn't rc5's frost, which rc7 took back: nothing is blurred and nothing follows the cards as you scroll, so it costs nothing. Chips, icon buttons, fields, the selection and Send bars that float over lists, pop-ups and the QR code's frame stay solid, so words over moving content stay sharp. Every theme's words on cards were measured over the weave at its lightest and darkest and still read (body text at least 4.5:1).
+
+**Compact buttons**
+- Photos, Videos, Audio and Documents (Cloud and Files homes) and Share's Send kinds are compact tiles with the icon beside the words: 64 dp tall instead of 112, so the four take about 100 dp less. A long name ("Installed apps") goes on to a second line between its words. On a narrow phone with large text (ColorOS's bigger text included) they go one to a row, so no word is cut short.
+- Albums: the picture fills the card edge to edge and is lower (it sat in a frame inside the card, a box in a box), with the name and count under it.
+- Hub's Remote access card and the Safe card are lower too, with closer edges.
+
+**Small things**
+- Dark's Safe card was a grey gradient (it took Dark's white accent). It's a deep violet now, as in Light; themes with an accent of their own keep theirs.
+- "Albums" floated well above its cards because its row was as tall as the pencil button. It now sits as close to its cards as "Kinds" to its tiles; the pencil is still 48 dp to touch.
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc27 (335)`.
+- [ ] Dark (your theme): Cloud › Files. Photos, Videos, Audio, Documents are low tiles with the icon beside the words; look closely at a card: the weave runs through it faintly, its top edge is lighter than its bottom edge, and it casts a soft shadow. The Safe card is violet.
+- [ ] Scroll Cloud › Files and Files › Browse quickly: no stutter compared with rc26.
+- [ ] Files › Browse and Hub › Share › Send: the kinds are compact; "Installed apps" wraps to two lines and its row grows with it.
+- [ ] Set Android's font size to the largest: the kinds go one to a row, no word cut off.
+- [ ] Albums: the pictures fill the cards' tops; "Albums" sits close to its cards and the pencil still opens Edit albums.
+- [ ] Hub › Remote access is a low card.
+- [ ] Try Light, Cognac and Obsidian: cards look raised in each; words read on every card.
+- [ ] Hold a tile and start a swipe (rc26's fix): no box inside it.
+
 ## 2.0.0-rc26 · 2026-12-14
 
 The owner's batch before stable: "I can't see/download any photos/videos/any files while uploading anything. Can it be fixed or is it telegram restriction? … it allows the user to create multiple folders with under same name … there is no individual stop uploading button in the backup section … what's the reason behind this huge storage consumption?" (Android: Data 8.37 GB, Cache 0 B).

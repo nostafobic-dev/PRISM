@@ -326,14 +326,10 @@ private fun PickerHome(granted: Boolean, open: (String) -> Unit) {
             Triple("cat:Apks", "APK files", R.drawable.ic_archive),
             Triple("dir:" + PhoneFiles.root.path, "Folders", R.drawable.ic_folder),
         )
-        kinds.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
-                pair.forEach { (key, title, icon) ->
-                    KindTile(title, when (key) { APPS -> "On this phone"; "cat:Apks" -> "Not installed"; else -> if (key.startsWith("dir:")) "Phone storage" else "Newest first" },
-                        icon, Modifier.weight(1f)) { open(key) }
-                }
-            }
-        }
+        KindGrid(kinds.map { (key, title, icon) ->
+            KindItem(title, when (key) { APPS -> "On this phone"; "cat:Apks" -> "Not installed"; else -> if (key.startsWith("dir:")) "Phone storage" else "Newest first" },
+                icon) { open(key) }
+        })
     }
 }
 
@@ -351,7 +347,7 @@ private fun SendBar(count: Int, picks: List<Pick>, to: List<ShareDevice>, clear:
         Modifier.fillMaxWidth().height(68.dp)
             // rc11.1: in glass themes the bar is see-through, so its shadow is drawn outside it only.
             .glassShadow(pill, 18.dp, 6.dp, Color(0x2E000000))
-            .glass(pill, Prism.glass).padding(6.dp),
+            .glass(pill, Prism.glass, raised = false).padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically,
     ) {
         GlassIconButton(R.drawable.ic_close, "Clear the picks", clear)

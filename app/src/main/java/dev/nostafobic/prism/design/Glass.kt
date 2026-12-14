@@ -67,27 +67,72 @@ data class GlassStyle(
  * (intensity 1) means a *well* (icon circles, tracks, selected states); anything else is a card. Dark theme adds a
  * hairline so cards don't melt into the background. The name stays `glass` so every screen picks the new look up.
  * rc7 (owner: frosted glass everywhere "isn't a good idea"): rc5's frosted cards, wells and chips are solid again.
+ * rc27: a card is [raised] out of the page ([raisedCard]); controls that only borrow the card's colour (chips, icon
+ * buttons, fields, the selection and Send bars that float over the list, the QR code's frame, the sides hint over its
+ * shade) pass `raised = false` and stay as before: no shadow, nothing showing through.
  */
-fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: Boolean = false): Modifier = composed {
+fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: Boolean = false, raised: Boolean = true): Modifier = composed {
     val p = LocalPalette.current
     val well = style.intensity >= 0.99f
     val fill = if (well) p.well else p.surface
     // rc11: on a pop-up's glass card ([LocalOnGlass]) a card shows the glass itself (as it showed the sheet's colour
     // before) and a well is a thin film of the ink, so nothing solid sits on the glass.
     if (LocalOnGlass.current && !solid) return@composed if (well) Modifier.clip(shape).background(p.well, shape) else Modifier.clip(shape)
+    val card = raised && !well
     when (LocalLook.current.surface) {
-        SurfaceKind.Classic -> Modifier.clip(shape).background(fill, shape)
-            .then(if (p.dark && !well) Modifier.border(1.dp, p.line, shape) else Modifier)
-        // beta65: the bold themes' solid colour blocks, edge to edge, no outline.
-        SurfaceKind.Flat -> Modifier.clip(shape).background(fill, shape)
+        SurfaceKind.Classic -> if (card) Modifier.raisedCard(shape, p, if (solid) 1f else if (p.dark) CARD_FILL_DARK else CARD_FILL_LIGHT)
+            else Modifier.clip(shape).background(fill, shape).then(if (p.dark && !well) Modifier.border(1.dp, p.line, shape) else Modifier)
+        // beta65: the bold themes' solid colour blocks, edge to edge, no outline. rc27: a card is raised like Light's
+        // and Dark's, nearly solid ([CARD_FILL_FLAT]) so the block keeps its colour.
+        SurfaceKind.Flat -> if (card) Modifier.raisedCard(shape, p, if (solid) 1f else CARD_FILL_FLAT)
+            else Modifier.clip(shape).background(fill, shape)
         // beta65: tinted glass: the backdrop's glow shows through, with a thin light edge that fades downwards. Menus,
         // dialogs and notices ([solid]) stay opaque so their text reads over anything. rc21: the field frosts its
         // texture under a see-through card ([frostedSpot], [FrostedField]), so the texture doesn't show through sharp.
+        // rc27: a card also sits on the page with the raised cards' soft shadow.
         SurfaceKind.Glass -> (if (solid) Modifier else Modifier.frostedSpot(shape))
+            .then(if (card && !solid) Modifier.glassShadow(shape, CARD_SHADOW_BLUR, CARD_SHADOW_DROP, if (p.dark) CARD_SHADOW_DARK else CARD_SHADOW_LIGHT) else Modifier)
             .clip(shape).background(if (solid) fill else fill.copy(alpha = if (p.dark) 0.62f else 0.68f), shape)
             .border(1.dp, Brush.verticalGradient(listOf(p.ink.copy(alpha = if (p.dark) 0.18f else 0.12f), p.ink.copy(alpha = 0.03f))), shape)
     }
 }
+
+/**
+ * rc27 (owner: the cards look cheap over the texture; "they need to seamlessly adopt the bg"): a Light or Dark card is
+ * raised out of the page instead of pasted on it. It used to be an opaque slab of one grey with the same grey hairline
+ * all round, which hid the page's weave where it lay. Now: the card's tone over the page at [CARD_FILL_DARK] or
+ * [CARD_FILL_LIGHT], so the weave carries on through it, quieter (not blurred, so nothing has to follow the card as it
+ * scrolls); light from above, a sheen at the top fading by the middle and an edge bright at the top that fades out
+ * towards the bottom, where the uniform hairline was; and a soft shadow outside it ([glassShadow]) that sets it on the
+ * page. The bold themes' cards ([SurfaceKind.Flat]) are made the same way, nearly solid. [fill] is how much of the card's
+ * colour covers the page: 1 for solid cards (menus, dialogs, notices), so their words read over anything.
+ */
+private fun Modifier.raisedCard(shape: Shape, p: PrismPalette, fill: Float): Modifier = this
+    .glassShadow(shape, CARD_SHADOW_BLUR, CARD_SHADOW_DROP, if (p.dark) CARD_SHADOW_DARK else CARD_SHADOW_LIGHT)
+    .clip(shape)
+    .background(p.surface.copy(alpha = fill), shape)
+    .drawWithCache {
+        val sheen = Brush.verticalGradient(0f to cardSheen(p), 0.5f to Color.Transparent)
+        onDrawBehind { drawRect(sheen) }
+    }
+    .border(1.dp, litEdge(p), shape)
+
+/** rc27: the top of a raised card, catching the light. */
+internal fun cardSheen(p: PrismPalette): Color = if (p.dark) p.ink.copy(alpha = 0.045f) else Color.White.copy(alpha = 0.35f)
+
+/** rc27: a raised card's edge, bright where the light falls and fading out towards the bottom. */
+internal fun litEdge(p: PrismPalette): Brush = if (p.dark)
+    Brush.verticalGradient(0f to p.ink.copy(alpha = 0.16f), 0.45f to p.ink.copy(alpha = 0.06f), 1f to p.ink.copy(alpha = 0.025f))
+else Brush.verticalGradient(0f to Color.White, 0.5f to p.ink.copy(alpha = 0.03f), 1f to p.ink.copy(alpha = 0.07f))
+
+/** rc27: how much of a raised card's colour covers the page under it; the rest is the page's weave showing through. */
+internal const val CARD_FILL_DARK = 0.72f
+internal const val CARD_FILL_LIGHT = 0.8f
+internal const val CARD_FILL_FLAT = 0.9f
+internal val CARD_SHADOW_BLUR = 12.dp
+internal val CARD_SHADOW_DROP = 4.dp
+internal val CARD_SHADOW_DARK = Color(0x73000000)
+internal val CARD_SHADOW_LIGHT = Color(0x14000000)
 
 /**
  * rc11.1 (owner's shot: "the box shaped white border inside the pop up window … fix it where it exists"): a soft shadow
@@ -141,7 +186,7 @@ fun GlassChip(
     Row(
         modifier
             .heightIn(min = 28.dp)
-            .glass(RoundedCornerShape(PrismRadius.chip), Prism.glass)
+            .glass(RoundedCornerShape(PrismRadius.chip), Prism.glass, raised = false)
             .padding(horizontal = PrismSpace.m - 2.dp, vertical = PrismSpace.xs + 1.dp),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp),
         verticalAlignment = Alignment.CenterVertically,

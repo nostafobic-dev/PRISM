@@ -7,6 +7,12 @@ import android.text.format.Formatter
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import dev.nostafobic.prism.design.CARD_SHADOW_BLUR
+import dev.nostafobic.prism.design.CARD_SHADOW_DARK
+import dev.nostafobic.prism.design.CARD_SHADOW_DROP
+import dev.nostafobic.prism.design.CARD_SHADOW_LIGHT
+import dev.nostafobic.prism.design.glassShadow
 import dev.nostafobic.prism.design.entrance
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +41,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.unit.sp
 import dev.nostafobic.prism.cloud.CameraBackup
 import dev.nostafobic.prism.cloud.Cloud
@@ -106,16 +111,10 @@ internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: 
         HeroCard(files, folders, size, onUpload, onFolder, onSync)
         SafeCard(openSafe)
         GroupLabel("Kinds")
-        CLOUD_KINDS.chunked(2).forEach { pair ->
-            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
-                pair.forEach { (key, label) ->
-                    val (count, bytes) = stats[key] ?: (0 to 0L)
-                    KindTile(label, "$count · ${Formatter.formatShortFileSize(context, bytes)}",
-                        cloudKindIcon(key), Modifier.weight(1f).fillMaxHeight()) { open("kind:$key") }
-                }
-                if (pair.size == 1) Box(Modifier.weight(1f))
-            }
-        }
+        KindGrid(CLOUD_KINDS.map { (key, label) ->
+            val (count, bytes) = stats[key] ?: (0 to 0L)
+            KindItem(label, "$count · ${Formatter.formatShortFileSize(context, bytes)}", cloudKindIcon(key)) { open("kind:$key") }
+        })
         albums()
         GroupLabel("Places")
         GlassPanel(spacing = PrismSpace.xs, contentPadding = androidx.compose.foundation.layout.PaddingValues(PrismSpace.s)) {
@@ -280,19 +279,24 @@ private fun HeroAction(@DrawableRes icon: Int, label: String, modifier: Modifier
     }
 }
 
-/** The card that opens the Safe: beta79, a deep gradient of the theme's own accent (it was the same violet in every theme). */
+/**
+ * The card that opens the Safe: beta79, a deep gradient of the theme's own accent (it was the same violet in every theme).
+ * rc27 (owner: compact box-shaped buttons): closer edges and a smaller lock, with the raised cards' lit edge and shadow.
+ */
 @Composable
 internal fun SafeCard(open: () -> Unit) {
     val p = Prism.palette
     val shape = RoundedCornerShape(PrismRadius.card)
     Row(
         Modifier.entrance().fillMaxWidth().prismClickable(label = "Open the Safe", shape = shape, lift = true, onClick = open)
+            .glassShadow(shape, CARD_SHADOW_BLUR, CARD_SHADOW_DROP, if (p.dark) CARD_SHADOW_DARK else CARD_SHADOW_LIGHT)
             .clip(shape).background(Brush.linearGradient(dev.nostafobic.prism.design.safeColours(p)), shape)
-            .padding(PrismSpace.xl),
-        horizontalArrangement = Arrangement.spacedBy(PrismSpace.l), verticalAlignment = Alignment.CenterVertically,
+            .border(1.dp, Brush.verticalGradient(0f to Color.White.copy(alpha = 0.22f), 0.5f to Color.White.copy(alpha = 0.06f), 1f to Color.White.copy(alpha = 0.02f)), shape)
+            .padding(horizontal = PrismSpace.l, vertical = PrismSpace.l),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m + PrismSpace.xxs), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(52.dp).background(Color(0x33FFFFFF), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-            PrismIcon(R.drawable.ic_lock, null, size = 24.dp, tint = dev.nostafobic.prism.design.safeKey(p))
+        Box(Modifier.size(44.dp).background(Color(0x33FFFFFF), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+            PrismIcon(R.drawable.ic_lock, null, size = 22.dp, tint = dev.nostafobic.prism.design.safeKey(p))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
             PrismText("Safe", style = Prism.type.title, color = Color.White)

@@ -308,7 +308,7 @@ fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, 
             .clickable(source, remember { ShapedPressIndication(CircleShape) }, enabled = enabled, onClickLabel = label, role = Role.Button) {
                 PrismHaptics.tapped(view, onClick)
             }
-            .clip(CircleShape).glass(CircleShape, Prism.glass)
+            .clip(CircleShape).glass(CircleShape, Prism.glass, raised = false)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) { PrismIcon(icon, null, size = 20.dp, tint = if (enabled) tint else PrismColors.Faint, modifier = Modifier.tapPop(source)) }
@@ -662,7 +662,7 @@ fun GlassSelect(
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp)
                     .prismClickable(enabled, Role.DropdownList, "Choose $label", PrismMotion.PressDepthLarge, shape = shape) { open = true }
-                    .glass(shape, Prism.glass)
+                    .glass(shape, Prism.glass, raised = false)
                     .padding(horizontal = PrismSpace.m),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

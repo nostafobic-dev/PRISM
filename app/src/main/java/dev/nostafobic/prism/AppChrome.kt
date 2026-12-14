@@ -532,7 +532,7 @@ private fun SideHint(done: () -> Unit) {
         }
         Column(
             Modifier.statusBarsPadding().padding(start = PrismSpace.l, end = PrismSpace.l, top = 72.dp).widthIn(max = 360.dp)
-                .glass(RoundedCornerShape(PrismRadius.card), Prism.glass).padding(PrismSpace.l),
+                .glass(RoundedCornerShape(PrismRadius.card), Prism.glass, raised = false).padding(PrismSpace.l),
             verticalArrangement = Arrangement.spacedBy(PrismSpace.s),
         ) {
             PrismText("Turn PRISM's sides", style = Prism.type.headline)

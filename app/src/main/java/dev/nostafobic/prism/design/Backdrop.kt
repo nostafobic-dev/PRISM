@@ -242,7 +242,7 @@ fun Modifier.frost(shape: Shape, tint: Color, live: Float = FROST_LIVE, still: F
  */
 fun Modifier.chromeGlass(shape: Shape, tint: Color? = null): Modifier = composed {
     val p = LocalPalette.current
-    val frost = rememberFrost(blur = CHROME_BLUR, saturation = CHROME_VIVID) ?: return@composed this.glass(shape, Prism.glass)
+    val frost = rememberFrost(blur = CHROME_BLUR, saturation = CHROME_VIVID) ?: return@composed this.glass(shape, Prism.glass, raised = false)
     val wash = (tint ?: p.surface).let { it.copy(alpha = chromeWash(p) * it.alpha) }
     val (top, bottom) = chromeRim(p)
     this.frostPin(frost).drawWithCache {

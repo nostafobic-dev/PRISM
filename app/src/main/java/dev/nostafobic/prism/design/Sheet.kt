@@ -298,7 +298,7 @@ internal const val SHEET_GLASS_MAX = 96f
  * before.
  */
 internal fun Modifier.sheetGlass(shape: Shape, blurred: Boolean, p: PrismPalette, film: (Int) -> Float, style: GlassStyle): Modifier =
-    if (!blurred) this.glass(shape, style, solid = true) else this.drawWithCache {
+    if (!blurred) this.glass(shape, style, solid = true, raised = false) else this.drawWithCache {
         val outline = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
         val rim = Brush.verticalGradient(if (p.dark) listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.08f))
             else listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.45f)))

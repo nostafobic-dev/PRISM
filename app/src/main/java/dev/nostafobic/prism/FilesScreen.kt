@@ -24,9 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -278,16 +276,12 @@ private fun BrowseHome(title: String, summary: String?, onBack: (() -> Unit)? = 
         extra()
         StorageCard(space.first, space.second)
         GroupLabel("Kinds")
-        Category.entries.chunked(2).forEach { pair ->
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
-                pair.forEach { category ->
-                    val (count, bytes) = counts[category] ?: (-1 to 0L)
-                    KindTile(category.label, if (count < 0) "…" else "$count · ${Formatter.formatShortFileSize(context, bytes)}", icon(category),
-                        Modifier.weight(1f).fillMaxHeight()) { open("cat:${category.name}") }
-                }
-                if (pair.size == 1) Box(Modifier.weight(1f))
+        KindGrid(Category.entries.map { category ->
+            val (count, bytes) = counts[category] ?: (-1 to 0L)
+            KindItem(category.label, if (count < 0) "…" else "$count · ${Formatter.formatShortFileSize(context, bytes)}", icon(category)) {
+                open("cat:${category.name}")
             }
-        }
+        })
         if (albums) PhoneAlbums(hidden, reload, open)
         GroupLabel("Places")
         GlassPanel(spacing = PrismSpace.xs, contentPadding = androidx.compose.foundation.layout.PaddingValues(PrismSpace.s)) {

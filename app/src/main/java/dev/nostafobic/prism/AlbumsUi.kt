@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -100,7 +101,13 @@ internal fun AlbumsSection(work: PhotoAlbums.Work, cards: List<AlbumCard>, where
     onEdit: () -> Unit, open: (String) -> Unit, extra: @Composable () -> Unit = {}) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { GroupLabel("Albums") }
-        if (work != PhotoAlbums.Work.Off) PlainIconButton(R.drawable.ic_edit, "Edit albums", onEdit)
+        // rc27: the button keeps its 48 dp to touch, but the row is only as tall as the label, so Albums sits as close
+        // to its cards as Kinds does to its tiles (the button's height pushed the label up into the gap above).
+        if (work != PhotoAlbums.Work.Off) PlainIconButton(R.drawable.ic_edit, "Edit albums", onEdit, Modifier.layout { m, c ->
+            val button = m.measure(c.copy(minHeight = 0))
+            val row = LABEL_ROW.roundToPx()
+            layout(button.width, row) { button.place(0, (row - button.height) / 2) }
+        })
     }
     when (work) {
         PhotoAlbums.Work.Off -> GlassPanel {
@@ -147,29 +154,37 @@ internal fun AlbumsSection(work: PhotoAlbums.Work, cards: List<AlbumCard>, where
     }
 }
 
-/** An album: its newest picture (or its icon while there's none), name and how many. */
+/**
+ * An album: its newest picture (or its icon while there's none), name and how many. rc27 (owner: box-shaped buttons
+ * look cheap; compact them): the picture fills the card's top edge to edge, wider and shorter (it sat inset in a frame,
+ * a box in a box), with the name and count under it.
+ */
 @Composable
 internal fun AlbumTile(card: AlbumCard, modifier: Modifier, onClick: () -> Unit) {
     val shape = RoundedCornerShape(PrismRadius.tile)
     Column(
         modifier.entrance().prismClickable(label = "Open ${card.title}, ${itemsLabel(card.count)}", shape = shape, lift = true, onClick = onClick)
-            .glass(shape, Prism.glass).padding(PrismSpace.s),
-        verticalArrangement = Arrangement.spacedBy(PrismSpace.s),
+            .glass(shape, Prism.glass),
     ) {
         val cover by produceState<Bitmap?>(null, card.coverKey) { value = card.cover?.invoke() }
         // The picture's slot is the same size before and after it loads.
-        Box(Modifier.fillMaxWidth().aspectRatio(1.3f).clip(RoundedCornerShape(PrismRadius.tile - PrismSpace.s)).background(PrismColors.Well),
-            contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().aspectRatio(ALBUM_COVER_RATIO).background(PrismColors.Well), contentAlignment = Alignment.Center) {
             val image = cover
             if (image != null) dev.nostafobic.prism.design.FadeInImage(image, Modifier.fillMaxSize())
             else PrismIcon(albumIcon(card.key), null, size = 28.dp, tint = PrismColors.Silver)
         }
-        Column(Modifier.padding(horizontal = PrismSpace.xs).padding(bottom = PrismSpace.xxs)) {
+        Column(Modifier.padding(horizontal = PrismSpace.m, vertical = PrismSpace.s + PrismSpace.xxs)) {
             PrismText(card.title, style = Prism.type.headline, maxLines = 1)
             dev.nostafobic.prism.design.RollingText(itemsLabel(card.count))
         }
     }
 }
+
+/** rc27: how tall a section label's row is when a button sits at its end. */
+internal val LABEL_ROW = 24.dp
+
+/** rc27: an album's picture, as wide as its card and this much wider than tall (1.3 before, inset in a frame). */
+internal const val ALBUM_COVER_RATIO = 1.6f
 
 /** The albums a home shows: sorted ones with something in them, the user's own always, hidden ones never. */
 internal fun albumCards(set: AlbumSet, counts: Map<String, Int>, cover: (String) -> Pair<Any?, (suspend () -> Bitmap?)?>): List<AlbumCard> =

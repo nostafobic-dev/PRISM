@@ -11,7 +11,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
 /*
@@ -23,27 +22,39 @@ import androidx.compose.ui.unit.dp
 
 /**
  * A home's main card in the theme's own tones: the same family as the other cards, a step deeper, with a soft glow of
- * the accent behind its big number, and a hairline edge. Text on it uses the theme's ink and muted colours.
+ * the accent behind its big number, and a hairline edge. Text on it uses the theme's ink and muted colours. rc27: made
+ * like the other cards ([glass]'s raised card): in Light and Dark the page's weave shows through it, and its edge is
+ * lit from above ([litEdge]) with a soft shadow outside it, where a hairline of one grey went all round.
  */
 fun Modifier.toneCard(shape: Shape): Modifier = composed {
     val p = Prism.palette
     val base = if (p.dark) lerp(p.surface, p.background, 0.35f) else lerp(p.surface, p.well, 0.45f)
     val glow = p.accent.copy(alpha = if (p.dark) 0.26f else 0.2f)
-    clip(shape).background(base, shape)
+    val fill = when (LocalLook.current.surface) {
+        SurfaceKind.Classic -> if (p.dark) CARD_FILL_DARK else CARD_FILL_LIGHT
+        SurfaceKind.Flat -> CARD_FILL_FLAT
+        SurfaceKind.Glass -> 1f
+    }
+    glassShadow(shape, CARD_SHADOW_BLUR, CARD_SHADOW_DROP, if (p.dark) CARD_SHADOW_DARK else CARD_SHADOW_LIGHT)
+        .clip(shape).background(base.copy(alpha = fill), shape)
         .drawBehind {
             drawRect(Brush.radialGradient(listOf(glow, Color.Transparent), Offset(size.width * 0.22f, size.height * 0.42f), size.width * 0.75f))
         }
-        .border(1.dp, p.line, shape)
+        .border(1.dp, litEdge(p), shape)
 }
 
-/** The Safe card's gradient: deep tones of the theme's accent (violet where the accent is near black), dark enough for white text. */
+/**
+ * The Safe card's gradient: deep tones of the theme's accent, dark enough for white text. rc27 (owner's shot: Dark's
+ * Safe was a dull grey slab): violet where the accent has no colour of its own (black, white or grey: Light and Dark),
+ * as links take it ([markerColour]); it was violet only for a near-black accent, so Dark's white one gave greys.
+ */
 internal fun safeColours(p: PrismPalette): List<Color> {
-    val key = if (p.accent.luminance() < 0.08f) p.violet else p.accent
+    val key = safeKey(p)
     return listOf(lerp(key, Color.Black, 0.82f), lerp(key, Color.Black, 0.62f), lerp(key, Color.Black, 0.5f))
 }
 
-/** What the Safe card's lock sits in: the theme's accent, or its violet where the accent is near black. */
-internal fun safeKey(p: PrismPalette): Color = if (p.accent.luminance() < 0.08f) p.violet else p.accent
+/** What the Safe card's lock sits in: the theme's accent, or its violet where the accent is black, white or grey. */
+internal fun safeKey(p: PrismPalette): Color = markerColour(p)
 
 /**
  * The marker-pen colour of links (beta80): the theme's accent, or its violet where the accent is black, white or grey
