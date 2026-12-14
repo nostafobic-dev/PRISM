@@ -70,8 +70,14 @@ data class GlassStyle(
  * rc27: a card is [raised] out of the page ([raisedCard]); controls that only borrow the card's colour (chips, icon
  * buttons, fields, the selection and Send bars that float over the list, the QR code's frame, the sides hint over its
  * shade) pass `raised = false` and stay as before: no shadow, nothing showing through.
+ * rc28 (owner: "in the default dark mode, the options buttons are less blurry, and on the other theme, they are full
+ * blurry that a user can't see the background texture through them. So, make every theme's options buttons like the
+ * default dark theme"): a [button] tile (the kinds, Hub's tiles, the albums) is raised the way Dark raises it in every
+ * theme, in the theme's own colours: the weave shows through it, quieter, never frosted ([SurfaceKind.Glass]'s cards
+ * frost it) or nearly covered ([SurfaceKind.Flat]'s). Other cards keep their theme's kind.
  */
-fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: Boolean = false, raised: Boolean = true): Modifier = composed {
+fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: Boolean = false, raised: Boolean = true,
+    button: Boolean = false): Modifier = composed {
     val p = LocalPalette.current
     val well = style.intensity >= 0.99f
     val fill = if (well) p.well else p.surface
@@ -79,6 +85,7 @@ fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: 
     // before) and a well is a thin film of the ink, so nothing solid sits on the glass.
     if (LocalOnGlass.current && !solid) return@composed if (well) Modifier.clip(shape).background(p.well, shape) else Modifier.clip(shape)
     val card = raised && !well
+    if (button && card && !solid) return@composed Modifier.raisedCard(shape, p, buttonFill(p, LocalLook.current.key))
     when (LocalLook.current.surface) {
         SurfaceKind.Classic -> if (card) Modifier.raisedCard(shape, p, if (solid) 1f else if (p.dark) CARD_FILL_DARK else CARD_FILL_LIGHT)
             else Modifier.clip(shape).background(fill, shape).then(if (p.dark && !well) Modifier.border(1.dp, p.line, shape) else Modifier)
@@ -116,6 +123,16 @@ private fun Modifier.raisedCard(shape: Shape, p: PrismPalette, fill: Float): Mod
         onDrawBehind { drawRect(sheen) }
     }
     .border(1.dp, litEdge(p), shape)
+
+/**
+ * rc28: how much of a [glass] button tile's colour covers the page in every theme: Dark's (and Light's) share, or more
+ * where a theme's quietest words would read below 4.5:1 over its texture's darkest or lightest grain ([BUTTON_FILL_FLOOR]).
+ */
+internal fun buttonFill(p: PrismPalette, look: String = ""): Float =
+    maxOf(if (p.dark) CARD_FILL_DARK else CARD_FILL_LIGHT, BUTTON_FILL_FLOOR[look] ?: 0f)
+
+/** rc28: Gallery's muted grey needs 86 % of its linen card under it to keep 4.5:1 (`Rc28Test`); every other theme reads at Dark's share. */
+internal val BUTTON_FILL_FLOOR = mapOf("gallery" to 0.87f)
 
 /** rc27: the top of a raised card, catching the light. */
 internal fun cardSheen(p: PrismPalette): Color = if (p.dark) p.ink.copy(alpha = 0.045f) else Color.White.copy(alpha = 0.35f)

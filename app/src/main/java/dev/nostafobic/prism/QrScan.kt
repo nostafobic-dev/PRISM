@@ -240,7 +240,8 @@ private fun LiveQrScanner(onText: (String) -> Unit, onPicture: () -> Unit, onPho
         delay(320) // the frame turns green and locks on before the scanner closes
         done(code)
     }
-    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    // rc28: no window over the app lock's cover.
+    if (!dev.nostafobic.prism.design.LocalCovered.current) Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         LiveQrScreen(
             preview = { modifier -> AndroidView({ preview }, modifier) },
             found = found != null,

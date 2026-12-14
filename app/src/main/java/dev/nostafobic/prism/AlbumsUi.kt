@@ -164,7 +164,7 @@ internal fun AlbumTile(card: AlbumCard, modifier: Modifier, onClick: () -> Unit)
     val shape = RoundedCornerShape(PrismRadius.tile)
     Column(
         modifier.entrance().prismClickable(label = "Open ${card.title}, ${itemsLabel(card.count)}", shape = shape, lift = true, onClick = onClick)
-            .glass(shape, Prism.glass),
+            .glass(shape, Prism.glass, button = true),
     ) {
         val cover by produceState<Bitmap?>(null, card.coverKey) { value = card.cover?.invoke() }
         // The picture's slot is the same size before and after it loads.

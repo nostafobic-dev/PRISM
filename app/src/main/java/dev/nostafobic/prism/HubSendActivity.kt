@@ -66,6 +66,7 @@ class HubSendActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (PrivacyPolicy.askFirst(this)) return
         Sharing.attach(applicationContext)
         val files = shared(intent)
         val text = if (files.isEmpty()) intent?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim().orEmpty() else ""
@@ -81,7 +82,7 @@ class HubSendActivity : ComponentActivity() {
         } else window.setDimAmount(.55f)
         setFinishOnTouchOutside(true)
         val store = GrabStore.get(this)
-        setContent {
+        setContent { QuickLockGate {
             val prefs by store.settings.collectAsState()
             val fx = rememberPrismFx()
             PrismTheme(glass = GlassStyle(prefs.glassIntensity), look = dev.nostafobic.prism.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
@@ -102,7 +103,7 @@ class HubSendActivity : ComponentActivity() {
                         })
                 }
             }
-        }
+        } }
     }
 
     @androidx.compose.runtime.Composable

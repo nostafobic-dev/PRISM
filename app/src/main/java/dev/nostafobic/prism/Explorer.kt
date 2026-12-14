@@ -225,7 +225,7 @@ internal fun KindTile(title: String, detail: String, @DrawableRes icon: Int, mod
     val shape = RoundedCornerShape(PrismRadius.tile)
     Row(
         modifier.entrance().heightIn(min = KIND_TILE_HEIGHT).prismClickable(label = "Open $title", shape = shape, lift = true, onClick = onClick)
-            .glass(shape, Prism.glass).padding(horizontal = KIND_TILE_SIDE, vertical = PrismSpace.m),
+            .glass(shape, Prism.glass, button = true).padding(horizontal = KIND_TILE_SIDE, vertical = PrismSpace.m),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(KIND_WELL).clip(CircleShape).background(PrismColors.Well), contentAlignment = Alignment.Center) {

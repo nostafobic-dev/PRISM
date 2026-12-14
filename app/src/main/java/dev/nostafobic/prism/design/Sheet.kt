@@ -69,6 +69,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -130,6 +131,8 @@ fun PrismSheet(
             dismiss()
         }
     }
+    // rc28: no pop-up window over the app lock's cover; it comes back once PRISM is unlocked.
+    if (LocalCovered.current) return
     Dialog(onDismissRequest = { close() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false, dismissOnClickOutside = false)) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
@@ -266,6 +269,12 @@ fun PrismSheet(
 
 /** rc11: true on a pop-up's glass card, where chips, fields, wells and cards are see-through ([glass], [GlassChoiceChip]). */
 val LocalOnGlass = staticCompositionLocalOf { false }
+
+/**
+ * rc28: PRISM is covered by the app lock. A pop-up is a window of its own, above the lock cover, so [PrismSheet] (and
+ * the QR scanner) leave theirs out while this is true and show it again, as it was, once PRISM is unlocked.
+ */
+val LocalCovered = compositionLocalOf { false }
 
 /** rc16: how far a [PrismSheet]'s section cards stand from its edges (other pop-ups keep [PrismSpace.xl]). */
 internal val SHEET_SECTIONED_SIDE = PrismSpace.m

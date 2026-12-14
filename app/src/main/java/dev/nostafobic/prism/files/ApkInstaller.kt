@@ -108,13 +108,18 @@ object ApkInstaller {
         zip.entries().asSequence().filter { !it.isDirectory && it.name.lowercase(Locale.US).endsWith(".obb") && !it.name.contains("..") }.forEach { entry ->
             runCatching {
                 val folder = entry.name.substringBeforeLast('/', "").substringAfterLast('/').ifBlank { pkg }
-                if (folder.isBlank()) return@runCatching
+                // rc28 (security check): the folder is a package name; the .xapk's own manifest said where, unchecked
+                // ("../../DCIM" put the file outside Android/obb).
+                if (!obbFolder(folder)) return@runCatching
                 val target = File(Environment.getExternalStorageDirectory(), "Android/obb/$folder/${entry.name.substringAfterLast('/')}")
                 target.parentFile?.mkdirs()
                 zip.getInputStream(entry).use { input -> target.outputStream().use { input.copyTo(it) } }
             }
         }
     }
+
+    /** rc28: an app's package name, the only folder an .xapk's game data may go into under Android/obb. */
+    internal fun obbFolder(name: String) = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+").matches(name)
 
     internal fun report(next: State) { state.value = next }
 

@@ -89,12 +89,21 @@ class PrismActivity : ComponentActivity() {
             LaunchedEffect(preferences.dark, preferences.dayLook, preferences.nightLook) {
                 SplashLooks.remember(this@PrismActivity, preferences.dark, preferences.dayLook, preferences.nightLook)
             }
+            // rc28: the privacy page stays up while it fades out over the app, after Agree.
+            var consent by remember { mutableStateOf(!agreed) }
             Box(Modifier.fillMaxSize()) {
-                if (!introActive || prepared) PrismApp(store, request, ::requestNotifications)
+                // rc28 (owner: the home showed for a moment before the privacy policy, and the policy could be skipped):
+                // the app is drawn only once the policy is agreed to, so nothing of it shows or answers before.
+                if (agreed && (!introActive || prepared)) PrismApp(store, request, ::requestNotifications)
                 // First launch: the tour sits right under the opening, so the opening fades into the tour, never into
-                // the home screen first (beta11). Then the privacy policy (once, and again when it changes).
+                // the home screen first (beta11). Then the privacy policy (once, and again when it changes): a full page
+                // that the tour ends straight into and the opening fades into (rc28).
                 if (touring && (!introActive || prepared)) PrismTheme(look = dev.nostafobic.prism.design.rememberLook(preferences.dark, preferences.dayLook, preferences.nightLook)) {
                     WelcomeTour { store.setPreferences { it.copy(toured = true) } }
+                }
+                if (!touring && consent && (!introActive || prepared)) PrismTheme(look = dev.nostafobic.prism.design.rememberLook(preferences.dark, preferences.dayLook, preferences.nightLook)) {
+                    PrivacyAgreement(onAgree = { PrivacyPolicy.accept(this@PrismActivity); agreed = true }, onDecline = { finish() },
+                        shown = !introActive, leaving = agreed, onGone = { consent = false })
                 }
                 if (introActive && !locked) PrismIntro(shownLook, onPrepare = { prepared = true }, onFinish = { introActive = false })
             }
@@ -102,9 +111,6 @@ class PrismActivity : ComponentActivity() {
             // turns on the hub"): asked once, as the app opens after the tour and the privacy policy (Android 13+).
             LaunchedEffect(touring, agreed, introActive) {
                 if (!touring && agreed && !introActive && !request.utility) { kotlinx.coroutines.delay(700); requestNotifications() }
-            }
-            if (!touring && !agreed && !introActive) PrismTheme(look = dev.nostafobic.prism.design.rememberLook(preferences.dark, preferences.dayLook, preferences.nightLook)) {
-                PrivacyAgreement(onAgree = { PrivacyPolicy.accept(this); agreed = true }, onDecline = { finish() })
             }
         } }
         FrameStats.attach(this)
@@ -122,6 +128,8 @@ class PrismActivity : ComponentActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (!hasFocus || !GrabStore.get(this).settings.value.offerClipboard) return
+        // rc28: nothing is read before the privacy policy is agreed to.
+        if (!PrivacyPolicy.accepted(this)) return
         val text = runCatching {
             getSystemService(android.content.ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
         }.getOrNull() ?: return

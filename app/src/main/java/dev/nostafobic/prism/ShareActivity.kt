@@ -63,6 +63,7 @@ class ShareActivity : ComponentActivity() {
             finish()
             return
         }
+        if (PrivacyPolicy.askFirst(this, url)) return
         window.setLayout((resources.displayMetrics.widthPixels * .94).toInt().coerceAtMost((480 * resources.displayMetrics.density).toInt()),
             WindowManager.LayoutParams.WRAP_CONTENT)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {

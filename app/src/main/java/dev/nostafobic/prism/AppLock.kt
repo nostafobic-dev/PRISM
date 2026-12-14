@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,11 +28,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.prism.cloud.SafeLock
 import dev.nostafobic.prism.design.ButtonKind
 import dev.nostafobic.prism.design.GlassButton
+import dev.nostafobic.prism.design.LocalCovered
 import dev.nostafobic.prism.design.Note
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
@@ -185,13 +188,37 @@ object AppLock {
     }
 }
 
-/** Puts the lock cover over [content] while PRISM is locked. */
+/**
+ * Puts the lock cover over [content] while PRISM is locked.
+ *
+ * rc28 (security check before stable): the cover only took touches. A pop-up left open when PRISM locked is a window
+ * of its own, above the cover, so it showed and worked; and a screen reader could still read and press everything under
+ * the cover. Now pop-ups hide while PRISM is covered ([LocalCovered], read by `PrismSheet` and the QR scanner) and come
+ * back once it's unlocked, and the screens under the cover are left out of what accessibility services see.
+ */
 @Composable
 fun AppLockGate(content: @Composable () -> Unit) {
     val locked by AppLock.locked.collectAsState()
     Box(Modifier.fillMaxSize()) {
-        content()
+        Box(Modifier.fillMaxSize().then(if (locked) Modifier.clearAndSetSemantics {} else Modifier)) {
+            CompositionLocalProvider(LocalCovered provides locked) { content() }
+        }
         if (locked) { val prefs = GrabStore.get(LocalContext.current).settings.value; dev.nostafobic.prism.design.PrismTheme(look = dev.nostafobic.prism.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) { LockCover() } }
+    }
+}
+
+/**
+ * rc28 (security check before stable): the share sheet's windows (Upload to PRISM Cloud, which lists every cloud folder
+ * by name; Send with PRISM Hub, which lists the devices) show nothing of PRISM while it's locked: the phone's own check
+ * comes first, and turning it down closes the window.
+ */
+@Composable
+fun QuickLockGate(content: @Composable () -> Unit) {
+    val locked by AppLock.locked.collectAsState()
+    if (!locked) content()
+    else {
+        val context = LocalContext.current
+        LaunchedEffect(Unit) { AppLock.confirm(context) { ok, _ -> if (ok) AppLock.unlock() else (context as? Activity)?.finish() } }
     }
 }
 

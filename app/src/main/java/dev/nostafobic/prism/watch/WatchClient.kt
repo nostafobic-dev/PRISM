@@ -6,6 +6,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
 import java.net.CookieHandler
+import java.net.Socket
 import java.net.URI
 import java.net.URL
 import java.security.KeyStore
@@ -15,8 +16,12 @@ import java.security.cert.X509Certificate
 import java.util.concurrent.ConcurrentHashMap
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLEngine
+import javax.net.ssl.SSLSession
+import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManager
 import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509ExtendedTrustManager
 import javax.net.ssl.X509TrustManager
 
 /**
@@ -34,7 +39,13 @@ data class WatchLink(val base: String, val id: String, val ca: String?) {
  * is accepted, so HTTPS stays strict. The viewer cookie is kept only for those hosts, in memory.
  */
 object WatchTrust {
-    private val pins = ConcurrentHashMap.newKeySet<String>()
+    /**
+     * The PRISM authorities the user confirmed, each for the hub address it was confirmed for ("host:port").
+     * rc28 (security check before stable): they were one list trusted for every https connection PRISM makes, so a hub
+     * you had watched could stand in for any other site PRISM reaches (thumbnails, subtitles, YouTube's pages) from the
+     * same network. An authority now counts only for its own hub's address.
+     */
+    private val pins = ConcurrentHashMap<String, MutableSet<String>>()
     private val hosts = ConcurrentHashMap.newKeySet<String>()
     @Volatile private var installed = false
 
@@ -45,20 +56,39 @@ object WatchTrust {
 
     fun sha256(cert: X509Certificate): String = MessageDigest.getInstance("SHA-256").digest(cert.encoded).joinToString("") { "%02x".format(it) }
 
-    /** The PRISM authority at the end of [chain] is one the user confirmed, and it really signed the server's certificate. */
-    internal fun pinned(chain: Array<out X509Certificate>): Boolean {
-        if (chain.size < 2) return false
+    /**
+     * The PRISM authority at the end of [chain] is one the user confirmed for [hostPort] (the address being reached),
+     * and it really signed the server's certificate.
+     */
+    internal fun pinned(chain: Array<out X509Certificate>, hostPort: String?): Boolean {
+        if (chain.size < 2 || hostPort == null) return false
         val ca = chain.last()
-        if (sha256(ca) !in pins) return false
+        if (sha256(ca) !in pins[hostPort].orEmpty()) return false
         return runCatching { chain[0].checkValidity(); chain[0].verify(ca.publicKey); true }.getOrDefault(false)
     }
 
-    private val manager = object : X509TrustManager {
+    /** "host:port" of the connection being checked, as [trust] and [HubHello] spell it; IPv6 in brackets. */
+    private fun reached(session: SSLSession?): String? {
+        val host = session?.peerHost ?: return null
+        val port = session.peerPort.takeIf { it > 0 } ?: return null
+        return if (':' in host && !host.startsWith("[")) "[$host]:$port" else "$host:$port"
+    }
+
+    // rc28: an extended trust manager, so the check knows which address it's for ([reached]); without one, only the system's.
+    private val manager = object : X509ExtendedTrustManager() {
         override fun checkClientTrusted(chain: Array<out X509Certificate>, authType: String) = system.checkClientTrusted(chain, authType)
-        override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String) {
-            try { system.checkServerTrusted(chain, authType) } catch (e: CertificateException) { if (!pinned(chain)) throw e }
-        }
+        override fun checkClientTrusted(chain: Array<out X509Certificate>, authType: String, socket: Socket?) = system.checkClientTrusted(chain, authType)
+        override fun checkClientTrusted(chain: Array<out X509Certificate>, authType: String, engine: SSLEngine?) = system.checkClientTrusted(chain, authType)
+        override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String) = system.checkServerTrusted(chain, authType)
+        override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String, socket: Socket?) =
+            check(chain, authType, reached((socket as? SSLSocket)?.handshakeSession))
+        override fun checkServerTrusted(chain: Array<out X509Certificate>, authType: String, engine: SSLEngine?) =
+            check(chain, authType, reached(engine?.handshakeSession))
         override fun getAcceptedIssuers(): Array<X509Certificate> = system.acceptedIssuers
+
+        private fun check(chain: Array<out X509Certificate>, authType: String, hostPort: String?) {
+            try { system.checkServerTrusted(chain, authType) } catch (e: CertificateException) { if (!pinned(chain, hostPort)) throw e }
+        }
     }
 
     /** The viewer cookies, per watched host ("host:port" → name → value), in memory only. */
@@ -105,7 +135,7 @@ object WatchTrust {
     }
 
     fun trust(link: WatchLink, ca: String) {
-        pins += ca.lowercase()
+        pins.getOrPut(link.hostPort) { ConcurrentHashMap.newKeySet() } += ca.lowercase()
         hosts += link.hostPort
     }
 

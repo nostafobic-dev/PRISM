@@ -133,11 +133,13 @@ fun Cloud.unlockSafe(passphrase: CharArray, context: Context) {
         val attempt = runCatching { withContext(Dispatchers.Default) { keys.unlock(passphrase) } }
         val key = attempt.getOrNull()
         // beta31: what opened it says how it opens, so a forgotten or unknown lock type mends itself.
-        if (key != null) rememberLock(keys, SafeLockTypes.looksLikePin(passphrase))
+        val pinLike = SafeLockTypes.looksLikePin(passphrase)
+        if (key != null) rememberLock(keys, pinLike)
         passphrase.fill(' ')
         when {
             attempt.exceptionOrNull() is OutOfMemoryError -> safeState.value = SafePhase.Locked(friendly(attempt.exceptionOrNull()!!))
-            key == null -> safeState.value = SafePhase.Locked("That passphrase doesn't open the Safe.")
+            // rc28: named after what was typed (six digits are a PIN), whichever way the page shows next.
+            key == null -> safeState.value = SafePhase.Locked(wrongSafeSecret(pinLike))
             strict && fingerprintOn -> withContext(Dispatchers.Main) {
                 val sealed = CloudCrypto.unb64(secrets.plain(SAFE_BIO)!!)
                 SafeLock.open(context, sealed) { fromFinger, error ->
@@ -149,6 +151,9 @@ fun Cloud.unlockSafe(passphrase: CharArray, context: Context) {
         }
     }
 }
+
+/** rc28: what a wrong PIN or password is told. */
+internal fun wrongSafeSecret(pin: Boolean) = "That ${if (pin) "PIN" else "password"} doesn't open the Safe."
 
 fun Cloud.unlockSafeWithRecovery(code: String) {
     val keys = safeKeychain ?: return

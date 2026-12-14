@@ -80,12 +80,16 @@ import kotlinx.coroutines.flow.first
 
 @Composable
 internal fun SafeGate(cloud: Cloud, phase: SafePhase) {
+    // rc28 (owner: "typing a wrong pin automatically switches to password and says it's a wrong password"): the PIN pad or
+    // the keyboard is chosen here, above the phases, so it outlives "Unlocking…" (which takes the locked page away; the
+    // choice used to live on that page and went back to what this phone remembers, the keyboard until a PIN has opened it).
+    var usePin by rememberSaveable { mutableStateOf(cloud.safeUsesPin) }
     when (phase) {
         SafePhase.Checking -> Working("Looking for your Safe…")
         is SafePhase.Working -> Working(phase.step + "…")
         SafePhase.NotSetUp -> SafeSetup(cloud)
         is SafePhase.Recovery -> RecoveryStep(phase.key, "The Safe's recovery key", "the Safe's passphrase", cloud::safeRecoverySaved)
-        is SafePhase.Locked -> SafeLocked(cloud, phase.error)
+        is SafePhase.Locked -> SafeLocked(cloud, phase.error, usePin) { usePin = it }
         is SafePhase.Failed -> GlassPanel {
             SectionTitle("The Safe couldn't be set up")
             ErrorNote(phase.message)
@@ -155,7 +159,7 @@ private fun SafeSetup(cloud: Cloud) {
 }
 
 @Composable
-private fun SafeLocked(cloud: Cloud, error: String) {
+private fun SafeLocked(cloud: Cloud, error: String, usePin: Boolean, choosePin: (Boolean) -> Unit) {
     val context = LocalContext.current
     var secret by remember { mutableStateOf("") }
     var recovery by rememberSaveable { mutableStateOf(false) }
@@ -174,7 +178,7 @@ private fun SafeLocked(cloud: Cloud, error: String) {
     // beta80 (owner: a Safe set up with a 6-digit PIN "asks for password" on another phone, which "keeps hackers in
     // confusion, but the user gets confused too"): the PIN pad or the keyboard can be chosen here. Which one the Safe uses
     // isn't stored in the cloud (that would tell anyone it's six digits); what opens it is remembered on this phone.
-    var usePin by rememberSaveable { mutableStateOf(cloud.safeUsesPin) }
+    // rc28: chosen in [SafeGate] ([usePin], [choosePin]).
     val word = if (usePin) "PIN" else "password"
     // beta22: the fingerprint as on a Pixel's lock screen: thin ridges on the pad, no button around them.
     val fingerKey: @Composable () -> Unit = {
@@ -205,7 +209,7 @@ private fun SafeLocked(cloud: Cloud, error: String) {
                 maxLength = 48, upper = true, monospace = true)
             if (error.isNotBlank()) ErrorNote(error)
         }
-        if (!recovery) GlassButton(if (usePin) "Use password instead" else "Use PIN instead", { usePin = !usePin; secret = "" },
+        if (!recovery) GlassButton(if (usePin) "Use password instead" else "Use PIN instead", { choosePin(!usePin); secret = "" },
             icon = if (usePin) R.drawable.ic_edit else R.drawable.ic_keypad, kind = ButtonKind.Chip)
         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
             GlassButton(if (recovery) "Use the $word" else "Recovery key", { recovery = !recovery }, icon = if (recovery) null else R.drawable.ic_key, kind = ButtonKind.Link)

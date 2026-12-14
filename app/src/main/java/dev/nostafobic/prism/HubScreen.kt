@@ -496,7 +496,7 @@ private fun Tile(title: String, detail: String, icon: Int, modifier: Modifier, w
         // rc27 (owner: compact box-shaped buttons): a wide tile is as tall as a kind tile, its words beside its icon.
         modifier.entrance().heightIn(min = if (wide) KIND_TILE_HEIGHT else 132.dp)
             .prismClickable(label = "Open $title", depth = PrismMotion.PressDepthLarge, shape = shape, onClick = onClick)
-            .glass(shape, Prism.glass)
+            .glass(shape, Prism.glass, button = true)
             .padding(if (wide) androidx.compose.foundation.layout.PaddingValues(horizontal = KIND_TILE_SIDE, vertical = PrismSpace.m)
                 else androidx.compose.foundation.layout.PaddingValues(PrismSpace.l))
             .semantics { contentDescription = "$title. $detail" },

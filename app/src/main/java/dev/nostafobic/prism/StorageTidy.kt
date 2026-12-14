@@ -18,6 +18,8 @@ import java.util.Locale
 object StorageTidy {
     /** Files shared into PRISM Cloud from other apps, waiting to upload (in PRISM's files). */
     const val SHARED = "share-cloud"
+    /** rc28: readable copies of opened Safe files, in the cache; never kept past the Safe's lock or PRISM's process. */
+    const val SAFE_OPENED = "safe-open"
     /** Copies of opened cloud files kept in the cache (cloud-open), newest first. */
     const val OPENED_KEEP = 1L shl 30
 
@@ -33,6 +35,9 @@ object StorageTidy {
                 val freed = sweepShared(app.filesDir, started) +
                     sweepWork(File(app.cacheDir, "tdlib/documents/prism-upload"), started) +
                     sweepWork(File(app.cacheDir, "move"), started) +
+                    // rc28 (security check): opened Safe files, readable copies, go when the Safe locks; when Android
+                    // closed PRISM with the Safe open they stayed, so they go at the next start too.
+                    sweepWork(File(app.cacheDir, SAFE_OPENED), started) +
                     pruneOpened(File(app.cacheDir, "cloud-open"), OPENED_KEEP)
                 if (freed > 0) PrismLog.i("storage", "Removed ${size(freed)} that nothing used any more")
                 PrismLog.i("storage", breakdown(app))

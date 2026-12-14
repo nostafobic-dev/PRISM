@@ -2,6 +2,41 @@
 
 Newest first.
 
+## 2.0.0-rc28 · 2026-12-14
+
+The owner, before stable: "check for deep security risk test one last time before stable release … after the start up page, the homepage appears for a fraction of a second before showing privacy policy … I can skip the privacy policy? Though the app doesn't work after that … in the default dark mode, the options buttons are less blurry, and on the other theme, they are full blurry … make every theme's options buttons like the default dark theme. Don't touch the tab bar … typing a wrong pin automatically switches to password and says it's a wrong password where it's a wrong pin."
+
+**The privacy policy, a page of its own**
+- Why the home showed first: the policy was a pop-up over the home screen, so the home appeared as the tour ended and the pop-up slid up over it.
+- Why it could be skipped: a pop-up closes when dragged down, tapped outside or backed out of. Agreeing was the only way it was meant to go, so it went from view while its empty window stayed over PRISM and took every touch. That's why nothing worked afterwards.
+- Now it's a full page in the tour's look: the tour ends straight into it (the opening fades into it when only the policy is new), its words rise in, and Agree and continue and Close PRISM sit at the bottom. Nothing drags it away. Back goes from the full policy to the short version, then closes PRISM, like Close PRISM. PRISM's home isn't even drawn until you agree, then the page fades out over it.
+- Before you agree, PRISM doesn't read the clipboard, and its share-sheet entries (quick download, Send with PRISM Hub, Upload to PRISM Cloud) open PRISM on the privacy page instead of doing anything. Quick download used to look the link up straight away. A shared link waits and is offered once you agree.
+
+**A wrong Safe PIN stays a PIN**
+- Typing a PIN shows "Unlocking…" for a moment, which took the PIN pad away, and the choice of pad or keyboard was kept on the pad's page. It came back as this phone's default, the keyboard, until a PIN had opened the Safe once. The choice is now kept above that step. The message names what you typed: "That PIN doesn't open the Safe." (six digits) or "That password doesn't open the Safe."
+
+**Option buttons see-through in every theme**
+- The see-through themes (Tide, Obsidian, Velvet, Aurora, Linen, Matcha, Murano) frosted the texture under every card, and the bold themes covered it almost fully, so only Dark and Light showed it through their buttons.
+- Photos, Videos, Audio and Documents (Cloud, Files, Share's Send), Hub's tiles and the album cards now show the texture through them as Dark's do, in each theme's own colours, quieter than on the page. Tide's tile shows as much of its weave as Dark's (measured). Gallery's covers a little more (87 % instead of 80 %) so its quietest grey still reads at 4.5:1. Bigger cards (the Telegram Cloud card, settings sections) keep their theme's look. The tab bar is untouched.
+
+**Security check before stable** (everything else checked out: the hub's server, pairing and sessions, the cloud's and the Safe's encryption, the downloader's command line, the log, secrets on the phone, notifications)
+- App lock: a pop-up left open when PRISM locked is a window of its own and sat above the lock cover, readable and usable. Pop-ups (and the QR scanner) now hide while PRISM is locked and come back after you unlock. Screen readers can no longer read or press what's under the cover.
+- App lock: Upload to PRISM Cloud in the share sheet listed every cloud folder by name without asking. It and Send with PRISM Hub now ask for your fingerprint, face or screen lock first while PRISM is locked; turning it down closes them.
+- Watching or sending to another phone: the other phone's certificate authority, once you confirmed its fingerprint, was trusted for every secure connection PRISM makes. A phone you'd watched could have stood in for other sites PRISM reaches (thumbnails, subtitles, YouTube pages) from the same Wi-Fi. It's now trusted only for that phone's own address.
+- .xapk installs: the game-data folder named inside the file wasn't checked, so a crafted file could put a `.obb` file outside Android/obb. Only a package name is taken now.
+- Opened Safe files: their readable copies were deleted when the Safe locked, but stayed if Android closed PRISM with the Safe open. They're also deleted at the next start now.
+- Known and unchanged (decided before): a 6-digit Safe PIN is easier to guess than a password for someone who has your Telegram account (the setup screen says so, N-48); the fingerprint for the Safe is checked by Android's prompt, and the kept key is protected by the phone's keystore without being tied to the fingerprint itself.
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc28 (336)`.
+- [ ] Clear PRISM's storage (or install fresh) and open it: opening, tour, then the privacy page, with no glimpse of the home in between. Drag down on it, tap around it: it stays. Read the full policy, press Back (short version), Back again (PRISM closes). Open again and Agree: the page fades into the home.
+- [ ] Before agreeing, share a YouTube link to "PRISM quick download": PRISM opens on the privacy page; after Agree the link is offered.
+- [ ] Safe: tap Use PIN instead, type a wrong PIN: the pad stays, "That PIN doesn't open the Safe." Then type the right PIN.
+- [ ] Tide (and another see-through theme, and a bold one such as Cognac): Cloud › Files. The weave shows through Photos, Videos, Audio and Documents as in Dark; the tab bar is as before.
+- [ ] App lock on ("When I leave"): open any pop-up (a file's ⋯), go home, come back: only the lock cover shows; unlock and the pop-up is back.
+- [ ] App lock on: share a photo to "Upload to PRISM Cloud" from the gallery: the fingerprint is asked before the folder list shows; cancel and it closes.
+- [ ] Hub › Connect to another PRISM phone, send a file and watch a broadcast: both still work.
+
 ## 2.0.0-rc27 · 2026-12-14
 
 The owner, with a picture of Cloud › Files in Dark: "Can you compact every buttons that looks like a box shape? … you can place the texts beside the icon … No matter how we upgrade the background, it'll still look cheap, cause the option buttons are cheap too. We need to do something for them so that they seamlessly adopt the bg."

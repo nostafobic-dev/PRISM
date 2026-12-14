@@ -111,6 +111,7 @@ class OpenWithActivity : ComponentActivity() {
 class CloudShareActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (PrivacyPolicy.askFirst(this)) return
         val files = OpenWith.shared(this, intent)
         if (files.isEmpty()) { Toast.makeText(this, "Nothing to upload: Upload to PRISM Cloud takes files.", Toast.LENGTH_SHORT).show(); finish(); return }
         window.setLayout((resources.displayMetrics.widthPixels * .94).toInt().coerceAtMost((480 * resources.displayMetrics.density).toInt()),
@@ -122,7 +123,7 @@ class CloudShareActivity : ComponentActivity() {
         } else window.setDimAmount(.55f)
         setFinishOnTouchOutside(true)
         val store = GrabStore.get(this)
-        setContent {
+        setContent { QuickLockGate {
             val prefs by store.settings.collectAsState()
             PrismTheme(look = dev.nostafobic.prism.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
                 Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(PrismRadius.sheet), GlassStyle.Tinted).padding(PrismSpace.xl),
@@ -135,7 +136,7 @@ class CloudShareActivity : ComponentActivity() {
                     UploadSheet(files)
                 }
             }
-        }
+        } }
     }
 
     @Composable
