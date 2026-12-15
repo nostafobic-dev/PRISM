@@ -277,7 +277,7 @@ internal fun AddingPanel(cloud: Cloud) {
  * there) is the home.
  */
 internal fun samePlace(place: String, from: CloudIndex?, to: CloudIndex?, home: String): String {
-    if (place == home || place.startsWith("kind:")) return place
+    if (place == home || place.startsWith("kind:") || place == ALBUMS) return place
     if (!place.startsWith("dir:")) return home
     val id = place.removePrefix("dir:")
     if (id == CloudIndex.ROOT) return place

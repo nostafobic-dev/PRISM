@@ -14,6 +14,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -133,9 +135,20 @@ class Beta77Test {
         }
     }
 
+    /** rc37: the albums are a page of Images (the Albums button beside its title), no longer a section of the Files home. */
+    private fun toAlbums() {
+        waitFor("Images")
+        compose.onNodeWithText("Images").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.waitUntil(10_000) { compose.onAllNodes(hasClickAction() and hasText("Albums")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(hasClickAction() and hasText("Albums")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    }
+
     @Test fun theFilesHomeOffersSortingThenShowsTheAlbums() {
         phonePhotos()
         browser()
+        waitFor("Images")
+        compose.onNodeWithText("Sort into albums").assertDoesNotExist()
+        toAlbums()
         waitFor("Sort into albums")
         compose.onNodeWithText("Sort photos").performScrollTo()
         shot("beta77-files-albums-off")
@@ -165,6 +178,7 @@ class Beta77Test {
         val eyes = FakeEyes(slow = 120)
         PhotoAlbums.eyes = { eyes }
         browser()
+        toAlbums()
         waitFor("Sort photos")
         compose.onNodeWithText("Sort photos").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitUntil(15_000) { (PhotoAlbums.phone.work.value as? PhotoAlbums.Work.Sorting)?.done?.let { it >= 6 } == true }
@@ -189,6 +203,7 @@ class Beta77Test {
     @Test fun anAlbumOpensAsAGridAndPhotosMoveToANewAlbum() {
         phonePhotos()
         browser()
+        toAlbums()
         waitFor("Sort photos")
         compose.onNodeWithText("Sort photos").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         waitSorted()
@@ -224,6 +239,7 @@ class Beta77Test {
     @Test fun editAlbumsRenamesHidesAndRemovesTheUsersOwn() {
         phonePhotos()
         browser()
+        toAlbums()
         waitFor("Sort photos")
         compose.onNodeWithText("Sort photos").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         waitSorted()
@@ -245,7 +261,7 @@ class Beta77Test {
         compose.onNodeWithText("Remove").performClick()
         compose.waitForIdle()
         assertFalse(own in PhotoAlbums.albums.value.all())
-        // Back on the home: the renamed album shows, the hidden one doesn't.
+        // Back on the Albums page: the renamed album shows, the hidden one doesn't.
         compose.activity.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         waitFor("Food & drinks at home")
         compose.onNodeWithText("Screenshots").assertDoesNotExist()
@@ -291,7 +307,7 @@ class Beta77Test {
         PhotoAlbums.forget(compose.activity, PhotoAlbums.Side.Cloud)
         assertNull(PhotoAlbums.cloud.albumOf("a"))
 
-        // The Cloud home's Albums section (the shared one), with covers.
+        // The Albums page (the shared one; rc37: its own page, opened from Photos), with covers.
         fun cover(color: Int) = Bitmap.createBitmap(160, 120, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
         val cards = listOf(AlbumCard("nature", "Nature & travel", 214, "n") { cover(Color.rgb(60, 140, 90)) },
             AlbumCard("people", "People", 96, "p") { cover(Color.rgb(170, 120, 100)) },
@@ -300,10 +316,7 @@ class Beta77Test {
         compose.setContent {
             PrismTheme(spectrum = true, glass = GlassStyle()) {
                 PrismScaffold(Side.Cloud, Destination.Cloud, listOf(GlassTab("cloud", "Files", R.drawable.ic_cloud)), {}, ToastState(), TitleCollapse(), {}, {}) { _ ->
-                    CloudHomeContent("ISeeBlueZz", 128, 6, "2.4 GB", mapOf("photos" to (402 to 900_000_000L)), emptyList(),
-                        {}, {}, {}, {}, {}, albums = {
-                            AlbumsSection(PhotoAlbums.Work.Ready(3), cards, "in your cloud", {}, {}, {}, {})
-                        })
+                    AlbumsPage(PhotoAlbums.Work.Ready(3), cards, "in your cloud", {}, {}, {}, {}, {})
                 }
             }
         }

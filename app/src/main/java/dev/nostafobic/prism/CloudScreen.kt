@@ -187,6 +187,9 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, acco
     LaunchedEffect(Unit) { cloud.refresh() }
     fun depth(p: String): Int = when {
         p == HOME -> 0
+        // rc37: Photos → Albums → an album or Edit albums, each a page deeper.
+        p == ALBUMS -> 2
+        p.startsWith(ALBUM_PLACE) || p == ALBUMS_EDIT -> 3
         p.startsWith(UPLOAD) -> depth(returnTo) + 1
         p.startsWith("dir:") -> 1 + (cloud.engineFor(space)?.index?.path(p.removePrefix("dir:"))?.size ?: 0)
         else -> 1
@@ -199,6 +202,8 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, acco
             if (id == CloudIndex.ROOT) (if (safe) null else HOME) else dirPlace(cloud.engineFor(space)?.index?.get(id)?.parent ?: CloudIndex.ROOT)
         }
         p == HOME -> null
+        p == ALBUMS -> "kind:photos"
+        p.startsWith(ALBUM_PLACE) || p == ALBUMS_EDIT -> ALBUMS
         else -> HOME
     }
     fun up(p: String) {
@@ -215,6 +220,8 @@ private fun CloudFiles(cloud: Cloud, prefs: Preferences, space: CloudSpace, acco
             current.startsWith(UPLOAD) -> CloudUploadPicker(cloud, prefs, current.removePrefix(UPLOAD), space) { up(current) }
             // beta77: photo albums' Edit albums and Look-alikes, from the home's Albums section.
             current == ALBUMS_EDIT -> CloudAlbumsEdit(cloud) { up(current) }
+            // rc37 (owner: albums inside Photos): the Albums page, from the button beside Photos' title.
+            current == ALBUMS && !safe -> CloudAlbums(cloud, open = { go(current, it) }, onBack = { up(current) })
             else -> CloudBrowse(cloud, prefs, space, current, open = { go(current, it) }, up = { up(current) }, moveToSafe = moveToSafe)
         }
     }

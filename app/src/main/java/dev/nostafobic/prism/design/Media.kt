@@ -243,6 +243,16 @@ internal fun playGlyphShift(style: IconStyle): Float = when (style) {
 }
 
 /**
+ * rc37 (owner, with a screenshot of the Videos page: the play mark on Continue watching "doesn't feel centered"): the
+ * play triangle for any round button, [size] wide, moved by [playGlyphShift] as the player's own button is (rc32). The
+ * Continue watching card nudged it a fixed 3 dp right on top of Phosphor's own lean, about 3.5 dp right of the middle.
+ */
+@Composable
+fun PlayGlyph(size: Dp, tint: Color, modifier: Modifier = Modifier) {
+    PrismIcon(dev.nostafobic.prism.R.drawable.ic_play, null, modifier.offset(x = size * playGlyphShift(LocalIconStyle.current)), size = size, tint = tint)
+}
+
+/**
  * A borderless media icon button (transport rows, overlays). [active] adds the spectrum-lit dot below the icon
  * used for repeat and shuffle.
  */

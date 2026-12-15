@@ -2,6 +2,36 @@
 
 Newest first.
 
+## 2.0.0-rc37 · 2026-12-15
+
+The owner, with a recording and two screenshots: "Full screen→minimize. There is no animation/transition while switching", "the pause button on the continue watching listed videos doesn't feel centered", and "put albums inside photos section, both for Cloud and files side … This will keep the ui clean and minimalistic."
+
+**Full screen → minimize glides into the box**
+- Your recording: after the cut from full screen to the page, the box only faded in where it sits, a little small at first, then popped to its size. It was finishing an entrance that had been paused while the player covered the page.
+- Now the box starts where the upright player shows the video (as wide as the screen, in its middle), then glides down into its corner, its corners rounding and its shadow coming as it lands. Its pause and close buttons come in over the last part. It's the player's grow out of the box, the other way.
+- The screen's turn itself stays a cut, as you asked in rc31: nothing spins.
+- Remove animations (Android's developer options) puts the box straight in its corner.
+
+**Play marks in the middle**
+- Continue watching's play mark sat about 3.5 dp right of its circle's middle: a fixed 3 dp nudge on top of the icon set's own lean. It's now placed by the triangle's own measure, as the player's button has been since rc32, in every icon style.
+- The same for the floating box's play button (when paused) and the round play button of the songs' mini bar.
+
+**Albums inside Photos**
+- The Cloud's Photos and the Files side's Images have an **Albums** button beside their title. It opens the Albums page: Sort photos the first time, then your albums two to a row, with Edit albums beside the page's title.
+- The Cloud and Files homes no longer have an Albums section. New photos are still sorted in the background as the home opens, as before.
+- Back from an album goes to Albums, and from Albums to Photos (or Images).
+- With large text, or the account chip beside it too, the button shows only its icon, so the title keeps one line.
+
+**Test this**
+1. Play a wide video in full screen, then swipe down (or press Back). After the screen turns, the video should glide from the middle of the page into the box in the corner, with no fade at the corner.
+2. Do it again from Cloud › Videos and from Files › Videos; also with the phone held upright and auto-rotate on.
+3. Videos page: the play mark in each Continue watching card sits in the middle of its circle. Pause the floating box: same for its play mark. Play a song and pause it: same for the mini bar's play button.
+4. Cloud › Photos: tap **Albums** beside the title. Sort photos if you hadn't; open an album, go Back (Albums), Back again (Photos).
+5. Files › Images: the same.
+6. Cloud and Files homes: no Albums section. Take a new photo, open the Files home, then Images › Albums: it's sorted into an album.
+7. With two Cloud accounts: Photos shows Albums and the account chip; switching account on the Albums page stays on Albums.
+8. Turn on large text (or ColorOS's larger text): Photos' title stays on one line, Albums shows as an icon if it can't fit with its word.
+
 ## 2.0.0-rc36 · 2026-12-15
 
 The owner's stable audit: "look for … code that is slowing the app or trash code that can be removed/shrunk safely". The owner said yes to the three safe items (no bigger changes before stable). Nothing on screen changes.

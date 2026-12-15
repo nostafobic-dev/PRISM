@@ -72,6 +72,8 @@ import dev.nostafobic.prism.ui.shell.PrismPage
 /** The place an album opens at, in both sides' browsers. */
 internal const val ALBUM_PLACE = "album:"
 internal const val ALBUMS_EDIT = "albums:edit"
+/** rc37: the Albums page, in both sides' browsers, opened from the Albums button beside Photos' title. */
+internal const val ALBUMS = "albums"
 
 @DrawableRes internal fun albumIcon(key: String) = when (Album.of(key)) {
     Album.Selfies -> R.drawable.ic_selfie
@@ -92,23 +94,57 @@ internal class AlbumCard(val key: String, val title: String, val count: Int, val
 internal fun itemsLabel(n: Int) = if (n == 1) "1 item" else "$n items"
 
 /**
- * The Albums section of a home. Off: what sorting does, and Sort photos. Sorting: real progress (done of total) and
- * Stop; albums fill in as it goes. Then the albums with something in them (and the user's own), two to a row, and
- * Edit albums. [where] finishes "PRISM looks at each photo and video …".
+ * rc37 (owner: "put albums inside photos section, both for Cloud and files side. There will be albums option … next to
+ * "PHOTOS" text. By clicking it, users can navigate to albums. This will keep the ui clean and minimalistic"): the way
+ * to the albums, beside the title of the Cloud's Photos and the Files side's Images. A pill with the word, or the icon
+ * alone when the title would be squeezed (large text, or [chip], the account chip, beside it too).
  */
 @Composable
-internal fun AlbumsSection(work: PhotoAlbums.Work, cards: List<AlbumCard>, where: String, onSort: () -> Unit, onStop: () -> Unit,
-    onEdit: () -> Unit, open: (String) -> Unit, extra: @Composable () -> Unit = {}) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.weight(1f)) { GroupLabel("Albums") }
-        // rc27: the button keeps its 48 dp to touch, but the row is only as tall as the label, so Albums sits as close
-        // to its cards as Kinds does to its tiles (the button's height pushed the label up into the gap above).
-        if (work != PhotoAlbums.Work.Off) PlainIconButton(R.drawable.ic_edit, "Edit albums", onEdit, Modifier.layout { m, c ->
-            val button = m.measure(c.copy(minHeight = 0))
-            val row = LABEL_ROW.roundToPx()
-            layout(button.width, row) { button.place(0, (row - button.height) / 2) }
-        })
+internal fun AlbumsTitleButton(title: String, onClick: () -> Unit, chip: (@Composable () -> Unit)? = null) {
+    val look = dev.nostafobic.prism.design.LocalLook.current
+    val shown = if (look.type.caps) title.uppercase() else title
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val titleStyle = Prism.type.largeTitle
+    val wordStyle = Prism.type.label
+    androidx.compose.foundation.layout.BoxWithConstraints {
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val titleWidth = remember(measurer, shown, titleStyle) { measurer.measure(shown, titleStyle, maxLines = 1).size.width }
+        val wordWidth = remember(measurer, wordStyle) { measurer.measure("Albums", wordStyle, maxLines = 1).size.width }
+        // The pill: its padding, icon and gap around the word; the chip keeps its own room after it.
+        val pill = wordWidth + with(density) { (PrismSpace.m + 20.dp + PrismSpace.s + PrismSpace.l).roundToPx() }
+        val besides = if (chip == null) 0 else with(density) { (dev.nostafobic.prism.design.MinTouch + PrismSpace.s).roundToPx() }
+        val fits = titleWidth + pill + besides <= constraints.maxWidth
+        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+            if (fits) dev.nostafobic.prism.design.GlassPillButton(R.drawable.ic_albums, "Albums", onClick)
+            else dev.nostafobic.prism.design.GlassIconButton(R.drawable.ic_albums, "Albums", onClick)
+            chip?.invoke()
+        }
     }
+}
+
+/**
+ * The Albums page (rc37; the homes' Albums section before). Off: what sorting does, and Sort photos. Sorting: real
+ * progress (done of total) and Stop; albums fill in as it goes. Then the albums with something in them (and the user's
+ * own), two to a row, and Edit albums beside the title. [where] finishes "PRISM looks at each photo and video …".
+ */
+@Composable
+internal fun AlbumsPage(work: PhotoAlbums.Work, cards: List<AlbumCard>, where: String, onSort: () -> Unit, onStop: () -> Unit,
+    onEdit: () -> Unit, open: (String) -> Unit, onBack: () -> Unit, chip: (@Composable () -> Unit)? = null, extra: @Composable () -> Unit = {}) {
+    PrismPage {
+        val summary = if (work is PhotoAlbums.Work.Ready && cards.isNotEmpty()) (if (cards.size == 1) "1 album" else "${cards.size} albums") else null
+        LargeTitle("Albums", summary, onBack = onBack, trailing = if (work == PhotoAlbums.Work.Off && chip == null) null else ({
+            Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+                if (work != PhotoAlbums.Work.Off) dev.nostafobic.prism.design.GlassIconButton(R.drawable.ic_edit, "Edit albums", onEdit)
+                chip?.invoke()
+            }
+        }))
+        AlbumsBody(work, cards, where, onSort, onStop, open, extra)
+    }
+}
+
+@Composable
+private fun AlbumsBody(work: PhotoAlbums.Work, cards: List<AlbumCard>, where: String, onSort: () -> Unit, onStop: () -> Unit,
+    open: (String) -> Unit, extra: @Composable () -> Unit) {
     when (work) {
         PhotoAlbums.Work.Off -> GlassPanel {
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
@@ -179,9 +215,6 @@ internal fun AlbumTile(card: AlbumCard, modifier: Modifier, onClick: () -> Unit)
         }
     }
 }
-
-/** rc27: how tall a section label's row is when a button sits at its end. */
-internal val LABEL_ROW = 24.dp
 
 /** rc27: an album's picture, as wide as its card and this much wider than tall (1.3 before, inset in a frame). */
 internal const val ALBUM_COVER_RATIO = 1.6f

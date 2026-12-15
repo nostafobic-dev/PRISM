@@ -189,7 +189,8 @@ internal fun ContinueCard(item: LibraryItem, modifier: Modifier, load: (suspend 
             // The play button (no placeholder icon under it): a dark glass disc with a white mark, readable over any picture.
             Box(Modifier.size(52.dp).background(Color.Black.copy(alpha = 0.46f), CircleShape)
                 .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
-                PrismIcon(R.drawable.ic_play, null, size = 22.dp, tint = Color.White, modifier = Modifier.padding(start = 3.dp))
+                // rc37: centred by the triangle's own measure, as the player's button (it was nudged a fixed 3 dp right).
+                dev.nostafobic.prism.design.PlayGlyph(22.dp, Color.White)
             }
             if (watched > 0.005f) {
                 val bar = dev.nostafobic.prism.design.brightAccent()

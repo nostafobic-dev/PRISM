@@ -343,6 +343,9 @@ internal fun PlayerUi(
                     launch { pull.animateTo(1f, tween(plan.durationMs, easing = plan.easing)) }
                     if (plan.leaveAfterMs > 0) delay(plan.leaveAfterMs.toLong())
                     MiniBox.handoff = android.os.SystemClock.uptimeMillis()
+                    // rc37 (owner: "there is no animation/transition while switching"): after the cut, the box glides in
+                    // from the upright player's place (FloatingVideo).
+                    MiniBox.landing = MiniBox.handoff
                     actions.minimize()
                     return@launch
                 }

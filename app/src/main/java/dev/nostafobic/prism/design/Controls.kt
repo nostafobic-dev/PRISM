@@ -297,6 +297,28 @@ private fun MarkerText(text: String, marker: Color, source: MutableInteractionSo
     }, style = Prism.type.label, color = if (enabled) PrismColors.White else PrismColors.Faint, maxLines = 1)
 }
 
+/**
+ * rc37 (owner: an Albums option "next to the PHOTOS text"): the wide sibling of [GlassIconButton], the same glass and
+ * press with an icon and a word, for a page's way somewhere else beside its title.
+ */
+@Composable
+fun GlassPillButton(@DrawableRes icon: Int, text: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = PrismColors.White) {
+    val source = remember { MutableInteractionSource() }
+    val view = LocalView.current
+    val shape = RoundedCornerShape(PrismRadius.control)
+    Row(
+        modifier.heightIn(min = MinTouch).tapPulse(source, shape).liquidPress(source, 0.94f)
+            .clickable(source, remember { ShapedPressIndication(shape) }, onClickLabel = text, role = Role.Button) { PrismHaptics.tapped(view, onClick) }
+            .clip(shape).glass(shape, Prism.glass, raised = false)
+            .padding(start = PrismSpace.m, end = PrismSpace.l),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        PrismIcon(icon, null, size = 20.dp, tint = tint, modifier = Modifier.tapPop(source))
+        PrismText(text, style = Prism.type.label, color = tint, maxLines = 1)
+    }
+}
+
 /** Round glass icon button with an accessible label. */
 @Composable
 fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
@@ -312,7 +334,11 @@ fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, 
             .clip(CircleShape).glass(CircleShape, Prism.glass, raised = false)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { PrismIcon(icon, null, size = 20.dp, tint = if (enabled) tint else PrismColors.Faint, modifier = Modifier.tapPop(source)) }
+    ) {
+        // rc37: a play triangle sits in the middle of the circle by its own measure (PlayGlyph).
+        val shift = if (icon == dev.nostafobic.prism.R.drawable.ic_play) Modifier.offset(x = 20.dp * playGlyphShift(LocalIconStyle.current)) else Modifier
+        PrismIcon(icon, null, size = 20.dp, tint = if (enabled) tint else PrismColors.Faint, modifier = Modifier.tapPop(source).then(shift))
+    }
 }
 
 /**

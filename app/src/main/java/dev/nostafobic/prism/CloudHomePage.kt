@@ -90,8 +90,10 @@ internal fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, 
             starred = starred,
             onUpload = { open(UPLOAD + CloudIndex.ROOT) }, onFolder = { newFolder = true },
             onSync = { cloud.refresh(); toast.show("Checking for changes") }, openSafe = openSafe, open = open,
-            banner = { CloudConnectionCard(cloud, problem) }, albums = { CloudAlbums(cloud, version, open) })
+            banner = { CloudConnectionCard(cloud, problem) })
     }
+    // rc37: the albums are a page of Photos now (Albums beside its title); new uploads are still sorted as this opens.
+    CloudAlbumsUpkeep(cloud, version)
     if (newFolder) NewFolderDialog(true, false, { newFolder = false }, taken = { cloudNameTaken(cloud.engine?.index, CloudIndex.ROOT, it) }) { name, encrypted ->
         newFolder = false
         cloud.makeFolder(CloudIndex.ROOT, name, encrypted) { error -> if (error != null) toast.show(error, error = true) }
@@ -102,7 +104,7 @@ internal fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, 
 @Composable
 internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: String, stats: Map<String, Pair<Int, Long>>, special: List<CloudNode>,
     onUpload: () -> Unit, onFolder: () -> Unit, onSync: () -> Unit, openSafe: () -> Unit, open: (String) -> Unit, banner: @Composable () -> Unit = {},
-    albums: @Composable () -> Unit = {}, starred: List<Pair<CloudNode, String>> = emptyList()) {
+    starred: List<Pair<CloudNode, String>> = emptyList()) {
     val context = LocalContext.current
     PrismPage {
         // rc33 (N-305 Part B): the account chip, with two or more accounts.
@@ -116,7 +118,6 @@ internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: 
             val (count, bytes) = stats[key] ?: (0 to 0L)
             KindItem(label, "$count · ${Formatter.formatShortFileSize(context, bytes)}", cloudKindIcon(key)) { open("kind:$key") }
         })
-        albums()
         GroupLabel("Places")
         GlassPanel(spacing = PrismSpace.xs, contentPadding = androidx.compose.foundation.layout.PaddingValues(PrismSpace.s)) {
             PlaceRow(R.drawable.ic_folder_grid, "Cloud Explorer", "$folders folder${if (folders == 1) "" else "s"} · $files file${if (files == 1L) "" else "s"}") {
@@ -158,10 +159,22 @@ private fun cloudAlbumMembers(cloud: Cloud): Map<String, List<CloudNode>> {
     return out
 }
 
-/** The Cloud home's Albums section, and Look-alikes under it. New uploads are sorted as the home opens or the cloud changes. */
+/** rc37: the Cloud home still sorts new uploads as it opens or the cloud changes (its Albums section did). */
 @Composable
-private fun CloudAlbums(cloud: Cloud, cloudVersion: Long, open: (String) -> Unit) {
+private fun CloudAlbumsUpkeep(cloud: Cloud, cloudVersion: Long) {
     val context = LocalContext.current
+    val albums = dev.nostafobic.prism.photos.PhotoAlbums
+    LaunchedEffect(Unit) { albums.load(context) }
+    LaunchedEffect(cloudVersion) {
+        if (albums.cloudOpen(cloud)) albums.refresh(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) { albums.cloudItems(cloud) }
+    }
+}
+
+/** The Cloud's Albums page (rc37; the home's Albums section before). New uploads are sorted as it opens or the cloud changes. */
+@Composable
+internal fun CloudAlbums(cloud: Cloud, open: (String) -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val cloudVersion by cloud.version.collectAsState()
     val albums = dev.nostafobic.prism.photos.PhotoAlbums
     val side = dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud
     LaunchedEffect(Unit) { albums.load(context) }
@@ -176,9 +189,9 @@ private fun CloudAlbums(cloud: Cloud, cloudVersion: Long, open: (String) -> Unit
             (newest?.id to newest?.thumb) to newest?.let { n -> suspend { cloud.thumbnail(n) } }
         }
     }
-    AlbumsSection(work, cards, "in your cloud from its small preview, here on the phone (never the Safe's)",
+    AlbumsPage(work, cards, "in your cloud from its small preview, here on the phone (never the Safe's)",
         onSort = { if (albums.cloudOpen(cloud)) albums.sort(context, side) { albums.cloudItems(cloud) } },
-        onStop = { albums.stop(side) }, onEdit = { open(ALBUMS_EDIT) }, open = open)
+        onStop = { albums.stop(side) }, onEdit = { open(ALBUMS_EDIT) }, open = open, onBack = onBack, chip = accountChip())
 }
 
 @Composable

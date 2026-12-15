@@ -206,6 +206,9 @@ internal fun AccessGate(title: String, onBack: (() -> Unit)? = null, extra: @Com
 
 /** A place in the browser, saved as text: "home", "cat:Images", "album:<key>" or "dir:/storage/emulated/0/DCIM". */
 private fun parentOf(place: String): String {
+    // rc37: albums are reached from Images (Albums beside its title), an album and Edit albums from Albums.
+    if (place == ALBUMS) return "cat:${Category.Images.name}"
+    if (place.startsWith(ALBUM_PLACE) || place == ALBUMS_EDIT) return ALBUMS
     if (!place.startsWith("dir:")) return "home"
     val path = place.removePrefix("dir:")
     val parent = File(path).parentFile
@@ -215,6 +218,9 @@ private fun parentOf(place: String): String {
 private fun depth(place: String) = when {
     place == "home" -> 0
     place.startsWith("dir:") -> 1 + place.count { it == '/' }
+    // rc37: Images → Albums → an album or Edit albums, each a page deeper (the page motion's way).
+    place == ALBUMS -> 2
+    place.startsWith(ALBUM_PLACE) || place == ALBUMS_EDIT -> 3
     else -> 1
 }
 
@@ -250,8 +256,10 @@ private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: Stri
     dev.nostafobic.prism.design.PageSwitch(place, label = "Files place", forward = { from, to -> depth(to) >= depth(from) }) { current ->
         when {
             current == "home" -> BrowseHome(title, summary, onBack, homeExtra, albums = upload == null, hidden = prefs.showHidden) { open(current, it) }
-            // beta77: Edit albums, from the Albums section.
+            // beta77: Edit albums, from the Albums section (rc37: the Albums page).
             current == ALBUMS_EDIT -> PhoneAlbumsEdit(prefs) { back() }
+            // rc37 (owner: albums inside Photos): the Albums page, from the button beside Images' title.
+            current == ALBUMS -> PhoneAlbums(prefs.showHidden, open = { open(current, it) }, onBack = ::back)
             // rc3 (owner: "put installed apk inside apks option and make 2 separate sections, one not installed apk, one
             // installed apk"): as the Cloud's Upload picker, APKs has two views under its title: the APK files on the
             // phone, and the installed apps (their install files go up).
@@ -293,7 +301,8 @@ private fun BrowseHome(title: String, summary: String?, onBack: (() -> Unit)? = 
                 open("cat:${category.name}")
             }
         })
-        if (albums) PhoneAlbums(hidden, reload, open)
+        // rc37: the albums are a page of Images now (Albums beside its title); new photos are still sorted as this opens.
+        if (albums) PhoneAlbumsUpkeep(hidden, reload)
         GroupLabel("Places")
         GlassPanel(spacing = PrismSpace.xs, contentPadding = androidx.compose.foundation.layout.PaddingValues(PrismSpace.s)) {
             // beta97 (owner: "star most used folders"): starred folders, a tap away. rc29 (owner: "remove Files → Places →
@@ -545,6 +554,8 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             else -> "${list.size} item${if (list.size == 1) "" else "s"} · ${Formatter.formatShortFileSize(context, list.filter { !it.folder }.sumOf { it.size })}"
         }
     }
+    // rc37 (owner: "put albums inside photos section"): Albums beside Images' title (not in the Upload picker).
+    val albumsButton: (@Composable () -> Unit)? = if (place == "cat:${Category.Images.name}" && !pickerMode) ({ AlbumsTitleButton(title, { open(ALBUMS) }) }) else null
     dev.nostafobic.prism.design.PullToRefresh({ reload++ }) {
     if (grid) {
         val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
@@ -554,7 +565,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                 edge = edge, view = view),
             state = gridState,
         ) {
-            item(key = "title", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { LargeTitle(title, titleSummary, onBack = up) }
+            item(key = "title", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { LargeTitle(title, titleSummary, onBack = up, trailing = albumsButton) }
             item(key = "tools", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.padding(bottom = PrismSpace.s)) {
                     SortBar(sort, { sortKey = it.key }, selecting, { if (it) selecting = true else stop() }, null)
@@ -578,7 +589,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             }
         }
     } else PrismLazyPage(Modifier.dragSelect(drag, listState), state = listState) {
-        item(key = "title") { LargeTitle(title, titleSummary, onBack = up) }
+        item(key = "title") { LargeTitle(title, titleSummary, onBack = up, trailing = albumsButton) }
         if (folder != null && folder.path != PhoneFiles.root.path) item(key = "path") {
             Note(folder.path.removePrefix(PhoneFiles.root.path).trimStart('/').replace("/", " / "))
         }
@@ -1194,9 +1205,18 @@ private fun phoneAlbumMembers(media: List<PhoneFile>): Map<String, List<PhoneFil
     return out
 }
 
-/** The Files home's Albums section: sorting starts with Sort photos, then new photos are sorted as the home opens. */
+/** rc37: the Files home still sorts new photos as it opens (its Albums section did; the albums are a page of Images now). */
 @Composable
-private fun PhoneAlbums(hidden: Boolean, reload: Int, open: (String) -> Unit) {
+private fun PhoneAlbumsUpkeep(hidden: Boolean, reload: Int) {
+    val context = LocalContext.current
+    val albums = dev.nostafobic.prism.photos.PhotoAlbums
+    LaunchedEffect(Unit) { albums.load(context) }
+    LaunchedEffect(reload, hidden) { albums.refresh(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Phone) { albums.phoneItems(context, hidden) } }
+}
+
+/** The Files side's Albums page (rc37; the home's Albums section before): sorting starts with Sort photos, then new photos are sorted as it opens. */
+@Composable
+private fun PhoneAlbums(hidden: Boolean, open: (String) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val albums = dev.nostafobic.prism.photos.PhotoAlbums
     LaunchedEffect(Unit) { albums.load(context) }
@@ -1204,8 +1224,8 @@ private fun PhoneAlbums(hidden: Boolean, reload: Int, open: (String) -> Unit) {
     val version by albums.phone.version.collectAsState()
     val set by albums.albums.collectAsState()
     val items: suspend () -> List<dev.nostafobic.prism.photos.PhotoAlbums.Item> = { albums.phoneItems(context, hidden) }
-    LaunchedEffect(reload, hidden) { albums.refresh(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Phone, items) }
-    val media by produceState<List<PhoneFile>>(emptyList(), reload, hidden, work is dev.nostafobic.prism.photos.PhotoAlbums.Work.Ready) {
+    LaunchedEffect(hidden) { albums.refresh(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Phone, items) }
+    val media by produceState<List<PhoneFile>>(emptyList(), hidden, work is dev.nostafobic.prism.photos.PhotoAlbums.Work.Ready) {
         value = if (work == dev.nostafobic.prism.photos.PhotoAlbums.Work.Off) emptyList() else PhoneFiles.media(context, hidden)
     }
     val members = remember(media, version) { phoneAlbumMembers(media) }
@@ -1215,8 +1235,8 @@ private fun PhoneAlbums(hidden: Boolean, reload: Int, open: (String) -> Unit) {
             newest?.path to newest?.let { f -> suspend { PhoneFiles.thumbnail(context, f) } }
         }
     }
-    AlbumsSection(work, cards, "on this phone, on the phone itself", onSort = { albums.sort(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Phone, items) },
-        onStop = { albums.stop(dev.nostafobic.prism.photos.PhotoAlbums.Side.Phone) }, onEdit = { open(ALBUMS_EDIT) }, open = open)
+    AlbumsPage(work, cards, "on this phone, on the phone itself", onSort = { albums.sort(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Phone, items) },
+        onStop = { albums.stop(dev.nostafobic.prism.photos.PhotoAlbums.Side.Phone) }, onEdit = { open(ALBUMS_EDIT) }, open = open, onBack = onBack)
 }
 
 @Composable

@@ -69,6 +69,7 @@ import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.glass
 import dev.nostafobic.prism.design.prismClickable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import dev.nostafobic.prism.cloud.coverFor
 
@@ -263,6 +264,27 @@ internal object MiniBox {
      */
     var incoming by mutableStateOf(false)
 
+    /**
+     * rc37 (owner, with a recording: full screen → minimize "there is no animation/transition while switching"): when
+     * the player last left full screen for the box (uptime ms; 0: never). The screen's turn stays a cut (N-304); after
+     * it, the box glides into its corner from where the upright player shows the video, instead of fading in where it
+     * is (its entrance, paused while the player covered the page, finished there).
+     */
+    var landing by androidx.compose.runtime.mutableLongStateOf(0L)
+    fun landingFresh(at: Long) = at > 0L && android.os.SystemClock.uptimeMillis() - at < 1_500
+
+    /** rc37: the glide, as the player grows out of the box (the same spring, the other way). */
+    val LandSpring get() = dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.86f, stiffness = 260f)
+
+    /** rc37: where the glide starts: a video of [aspect] as the upright player shows it, fitted in the [width]×[height] px window, in its middle. */
+    fun uprightRect(width: Float, height: Float, aspect: Float): androidx.compose.ui.geometry.Rect {
+        val a = aspect.coerceIn(0.5f, 2.4f)
+        var w = width
+        var h = w / a
+        if (h > height) { h = height; w = h * a }
+        return androidx.compose.ui.geometry.Rect(width / 2f - w / 2f, height / 2f - h / 2f, width / 2f + w / 2f, height / 2f + h / 2f)
+    }
+
     /** The box for a video of [aspect] on a screen [screenWidth] wide: about half the width, never taller than 200 dp. */
     fun size(screenWidth: androidx.compose.ui.unit.Dp, aspect: Float): androidx.compose.ui.unit.DpSize {
         val a = aspect.coerceIn(0.5f, 2.4f)
@@ -298,6 +320,19 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
     val gone = remember { Animatable(0f) }
     val appear = remember { Animatable(if (MiniBox.handedOver()) 1f else 0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.72f, stiffness = 420f)) }
+    // rc37: just after the player left full screen, the box starts at the upright player's place (0) and glides in (1).
+    val landing = MiniBox.landing
+    val land = remember(landing) { Animatable(if (MiniBox.landingFresh(landing)) 0f else 1f) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(land) {
+        if (land.value >= 1f) return@LaunchedEffect
+        appear.snapTo(1f)
+        // Once the page is in front (Android's cut made), not while it waits behind the player.
+        lifecycle.currentStateFlow.first { it.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) }
+        land.animateTo(1f, MiniBox.LandSpring)
+        // Landed: a page made again later (the phone turned) shows the box in place.
+        if (MiniBox.landing == landing) MiniBox.landing = 0L
+    }
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     var picture by remember { mutableStateOf<android.view.View?>(null) }
     val screen = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
@@ -332,6 +367,21 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
         Box(Modifier.align(if (start) Alignment.BottomStart else Alignment.BottomEnd).size(box.width, box.height)
             .onGloballyPositioned { bounds = it.boundsInWindow() }
             .graphicsLayer {
+                val t = land.value
+                if (t < 1f) {
+                    // rc37: gliding in from the upright player's place, the corners rounding and the shadow coming as it lands.
+                    val b = bounds
+                    if (b.width <= 0f || b.height <= 0f) { alpha = 0f; return@graphicsLayer }
+                    val from = MiniBox.uprightRect(screen.width.toFloat(), screen.height.toFloat(), b.width / b.height)
+                    val grown = from.width / b.width
+                    val s = grown + (1f - grown) * t
+                    translationX = (from.center.x - b.center.x) * (1f - t)
+                    translationY = (from.center.y - b.center.y) * (1f - t)
+                    scaleX = s; scaleY = s
+                    this.shape = RoundedCornerShape(PrismRadius.media.toPx() * t / s); clip = true
+                    shadowElevation = 14.dp.toPx() * t
+                    return@graphicsLayer
+                }
                 val r = rise(drag.value)
                 if (r > 0f) {
                     // Growing up out of its bottom edge towards the middle, under the finger.
@@ -399,12 +449,15 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
             VideoSurface(c, Modifier.fillMaxSize(), MINI, androidx.lifecycle.Lifecycle.State.RESUMED, texture = true, onView = { picture = it })
             // beta89: the player's last frame, until the box has its own (no black moment after minimizing).
             HandoffStill(Modifier.fillMaxSize())
+            // rc37: the box's own marks come in over the last part of the glide (they'd be drawn grown before).
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = ((land.value - 0.6f) / 0.4f).coerceIn(0f, 1f) }) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent, Color(0x55000000)))))
             Box(Modifier.align(Alignment.Center).size(40.dp).background(Color(0x66000000), CircleShape)
                 .prismClickable(label = if (state.playing) "Pause" else "Play", shape = CircleShape) {
                     c.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_ENDED) seekTo(0); play() } }
                 }.semantics { contentDescription = if (state.playing) "Pause" else "Play" }, contentAlignment = Alignment.Center) {
-                PrismIcon(if (state.playing) R.drawable.ic_pause else R.drawable.ic_play, null, size = 20.dp, tint = Color.White)
+                if (state.playing) PrismIcon(R.drawable.ic_pause, null, size = 20.dp, tint = Color.White)
+                else dev.nostafobic.prism.design.PlayGlyph(20.dp, Color.White)
             }
             Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp).background(Color(0x66000000), CircleShape)
                 .prismClickable(label = "Stop and close the player", shape = CircleShape) {
@@ -417,6 +470,7 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
                 drawRect(Color.White.copy(alpha = 0.22f))
                 drawRect(Color.White, size = androidx.compose.ui.geometry.Size(size.width * progress(), size.height))
             })
+            }
         }
     }
 }

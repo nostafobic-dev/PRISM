@@ -273,12 +273,9 @@ class Rc27Test {
                 PrismTheme(look = PrismLooks.of(look.value)) {
                     Box(Modifier.fillMaxSize().prismBackdrop(field)) {
                         CompositionLocalProvider(LocalFrostedField provides field) {
+                            // rc37: the albums left the home for a page of Photos (Rc37Test checks that page).
                             CloudHomeContent("IseeBlueZz", 497, 12, "21.8 GB", CLOUD_KINDS.associate { it.first to (stats[it.first] ?: (76 to 11_000_000_000L)) },
-                                emptyList(), {}, {}, {}, {}, {},
-                                albums = {
-                                    AlbumsSection(PhotoAlbums.Work.Ready(0), listOf(AlbumCard("selfies", "Selfies & portraits", 9, "cover", { photo() }),
-                                        AlbumCard("people", "People", 8, null, null)), "", {}, {}, {}, {})
-                                })
+                                emptyList(), {}, {}, {}, {}, {})
                         }
                     }
                 }
@@ -293,14 +290,8 @@ class Rc27Test {
             fun bounds(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             fun tile(title: String) = compose.onAllNodes(hasClickAction() and hasText(title)).fetchSemanticsNodes().single().boundsInRoot
             val kindsGap = (tile("Photos").top - bounds("Kinds").bottom) / density
-            val albumsGap = (tile("Selfies & portraits").top - bounds("Albums").bottom) / density
-            println("rc27 label gaps: Kinds ${"%.1f".format(kindsGap)} dp, Albums ${"%.1f".format(albumsGap)} dp")
-            assertEquals("Albums sits as close to its cards as Kinds to its tiles", kindsGap, albumsGap, 4f)
-            val edit = compose.onAllNodes(hasClickAction() and hasContentDescription("Edit albums")).fetchSemanticsNodes().single().boundsInRoot
-            assertEquals("the edit button keeps 48 dp to touch", 48f, edit.height / density, 0.6f)
+            println("rc27 label gap: Kinds ${"%.1f".format(kindsGap)} dp")
             assertEquals("Photos is a compact tile", 64f, tile("Photos").height / density, 0.6f)
-            val album = tile("Selfies & portraits")
-            assertTrue("an album card is lower than before (${album.height / density} dp)", album.height / density < 180f)
         }
     }
 }

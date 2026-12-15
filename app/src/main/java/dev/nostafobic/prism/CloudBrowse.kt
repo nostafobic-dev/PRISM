@@ -356,6 +356,8 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
             if (folderId in cloudStars) ExplorerTool(R.drawable.ic_star_filled, "Starred") { cloud.stars.set(folderId, false); toast.show("Star removed") }
             else ExplorerTool(R.drawable.ic_star, "Star") { cloud.stars.set(folderId, true); toast.show("Starred: it's on the Cloud's home") })
     }
+    // rc37 (owner: "put albums inside photos section"): Albums beside Photos' title (the Safe has no albums).
+    val titleEnd: (@Composable () -> Unit)? = if (kind == "photos" && !safe) ({ AlbumsTitleButton(title, { open(ALBUMS) }, chip) }) else chip
     dev.nostafobic.prism.design.PullToRefresh({ cloud.refresh(); kotlinx.coroutines.delay(900) }) {
     if (grid) {
         val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
@@ -364,7 +366,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                 open = { tile, from -> index?.get(tile.key)?.let { node -> bounds[node.id] = from; openNode(node) } }, edge = edge, view = view),
             state = gridState,
         ) {
-            item(key = "title", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { LargeTitle(title, summary, onBack = up, trailing = chip) }
+            item(key = "title", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { LargeTitle(title, summary, onBack = up, trailing = titleEnd) }
             item(key = "tools", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.padding(bottom = PrismSpace.s)) {
                     SortBar(sort, { sortKey = it.key }, selecting, { if (it) selecting = true else stop() }, null)
@@ -386,7 +388,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
             )
         }
     } else PrismLazyPage(Modifier.dragSelect(drag, listState), state = listState) {
-        item(key = "title") { LargeTitle(title, summary, onBack = up, trailing = chip) }
+        item(key = "title") { LargeTitle(title, summary, onBack = up, trailing = titleEnd) }
         if (path.isNotEmpty()) item(key = "path") { Note(path.joinToString(" / ") { it.name }) }
         // The cloud's own note: a folder whose files go up as they are, not encrypted.
         if (!encrypted) item(key = "plain") {
