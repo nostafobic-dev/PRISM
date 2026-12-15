@@ -52,20 +52,26 @@ internal fun CloudScreen(prefs: Preferences, tab: Destination, go: (Destination)
             tab == Destination.Cloud -> CloudSetup(cloud, current)
             current !is CloudPhase.Ready -> CloudGate(tab.label) { go(Destination.Cloud) }
             // rc33 (owner's suggestion 1): a folder found in another account opens there, that account put on screen.
-            tab == Destination.CloudSearch -> CloudSearchPage(cloud) { account, folder ->
+            tab == Destination.CloudSearch -> CloudSearchPage(cloud, prefs, openFolder = { account, folder ->
                 if (account != cloud.accountId) dev.nostafobic.prism.cloud.CloudAccounts.show(context, account)
                 CloudNav.open(folder); go(Destination.Cloud)
-            }
+            }, moveToSafe = { account, ids ->
+                // rc38: picks from Search go into the Safe as the explorer's do: it opens (to unlock or set up) with them waiting.
+                if (account != cloud.accountId) dev.nostafobic.prism.cloud.CloudAccounts.show(context, account)
+                CloudNav.toSafe(ids); go(Destination.Cloud)
+            })
             tab == Destination.CloudBackup -> BackupPage(cloud)
             else -> CloudSettingsPage(cloud) { go(Destination.Cloud) }
         }
     }
 }
 
-/** Asks another Cloud tab to show a folder (Search → Files). */
+/** Asks another Cloud tab to show a folder (Search → Files); rc38: or the Safe, with files from Search to move in. */
 private object CloudNav {
     val folder = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     fun open(id: String) { folder.value = id }
+    val safe = kotlinx.coroutines.flow.MutableStateFlow<List<String>?>(null)
+    fun toSafe(ids: List<String>) { safe.value = ids }
 }
 
 /** The cloud once it's open: the main cloud and the Safe, switched at the top. */
@@ -94,6 +100,9 @@ private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String, toSearc
     // beta88: files from the cloud waiting to move into the Safe while it's unlocked (or set up) for them.
     var waiting by remember { mutableStateOf<List<String>>(emptyList()) }
     LaunchedEffect(space) { if (space == CloudSpace.Cloud) waiting = emptyList() }
+    // rc38: files picked in Search to move into the Safe (after the line above, which empties [waiting] at the start).
+    val toSafe by CloudNav.safe.collectAsState()
+    LaunchedEffect(toSafe) { toSafe?.let { space = CloudSpace.Safe; waiting = it; CloudNav.safe.value = null } }
     var info by remember { mutableStateOf(false) }
     // beta21: the Safe's setup and unlock pages keep the title short, so the pad fits; the (i) explains the Safe.
     val lockedTop: @Composable () -> Unit = {

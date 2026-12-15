@@ -2,6 +2,7 @@
 
 package dev.nostafobic.prism
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -21,12 +22,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import dev.nostafobic.prism.cloud.Cloud
+import dev.nostafobic.prism.cloud.CloudIndex
 import dev.nostafobic.prism.cloud.CloudPhase
 import dev.nostafobic.prism.cloud.resume
 import dev.nostafobic.prism.cloud.signedIn
 import dev.nostafobic.prism.cloud.CloudNode
 import dev.nostafobic.prism.cloud.CloudSpace
 import dev.nostafobic.prism.cloud.cover
+import dev.nostafobic.prism.cloud.engineFor
 import dev.nostafobic.prism.cloud.fetchToCache
 import dev.nostafobic.prism.cloud.location
 import dev.nostafobic.prism.cloud.search
@@ -35,6 +38,7 @@ import dev.nostafobic.prism.design.GlassChoiceChip
 import dev.nostafobic.prism.design.GlassField
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.LocalToast
+import dev.nostafobic.prism.design.MenuItem
 import dev.nostafobic.prism.design.Note
 import dev.nostafobic.prism.ui.shell.LargeTitle
 import dev.nostafobic.prism.ui.shell.PrismLazyPage
@@ -44,12 +48,20 @@ import kotlinx.coroutines.launch
  * Finds files and folders in the cloud by name. The Safe isn't searched. rc33 (owner's suggestion 1, N-306/N-307):
  * with two or more accounts, "All accounts" searches every account's cloud at once (waking any that sleep), each result
  * marked with its account; a folder found in another account opens there ([openFolder] gets the account and folder).
+ *
+ * rc38 (owner: "When I search for a file and hold it, it doesn't select, instead it navigates to its folder … add hold
+ * to select feature in search section too … do whatever I want (download, move, share, everything that a normal select
+ * option allows)"; N-312): hold a result to pick it (keep the finger down and move to pick a run), tap to pick more;
+ * the bars are the explorer's ([CloudSelectionTools]), with More → Show in folder for one pick (what a hold used to
+ * do). A selection is one account's: from All accounts, the first pick's ([moveToSafe] gets that account too).
  */
 @Composable
-internal fun CloudSearchPage(cloud: Cloud, openFolder: (account: String, folder: String) -> Unit) {
+internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (account: String, folder: String) -> Unit,
+    moveToSafe: (account: String, ids: List<String>) -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
+    val view = androidx.compose.ui.platform.LocalView.current
     var text by rememberSaveable { mutableStateOf("") }
     val accounts = rememberAccounts()
     // Kept while PRISM runs, so a folder opened in another account leaves Search as it was.
@@ -68,7 +80,46 @@ internal fun CloudSearchPage(cloud: Cloud, openFolder: (account: String, folder:
     // The other accounts still opening (the one on screen is first in the list).
     val waking = remember(changed, clouds) { clouds.drop(1).count { it.phase.value !is CloudPhase.Ready } }
     val install = rememberInstaller()
-    PrismLazyPage {
+
+    // rc38 (N-312): hold to select. [selected] holds node ids of [account]'s cloud ([selCloud]; null: none picked yet,
+    // so the account on screen's results can be swept).
+    var selecting by rememberSaveable { mutableStateOf(false) }
+    val selected = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+    var account by rememberSaveable { mutableStateOf<String?>(null) }
+    fun stop() { selecting = false; selected.clear(); account = null }
+    val selCloud = clouds.firstOrNull { it.accountId == (account ?: cloud.accountId) } ?: cloud
+    val mine = results.filter { it.first.accountId == selCloud.accountId }.map { it.second }
+    PruneSelection(selected, mine.map { it.id })
+    LaunchedEffect(selected.isEmpty()) { if (selected.isEmpty()) account = null }
+    BackHandler(selecting) { stop() }
+    // Switching between this account and all of them ends a selection (its account may leave the list).
+    LaunchedEffect(all) { if (selecting) stop() }
+    // The keyboard goes, so the selection's bar shows.
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(selecting) { if (selecting) { focus.clearFocus(); keyboard?.hide() } }
+    /** Picks or drops [node] of [from]'s cloud; a selection stays in one account. */
+    fun pick(from: Cloud, node: CloudNode) {
+        if (selected.isNotEmpty() && from.accountId != selCloud.accountId) {
+            toast.show("Pick from one account at a time: your picks are in ${selCloud.profile.value?.at() ?: "another account"}'s cloud.")
+            return
+        }
+        account = from.accountId
+        if (node.id in selected) { selected.remove(node.id); dev.nostafobic.prism.design.PrismHaptics.tick(view) }
+        else { selected.add(node.id); dev.nostafobic.prism.design.PrismHaptics.select(view) }
+    }
+    fun hold(from: Cloud, node: CloudNode) {
+        if (selecting) { pick(from, node); return }
+        selecting = true; account = from.accountId; selected.add(node.id)
+    }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val drag = rememberDragSelect(selected, { selecting }) { mine.map { SweepEntry(selCloud.accountId + ":" + it.id, listOf(it.id)) } }
+    val index = selCloud.engineFor(CloudSpace.Cloud)?.index
+    // Move's folder picker starts where the picks are when they're all in one folder.
+    val here = selected.mapNotNull { index?.get(it)?.parent }.distinct().singleOrNull() ?: CloudIndex.ROOT
+    val one = selected.singleOrNull()?.let { index?.get(it) }
+
+    PrismLazyPage(Modifier.dragSelect(drag, listState), state = listState) {
         item(key = "title") {
             LargeTitle("Search", if (all) "Find anything in all your accounts' clouds by its name. The Safes aren't searched."
                 else "Find anything in your cloud by its name. The Safe isn't searched.", trailing = accountChip())
@@ -91,14 +142,15 @@ internal fun CloudSearchPage(cloud: Cloud, openFolder: (account: String, folder:
             item(key = "count") { Note("${results.size} match${if (results.size == 1) "" else "es"}") }
             items(results, key = { it.first.accountId + ":" + it.second.id }) { (owner, node) ->
                 // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
-                Box(Modifier.animateItem()) {
+                Box(Modifier.animateItem().dragSelectable(drag, owner.accountId + ":" + node.id)) {
                 // beta34: the explorer's row, with where it is as the second line (like the Files side's search).
-                // Holding a search result opens the folder it's in. rc33: from all accounts, the account first.
+                // rc33: from all accounts, the account first. rc38: holding a result picks it (it opened its folder).
                 val where = owner.location(CloudSpace.Cloud, node)
-                CloudEntryRow(node, 0, CloudSpace.Cloud, selecting = false, selected = false,
+                CloudEntryRow(node, 0, CloudSpace.Cloud, selecting = selecting, selected = owner.accountId == account && node.id in selected,
                     detail = if (all) (owner.profile.value?.at() ?: "Account") + " · " + where else where,
                     thumb = if (node.thumb != null || node.kind == CloudNode.Kind.Audio) ({ owner.cover(node, CloudSpace.Cloud) }) else null, onClick = {
-                        if (node.folder) openFolder(owner.accountId, node.id)
+                        if (selecting) pick(owner, node)
+                        else if (node.folder) openFolder(owner.accountId, node.id)
                         // beta32: a song found by search streams too (beta33: and a video).
                         else if (node.kind == CloudNode.Kind.Audio || node.kind == CloudNode.Kind.Video)
                             PlayerActivity.open(context, listOf(dev.nostafobic.prism.cloud.CloudStreams.uri(CloudSpace.Cloud, node, owner.accountId)), listOf(node.name))
@@ -111,12 +163,23 @@ internal fun CloudSearchPage(cloud: Cloud, openFolder: (account: String, folder:
                                 else GrabFiles.open(context, GrabFiles.uriFor(context, file), node.name)
                             }.onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
                         }
-                    }, onLongClick = { openFolder(owner.accountId, node.parent) })
+                    }, onLongClick = { hold(owner, node) })
                 }
             }
             }
         }
     }
+    CloudSelectionTools(selCloud, prefs, CloudSpace.Cloud, selecting, selected, ::stop, shown = mine, here = here,
+        moveToSafe = { ids -> moveToSafe(selCloud.accountId, ids) },
+        openElsewhere = { node ->
+            scope.launch {
+                runCatching { openGrowing(view, GrabFiles.uriFor(context, selCloud.fetchToCache(node)), node.name, null) }
+                    .onFailure { if (it !is kotlinx.coroutines.CancellationException) toast.show(it.message ?: "Couldn't open ${node.name}.", error = true) }
+            }
+        },
+        extra = listOfNotNull(one?.let { node ->
+            MenuItem(R.drawable.ic_folder, "Show in folder") { val from = selCloud.accountId; stop(); openFolder(from, node.parent) }
+        }))
 }
 
 /** rc33: whether Search looks in all accounts (while PRISM runs; a switch of account keeps it). */

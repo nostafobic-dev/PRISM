@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -234,7 +233,9 @@ private fun LockCover() {
     Box(Modifier.fillMaxSize().background(PrismColors.Background).clickable(remember { MutableInteractionSource() }, null) {},
         contentAlignment = Alignment.Center) {
         Column(Modifier.padding(PrismSpace.xxl), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
-            PrismLogo(Modifier.size(72.dp))
+            // rc38 (owner: "the logos in the lock screen stays the default dark and light mode logo, they don't change if
+            // the theme is changed"): the icon of the theme on screen, as the launcher shows it, not the plain mark tile.
+            AppIconImage(dev.nostafobic.prism.design.LocalLook.current.key, 72.dp)
             PrismText("PRISM is locked", style = Prism.type.title, textAlign = TextAlign.Center)
             Note(error.ifBlank { "Confirm it's you with your fingerprint, face or screen lock." })
             GlassButton("Unlock", { error = ""; ask() }, icon = R.drawable.ic_fingerprint, kind = ButtonKind.Primary)

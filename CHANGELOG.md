@@ -2,6 +2,35 @@
 
 Newest first.
 
+## 2.0.0-rc38 · 2026-12-15
+
+The owner, with a recording and a screenshot, before the stable build: "When I search for a file and hold it, it doesn't select, instead it navigates to its folder … add hold to select feature in search section too … do whatever I want (download, move, share, everything that a normal select option allows)" and "the logos in the lock screen stays the default dark and light mode logo, they don't change if the theme is changed."
+
+**Hold to select in Search**
+- Your recording: holding a result on the Cloud's Search opened the folder it's in (Download, with 75 items), so the file was lost among the others. On the Files side's Search a hold did nothing.
+- Now, on both sides, holding a result picks it, as in any folder. Tap other results to pick them too; keep your finger down after the hold and move it to pick a run of results. The keyboard closes so the actions show.
+- The top bar shows how many and how big, with Select all; Back or the × ends it.
+- The actions are the folder's own, the same code: on the Cloud, **Save**, **Move**, **Share**, **Delete** and **More** (Open in another app, Rename, Move to album, Move to the Safe, Move or Copy to another account, Star, Details, Invert selection); on Files, **To cloud**, **Move**, **Copy**, **Delete** and **More** (Share, Star, Compress to ZIP, Move to album, Rename, Details, Move to the Safe, Invert selection).
+- What the hold used to do is still there: pick one result on the Cloud, then **More → Show in folder**.
+- Move's folder list starts in the folder the picks are in, when they're all in one.
+- After a delete or a move, the results update in place (no grey placeholder rows).
+- With **All accounts**, a selection is one account's: picking a result from another account says so. Switching between This account and All accounts ends the selection.
+- On the Cloud, **Move to the Safe** from Search opens the Safe (to unlock it, or set it up) with the picks waiting, as from a folder.
+
+**The lock screen's logo follows your theme**
+- The lock screen showed the plain PRISM tile: dark on light themes, light on dark ones, whatever theme you'd chosen.
+- It now shows the theme's own app icon, as in Settings' App icon list: Velvet's on Velvet, Linen's on Linen, and so on, by day and by night.
+
+**Test this**
+1. Cloud › Search: type a name, hold a result. It should be ticked, with "1 selected" at the top and Save, Move, Share, Delete, More at the bottom, and the folder should not open.
+2. Tap two more results: "3 selected". Try **Save**, then **Share**, then **Move** into another folder; each should work as it does in a folder.
+3. Pick one result, **More → Show in folder**: its folder opens, as a hold did before.
+4. Pick a result and **Delete** it: it leaves the results.
+5. Hold a result and, without lifting your finger, move down: the results in between get picked.
+6. Files › Search: type at least two letters, hold a result, then try **Copy**, **More → Compress to ZIP** and **Delete**.
+7. With two accounts: Search › All accounts, pick a result of one account, then tap one of the other: a note should say to pick from one account at a time.
+8. Turn on **Lock PRISM** (tap your photo at the top › App lock), pick a colourful theme (Velvet, Matcha…) and lock PRISM: the logo on the lock screen should be that theme's icon. Switch Day/Night and check both themes.
+
 ## 2.0.0-rc37 · 2026-12-15
 
 The owner, with a recording and two screenshots: "Full screen→minimize. There is no animation/transition while switching", "the pause button on the continue watching listed videos doesn't feel centered", and "put albums inside photos section, both for Cloud and files side … This will keep the ui clean and minimalistic."

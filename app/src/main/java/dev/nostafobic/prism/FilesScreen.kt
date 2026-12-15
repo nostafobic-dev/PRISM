@@ -46,6 +46,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import dev.nostafobic.prism.design.partSlide
@@ -379,21 +380,12 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     val starred by Starred.paths.collectAsState()
     var selecting by rememberSaveable(place) { mutableStateOf(false) }
     val selected = remember(place) { mutableStateListOf<String>() }
-    var deleting by remember { mutableStateOf<List<String>>(emptyList()) }
     var newFolder by remember { mutableStateOf(false) }
-    var more by remember { mutableStateOf(false) }
-    var picking by remember { mutableStateOf<Boolean?>(null) } // true: move, false: copy
-    var zipping by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf<File?>(null) }
-    var details by remember { mutableStateOf(false) }
     val folder = place.removePrefix("dir:").takeIf { place.startsWith("dir:") }?.let(::File)
     // beta77: an album's photos and videos ("album:<key>"), refreshed as sorting fills it.
     val album = place.removePrefix(ALBUM_PLACE).takeIf { place.startsWith(ALBUM_PLACE) }
     val albumsVersion by dev.nostafobic.prism.photos.PhotoAlbums.phone.version.collectAsState()
     val albumSet by dev.nostafobic.prism.photos.PhotoAlbums.albums.collectAsState()
-    val albumsWork by dev.nostafobic.prism.photos.PhotoAlbums.phone.work.collectAsState()
-    var movingTo by remember { mutableStateOf(false) }
-    var asking by remember { mutableStateOf<FolderUpload?>(null) }
     val files by produceState<List<PhoneFile>?>(null, place, sortKey, reload, prefs.showHidden, if (album != null) albumsVersion else 0) {
         value = when {
             folder != null -> PhoneFiles.list(folder, prefs.showHidden, sort)
@@ -421,7 +413,6 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         if (file.path in selected) { selected.remove(file.path); dev.nostafobic.prism.design.PrismHaptics.tick(view) }
         else { selected.add(file.path); dev.nostafobic.prism.design.PrismHaptics.select(view) }
     }
-    fun chosen(): List<File> = selected.map(::File)
     PruneSelection(selected, files?.map { it.path })
     BackHandler(selecting) { stop() }
     val install = rememberInstaller()
@@ -448,13 +439,6 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         }
     }
     fun tap(file: PhoneFile) { if (selecting || (pickerMode && !file.folder)) { selecting = true; toggle(file) } else openFile(file) }
-    // How big the selection is, folders with everything in them.
-    val picked = selected.toList()
-    val bytes by produceState<Long?>(null, picked) { value = if (picked.isEmpty()) null else PhoneFiles.sizeOf(picked.map(::File)) }
-    val canUpload = upload != null || cloudReady(context)
-    // beta27: what an action did flies to where it shows: cloud uploads into the logo's Cloud piece.
-    val fly = dev.nostafobic.prism.design.LocalFlyFx.current
-
     // beta25: photos as a Google Photos-style grid; a picture opens growing out of its tile and lands back.
     // beta50 (owner): videos two to a row, like the Library's.
     val grid = place == "cat:Images" || album != null
@@ -487,59 +471,12 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     // rc6 (owner's item 10, N-251): a series opened comes in from the right, all the videos back from the left; the
     // title and tools stay, and the list keeps its place.
     val slide = dev.nostafobic.prism.design.rememberPartSlide(shownGroup?.title) { _, to -> to != null }
-    // beta94 (owner: selecting all inside a series deleted the videos outside it too): Select all and Invert cover what
-    // the page shows, so inside a group only that group's videos.
-    val selectable by androidx.compose.runtime.rememberUpdatedState(shownGroup?.items ?: files.orEmpty())
     /** A group card picks or drops all of its videos at once (beta94, owner: "I can't select a video group"). */
     fun toggleGroup(paths: List<String>) {
         if (paths.all { it in selected }) { selected.removeAll(paths.toSet()); dev.nostafobic.prism.design.PrismHaptics.tick(view) }
         else { selected.addAll(paths.filter { it !in selected }); dev.nostafobic.prism.design.PrismHaptics.select(view) }
     }
 
-    // The selection takes over the top bar and the tab bar.
-    val bars = dev.nostafobic.prism.ui.shell.LocalShellBars.current
-    androidx.compose.runtime.DisposableEffect(selecting) {
-        if (selecting) {
-            bars.top = {
-                val all = selectable
-                SelectionTop(selected.size, bytes, all.isNotEmpty() && selected.size == all.size, close = { stop() }, toggleAll = {
-                    if (selected.size == all.size) selected.clear() else { selected.clear(); selected.addAll(all.map { it.path }) }
-                    dev.nostafobic.prism.design.PrismHaptics.select(view)
-                })
-            }
-            val send: () -> Unit = {
-                // beta56 (owner): folders go up whole too, with what's inside them.
-                val list = chosen().filter { it.isFile }
-                val folders = chosen().filter { it.isDirectory }
-                when {
-                    !canUpload -> toast.show("Connect PRISM Cloud first (the Cloud side).", error = true)
-                    list.isEmpty() && folders.isEmpty() -> toast.show("Pick files or folders to upload.")
-                    // beta97: on the Files side, folders' files already in the cloud are asked about first (FolderTwinsGate).
-                    folders.isNotEmpty() && upload == null -> {
-                        stop()
-                        asking = FolderUpload(folders, dev.nostafobic.prism.cloud.CloudSpace.Cloud, if (folders.size == 1) folders[0].name else "these folders") { moves ->
-                            sendToCloud(context, list, null, folders, moves)
-                            fly.fly(R.drawable.ic_cloud_upload, "logo")
-                            toast.show(uploadMessage(list, folders))
-                        }
-                    }
-                    else -> {
-                        sendToCloud(context, list, upload, folders); stop()
-                        fly.fly(R.drawable.ic_cloud_upload, if (upload != null) "tab:cloud-backup" else "logo")
-                        toast.show(uploadMessage(list, folders))
-                    }
-                }
-            }
-            bars.bottom = {
-                // beta72: the Upload picker has one thing to do with a selection.
-                if (pickerMode) SelectionBar(selected.isNotEmpty(), listOf(SelectionKey(R.drawable.ic_cloud_upload, uploadLabel, onClick = send)))
-                else SelectionActions(selected.isNotEmpty(), uploadLabel = "To cloud", onUpload = send,
-                    onMove = { picking = true }, onCopy = { picking = false },
-                    onDelete = { deleting = selected.toList() }, onMore = { more = true })
-            }
-        }
-        onDispose { bars.top = null; bars.bottom = null }
-    }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val touch = remember { MediaGridTouch(gridState, scope) }
     gridTouch = touch
@@ -674,11 +611,100 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         }
     }
     }
-    FolderTwinsGate(asking) { asking = null }
     if (newFolder && folder != null) NameDialog("New folder", "", "Create", { newFolder = false }) { name ->
         newFolder = false
         if (PhoneFiles.makeFolder(folder, name) == null) toast.show("Couldn't create that folder.", error = true) else reload++
     }
+    // rc38 (N-312): the selection's bars and actions, shared with Search (PhoneSelectionTools).
+    PhoneSelectionTools(selecting, selected, ::stop, shown = shownGroup?.items ?: files.orEmpty(), folder = folder, album = album,
+        upload = upload, uploadLabel = uploadLabel, changed = { reload++ })
+}
+
+/**
+ * A phone selection's tools (beta22; rc38, N-312: shared with Search, so a result held there can do whatever a folder's
+ * selection can): while [selecting], the top bar shows how many and how big with Select all, and the tab bar becomes To
+ * cloud, Move, Copy, Delete and More (Share, Star, ZIP, albums, Rename, Details, the Safe, Invert selection), with the
+ * dialogs they open. [selected] holds paths; [stop] ends selecting; Select all and Invert cover [shown] (what the page
+ * shows). Move and Copy's picker starts in [folder] (else Internal storage), where a ZIP goes too (else beside the first
+ * pick). On an album's page ([album]) More can take pictures out of it. As the Cloud's Upload picker ([upload]) the bar
+ * has one key, [uploadLabel]. [changed] is called when files changed, so the page reads them again.
+ */
+@Composable
+private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<String>, stop: () -> Unit, shown: List<PhoneFile>,
+    folder: File?, album: String?, upload: ((List<File>, List<File>) -> Unit)?, uploadLabel: String, changed: () -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val scope = rememberCoroutineScope()
+    val view = androidx.compose.ui.platform.LocalView.current
+    val starred by Starred.paths.collectAsState()
+    val albumSet by dev.nostafobic.prism.photos.PhotoAlbums.albums.collectAsState()
+    val albumsWork by dev.nostafobic.prism.photos.PhotoAlbums.phone.work.collectAsState()
+    var deleting by remember { mutableStateOf<List<String>>(emptyList()) }
+    var more by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf<Boolean?>(null) } // true: move, false: copy
+    var zipping by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<File?>(null) }
+    var details by remember { mutableStateOf(false) }
+    var movingTo by remember { mutableStateOf(false) }
+    var asking by remember { mutableStateOf<FolderUpload?>(null) }
+    // beta72: as the Cloud's Upload picker, the bar has one key.
+    val pickerMode = upload != null
+    fun chosen(): List<File> = selected.map(::File)
+    // How big the selection is, folders with everything in them.
+    val picked = selected.toList()
+    val bytes by produceState<Long?>(null, picked) { value = if (picked.isEmpty()) null else PhoneFiles.sizeOf(picked.map(::File)) }
+    val canUpload = upload != null || cloudReady(context)
+    // beta27: what an action did flies to where it shows: cloud uploads into the logo's Cloud piece.
+    val fly = dev.nostafobic.prism.design.LocalFlyFx.current
+    // beta94 (owner: selecting all inside a series deleted the videos outside it too): Select all and Invert cover what
+    // the page shows, so inside a group only that group's videos.
+    val selectable by androidx.compose.runtime.rememberUpdatedState(shown)
+
+    // The selection takes over the top bar and the tab bar.
+    val bars = dev.nostafobic.prism.ui.shell.LocalShellBars.current
+    androidx.compose.runtime.DisposableEffect(selecting) {
+        if (selecting) {
+            bars.top = {
+                val all = selectable
+                SelectionTop(selected.size, bytes, all.isNotEmpty() && selected.size == all.size, close = { stop() }, toggleAll = {
+                    if (selected.size == all.size) selected.clear() else { selected.clear(); selected.addAll(all.map { it.path }) }
+                    dev.nostafobic.prism.design.PrismHaptics.select(view)
+                })
+            }
+            val send: () -> Unit = {
+                // beta56 (owner): folders go up whole too, with what's inside them.
+                val list = chosen().filter { it.isFile }
+                val folders = chosen().filter { it.isDirectory }
+                when {
+                    !canUpload -> toast.show("Connect PRISM Cloud first (the Cloud side).", error = true)
+                    list.isEmpty() && folders.isEmpty() -> toast.show("Pick files or folders to upload.")
+                    // beta97: on the Files side, folders' files already in the cloud are asked about first (FolderTwinsGate).
+                    folders.isNotEmpty() && upload == null -> {
+                        stop()
+                        asking = FolderUpload(folders, dev.nostafobic.prism.cloud.CloudSpace.Cloud, if (folders.size == 1) folders[0].name else "these folders") { moves ->
+                            sendToCloud(context, list, null, folders, moves)
+                            fly.fly(R.drawable.ic_cloud_upload, "logo")
+                            toast.show(uploadMessage(list, folders))
+                        }
+                    }
+                    else -> {
+                        sendToCloud(context, list, upload, folders); stop()
+                        fly.fly(R.drawable.ic_cloud_upload, if (upload != null) "tab:cloud-backup" else "logo")
+                        toast.show(uploadMessage(list, folders))
+                    }
+                }
+            }
+            bars.bottom = {
+                // beta72: the Upload picker has one thing to do with a selection.
+                if (pickerMode) SelectionBar(selected.isNotEmpty(), listOf(SelectionKey(R.drawable.ic_cloud_upload, uploadLabel, onClick = send)))
+                else SelectionActions(selected.isNotEmpty(), uploadLabel = "To cloud", onUpload = send,
+                    onMove = { picking = true }, onCopy = { picking = false },
+                    onDelete = { deleting = selected.toList() }, onMore = { more = true })
+            }
+        }
+        onDispose { bars.top = null; bars.bottom = null }
+    }
+    FolderTwinsGate(asking) { asking = null }
     if (deleting.isNotEmpty()) ConfirmDelete(deleting.size, { deleting = emptyList() },
         note = if (album != null) "They're deleted from the phone for good, not only from this album. To keep them, use More → Remove from album."
             else "They're removed from the phone for good. Folders are deleted with everything in them.") {
@@ -686,7 +712,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         deleting = emptyList()
         scope.launch {
             val removed = withContext(Dispatchers.IO) { targets.count { PhoneFiles.delete(context, File(it)) } }
-            stop(); reload++
+            stop(); changed()
             if (removed == targets.size) dev.nostafobic.prism.design.PrismHaptics.confirm(view)
             toast.show(if (removed == targets.size) "Deleted" else "Deleted $removed of ${targets.size}", error = removed < targets.size)
         }
@@ -710,7 +736,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             dev.nostafobic.prism.design.MenuItem(if (allStarred) R.drawable.ic_star_filled else R.drawable.ic_star, if (allStarred) "Remove star" else "Star") {
                 val on = !selected.all { it in starred }
                 selected.forEach { path -> if ((path in starred) != on) Starred.toggle(context, path) }
-                toast.show(if (on) "Starred" else "Stars removed"); reload++
+                toast.show(if (on) "Starred" else "Stars removed"); changed()
             },
             dev.nostafobic.prism.design.MenuItem(R.drawable.ic_archive, "Compress to ZIP") { zipping = true },
             // rc2 (owner's item-1 loophole B): in an album, pictures can leave it without being deleted.
@@ -772,7 +798,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             // rc20: on PRISM's own scope with its progress in a notification, so leaving this screen doesn't stop it.
             dev.nostafobic.prism.files.FileJobs.copy(context, list, target, moving) { outcome ->
                 val done = outcome.ok
-                reload++
+                changed()
                 when {
                     outcome.stopped -> toast.show("${if (moving) "Moving" else "Copying"} stopped")
                     done == list.size -> { dev.nostafobic.prism.design.PrismHaptics.confirm(view); toast.show("${if (moving) "Moved" else "Copied"} to ${target.name.ifBlank { "Internal storage" }}") }
@@ -790,7 +816,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             toast.show("Compressing…")
             dev.nostafobic.prism.files.FileJobs.zip(context, list, into, name.trim()) { outcome ->
                 val zip = outcome.zip
-                reload++
+                changed()
                 when {
                     outcome.stopped -> toast.show("Compressing stopped")
                     zip != null -> { dev.nostafobic.prism.design.PrismHaptics.confirm(view); toast.show("Saved ${zip.name}") }
@@ -803,7 +829,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         NameDialog("Rename", file.name, "Rename", { renaming = null }) { name ->
             renaming = null
             if (PhoneFiles.rename(context, file, name) == null) toast.show("Couldn't rename it. The name may already be used.", error = true)
-            else { stop(); reload++ }
+            else { stop(); changed() }
         }
     }
     if (details) {
@@ -996,22 +1022,46 @@ private fun describe(context: android.content.Context, file: PhoneFile) = entryD
 // Search
 // -------------------------------------------------------------------------------------------------
 
+/**
+ * Finds files on this phone by name. rc38 (owner: "add hold to select feature in search section too … do whatever I
+ * want (download, move, share, everything that a normal select option allows)"; N-312): hold a result to pick it (keep
+ * the finger down and move to pick a run), tap to pick more; the bars are Browse's ([PhoneSelectionTools]).
+ */
 @Composable
 private fun FilesSearchPage(prefs: Preferences) {
     val context = LocalContext.current
     val toast = LocalToast.current
+    val view = androidx.compose.ui.platform.LocalView.current
     val searchViewer = rememberImageViewer()
     var text by rememberSaveable { mutableStateOf("") }
     val starred by Starred.paths.collectAsState()
     var reload by remember { mutableIntStateOf(0) }
     val install = rememberInstaller()
+    // rc38: the same words searched again after a change (a delete, a move) keep the list on screen, as Browse does, so
+    // rows slide out instead of the page turning to skeletons; new words still wait for typing to pause.
+    val searchedFor = remember { arrayOf("") }
     val results by produceState<List<PhoneFile>?>(emptyList(), text, reload) {
-        if (text.trim().length < 2) { value = emptyList(); return@produceState }
-        value = null
-        delay(220)
+        if (text.trim().length < 2) { value = emptyList(); searchedFor[0] = ""; return@produceState }
+        if (text != searchedFor[0] || value.isNullOrEmpty()) { value = null; delay(220) }
         value = PhoneFiles.search(context, text, prefs.showHidden)
+        searchedFor[0] = text
     }
-    PrismLazyPage {
+    var selecting by rememberSaveable { mutableStateOf(false) }
+    val selected = remember { mutableStateListOf<String>() }
+    fun stop() { selecting = false; selected.clear() }
+    fun toggle(file: PhoneFile) {
+        if (file.path in selected) { selected.remove(file.path); dev.nostafobic.prism.design.PrismHaptics.tick(view) }
+        else { selected.add(file.path); dev.nostafobic.prism.design.PrismHaptics.select(view) }
+    }
+    PruneSelection(selected, results?.map { it.path })
+    BackHandler(selecting) { stop() }
+    // The keyboard goes, so the selection's bar shows.
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(selecting) { if (selecting) { focus.clearFocus(); keyboard?.hide() } }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val drag = rememberDragSelect(selected, { selecting }) { results.orEmpty().map { SweepEntry(it.path, listOf(it.path)) } }
+    PrismLazyPage(Modifier.dragSelect(drag, listState), state = listState) {
         item(key = "title") { LargeTitle("Search", "Find any file on this phone by its name.") }
         item(key = "field") {
             GlassField(text, { text = it.take(80) }, Modifier.fillMaxWidth(), placeholder = "File name", leading = R.drawable.ic_search,
@@ -1026,9 +1076,10 @@ private fun FilesSearchPage(prefs: Preferences) {
                 item(key = "count") { Note("${list.size} match${if (list.size == 1) "" else "es"}") }
                 items(list, key = { it.path }) { file ->
                     // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
-                    Box(Modifier.animateItem()) {
-                    FileRow(file, file.path in starred, false, false, onClick = {
+                    Box(Modifier.animateItem().dragSelectable(drag, file.path)) {
+                    FileRow(file, file.path in starred, selecting, file.path in selected, onClick = {
                         when {
+                            selecting -> toggle(file)
                             file.kind == FileKind.Apk -> install(file.file, file.name.substringBeforeLast('.'))
                             file.kind == FileKind.Image -> {
                                 val pictures = list.filter { it.kind == FileKind.Image }
@@ -1039,12 +1090,18 @@ private fun FilesSearchPage(prefs: Preferences) {
                             else -> runCatching { GrabFiles.open(context, GrabFiles.uriFor(context, file.file), file.name) }
                                 .onFailure { toast.show("No app here opens ${file.name}.", error = true) }
                         }
-                    }, detail = file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "Internal storage"))
+                    }, detail = file.path.removePrefix(PhoneFiles.root.path).trimStart('/').substringBeforeLast('/', "Internal storage"),
+                        // rc38: holding a result picks it.
+                        onLongClick = { if (!selecting) { selecting = true; selected.add(file.path) } else toggle(file) })
                     }
                 }
             }
         }
     }
+    // Move and Copy start in the picks' folder when they share one; a ZIP goes beside the first pick.
+    val common = selected.map { File(it).parentFile?.path }.distinct().singleOrNull()?.let(::File)
+    PhoneSelectionTools(selecting, selected, ::stop, shown = results.orEmpty(), folder = common, album = null,
+        upload = null, uploadLabel = "To cloud", changed = { reload++ })
 }
 
 // -------------------------------------------------------------------------------------------------

@@ -309,7 +309,7 @@ class Rc33Test {
         compose.setContent {
             PrismTheme(dark = true) {
                 CompositionLocalProvider(LocalToast provides remember { ToastState() }) {
-                    Box(Modifier.fillMaxSize().background(PrismColors.Background)) { CloudSearchPage(ada) { _, _ -> } }
+                    Box(Modifier.fillMaxSize().background(PrismColors.Background)) { CloudSearchPage(ada, Preferences(), openFolder = { _, _ -> }, moveToSafe = { _, _ -> }) }
                 }
             }
         }
