@@ -379,6 +379,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | A red dot that won't go, or is missing | `TabDots.kt` (rules, sources), `AppChrome.kt` (feeds it, tab seen), the section's screen (`ShareScreen.kt`, `HubScreen.kt` Broadcast, `CloudBackupPage.kt`) |
 | Top bar, You sheet, hub mark, theme switch | `AppChrome.kt` (+ `ThemeGallery.kt`, `StylePicker.kt`, `AppIcons.kt`) |
 | Opening / splash / launcher icon | `PrismActivity.kt`, `PrismIntro.kt`, `IntroScenes.kt`, `SplashLooks.kt`, `AppIcons.kt`, manifest aliases |
+| Analyze or a download closes PRISM, or "The download engine couldn't start" | `MediaEngine.kt` (`init`: a `LinkageError` becomes a message), `app/proguard-rules.pro` (rc39: the zip extra fields youtubedl-android's unpacking makes by reflection), `app/build.gradle.kts` (`checkEngineKeeps`, `prepareEngine`); the engine unpacks again whenever `libpython.zip.so`/`libffmpeg.zip.so` change size; `Rc39Test` |
 | Subtitles missing after a download, Save subtitles only | `MediaEngine.kt` (`fetchCaption`, `downloadCaption`, `captionByYtDlp`, `CaptionText`), `FastYouTube.kt` (`asVtt`) |
 | A loaded subtitle file doesn't show | `PlayerActivity.kt` (`subtitlePicker`, `chooseLoadedSubtitle`), `PlayerSubtitles.kt` |
 | Link won't analyze / download fails / wrong format | `DownloadScreen.kt`, `MediaEngine.kt`, `FastYouTube.kt` (YouTube), `OutboundPolicy.kt`, `DownloadProgress.kt` |
@@ -455,7 +456,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 
 - Build files: `build.gradle.kts`, `settings.gradle.kts` (JitPack only for TDLib and NewPipe), `gradle/libs.versions.toml`,
   `app/build.gradle.kts` (version, build types `debug`/`release`/`optimized`, ABI splits, SHA-256 pins
-  `verifyTdlib`/`verifyNewPipe`/`verifyLitert`, APK excludes), `app/proguard-rules.pro` (R8 keeps: since rc1 R8 runs
+  `verifyTdlib`/`verifyNewPipe`/`verifyLitert`, rc39: `checkEngineKeeps` after R8 (the engine's zip extra fields keep their constructors), APK excludes), `app/proguard-rules.pro` (R8 keeps: since rc1 R8 runs
   on `release` and `optimized`, names kept; code reached by name from native code or reflection needs a rule here,
   guarded by `Rc1Test`), `app/src/main/baseline-prof.txt` (startup profile for PRISM's interface, rc1; list a new
   screen file there).

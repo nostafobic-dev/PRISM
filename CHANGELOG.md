@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2.0.0-rc39 · 2026-12-15
+
+The owner, with rc38's log and an older one: "Now I can't download anything, the app crashes when I click on analyse button … Maybe, it's because … we tried to compact the app by removing unnecessary codes. Cause before that, it was fine."
+
+**Analyze works again**
+- Your log: Analyze closed PRISM with `NoClassDefFoundError: …ExtraFieldUtils`, caused by "AsiExtraField is not a concrete class". It happened while yt-dlp was unpacking its Python.
+- The cause: yt-dlp's library unpacks Python and FFmpeg with a zip library that creates some of its parts by name while it runs. When the release build trims unused code (R8), it couldn't see those uses, so it removed what's needed to create them. The unpacking then failed and PRISM closed.
+- Why it showed up now: yt-dlp unpacks again only when the archive's size changes. Your phone had both unpacked long ago, so this never ran. rc36 made the archives smaller (the "compacting" you mention), so every phone had to unpack again and hit the fault. Downloads went through the same unpacking, so they failed too.
+- Fixed: the build keeps those parts. Each release build now checks that they're still there after trimming, and the build stops if they aren't, so this can't ship again.
+- And if the download engine ever can't start, Analyze shows "The download engine couldn't start on this phone…" instead of closing PRISM, and the log keeps the cause.
+- Nothing else changed: the smaller archives from rc36 stay.
+
+**Test this**
+1. Install over rc38 and open Download. Paste a YouTube link and tap **Analyze**. The first time takes a few extra seconds while the engine unpacks; then the video's details should show.
+2. Download it as a video, then on the **Audio** tab as MP3 (the MP3 is made by FFmpeg, which the same unpacking sets up).
+3. Try a link from another site (for example a public Instagram, X or Facebook video). Those always go through yt-dlp.
+4. Close PRISM from recent apps, open it again and analyse another link: it should be quick now, with no unpacking.
+
 ## 2.0.0-rc38 · 2026-12-15
 
 The owner, with a recording and a screenshot, before the stable build: "When I search for a file and hold it, it doesn't select, instead it navigates to its folder … add hold to select feature in search section too … do whatever I want (download, move, share, everything that a normal select option allows)" and "the logos in the lock screen stays the default dark and light mode logo, they don't change if the theme is changed."

@@ -56,8 +56,8 @@ android {
         // Android 11 and newer; built and tuned for Android 16.
         minSdk = 30
         targetSdk = 36
-        versionCode = 346
-        versionName = "2.0.0-rc38"
+        versionCode = 347
+        versionName = "2.0.0-rc39"
         // PRISM Cloud (N-31): an optional Telegram app ID baked into the build, from local.properties
         // (prism.telegramApiId / prism.telegramApiHash) or the environment. Never committed. Without one, the app
         // asks the user for their own from my.telegram.org.
@@ -275,3 +275,25 @@ val verifyLitert = tasks.register("verifyLitert") {
     }
 }
 tasks.named("preBuild") { dependsOn(verifyLitert) }
+
+// rc39 (N-313): youtubedl-android unpacks Python and FFmpeg with Apache Commons Compress, which makes each zip extra
+// field class by reflection. R8 had left them without their no-argument constructors, so Analyze closed PRISM whenever
+// an archive had to be unpacked (rc36–38). After R8, each one must still have it (proguard-rules.pro keeps them).
+val engineExtraFields = listOf("AsiExtraField", "X5455_ExtendedTimestamp", "X7875_NewUnix", "JarMarker",
+    "UnicodePathExtraField", "UnicodeCommentExtraField", "Zip64ExtendedInformationExtraField", "X000A_NTFS",
+    "X0014_X509Certificates", "X0015_CertificateIdForFile", "X0016_CertificateIdForCentralDirectory",
+    "X0017_StrongEncryptionHeader", "X0019_EncryptionRecipientCertificateList")
+fun checkEngineKeeps(mapping: File) {
+    val lines = mapping.readLines()
+    val missing = engineExtraFields.filter { name ->
+        val start = lines.indexOfFirst { it.startsWith("org.apache.commons.compress.archivers.zip.$name -> ") }
+        if (start < 0) return@filter true
+        val members = lines.drop(start + 1).takeWhile { it.startsWith(" ") || it.startsWith("#") }
+        members.none { Regex("""\bvoid <init>\(\)""").containsMatchIn(it) }
+    }
+    if (missing.isNotEmpty()) throw GradleException("R8 left these zip extra fields without their constructor (the engine's unpacking would fail): $missing")
+}
+listOf("Optimized", "Release").forEach { variant ->
+    val mapping = layout.buildDirectory.file("outputs/mapping/${variant.lowercase()}/mapping.txt")
+    tasks.matching { it.name == "minify${variant}WithR8" }.configureEach { doLast { checkEngineKeeps(mapping.get().asFile) } }
+}

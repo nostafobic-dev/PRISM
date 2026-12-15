@@ -45,8 +45,15 @@ object MediaEngine {
     private const val CACHE_MS = 8 * 60_000L
 
     private fun init(context: Context) {
-        YoutubeDL.init(context.applicationContext)
-        FFmpeg.init(context.applicationContext)
+        try {
+            YoutubeDL.init(context.applicationContext)
+            FFmpeg.init(context.applicationContext)
+        } catch (e: LinkageError) {
+            // rc39 (N-313): a part of the engine missing from the build (a class or constructor R8 left out, as rc36–38's
+            // unpacking did) is an error the screen shows, not PRISM closing. The log keeps the cause.
+            PrismLog.e("engine", "The engine couldn't start", e)
+            throw IllegalStateException("The download engine couldn't start on this phone. Tap your photo at the top, then Share log, so it can be fixed.", e)
+        }
     }
 
     @Volatile private var warmed = false
@@ -60,7 +67,7 @@ object MediaEngine {
         warmed = true
         thread(name = "engine-warm-up", isDaemon = true, priority = Thread.MIN_PRIORITY) {
             runCatching { init(context); YoutubeDL.version(context.applicationContext) }
-                .onFailure { warmed = false }
+                .onFailure { e -> warmed = false; PrismLog.w("engine", "Warm-up failed: ${e.javaClass.simpleName}") }
         }
     }
 

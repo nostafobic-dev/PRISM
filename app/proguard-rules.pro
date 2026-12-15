@@ -29,6 +29,12 @@
 # here without a phone, so Jackson stays whole (about 1 MB).
 -keep class com.fasterxml.jackson.** { *; }
 -dontwarn com.fasterxml.jackson.**
+# rc39 (N-313): it unpacks Python and FFmpeg with Apache Commons Compress, whose ExtraFieldUtils makes every zip extra
+# field class (AsiExtraField, X5455_ExtendedTimestamp, …) by reflection (Class.newInstance). Without this R8 kept them
+# as empty names with no constructor: "AsiExtraField is not a concrete class", and Analyze closed PRISM whenever an
+# archive had to be unpacked (since rc36's slimmer archives, on every phone). Checked on each optimized build
+# (`checkEngineKeeps` in build.gradle.kts).
+-keep class * implements org.apache.commons.compress.archivers.zip.ZipExtraField { <init>(); }
 
 # NewPipe Extractor's YouTube protos (protobuf-lite): their fields are filled by name through reflection, so R8 must
 # not drop or fold them.
