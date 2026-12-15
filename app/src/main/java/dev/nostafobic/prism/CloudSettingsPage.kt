@@ -34,7 +34,6 @@ import dev.nostafobic.prism.cloud.deletePhoneBackups
 import dev.nostafobic.prism.cloud.forgetCloudKey
 import dev.nostafobic.prism.cloud.forgetSafeKey
 import dev.nostafobic.prism.cloud.loadTidy
-import dev.nostafobic.prism.cloud.logout
 import dev.nostafobic.prism.cloud.tidyLog
 import dev.nostafobic.prism.cloud.trimTelegramCache
 import dev.nostafobic.prism.design.ButtonKind
@@ -54,9 +53,13 @@ import dev.nostafobic.prism.ui.shell.PrismPage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 
-/** The Cloud side's settings: the account, how this phone unlocks the cloud and the Safe, and signing out. */
+/**
+ * The Cloud side's settings: the account, how this phone unlocks the cloud and the Safe, and signing out. rc33
+ * (N-305 Part B): the account card's switch button, Add account at the bottom ([adding] shows the new account's
+ * sign-in on the Files tab).
+ */
 @Composable
-internal fun CloudSettingsPage(cloud: Cloud) {
+internal fun CloudSettingsPage(cloud: Cloud, adding: () -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
     // beta78: choosing a backup folder is a page of its own, sliding in over the settings.
@@ -68,7 +71,7 @@ internal fun CloudSettingsPage(cloud: Cloud) {
             CameraBackup.save(context, now.copy(folders = (now.folders + folder.path).distinct()))
             CameraBackup.runNow(context)
             toast.show("${folder.name.ifBlank { "Internal storage" }} will be backed up")
-        } else CloudSettingsContent(cloud) { choosing = true }
+        } else CloudSettingsContent(cloud, adding) { choosing = true }
     }
 }
 
@@ -163,24 +166,33 @@ private fun PhoneSpacePanel(cloud: Cloud) {
 }
 
 @Composable
-private fun CloudSettingsContent(cloud: Cloud, addFolder: () -> Unit) {
+private fun CloudSettingsContent(cloud: Cloud, adding: () -> Unit, addFolder: () -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val profile by cloud.profile.collectAsState()
     var logout by remember { mutableStateOf(false) }
     var forget by remember { mutableStateOf(false) }
     var guide by remember { mutableStateOf(false) }
+    var switching by remember { mutableStateOf(false) }
+    val accounts = rememberAccounts()
+    // rc33: with two or more accounts, the actions below say which one they're for ("Sign out of @handle").
+    val named = accountNamed(cloud)
+    fun add() { if (addAccount(context, toast) != null) adding() }
     PrismPage {
         LargeTitle("Settings", "Your account, keys and this phone. The Safe's settings are in the Safe.")
         GlassPanel {
             Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(profile, 60.dp)
+                Avatar(profile, 60.dp, ring = if (accounts.size > 1) accountColour(cloud.accountId) else null)
                 Column(Modifier.weight(1f)) {
                     PrismText(profile?.name?.ifBlank { null } ?: "Telegram account", style = Prism.type.title)
-                    Note(profile?.username?.takeIf { it.isNotBlank() }?: "No username")
+                    Note(profile?.username?.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "No username")
                 }
+                // rc33 (owner: "add a switch button in the right side of setting→accounts card"): the accounts, the one
+                // on screen ticked, and Add account.
+                dev.nostafobic.prism.design.GlassIconButton(R.drawable.ic_swap, if (accounts.size > 1) "Switch account" else "Accounts", { switching = true })
             }
-            Note("PRISM is signed in as one of your Telegram devices (Telegram → Settings → Devices). Your files live in the private \"PRISM Cloud\" channel.")
+            Note(if (accounts.size > 1) "PRISM is signed in to ${accounts.size} Telegram accounts, each as one of its devices (Telegram → Settings → Devices). Each account's files live in its own private \"PRISM Cloud\" channel."
+                else "PRISM is signed in as one of your Telegram devices (Telegram → Settings → Devices). Your files live in the private \"PRISM Cloud\" channel.")
         }
         FolderBackupPanel(addFolder)
         PhoneSpacePanel(cloud)
@@ -188,9 +200,10 @@ private fun CloudSettingsContent(cloud: Cloud, addFolder: () -> Unit) {
             val albums = dev.nostafobic.prism.photos.PhotoAlbums
             if (albums.cloudOpen(cloud)) { albums.sortAgain(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) { albums.cloudItems(cloud) }; toast.show("Sorting your cloud's photos again") }
         })
-        SectionCard("Unlocking", detail = "This phone remembers the cloud's key", icon = R.drawable.ic_key) {
-            Note("You type the passphrase once per phone. The key is kept encrypted by Android's Keystore on this phone only, and is gone if PRISM is uninstalled, its data is cleared, or you sign out. Another phone asks for the passphrase or recovery key once.")
-            GlassButton("Forget the key on this phone", { forget = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Danger)
+        SectionCard("Unlocking", detail = if (named != null) "This phone remembers each account's key" else "This phone remembers the cloud's key", icon = R.drawable.ic_key) {
+            Note("You type the passphrase once per phone. The key is kept encrypted by Android's Keystore on this phone only, and is gone if PRISM is uninstalled, its data is cleared, or you sign out. Another phone asks for the passphrase or recovery key once." +
+                if (named != null) " Each account has its own passphrase and key." else "")
+            GlassButton(if (named != null) "Forget $named's key on this phone" else "Forget the key on this phone", { forget = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Danger)
         }
         // beta72 (owner: "the cloud log compacted over time", N-163).
         val tidy by cloud.tidy.collectAsState()
@@ -220,19 +233,32 @@ private fun CloudSettingsContent(cloud: Cloud, addFolder: () -> Unit) {
                         else "Copies of opened cloud files and Telegram's cache were removed from this phone")
                 }
             }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Secondary)
-            GlassButton("Sign out of Telegram", { logout = true }, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Danger)
-            Note("Signing out forgets the Telegram session and the keys here. Your files stay in Telegram.")
+            GlassButton(if (named != null) "Sign out of $named" else "Sign out of Telegram", { logout = true }, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Danger)
+            Note(if (named != null) "Signing out forgets this account's Telegram session and keys here, and PRISM shows your other account. Its files stay in Telegram."
+                else "Signing out forgets the Telegram session and the keys here. Your files stay in Telegram.")
         }
+        // rc33 (owner: "add a add account button in the bottom of the setting"): another Telegram account, with its
+        // own cloud, Safe and passphrase; the accounts here stay signed in.
+        if (accounts.size < dev.nostafobic.prism.cloud.CloudAccounts.MAX)
+            GlassButton("Add account", ::add, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, kind = ButtonKind.Secondary)
+        else Note("PRISM keeps up to ${dev.nostafobic.prism.cloud.CloudAccounts.MAX} accounts. Sign out of one to add another.")
     }
+    if (switching) AccountsSheet(dismiss = { switching = false }, add = ::add)
     if (guide) BackgroundGuide { guide = false }
-    if (forget) GlassDialog({ forget = false }, "Forget the key?", actions = {
+    if (forget) GlassDialog({ forget = false }, if (named != null) "Forget $named's key?" else "Forget the key?", actions = {
         GlassButton("Cancel", { forget = false }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton("Forget", { forget = false; cloud.forgetCloudKey(); cloud.forgetSafeKey(); toast.show("PRISM asks for the passphrase next time it starts") }, kind = ButtonKind.Danger)
-    }) { Note("The cloud stays open until PRISM closes. Next time, you'll need the passphrase or recovery key. Make sure you have one of them.") }
-    if (logout) GlassDialog({ logout = false }, "Sign out?", actions = {
-        GlassButton("Cancel", { logout = false }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
-        GlassButton("Sign out", { logout = false; cloud.logout() }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Danger)
+        GlassButton("Forget", { forget = false; cloud.forgetCloudKey(); cloud.forgetSafeKey()
+            toast.show(if (named != null) "PRISM asks for $named's passphrase next time it starts" else "PRISM asks for the passphrase next time it starts") }, kind = ButtonKind.Danger)
     }) {
-        Note("This phone forgets your Telegram session and the cloud's keys. Your files stay in Telegram; sign in and unlock again to see them.")
+        Note("The cloud stays open until PRISM closes. Next time, you'll need the passphrase or recovery key. Make sure you have one of them.")
+        // rc33: one account's key only; the others keep theirs.
+        if (named != null) Note("Only $named's key is forgotten. Your other accounts stay unlocked on this phone.")
+    }
+    if (logout) GlassDialog({ logout = false }, if (named != null) "Sign out of $named?" else "Sign out?", actions = {
+        GlassButton("Cancel", { logout = false }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton("Sign out", { logout = false; dev.nostafobic.prism.cloud.CloudAccounts.signOut(context, cloud.accountId) }, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Danger)
+    }) {
+        Note(if (named != null) "This phone forgets $named's Telegram session and its cloud's keys, and the account leaves PRISM. Its files stay in Telegram. Your other accounts stay signed in."
+            else "This phone forgets your Telegram session and the cloud's keys. Your files stay in Telegram; sign in and unlock again to see them.")
     }
 }

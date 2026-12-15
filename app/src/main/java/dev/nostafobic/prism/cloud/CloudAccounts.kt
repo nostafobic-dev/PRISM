@@ -93,15 +93,50 @@ object CloudAccounts {
      */
     fun backupAccount(context: Context): String = all(context).first()
 
+    /** The account that was on screen before the last switch (Cancel while adding one goes back to it, rc33). */
+    @Volatile private var before: String? = null
+
     /** Puts [id] on screen, and wakes it if it was asleep. */
     fun show(context: Context, id: String) {
         load(context)
         if (id !in idsState.value || id == shownState.value) return
+        before = shownState.value
         shownState.value = id
         prefs(context).edit().putString("shown", id).apply()
         PrismLog.i("accounts", "on screen: account $id")
         runCatching { Cloud.of(context, id).resume() }
     }
+
+    /**
+     * rc33 (N-307, as Google's apps): the account [step] places from the one on screen, round the list (a swipe on
+     * the account photo, a tap on the account chip). Null with one account.
+     */
+    fun step(context: Context, step: Int): String? {
+        val list = all(context)
+        if (list.size < 2) return null
+        val at = list.indexOf(shownId(context)).coerceAtLeast(0)
+        return list[Math.floorMod(at + step, list.size)]
+    }
+
+    /**
+     * rc33 (owner's suggestion 3, N-306/N-307): each account's colour, the ring round its photo, as an index into
+     * the kit's account colours ([COLOURS] of them). Given once, the first one no other account has, and kept in
+     * `prism.accounts`, so an account keeps its colour when another is added or removed.
+     */
+    fun colour(context: Context, id: String): Int {
+        load(context)
+        val prefs = prefs(context)
+        prefs.getInt("colour-$id", -1).takeIf { it >= 0 }?.let { return it % COLOURS }
+        synchronized(this) {
+            val taken = idsState.value.filter { it != id }.map { prefs.getInt("colour-$it", -1) }.toSet()
+            val pick = (0 until COLOURS).firstOrNull { it !in taken } ?: (idsState.value.indexOf(id).coerceAtLeast(0) % COLOURS)
+            prefs.edit().putInt("colour-$id", pick).apply()
+            return pick
+        }
+    }
+
+    /** How many account colours the kit has (`PrismColors.account`). */
+    const val COLOURS = 6
 
     /** Adds an account (not yet signed in, not on screen) and returns its id, or null with [MAX] already. */
     fun add(context: Context): String? {
@@ -142,13 +177,53 @@ object CloudAccounts {
         runCatching { File(app.filesDir, place.file(AccountPlace.PHOTO, ".jpg")).delete() }
         runCatching { File(app.filesDir, place.file(AccountPlace.FREED, ".json")).delete() }
         runCatching { SafeLock.forget(place) }
+        val wasShown: Boolean
         synchronized(this) {
             idsState.value = idsState.value - id
-            if (shownState.value == id) shownState.value = idsState.value.first()
-            prefs(context).edit().putString("ids", idsState.value.joinToString(",")).putString("shown", shownState.value).apply()
+            wasShown = shownState.value == id
+            // rc33: the account on screen before this one comes back (Cancel while adding goes back where it was).
+            if (wasShown) shownState.value = before?.takeIf { it in idsState.value } ?: idsState.value.first()
+            if (before == id) before = null
+            prefs(context).edit().putString("ids", idsState.value.joinToString(",")).putString("shown", shownState.value).remove("colour-$id").apply()
         }
         PrismLog.i("accounts", "removed account $id (${idsState.value.size} left)")
+        if (wasShown) runCatching { Cloud.of(context, shownState.value).resume() }
         return true
+    }
+
+    /**
+     * rc33 (N-305 Part B): signs account [id] out of Telegram on this phone. With other accounts here it's forgotten
+     * too, and another account comes on screen first (the one before it, else the first), so the screen never waits
+     * for Telegram's files to go; the others stay signed in and unlocked. The last account is signed out and stays,
+     * showing the sign-in. Cancel while adding an account comes here too.
+     */
+    fun signOut(context: Context, id: String) {
+        val list = all(context)
+        if (id !in list) return
+        if (list.size < 2) { Cloud.of(context, id).logout(); return }
+        if (shownId(context) == id) show(context, before?.takeIf { it in list && it != id } ?: list.first { it != id })
+        PrismLog.i("accounts", "signing out of account $id")
+        work.launch { runCatching { Cloud.of(context, id).logout() }; remove(context, id) }
+    }
+
+    private val work = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
+    private val duplicateFlow = kotlinx.coroutines.flow.MutableSharedFlow<String>(extraBufferCapacity = 4)
+    /** rc33: the handle of a Telegram account signed in twice on this phone (the later one is signed out again). */
+    val duplicates: kotlinx.coroutines.flow.SharedFlow<String> = duplicateFlow
+
+    /**
+     * rc33: account [id] just read its Telegram user [userId]. If another account here is the same Telegram account,
+     * the one added later (the higher number) is signed out and forgotten, and the screen says so ([duplicates]).
+     * Returns whether [id] stays.
+     */
+    internal fun checkTwin(context: Context, id: String, userId: Long, handle: String): Boolean {
+        val twin = all(context).firstOrNull { it != id && Cloud.of(context, it).profileUserId() == userId } ?: return true
+        val later = if ((id.toIntOrNull() ?: 0) > (twin.toIntOrNull() ?: 0)) id else twin
+        PrismLog.w("accounts", "accounts $id and $twin are the same Telegram account; account $later is signed out")
+        duplicateFlow.tryEmit(handle)
+        signOut(context, later)
+        return later != id
     }
 
     /** Puts the accounts in [order] (ids; any missing keep their place at the end). */
@@ -185,10 +260,17 @@ object CloudAccounts {
     internal fun resetForTest(context: Context) {
         prefs(context).edit().clear().commit()
         loaded = false
+        before = null
         idsState.value = listOf(FIRST)
         shownState.value = FIRST
     }
 }
+
+/** rc33: whether this account has signed in on this phone (false for one just added, until its sign-in is done). */
+val Cloud.signedIn: Boolean get() = secrets.plain(Cloud.CONNECTED) == "1"
+
+/** rc33: the Telegram user this account signed in as (kept since rc33), to find the same account added twice. */
+internal fun Cloud.profileUserId(): Long? = secrets.plain(Cloud.PROFILE_ID)?.toLongOrNull()
 
 /**
  * Whether this account has something to do now (N-306): a transfer waiting or running, a song or video being read

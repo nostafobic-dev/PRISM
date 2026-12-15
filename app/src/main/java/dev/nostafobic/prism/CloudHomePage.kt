@@ -105,7 +105,8 @@ internal fun CloudHomeContent(account: String, files: Long, folders: Int, size: 
     albums: @Composable () -> Unit = {}, starred: List<Pair<CloudNode, String>> = emptyList()) {
     val context = LocalContext.current
     PrismPage {
-        LargeTitle("Cloud", account)
+        // rc33 (N-305 Part B): the account chip, with two or more accounts.
+        LargeTitle("Cloud", account, trailing = accountChip())
         // beta51: a connection problem (with Reconnect) or the one-time background tip, above everything else.
         banner()
         HeroCard(files, folders, size, onUpload, onFolder, onSync)

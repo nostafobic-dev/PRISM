@@ -928,8 +928,8 @@ internal val LocalBackedUp = androidx.compose.runtime.staticCompositionLocalOf<(
 /** Provides [LocalBackedUp] from the cloud's folder list, kept current as the cloud changes. */
 @Composable
 internal fun BackupMarks(content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val cloud = remember { Cloud.get(context) }
+    // rc33: the account on screen's cloud (Part C makes this every account's, N-305).
+    val cloud = rememberShownCloud()
     val version by cloud.version.collectAsState()
     val phase by cloud.phase.collectAsState()
     val known = remember(version, phase) {

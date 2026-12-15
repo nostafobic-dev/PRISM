@@ -84,6 +84,8 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     val safe = space == CloudSpace.Safe
     val version by cloud.version.collectAsState()
     val index = cloud.engineFor(space)?.index
+    // rc33 (N-305 Part B): the account chip in the title, in the cloud (the Safe is behind its own lock).
+    val chip = if (space == CloudSpace.Cloud) accountChip() else null
     val folderId = place.removePrefix("dir:").takeIf { place.startsWith("dir:") }
     val kind = place.removePrefix("kind:").takeIf { place.startsWith("kind:") }
     // beta77: an album's photos and videos ("album:<key>"; never in the Safe).
@@ -345,7 +347,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                 open = { tile, from -> index?.get(tile.key)?.let { node -> bounds[node.id] = from; openNode(node) } }, edge = edge, view = view),
             state = gridState,
         ) {
-            item(key = "title", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { LargeTitle(title, summary, onBack = up) }
+            item(key = "title", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) { LargeTitle(title, summary, onBack = up, trailing = chip) }
             item(key = "tools", span = { androidx.compose.foundation.lazy.grid.GridItemSpan(maxLineSpan) }) {
                 Box(Modifier.padding(bottom = PrismSpace.s)) {
                     SortBar(sort, { sortKey = it.key }, selecting, { if (it) selecting = true else stop() }, null)
@@ -367,7 +369,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
             )
         }
     } else PrismLazyPage {
-        item(key = "title") { LargeTitle(title, summary, onBack = up) }
+        item(key = "title") { LargeTitle(title, summary, onBack = up, trailing = chip) }
         if (path.isNotEmpty()) item(key = "path") { Note(path.joinToString(" / ") { it.name }) }
         // The cloud's own note: a folder whose files go up as they are, not encrypted.
         if (!encrypted) item(key = "plain") {

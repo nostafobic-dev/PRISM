@@ -100,6 +100,7 @@ internal object PhosphorIcons {
         R.drawable.ic_star_filled to intArrayOf(R.drawable.ph_light_star_filled, R.drawable.ph_regular_star_filled, R.drawable.ph_bold_star_filled, R.drawable.ph_fill_star_filled, R.drawable.ph_duotone_star_filled),
         R.drawable.ic_stop to intArrayOf(R.drawable.ph_light_stop, R.drawable.ph_regular_stop, R.drawable.ph_bold_stop, R.drawable.ph_fill_stop, R.drawable.ph_duotone_stop),
         R.drawable.ic_storage to intArrayOf(R.drawable.ph_light_storage, R.drawable.ph_regular_storage, R.drawable.ph_bold_storage, R.drawable.ph_fill_storage, R.drawable.ph_duotone_storage),
+        R.drawable.ic_swap to intArrayOf(R.drawable.ph_light_swap, R.drawable.ph_regular_swap, R.drawable.ph_bold_swap, R.drawable.ph_fill_swap, R.drawable.ph_duotone_swap),
         R.drawable.ic_subtitles to intArrayOf(R.drawable.ph_light_subtitles, R.drawable.ph_regular_subtitles, R.drawable.ph_bold_subtitles, R.drawable.ph_fill_subtitles, R.drawable.ph_duotone_subtitles),
         R.drawable.ic_sun to intArrayOf(R.drawable.ph_light_sun, R.drawable.ph_regular_sun, R.drawable.ph_bold_sun, R.drawable.ph_fill_sun, R.drawable.ph_duotone_sun),
         R.drawable.ic_theme_auto to intArrayOf(R.drawable.ph_light_theme_auto, R.drawable.ph_regular_theme_auto, R.drawable.ph_bold_theme_auto, R.drawable.ph_fill_theme_auto, R.drawable.ph_duotone_theme_auto),

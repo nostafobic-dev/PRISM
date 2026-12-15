@@ -62,7 +62,8 @@ internal class FolderUpload(val folders: List<java.io.File>, val space: CloudSpa
 internal fun FolderTwinsGate(request: FolderUpload?, dismiss: () -> Unit) {
     request ?: return
     val context = LocalContext.current
-    val cloud = remember { Cloud.get(context) }
+    // rc33: the account on screen's cloud.
+    val cloud = rememberShownCloud()
     var twins by remember(request) { mutableStateOf<List<Cloud.Twin>?>(null) }
     val left = remember(request) { androidx.compose.runtime.mutableStateListOf<String>() }
     LaunchedEffect(request) {

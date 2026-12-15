@@ -40,17 +40,25 @@ import kotlinx.coroutines.flow.first
 @Composable
 internal fun CloudScreen(prefs: Preferences, tab: Destination, go: (Destination) -> Unit) {
     val context = LocalContext.current
-    val cloud = remember { Cloud.get(context) }
-    LaunchedEffect(Unit) { cloud.resume() }
+    // rc33 (N-305 Part B): the account on screen; a switch (the top bar's photo, the account chip, Settings' accounts)
+    // swaps every page to the other account's, each page starting afresh for it (the Files tab at the same place).
+    val cloud = rememberShownCloud()
+    LaunchedEffect(cloud) { cloud.resume() }
     val phase by cloud.phase.collectAsState()
     val current = phase
-    when {
-        tab == Destination.Cloud && current is CloudPhase.Ready -> CloudHome(cloud, prefs, current.account) { go(Destination.CloudSearch) }
-        tab == Destination.Cloud -> CloudSetup(cloud, current)
-        current !is CloudPhase.Ready -> CloudGate(tab.label) { go(Destination.Cloud) }
-        tab == Destination.CloudSearch -> CloudSearchPage(cloud) { folder -> CloudNav.open(folder); go(Destination.Cloud) }
-        tab == Destination.CloudBackup -> BackupPage(cloud)
-        else -> CloudSettingsPage(cloud)
+    androidx.compose.runtime.key(cloud.accountId) {
+        when {
+            tab == Destination.Cloud && current is CloudPhase.Ready -> CloudHome(cloud, prefs, current.account) { go(Destination.CloudSearch) }
+            tab == Destination.Cloud -> CloudSetup(cloud, current)
+            current !is CloudPhase.Ready -> CloudGate(tab.label) { go(Destination.Cloud) }
+            // rc33 (owner's suggestion 1): a folder found in another account opens there, that account put on screen.
+            tab == Destination.CloudSearch -> CloudSearchPage(cloud) { account, folder ->
+                if (account != cloud.accountId) dev.nostafobic.prism.cloud.CloudAccounts.show(context, account)
+                CloudNav.open(folder); go(Destination.Cloud)
+            }
+            tab == Destination.CloudBackup -> BackupPage(cloud)
+            else -> CloudSettingsPage(cloud) { go(Destination.Cloud) }
+        }
     }
 }
 
@@ -65,7 +73,9 @@ private object CloudNav {
 private fun CloudHome(cloud: Cloud, prefs: Preferences, account: String, toSearch: () -> Unit) {
     var space by rememberSaveable { mutableStateOf(CloudSpace.Cloud) }
     // beta34: where the Cloud side and the Safe are: the home, a folder ("dir:<id>") or a kind ("kind:<key>").
-    val cloudPlace = rememberSaveable { mutableStateOf(HOME) }
+    // rc33: an account just put on screen opens at the same place as the one before it (its home if that isn't there).
+    val cloudPlace = rememberSaveable { mutableStateOf(CarriedPlace.take(cloud, HOME) ?: HOME) }
+    LaunchedEffect(cloud) { androidx.compose.runtime.snapshotFlow { cloudPlace.value }.collect { CarriedPlace.at(cloud, it) } }
     val safePlace = rememberSaveable { mutableStateOf(dirPlace(CloudIndex.ROOT)) }
     // rc29: where Back goes from each (the page a place was opened from), kept here with the places.
     val cloudTrail = rememberPlaceTrail()

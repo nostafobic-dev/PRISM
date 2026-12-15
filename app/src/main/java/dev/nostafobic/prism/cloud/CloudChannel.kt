@@ -41,7 +41,8 @@ internal suspend fun Cloud.prepare(client: Telegram) {
         phaseState.value = CloudPhase.Preparing("Finding your PRISM Cloud")
         val me = client.send(TdApi.GetMe())
         account = listOf(me.firstName, me.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "your account" }
-        loadProfile(client, me)
+        // rc33: the same Telegram account already here under an earlier account: this one is being signed out.
+        if (!loadProfile(client, me)) return
         var createdNow = false
         val search = findChannel(client, previousChannel, connected)
         PrismLog.i("cloud", "Channel search: $search")

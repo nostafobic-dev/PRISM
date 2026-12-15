@@ -90,6 +90,7 @@ star star
 star_filled star
 stop stop
 storage hard-drives
+swap arrows-left-right
 subtitles subtitles
 sun sun
 theme_auto circle-half-tilt

@@ -180,7 +180,7 @@ internal fun BackupPage(cloud: Cloud) {
     PrismLazyPage {
         item(key = "title") {
             LargeTitle("Backup", if (transfers.isEmpty()) "What's uploading and downloading right now."
-                else "${running.size + waiting.size} active · ${done.size} done · ${failed.size} failed")
+                else "${running.size + waiting.size} active · ${done.size} done · ${failed.size} failed", trailing = accountChip())
         }
         item(key = "views") {
             dev.nostafobic.prism.design.GlassSegmented(BackupView.entries.map { it to it.label }, view, { viewName = it.name }, Modifier.fillMaxWidth(),

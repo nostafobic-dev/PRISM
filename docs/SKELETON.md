@@ -49,7 +49,7 @@ dispatch is the `when (current)` in `PrismApp` (`AppChrome.kt`).
 | File | What it owns |
 |---|---|
 | `PrismActivity.kt` | The one real activity (launcher aliases point here). Intro, privacy agreement, app lock, welcome tour, then `PrismApp`. `Incoming` (what opened it: shared link, queue, hub, copied link). |
-| `AppChrome.kt` | `PrismApp`: top bar (side button, `HubIndicator`, `TransferRing`, `ThemeSwitch`, profile/You button), tab → screen dispatch, `YouSheet` (You: themes, style, app icon, app lock, vibration, beta log, tour, privacy; rc16: section cards in `YouCards`: `AccountCard`, Themes, App icon, Style, `LockCard`, About, error report, beta log), `LastPlace` (reopen on last tab), `BetaLogPanel`. Largest fan-out in the app: touch it only for frame-level bugs. |
+| `AppChrome.kt` | `PrismApp`: top bar (side button, `HubIndicator`, `TransferRing`, `ThemeSwitch`, profile/You button; rc33: the account on screen's, a swipe on the profile button switches accounts, You's `AccountCard` lists the others), tab → screen dispatch, `YouSheet` (You: themes, style, app icon, app lock, vibration, beta log, tour, privacy; rc16: section cards in `YouCards`: `AccountCard`, Themes, App icon, Style, `LockCard`, About, error report, beta log), `LastPlace` (reopen on last tab), `BetaLogPanel`. Largest fan-out in the app: touch it only for frame-level bugs. |
 | `ui/shell/Destination.kt` | `Side` and `Destination` enums: every side and tab, their order, icons, routes. |
 | `ui/shell/PrismShell.kt` | `PrismShell`: side turn (rc11: `PrismScaffold(instantTurn)` swaps a side at once under the sides menu's grown piece), `SideFace` tab paging/swipes, tab bar (Glass or Meniscus), mini player slot, `ShellBars` (a page's own top/bottom bars while selecting). |
 | `ui/shell/Page.kt` | `PrismPage`, `PrismLazyPage`, `PrismLazyGridPage` (page scaffolds with padding), `SubTabs` (views inside a tab, e.g. Go live / Watch), `LargeTitle`. |
@@ -173,9 +173,10 @@ notices on every side via `IncomingFiles`/`ShareNotices`; rc4: send/receive noti
 | `CloudBrowseParts.kt` (220) | `CloudEntryRow`, `CloudVideoCard`, `sortCloud`, `cloudDate`/`cloudKind`, `cloudFilesOf`, `NewFolderDialog`, `CloudFolderPicker`, `cloudLibraryItem`, `savedNote` |
 | `CloudUploadPicker.kt` (180) | `CloudUploadPicker` (Files browser as picker), `FolderUpload`, `FolderTwinsGate` |
 | `CloudSafeScreens.kt` (380) | `SafeGate`, `SafeSetup`, `SafeLocked`, `ForgotSafe`, `DeleteSafeDialog`, `SafeSettingsDialog`, `ChangeSafeSecret`, `SafeCopyOrMove`, `MoveAcross` (cloud ↔ Safe) |
-| `CloudSearchPage.kt` (80) | Search tab: `CloudSearchPage` |
-| `CloudBackupPage.kt` (340) | Backup tab: `BackupPage` (rc3: Active · Done · Failed by `BackupView`), `AutomaticBackupPanel`, `FolderBackupPanel`, `TransfersSummary`, `TransferCard`, `TransferLine` (rc26: its own Stop → `Cloud.stopOne`), `TransferGroupTitle` |
+| `CloudSearchPage.kt` (120) | Search tab: `CloudSearchPage`; rc33: This account / All accounts (`searchClouds`, `SearchWhere`) |
+| `CloudBackupPage.kt` (340) | Backup tab (rc33: the account chip in its title): `BackupPage` (rc3: Active · Done · Failed by `BackupView`), `AutomaticBackupPanel`, `FolderBackupPanel`, `TransfersSummary`, `TransferCard`, `TransferLine` (rc26: its own Stop → `Cloud.stopOne`), `TransferGroupTitle` |
 | `CloudFolderPages.kt` (140) | Full-page folder choices: `BackupFolderPage`, `PhoneFolderPage`, `CloudFolderPage` |
+| `CloudAccountsUi.kt` (250) | rc33 (N-307): the account on screen for screens (`rememberShownCloud`, `rememberAccounts`), `stepAccount`, `accountColour`, `accountNamed` ("Sign out of @handle"), the account chip in page titles (`accountChip`), `AccountsSheet`, `AccountRow`, `addAccount`, `AddingPanel` (Cancel while adding), the same place in the next account (`samePlace`, `CarriedPlace`) |
 | `CloudSettingsPage.kt` (230) | Settings tab: `CloudSettingsPage`, `CloudSettingsContent` (folder list, Tidy now, sign out, start over), `PhoneSpacePanel` (Free up space, Bring back, this phone's backups) |
 
 ### Engine (`cloud/`)
@@ -187,13 +188,17 @@ rc32 (N-305/N-306): one `Cloud` per Telegram account. `Cloud.of(context, id)` is
 the account on screen (`CloudAccounts.shown`). Each keeps its state under its own names (`cloud.place`, an
 `AccountPlace`: the first account, id `0`, keeps the names from before; others add `-<id>`). Background work names
 its account: streams by the address's `?a=`, folder backup by `CloudAccounts.backupAccount`, the notification over
-`Cloud.allTransfers()`.
+`Cloud.allTransfers()`. rc33 (N-307): screens take the account on screen with `rememberShownCloud()`
+(`CloudAccountsUi.kt`); `CloudScreen` keys its pages by account; switching is `CloudAccounts.show`/`step`, signing
+out of one `CloudAccounts.signOut`.
 
 ```
 Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePhase, CloudTransfer, CloudProblem;
           the Cloud class's state, init, changed(), constants)
  ├─ CloudAccounts.kt    rc32: the accounts (list, on screen, add/remove up to 5, `resumeAll`), `AccountPlace` (each
- │                      account's names), idle sleep (`watchSleep`, `sleep`, `busyNow`), `close`
+ │                      account's names), idle sleep (`watchSleep`, `sleep`, `busyNow`), `close`; rc33: `step` (next
+ │                      or previous), `colour` (the ring), `signOut` (another comes on screen first), `checkTwin` (the
+ │                      same Telegram account twice, `duplicates`), `signedIn`
  ├─ CloudConnection.kt  link health (problem mark), the phone's network, reconnect/resume, starting TDLib, app ID
  ├─ CloudAuth.kt        Telegram sign-in: phone, code, password, email, QR; error wording (friendly)
  ├─ CloudChannel.kt     opening the cloud: find or make the channel, its key message, create/unlock/recovery,
@@ -237,7 +242,8 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
 `SecureKeysTest`, `Beta28Test`, `Beta34Test`, `Beta35Test`, `Beta51Test`, `Beta56Test`, `Beta72Test`, `Beta77Test`,
 `Beta79Test`, `Beta80Test`, `Beta88Test`, `Rc3Test` (Backup's views), `Rc20Test` (the folder backup notification),
 `Rc26Test` (downloads beside uploads, taken names, one row's Stop, PRISM's storage), `Rc26UiTest` (a held card's lift shadow stays outside see-through cards; the Cloud card's compact buttons at large text),
-`Rc32Test` (accounts: separate state, the first account's old names, stream addresses, add/remove, sleep, every account's transfers).
+`Rc32Test` (accounts: separate state, the first account's old names, stream addresses, add/remove, sleep, every account's transfers),
+`Rc33Test` (switching by a swipe on the top bar's photo and the chip, Settings' switch button and Add account, Cancel and sign-out of one, the same place, Search all accounts, colours, the same account twice).
 
 ---
 
@@ -314,6 +320,7 @@ Rules: no `androidx.compose.material*`, ever; spacing `PrismSpace`, radii `Prism
 | `GlassTabBar.kt`, `MeniscusTabBar.kt`, `PageMotion.kt`, `PrismOverscroll.kt` | Tab bars (rc11: frosted, `chromeGlass`; the Meniscus bar's dark wash `MENISCUS_WASH`), page switch/glide/swipe (rc6: `HeaderPin` keeps several marks, so a view's own pages can pin their band under the view switch's; `rememberPartSlide`/`partSlide` glide a part of a list that changes in place, a series among the videos), pull mark (beta98: the pill's edges, zoom and pops take the Motion style's springs, `PillEdges.lead/trail(style)`; segmented switches in `Controls.kt` use `motion.tab()`); rc22: `PageFrame` provides its page's fade (`LocalPageShown`) for the frost, `pullMarkColor` (the pull mark and end dots in the theme's colour) |
 | `Toast.kt`, `Banner.kt`, `Alerts.kt` | rc7: one ColorOS 17 card for toasts and notices, the same in every theme (`NoticeBody`, `NoticeColors` `NoticeLight`/`NoticeDark` by the phone's dark mode, `NoticeType`, round call buttons for accept/decline, the only frost left; rc8: sideways-only `dragToDismiss`; rc9: measured from the owner's ColorOS 16/17 screenshots: `noticeGlass` (blur `NOTICE_BLUR` with colours boosted `NOTICE_VIVID` via `rememberFrost(blur, saturation)`, an even `NoticeColors.glass` wash, a hairline of light top and bottom, grey shadow), the `NOTICE_*` sizes, `NoticeTime` (time + arrow, opens cut-short words), `CallBody` (ColorOS's red/green call buttons), grey pills as wide as their words, `noticeEnter`/`noticeExit`/`noticeSwap` (no bounce); rc10: the motion from the owner's ColorOS recording (`noticeEnter` spring, `dragToDismiss` with velocity, `NOTICE_FLING`/`NOTICE_FAR`), `pressGlow` on the pills and call buttons; `NOTICE_SIDE`/`NOTICE_UNDER_BAR` in `Banner.kt` for the margins); Toasts (rc4: one at a time, the newest morphing into the card showing; `ToastGlyph`, `toastParts` title/line, `FloatingCard` shared with notices, `GlyphTile`, `NoticePill`, `glyphInk`; the host sits at the top in `PrismShell` and `BroadcastActivity`), top notices (`TopBanner(actions = BannerAction…, framed)` on the same card: the compact ask used by `IncomingFiles`), error/warning marks and notes |
 | `Media.kt`, `Skeleton.kt`, `TransferRate.kt` | Player controls, loading skeletons, speed/time left |
+| `AccountChip.kt` | rc33 (N-307): `AccountChip` (32 dp account photo in its colour ring, a swap mark, 48 dp touch), `accountRing`, the swipe that switches accounts on a photo (`swipeToSwitch`, `swipeShown`, `SwipeSwitch`); the colours are `PrismColors.account` in `Tokens.kt` |
 | `ClockDial.kt` | A 12-hour clock face with one draggable hand (beta97: Pick a time…) |
 | `CodeBoxes.kt`, `PinField.kt`, `SecureKeys.kt`, `SecretEntry.kt` | Code boxes and copy, PRISM's own PIN pad and keyboard |
 | `PrismMark.kt` (generated: `tools/logo/`, keep `PrismMark.kt.in` in step) | The logo |
@@ -336,6 +343,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | `MediaEngine.kt` | Media, Hub (broadcast tracks, screen cast), `MediaIndex` | downloads and broadcasts |
 | Player (section 6) | Media, Files, Cloud, Hub Watch | playback everywhere |
 | `cloud/CloudStreams.kt` | Cloud, Player | cloud playback |
+| `CloudAccountsUi.kt` (`rememberShownCloud`, `AccountRow`), `design/AccountChip.kt` | Cloud, frame (top bar, You), Files (backed-up marks) | which account a screen shows, switching |
 | `IncomingFiles.kt`, `ShareNotices.kt` | Hub, frame (all sides) | notices and the transfer ring |
 | `TabDots.kt` | frame ← Hub (`Sharing`), Media (downloads), Cloud (transfers); Share, Broadcast, Backup sections | red dots |
 | `Models.kt` (`Preferences`, `GrabStore`) | everything | settings, queue |

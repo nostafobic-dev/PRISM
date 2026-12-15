@@ -168,7 +168,9 @@ private fun StartOverDialog(cloud: Cloud, close: () -> Unit) {
     val toast = LocalToast.current
     var typed by remember { mutableStateOf("") }
     var keep by remember { mutableStateOf(false) }
-    GlassDialog(onDismiss = close, title = "Start over with a new cloud?", actions = {
+    // rc33: with two or more accounts, which account's cloud starts over (the others aren't touched).
+    val named = accountNamed(cloud)
+    GlassDialog(onDismiss = close, title = if (named != null) "Start over $named's cloud?" else "Start over with a new cloud?", actions = {
         GlassButton("Cancel", close, icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton("Start over", {
             SafeLock.confirm(context, "Start over with a new cloud") { ok, _ ->
@@ -183,6 +185,7 @@ private fun StartOverDialog(cloud: Cloud, close: () -> Unit) {
         }, kind = ButtonKind.Danger, enabled = typed.trim() == "DELETE")
     }) {
         ErrorNote("This can't be undone. PRISM loses every file in this cloud and in its Safe, on every phone. Encrypted files can't be opened by anyone without the passphrase or the recovery key.")
+        if (named != null) Note("Only $named's cloud starts over. Your other accounts and their clouds aren't touched.")
         ToggleRow("Keep the old channel in Telegram",
             if (keep) "It's renamed \"PRISM Cloud (old)\" and PRISM stops opening it. Files from normal folders can still be saved from it in Telegram."
             else "Off: the PRISM Cloud channel and everything in it is deleted from your Telegram.", keep, { keep = it })

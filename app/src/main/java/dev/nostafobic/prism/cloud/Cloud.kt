@@ -339,6 +339,8 @@ class Cloud private constructor(internal val context: Context, val accountId: St
         internal const val SAFE_FINGER_OFF = "safeFingerOff"
         internal const val PROFILE_NAME = "profileName"
         internal const val PROFILE_USER = "profileUser"
+        /** rc33: the Telegram user id, to find the same account signed in twice. */
+        internal const val PROFILE_ID = "profileId"
         internal const val SAFE_INDEX_PURPOSE = "prism-safe-index-v1"
         /** How long TDLib may keep trying to connect before the account photo says "No connection" (beta28). */
         internal const val STUCK_MS = 20_000L

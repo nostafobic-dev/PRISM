@@ -13,6 +13,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -78,6 +79,9 @@ import dev.nostafobic.prism.design.Note
 import dev.nostafobic.prism.design.ErrorNote
 import dev.nostafobic.prism.design.Prism
 import dev.nostafobic.prism.design.PrismColors
+import dev.nostafobic.prism.design.accountRing
+import dev.nostafobic.prism.design.swipeShown
+import dev.nostafobic.prism.design.swipeToSwitch
 import dev.nostafobic.prism.design.PrismIcon
 import dev.nostafobic.prism.design.PrismRadius
 import dev.nostafobic.prism.design.PrismSpace
@@ -137,12 +141,20 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     // beta79 (owner chose "new photos at once"): while PRISM is open, photos that reach the cloud (from this phone or
     // another) are sorted into the cloud's albums within seconds, whatever screen is showing. Nothing runs collecting
     // until the cloud changes.
-    LaunchedEffect(Unit) {
-        val cloud = dev.nostafobic.prism.cloud.Cloud.get(context)
+    // rc33 (N-305 Part B): the albums are the account on screen's; after a switch they're sorted again from its cloud
+    // once it's open.
+    remember { dev.nostafobic.prism.cloud.CloudAccounts.load(context) }
+    val shownAccount by dev.nostafobic.prism.cloud.CloudAccounts.shown.collectAsState()
+    val firstAccount = remember { shownAccount }
+    LaunchedEffect(shownAccount) {
+        val cloud = dev.nostafobic.prism.cloud.Cloud.of(context, shownAccount)
         val albums = dev.nostafobic.prism.photos.PhotoAlbums
+        var switched = shownAccount != firstAccount
         cloud.version.collect {
-            if (albums.isOn(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) && albums.cloudOpen(cloud))
-                albums.refresh(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) { albums.cloudItems(cloud) }
+            if (albums.isOn(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) && albums.cloudOpen(cloud)) {
+                if (switched) { switched = false; albums.sortAgain(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) { albums.cloudItems(cloud) } }
+                else albums.refresh(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) { albums.cloudItems(cloud) }
+            }
         }
     }
     var memory by rememberSaveable { mutableStateOf("") }
@@ -156,16 +168,22 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     var tour by rememberSaveable { mutableStateOf(false) }
     val toast = remember { ToastState() }
     val collapse = remember { TitleCollapse() }
-    val cloud = remember { Cloud.get(context) }
+    // rc33: the account on screen's (a swipe on its photo puts another on screen).
+    val cloud = rememberShownCloud()
+    val accounts = rememberAccounts()
     // beta59: sending and receiving save into Received and notify a joined phone of files sent to it.
     remember { Sharing.attach(context) }
     val profile by cloud.profile.collectAsState()
     // beta28: a red mark on the account photo when the session ended or Telegram can't be reached.
     val problem by cloud.problem.collectAsState()
     // beta51: back on screen, a cloud link that isn't connected tries again at once (not at TDLib's next try).
-    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+    androidx.lifecycle.compose.LifecycleResumeEffect(cloud) {
         cloud.onForeground()
         onPauseOrDispose { }
+    }
+    // rc33: the same Telegram account signed in twice: the later one is signed out again, and this says why.
+    LaunchedEffect(Unit) {
+        dev.nostafobic.prism.cloud.CloudAccounts.duplicates.collect { handle -> toast.show("$handle is already on this phone", error = true) }
     }
     val page = Destination.fromRoute(route)
     val side = page.side
@@ -179,8 +197,9 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
             store.downloads.map { jobs -> jobs.filter { it.state.active }.map { it.id }.toSet() }.distinctUntilChanged()
                 .collect(DotSources::downloads)
         }
+        // rc33: every account's transfers (an account not on screen keeps uploading).
         launch {
-            cloud.transfers.map { all ->
+            Cloud.allTransfers().map { all ->
                 all.filter { it.state == CloudTransfer.State.Running || it.state == CloudTransfer.State.Waiting }.map { it.id }.toSet()
             }.distinctUntilChanged().collect(DotSources::transfers)
         }
@@ -272,7 +291,9 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                             // beta87 (owner): the icon is offered for the theme now showing, or (Auto) asked to follow.
                             AppIcons.themeChosen(context, value, prefs.dayLook, prefs.nightLook)
                         }
-                        if (side == Side.Cloud) ProfileButton(profile, problem) { you = true } else YouButton(profile, problem) { you = true }
+                        if (side == Side.Cloud) ProfileButton(profile, problem, ring = if (accounts.size > 1) accountColour(cloud.accountId) else null,
+                            onStep = if (accounts.size > 1) ({ step -> stepAccount(context, step) }) else null) { you = true }
+                        else YouButton(profile, problem) { you = true }
                     }
                 },
                 mini = if (playing && !safePlaying) ({ modifier -> MiniPlayer(modifier) }) else null,
@@ -576,20 +597,30 @@ internal fun HubIndicator(onClick: () -> Unit) {
 
 /** The Telegram account (photo and @username) where Settings used to be; "Sign in" when PRISM Cloud isn't connected. */
 @Composable
-internal fun ProfileButton(profile: CloudProfile?, problem: CloudProblem?, onClick: () -> Unit) {
+internal fun ProfileButton(profile: CloudProfile?, problem: CloudProblem?, ring: androidx.compose.ui.graphics.Color? = null,
+    onStep: ((Int) -> Boolean)? = null, onClick: () -> Unit) {
     val pill = RoundedCornerShape(PrismRadius.control)
+    // rc33 (owner: "swipe account bar (upper right corner) to switch accounts like google", N-305/N-307): with two or
+    // more accounts a swipe on it, sideways or up and down, puts the next or previous account on screen: the photo
+    // and name slide out the way the finger went and the next come in from the other side, with a tick. A tap still
+    // opens You. [ring]: the account's colour round its photo.
+    val swipe = dev.nostafobic.prism.design.rememberSwipeSwitch()
     Row(
-        Modifier.heightIn(min = 44.dp).prismClickable(label = "Profile and app settings", depth = 0.94f, shape = pill, onClick = onClick)
+        Modifier.heightIn(min = 44.dp)
+            .swipeToSwitch(swipe, enabled = onStep != null) { onStep?.invoke(it) == true }
+            .prismClickable(label = "Profile and app settings", depth = 0.94f, shape = pill, onClick = onClick)
             .chromeTint(pill).padding(start = 4.dp, end = PrismSpace.m, top = 4.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Avatar(profile, 34.dp, problem)
-        // beta28: the reason, in a word or two, where the username goes while something's wrong.
-        val shown = problem?.takeIf { profile != null }
-        androidx.compose.animation.Crossfade(shown, label = "Account line") { now ->
-            if (now != null) PrismText(now.label, style = Prism.type.label, color = PrismColors.Fault, maxLines = 1, modifier = Modifier.widthIn(max = 128.dp))
-            else PrismText(profile?.handle ?: "Sign in", style = Prism.type.label, maxLines = 1, modifier = Modifier.widthIn(max = 128.dp))
+        Row(Modifier.swipeShown(swipe), horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+            Avatar(profile, 34.dp, problem, ring)
+            // beta28: the reason, in a word or two, where the username goes while something's wrong.
+            val shown = problem?.takeIf { profile != null }
+            androidx.compose.animation.Crossfade(shown, label = "Account line") { now ->
+                if (now != null) PrismText(now.label, style = Prism.type.label, color = PrismColors.Fault, maxLines = 1, modifier = Modifier.widthIn(max = 128.dp))
+                else PrismText(profile?.handle ?: "Sign in", style = Prism.type.label, maxLines = 1, modifier = Modifier.widthIn(max = 128.dp))
+            }
         }
     }
 }
@@ -603,12 +634,15 @@ internal fun CloudProblem.detail(): String = when (this) {
     CloudProblem.Error -> "PRISM Cloud ran into a problem. The Cloud side says what happened."
 }
 
-/** The account photo, its initials, or a person icon; with a red mark at its corner while [problem] is set (beta28). */
+/**
+ * The account photo, its initials, or a person icon; with a red mark at its corner while [problem] is set (beta28).
+ * rc33: [ring], the account's colour round it (with two or more accounts, owner's suggestion 3).
+ */
 @Composable
-internal fun Avatar(profile: CloudProfile?, size: Dp, problem: CloudProblem? = null) {
+internal fun Avatar(profile: CloudProfile?, size: Dp, problem: CloudProblem? = null, ring: androidx.compose.ui.graphics.Color? = null) {
     val photo = profile?.photo
     Box(Modifier.size(size)) {
-        Box(Modifier.fillMaxSize().clip(CircleShape).background(if (photo == null && profile != null) PrismColors.Accent else PrismColors.Well),
+        Box(Modifier.fillMaxSize().accountRing(ring).clip(CircleShape).background(if (photo == null && profile != null) PrismColors.Accent else PrismColors.Well),
             contentAlignment = Alignment.Center) {
             when {
                 photo != null -> Image(remember(photo) { photo.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -702,7 +736,8 @@ internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfil
 @Composable
 private fun AccountCard(profile: CloudProfile?, problem: CloudProblem?, side: Side, cloudSettings: () -> Unit, connect: () -> Unit, background: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val cloud = remember { Cloud.get(context) }
+    val cloud = rememberShownCloud()
+    val accounts = rememberAccounts()
     var reconnecting by rememberReconnecting(problem)
     val phase by cloud.phase.collectAsState()
     val version by cloud.version.collectAsState()
@@ -713,7 +748,7 @@ private fun AccountCard(profile: CloudProfile?, problem: CloudProblem?, side: Si
         verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
         Row(Modifier.fillMaxWidth().then(if (opens) Modifier.clip(corner).prismClickable(label = "Account and cloud settings", shape = corner, onClick = cloudSettings) else Modifier),
             horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(profile, 56.dp, problem)
+            Avatar(profile, 56.dp, problem, ring = if (accounts.size > 1) accountColour(cloud.accountId) else null)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
                 PrismText(profile?.name?.ifBlank { null } ?: if (profile == null) "Not signed in" else "Telegram account", style = Prism.type.headline)
                 Note(when {
@@ -740,6 +775,14 @@ private fun AccountCard(profile: CloudProfile?, problem: CloudProblem?, side: Si
         if (side != Side.Cloud) {
             if (profile == null) GlassButton("Connect Telegram", connect, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
             else if (problem == CloudProblem.SignedOut) GlassButton("Log in again", connect, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
+        }
+        // rc33 (N-305 Part B): every account on this phone; a tap puts it on screen (the card then shows it).
+        if (accounts.size > 1) {
+            GlassDivider()
+            dev.nostafobic.prism.design.SectionLabel("Other accounts", "${accounts.size} on this phone", R.drawable.ic_person)
+            Column(Modifier.selectableGroup()) {
+                accounts.filter { it != cloud.accountId }.forEach { id -> AccountRow(id, shown = false) { dev.nostafobic.prism.cloud.CloudAccounts.show(context, id) } }
+            }
         }
         // What's stored: Telegram sets no limit, so a size and a count, not a bar.
         if (usage != null && usage.second > 0) {

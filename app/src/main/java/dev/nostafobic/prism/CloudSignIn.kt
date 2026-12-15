@@ -127,7 +127,9 @@ private fun stepOrder(phase: CloudPhase): Int = when (phase) {
 internal fun CloudSetup(cloud: Cloud, phase: CloudPhase) {
     var consent by remember { mutableStateOf(false) }
     PrismPage {
-        LargeTitle("Cloud", "Back up and organise files in your own Telegram, encrypted on this phone.")
+        // rc33 (N-305 Part B): the account chip (another account while this one starts or signs in), and Cancel while adding one.
+        LargeTitle("Cloud", "Back up and organise files in your own Telegram, encrypted on this phone.", trailing = accountChip())
+        AddingPanel(cloud)
         // Steps slide in from the side they come from; errors on the same step update in place.
         AnimatedContent(
             targetState = phase,

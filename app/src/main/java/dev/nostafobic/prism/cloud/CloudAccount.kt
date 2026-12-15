@@ -19,6 +19,7 @@ import dev.nostafobic.prism.cloud.Cloud.TidyState
 import dev.nostafobic.prism.cloud.Cloud.Companion.CONNECTED
 import dev.nostafobic.prism.cloud.Cloud.Companion.PROFILE_NAME
 import dev.nostafobic.prism.cloud.Cloud.Companion.PROFILE_USER
+import dev.nostafobic.prism.cloud.Cloud.Companion.PROFILE_ID
 import dev.nostafobic.prism.cloud.Cloud.Companion.MASTER
 import dev.nostafobic.prism.cloud.Cloud.Companion.INDEX
 import dev.nostafobic.prism.cloud.Cloud.Companion.KEYCHAIN_SEEN
@@ -80,13 +81,19 @@ internal fun Cloud.savedProfile(): CloudProfile? {
     return CloudProfile(name, secrets.text(PROFILE_USER).orEmpty(), photo)
 }
 
-internal fun Cloud.loadProfile(client: Telegram, me: TdApi.User) {
+/**
+ * Keeps the account's name, username and photo. rc33: also its Telegram user id; false when the same Telegram account
+ * is already on this phone under an earlier account, which then stays and this one is signed out ([CloudAccounts.checkTwin]).
+ */
+internal fun Cloud.loadProfile(client: Telegram, me: TdApi.User): Boolean {
     val username = me.usernames?.activeUsernames?.firstOrNull().orEmpty()
     val name = listOf(me.firstName, me.lastName).filter { it.isNotBlank() }.joinToString(" ")
+    if (!CloudAccounts.checkTwin(context, accountId, me.id, if (username.isNotBlank()) "@$username" else name.ifBlank { "This account" })) return false
+    secrets.putPlain(PROFILE_ID, me.id.toString())
     secrets.putText(PROFILE_NAME, name)
     secrets.putText(PROFILE_USER, username)
     profileState.update { CloudProfile(name, username, it?.photo) }
-    val small = me.profilePhoto?.small ?: run { photoFile.delete(); profileState.update { it?.copy(photo = null) }; return }
+    val small = me.profilePhoto?.small ?: run { photoFile.delete(); profileState.update { it?.copy(photo = null) }; return true }
     scope.launch {
         val file = runCatching { client.send(TdApi.DownloadFile(small.id, 1, 0, 0, true)) }.getOrNull() ?: return@launch
         val path = file.local.path.takeIf { file.local.isDownloadingCompleted } ?: return@launch
@@ -94,6 +101,7 @@ internal fun Cloud.loadProfile(client: Telegram, me: TdApi.User) {
         val photo = runCatching { BitmapFactory.decodeFile(path) }.getOrNull() ?: return@launch
         profileState.update { it?.copy(photo = photo) }
     }
+    return true
 }
 
 /** Signs this phone out of Telegram and forgets the cloud's keys here. The cloud itself stays in Telegram. */
@@ -141,7 +149,7 @@ private fun Cloud.signOutHere(client: Telegram?, phase: CloudPhase, sendLogOut: 
     safeKeychain = null
     watcher?.invoke(); watcher = null
     secrets.clear(CONNECTED, MASTER, INDEX, KEYCHAIN_SEEN, KEYCHAIN_AT, CHANNEL, DB_KEY, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_RESETS,
-        SAFE_KEY, SAFE_FINGER_OFF, PROFILE_NAME, PROFILE_USER)
+        SAFE_KEY, SAFE_FINGER_OFF, PROFILE_NAME, PROFILE_USER, PROFILE_ID)
     photoFile.delete()
     // beta77: the cloud's photo albums go with it (rc32: they're sorted from the account on screen's cloud).
     if (accountId == CloudAccounts.shownId(context)) runCatching { dev.nostafobic.prism.photos.PhotoAlbums.forget(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) }

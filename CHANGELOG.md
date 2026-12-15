@@ -2,6 +2,45 @@
 
 Newest first.
 
+## 2.0.0-rc33 · 2026-12-15
+
+The owner: "Start part B" (several accounts, part B: switching and adding, with the colour ring and searching every account at once that they said yes to).
+
+**Switching accounts**
+- Why: your words for the feature: "switch between multiple accounts with one click", "swipe account bar (upper right corner) to switch accounts like google", "a compact account switch in the cloud's explorer, videos, pictures, documents and everywhere".
+- Swipe on your photo in the Cloud side's top bar, sideways or up and down: the next account's photo and name slide in, with a tick. Swiping the other way goes back. A tap still opens You.
+- With two or more accounts, a small round photo sits at the top right of Files, a folder, Photos, Videos, Audio, Documents, Search and Backup. With two accounts a tap switches to the other; with more, it opens the list of accounts. A swipe on it works too.
+- The page swaps to the same place in the other account: a folder is found there by its path (Trips › 2024), Photos stays Photos; a folder the other account doesn't have shows its home.
+- The account you leave locks its Safe. Each account keeps its own Safe, with its own PIN or password and fingerprint.
+- Each account has a colour, a thin ring round its photo (blue, green, amber, violet, pink, teal), the same in every theme and kept when accounts come and go. With one account there's no ring and no chip, so nothing changes.
+
+**Adding an account, and Settings**
+- Cloud › Settings: the account card has a round switch button on its right. It lists the accounts (the one on screen ticked, a red mark on one with a problem, "Asleep" for one resting) and Add account.
+- **Add account** at the bottom of Settings: the new account's sign-in opens on Files (phone, code, password or QR, then its own passphrase or recovery key). Your other accounts stay signed in and unlocked. Cancel (or Back) gives up and puts the account you were on back on screen.
+- With two or more accounts, the actions say which account they're for: **Sign out of @handle** (that account leaves PRISM, the next one comes on screen, its files stay in Telegram), **Forget @handle's key on this phone** (the others stay unlocked), and Start over names the account whose cloud starts over.
+- Signing in to an account that's already on this phone signs the second copy out again and says "@handle is already on this phone".
+- You: the account card shows the account on screen with its ring and lists your other accounts; a tap switches.
+
+**Search all accounts**
+- Search has "This account" and "All accounts" (with two or more accounts). All accounts searches every account's cloud at once, on this phone, and each result says whose it is ("@bea · Cloud / Receipts"). Opening a folder from another account switches to it. The Safes aren't searched.
+
+**Also**
+- The red dots on the Cloud tabs count every account's transfers. The cloud's photo albums are sorted again from the account on screen after a switch. The "backed up" marks on the Files side follow the account on screen (part C makes them every account's).
+- Folder backup still goes to your first account; part C (rc34) lets each folder choose.
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc33 (341)`.
+- [ ] With one account, nothing looks different: no ring, no small photo on the pages, "Sign out of Telegram" as before.
+- [ ] Cloud › Settings → **Add account** at the bottom: the sign-in opens; sign in with your second Telegram account, choose its passphrase (or enter it, if it already has a PRISM Cloud). Your first account stays signed in (switch back: no passphrase asked).
+- [ ] Start adding a third and press Cancel (or Back): you're back on the account you were on, and the list has two.
+- [ ] Swipe left, right, up and down on your photo in the top bar: the accounts change with a slide and a tick. A tap opens You.
+- [ ] Open a folder that both accounts have (same names), then tap the small photo at the top right: the other account opens in that folder. A folder only one has: the other opens on its home.
+- [ ] In the Safe of one account, switch: the other account opens on its cloud, and going back the first Safe asks to unlock.
+- [ ] Search → All accounts: results from both, each with its @handle. Open a folder from the other account: PRISM switches to it.
+- [ ] Settings → switch button: both accounts, the one on screen ticked. **Sign out of @second**: you're on the first, still signed in; the second is gone from the list. Add it back afterwards.
+- [ ] Sign in to the same Telegram account twice: "… is already on this phone", and the list keeps one.
+- [ ] After a few minutes on one account, the other shows "Asleep" in the list; switch to it: it opens in about a second. (If you can, send the beta log afterwards: it says how much memory the second account's Telegram takes.)
+
 ## 2.0.0-rc32 · 2026-12-15
 
 The owner (with a screenshot of the paused player): "Start building part a for multi account feature. And, the pause button of prisms video player doesn't look centralized fix it too." Their answers to the plan's suggestions: yes to searching every account at once, moving or copying between accounts, a colour ring per account, and an idle account going to sleep.

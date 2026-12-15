@@ -97,7 +97,16 @@ object PrismColors {
     val Cyan: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.blue
     /** Running, live, sent and saved (beta67: the theme's success colour, so it reads in every theme). */
     val Mint: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.success
+
+    /**
+     * rc33 (owner's suggestion 3, N-307): the Telegram accounts' colours, a ring round each account's photo. The same
+     * in every theme, so an account keeps its colour; each is at least 3:1 on light and dark pages (blue, green, amber,
+     * violet, pink, teal; never the fault red, which means a problem).
+     */
+    fun account(index: Int): Color = AccountColours[Math.floorMod(index, AccountColours.size)]
 }
+
+private val AccountColours = listOf(Color(0xFF3A7FE6), Color(0xFF1E9E5E), Color(0xFFC47A0A), Color(0xFF8B5CF0), Color(0xFFD64F92), Color(0xFF14899C))
 
 /** 4 dp spacing scale. Layouts use these steps only. */
 object PrismSpace {
