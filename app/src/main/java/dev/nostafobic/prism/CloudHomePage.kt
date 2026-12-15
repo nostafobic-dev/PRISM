@@ -78,8 +78,8 @@ internal fun CloudHomePage(cloud: Cloud, account: String, openSafe: () -> Unit, 
         CLOUD_KINDS.associate { (key, _) -> key to of(key) }
     }
     var newFolder by remember { mutableStateOf(false) }
-    val stars by dev.nostafobic.prism.cloud.CloudStars.ids.collectAsState()
-    LaunchedEffect(Unit) { dev.nostafobic.prism.cloud.CloudStars.load(context) }
+    val stars by cloud.stars.ids.collectAsState()
+    LaunchedEffect(cloud) { cloud.stars.load() }
     val starred = remember(all, stars) {
         val index = cloud.engine?.index
         all.filter { it.folder && it.id in stars }.sortedBy { it.name.lowercase() }

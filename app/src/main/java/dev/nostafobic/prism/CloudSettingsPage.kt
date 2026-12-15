@@ -84,7 +84,7 @@ private fun PhoneSpacePanel(cloud: Cloud) {
     val view = androidx.compose.ui.platform.LocalView.current
     val fly = dev.nostafobic.prism.design.LocalFlyFx.current
     val granted = dev.nostafobic.prism.files.PhoneFiles.granted
-    var freed by remember { mutableStateOf(dev.nostafobic.prism.cloud.PhoneSpace.freed(context)) }
+    var freed by remember { mutableStateOf(dev.nostafobic.prism.cloud.PhoneSpace.freed(context, cloud.place)) }
     var checking by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var found by remember { mutableStateOf<List<dev.nostafobic.prism.cloud.PhoneSpace.Copy>?>(null) }
     var bringing by remember { mutableStateOf(false) }
@@ -114,7 +114,7 @@ private fun PhoneSpacePanel(cloud: Cloud) {
             val engine = cloud.engine ?: return@GlassButton
             scope.launch {
                 looking = true
-                val list = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nostafobic.prism.cloud.PhoneSpace.phoneBackups(context, engine.index) } }.getOrDefault(emptyList())
+                val list = runCatching { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nostafobic.prism.cloud.PhoneSpace.phoneBackups(context, cloud.place, engine.index) } }.getOrDefault(emptyList())
                 looking = false
                 if (list.isEmpty()) toast.show("No backups from this phone in your cloud") else mine = list
             }
@@ -126,8 +126,8 @@ private fun PhoneSpacePanel(cloud: Cloud) {
             GlassButton("Delete from phone", {
                 found = null
                 scope.launch {
-                    val removed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nostafobic.prism.cloud.PhoneSpace.free(context, list) }
-                    freed = dev.nostafobic.prism.cloud.PhoneSpace.freed(context)
+                    val removed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nostafobic.prism.cloud.PhoneSpace.free(context, cloud.place, list) }
+                    freed = dev.nostafobic.prism.cloud.PhoneSpace.freed(context, cloud.place)
                     dev.nostafobic.prism.design.PrismHaptics.confirm(view)
                     toast.show("Freed ${size(removed.sumOf { it.size })} · ${removed.size} file${if (removed.size == 1) "" else "s"}", error = removed.size < list.size)
                 }
@@ -143,7 +143,7 @@ private fun PhoneSpacePanel(cloud: Cloud) {
         GlassButton("Bring back", {
             bringing = false
             fly.fly(R.drawable.ic_download, "tab:cloud-backup")
-            cloud.bringBack(freed) { n -> freed = dev.nostafobic.prism.cloud.PhoneSpace.freed(context); toast.show("$n file${if (n == 1) " is" else "s are"} back on this phone") }
+            cloud.bringBack(freed) { n -> freed = dev.nostafobic.prism.cloud.PhoneSpace.freed(context, cloud.place); toast.show("$n file${if (n == 1) " is" else "s are"} back on this phone") }
         }, kind = ButtonKind.Primary)
     }) { Note("${freed.size} file${if (freed.size == 1) "" else "s"} Free up space removed ${if (freed.size == 1) "is" else "are"} downloaded from your cloud to where ${if (freed.size == 1) "it was" else "they were"}. Their progress shows on Backup.") }
     mine?.let { list ->
@@ -209,11 +209,11 @@ private fun CloudSettingsContent(cloud: Cloud, addFolder: () -> Unit) {
             var measured by remember { mutableStateOf(0) }
             val copies by produceState<Long?>(null, measured) {
                 value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    listOf("cloud-open", "tdlib").sumOf { java.io.File(context.cacheDir, it).walkTopDown().filter { f -> f.isFile }.sumOf { f -> f.length() } }
+                    listOf("cloud-open", "tdlib").sumOf { cloud.place.cache(context, it).walkTopDown().filter { f -> f.isFile }.sumOf { f -> f.length() } }
                 }
             }
             GlassButton("Clear downloaded copies" + (copies?.takeIf { it >= 1L shl 20 }?.let { " · " + android.text.format.Formatter.formatShortFileSize(context, it) } ?: ""), {
-                java.io.File(context.cacheDir, "cloud-open").deleteRecursively()
+                cloud.place.cache(context, "cloud-open").deleteRecursively()
                 cloud.trimTelegramCache(manual = true) { left ->
                     measured++
                     toast.show(if (left == null) "Copies of opened files were removed. Telegram's cache is cleared once nothing is uploading or playing."

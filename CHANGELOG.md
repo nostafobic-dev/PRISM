@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 2.0.0-rc32 · 2026-12-15
+
+The owner (with a screenshot of the paused player): "Start building part a for multi account feature. And, the pause button of prisms video player doesn't look centralized fix it too." Their answers to the plan's suggestions: yes to searching every account at once, moving or copying between accounts, a colour ring per account, and an idle account going to sleep.
+
+**The play button, centred**
+- Why: measured in your screenshot. The play triangle sat about 3.5 dp right of the ring's centre. The icon sets draw their triangle right of the middle already (to look centred on its own), and PRISM pushed it a little further, so the two added up.
+- Now each icon style's triangle is placed by its own measure: its box sits a twelfth of its width right of the centre, half way between "box centred" (looks too far left) and "point of balance centred" (looks too far right). The same button is on the video player and on a song's player page. The pause bars were already centred.
+
+**Several accounts, part A: the engine (nothing new on screen yet)**
+- Why: the first of three parts. Each Telegram account needs its own sign-in, keys, folder list, Safe and files on this phone, and PRISM kept one of each.
+- Now each account keeps its own: its Telegram session and files, its cloud's keys and cached folder list, its Safe (with its own fingerprint key), starred folders, previews, opened copies, upload places and Free up space list. The account you have keeps everything where it always was, so updating changes nothing and signs nothing out.
+- The phone's Telegram app ID is shared by every account.
+- Playing from the cloud: an address now says which account it's from. Your account's addresses stay exactly as they were, so Continue watching keeps playing them.
+- An account that isn't on screen and has nothing to do for 5 minutes closes its connection to Telegram to save memory and battery (its Safe locks). It opens again by itself in about a second for a video, a backup, an upload to carry on, or when you switch to it.
+- The cloud's notification and its Stop all count every account's transfers.
+- Folder backup keeps going to your first account until part C lets each folder pick its own.
+- Up to five accounts. Adding, switching and signing out of one come in part B (rc33).
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc32 (340)`.
+- [ ] Pause a video (in full screen and in the small player): the play triangle looks centred in its ring. Try it with two icon styles (**You → Style → Icons**, e.g. Light and PRISM).
+- [ ] After updating, open Cloud: you're still signed in and unlocked, your folders, stars, previews and Safe are as before (Safe: PIN or password and fingerprint still open it).
+- [ ] A video in **Continue watching** that you started from the cloud before updating still plays from where you left it.
+- [ ] Upload something and lock the screen: the notification shows it and Cancel stops it. Folder backup still runs.
+- [ ] **Settings → Clear downloaded copies** and **Free up space / Bring back** work as before.
+
 ## 2.0.0-rc31 · 2026-12-14
 
 The owner (with a screen recording and two screenshots): "Fix the transition effect while minimizing a video, the screen should stay static without showing any transition effect or black flash screen that feels like stuttering. Look for similar issues and fix them all. Also, the audio text went vertical suddenly … This is only happening with the larger ones. … Also, prism doesn't remember which subtitle I used last time (talking about individual video)." The same message asked for several Telegram accounts at once: that is planned (N-305) and is built from rc32, in parts.

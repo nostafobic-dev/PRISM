@@ -149,7 +149,7 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
             if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(uri)) {
                 val embedded = controller?.mediaMetadata?.artworkData?.takeUnless { SafeMedia.isSafe(uri.toString()) }
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    embedded?.let(PlayerArt::fromBytes) ?: dev.nostafobic.prism.cloud.Cloud.get(context).coverFor(uri)
+                    embedded?.let(PlayerArt::fromBytes) ?: dev.nostafobic.prism.cloud.CloudStreams.cloudFor(context, uri).coverFor(uri)
                 }?.asImageBitmap()
             } else Thumbnails.load(context, LibraryItem(uri, state.title, "audio/*", 0, 0, ""))
         }.getOrNull()

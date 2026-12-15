@@ -125,12 +125,12 @@ class Beta72Test {
 
     @Test fun aSafeFilesAddressCarriesOnlyItsExtension() {
         val node = CloudNode("abc", "", "Passport scan.mp4", folder = false, encrypted = true)
-        val safe = CloudStreams.uri(CloudSpace.Safe, node)
+        val safe = CloudStreams.uri(CloudSpace.Safe, node, dev.nostafobic.prism.cloud.CloudAccounts.FIRST)
         assertEquals("file.mp4", safe.lastPathSegment)
         assertFalse(safe.toString().contains("Passport"))
         assertEquals(CloudSpace.Safe to "abc", CloudStreams.parse(safe))
         // The main cloud keeps the name (its notification shows it anyway).
-        assertEquals("Passport scan.mp4", CloudStreams.uri(CloudSpace.Cloud, node).lastPathSegment)
+        assertEquals("Passport scan.mp4", CloudStreams.uri(CloudSpace.Cloud, node, dev.nostafobic.prism.cloud.CloudAccounts.FIRST).lastPathSegment)
         assertEquals("file", CloudStreams.safeName("README"))
         assertEquals("file", CloudStreams.safeName("odd.ext with spaces"))
         assertNull(CloudStreams.parse(android.net.Uri.parse("https://example.com/a.mp4")))

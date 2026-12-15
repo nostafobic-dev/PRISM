@@ -90,7 +90,7 @@ fun Cloud.moveAcross(ids: List<String>, from: CloudSpace, to: CloudSpace, parent
     transferJob(items.map { it.first.id }, from == CloudSpace.Safe || to == CloudSpace.Safe) {
         var moved = 0
         var failed = 0
-        val cache = File(context.cacheDir, "move").apply { mkdirs() }
+        val cache = place.cache(context, "move").apply { mkdirs() }
         for ((transfer, item) in items) queue.withLock {
             ensureActive()
             if (skipStopped(transfer.id)) return@withLock

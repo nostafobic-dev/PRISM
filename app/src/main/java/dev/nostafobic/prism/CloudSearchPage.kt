@@ -63,7 +63,7 @@ internal fun CloudSearchPage(cloud: Cloud, openFolder: (String) -> Unit) {
                         if (node.folder) openFolder(node.id)
                         // beta32: a song found by search streams too (beta33: and a video).
                         else if (node.kind == CloudNode.Kind.Audio || node.kind == CloudNode.Kind.Video)
-                            PlayerActivity.open(context, listOf(dev.nostafobic.prism.cloud.CloudStreams.uri(CloudSpace.Cloud, node)), listOf(node.name))
+                            PlayerActivity.open(context, listOf(dev.nostafobic.prism.cloud.CloudStreams.uri(CloudSpace.Cloud, node, cloud.accountId)), listOf(node.name))
                         else scope.launch {
                             runCatching {
                                 val file = cloud.fetchToCache(node)

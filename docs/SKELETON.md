@@ -183,10 +183,17 @@ notices on every side via `IncomingFiles`/`ShareNotices`; rc4: send/receive noti
 `Cloud` is one class spread over several files (N-265): `Cloud.kt` holds its state, start-up and constants; each
 part file adds its functions as extensions (`fun Cloud.upload(…)`), so `cloud.upload(…)` reads as before. A caller
 outside `cloud/` imports each function it uses (`import dev.nostafobic.prism.cloud.upload`).
+rc32 (N-305/N-306): one `Cloud` per Telegram account. `Cloud.of(context, id)` is an account's; `Cloud.get(context)` is
+the account on screen (`CloudAccounts.shown`). Each keeps its state under its own names (`cloud.place`, an
+`AccountPlace`: the first account, id `0`, keeps the names from before; others add `-<id>`). Background work names
+its account: streams by the address's `?a=`, folder backup by `CloudAccounts.backupAccount`, the notification over
+`Cloud.allTransfers()`.
 
 ```
 Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePhase, CloudTransfer, CloudProblem;
           the Cloud class's state, init, changed(), constants)
+ ├─ CloudAccounts.kt    rc32: the accounts (list, on screen, add/remove up to 5, `resumeAll`), `AccountPlace` (each
+ │                      account's names), idle sleep (`watchSleep`, `sleep`, `busyNow`), `close`
  ├─ CloudConnection.kt  link health (problem mark), the phone's network, reconnect/resume, starting TDLib, app ID
  ├─ CloudAuth.kt        Telegram sign-in: phone, code, password, email, QR; error wording (friendly)
  ├─ CloudChannel.kt     opening the cloud: find or make the channel, its key message, create/unlock/recovery,
@@ -215,8 +222,8 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  ├─ CameraBackup.kt  folder backup (WorkManager: hourly check + new-file wake-up, `ensureScheduled` at start, rc13), skip already-uploaded files, the "Backup complete" notice;
  │                   rc20: the running pass's notification (`backupNotice`, `Pass`: bar, bytes, speed, Stop = `CameraBackupStopReceiver`)
  ├─ PhoneSpace.kt    Free up space (exact copies), Bring back list, this phone's backups (beta96)
- ├─ CloudStars.kt    starred cloud folders (ids, this phone; beta97)
- ├─ CloudStreams.kt  prism-cloud:// data source: play songs/videos from the cloud, decrypted in memory
+ ├─ CloudStars.kt    starred cloud folders (ids, this phone; beta97); rc32: one per account (`cloud.stars`)
+ ├─ CloudStreams.kt  prism-cloud:// data source: play songs/videos from the cloud, decrypted in memory; rc32: `?a=<account>`, `cloudFor(uri)`
  ├─ CloudService.kt  foreground service while transfers run (`noticeRows`: a folder backup's rows are on the backup's own notification, rc20)
  └─ Countries.kt     calling codes for sign-in
 ```
@@ -229,7 +236,8 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
 **Tests:** `CloudTest` (engine, crypto, index, backup; in-memory backend), `SafeScreensTest`, `SafeLockTypesTest`,
 `SecureKeysTest`, `Beta28Test`, `Beta34Test`, `Beta35Test`, `Beta51Test`, `Beta56Test`, `Beta72Test`, `Beta77Test`,
 `Beta79Test`, `Beta80Test`, `Beta88Test`, `Rc3Test` (Backup's views), `Rc20Test` (the folder backup notification),
-`Rc26Test` (downloads beside uploads, taken names, one row's Stop, PRISM's storage), `Rc26UiTest` (a held card's lift shadow stays outside see-through cards; the Cloud card's compact buttons at large text).
+`Rc26Test` (downloads beside uploads, taken names, one row's Stop, PRISM's storage), `Rc26UiTest` (a held card's lift shadow stays outside see-through cards; the Cloud card's compact buttons at large text),
+`Rc32Test` (accounts: separate state, the first account's old names, stream addresses, add/remove, sleep, every account's transfers).
 
 ---
 

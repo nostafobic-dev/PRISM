@@ -359,7 +359,7 @@ class PlayerActivity : ComponentActivity() {
         val cloud = dev.nostafobic.prism.cloud.CloudStreams.isCloud(entry.uri)
         val embedded = if (cloud && !SafeMedia.isSafe(entry.uri.toString())) controller?.mediaMetadata?.artworkData else null
         val bitmap = withContext(Dispatchers.IO) {
-            if (cloud) embedded?.let(PlayerArt::fromBytes) ?: runCatching { dev.nostafobic.prism.cloud.Cloud.get(this@PlayerActivity).coverFor(entry.uri) }.getOrNull()
+            if (cloud) embedded?.let(PlayerArt::fromBytes) ?: runCatching { dev.nostafobic.prism.cloud.CloudStreams.cloudFor(this@PlayerActivity, entry.uri).coverFor(entry.uri) }.getOrNull()
             else PlayerArt.load(this@PlayerActivity, entry.uri, audio)
         }
         art = if (audio) bitmap?.asImageBitmap() else null
@@ -368,7 +368,7 @@ class PlayerActivity : ComponentActivity() {
 
     private suspend fun thumbnail(entry: QueueEntry): ImageBitmap? =
         // beta43: cloud songs in the queue show their covers too.
-        if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(entry.uri)) dev.nostafobic.prism.cloud.Cloud.get(this).coverFor(entry.uri)?.asImageBitmap()
+        if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(entry.uri)) dev.nostafobic.prism.cloud.CloudStreams.cloudFor(this, entry.uri).coverFor(entry.uri)?.asImageBitmap()
         else Thumbnails.load(this, LibraryItem(entry.uri, entry.title, GrabFiles.mimeType(entry.title), 0, 0, ""))
 
     private val actions = object : PlayerActions {
@@ -392,7 +392,7 @@ class PlayerActivity : ComponentActivity() {
                 val uri = android.net.Uri.parse(item.mediaId)
                 controller?.pause()
                 // beta32: a streamed cloud song or video is downloaded whole first, then handed over like any file.
-                val cloud = dev.nostafobic.prism.cloud.Cloud.get(this@PlayerActivity)
+                val cloud = dev.nostafobic.prism.cloud.CloudStreams.cloudFor(this@PlayerActivity, uri)
                 val streamed = cloud.nodeFor(uri)
                 if (streamed != null) lifecycleScope.launch {
                     runCatching { cloud.fetchToCache(streamed.second, streamed.first) }

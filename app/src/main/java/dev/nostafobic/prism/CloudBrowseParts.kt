@@ -211,8 +211,8 @@ internal fun CloudVideoCard(cloud: Cloud, node: CloudNode, space: CloudSpace, mo
 
 
 /** beta95: a cloud video as the Library's item (its address streams from the cloud), for Continue watching. */
-internal fun cloudLibraryItem(space: CloudSpace, node: CloudNode) = LibraryItem(
-    dev.nostafobic.prism.cloud.CloudStreams.uri(space, node), node.name,
+internal fun cloudLibraryItem(space: CloudSpace, node: CloudNode, account: String) = LibraryItem(
+    dev.nostafobic.prism.cloud.CloudStreams.uri(space, node, account), node.name,
     node.mime.takeIf { it.startsWith("video/") } ?: "video/*", node.size, cloudDate(node), "Cloud",
     node.width, node.height, node.durationMs)
 

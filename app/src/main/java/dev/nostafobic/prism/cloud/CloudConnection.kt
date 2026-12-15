@@ -113,7 +113,8 @@ internal fun Cloud.watchNetwork() {
         update(now != null, if (now == null) TdApi.NetworkTypeNone() else typeOf(caps))
     }
     runCatching {
-        manager.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+        // rc32: kept, so a removed account lets go of it (Cloud.close).
+        networkCallback = object : android.net.ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: android.net.Network) = update(true, typeOf(manager.getNetworkCapabilities(network)))
             override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) = update(true, typeOf(caps))
             override fun onLost(network: android.net.Network) = update(false, TdApi.NetworkTypeNone())
@@ -125,7 +126,8 @@ internal fun Cloud.watchNetwork() {
                 PrismLog.i("cloud", if (blocked) "network: blocked for PRISM by the phone" else "network: PRISM may use it again")
                 if (!blocked) nudge("the phone let PRISM back online", force = true)
             }
-        })
+        }
+        manager.registerDefaultNetworkCallback(networkCallback!!)
     }.onFailure { PrismLog.w("cloud", "Can't follow the network: ${it.javaClass.simpleName}") }
 }
 
@@ -137,7 +139,7 @@ private fun Cloud.typeOf(caps: android.net.NetworkCapabilities?): TdApi.NetworkT
 }
 
 /** Whether this build already has a Telegram app ID (from the build) or the user saved one. */
-val Cloud.hasAppId get() = BuildConfig.TELEGRAM_API_ID != 0 || secrets.plain(API_ID) != null
+val Cloud.hasAppId get() = BuildConfig.TELEGRAM_API_ID != 0 || appSecrets.plain(API_ID) != null
 
 /** Waits until the cloud is signed in and unlocked (for background work). False on timeout or when it needs the user. */
 suspend fun Cloud.awaitReady(timeoutMs: Long): Boolean = kotlinx.coroutines.withTimeoutOrNull(timeoutMs) {
@@ -173,8 +175,8 @@ fun Cloud.saveAppId(id: String, hash: String) {
     val clean = hash.trim().lowercase()
     if (number == null || number <= 0) { phaseState.value = CloudPhase.AppId("The api_id is a number, like 1234567."); return }
     if (!Regex("[0-9a-f]{32}").matches(clean)) { phaseState.value = CloudPhase.AppId("The api_hash is 32 letters and digits (0–9, a–f)."); return }
-    secrets.putPlain(API_ID, number.toString())
-    secrets.putText(API_HASH, clean)
+    appSecrets.putPlain(API_ID, number.toString())
+    appSecrets.putText(API_HASH, clean)
     start()
 }
 
@@ -182,16 +184,17 @@ private fun Cloud.parameters(): TdApi.SetTdlibParameters {
     val dbKey = secrets.get(DB_KEY) ?: CloudCrypto.randomKey().also { secrets.put(DB_KEY, it) }
     return TdApi.SetTdlibParameters().apply {
         useTestDc = false
-        databaseDirectory = File(context.filesDir, "tdlib").absolutePath
-        filesDirectory = File(context.cacheDir, "tdlib").absolutePath
+        // rc32 (N-305): one TDLib database per account; the first account's is where it always was.
+        databaseDirectory = place.files(context, "tdlib").absolutePath
+        filesDirectory = place.cache(context, "tdlib").absolutePath
         databaseEncryptionKey = dbKey
         useFileDatabase = true
         useChatInfoDatabase = true
         // PRISM never keeps a local copy of the user's chats.
         useMessageDatabase = false
         useSecretChats = false
-        apiId = if (BuildConfig.TELEGRAM_API_ID != 0) BuildConfig.TELEGRAM_API_ID else secrets.plain(API_ID)!!.toInt()
-        apiHash = if (BuildConfig.TELEGRAM_API_ID != 0) BuildConfig.TELEGRAM_API_HASH else secrets.text(API_HASH).orEmpty()
+        apiId = if (BuildConfig.TELEGRAM_API_ID != 0) BuildConfig.TELEGRAM_API_ID else appSecrets.plain(API_ID)!!.toInt()
+        apiHash = if (BuildConfig.TELEGRAM_API_ID != 0) BuildConfig.TELEGRAM_API_HASH else appSecrets.text(API_HASH).orEmpty()
         systemLanguageCode = Locale.getDefault().language.ifBlank { "en" }
         deviceModel = "PRISM · ${Build.MANUFACTURER} ${Build.MODEL}".take(64)
         systemVersion = "Android ${Build.VERSION.RELEASE}"
@@ -202,15 +205,26 @@ private fun Cloud.parameters(): TdApi.SetTdlibParameters {
 internal fun Cloud.start() {
     if (telegram != null && telegram?.closed == false) return
     phaseState.value = CloudPhase.Starting
+    // rc32 (N-306): a woken account counts as busy from now, so it isn't put back to sleep at the next check.
+    busyAt = android.os.SystemClock.elapsedRealtime()
     val client = Telegram(::parameters)
     telegram = client
     authJob?.cancel()
     authJob = scope.launch {
         cleanup?.join()
+        val heapBefore = android.os.Debug.getNativeHeapAllocatedSize()
         runCatching { client.start() }.onFailure {
             phaseState.value = CloudPhase.Failed("Telegram's library couldn't start on this phone (${it.javaClass.simpleName}).")
             if (telegram === client) telegram = null
             return@launch
+        }
+        // rc32 (N-306): what another account's client costs, in the beta log (a JVM test can't load TDLib, so the
+        // owner's phone measures it): the native heap 15 s after it started, beside the others running.
+        launch {
+            delay(15_000)
+            val running = Cloud.live().count { it.telegram != null }
+            if (running > 1) PrismLog.i("accounts", "account $accountId: Telegram client started, native heap " +
+                "${(android.os.Debug.getNativeHeapAllocatedSize() - heapBefore) shr 20} MB more ($running clients running)")
         }
         // TDLib waits for a network instead of trying to connect while the phone has none (beta28).
         client.fire(TdApi.SetNetworkType(networkType))

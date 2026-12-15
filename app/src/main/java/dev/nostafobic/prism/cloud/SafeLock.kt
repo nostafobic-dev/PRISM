@@ -23,6 +23,9 @@ import javax.crypto.spec.GCMParameterSpec
 internal object SafeLock {
     private const val ALIAS = "prism.safe.biometric.v1"
 
+    /** rc32 (N-305): each account's Safe has its own fingerprint key; the first account's is the one it always had. */
+    private fun alias(place: AccountPlace) = place.name(ALIAS)
+
     /** Whether a strong fingerprint or face is set up. Never throws: if Android refuses to say, it's "no". */
     fun available(context: Context): Boolean = runCatching {
         context.getSystemService(BiometricManager::class.java)?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
@@ -31,12 +34,12 @@ internal object SafeLock {
     /** What to show when Android won't run a check at all (beta12: a missing permission closed PRISM here). */
     private const val REFUSED = "This phone wouldn't ask for your fingerprint or screen lock. Use your PIN or passphrase."
 
-    private fun key(create: Boolean): SecretKey? {
+    private fun key(alias: String, create: Boolean): SecretKey? {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-        (store.getKey(ALIAS, null) as? SecretKey)?.let { return it }
+        (store.getKey(alias, null) as? SecretKey)?.let { return it }
         if (!create) return null
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
-        generator.init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+        generator.init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
             .setBlockModes(KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
             .setKeySize(256)
             .setUserAuthenticationRequired(true)
@@ -46,13 +49,13 @@ internal object SafeLock {
         return generator.generateKey()
     }
 
-    fun forget() { runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(ALIAS) } }
+    fun forget(place: AccountPlace) { runCatching { KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(alias(place)) } }
 
     /** Asks for a fingerprint, then encrypts [secret] with the biometric key. Returns iv ‖ ciphertext. */
-    fun seal(context: Context, secret: ByteArray, done: (ByteArray?, String?) -> Unit) {
+    fun seal(context: Context, place: AccountPlace, secret: ByteArray, done: (ByteArray?, String?) -> Unit) {
         val cipher = try {
-            forget()
-            Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key(create = true)) }
+            forget(place)
+            Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key(alias(place), create = true)) }
         } catch (e: Exception) { done(null, "This phone can't keep a fingerprint key (${e.javaClass.simpleName})."); return }
         prompt(context, "Turn on fingerprint unlock", "Confirm it's you to unlock the Safe with your fingerprint", cipher) { ok, error ->
             if (!ok) done(null, error) else done(runCatching { cipher.iv + cipher.doFinal(secret) }.getOrNull(), null)
@@ -60,12 +63,12 @@ internal object SafeLock {
     }
 
     /** Asks for a fingerprint and decrypts what [seal] produced. */
-    fun open(context: Context, sealed: ByteArray, done: (ByteArray?, String?) -> Unit) {
+    fun open(context: Context, place: AccountPlace, sealed: ByteArray, done: (ByteArray?, String?) -> Unit) {
         val cipher = try {
-            val key = key(create = false) ?: run { done(null, "Fingerprint unlock was turned off. Use your passphrase."); return }
+            val key = key(alias(place), create = false) ?: run { done(null, "Fingerprint unlock was turned off. Use your passphrase."); return }
             Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, sealed, 0, 12)) }
         } catch (e: KeyPermanentlyInvalidatedException) {
-            forget(); done(null, "A fingerprint was added or removed on this phone, so fingerprint unlock was reset. Use your passphrase, then turn it on again."); return
+            forget(place); done(null, "A fingerprint was added or removed on this phone, so fingerprint unlock was reset. Use your passphrase, then turn it on again."); return
         } catch (e: Exception) { done(null, "Fingerprint unlock isn't available right now. Use your passphrase."); return }
         prompt(context, "Unlock Safe", "Use your fingerprint", cipher) { ok, error ->
             if (!ok) done(null, error) else done(runCatching { cipher.doFinal(sealed, 12, sealed.size - 12) }.getOrNull(), null)

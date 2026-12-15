@@ -79,7 +79,7 @@ class PlaybackService : MediaSessionService() {
     private fun warmNext(player: Player) {
         val next = player.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET } ?: return
         val uri = player.getMediaItemAt(next).localConfiguration?.uri ?: return
-        if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(uri)) dev.nostafobic.prism.cloud.Cloud.get(this).warmStream(uri)
+        if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(uri)) dev.nostafobic.prism.cloud.CloudStreams.cloudFor(this, uri).warmStream(uri)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session

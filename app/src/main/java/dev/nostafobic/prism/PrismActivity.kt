@@ -69,7 +69,8 @@ class PrismActivity : ComponentActivity() {
         // a session ended from another device shows on the account photo without opening the Cloud side.
         if (savedInstanceState == null) {
             SystemCheck.run(this)
-            runCatching { dev.nostafobic.prism.cloud.Cloud.get(this).resume() }
+            // rc32: the account on screen, and any other with uploads to carry on (N-305).
+            runCatching { dev.nostafobic.prism.cloud.CloudAccounts.resumeAll(this) }
         }
         val fromLauncher = intent?.action == Intent.ACTION_MAIN && !incoming.utility
         val hasMotion = Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f

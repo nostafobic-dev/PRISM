@@ -53,7 +53,7 @@ private suspend fun Cloud.fetchNow(asked: CloudNode, space: CloudSpace): File {
         runCatching { engine.rebuild(); changed(space) }
         engine.index.get(asked.id) ?: asked
     } else asked
-    val folder = File(context.cacheDir, (if (space == CloudSpace.Safe) "safe-open/" else "cloud-open/") + node.id).apply { mkdirs() }
+    val folder = File(place.cache(context, if (space == CloudSpace.Safe) "safe-open" else "cloud-open"), node.id).apply { mkdirs() }
     val target = File(folder, CloudEngine.sanitize(node.name))
     // rc26: opened again, it counts as new for [StorageTidy.pruneOpened] (newest kept).
     if (target.isFile && target.length() == node.size) return target.also { folder.setLastModified(System.currentTimeMillis()) }
@@ -215,7 +215,7 @@ fun Cloud.saveAll(files: List<Pair<CloudNode, List<String>>>, destination: dev.n
  * left, or null when transfers or playback are running (then nothing is touched).
  */
 fun Cloud.trimTelegramCache(manual: Boolean = false, done: (Long?) -> Unit = {}) {
-    val prefs = context.getSharedPreferences("cloud-cache", android.content.Context.MODE_PRIVATE)
+    val prefs = context.getSharedPreferences(place.name("cloud-cache"), android.content.Context.MODE_PRIVATE)
     val now = System.currentTimeMillis()
     if (!manual && now - prefs.getLong("trimmed", 0) < TRIM_EVERY_MS) return
     val busy = transferState.value.any { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running } ||

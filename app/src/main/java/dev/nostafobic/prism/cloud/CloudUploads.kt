@@ -25,7 +25,7 @@ import dev.nostafobic.prism.cloud.Cloud.Companion.SKIPPED
  * new upload failed ("File is not inside the cache") until TDLib rechecked at the next start. Inside it, a sent
  * part that PRISM then deletes is forgotten by DeleteFile and fetched from Telegram (missingCopy, beta50).
  */
-internal val Cloud.tempDir get() = File(context.cacheDir, "tdlib/documents/prism-upload").apply {
+internal val Cloud.tempDir get() = File(place.cache(context, "tdlib"), "documents/prism-upload").apply {
     mkdirs()
     File(context.cacheDir, "cloud-temp").takeIf { it.exists() }?.deleteRecursively()
 }
@@ -251,7 +251,7 @@ suspend fun Cloud.uploadSources(sources: List<CloudSource>, parent: String, onEa
             if (result.isSuccess) {
                 ok++; set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed()
                 // beta96: known as this phone's backup later (Cloud → Settings → This phone's backups).
-                source.source?.let { runCatching { PhoneSpace.rememberMine(context, it) } }
+                source.source?.let { runCatching { PhoneSpace.rememberMine(context, place, it) } }
             }
             else {
                 PrismLog.w("cloud", "Backup upload failed (${transfer.total} bytes): ${authError(result.exceptionOrNull()!!)}", result.exceptionOrNull())

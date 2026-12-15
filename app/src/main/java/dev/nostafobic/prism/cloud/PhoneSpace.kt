@@ -54,38 +54,39 @@ internal object PhoneSpace {
         return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
-    private fun store(context: Context) = File(context.filesDir, "cloud-freed.json")
+    // rc32 (N-305): kept per account ([AccountPlace]); the first account's where they always were.
+    private fun store(context: Context, place: AccountPlace) = File(context.filesDir, place.file(AccountPlace.FREED, ".json"))
 
     /** What Free up space removed and Bring back hasn't brought back yet. */
-    fun freed(context: Context): List<Freed> = synchronized(this) {
+    fun freed(context: Context, place: AccountPlace): List<Freed> = synchronized(this) {
         runCatching {
-            val array = JSONArray(store(context).readText())
+            val array = JSONArray(store(context, place).readText())
             (0 until array.length()).map { array.getJSONObject(it) }.map { Freed(it.getString("path"), it.getString("node"), it.getLong("size")) }
         }.getOrDefault(emptyList())
     }
 
-    private fun save(context: Context, list: List<Freed>) = synchronized(this) {
+    private fun save(context: Context, place: AccountPlace, list: List<Freed>) = synchronized(this) {
         val array = JSONArray()
         list.distinctBy { it.path }.forEach { array.put(JSONObject().put("path", it.path).put("node", it.node).put("size", it.size)) }
-        store(context).writeText(array.toString())
+        store(context, place).writeText(array.toString())
     }
 
     /** Deletes [copies] from the phone (each checked once more first), remembering them for Bring back. Returns those removed. */
-    fun free(context: Context, copies: List<Copy>): List<Freed> {
+    fun free(context: Context, place: AccountPlace, copies: List<Copy>): List<Freed> {
         val removed = copies.filter { c -> c.file.isFile && c.file.length() == c.node.size && dev.nostafobic.prism.files.PhoneFiles.delete(context, c.file) }
             .map { Freed(it.file.path, it.node.id, it.node.size) }
-        if (removed.isNotEmpty()) save(context, freed(context) + removed)
+        if (removed.isNotEmpty()) save(context, place, freed(context, place) + removed)
         return removed
     }
 
     /** [paths] are back on the phone (or can't come back): they leave the list. */
-    fun forget(context: Context, paths: Set<String>) = save(context, freed(context).filter { it.path !in paths })
+    fun forget(context: Context, place: AccountPlace, paths: Set<String>) = save(context, place, freed(context, place).filter { it.path !in paths })
 
-    private fun mine(context: Context) = context.getSharedPreferences("prism.cloud.mine", Context.MODE_PRIVATE)
+    private fun mine(context: Context, place: AccountPlace) = context.getSharedPreferences(place.name("prism.cloud.mine"), Context.MODE_PRIVATE)
 
     /** A backup upload from this phone went in under [key] (its backup key); kept so it's known as this phone's later. */
-    fun rememberMine(context: Context, key: String) = synchronized(this) {
-        val prefs = mine(context)
+    fun rememberMine(context: Context, place: AccountPlace, key: String) = synchronized(this) {
+        val prefs = mine(context, place)
         prefs.edit().putStringSet("keys", prefs.getStringSet("keys", emptySet()).orEmpty() + key).apply()
     }
 
@@ -93,14 +94,14 @@ internal object PhoneSpace {
      * The cloud files this phone's backup put in [index]: by the backup key each was uploaded with, as this phone
      * remembers them, as its backed-up folders' files make them now, and those Free up space removed from here.
      */
-    fun phoneBackups(context: Context, index: CloudIndex): List<CloudNode> {
-        val keys = HashSet(mine(context).getStringSet("keys", emptySet()).orEmpty())
+    fun phoneBackups(context: Context, place: AccountPlace, index: CloudIndex): List<CloudNode> {
+        val keys = HashSet(mine(context, place).getStringSet("keys", emptySet()).orEmpty())
         val settings = CameraBackup.settings(context)
         if (dev.nostafobic.prism.files.PhoneFiles.granted) settings.folders.map(::File).filter { it.isDirectory }.forEach { folder ->
             CameraBackup.walk(folder).forEach { keys += CameraBackup.folderKey(folder, it) }
         }
         runCatching { CameraBackup.scan(context, settings.copy(photos = true, videos = true, scope = CameraBackup.Scope.Everything)).forEach { keys += it.key } }
-        val freedIds = freed(context).map { it.node }.toSet()
+        val freedIds = freed(context, place).map { it.node }.toSet()
         return index.all().filter { !it.folder && it.source != null && (it.source in keys || it.id in freedIds) }
     }
 }

@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -126,7 +127,9 @@ data class CloudTransfer(
  * private "PRISM Cloud" channel, unlocks the cloud's master key, and runs uploads and downloads one at a time.
  * Nothing goes to any server but Telegram's, and encrypted folders only send ciphertext.
  */
-class Cloud private constructor(internal val context: Context) {
+class Cloud private constructor(internal val context: Context, val accountId: String) {
+    /** rc32 (N-305): where this account keeps its state on this phone; the first account's names are today's. */
+    internal val place = AccountPlace(accountId)
     // An unexpected error in background cloud work must never close PRISM: it is recorded and shown instead (beta11).
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + kotlinx.coroutines.CoroutineExceptionHandler { _, e ->
         dev.nostafobic.prism.CrashLog.record(context, e, fatal = false)
@@ -134,7 +137,11 @@ class Cloud private constructor(internal val context: Context) {
         if (safeState.value is SafePhase.Working) safeState.value = SafePhase.Failed(message)
         if (phaseState.value is CloudPhase.Preparing || phaseState.value == CloudPhase.Starting) phaseState.value = CloudPhase.Failed(message)
     })
-    internal val secrets = DeviceSecrets(context)
+    internal val secrets = DeviceSecrets(context, place.name("prism.cloud"))
+    /** The phone's Telegram app ID is shared by every account: it's kept with the first account's secrets (N-305). */
+    internal val appSecrets = if (place.first) secrets else DeviceSecrets(context, "prism.cloud")
+    /** rc32: this account's starred folders (was one list for the phone). */
+    val stars = CloudStars(context, place.name("prism.cloud.stars"))
     internal val phaseState = MutableStateFlow<CloudPhase>(if (secrets.plain(CONNECTED) == "1") CloudPhase.Starting else CloudPhase.Off)
     val phase: StateFlow<CloudPhase> = phaseState.asStateFlow()
     internal val versionState = MutableStateFlow(0L)
@@ -192,6 +199,10 @@ class Cloud private constructor(internal val context: Context) {
     /** rc26: the running transfer of each row ([stoppable]), so its Stop cancels that one alone. */
     internal val rowJobs = java.util.concurrent.ConcurrentHashMap<String, Job>()
     internal var watcher: (() -> Unit)? = null
+    /** rc32: the phone's network callback, let go when an account is removed ([close]). */
+    internal var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
+    /** rc32 (N-306): when this account last had something to do, for [watchSleep] (elapsed realtime). */
+    @Volatile internal var busyAt = android.os.SystemClock.elapsedRealtime()
     private var saveJob: Job? = null
     // beta91: counted in bytes (they used to count pictures, so none was ever let go), now that previews are sharper.
     internal val thumbs = object : LruCache<String, Bitmap>(48 * 1024 * 1024) { override fun sizeOf(key: String, value: Bitmap) = value.byteCount }
@@ -223,6 +234,7 @@ class Cloud private constructor(internal val context: Context) {
         }
         watchHealth()
         watchNetwork()
+        watchSleep()
         scope.launch {
             safeState.collect { p ->
                 val detail = when (p) { is SafePhase.Working -> p.step; is SafePhase.Failed -> p.message; is SafePhase.Locked -> p.error; else -> "" }
@@ -345,7 +357,28 @@ class Cloud private constructor(internal val context: Context) {
         const val OLD_CHANNEL_TITLE = "PRISM Cloud (old)"
 
         @SuppressLint("StaticFieldLeak")
-        @Volatile private var instance: Cloud? = null
-        fun get(context: Context): Cloud = instance ?: synchronized(this) { instance ?: Cloud(context.applicationContext).also { instance = it } }
+        private val instances = java.util.concurrent.ConcurrentHashMap<String, Cloud>()
+
+        /** rc32 (N-305): account [id]'s cloud. Made on first use; its Telegram client starts only when asked ([resume]). */
+        fun of(context: Context, id: String): Cloud = instances[id] ?: synchronized(this) {
+            instances[id] ?: Cloud(context.applicationContext, id).also { instances[id] = it; liveState.value = instances.values.toList() }
+        }
+        private val liveState = MutableStateFlow<List<Cloud>>(emptyList())
+
+        /** rc32: every account's transfers, for the cloud notification and Stop all (N-305). */
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+        fun allTransfers(): kotlinx.coroutines.flow.Flow<List<CloudTransfer>> = liveState.flatMapLatest { clouds ->
+            if (clouds.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
+            else kotlinx.coroutines.flow.combine(clouds.map { it.transfers }) { lists -> lists.flatMap { it } }
+        }
+
+        /** The cloud of the account on screen ([CloudAccounts.shown]). Background work names its account with [of]. */
+        fun get(context: Context): Cloud = of(context, CloudAccounts.shownId(context))
+
+        /** The clouds made so far (each account that was on screen or did something since PRISM started). */
+        fun live(): List<Cloud> = instances.values.toList()
+
+        /** Drops account [id]'s cloud from the list ([CloudAccounts.remove]); the caller closes it. */
+        internal fun forget(id: String): Cloud? = synchronized(this) { instances.remove(id).also { liveState.value = instances.values.toList() } }
     }
 }

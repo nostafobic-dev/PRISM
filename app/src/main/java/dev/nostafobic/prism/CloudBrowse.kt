@@ -270,7 +270,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
             node.kind == CloudNode.Kind.Audio || node.kind == CloudNode.Kind.Video -> {
                 val queue = entries.filter { !it.folder && it.kind == node.kind }.ifEmpty { listOf(node) }
                 val start = queue.indexOfFirst { it.id == node.id }.coerceAtLeast(0)
-                PlayerActivity.open(context, queue.map { dev.nostafobic.prism.cloud.CloudStreams.uri(space, it) }, queue.map { it.name }, start, secure = safe)
+                PlayerActivity.open(context, queue.map { dev.nostafobic.prism.cloud.CloudStreams.uri(space, it, cloud.accountId) }, queue.map { it.name }, start, secure = safe)
             }
             safe -> external = node
             // beta96 (owner: "when I click on a document/file … it starts downloading the file silently. Make it ask to
@@ -325,8 +325,8 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
         if (touch.opened != null) scope.launch { touch.landing.snapTo(1.08f); touch.landing.animateTo(1f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.5f, stiffness = 320f)) }
         onPauseOrDispose { }
     }
-    val cloudStars by dev.nostafobic.prism.cloud.CloudStars.ids.collectAsState()
-    LaunchedEffect(Unit) { dev.nostafobic.prism.cloud.CloudStars.load(context) }
+    val cloudStars by cloud.stars.ids.collectAsState()
+    LaunchedEffect(cloud) { cloud.stars.load() }
     val tools = when {
         folderId == null -> emptyList()
         safe -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Add here") { open(UPLOAD + folderId) },
@@ -334,8 +334,8 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
         // beta97: a folder can be starred where it is.
         folderId == CloudIndex.ROOT -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Upload here") { open(UPLOAD + folderId) })
         else -> listOf(ExplorerTool(R.drawable.ic_cloud_upload, "Upload here") { open(UPLOAD + folderId) },
-            if (folderId in cloudStars) ExplorerTool(R.drawable.ic_star_filled, "Starred") { dev.nostafobic.prism.cloud.CloudStars.set(context, folderId, false); toast.show("Star removed") }
-            else ExplorerTool(R.drawable.ic_star, "Star") { dev.nostafobic.prism.cloud.CloudStars.set(context, folderId, true); toast.show("Starred: it's on the Cloud's home") })
+            if (folderId in cloudStars) ExplorerTool(R.drawable.ic_star_filled, "Starred") { cloud.stars.set(folderId, false); toast.show("Star removed") }
+            else ExplorerTool(R.drawable.ic_star, "Star") { cloud.stars.set(folderId, true); toast.show("Starred: it's on the Cloud's home") })
     }
     dev.nostafobic.prism.design.PullToRefresh({ cloud.refresh(); kotlinx.coroutines.delay(900) }) {
     if (grid) {
@@ -384,7 +384,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
         // side videos section"): the cloud's videos you stopped part-way, as on Files → Videos (never the Safe's).
         if (videos && !safe && !selecting && shownGroup == null && entries.isNotEmpty()) item(key = "continue") {
             val memory by dev.nostafobic.prism.PlaybackMemory.version.collectAsState()
-            val asItems = remember(entries) { entries.associateBy { cloudLibraryItem(space, it) } }
+            val asItems = remember(entries) { entries.associateBy { cloudLibraryItem(space, it, cloud.accountId) } }
             val going = remember(asItems, memory) { continuing(context, asItems.keys.toList()) }
             Box(Modifier.partSlide(slide)) {
                 ContinueWatching(going, thumb = { item -> asItems[item]?.let { n -> if (n.thumb != null) cloud.thumbnail(n, space)?.asImageBitmap() else null } }) { item ->
@@ -422,7 +422,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                     CloudVideoCard(cloud, node, space, modifier.partSlide(slide), if (selecting) node.id in selected else null,
                         onClick = {
                             if (selecting) toggle(node.id)
-                            else PlayerActivity.open(context, group.items.map { dev.nostafobic.prism.cloud.CloudStreams.uri(space, it) }, group.items.map { it.name }, index, secure = safe)
+                            else PlayerActivity.open(context, group.items.map { dev.nostafobic.prism.cloud.CloudStreams.uri(space, it, cloud.accountId) }, group.items.map { it.name }, index, secure = safe)
                         },
                         onHold = { if (!selecting) { selecting = true; selected.add(node.id) } else toggle(node.id) })
                 }
@@ -504,7 +504,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
             nodes().filter { it.folder }.takeIf { it.isNotEmpty() && !safe }?.let { folders ->
                 val all = folders.all { it.id in cloudStars }
                 dev.nostafobic.prism.design.MenuItem(if (all) R.drawable.ic_star_filled else R.drawable.ic_star, if (all) "Remove star" else "Star") {
-                    folders.forEach { dev.nostafobic.prism.cloud.CloudStars.set(context, it.id, !all) }
+                    folders.forEach { cloud.stars.set(it.id, !all) }
                     stop(); toast.show(if (all) "Stars removed" else "Starred: on the Cloud's home")
                 }
             },

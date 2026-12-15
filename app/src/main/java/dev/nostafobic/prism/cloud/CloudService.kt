@@ -36,14 +36,15 @@ class CloudService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP) { stopSelf(); return START_NOT_STICKY }
-        if (intent?.action == STOP_ALL) { Cloud.get(this).stopTransfers(); stopSelf(); return START_NOT_STICKY }
+        // rc32 (N-305): every account's transfers stop, and the notice shows them all.
+        if (intent?.action == STOP_ALL) { Cloud.live().forEach { it.stopTransfers() }; stopSelf(); return START_NOT_STICKY }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Cloud transfers", NotificationManager.IMPORTANCE_LOW))
         runCatching { startForeground(ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
             .onFailure { stopSelf(); return START_NOT_STICKY }
         running = true
         if (watch == null) watch = scope.launch {
-            Cloud.get(this@CloudService).transfers.collectLatest { list ->
+            Cloud.allTransfers().collectLatest { list ->
                 val active = noticeRows(list)
                 if (active.isEmpty()) { stopSelf(); return@collectLatest }
                 val current = active.firstOrNull { it.state == CloudTransfer.State.Running } ?: active.first()

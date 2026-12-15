@@ -84,7 +84,7 @@ internal suspend fun Cloud.alreadyThere(engine: CloudEngine, space: CloudSpace, 
     return "Same file already in ${location(space, twin)} (${twin.name}), skipped"
 }
 
-private val Cloud.sameContentPrefs get() = context.getSharedPreferences("prism.cloud.same", Context.MODE_PRIVATE)
+private val Cloud.sameContentPrefs get() = context.getSharedPreferences(place.name("prism.cloud.same"), Context.MODE_PRIVATE)
 
 /** Backup items skipped because their content was already in the cloud, so backups don't check them again. */
 fun Cloud.knownSameContent(): Set<String> = sameContentPrefs.getStringSet("keys", emptySet()).orEmpty()
@@ -128,7 +128,7 @@ internal fun Cloud.bringBack(items: List<PhoneSpace.Freed>, done: (Int) -> Unit 
             }.onSuccess { settled += item.path; back++ }
                 .onFailure { e -> if (e is CancellationException) throw e; PrismLog.w("cloud", "Bring back: ${e.javaClass.simpleName}") }
         }
-        PhoneSpace.forget(context, settled)
+        PhoneSpace.forget(context, place, settled)
         settle()
         withContext(Dispatchers.Main) { done(back) }
     }
@@ -187,7 +187,7 @@ fun Cloud.retry(ids: Collection<String>) {
     again.forEach { (_, send) -> send() }
 }
 
-internal val Cloud.journalDir get() = File(context.filesDir, "cloud-uploads").apply { mkdirs() }
+internal val Cloud.journalDir get() = place.files(context, "cloud-uploads").apply { mkdirs() }
 
 /**
  * Where an upload keeps its place ([UploadResume]) after each part: a small file of PRISM's ([UploadJournals], rc15:
@@ -387,8 +387,10 @@ internal fun Cloud.dropBackupRows() {
 internal fun Cloud.set(id: String, change: (CloudTransfer) -> CloudTransfer) = transferState.update { list -> list.map { if (it.id == id) change(it) else it } }
 
 internal fun Cloud.settle() {
-    if (transferState.value.none { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }) {
-        CloudService.stop(context)
+    fun Cloud.quiet() = transferState.value.none { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }
+    if (quiet()) {
+        // rc32 (N-305): the notification stays while another account still moves something.
+        if (Cloud.live().all { it.quiet() }) CloudService.stop(context)
         // rc26: a quiet moment: Telegram's cache is trimmed if it's been six hours.
         trimTelegramCache()
     }

@@ -116,7 +116,7 @@ class Beta95Test {
             mime = "video/x-matroska", modified = 1_000, width = 1920, height = 1080, durationMs = 6_000_000)
         val nodes = listOf(node("a", "Arrival.mkv"), node("b", "Dune.mkv"), node("c", "Heat.mkv"))
         PlaybackMemory.savePosition(context, PlaybackMemory.key("Dune.mkv"), "Dune.mkv", "", 2_400_000, 6_000_000, true)
-        val items = nodes.map { cloudLibraryItem(CloudSpace.Cloud, it) }
+        val items = nodes.map { cloudLibraryItem(CloudSpace.Cloud, it, dev.nostafobic.prism.cloud.CloudAccounts.FIRST) }
         assertTrue("streamed from the cloud", items.all { dev.nostafobic.prism.cloud.CloudStreams.isCloud(it.uri) })
         val going = continuing(context, items)
         assertEquals(listOf("Dune.mkv"), going.map { it.name })

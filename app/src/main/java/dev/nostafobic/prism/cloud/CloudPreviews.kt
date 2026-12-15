@@ -66,7 +66,7 @@ suspend fun Cloud.coverFor(uri: Uri): Bitmap? {
     return cover(node, space)
 }
 
-private val Cloud.coverPrefs get() = context.getSharedPreferences("prism.cloud.covers", Context.MODE_PRIVATE)
+private val Cloud.coverPrefs get() = context.getSharedPreferences(place.name("prism.cloud.covers"), Context.MODE_PRIVATE)
 
 // ---------------------------------------------------------------------------------------------
 // Sources
@@ -128,7 +128,7 @@ private fun Cloud.preview(uri: Uri, mime: String): ByteArray? {
 }
 
 /** beta91: sharp previews of cloud photos opened on this phone, sealed with its Keystore key (never the Safe's). */
-internal val Cloud.sharpDir get() = File(context.filesDir, "cloud-sharp")
+internal val Cloud.sharpDir get() = place.files(context, "cloud-sharp")
 
 /**
  * beta91 (owner chose "new ones + as you view"): a photo uploaded before beta91 has a small preview. When it's

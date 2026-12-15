@@ -150,8 +150,8 @@ private fun Cloud.restartSignIn() {
         previous?.join()
         runCatching { client?.send(TdApi.Destroy()) }
         kotlinx.coroutines.withTimeoutOrNull(15_000) { client?.auth?.first { it is TdApi.AuthorizationStateClosed } }
-        File(context.filesDir, "tdlib").deleteRecursively()
-        File(context.cacheDir, "tdlib").deleteRecursively()
+        place.files(context, "tdlib").deleteRecursively()
+        place.cache(context, "tdlib").deleteRecursively()
     }
     start()
     phaseState.value = CloudPhase.Phone()

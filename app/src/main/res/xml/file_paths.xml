@@ -4,6 +4,8 @@
     <cache-path name="hub_items" path="local-hub/" />
     <cache-path name="hub_trust" path="hub-trust/" />
     <cache-path name="cloud_open" path="cloud-open/" />
+    <!-- rc32 (N-306): opened files of accounts other than the first. -->
+    <cache-path name="cloud_open_accounts" path="cloud-open-accounts/" />
     <cache-path name="qr_scan" path="qr-scan/" />
     <cache-path name="beta_log" path="logs/" />
 </paths>

@@ -28,7 +28,6 @@ import dev.nostafobic.prism.cloud.CloudCrypto
 import dev.nostafobic.prism.cloud.CloudEngine
 import dev.nostafobic.prism.cloud.CloudIndex
 import dev.nostafobic.prism.cloud.CloudSource
-import dev.nostafobic.prism.cloud.CloudStars
 import dev.nostafobic.prism.cloud.CloudTransfer
 import dev.nostafobic.prism.cloud.CloudTransferException
 import dev.nostafobic.prism.cloud.folderTwins
@@ -147,13 +146,15 @@ class Beta97Test {
     // --- Starred cloud folders --------------------------------------------------------------------------------------
 
     @Test fun starredCloudFoldersAreRemembered() {
-        CloudStars.clear(context)
-        CloudStars.set(context, "a", true); CloudStars.set(context, "b", true); CloudStars.set(context, "a", false)
-        assertEquals(setOf("b"), CloudStars.ids.value)
-        CloudStars.toggle(context, "c")
-        assertEquals(setOf("b", "c"), CloudStars.ids.value)
-        CloudStars.clear(context)
-        assertTrue(CloudStars.ids.value.isEmpty())
+        // rc32: the stars are the account's (Cloud.stars), the first account's kept where they always were.
+        val stars = dev.nostafobic.prism.cloud.Cloud.get(context).stars
+        stars.clear()
+        stars.set("a", true); stars.set("b", true); stars.set("a", false)
+        assertEquals(setOf("b"), stars.ids.value)
+        stars.toggle("c")
+        assertEquals(setOf("b", "c"), stars.ids.value)
+        stars.clear()
+        assertTrue(stars.ids.value.isEmpty())
     }
 
     // --- A download time on a clock ---------------------------------------------------------------------------------

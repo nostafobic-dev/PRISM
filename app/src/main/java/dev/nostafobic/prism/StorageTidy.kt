@@ -32,13 +32,17 @@ object StorageTidy {
         val started = System.currentTimeMillis()
         Thread({
             runCatching {
-                val freed = sweepShared(app.filesDir, started) +
-                    sweepWork(File(app.cacheDir, "tdlib/documents/prism-upload"), started) +
-                    sweepWork(File(app.cacheDir, "move"), started) +
-                    // rc28 (security check): opened Safe files, readable copies, go when the Safe locks; when Android
-                    // closed PRISM with the Safe open they stayed, so they go at the next start too.
-                    sweepWork(File(app.cacheDir, SAFE_OPENED), started) +
-                    pruneOpened(File(app.cacheDir, "cloud-open"), OPENED_KEEP)
+                // rc32 (N-305): every account's folders ([AccountPlace]); the first account's are today's.
+                val places = dev.nostafobic.prism.cloud.CloudAccounts.all(app).map { dev.nostafobic.prism.cloud.AccountPlace(it) }
+                val freed = sweepShared(app.filesDir, started, places.map { it.files(app, "cloud-uploads") }) +
+                    places.sumOf { place ->
+                        sweepWork(File(place.cache(app, "tdlib"), "documents/prism-upload"), started) +
+                            sweepWork(place.cache(app, "move"), started) +
+                            // rc28 (security check): opened Safe files, readable copies, go when the Safe locks; when
+                            // Android closed PRISM with the Safe open they stayed, so they go at the next start too.
+                            sweepWork(place.cache(app, SAFE_OPENED), started) +
+                            pruneOpened(place.cache(app, "cloud-open"), OPENED_KEEP / places.size)
+                    }
                 if (freed > 0) PrismLog.i("storage", "Removed ${size(freed)} that nothing used any more")
                 PrismLog.i("storage", breakdown(app))
             }.onFailure { PrismLog.w("storage", "Couldn't tidy PRISM's storage: ${it.javaClass.simpleName}") }
@@ -49,9 +53,10 @@ object StorageTidy {
      * Shared copies in [filesDir] made before [before] that no upload journal reads from any more (their upload
      * finished, was stopped, or won't carry on), and the folders they leave empty. Returns the bytes freed.
      */
-    fun sweepShared(filesDir: File, before: Long): Long {
+    fun sweepShared(filesDir: File, before: Long, journals: List<File> = listOf(File(filesDir, "cloud-uploads"))): Long {
         val root = File(filesDir, SHARED).takeIf { it.isDirectory } ?: return 0
-        val wanted = journalSources(File(filesDir, "cloud-uploads"))
+        // rc32: a copy any account's upload still reads from stays.
+        val wanted = journals.flatMap { journalSources(it) }.toSet()
         var freed = 0L
         root.listFiles().orEmpty().filter { it.lastModified() < before }.forEach { batch ->
             batch.walkBottomUp().forEach { f ->

@@ -15,8 +15,9 @@ import javax.crypto.spec.GCMParameterSpec
  * phone has it). Uninstalling PRISM or clearing its data destroys the key, so these can't be copied to another
  * phone. Stored in PRISM's private storage only.
  */
-internal class DeviceSecrets(context: Context) {
-    private val prefs = context.getSharedPreferences("prism.cloud", Context.MODE_PRIVATE)
+internal class DeviceSecrets(context: Context, name: String = "prism.cloud") {
+    // rc32 (N-305): one set per account ([AccountPlace.name]); the Keystore key that seals them is the phone's.
+    private val prefs = context.getSharedPreferences(name, Context.MODE_PRIVATE)
 
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

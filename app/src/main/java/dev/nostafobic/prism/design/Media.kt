@@ -205,6 +205,7 @@ fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = 
         swap.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 900f))
     }
     val label = if (playing) "Pause" else "Play"
+    val iconStyle = LocalIconStyle.current
     // On the page: the theme's solid pill colour (black on light, white on dark). Over video: dark glass, any theme.
     val accent = PrismColors.Accent
     val surface = if (glass) Modifier.background(Color(0x59000000), CircleShape).border(1.dp, Color(0x33FFFFFF), CircleShape)
@@ -220,10 +221,25 @@ fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = 
         PrismIcon(
             if (shown) dev.nostafobic.prism.R.drawable.ic_pause else dev.nostafobic.prism.R.drawable.ic_play, null,
             Modifier.graphicsLayer { val s = 0.6f + 0.4f * swap.value; scaleX = s; scaleY = s; alpha = swap.value }
-                .then(if (!shown) Modifier.offset(x = size * 0.025f) else Modifier),
+                .then(if (!shown) Modifier.offset(x = size * 0.4f * playGlyphShift(iconStyle)) else Modifier),
             size = size * 0.4f, tint = if (glass) Color.White else PrismColors.OnAccent,
         )
     }
+}
+
+/**
+ * rc32 (owner, with a screenshot of the paused player: "the pause button … doesn't look centralized"): how far to move
+ * the play triangle, as a share of its icon's size, so the triangle's box sits a twelfth of its width right of the
+ * circle's centre, half way between the box centred (looks pushed left) and the triangle's centroid centred (looks
+ * pushed right). Measured from each style's drawable: Phosphor draws its triangle right of its box's middle already
+ * (box centre at 0.594), PRISM's own nearly in it (0.532); the old fixed nudge of 2.5 % of the button added to
+ * Phosphor's put the box 3.5 dp right of centre at 60 dp. `Rc32Test` draws the button in every style and checks.
+ */
+internal fun playGlyphShift(style: IconStyle): Float = when (style) {
+    IconStyle.Prism -> 0.0152f
+    IconStyle.Light -> -0.0378f
+    IconStyle.Regular, IconStyle.Fill, IconStyle.Duotone -> -0.0364f
+    IconStyle.Bold -> -0.0339f
 }
 
 /**

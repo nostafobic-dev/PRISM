@@ -59,6 +59,7 @@ class Beta96Test {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     @get:Rule val temp = TemporaryFolder()
     private val context get() = compose.activity
+    private val first = dev.nostafobic.prism.cloud.AccountPlace(dev.nostafobic.prism.cloud.CloudAccounts.FIRST)
 
     @After fun reset() { Cloud.get(context).openForTest(null, null, null) }
 
@@ -106,13 +107,13 @@ class Beta96Test {
         val copies = PhoneSpace.copies(engine.index, phone)
         assertEquals(setOf("IMG_1.jpg", "notes copy.txt"), copies.map { it.file.name }.toSet())
         dev.nostafobic.prism.files.PhoneFiles.accessCheck = { true }
-        val removed = PhoneSpace.free(context, copies)
+        val removed = PhoneSpace.free(context, first, copies)
         assertEquals(2, removed.size)
         assertFalse(File(dcim, "IMG_1.jpg").exists())
         assertTrue("other files stay", File(dcim, "IMG_2.jpg").exists())
-        assertEquals("kept for Bring back", removed.map { it.path }.toSet(), PhoneSpace.freed(context).map { it.path }.toSet())
-        PhoneSpace.forget(context, removed.map { it.path }.toSet())
-        assertTrue(PhoneSpace.freed(context).isEmpty())
+        assertEquals("kept for Bring back", removed.map { it.path }.toSet(), PhoneSpace.freed(context, first).map { it.path }.toSet())
+        PhoneSpace.forget(context, first, removed.map { it.path }.toSet())
+        assertTrue(PhoneSpace.freed(context, first).isEmpty())
     }
 
     @Test fun thisPhonesBackupsLeaveTheCloudAndNothingElse() {
@@ -127,10 +128,10 @@ class Beta96Test {
             engine.upload(source("other phone.pdf", Random(4).nextBytes(4_000), "dir:Documents/other phone.pdf:4000:4"), shared)
             engine.upload(source("by hand.zip", Random(5).nextBytes(4_000)), shared)
         }
-        PhoneSpace.rememberMine(context, "dir:Camera/IMG_1.jpg:5000:1")
-        PhoneSpace.rememberMine(context, "dir:Camera/IMG_2.jpg:5000:2")
-        PhoneSpace.rememberMine(context, "dir:Documents/cv.pdf:4000:3")
-        val mine = PhoneSpace.phoneBackups(context, engine.index)
+        PhoneSpace.rememberMine(context, first, "dir:Camera/IMG_1.jpg:5000:1")
+        PhoneSpace.rememberMine(context, first, "dir:Camera/IMG_2.jpg:5000:2")
+        PhoneSpace.rememberMine(context, first, "dir:Documents/cv.pdf:4000:3")
+        val mine = PhoneSpace.phoneBackups(context, first, engine.index)
         assertEquals(setOf("IMG_1.jpg", "IMG_2.jpg", "cv.pdf"), mine.map { it.name }.toSet())
         val cloud = Cloud.get(context)
         cloud.openForTest(engine, null, null)

@@ -75,7 +75,7 @@ val Cloud.safeFingerprint get() = !fingerOff && (secrets.plain(SAFE_KEY) != null
  */
 fun Cloud.setSafeFingerprint(on: Boolean) {
     if (on) { secrets.putPlain(SAFE_FINGER_OFF, null); safeKey?.let { secrets.put(SAFE_KEY, it) } }
-    else { secrets.putPlain(SAFE_FINGER_OFF, "1"); secrets.clear(SAFE_KEY, SAFE_BIO, SAFE_STRICT); SafeLock.forget() }
+    else { secrets.putPlain(SAFE_FINGER_OFF, "1"); secrets.clear(SAFE_KEY, SAFE_BIO, SAFE_STRICT); SafeLock.forget(place) }
 }
 
 /** Stops keeping the cloud's key on this phone: the passphrase or recovery key is asked at the next start. */
@@ -142,7 +142,7 @@ fun Cloud.unlockSafe(passphrase: CharArray, context: Context) {
             key == null -> safeState.value = SafePhase.Locked(wrongSafeSecret(pinLike))
             strict && fingerprintOn -> withContext(Dispatchers.Main) {
                 val sealed = CloudCrypto.unb64(secrets.plain(SAFE_BIO)!!)
-                SafeLock.open(context, sealed) { fromFinger, error ->
+                SafeLock.open(context, place, sealed) { fromFinger, error ->
                     if (fromFinger != null && fromFinger.contentEquals(key)) scope.launch { openSafe(key) }
                     else safeState.value = SafePhase.Locked(error ?: "The Safe asks for your fingerprint too.")
                 }
@@ -166,7 +166,7 @@ fun Cloud.unlockSafeWithRecovery(code: String) {
 
 fun Cloud.unlockSafeWithFingerprint(context: Context) {
     val sealed = secrets.plain(SAFE_BIO)?.let(CloudCrypto::unb64) ?: return
-    SafeLock.open(context, sealed) { key, error ->
+    SafeLock.open(context, place, sealed) { key, error ->
         if (key != null) scope.launch { openSafe(key) }
         else {
             if (error != null && "reset" in error) secrets.clear(SAFE_BIO)
@@ -177,9 +177,9 @@ fun Cloud.unlockSafeWithFingerprint(context: Context) {
 
 /** Turns fingerprint unlock on (the Safe must be open) or off. */
 fun Cloud.setFingerprint(context: Context, on: Boolean, done: (String?) -> Unit) {
-    if (!on) { secrets.clear(SAFE_BIO, SAFE_STRICT); SafeLock.forget(); done(null); return }
+    if (!on) { secrets.clear(SAFE_BIO, SAFE_STRICT); SafeLock.forget(place); done(null); return }
     val key = safeKey ?: return done("Unlock the Safe first.")
-    SafeLock.seal(context, key) { sealed, error ->
+    SafeLock.seal(context, place, key) { sealed, error ->
         if (sealed != null) secrets.putPlain(SAFE_BIO, CloudCrypto.b64(sealed))
         done(if (sealed == null) error ?: "Fingerprint unlock wasn't turned on." else null)
     }
@@ -246,9 +246,9 @@ internal fun Cloud.forgetSafe() {
     pendingSafe?.fill(0); pendingSafe = null
     safeKeychain = null
     secrets.clear(SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_KEY, SAFE_TYPE, SAFE_FINGER_OFF)
-    runCatching { SafeLock.forget() }
+    runCatching { SafeLock.forget(place) }
     safeThumbs.evictAll()
-    File(context.cacheDir, "safe-open").deleteRecursively()
+    place.cache(context, "safe-open").deleteRecursively()
     safeState.value = SafePhase.NotSetUp
     versionState.update { it + 1 }
 }
@@ -304,7 +304,7 @@ fun Cloud.lockSafe() {
     dropSafeKey(open, stop = false)
     pendingSafe?.fill(0); pendingSafe = null
     safeThumbs.evictAll()
-    File(context.cacheDir, "safe-open").deleteRecursively()
+    place.cache(context, "safe-open").deleteRecursively()
     if (wasOpen || safeState.value is SafePhase.Recovery) safeState.value = SafePhase.Locked()
 }
 

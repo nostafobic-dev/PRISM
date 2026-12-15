@@ -306,7 +306,8 @@ object CameraBackup {
         val settings = settings(context)
         if (!settings.active) return 0
         if (settings.on && !hasAccess(context)) { report(context, Status(System.currentTimeMillis(), 0, -1, "PRISM needs access to your photos and videos.")); return 0 }
-        val cloud = Cloud.get(context)
+        // rc32 (N-305): the backup's own account, not the one on screen (Part C gives each folder its account).
+        val cloud = Cloud.of(context, CloudAccounts.backupAccount(context))
         cloud.resume()
         if (!cloud.awaitReady(90_000)) { report(context, statusState.value.copy(message = "Waiting for PRISM Cloud to be signed in and unlocked.", running = false)); return 0 }
         val engine = cloud.engine ?: return 0
@@ -486,7 +487,7 @@ internal fun backupNotice(pass: CameraBackup.Pass?, fileDone: Long, rate: Float?
 class CameraBackupStopReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: Context, intent: android.content.Intent) {
         CameraBackup.stop(context)
-        Cloud.get(context).dropBackupRows()
+        Cloud.of(context, CloudAccounts.backupAccount(context)).dropBackupRows()
     }
 }
 
@@ -507,7 +508,7 @@ class CameraBackupWorker(context: Context, params: WorkerParameters) : Coroutine
                     while (true) {
                         val now = pass.get()
                         if (now != null) {
-                            val row = Cloud.get(applicationContext).transfers.value
+                            val row = Cloud.of(applicationContext, CloudAccounts.backupAccount(applicationContext)).transfers.value
                                 .firstOrNull { it.backup && it.state == CloudTransfer.State.Running }
                             val fileDone = row?.done ?: 0L
                             meter.add(android.os.SystemClock.elapsedRealtime(), (now.before + fileDone.coerceIn(0, now.size)).coerceAtMost(now.bytes))

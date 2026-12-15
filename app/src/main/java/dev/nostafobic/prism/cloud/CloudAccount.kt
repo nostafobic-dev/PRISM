@@ -34,7 +34,7 @@ import dev.nostafobic.prism.cloud.Cloud.Companion.SAFE_KEY
 import dev.nostafobic.prism.cloud.Cloud.Companion.SAFE_FINGER_OFF
 import dev.nostafobic.prism.cloud.Cloud.Companion.OLD_CHANNEL_TITLE
 
-private val Cloud.tidyPrefs get() = context.getSharedPreferences("prism.cloud.tidy", Context.MODE_PRIVATE)
+private val Cloud.tidyPrefs get() = context.getSharedPreferences(place.name("prism.cloud.tidy"), Context.MODE_PRIVATE)
 fun Cloud.loadTidy() { tidyState.update { it.copy(at = tidyPrefs.getLong("at", 0), removed = tidyPrefs.getInt("removed", 0)) } }
 
 /**
@@ -70,7 +70,7 @@ fun Cloud.tidyLog(manual: Boolean = false, done: (String) -> Unit = {}) {
     }
 }
 
-private val Cloud.photoFile get() = File(context.filesDir, "profile-photo.jpg")
+private val Cloud.photoFile get() = File(context.filesDir, place.file(AccountPlace.PHOTO, ".jpg"))
 
 /** The account shown on the profile button, kept on this phone so it appears without starting Telegram. */
 internal fun Cloud.savedProfile(): CloudProfile? {
@@ -122,7 +122,7 @@ private fun Cloud.signOutHere(client: Telegram?, phase: CloudPhase, sendLogOut: 
     // beta91: the sharp previews kept on this phone go with the session.
     runCatching { sharpDir.deleteRecursively() }
     // beta97: and the folders starred here, and any upload's place (its parts can't be cleared without the session).
-    runCatching { CloudStars.clear(context) }
+    runCatching { stars.clear() }
     runCatching { journalDir.deleteRecursively() }
     val opening = prepareJob
     opening?.cancel(); prepareJob = null
@@ -143,9 +143,9 @@ private fun Cloud.signOutHere(client: Telegram?, phase: CloudPhase, sendLogOut: 
     secrets.clear(CONNECTED, MASTER, INDEX, KEYCHAIN_SEEN, KEYCHAIN_AT, CHANNEL, DB_KEY, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_RESETS,
         SAFE_KEY, SAFE_FINGER_OFF, PROFILE_NAME, PROFILE_USER)
     photoFile.delete()
-    // beta77: the cloud's photo albums go with it.
-    runCatching { dev.nostafobic.prism.photos.PhotoAlbums.forget(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) }
-    runCatching { SafeLock.forget() }
+    // beta77: the cloud's photo albums go with it (rc32: they're sorted from the account on screen's cloud).
+    if (accountId == CloudAccounts.shownId(context)) runCatching { dev.nostafobic.prism.photos.PhotoAlbums.forget(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) }
+    runCatching { SafeLock.forget(place) }
     thumbs.evictAll()
     transferState.value = emptyList()
     busyState.value = false
@@ -159,9 +159,9 @@ private fun Cloud.signOutHere(client: Telegram?, phase: CloudPhase, sendLogOut: 
         if (sendLogOut) runCatching { client?.send(TdApi.LogOut()) }
         // TDLib's files are removed only once that client has closed, and a new sign-in waits for this.
         kotlinx.coroutines.withTimeoutOrNull(15_000) { client?.auth?.first { it is TdApi.AuthorizationStateClosed } }
-        File(context.filesDir, "tdlib").deleteRecursively()
-        File(context.cacheDir, "tdlib").deleteRecursively()
-        File(context.cacheDir, "cloud-open").deleteRecursively()
+        place.files(context, "tdlib").deleteRecursively()
+        place.cache(context, "tdlib").deleteRecursively()
+        place.cache(context, "cloud-open").deleteRecursively()
         tempDir.deleteRecursively()
     }
 }
@@ -203,12 +203,12 @@ fun Cloud.startOver(keepOld: Boolean, done: (String?) -> Unit) {
         safeKeychain = null
         watcher?.invoke(); watcher = null
         secrets.clear(MASTER, INDEX, KEYCHAIN_SEEN, KEYCHAIN_AT, CHANNEL, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_RESETS, SAFE_KEY)
-        runCatching { dev.nostafobic.prism.photos.PhotoAlbums.forget(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) }
-        runCatching { SafeLock.forget() }
+        if (accountId == CloudAccounts.shownId(context)) runCatching { dev.nostafobic.prism.photos.PhotoAlbums.forget(context, dev.nostafobic.prism.photos.PhotoAlbums.Side.Cloud) }
+        runCatching { SafeLock.forget(place) }
         thumbs.evictAll()
         transferState.value = emptyList()
         safeState.value = SafePhase.Checking
-        File(context.cacheDir, "cloud-open").deleteRecursively()
+        place.cache(context, "cloud-open").deleteRecursively()
         withContext(Dispatchers.Main) { done(null) }
         // No PRISM Cloud channel now: a new one is made and a new passphrase asked.
         openCloud(client)

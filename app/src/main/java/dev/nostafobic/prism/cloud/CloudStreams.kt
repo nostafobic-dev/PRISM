@@ -21,12 +21,22 @@ import java.io.InterruptedIOException
  * `prism-cloud://cloud/<id>/<name>` address per file (or `prism-cloud://safe/…`) and reads it through [CloudDataSource], which asks [Cloud] for a [CloudReader]:
  * only the part being played is downloaded and decrypted, in memory. The name at the end only tells the player the
  * file's type.
+ * rc32 (N-305): an account other than the first adds `?a=<account>`; the first's addresses are as they always were, so
+ * Continue watching keeps playing them.
  */
 object CloudStreams {
     const val SCHEME = "prism-cloud"
+    private const val ACCOUNT = "a"
 
-    fun uri(space: CloudSpace, node: CloudNode): Uri = Uri.Builder().scheme(SCHEME).authority(space.name.lowercase()).appendPath(node.id)
-        .appendPath(if (space == CloudSpace.Safe) safeName(node.name) else node.name).build()
+    fun uri(space: CloudSpace, node: CloudNode, account: String): Uri = Uri.Builder().scheme(SCHEME).authority(space.name.lowercase()).appendPath(node.id)
+        .appendPath(if (space == CloudSpace.Safe) safeName(node.name) else node.name)
+        .apply { if (account != CloudAccounts.FIRST) appendQueryParameter(ACCOUNT, account) }.build()
+
+    /** The account a cloud address belongs to: its `a`, or the first account for an address from before rc32. */
+    fun account(uri: Uri): String = runCatching { uri.getQueryParameter(ACCOUNT) }.getOrNull()?.takeIf { it.isNotBlank() } ?: CloudAccounts.FIRST
+
+    /** The cloud that plays [uri] (its account's, whichever is on screen). */
+    fun cloudFor(context: Context, uri: Uri): Cloud = Cloud.of(context, account(uri))
 
     /**
      * beta72: a Safe file's address ends in "file" and its extension only ("file.mp3"), never its name: playing it shows
@@ -49,7 +59,7 @@ object CloudStreams {
 /** Reads a `prism-cloud://` address for the player (beta32). Blocking calls run on the player's loading thread. */
 @OptIn(UnstableApi::class)
 class CloudDataSource(context: Context) : BaseDataSource(true) {
-    private val cloud = Cloud.get(context)
+    private val app = context.applicationContext
     private var uri: Uri? = null
     private var reader: CloudReader? = null
     private var position = 0L
@@ -60,6 +70,8 @@ class CloudDataSource(context: Context) : BaseDataSource(true) {
         uri = dataSpec.uri
         transferInitializing(dataSpec)
         val (space, id) = CloudStreams.parse(dataSpec.uri) ?: throw IOException("Not a PRISM Cloud address.")
+        // rc32: read through the address's own account (it wakes if it was asleep).
+        val cloud = CloudStreams.cloudFor(app, dataSpec.uri)
         val stream = blocking { cloud.streamReader(space, id) }
         stream.users.incrementAndGet()
         reader = stream
