@@ -39,6 +39,11 @@ import dev.nostafobic.prism.cloud.CloudIndex
 import dev.nostafobic.prism.cloud.CloudPhase
 import dev.nostafobic.prism.cloud.CloudProfile
 import dev.nostafobic.prism.cloud.connect
+import dev.nostafobic.prism.cloud.awaitReady
+import dev.nostafobic.prism.cloud.named
+import dev.nostafobic.prism.cloud.otherAccounts
+import dev.nostafobic.prism.cloud.resume
+import dev.nostafobic.prism.cloud.sendToAccount
 import dev.nostafobic.prism.cloud.signedIn
 import dev.nostafobic.prism.design.AccountChip
 import dev.nostafobic.prism.design.ButtonKind
@@ -160,6 +165,31 @@ internal fun AccountsSheet(dismiss: () -> Unit, add: (() -> Unit)? = null) {
     }
 }
 
+/**
+ * rc34 (N-308): the chip of a chosen account (a backed-up folder's, the share sheet's): its photo in its colour with
+ * the swap mark; a tap opens [AccountPickSheet].
+ */
+@Composable
+internal fun AccountChipOf(id: String, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val cloud = remember(id) { Cloud.of(context, id) }
+    val profile by cloud.profile.collectAsState()
+    val photo = profile?.photo
+    AccountChip(remember(photo) { photo?.asImageBitmap() }, profile.initials(), accountColour(id), label = label, onClick = onClick, modifier = modifier)
+}
+
+/** rc34: a sheet to pick one account: [title], the accounts but [exclude] with [current] ticked, and [note] under them. */
+@Composable
+internal fun AccountPickSheet(title: String, current: String?, note: String?, dismiss: () -> Unit, exclude: String? = null, pick: (String) -> Unit) {
+    val accounts = rememberAccounts()
+    PrismSheet(dismiss, title) {
+        Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+            accounts.filter { it != exclude }.forEach { id -> AccountRow(id, id == current) { dismiss(); pick(id) } }
+        }
+        note?.let { Note(it) }
+    }
+}
+
 /** One account in [AccountsSheet] or You's account card: its photo in its colour, name, handle or problem, a tick when on screen. */
 @Composable
 internal fun AccountRow(id: String, shown: Boolean, onClick: () -> Unit) {
@@ -273,5 +303,86 @@ internal object CarriedPlace {
         if (before === cloud) return null
         last = null
         return samePlace(place, before.engine?.index, cloud.engine?.index, home)
+    }
+}
+
+/** rc34: "Move to @bea" with two accounts, "Move to another account" with more ([verb] is "Move to" or "Copy to"). */
+@Composable
+internal fun otherAccountLabel(verb: String, cloud: Cloud, accounts: List<String>): String {
+    val context = LocalContext.current
+    val other = accounts.singleOrNull { it != cloud.accountId }?.takeIf { accounts.size == 2 } ?: return "$verb another account"
+    val profile by remember(other) { Cloud.of(context, other) }.profile.collectAsState()
+    return "$verb ${profile?.at() ?: "the other account"}"
+}
+
+/** rc34: a selection on its way to another account ([SendToAccount]): its items, and whether they're copied or moved. */
+internal data class SendRequest(val ids: List<String>, val copy: Boolean)
+
+/**
+ * rc34 (suggestion 2, N-308): Move or Copy to another account, from a selection in the cloud: the account (asked only
+ * with three or more), its cloud opened (it may sleep), a folder there, then a last look. Each file comes down to this
+ * phone and goes up to the other account encrypted with its key; a move deletes it here once it's there. One row per
+ * file on Backup, with both accounts' photos.
+ */
+@Composable
+internal fun SendToAccount(cloud: Cloud, request: SendRequest, close: () -> Unit, started: () -> Unit = {}) {
+    val context = LocalContext.current
+    val toast = dev.nostafobic.prism.design.LocalToast.current
+    val fly = dev.nostafobic.prism.design.LocalFlyFx.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val others = remember(cloud) { cloud.otherAccounts(context) }
+    var target by remember { mutableStateOf(others.singleOrNull()) }
+    var into by remember { mutableStateOf<String?>(null) }
+    val verb = if (request.copy) "Copy" else "Move"
+    val to = target
+    if (to == null) {
+        if (others.isEmpty()) { androidx.compose.runtime.LaunchedEffect(Unit) { close() }; return }
+        AccountPickSheet("$verb to", null, "The files go to the account you pick, encrypted with its key.", dismiss = close, exclude = cloud.accountId) { id ->
+            target = others.firstOrNull { it.accountId == id }
+        }
+        return
+    }
+    val profile by to.profile.collectAsState()
+    val name = profile?.at() ?: to.named
+    val phase by to.phase.collectAsState()
+    var waited by remember(to) { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(to) { to.resume(); to.awaitReady(60_000); waited = true }
+    if (phase !is CloudPhase.Ready || to.engine == null) {
+        dev.nostafobic.prism.design.GlassDialog(close, if (waited) "$name isn't open" else "Opening $name…", actions = {
+            GlassButton(if (waited) "Close" else "Cancel", close, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        }) {
+            if (waited) Note("$name's cloud needs you first (its passphrase, or signing in). Put it on screen with the account chip, open its cloud, then try again.")
+            else { Note("$name's cloud wakes up to take the files."); dev.nostafobic.prism.design.GlassProgress(null) }
+        }
+        return
+    }
+    val where = into
+    if (where == null) {
+        CloudFolderPicker(to, dev.nostafobic.prism.cloud.CloudSpace.Cloud, emptyList(), CloudIndex.ROOT, close, title = "$verb to $name", across = true) { into = it }
+        return
+    }
+    val index = cloud.engine?.index
+    val files = remember(request) {
+        request.ids.mapNotNull { index?.get(it) }.flatMap { n -> if (n.folder) index?.descendants(n.id).orEmpty().mapNotNull { index?.get(it) } else listOf(n) }.filter { !it.folder }
+    }
+    val label = request.ids.singleOrNull()?.let { index?.get(it)?.name } ?: "${request.ids.size} items"
+    val plain = to.engine?.index?.encrypts(where) == false
+    dev.nostafobic.prism.design.GlassDialog(close, "$verb $label to $name?", actions = {
+        GlassButton("Back", { into = null }, icon = R.drawable.ic_chevron_back, kind = ButtonKind.Quiet)
+        GlassButton(verb, {
+            close(); started()
+            fly.fly(R.drawable.ic_cloud_upload, "tab:cloud-backup")
+            toast.show("${if (request.copy) "Copying" else "Moving"} $label to $name. Backup shows how far it's got.")
+            cloud.sendToAccount(request.ids, to, where, request.copy) { sent, failed ->
+                if (failed == 0) { dev.nostafobic.prism.design.PrismHaptics.confirm(view); toast.show("${if (request.copy) "Copied" else "Moved"} $label to $name") }
+                else toast.show("${if (request.copy) "Copied" else "Moved"} $sent. $failed couldn't go and stayed where ${if (failed == 1) "it was" else "they were"}; Backup says why.", error = true)
+            }
+        }, kind = ButtonKind.Primary)
+    }) {
+        Note(if (request.copy) "PRISM downloads each file to this phone and uploads it to $name's cloud, encrypted with its key. This account keeps its own."
+            else "PRISM downloads each file to this phone, uploads it to $name's cloud encrypted with its key, and only then deletes it from this account.")
+        if (plain) dev.nostafobic.prism.design.WarningNote("The folder you picked keeps files as they are: they won't be encrypted in $name's cloud.")
+        if (files.isNotEmpty()) Note("${if (files.size == 1) "1 file" else "${files.size} files"}, ${android.text.format.Formatter.formatShortFileSize(context, files.sumOf { it.size })}: it takes about as long as downloading and uploading ${if (files.size == 1) "it" else "them"}. It carries on if you leave this screen or PRISM.")
+        Note("A file that can't go stays where it was. Folders come along with what's inside.")
     }
 }

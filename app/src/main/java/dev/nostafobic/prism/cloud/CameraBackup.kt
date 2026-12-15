@@ -23,7 +23,10 @@ import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import dev.nostafobic.prism.PrismLog
 import dev.nostafobic.prism.R
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -48,8 +51,21 @@ object CameraBackup {
         val wifiOnly: Boolean = true, val charging: Boolean = false, val scope: Scope = Scope.Camera, val encrypt: Boolean = true,
         /** Folders on the phone backed up as they are, with their subfolders (N-41). Needs All files access. */
         val folders: List<String> = emptyList(),
+        /** rc34 (N-308): the account each folder goes to (its path → account id); a folder not here goes to the first. */
+        val accounts: Map<String, String> = emptyMap(),
     ) {
         val active get() = on || folders.isNotEmpty()
+
+        /**
+         * rc34: the account [path] is backed up to, among [ids] (the accounts on this phone): its own, or the first for
+         * one turned on before rc34; null when its account was signed out of (the folder then waits, see [forgetAccount]).
+         */
+        fun accountOf(path: String, ids: List<String>): String? = accounts[path]?.let { id -> id.takeIf { it in ids } } ?: ids.firstOrNull().takeIf { path !in accounts }
+
+        /** rc34: [path] backed up to [account] (a new folder goes to the account on screen). */
+        fun withFolder(path: String, account: String) = copy(folders = (folders + path).distinct(), accounts = accounts + (path to account))
+
+        fun withoutFolder(path: String) = copy(folders = folders - path, accounts = accounts - path)
     }
 
     data class Status(val lastRun: Long = 0, val uploaded: Int = 0, val waiting: Int = -1, val message: String = "", val running: Boolean = false)
@@ -87,14 +103,30 @@ object CameraBackup {
     fun settings(context: Context): Settings = prefs(context).run {
         Settings(getBoolean("on", false), getBoolean("photos", true), getBoolean("videos", true), getBoolean("wifi", true),
             getBoolean("charging", false), runCatching { Scope.valueOf(getString("scope", null) ?: "") }.getOrDefault(Scope.Camera), getBoolean("encrypt", true),
-            getStringSet("folders", emptySet()).orEmpty().sorted())
+            getStringSet("folders", emptySet()).orEmpty().sorted(),
+            // rc34: "<account id>:<path>" (an id is a number, so the first ':' ends it).
+            getStringSet("accounts", emptySet()).orEmpty().mapNotNull { e -> e.indexOf(':').takeIf { it > 0 }?.let { e.substring(it + 1) to e.substring(0, it) } }.toMap())
     }
 
     fun save(context: Context, settings: Settings) {
         prefs(context).edit().putBoolean("on", settings.on).putBoolean("photos", settings.photos).putBoolean("videos", settings.videos)
             .putBoolean("wifi", settings.wifiOnly).putBoolean("charging", settings.charging).putString("scope", settings.scope.name)
-            .putBoolean("encrypt", settings.encrypt).putStringSet("folders", settings.folders.toSet()).apply()
+            .putBoolean("encrypt", settings.encrypt).putStringSet("folders", settings.folders.toSet())
+            .putStringSet("accounts", settings.accounts.filterKeys { it in settings.folders }.map { (path, id) -> "$id:$path" }.toSet()).apply()
         schedule(context)
+    }
+
+    /**
+     * rc34 (N-308): the folders backed up to account [id] stop: it's leaving this phone ([CloudAccounts.remove]), so
+     * their files never start going to another account by themselves, or its phone backups were deleted. [ids] is the
+     * accounts' list (before it goes).
+     */
+    fun forgetAccount(context: Context, id: String, ids: List<String>) {
+        val now = settings(context)
+        val gone = now.folders.filter { now.accountOf(it, ids) == id }
+        if (gone.isEmpty()) return
+        save(context, gone.fold(now) { s, path -> s.withoutFolder(path) })
+        PrismLog.i("backup", "${gone.size} backed-up folder(s) stopped with their account")
     }
 
     /**
@@ -306,24 +338,41 @@ object CameraBackup {
         val settings = settings(context)
         if (!settings.active) return 0
         if (settings.on && !hasAccess(context)) { report(context, Status(System.currentTimeMillis(), 0, -1, "PRISM needs access to your photos and videos.")); return 0 }
-        // rc32 (N-305): the backup's own account, not the one on screen (Part C gives each folder its account).
-        val cloud = Cloud.of(context, CloudAccounts.backupAccount(context))
-        cloud.resume()
-        if (!cloud.awaitReady(90_000)) { report(context, statusState.value.copy(message = "Waiting for PRISM Cloud to be signed in and unlocked.", running = false)); return 0 }
-        val engine = cloud.engine ?: return 0
-        runCatching { engine.sync() }
-        if (settings.folders.isNotEmpty()) runCatching { flattenOldFolderBackups(engine) }
-        // Backed up by PRISM, or skipped because the same content was already in the cloud (beta18).
-        val done = engine.index.sources() + cloud.knownSameContent()
-        val pending = if (settings.on) scan(context, settings).filter { it.key !in done } else emptyList()
-        val folderFiles = if (settings.folders.isNotEmpty() && dev.nostafobic.prism.files.PhoneFiles.granted)
-            settings.folders.map(::File).filter { it.isDirectory }.flatMap { folder -> walk(folder).map { folder to it } }
-                .filter { (folder, file) -> folderKey(folder, file) !in done }
+        // rc34 (N-308): each folder goes to its own account (the camera roll, from before beta25, to the first); the
+        // accounts with something to back up wake together.
+        val ids = CloudAccounts.all(context)
+        val first = CloudAccounts.backupAccount(context)
+        val folderAccounts = settings.folders.mapNotNull { path -> settings.accountOf(path, ids)?.let { it to path } }.groupBy({ it.first }, { it.second })
+        val targets = (listOfNotNull(first.takeIf { settings.on }) + folderAccounts.keys).distinct()
+        if (targets.isEmpty()) return 0
+        val ready = kotlinx.coroutines.coroutineScope {
+            targets.map { id -> async { val cloud = Cloud.of(context, id); cloud.resume(); id.takeIf { cloud.awaitReady(90_000) } } }.awaitAll().filterNotNull()
+        }
+        val waiting = targets.filter { it !in ready }.map { Cloud.of(context, it).named }
+        val waitingNote = if (waiting.isEmpty()) null else "Waiting for ${waiting.joinToString(" and ")} to be signed in and unlocked."
+        if (ready.isEmpty()) { report(context, statusState.value.copy(message = if (ids.size > 1) waitingNote!! else "Waiting for PRISM Cloud to be signed in and unlocked.", running = false)); return 0 }
+        for (id in ready) {
+            val engine = Cloud.of(context, id).engine ?: continue
+            runCatching { engine.sync() }
+            if (folderAccounts[id] != null) runCatching { flattenOldFolderBackups(engine) }
+        }
+        // Backed up by PRISM, or skipped because the same content was already there (beta18), in any account on this
+        // phone (rc34, "treated as one": a file goes up once, to one account).
+        val everyone = ids.map { Cloud.of(context, it) }
+        val done = backedUpAnywhere(everyone)
+        val indexes = knownIndexes(everyone)
+        val pending = if (settings.on && first in ready) scan(context, settings).filter { it.key !in done } else emptyList()
+        val folderFiles = if (folderAccounts.isNotEmpty() && dev.nostafobic.prism.files.PhoneFiles.granted)
+            ready.flatMap { id -> folderAccounts[id].orEmpty().map(::File).filter { it.isDirectory }.flatMap { folder -> walk(folder).map { FolderFile(id, folder, it) } } }
+                .filter { folderKey(it.folder, it.file) !in done }
         else emptyList()
-        val pass = PassCounter(pending.size + folderFiles.size, pending.sumOf { it.size.coerceAtLeast(0) } + folderFiles.sumOf { it.second.length() }, progress)
-        if (pending.isEmpty() && folderFiles.isNotEmpty()) return runFolders(context, cloud, engine, settings, folderFiles, stopped, pass)
-        report(context, Status(System.currentTimeMillis(), 0, pending.size, if (pending.isEmpty()) "Everything is backed up." else "Backing up…", running = pending.isNotEmpty()))
+        val pass = PassCounter(pending.size + folderFiles.size, pending.sumOf { it.size.coerceAtLeast(0) } + folderFiles.sumOf { it.file.length() }, progress)
+        if (pending.isEmpty() && folderFiles.isNotEmpty()) return runFolders(context, settings, folderFiles, indexes, stopped, pass, waitingNote)
+        report(context, Status(System.currentTimeMillis(), 0, pending.size, if (pending.isEmpty()) waitingNote ?: "Everything is backed up." else "Backing up…", running = pending.isNotEmpty()))
         if (pending.isEmpty()) return 0
+        val cloud = Cloud.of(context, first)
+        val engine = cloud.engine ?: return 0
+        val others = indexes.filter { it.first !== cloud }
         val root = folder(engine, CloudIndex.ROOT, FOLDER, settings.encrypt)
         var uploaded = 0
         var failed = 0
@@ -333,21 +382,24 @@ object CameraBackup {
             val month = folder(engine, root, month(item.taken), settings.encrypt)
             val source = cloud.source(item.uri, item.name, item.key, item.taken)
             var stoppedOne = false
-            if (cloud.uploadSources(listOf(source), month, stopped = { stoppedOne = true }) == 1) uploaded++ else if (!stoppedOne) failed++
+            if (cloud.uploadSources(listOf(source), month, stopped = { stoppedOne = true }, elsewhere = others) == 1) uploaded++ else if (!stoppedOne) failed++
             pass.done(item.size)
             report(context, Status(System.currentTimeMillis(), uploaded, pending.size - i - 1, "Backing up…", running = true))
         }
-        if (folderFiles.isNotEmpty() && !stopped()) uploaded += runFolders(context, cloud, engine, settings, folderFiles, stopped, pass)
+        if (folderFiles.isNotEmpty() && !stopped()) uploaded += runFolders(context, settings, folderFiles, indexes, stopped, pass, waitingNote)
         // The last few photos' previews go out together now, not after the quiet wait (beta14).
         cloud.sendPreviews()
         val left = (pending.size + folderFiles.size - uploaded).coerceAtLeast(0)
         report(context, Status(System.currentTimeMillis(), uploaded, left, when {
-            left == 0 -> "Everything is backed up."
+            left == 0 -> waitingNote ?: "Everything is backed up."
             failed > 0 -> "$failed couldn't be uploaded. PRISM tries again later."
             else -> "Paused. PRISM continues when the conditions allow."
         }))
         return uploaded
     }
+
+    /** rc34: a file of a backed-up [folder] and the account it goes to. */
+    internal data class FolderFile(val account: String, val folder: File, val file: File)
 
     /**
      * beta43 (owner): backed-up folders go straight to the top of the cloud, not under "Folder backups". Folders backed
@@ -374,26 +426,34 @@ object CameraBackup {
         if (engine.index.children(old.id).isEmpty()) engine.delete(old.id)
     }
 
-    /** Uploads files from the backed-up folders into "<folder> / …" at the top of the cloud, keeping their subfolders (beta43). */
-    private suspend fun runFolders(context: Context, cloud: Cloud, engine: CloudEngine, settings: Settings,
-        files: List<Pair<File, File>>, stopped: () -> Boolean, pass: PassCounter): Int {
+    /**
+     * Uploads files from the backed-up folders into "<folder> / …" at the top of each folder's account's cloud, keeping
+     * their subfolders (beta43). A file whose content another account already has is skipped there (rc34).
+     */
+    private suspend fun runFolders(context: Context, settings: Settings, files: List<FolderFile>, indexes: List<Pair<Cloud, CloudIndex>>,
+        stopped: () -> Boolean, pass: PassCounter, waitingNote: String?): Int {
         var uploaded = 0
-        for ((i, pair) in files.withIndex()) {
+        val used = LinkedHashSet<Cloud>()
+        for ((i, item) in files.withIndex()) {
             if (stopped()) break
-            val (folder, file) = pair
+            val (account, folder, file) = item
             val size = file.length()
-            if (folder.path !in settings(context).folders) { pass.done(size); continue }
+            // Turned off, or sent to another account, since the pass began.
+            val now = settings(context)
+            if (folder.path !in now.folders || now.accountOf(folder.path, CloudAccounts.all(context)) != account) { pass.done(size); continue }
             pass.start(file.name, size)
+            val cloud = Cloud.of(context, account)
+            used += cloud
             val parents = listOf(folder.name) + (file.parentFile?.relativeTo(folder)?.invariantSeparatorsPath?.split('/').orEmpty())
             val parent = runCatching { cloud.ensureFolder(parents, settings.encrypt) }.getOrNull()
             if (parent == null) { pass.done(size); continue }
-            if (cloud.uploadSources(listOf(cloud.fileSource(file, folderKey(folder, file))), parent) == 1) uploaded++
+            if (cloud.uploadSources(listOf(cloud.fileSource(file, folderKey(folder, file))), parent, elsewhere = indexes.filter { it.first !== cloud }) == 1) uploaded++
             pass.done(size)
             report(context, Status(System.currentTimeMillis(), uploaded, files.size - i - 1, "Backing up folders…", running = true))
         }
-        cloud.sendPreviews()
+        used.forEach { it.sendPreviews() }
         if (files.isNotEmpty()) report(context, Status(System.currentTimeMillis(), uploaded, (files.size - uploaded).coerceAtLeast(0),
-            if (uploaded == files.size) "Everything is backed up." else "Paused. PRISM continues when the conditions allow."))
+            if (uploaded == files.size) waitingNote ?: "Everything is backed up." else "Paused. PRISM continues when the conditions allow."))
         return uploaded
     }
 
@@ -487,7 +547,8 @@ internal fun backupNotice(pass: CameraBackup.Pass?, fileDone: Long, rate: Float?
 class CameraBackupStopReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: Context, intent: android.content.Intent) {
         CameraBackup.stop(context)
-        Cloud.of(context, CloudAccounts.backupAccount(context)).dropBackupRows()
+        // rc34: a pass sends to every folder's account.
+        Cloud.live().forEach { it.dropBackupRows() }
     }
 }
 
@@ -508,8 +569,8 @@ class CameraBackupWorker(context: Context, params: WorkerParameters) : Coroutine
                     while (true) {
                         val now = pass.get()
                         if (now != null) {
-                            val row = Cloud.of(applicationContext, CloudAccounts.backupAccount(applicationContext)).transfers.value
-                                .firstOrNull { it.backup && it.state == CloudTransfer.State.Running }
+                            // rc34: whichever account the file goes to.
+                            val row = Cloud.live().firstNotNullOfOrNull { c -> c.transfers.value.firstOrNull { it.backup && it.state == CloudTransfer.State.Running } }
                             val fileDone = row?.done ?: 0L
                             meter.add(android.os.SystemClock.elapsedRealtime(), (now.before + fileDone.coerceIn(0, now.size)).coerceAtMost(now.bytes))
                             val notice = backupNotice(now, fileDone, meter.rate)

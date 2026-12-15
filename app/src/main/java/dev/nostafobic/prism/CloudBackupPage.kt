@@ -29,6 +29,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.prism.cloud.CameraBackup
@@ -36,6 +38,7 @@ import dev.nostafobic.prism.cloud.Cloud
 import dev.nostafobic.prism.cloud.CloudTransfer
 import dev.nostafobic.prism.cloud.canRetry
 import dev.nostafobic.prism.cloud.clearFinished
+import dev.nostafobic.prism.cloud.named
 import dev.nostafobic.prism.cloud.retry
 import dev.nostafobic.prism.cloud.stopTransfers
 import dev.nostafobic.prism.cloud.stopOne
@@ -74,7 +77,6 @@ import kotlinx.coroutines.flow.first
 @Composable
 internal fun TransfersSummary(list: List<CloudTransfer>, clear: () -> Unit) {
     val context = LocalContext.current
-    val cloud = Cloud.get(context)
     val until by dev.nostafobic.prism.cloud.TelegramLimits.until.collectAsState()
     val slowed by dev.nostafobic.prism.cloud.TelegramLimits.slowed.collectAsState()
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -93,7 +95,8 @@ internal fun TransfersSummary(list: List<CloudTransfer>, clear: () -> Unit) {
                     if (size > 0) "${Formatter.formatShortFileSize(context, done)} of ${Formatter.formatShortFileSize(context, size)}" else null,
                 ).joinToString(" · "))
             }
-            if (active.isNotEmpty()) GlassButton("Stop all", cloud::stopTransfers, kind = ButtonKind.Danger)
+            // rc34 (N-308): every account's.
+            if (active.isNotEmpty()) GlassButton("Stop all", { Cloud.live().forEach { it.stopTransfers() } }, kind = ButtonKind.Danger)
             else if (list.any { it.state == CloudTransfer.State.Done || it.state == CloudTransfer.State.Failed })
                 GlassButton("Clear", clear, icon = dev.nostafobic.prism.R.drawable.ic_clean, kind = ButtonKind.Secondary)
         }
@@ -110,9 +113,9 @@ internal fun TransfersSummary(list: List<CloudTransfer>, clear: () -> Unit) {
 
 /** One transfer as a card: name, state, and while it runs its progress, speed and time left (beta96: shown for every file). */
 @Composable
-internal fun TransferCard(t: CloudTransfer, stop: (() -> Unit)? = null) {
+internal fun TransferCard(t: CloudTransfer, stop: (() -> Unit)? = null, owner: Cloud? = null) {
     GlassPanel {
-        TransferLine(t, stop = stop)
+        TransferLine(t, stop = stop, owner = owner)
         if (t.state == CloudTransfer.State.Running) {
             GlassProgress(t.fraction)
             dev.nostafobic.prism.design.TransferRateNote(t.id, t.done, t.total)
@@ -128,10 +131,12 @@ internal fun TransferCard(t: CloudTransfer, stop: (() -> Unit)? = null) {
  * uploading button in the backup section"): a waiting or running one has its own Stop at the end ([stop]).
  */
 @Composable
-internal fun TransferLine(t: CloudTransfer, modifier: Modifier = Modifier, stop: (() -> Unit)? = null) {
+internal fun TransferLine(t: CloudTransfer, modifier: Modifier = Modifier, stop: (() -> Unit)? = null, owner: Cloud? = null) {
     val context = LocalContext.current
     val active = t.state == CloudTransfer.State.Waiting || t.state == CloudTransfer.State.Running
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
+        // rc34 (N-308): with two or more accounts, whose transfer it is (and where a move or copy goes).
+        if (owner != null) TransferAccounts(owner, t)
         PrismIcon(if (t.upload) R.drawable.ic_cloud_upload else R.drawable.ic_download, null, size = 16.dp, tint = PrismColors.Muted)
         PrismText(t.name, Modifier.weight(1f), style = Prism.type.body, maxLines = 1)
         PrismText(when (t.state) {
@@ -148,6 +153,30 @@ internal fun TransferLine(t: CloudTransfer, modifier: Modifier = Modifier, stop:
     }
 }
 
+/**
+ * rc34 (N-308): a transfer's account on its row, as its photo in its colour; a file moving or copying to another
+ * account shows that one's photo after an arrow. TalkBack reads the accounts' names.
+ */
+@Composable
+private fun TransferAccounts(owner: Cloud, t: CloudTransfer) {
+    val context = LocalContext.current
+    val accounts = rememberAccounts()
+    val from by owner.profile.collectAsState()
+    val target = remember(t.toAccount, accounts) { t.toAccount.takeIf { it.isNotEmpty() && it in accounts }?.let { Cloud.of(context, it) } }
+    val toProfile = target?.profile?.collectAsState()?.value
+    val words = (from?.at() ?: owner.named) + (target?.let { " to " + (toProfile?.at() ?: it.named) } ?: "")
+    Row(Modifier.semantics(mergeDescendants = true) { contentDescription = words }, verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+        Avatar(from, TRANSFER_AVATAR, ring = accountColour(owner.accountId))
+        if (target != null) {
+            PrismIcon(R.drawable.ic_chevron, null, size = 12.dp, tint = PrismColors.Muted)
+            Avatar(toProfile, TRANSFER_AVATAR, ring = accountColour(target.accountId))
+        }
+    }
+}
+
+private val TRANSFER_AVATAR = 20.dp
+
 /** A group's heading in Backup's list: its name and count, and an action. */
 @Composable
 internal fun TransferGroupTitle(title: String, count: Int, action: (@Composable () -> Unit)? = null) {
@@ -162,7 +191,15 @@ internal fun TransferGroupTitle(title: String, count: Int, action: (@Composable 
 @Composable
 internal fun BackupPage(cloud: Cloud) {
     val context = LocalContext.current
-    val transfers by cloud.transfers.collectAsState()
+    // rc34 (N-308 Part C): every account's transfers in one list; with two or more accounts each row shows its account,
+    // and Stop, Retry and Clear go to the account each row belongs to.
+    val owned by remember { Cloud.ownedTransfers(context) }.collectAsState(initial = remember { Cloud.ownedTransfersNow(context) })
+    val accounts = rememberAccounts()
+    val owners = remember(owned) { owned.associate { (c, t) -> t to c } }
+    fun ownerOf(t: CloudTransfer) = owners[t] ?: cloud
+    val shownOwner: (CloudTransfer) -> Cloud? = { t -> if (accounts.size > 1) ownerOf(t) else null }
+    val transfers = remember(owned) { owned.map { it.second } }
+    fun key(t: CloudTransfer) = "t-" + ownerOf(t).accountId + "-" + t.id
     val status by CameraBackup.status.collectAsState()
     LaunchedEffect(Unit) { CameraBackup.loadStatus(context) }
     // rc3 (owner: "make three sections, Active, Done, Failed like the media → queue"): one view at a time, picked under
@@ -192,14 +229,14 @@ internal fun BackupPage(cloud: Cloud) {
                 if (running.isEmpty() && waiting.isEmpty()) item(key = "none") {
                     EmptyState(R.drawable.ic_cloud_upload, "Nothing uploading", "Uploads and downloads show their progress here, and in a notification while PRISM is in the background.")
                 } else {
-                    item(key = "summary") { TransfersSummary(transfers, cloud::clearFinished) }
+                    item(key = "summary") { TransfersSummary(transfers) { Cloud.live().forEach { it.clearFinished() } } }
                     if (running.isNotEmpty()) {
                         item(key = "h-now") { TransferGroupTitle("Now", running.size) }
-                        items(running, key = { "t-" + it.id }) { t -> Box(Modifier.animateItem()) { TransferCard(t, stop = { cloud.stopOne(t.id) }) } }
+                        items(running, key = ::key) { t -> Box(Modifier.animateItem()) { TransferCard(t, stop = { ownerOf(t).stopOne(t.id) }, owner = shownOwner(t)) } }
                     }
                     if (waiting.isNotEmpty()) {
                         item(key = "h-waiting") { TransferGroupTitle("Waiting", waiting.size) }
-                        items(waiting, key = { "t-" + it.id }) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs), stop = { cloud.stopOne(t.id) }) }
+                        items(waiting, key = ::key) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs), stop = { ownerOf(t).stopOne(t.id) }, owner = shownOwner(t)) }
                     }
                 }
             }
@@ -209,10 +246,10 @@ internal fun BackupPage(cloud: Cloud) {
                 } else {
                     item(key = "h-done") {
                         TransferGroupTitle("Done", done.size, action = {
-                            GlassButton("Clear", { cloud.clearFinished(CloudTransfer.State.Done) }, icon = R.drawable.ic_clean, kind = ButtonKind.Secondary)
+                            GlassButton("Clear", { Cloud.live().forEach { it.clearFinished(CloudTransfer.State.Done) } }, icon = R.drawable.ic_clean, kind = ButtonKind.Secondary)
                         })
                     }
-                    items(done, key = { "t-" + it.id }) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs)) }
+                    items(done, key = ::key) { t -> TransferLine(t, Modifier.animateItem().padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs), owner = shownOwner(t)) }
                 }
             }
             BackupView.Failed -> {
@@ -221,12 +258,12 @@ internal fun BackupPage(cloud: Cloud) {
                 } else {
                     item(key = "h-failed") {
                         TransferGroupTitle("Failed", failed.size, action = {
-                            if (failed.any { cloud.canRetry(it.id) })
-                                GlassButton("Retry all", { cloud.retry(failed.map { it.id }) }, icon = R.drawable.ic_reset, kind = ButtonKind.Secondary)
-                            GlassButton("Clear", { cloud.clearFinished(CloudTransfer.State.Failed) }, icon = R.drawable.ic_clean, kind = ButtonKind.Quiet)
+                            if (failed.any { ownerOf(it).canRetry(it.id) })
+                                GlassButton("Retry all", { failed.groupBy(::ownerOf).forEach { (c, rows) -> c.retry(rows.map { it.id }) } }, icon = R.drawable.ic_reset, kind = ButtonKind.Secondary)
+                            GlassButton("Clear", { Cloud.live().forEach { it.clearFinished(CloudTransfer.State.Failed) } }, icon = R.drawable.ic_clean, kind = ButtonKind.Quiet)
                         })
                     }
-                    items(failed, key = { "t-" + it.id }) { t -> Box(Modifier.animateItem()) { TransferCard(t) } }
+                    items(failed, key = ::key) { t -> Box(Modifier.animateItem()) { TransferCard(t, owner = shownOwner(t)) } }
                 }
             }
         }
@@ -287,12 +324,17 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
         onPauseOrDispose {}
     }
     fun update(next: CameraBackup.Settings) { settings = next; CameraBackup.save(context, next) }
+    // rc34 (N-308): one list for the phone; a folder turned on goes to the account on screen, and its chip changes that.
+    val accounts = rememberAccounts()
+    val shown = rememberShownCloud()
+    var choosing by remember { mutableStateOf<String?>(null) }
     fun toggle(path: String, on: Boolean) {
-        update(settings.copy(folders = if (on) (settings.folders + path).distinct() else settings.folders - path))
-        if (on) { CameraBackup.runNow(context); toast.show("${java.io.File(path).name} will be backed up") }
+        update(if (on) settings.withFolder(path, shown.accountId) else settings.withoutFolder(path))
+        if (on) { CameraBackup.runNow(context); toast.show("${java.io.File(path).name} will be backed up" + if (accounts.size > 1) " to ${shown.named}" else "") }
     }
     SectionCard("Folder backup", detail = if (settings.folders.isEmpty()) "Off" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}", icon = R.drawable.ic_backup) {
-        Note("Pick folders on this phone. PRISM keeps each one in your cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once.")
+        Note(if (accounts.size > 1) "Pick folders on this phone and the account each goes to. PRISM keeps each one in that account's cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once, to one account."
+            else "Pick folders on this phone. PRISM keeps each one in your cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once.")
         if (settings.folders.isNotEmpty()) {
             val line = when {
                 status.running -> "Backing up · ${status.waiting} left"
@@ -326,11 +368,29 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
                 Box(Modifier.size(40.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
                     PrismIcon(if (path.contains("DCIM")) R.drawable.ic_photo else R.drawable.ic_folder, null, size = 20.dp, tint = PrismColors.Silver)
                 }
+                val account = if (on && accounts.size > 1) settings.accountOf(path, accounts) else null
                 Column(Modifier.weight(1f)) {
                     PrismText(file.name, style = Prism.type.headline, maxLines = 1)
                     Note(path.removePrefix(dev.nostafobic.prism.files.PhoneFiles.root.path).trimStart('/').ifBlank { "Internal storage" })
+                    // rc34: turned on in another account: says which.
+                    if (account != null && account != shown.accountId) {
+                        val to = remember(account) { Cloud.of(context, account) }
+                        val profile by to.profile.collectAsState()
+                        Note("Backed up to ${profile?.at() ?: to.named}", PrismColors.Cyan)
+                    }
                 }
+                if (account != null) AccountChipOf(account, "${file.name} goes to ${Cloud.of(context, account).named}. Choose the account", { choosing = path })
                 if (granted) dev.nostafobic.prism.design.GlassToggle(on, { toggle(path, it) })
+            }
+        }
+        choosing?.let { path ->
+            AccountPickSheet("Back up ${java.io.File(path).name} to", settings.accountOf(path, accounts),
+                "Files already backed up stay where they are. New files go to the account you pick, unless one of your accounts already has them.",
+                dismiss = { choosing = null }) { id ->
+                if (id != settings.accountOf(path, accounts)) {
+                    update(settings.withFolder(path, id)); CameraBackup.runNow(context)
+                    toast.show("${java.io.File(path).name} now goes to ${Cloud.of(context, id).named}")
+                }
             }
         }
         GlassButton("Add another folder", addFolder, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder_add, enabled = granted)

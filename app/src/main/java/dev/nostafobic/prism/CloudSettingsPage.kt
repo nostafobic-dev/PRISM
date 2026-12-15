@@ -29,10 +29,10 @@ import androidx.compose.ui.unit.dp
 import dev.nostafobic.prism.cloud.CameraBackup
 import dev.nostafobic.prism.cloud.Cloud
 import dev.nostafobic.prism.cloud.CloudNode
-import dev.nostafobic.prism.cloud.bringBack
 import dev.nostafobic.prism.cloud.deletePhoneBackups
 import dev.nostafobic.prism.cloud.forgetCloudKey
 import dev.nostafobic.prism.cloud.forgetSafeKey
+import dev.nostafobic.prism.cloud.knownIndex
 import dev.nostafobic.prism.cloud.loadTidy
 import dev.nostafobic.prism.cloud.tidyLog
 import dev.nostafobic.prism.cloud.trimTelegramCache
@@ -68,7 +68,8 @@ internal fun CloudSettingsPage(cloud: Cloud, adding: () -> Unit) {
         if (open) BackupFolderPage(close = { choosing = false }) { folder ->
             choosing = false
             val now = CameraBackup.settings(context)
-            CameraBackup.save(context, now.copy(folders = (now.folders + folder.path).distinct()))
+            // rc34 (N-308): to the account on screen.
+            CameraBackup.save(context, now.withFolder(folder.path, cloud.accountId))
             CameraBackup.runNow(context)
             toast.show("${folder.name.ifBlank { "Internal storage" }} will be backed up")
         } else CloudSettingsContent(cloud, adding) { choosing = true }
@@ -87,15 +88,20 @@ private fun PhoneSpacePanel(cloud: Cloud) {
     val view = androidx.compose.ui.platform.LocalView.current
     val fly = dev.nostafobic.prism.design.LocalFlyFx.current
     val granted = dev.nostafobic.prism.files.PhoneFiles.granted
-    var freed by remember { mutableStateOf(dev.nostafobic.prism.cloud.PhoneSpace.freed(context, cloud.place)) }
+    // rc34 (N-308 Part C): Free up space and Bring back look in every account on this phone.
+    val accounts = rememberAccounts()
+    val many = accounts.size > 1
+    fun freedAll() = accounts.flatMap { dev.nostafobic.prism.cloud.PhoneSpace.freed(context, dev.nostafobic.prism.cloud.AccountPlace(it)) }
+    var freed by remember(accounts) { mutableStateOf(freedAll()) }
     var checking by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    var found by remember { mutableStateOf<List<dev.nostafobic.prism.cloud.PhoneSpace.Copy>?>(null) }
+    var found by remember { mutableStateOf<List<Pair<String, dev.nostafobic.prism.cloud.PhoneSpace.Copy>>?>(null) }
     var bringing by remember { mutableStateOf(false) }
     var mine by remember { mutableStateOf<List<CloudNode>?>(null) }
     var looking by remember { mutableStateOf(false) }
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes)
     SectionCard("Space on this phone", detail = if (freed.isEmpty()) null else "${freed.size} file${if (freed.size == 1) "" else "s"} freed · ${size(freed.sumOf { it.size })}", icon = R.drawable.ic_storage) {
-        Note("Free up space deletes files on this phone that have an exact copy in your cloud (checked by their content, not their name). Your cloud keeps them, and Bring back downloads them to where they were.")
+        Note(if (many) "Free up space deletes files on this phone that have an exact copy in any of your accounts' clouds (checked by their content, not their name). The clouds keep them, and Bring back downloads them to where they were."
+            else "Free up space deletes files on this phone that have an exact copy in your cloud (checked by their content, not their name). Your cloud keeps them, and Bring back downloads them to where they were.")
         if (!granted) Note("It needs All files access: open the Files side once to allow it.")
         checking?.let { (n, of) ->
             Note(if (of == 0) "Looking through this phone…" else "Checking $n of $of files…")
@@ -103,14 +109,18 @@ private fun PhoneSpacePanel(cloud: Cloud) {
         }
         dev.nostafobic.prism.design.ButtonRow {
             GlassButton("Free up space", {
-                val engine = cloud.engine ?: return@GlassButton
+                if (!many && cloud.engine == null) return@GlassButton
                 scope.launch {
                     checking = 0 to 0
-                    val list = runCatching { dev.nostafobic.prism.cloud.PhoneSpace.copies(engine.index, dev.nostafobic.prism.files.PhoneFiles.root) { n, of -> checking = n to of } }.getOrDefault(emptyList())
+                    // Each account's list: the open one, or the one saved here while it sleeps.
+                    val indexes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        accounts.mapNotNull { id -> dev.nostafobic.prism.cloud.Cloud.of(context, id).knownIndex()?.let { id to it } }
+                    }
+                    val list = runCatching { dev.nostafobic.prism.cloud.PhoneSpace.copiesIn(indexes, dev.nostafobic.prism.files.PhoneFiles.root) { n, of -> checking = n to of } }.getOrDefault(emptyList())
                     checking = null
-                    if (list.isEmpty()) toast.show("Nothing to free: no file on this phone has a copy in your cloud") else found = list
+                    if (list.isEmpty()) toast.show(if (many) "Nothing to free: no file on this phone has a copy in your accounts' clouds" else "Nothing to free: no file on this phone has a copy in your cloud") else found = list
                 }
-            }, Modifier.weight(1f), icon = R.drawable.ic_clean, kind = ButtonKind.Primary, enabled = granted && checking == null && cloud.engine != null)
+            }, Modifier.weight(1f), icon = R.drawable.ic_clean, kind = ButtonKind.Primary, enabled = granted && checking == null && (many || cloud.engine != null))
             if (freed.isNotEmpty()) GlassButton("Bring back", { bringing = true }, Modifier.weight(1f), icon = R.drawable.ic_download, kind = ButtonKind.Secondary)
         }
         GlassButton(if (looking) "Looking…" else "Delete this phone's backups", {
@@ -124,20 +134,25 @@ private fun PhoneSpacePanel(cloud: Cloud) {
         }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Danger, enabled = !looking && cloud.engine != null)
     }
     found?.let { list ->
-        GlassDialog({ found = null }, "Free up ${size(list.sumOf { it.node.size })}?", actions = {
+        GlassDialog({ found = null }, "Free up ${size(list.sumOf { it.second.node.size })}?", actions = {
             GlassButton("Cancel", { found = null }, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
             GlassButton("Delete from phone", {
                 found = null
                 scope.launch {
-                    val removed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { dev.nostafobic.prism.cloud.PhoneSpace.free(context, cloud.place, list) }
-                    freed = dev.nostafobic.prism.cloud.PhoneSpace.freed(context, cloud.place)
+                    // Each file is remembered with the account whose cloud has it, for Bring back.
+                    val removed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                        list.groupBy({ it.first }, { it.second }).flatMap { (id, copies) ->
+                            dev.nostafobic.prism.cloud.PhoneSpace.free(context, if (id.isEmpty()) cloud.place else dev.nostafobic.prism.cloud.AccountPlace(id), copies)
+                        }
+                    }
+                    freed = freedAll()
                     dev.nostafobic.prism.design.PrismHaptics.confirm(view)
                     toast.show("Freed ${size(removed.sumOf { it.size })} · ${removed.size} file${if (removed.size == 1) "" else "s"}", error = removed.size < list.size)
                 }
             }, kind = ButtonKind.Danger)
         }) {
-            Note("${list.size} file${if (list.size == 1) " on this phone has" else "s on this phone have"} an exact copy in your cloud. ${if (list.size == 1) "It's" else "They're"} deleted from this phone; your cloud keeps ${if (list.size == 1) "it" else "them"}, and Bring back downloads ${if (list.size == 1) "it" else "them"} again.")
-            list.take(5).forEach { Note("• " + it.file.path.removePrefix(dev.nostafobic.prism.files.PhoneFiles.root.path).trimStart('/')) }
+            Note("${list.size} file${if (list.size == 1) " on this phone has" else "s on this phone have"} an exact copy in ${if (many) "your accounts' clouds" else "your cloud"}. ${if (list.size == 1) "It's" else "They're"} deleted from this phone; ${if (many) "the clouds keep" else "your cloud keeps"} ${if (list.size == 1) "it" else "them"}, and Bring back downloads ${if (list.size == 1) "it" else "them"} again.")
+            list.take(5).forEach { Note("• " + it.second.file.path.removePrefix(dev.nostafobic.prism.files.PhoneFiles.root.path).trimStart('/')) }
             if (list.size > 5) Note("and ${list.size - 5} more")
         }
     }
@@ -146,21 +161,27 @@ private fun PhoneSpacePanel(cloud: Cloud) {
         GlassButton("Bring back", {
             bringing = false
             fly.fly(R.drawable.ic_download, "tab:cloud-backup")
-            cloud.bringBack(freed) { n -> freed = dev.nostafobic.prism.cloud.PhoneSpace.freed(context, cloud.place); toast.show("$n file${if (n == 1) " is" else "s are"} back on this phone") }
+            dev.nostafobic.prism.cloud.bringBackEverywhere(context) { n, waiting ->
+                freed = freedAll()
+                toast.show("$n file${if (n == 1) " is" else "s are"} back on this phone" + if (waiting.isEmpty()) "" else ". ${waiting.joinToString(" and ")} couldn't be opened; open it to bring the rest back",
+                    error = waiting.isNotEmpty())
+            }
         }, kind = ButtonKind.Primary)
-    }) { Note("${freed.size} file${if (freed.size == 1) "" else "s"} Free up space removed ${if (freed.size == 1) "is" else "are"} downloaded from your cloud to where ${if (freed.size == 1) "it was" else "they were"}. Their progress shows on Backup.") }
+    }) { Note("${freed.size} file${if (freed.size == 1) "" else "s"} Free up space removed ${if (freed.size == 1) "is" else "are"} downloaded from ${if (many) "your accounts' clouds" else "your cloud"} to where ${if (freed.size == 1) "it was" else "they were"}. Their progress shows on Backup.") }
     mine?.let { list ->
         GlassDialog({ mine = null }, "Delete this phone's backups?", actions = {
             GlassButton("Cancel", { mine = null }, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
             GlassButton("Delete ${list.size}", {
                 mine = null
-                // Folder backup turns off first, so nothing goes up again.
-                CameraBackup.save(context, CameraBackup.settings(context).copy(on = false, folders = emptyList()))
+                // Folder backup turns off first, so nothing goes up again (rc34: with two or more accounts, the
+                // folders going to this one).
+                if (many) CameraBackup.forgetAccount(context, cloud.accountId, accounts)
+                else CameraBackup.save(context, CameraBackup.settings(context).copy(on = false, folders = emptyList()))
                 CameraBackup.stop(context)
-                cloud.deletePhoneBackups(list) { n -> dev.nostafobic.prism.design.PrismHaptics.confirm(view); toast.show("Deleted $n backup${if (n == 1) "" else "s"} from your cloud · Folder backup is off") }
+                cloud.deletePhoneBackups(list) { n -> dev.nostafobic.prism.design.PrismHaptics.confirm(view); toast.show("Deleted $n backup${if (n == 1) "" else "s"} from your cloud · " + if (many) "Its folders' backup is off" else "Folder backup is off") }
             }, kind = ButtonKind.Danger)
         }) {
-            Note("${list.size} file${if (list.size == 1) "" else "s"} (${size(list.sumOf { it.size })}) that this phone's folder backup put in your cloud ${if (list.size == 1) "is" else "are"} deleted from your Telegram for good. The files on this phone stay. Folder backup turns off, so they aren't uploaded again. Other phones' backups and files you uploaded yourself aren't touched.")
+            Note("${list.size} file${if (list.size == 1) "" else "s"} (${size(list.sumOf { it.size })}) that this phone's folder backup put in your cloud ${if (list.size == 1) "is" else "are"} deleted from your Telegram for good. The files on this phone stay. ${if (many) "The folders backed up to this account stop" else "Folder backup turns off"}, so they aren't uploaded again. Other phones' backups and files you uploaded yourself aren't touched.")
         }
     }
 }

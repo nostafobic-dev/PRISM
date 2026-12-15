@@ -167,6 +167,8 @@ object CloudAccounts {
         Cloud.forget(id)?.let { cloud -> kotlinx.coroutines.withTimeoutOrNull(20_000) { cloud.cleanup?.join() }; cloud.close() }
         val place = AccountPlace(id)
         val app = context.applicationContext
+        // rc34 (N-308): its backed-up folders stop with it (they don't start going to another account).
+        runCatching { CameraBackup.forgetAccount(app, id, list) }
         // The app ID (api_id, api_hash) is the phone's, kept in the first account's secrets: it stays.
         val appId = app.getSharedPreferences("prism.cloud", Context.MODE_PRIVATE).let { it.getString(Cloud.API_ID, null) to it.getString(Cloud.API_HASH, null) }
         AccountPlace.PREFS.forEach { runCatching { app.deleteSharedPreferences(place.name(it)) } }
@@ -278,6 +280,8 @@ internal fun Cloud.profileUserId(): Long? = secrets.plain(Cloud.PROFILE_ID)?.toL
  */
 internal fun Cloud.busyNow(): Boolean {
     if (transferState.value.any { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }) return true
+    // rc34: a file another account is moving or copying here (N-308).
+    if (Cloud.live().any { other -> other !== this && other.transferState.value.any { it.toAccount == accountId && (it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running) } }) return true
     if (synchronized(readers) { readers.values.any { it.users.get() > 0 } }) return true
     if (prepareJob?.isActive == true || cleanup?.isActive == true) return true
     val phase = phaseState.value

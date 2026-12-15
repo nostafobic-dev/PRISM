@@ -26,20 +26,27 @@ internal object PhoneSpace {
      * Phone files under [root] (shared storage, hidden files and Android/ left out) whose exact copy is in [index]: a
      * file is read only when its size is one a cloud file has. [progress] gets (files read, files to read).
      */
-    suspend fun copies(index: CloudIndex, root: File, progress: (Int, Int) -> Unit = { _, _ -> }): List<Copy> = withContext(Dispatchers.IO) {
-        val bySize = index.all().filter { !it.folder && it.size > 0 && it.sha256.isNotBlank() }.groupBy { it.size }
+    suspend fun copies(index: CloudIndex, root: File, progress: (Int, Int) -> Unit = { _, _ -> }): List<Copy> =
+        copiesIn(listOf("" to index), root, progress).map { it.second }
+
+    /**
+     * rc34 (N-308): [copies] in every account's file list ([indexes]: account id → list). A phone file is found once,
+     * with the first account that has it; each file is still read only once.
+     */
+    suspend fun copiesIn(indexes: List<Pair<String, CloudIndex>>, root: File, progress: (Int, Int) -> Unit = { _, _ -> }): List<Pair<String, Copy>> = withContext(Dispatchers.IO) {
+        val bySize = indexes.flatMap { (id, index) -> index.all().filter { !it.folder && it.size > 0 && it.sha256.isNotBlank() }.map { id to it } }.groupBy { it.second.size }
         if (bySize.isEmpty()) return@withContext emptyList()
         val android = File(root, "Android")
         val candidates = root.walkTopDown()
             .onEnter { it == root || (!it.name.startsWith(".") && it != android) }
             .filter { it.isFile && !it.name.startsWith(".") && it.length() in bySize }
             .toList()
-        val found = ArrayList<Copy>()
+        val found = ArrayList<Pair<String, Copy>>()
         candidates.forEachIndexed { i, file ->
             coroutineContext.ensureActive()
             progress(i, candidates.size)
             val sha = runCatching { sha256(file) }.getOrNull() ?: return@forEachIndexed
-            bySize[file.length()]?.firstOrNull { it.sha256.equals(sha, ignoreCase = true) }?.let { found += Copy(file, it) }
+            bySize[file.length()]?.firstOrNull { it.second.sha256.equals(sha, ignoreCase = true) }?.let { (id, node) -> found += id to Copy(file, node) }
         }
         progress(candidates.size, candidates.size)
         found

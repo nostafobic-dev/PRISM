@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -117,6 +118,8 @@ data class CloudTransfer(
     val moveTo: String = "",
     /** rc20: a folder backup's file: its own notification shows it ([CameraBackupWorker]), the cloud's doesn't. */
     val backup: Boolean = false,
+    /** rc34 (N-308): the account a file moves or copies to from this one; its row shows both photos. */
+    val toAccount: String = "",
 ) {
     enum class State { Waiting, Running, Done, Failed }
     val fraction: Float? get() = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
@@ -372,6 +375,24 @@ class Cloud private constructor(internal val context: Context, val accountId: St
         fun allTransfers(): kotlinx.coroutines.flow.Flow<List<CloudTransfer>> = liveState.flatMapLatest { clouds ->
             if (clouds.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
             else kotlinx.coroutines.flow.combine(clouds.map { it.transfers }) { lists -> lists.flatMap { it } }
+        }
+
+        /**
+         * rc34 (N-308): every account's transfers with the cloud each belongs to, in the accounts' order, for Backup's
+         * list (each row with its account's photo, Stop and Retry going to its own cloud).
+         */
+        @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+        fun ownedTransfers(context: Context): kotlinx.coroutines.flow.Flow<List<Pair<Cloud, CloudTransfer>>> =
+            kotlinx.coroutines.flow.combine(liveState, CloudAccounts.ids) { clouds, ids -> clouds.sortedBy { ids.indexOf(it.accountId).let { i -> if (i < 0) Int.MAX_VALUE else i } } }
+                .flatMapLatest { clouds ->
+                    if (clouds.isEmpty()) kotlinx.coroutines.flow.flowOf(emptyList())
+                    else kotlinx.coroutines.flow.combine(clouds.map { cloud -> cloud.transfers.map { list -> list.map { cloud to it } } }) { lists -> lists.flatMap { it } }
+                }
+
+        /** [ownedTransfers] as they are now (a screen's first frame). */
+        fun ownedTransfersNow(context: Context): List<Pair<Cloud, CloudTransfer>> {
+            val ids = CloudAccounts.all(context)
+            return instances.values.sortedBy { ids.indexOf(it.accountId).let { i -> if (i < 0) Int.MAX_VALUE else i } }.flatMap { c -> c.transfers.value.map { c to it } }
         }
 
         /** The cloud of the account on screen ([CloudAccounts.shown]). Background work names its account with [of]. */

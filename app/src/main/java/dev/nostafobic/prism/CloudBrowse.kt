@@ -138,6 +138,9 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     var asking by remember { mutableStateOf<CloudNode?>(null) }
     var onPhone by remember { mutableStateOf<dev.nostafobic.prism.SavedFile?>(null) }
     var across by remember { mutableStateOf<List<String>>(emptyList()) }
+    // rc34 (N-308, suggestion 2): Move or Copy to another account.
+    var sending by remember { mutableStateOf<SendRequest?>(null) }
+    val accountIds = rememberAccounts()
     var safeSettings by remember { mutableStateOf(false) }
     fun stop() { selecting = false; selected.clear() }
     fun toggle(id: String) {
@@ -502,6 +505,14 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                     }
                 }
             },
+            // rc34 (N-308, suggestion 2): with two or more accounts, the cloud's files and folders go to another one
+            // (not the Safe's: they stay behind its own lock).
+            if (!safe && accountIds.size > 1) dev.nostafobic.prism.design.MenuItem(R.drawable.ic_swap, otherAccountLabel("Move to", cloud, accountIds)) {
+                sending = SendRequest(selected.toList(), copy = false)
+            } else null,
+            if (!safe && accountIds.size > 1) dev.nostafobic.prism.design.MenuItem(R.drawable.ic_copy, otherAccountLabel("Copy to", cloud, accountIds)) {
+                sending = SendRequest(selected.toList(), copy = true)
+            } else null,
             // beta97: star the folders picked (not in the Safe).
             nodes().filter { it.folder }.takeIf { it.isNotEmpty() && !safe }?.let { folders ->
                 val all = folders.all { it.id in cloudStars }
@@ -517,6 +528,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
             },
         ), onDismiss = { more = false })
     }
+    sending?.let { request -> SendToAccount(cloud, request, close = { sending = null }, started = { stop() }) }
     if (across.isNotEmpty()) MoveAcross(cloud, across, space, if (safe) CloudSpace.Cloud else CloudSpace.Safe, close = { across = emptyList() }, started = { stop() })
     if (movingTo) MoveToAlbumMenu(album, { movingTo = false }) { key ->
         movingTo = false

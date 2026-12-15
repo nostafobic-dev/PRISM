@@ -35,7 +35,7 @@ PrismActivity (launcher aliases .MainActivity / .Icon<Theme>)
  Separate activities: PlayerActivity (player), BroadcastActivity (studio), watch/WatchActivity (watch a broadcast),
  ShareActivity (quick download from the share sheet), HubSendActivity (send to the hub from the share sheet),
  OpenWith.kt: OpenWithActivity (Open with PRISM: videos, songs → player; pictures → viewer) and CloudShareActivity
- (Upload to PRISM Cloud from the share sheet) (beta97).
+ (Upload to PRISM Cloud from the share sheet) (beta97; rc34: `ShareAccount`, the account chip).
  Services: PlaybackService (player), DownloadService, HubService, ScreenCastService, cloud/CloudService.
 ```
 
@@ -174,9 +174,9 @@ notices on every side via `IncomingFiles`/`ShareNotices`; rc4: send/receive noti
 | `CloudUploadPicker.kt` (180) | `CloudUploadPicker` (Files browser as picker), `FolderUpload`, `FolderTwinsGate` |
 | `CloudSafeScreens.kt` (380) | `SafeGate`, `SafeSetup`, `SafeLocked`, `ForgotSafe`, `DeleteSafeDialog`, `SafeSettingsDialog`, `ChangeSafeSecret`, `SafeCopyOrMove`, `MoveAcross` (cloud ↔ Safe) |
 | `CloudSearchPage.kt` (120) | Search tab: `CloudSearchPage`; rc33: This account / All accounts (`searchClouds`, `SearchWhere`) |
-| `CloudBackupPage.kt` (340) | Backup tab (rc33: the account chip in its title): `BackupPage` (rc3: Active · Done · Failed by `BackupView`), `AutomaticBackupPanel`, `FolderBackupPanel`, `TransfersSummary`, `TransferCard`, `TransferLine` (rc26: its own Stop → `Cloud.stopOne`), `TransferGroupTitle` |
+| `CloudBackupPage.kt` (400) | Backup tab (rc33: the account chip in its title): `BackupPage` (rc3: Active · Done · Failed by `BackupView`; rc34: every account's transfers, `Cloud.ownedTransfers`, Stop/Retry/Clear to each row's account), `AutomaticBackupPanel`, `FolderBackupPanel` (rc34: each folder's account chip, "Backed up to @handle"), `TransfersSummary` (Stop all = every account), `TransferCard`, `TransferLine` (rc26: its own Stop → `Cloud.stopOne`; rc34: `TransferAccounts`, the account's photo, both for a move between accounts), `TransferGroupTitle` |
 | `CloudFolderPages.kt` (140) | Full-page folder choices: `BackupFolderPage`, `PhoneFolderPage`, `CloudFolderPage` |
-| `CloudAccountsUi.kt` (250) | rc33 (N-307): the account on screen for screens (`rememberShownCloud`, `rememberAccounts`), `stepAccount`, `accountColour`, `accountNamed` ("Sign out of @handle"), the account chip in page titles (`accountChip`), `AccountsSheet`, `AccountRow`, `addAccount`, `AddingPanel` (Cancel while adding), the same place in the next account (`samePlace`, `CarriedPlace`) |
+| `CloudAccountsUi.kt` (250) | rc33 (N-307): the account on screen for screens (`rememberShownCloud`, `rememberAccounts`), `stepAccount`, `accountColour`, `accountNamed` ("Sign out of @handle"), the account chip in page titles (`accountChip`), `AccountsSheet`, `AccountRow`, `addAccount`, `AddingPanel` (Cancel while adding), the same place in the next account (`samePlace`, `CarriedPlace`); rc34 (N-308): `AccountChipOf` and `AccountPickSheet` (a folder's account, the share sheet's), `SendToAccount` (Move/Copy to another account: account, its cloud opened, folder, last look), `otherAccountLabel` |
 | `CloudSettingsPage.kt` (230) | Settings tab: `CloudSettingsPage`, `CloudSettingsContent` (folder list, Tidy now, sign out, start over), `PhoneSpacePanel` (Free up space, Bring back, this phone's backups) |
 
 ### Engine (`cloud/`)
@@ -198,7 +198,11 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  ├─ CloudAccounts.kt    rc32: the accounts (list, on screen, add/remove up to 5, `resumeAll`), `AccountPlace` (each
  │                      account's names), idle sleep (`watchSleep`, `sleep`, `busyNow`), `close`; rc33: `step` (next
  │                      or previous), `colour` (the ring), `signOut` (another comes on screen first), `checkTwin` (the
- │                      same Telegram account twice, `duplicates`), `signedIn`
+ │                      same Telegram account twice, `duplicates`), `signedIn`; rc34: `remove` stops the account's
+ │                      backed-up folders (`CameraBackup.forgetAccount`), `busyNow` counts files moving to it
+ ├─ CloudAcross.kt      rc34 (N-308 Part C): across accounts: `named`, `knownIndex` (open or saved list),
+ │                      `backedUpAnywhere`/`sameContentElsewhere` (backup "treated as one"), `otherAccounts`,
+ │                      `sendToAccount` (move/copy to another account), `bringBackEverywhere`
  ├─ CloudConnection.kt  link health (problem mark), the phone's network, reconnect/resume, starting TDLib, app ID
  ├─ CloudAuth.kt        Telegram sign-in: phone, code, password, email, QR; error wording (friendly)
  ├─ CloudChannel.kt     opening the cloud: find or make the channel, its key message, create/unlock/recovery,
@@ -207,9 +211,10 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  ├─ CloudSafe.kt        the Safe: set up, unlock (passphrase, PIN, recovery, fingerprint), settings, reset, lock
  ├─ CloudFolders.kt     makeFolder, rename (rc26: a taken name refused, `takenNote`, one at a time on `folderOps`),
  │                      move, delete, moveAcross (cloud ↔ Safe), ensureFolder, search, location
- ├─ CloudUploads.kt     upload, uploadFiles, uploadFolder(Into), uploadSources, previews sent after
+ ├─ CloudUploads.kt     upload, uploadFiles, uploadFolder(Into), uploadSources (rc34: `elsewhere`, other accounts'
+ │                      content), previews sent after
  ├─ CloudDownloads.kt   fetchToCache (rc26: its own `downloadGate`, beside the upload `queue`), streams (streamReader,
- │                      warmStream, nodeFor), safeImage, save, saveAll; rc26: trimTelegramCache (TDLib's cache)
+ │                      warmStream, nodeFor), safeImage, save, saveAll; rc26: trimTelegramCache (TDLib's cache; rc34: 512 MB shared, `telegramCacheShare`)
  ├─ CloudTransfers.kt   transfer list: jobs, stopTransfers, retry, clearFinished, journal/resumeUploads,
  │                      duplicates, folderTwins, bringBack, deletePhoneBackups; rc26: stopOne/stoppable (one row's
  │                      Stop), dropSharedCopy (a share-sheet copy goes once its upload ends)
@@ -225,7 +230,8 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  ├─ DeviceSecrets.kt Keystore-wrapped small secrets (app ID, TDLib key, master key, cached index)
  ├─ SafeLock.kt, SafeLockTypes.kt  fingerprint unlock for the Safe; PIN vs password per keychain
  ├─ CameraBackup.kt  folder backup (WorkManager: hourly check + new-file wake-up, `ensureScheduled` at start, rc13), skip already-uploaded files, the "Backup complete" notice;
- │                   rc20: the running pass's notification (`backupNotice`, `Pass`: bar, bytes, speed, Stop = `CameraBackupStopReceiver`)
+ │                   rc20: the running pass's notification (`backupNotice`, `Pass`: bar, bytes, speed, Stop = `CameraBackupStopReceiver`);
+ │                   rc34: each folder's account (`Settings.accounts`, `accountOf`, `withFolder`, `forgetAccount`), every account checked first
  ├─ PhoneSpace.kt    Free up space (exact copies), Bring back list, this phone's backups (beta96)
  ├─ CloudStars.kt    starred cloud folders (ids, this phone; beta97); rc32: one per account (`cloud.stars`)
  ├─ CloudStreams.kt  prism-cloud:// data source: play songs/videos from the cloud, decrypted in memory; rc32: `?a=<account>`, `cloudFor(uri)`
@@ -243,7 +249,8 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
 `Beta79Test`, `Beta80Test`, `Beta88Test`, `Rc3Test` (Backup's views), `Rc20Test` (the folder backup notification),
 `Rc26Test` (downloads beside uploads, taken names, one row's Stop, PRISM's storage), `Rc26UiTest` (a held card's lift shadow stays outside see-through cards; the Cloud card's compact buttons at large text),
 `Rc32Test` (accounts: separate state, the first account's old names, stream addresses, add/remove, sleep, every account's transfers),
-`Rc33Test` (switching by a swipe on the top bar's photo and the chip, Settings' switch button and Add account, Cancel and sign-out of one, the same place, Search all accounts, colours, the same account twice).
+`Rc33Test` (switching by a swipe on the top bar's photo and the chip, Settings' switch button and Add account, Cancel and sign-out of one, the same place, Search all accounts, colours, the same account twice),
+`Rc34Test` (each folder's account and "treated as one", a signed-out account's folders, Backup's every-account list, the share sheet's chip, the shared Telegram cache, Free up space in every account, backed-up marks, Move/Copy to another account).
 
 ---
 
@@ -343,7 +350,8 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | `MediaEngine.kt` | Media, Hub (broadcast tracks, screen cast), `MediaIndex` | downloads and broadcasts |
 | Player (section 6) | Media, Files, Cloud, Hub Watch | playback everywhere |
 | `cloud/CloudStreams.kt` | Cloud, Player | cloud playback |
-| `CloudAccountsUi.kt` (`rememberShownCloud`, `AccountRow`), `design/AccountChip.kt` | Cloud, frame (top bar, You), Files (backed-up marks) | which account a screen shows, switching |
+| `CloudAccountsUi.kt` (`rememberShownCloud`, `AccountRow`), `design/AccountChip.kt` | Cloud, frame (top bar, You), Files (backed-up marks), Open with (share sheet's `ShareAccount`) | which account a screen shows, switching |
+| `cloud/CloudAcross.kt` (`knownIndex`, `backedUpAnywhere`), `cloud/PhoneSpace.kt` (`copiesIn`) | Cloud (folder backup, Free up space), Files (`BackupMarks`: every account's files) | what any account on the phone already has |
 | `IncomingFiles.kt`, `ShareNotices.kt` | Hub, frame (all sides) | notices and the transfer ring |
 | `TabDots.kt` | frame ← Hub (`Sharing`), Media (downloads), Cloud (transfers); Share, Broadcast, Backup sections | red dots |
 | `Models.kt` (`Preferences`, `GrabStore`) | everything | settings, queue |
@@ -402,7 +410,8 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Free up space / Bring back / this phone's backups | `cloud/PhoneSpace.kt`, `cloud/CloudTransfers.kt` (`bringBack`, `deletePhoneBackups`), `CloudSettingsPage.kt` (`PhoneSpacePanel`) |
 | Cloud song/video won't play | `cloud/CloudStreams.kt`, `PlaybackService.kt` |
 | Safe (PIN, fingerprint, move in/out) | `cloud/SafeLock.kt`, `cloud/SafeLockTypes.kt`, `cloud/CloudSafe.kt`, `cloud/CloudFolders.kt` (`moveAcross`), `CloudSafeScreens.kt`, `design/SecureKeys.kt` |
-| Folder backup | `cloud/CameraBackup.kt`, `CloudBackupPage.kt` (`FolderBackupPanel`), `CloudFolderPages.kt` |
+| Folder backup | `cloud/CameraBackup.kt`, `CloudBackupPage.kt` (`FolderBackupPanel`), `CloudFolderPages.kt`; which account / sent twice across accounts: `cloud/CloudAcross.kt`, `cloud/CloudUploads.kt` (`elsewhere`) |
+| Move or copy to another account | `CloudAccountsUi.kt` (`SendToAccount`), `CloudBrowse.kt` (menu), `cloud/CloudAcross.kt` (`sendToAccount`) |
 | Folder backup notification (bar, "3 of 40 files", Stop), shown twice | `cloud/CameraBackup.kt` (`CameraBackupWorker`, `backupNotice`, `notification`, `CameraBackupStopReceiver`), `cloud/CloudService.kt` (`noticeRows`), `cloud/CloudTransfers.kt` (`dropBackupRows`) |
 | Copy/move/ZIP of phone files: no progress, stops when the screen is left | `files/FileJobs.kt` (`FileJobs`, `FileJobService`), `FilesScreen.kt` (`BrowseList`), `files/PhoneFiles.kt` |
 | Folder backup only runs with Back up now (nothing goes up by itself) | `cloud/CameraBackup.kt` (`schedule`, `ensureScheduled`, `stop` must keep the automatic jobs while backup is on), `CrashLog.kt` (`PrismApplication` calls `ensureScheduled`), the phone's battery limits (`BackgroundGuide.kt`, shown in `FolderBackupPanel`) |

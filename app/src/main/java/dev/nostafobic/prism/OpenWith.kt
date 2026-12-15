@@ -141,17 +141,22 @@ class CloudShareActivity : ComponentActivity() {
 
     @Composable
     private fun UploadSheet(files: List<OpenWith.Shared>) {
-        val cloud = remember { Cloud.get(this) }
+        // rc34 (N-308 Part C): the account on screen, with its chip to pick another.
+        var accountId by remember { mutableStateOf(dev.nostafobic.prism.cloud.CloudAccounts.shownId(this)) }
+        val cloud = remember(accountId) { Cloud.of(this, accountId) }
         val phase by cloud.phase.collectAsState()
         val version by cloud.version.collectAsState()
         val scope = rememberCoroutineScope()
         val prefs = remember { getSharedPreferences("prism.cloud.share", MODE_PRIVATE) }
-        var opening by remember { mutableStateOf(true) }
+        // The last folder used, per account (the first account keeps its old name).
+        val folderKey = dev.nostafobic.prism.cloud.AccountPlace(accountId).name("folder")
+        var opening by remember(accountId) { mutableStateOf(true) }
         var copying by remember { mutableStateOf<Float?>(null) }
         var error by remember { mutableStateOf("") }
-        LaunchedEffect(Unit) { cloud.resume(); cloud.awaitReady(20_000); opening = false }
+        LaunchedEffect(cloud) { cloud.resume(); cloud.awaitReady(20_000); opening = false }
         PrismText(if (files.size == 1) files.first().name else "${files.size} files", style = Prism.type.callout, color = PrismColors.Muted, maxLines = 3)
         files.sumOf { it.size.coerceAtLeast(0) }.takeIf { it > 0 }?.let { Note(Formatter.formatShortFileSize(this, it)) }
+        ShareAccount(accountId) { accountId = it }
         val index = cloud.engine?.index
         if (phase !is CloudPhase.Ready || index == null) {
             if (opening) { Note("Opening your cloud…"); GlassProgress(null) }
@@ -164,12 +169,12 @@ class CloudShareActivity : ComponentActivity() {
             return
         }
         // Every folder by its path; the top of the cloud first. The last one used is chosen.
-        val folders = remember(version) {
+        val folders = remember(version, index) {
             listOf(CloudIndex.ROOT to "Top of your cloud") + index.all().filter { it.folder }
                 .map { it.id to index.path(it.id).joinToString(" / ") { n -> n.name } }.sortedBy { it.second.lowercase() }
         }
-        var folder by remember { mutableStateOf(prefs.getString("folder", null)?.takeIf { id -> folders.any { it.first == id } } ?: CloudIndex.ROOT) }
-        GlassSelect("Into", folder, folders, { folder = it; prefs.edit().putString("folder", it).apply() }, Modifier.fillMaxWidth())
+        var folder by remember(accountId) { mutableStateOf(prefs.getString(folderKey, null)?.takeIf { id -> folders.any { it.first == id } } ?: CloudIndex.ROOT) }
+        GlassSelect("Into", folder, folders, { folder = it; prefs.edit().putString(folderKey, it).apply() }, Modifier.fillMaxWidth())
         copying?.let { GlassProgress(it); Note("Getting the files ready…") }
         ErrorNote(error)
         GlassButton(if (files.size == 1) "Upload" else "Upload ${files.size} files", {
@@ -187,6 +192,27 @@ class CloudShareActivity : ComponentActivity() {
             }
         }, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud_upload, kind = ButtonKind.Primary, enabled = copying == null)
     }
+}
+
+/**
+ * rc34 (N-308 Part C): the share sheet's account, with two or more accounts: its chip (photo in its colour) and name;
+ * a tap on the chip picks another ([pick]).
+ */
+@Composable
+internal fun ShareAccount(accountId: String, pick: (String) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val accounts = rememberAccounts()
+    if (accounts.size < 2) return
+    val profile by remember(accountId) { Cloud.of(context, accountId) }.profile.collectAsState()
+    var picking by remember { mutableStateOf(false) }
+    Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+        AccountChipOf(accountId, "Uploading to ${profile?.at() ?: "this account"}. Choose the account", { picking = true })
+        Column(Modifier.weight(1f)) {
+            PrismText(profile?.name?.ifBlank { null } ?: "Telegram account", style = Prism.type.headline, maxLines = 1)
+            Note(profile?.at()?.let { "Uploads to $it's cloud" } ?: "Not signed in")
+        }
+    }
+    if (picking) AccountPickSheet("Upload to", accountId, "Each account has its own cloud. The files go to the one you pick.", dismiss = { picking = false }, pick = pick)
 }
 
 /** What the two screens above share. */

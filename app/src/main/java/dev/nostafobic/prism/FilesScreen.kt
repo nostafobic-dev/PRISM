@@ -69,6 +69,7 @@ import dev.nostafobic.prism.cloud.Cloud
 import dev.nostafobic.prism.cloud.CloudPhase
 import dev.nostafobic.prism.cloud.engineFor
 import dev.nostafobic.prism.cloud.ensureFolder
+import dev.nostafobic.prism.cloud.knownIndex
 import dev.nostafobic.prism.cloud.uploadFiles
 import dev.nostafobic.prism.cloud.uploadFolder
 import dev.nostafobic.prism.cloud.uploadFolderInto
@@ -925,16 +926,25 @@ private fun shareFiles(context: android.content.Context, files: List<File>) {
 /** Whether a phone file is already in PRISM Cloud (same name and size), for the cloud mark on rows (beta11). */
 internal val LocalBackedUp = androidx.compose.runtime.staticCompositionLocalOf<(PhoneFile) -> Boolean> { { false } }
 
-/** Provides [LocalBackedUp] from the cloud's folder list, kept current as the cloud changes. */
+/**
+ * Provides [LocalBackedUp] from the cloud's folder list, kept current as the cloud changes. rc34 (N-308, "treated as
+ * one"): every account's, so a file in any account on this phone is marked (an account that sleeps or waits for its
+ * passphrase by the list saved on this phone, read off the main thread).
+ */
 @Composable
 internal fun BackupMarks(content: @Composable () -> Unit) {
-    // rc33: the account on screen's cloud (Part C makes this every account's, N-305).
-    val cloud = rememberShownCloud()
-    val version by cloud.version.collectAsState()
-    val phase by cloud.phase.collectAsState()
-    val known = remember(version, phase) {
-        cloud.engine?.index?.all()?.filter { !it.folder }?.mapTo(HashSet()) { it.name to it.size } ?: emptySet<Pair<String, Long>>()
+    val context = LocalContext.current
+    val accounts = rememberAccounts()
+    val clouds = remember(accounts) { accounts.map { Cloud.of(context, it) } }
+    val changes = remember(clouds) {
+        kotlinx.coroutines.flow.combine(clouds.map { c -> kotlinx.coroutines.flow.combine(c.version, c.phase) { v, p -> "$v:${p::class.simpleName}" } }) { it.joinToString() }
+    }.collectAsState(initial = "")
+    fun names(index: dev.nostafobic.prism.cloud.CloudIndex?) = index?.all()?.filter { !it.folder }?.map { it.name to it.size }.orEmpty()
+    val open = remember(changes.value) { clouds.flatMapTo(HashSet()) { names(it.engine?.index) } }
+    val saved by androidx.compose.runtime.produceState(emptySet<Pair<String, Long>>(), changes.value) {
+        value = withContext(Dispatchers.Default) { clouds.filter { it.engine == null }.flatMapTo(HashSet()) { names(it.knownIndex()) } }
     }
+    val known = remember(open, saved) { if (saved.isEmpty()) open else open + saved }
     val check: (PhoneFile) -> Boolean = remember(known) { { f -> !f.folder && (f.name to f.size) in known } }
     androidx.compose.runtime.CompositionLocalProvider(LocalBackedUp provides check, content = content)
 }

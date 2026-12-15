@@ -224,7 +224,8 @@ fun Cloud.trimTelegramCache(manual: Boolean = false, done: (Long?) -> Unit = {})
     if (busy || tdlib == null) { if (manual) done(null); return }
     scope.launch {
         val left = runCatching {
-            if (manual) tdlib.trimCache(0, 0, 0) else tdlib.trimCache(TELEGRAM_CACHE_KEEP, 2 * 24 * 3600, 3600)
+            // rc34 (N-308): the 512 MB is shared by every account on this phone.
+            if (manual) tdlib.trimCache(0, 0, 0) else tdlib.trimCache(telegramCacheShare(CloudAccounts.all(context).size), 2 * 24 * 3600, 3600)
         }.onFailure { PrismLog.w("storage", "Telegram's cache couldn't be trimmed: ${it.javaClass.simpleName}") }.getOrNull()
         if (left != null) {
             prefs.edit().putLong("trimmed", now).apply()
@@ -236,5 +237,8 @@ fun Cloud.trimTelegramCache(manual: Boolean = false, done: (Long?) -> Unit = {})
 
 /** rc26: what Telegram's cache may keep between trims (recent videos play again sooner), and how often it's trimmed. */
 const val TELEGRAM_CACHE_KEEP = 512L shl 20
+
+/** rc34 (N-308): each account's part of [TELEGRAM_CACHE_KEEP] when [accounts] share it. */
+internal fun telegramCacheShare(accounts: Int): Long = TELEGRAM_CACHE_KEEP / accounts.coerceAtLeast(1)
 private const val TRIM_EVERY_MS = 6L * 3600 * 1000
 

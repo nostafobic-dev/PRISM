@@ -209,7 +209,7 @@ fun Cloud.uploadFolderInto(folder: File, parent: String, space: CloudSpace = Clo
 
 /** Uploads already-built sources (folder backup: rows marked [CloudTransfer.backup]); returns how many succeeded. */
 suspend fun Cloud.uploadSources(sources: List<CloudSource>, parent: String, onEach: (CloudSource, Boolean) -> Unit = { _, _ -> },
-    stopped: (CloudSource) -> Unit = {}): Int {
+    stopped: (CloudSource) -> Unit = {}, elsewhere: List<Pair<Cloud, CloudIndex>> = emptyList()): Int {
     val engine = engine ?: return 0
     var ok = 0
     for (source in sources) {
@@ -224,6 +224,15 @@ suspend fun Cloud.uploadSources(sources: List<CloudSource>, parent: String, onEa
                 ok++
                 source.source?.let(::rememberSameContent)
                 set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total, error = note) }
+                onEach(source, true)
+                return@withLock
+            }
+            // rc34 (N-308, "treated as one"): the same content in another account on this phone counts as backed up too.
+            if (elsewhere.isNotEmpty()) runCatching { sameContentElsewhere(elsewhere, source.size, source.open) }.getOrNull()?.let { (other, twin) ->
+                PrismLog.i("backup", "Skipped a file already in another account (${source.size} bytes)")
+                ok++
+                source.source?.let(::rememberSameContent)
+                set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total, error = "Same file already in ${other.named}'s cloud (${twin.name}), skipped") }
                 onEach(source, true)
                 return@withLock
             }
