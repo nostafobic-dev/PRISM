@@ -3,10 +3,13 @@
 
 package dev.nostafobic.prism.cloud
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import dev.nostafobic.prism.CrashLog
 import dev.nostafobic.prism.PrismLog
+import dev.nostafobic.prism.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -18,6 +21,7 @@ import org.drinkless.tdlib.TdApi
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import dev.nostafobic.prism.cloud.Cloud.Companion.CHANNEL
+import dev.nostafobic.prism.cloud.Cloud.Companion.CHANNEL_PHOTO
 import dev.nostafobic.prism.cloud.Cloud.Companion.MASTER
 import dev.nostafobic.prism.cloud.Cloud.Companion.KEYCHAIN_SEEN
 import dev.nostafobic.prism.cloud.Cloud.Companion.KEYCHAIN_AT
@@ -233,6 +237,49 @@ private suspend fun Cloud.createChannel(client: Telegram): Long {
     return chat.id
 }
 
+/**
+ * rc42 (owner: "use PRISM's default logo as the backup channel's picture"): once the cloud is open (its key message
+ * already posted, so the "photo updated" notice never makes a half-made channel look used), a channel with no photo
+ * gets PRISM's default app icon. Seen to once per channel on this phone: a photo the user chose is never replaced, and
+ * one they remove later stays removed. Not marked done when Telegram refuses or is offline, so it's tried next time.
+ */
+private suspend fun Cloud.giveChannelPhoto(chat: Long) {
+    if (secrets.plain(CHANNEL_PHOTO) == chat.toString()) return
+    val client = telegram ?: return
+    val current = runCatching { client.send(TdApi.GetChat(chat)) }.getOrNull() ?: return
+    if (current.photo == null) {
+        val file = java.io.File(tempDir, "prism-channel-photo.jpg")
+        try {
+            withContext(Dispatchers.IO) { file.writeBytes(channelPhoto(context)) }
+            // TDLib answers once the photo is uploaded and set, so the file can go right after.
+            client.send(TdApi.SetChatPhoto(chat, TdApi.InputChatPhotoStatic(TdApi.InputFileLocal(file.absolutePath))))
+            PrismLog.i("cloud", "Gave the channel PRISM's logo as its photo")
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            PrismLog.w("cloud", "Channel photo not set: ${e.javaClass.simpleName} ${e.message}")
+            return
+        } finally { file.delete() }
+    }
+    secrets.putPlain(CHANNEL_PHOTO, chat.toString())
+}
+
+/**
+ * rc42: PRISM's default app icon (Light's tile and white mark) as a square JPEG for the channel's photo. The mark's
+ * layer is 108 units with the visible part the inner 72, so it's drawn 1.5 times bigger, as on the home screen; the
+ * round crop Telegram shows keeps all of it.
+ */
+internal fun channelPhoto(context: Context, size: Int = 640): ByteArray {
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    try {
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(context.getColor(R.color.prism_icon_tile))
+        val mark = requireNotNull(context.getDrawable(R.drawable.ic_prism_launcher))
+        val extra = size / 4
+        mark.setBounds(-extra, -extra, size + extra, size + extra)
+        mark.draw(canvas)
+        return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.JPEG, 92, it) }.toByteArray()
+    } finally { bitmap.recycle() }
+}
+
 /** Sets up a new cloud: the passphrase protects the master key; the recovery key is shown once. */
 fun Cloud.create(passphrase: CharArray) {
     val backend = backend ?: return
@@ -308,6 +355,7 @@ private suspend fun Cloud.open(master: ByteArray) {
         if (safeKeychain == null) runCatching { backend.texts(0).mapNotNull { CloudMessages.readKeychain(it.second, safe = true) }.lastOrNull()?.let(::foundSafe) }
         if (safeKeychain == null) safeState.value = SafePhase.NotSetUp
     }
+    scope.launch { giveChannelPhoto(backend.chatId) }
     // rc26 (owner's 8.37 GB): once opening has settled, Telegram's cache is trimmed if it's been six hours.
     scope.launch { kotlinx.coroutines.delay(90_000); trimTelegramCache() }
     // Pick up changes made on another phone as they arrive.

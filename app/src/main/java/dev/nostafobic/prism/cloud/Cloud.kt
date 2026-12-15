@@ -323,6 +323,8 @@ class Cloud private constructor(internal val context: Context, val accountId: St
         internal const val API_HASH = "apiHash"
         internal const val DB_KEY = "tdlibKey"
         internal const val CHANNEL = "channel"
+        /** rc42: the channel whose photo this phone has seen to (PRISM's logo given, or the user's own found). */
+        internal const val CHANNEL_PHOTO = "channelPhoto"
         internal const val MASTER = "master"
         internal const val INDEX = "index"
         internal const val KEYCHAIN_SEEN = "keychain"

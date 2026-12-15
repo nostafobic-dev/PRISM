@@ -59,10 +59,14 @@
         <!-- beta85 (owner: theme-matching app icons): the app itself is PrismActivity; the launcher shows one of these
              aliases, each with its own icon, and AppIcons enables one and disables the rest. The default keeps the old
              name, .MainActivity, so a home-screen icon from before beta85 keeps working after the update. -->
+        <!-- rc42: adjustResize, so the keyboard only hands its height to the page (PrismPage's imePadding). Unset,
+             Android panned the whole window up as well: the top slid under the status bar and a blank band
+             opened above the keyboard (the owner's Cloud sign-in). -->
         <activity
             android:name=".PrismActivity"
             android:exported="true"
-            android:launchMode="singleTop" />
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize" />
         <activity-alias
             android:name=".MainActivity"
             android:exported="true"
@@ -376,7 +380,8 @@
             android:exported="false"
             android:label="Broadcast"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.Prism" />
+            android:theme="@style/Theme.Prism"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".PlayerActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"

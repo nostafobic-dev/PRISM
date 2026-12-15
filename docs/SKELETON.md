@@ -54,7 +54,7 @@ dispatch is the `when (current)` in `PrismApp` (`AppChrome.kt`).
 | `AppChrome.kt` | `PrismApp`: top bar (side button, `HubIndicator`, `TransferRing`, `ThemeSwitch`, profile/You button; rc33: the account on screen's, a swipe on the profile button switches accounts, You's `AccountCard` lists the others), tab → screen dispatch, `YouSheet` (You: themes, style, app icon, app lock, vibration, beta log, tour, privacy; rc16: section cards in `YouCards`: `AccountCard`, Themes, App icon, Style, `LockCard`, About, error report, beta log), `LastPlace` (reopen on last tab), `BetaLogPanel`. Largest fan-out in the app: touch it only for frame-level bugs. |
 | `ui/shell/Destination.kt` | `Side` and `Destination` enums: every side and tab, their order, icons, routes. |
 | `ui/shell/PrismShell.kt` | `PrismShell`: side turn (rc11: `PrismScaffold(instantTurn)` swaps a side at once under the sides menu's grown piece), `SideFace` tab paging/swipes, tab bar (Glass or Meniscus), mini player slot, `ShellBars` (a page's own top/bottom bars while selecting). |
-| `ui/shell/Page.kt` | `PrismPage`, `PrismLazyPage`, `PrismLazyGridPage` (page scaffolds with padding), `SubTabs` (views inside a tab, e.g. Go live / Watch), `LargeTitle`. |
+| `ui/shell/Page.kt` | `PrismPage`, `PrismLazyPage`, `PrismLazyGridPage` (page scaffolds with padding; the first two make room for the keyboard with `imePadding`, which needs the manifest's `adjustResize`, rc42), `SubTabs` (views inside a tab, e.g. Go live / Watch), `LargeTitle`. |
 | `SidesMenu.kt` | Hold the logo → the sides menu (live logo you slide to pick a side). rc11: frosted pieces (`glassPiece`, `SIDES_*`), the grow into the picked side (`SIDES_GROW_MS`, `SIDES_REVEAL_MS`, `SidesMenuState.instant`); rc12: `sidesFrame` (on the frame in `AppChrome.kt`) blurs it (`SidesMenuState.blur`) and records it (`SidesMenuState.frame`): the grow keeps a picture of the side being left, blurred round the growing piece, while the new side's page shows live inside it. |
 | `WelcomeTour.kt` | One-time tour of the four sides (also You → Tour). |
 | `PrismIntro.kt`, `PrismIntroMotion.kt`, `IntroScenes.kt` | The opening animation per theme (`IntroStyle`, `drawIntro`), skip/timeouts. rc12: the seven new themes' openings end on their app icons (`sheen`, `behind`); rc19: the seven night themes' too (`obsidian` … `slate`). |
@@ -78,7 +78,7 @@ dispatch is the `when (current)` in `PrismApp` (`AppChrome.kt`).
 (hub indicator). **Tests:** `ScreenshotTest`, `SidesScreenshotTest`, `Android11ScreensTest`, `DestinationTest`,
 `Beta60Test`, `Beta63Test`, `Beta65Test`, `Beta66Test`, `Beta70Test`, `Beta73Test`, `Beta76Test` (every tab, random
 walk), `Beta78Test`, `Beta85Test`, `Beta86Test`, `Beta87Test`, `PrismIntroTest`, `BrandScreenshotTest`, `PrivacyTest`,
-`BetaLogTest`, `ManifestPermissionsTest`, `Rc3Test` (App icon grid), `Rc4Test` (toast and notice cards), `Rc5Test` (sheets), `Rc16Test` (app lock timing, theme previews, icon row, You's cards), `Rc18Test` + `Rc18TextureTest` (textures: strengths against each theme's words, parallax, strips lined up, the hub's texture, pictures `rc18-<theme>-{page,popup}.png`), `Rc21Test` (the texture still while a page scrolls, frosted see-through cards, cards turned in the 3D turn left out, the soft tile seamless, `rc21-frost-<theme>.png`), `Rc22Test` (no frosted patches from a page not shown yet, the pull mark's colour, the scroll edge blur at rest and scrolled, `rc22-edge-<theme>-*.png`), `Rc19Test` (the night themes: eight each, retired ones open as Dark and their icon moves, palettes, fonts and kinds apart, openings end on their icons, `rc19-intro-<theme>.png`, `rc19-gallery.png`), `Rc25Test` (the theme's colour on video: the buffering mark and the Continue watching bar, `rc25-spinner-*.png`, `rc25-continue-watching.png`; no buzz and a still picture while the app is composed behind every opening; the glass bar's icons never smaller or turned and no tab squeezed on quick changes, `rc25-tab-quick-changes.png`; Matcha, Zest, Murano and Pitlane against `docs/redesign/theme-roles.json`).
+`BetaLogTest`, `ManifestPermissionsTest`, `Rc42Test` (PrismActivity and BroadcastActivity resize for the keyboard), `Rc3Test` (App icon grid), `Rc4Test` (toast and notice cards), `Rc5Test` (sheets), `Rc16Test` (app lock timing, theme previews, icon row, You's cards), `Rc18Test` + `Rc18TextureTest` (textures: strengths against each theme's words, parallax, strips lined up, the hub's texture, pictures `rc18-<theme>-{page,popup}.png`), `Rc21Test` (the texture still while a page scrolls, frosted see-through cards, cards turned in the 3D turn left out, the soft tile seamless, `rc21-frost-<theme>.png`), `Rc22Test` (no frosted patches from a page not shown yet, the pull mark's colour, the scroll edge blur at rest and scrolled, `rc22-edge-<theme>-*.png`), `Rc19Test` (the night themes: eight each, retired ones open as Dark and their icon moves, palettes, fonts and kinds apart, openings end on their icons, `rc19-intro-<theme>.png`, `rc19-gallery.png`), `Rc25Test` (the theme's colour on video: the buffering mark and the Continue watching bar, `rc25-spinner-*.png`, `rc25-continue-watching.png`; no buzz and a still picture while the app is composed behind every opening; the glass bar's icons never smaller or turned and no tab squeezed on quick changes, `rc25-tab-quick-changes.png`; Matcha, Zest, Murano and Pitlane against `docs/redesign/theme-roles.json`).
 
 ---
 
@@ -211,7 +211,8 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  ├─ CloudConnection.kt  link health (problem mark), the phone's network, reconnect/resume, starting TDLib, app ID
  ├─ CloudAuth.kt        Telegram sign-in: phone, code, password, email, QR; error wording (friendly)
  ├─ CloudChannel.kt     opening the cloud: find or make the channel, its key message, create/unlock/recovery,
- │                      engineFor, refresh; keyStep and channelChoice
+ │                      engineFor, refresh; keyStep and channelChoice; rc42: the channel's photo, PRISM's default
+ │                      logo, once the cloud is open (giveChannelPhoto, channelPhoto)
  ├─ CloudAccount.kt     profile, logout, session ended, start over; tidying the log (tidyLog, loadTidy)
  ├─ CloudSafe.kt        the Safe: set up, unlock (passphrase, PIN, recovery, fingerprint), settings, reset, lock
  ├─ CloudFolders.kt     makeFolder, rename (rc26: a taken name refused, `takenNote`, one at a time on `folderOps`),
@@ -257,7 +258,8 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
 `Rc33Test` (switching by a swipe on the top bar's photo and the chip, Settings' switch button and Add account, Cancel and sign-out of one, the same place, Search all accounts, colours, the same account twice),
 `Rc34Test` (each folder's account and "treated as one", a signed-out account's folders, Backup's every-account list, the share sheet's chip, the shared Telegram cache, Free up space in every account, backed-up marks, Move/Copy to another account),
 `Rc37Test` (Albums beside Photos' title, the Albums page; also the glide into the box and play marks centred, see Player),
-`Rc38Test` (hold to select in Search, its bars, Show in folder, delete; also Files' Search and the lock screen's icon).
+`Rc38Test` (hold to select in Search, its bars, Show in folder, delete; also Files' Search and the lock screen's icon),
+`Rc42Test` (the channel's photo: PRISM's default logo, its colours and the round crop; also the keyboard, see App frame).
 
 ---
 
@@ -381,6 +383,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | A red dot that won't go, or is missing | `TabDots.kt` (rules, sources), `AppChrome.kt` (feeds it, tab seen), the section's screen (`ShareScreen.kt`, `HubScreen.kt` Broadcast, `CloudBackupPage.kt`) |
 | Top bar, You sheet, hub mark, theme switch | `AppChrome.kt` (+ `ThemeGallery.kt`, `StylePicker.kt`, `AppIcons.kt`) |
 | Opening / splash / launcher icon | `PrismActivity.kt`, `PrismIntro.kt`, `IntroScenes.kt`, `SplashLooks.kt`, `AppIcons.kt`, manifest aliases |
+| The keyboard leaves a blank band above it, or pushes the top under the status bar | `AndroidManifest.xml` (`windowSoftInputMode="adjustResize"` on `PrismActivity`, `BroadcastActivity`; rc42), `ui/shell/Page.kt` (`imePadding`), `design/Sheet.kt` (sheets: their own window) |
 | Analyze or a download closes PRISM, or "The download engine couldn't start" | `MediaEngine.kt` (`init`: a `LinkageError` becomes a message), `app/proguard-rules.pro` (rc39: the zip extra fields youtubedl-android's unpacking makes by reflection), `app/build.gradle.kts` (`checkEngineKeeps`, `prepareEngine`); the engine unpacks again whenever `libpython.zip.so`/`libffmpeg.zip.so` change size; `Rc39Test` |
 | Subtitles missing after a download, Save subtitles only | `MediaEngine.kt` (`fetchCaption`, `downloadCaption`, `captionByYtDlp`, `CaptionText`), `FastYouTube.kt` (`asVtt`) |
 | A loaded subtitle file doesn't show | `PlayerActivity.kt` (`subtitlePicker`, `chooseLoadedSubtitle`), `PlayerSubtitles.kt` |

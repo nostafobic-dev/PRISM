@@ -2,6 +2,31 @@
 
 Newest first.
 
+## 2.0.0-rc42 · 2026-12-15
+
+On `main`, after rc41 (you tested it on your phone and it's merged). rc40's minimize work is still only on its own branch, `rc40-minimize`. You asked: "prism cloud channel doesn't have a channel picture. So, use prism's default logo as backup channels picture", and, with a screenshot of the phone sign-in: "there a space while the keyboard appears while entering phone number. And the upper part got overlapped to phones status bar."
+
+**Your PRISM Cloud channel shows PRISM's logo**
+- In Telegram, the PRISM Cloud channel had no photo, just a plain letter. It now gets PRISM's default logo (the white mark on the dark tile, as in the original app icon), whatever icon or theme you use in PRISM.
+- This happens on its own once your cloud is open: right after you set it up on a new account, or the next time you open PRISM for an existing channel. It's done once per channel. If you set your own photo for the channel, PRISM never replaces it, and if you remove the logo, it stays removed.
+- If Telegram can't take the photo right then (offline, or it asks PRISM to wait), PRISM tries again the next time the cloud opens.
+- Telegram shows a "channel photo updated" line in the channel, as it does for any photo change. PRISM's file list ignores it.
+
+**No gap above the keyboard, nothing under the status bar**
+- Your screenshot: while you typed the phone number, a blank band sat between the page and the keyboard, and the top of the page (the PRISM Cloud logo and the line under it) slid under the phone's status bar.
+- The cause: PRISM didn't tell Android how to make room for the keyboard. So Android moved the whole window up, and the page also made room for the keyboard. With both, the top went under the status bar and an empty band was left above the keyboard.
+- Fixed: only the page makes room now, and the window stays put. This covers every page in PRISM with a text box (sign-in, passphrase, Download's link box, searches, Hub settings, the clipboard), not just the sign-in, and the Broadcast window's title box too.
+- New tests check the logo picture (size, colours, fits Telegram's round crop) and that PRISM's windows make room for the keyboard this way.
+
+**Test this**
+1. Install over rc41. Open Cloud on a signed-in account and wait until your files show. In Telegram, open the archive: **PRISM Cloud** has PRISM's logo as its photo.
+2. In You → Style, pick another theme or app icon, then close and reopen PRISM: the channel keeps the default logo.
+3. If you use a second account, switch to it in Cloud: its channel gets the logo too once it opens.
+4. Cloud → Add account (or sign out of one and sign in again), then tap the **Phone number** box: the keyboard opens with no empty band above it, the top bar stays below the status bar, and you can still scroll to **Next**.
+5. Type a code, then on the next steps type a passphrase: the same, no band and nothing under the status bar.
+6. Media → Download: tap the link box and type. Do the same in Cloud → Search, Files → Search and Hub → Settings → Port: each box stays visible above the keyboard.
+7. Rename something (a sheet with a text box): the sheet still sits right above the keyboard.
+
 ## 2.0.0-rc41 · 2026-12-15
 
 On its own branch, `theme-title-fit`, built from rc39 (rc40's minimize work stays on `rc40-minimize`). The owner, with a screenshot of the Cloud's Photos: "can you fix this "Photos" text? … Affected themes are: crema, pitlane, gallery, aurora … the albums button adopts and make space ("Albums" text gone, only icon). But it doesn't happen with the mentioned themes."
