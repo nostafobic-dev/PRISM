@@ -2,6 +2,49 @@
 
 Newest first.
 
+## 2.0.0-rc34 · 2026-12-15
+
+The owner: "Now part C" (several accounts, part C: backup and transfers across accounts, with moving and copying between accounts that they said yes to).
+
+**Folder backup, one list for the phone**
+- Cloud › Settings › Folder backup is still one list. With two or more accounts, each folder you back up shows its account's small round photo on its row: tap it to choose which account the folder goes to. A folder you turn on goes to the account on screen.
+- Looking from another account, a folder says "Backed up to @handle".
+- Your accounts count as one: before a file goes up, PRISM checks every account on this phone (the file's name, size and date, and its content). A file any account already has isn't uploaded again, so the same photo never ends up in two accounts. Backup says "Same file already in @ada's cloud, skipped".
+- Changing a folder's account: what's already backed up stays where it is; new files go to the account you picked.
+- Signing out of an account stops the folders that went to it, so their files don't start going to another account on their own.
+- Folders turned on before rc34 go to your first account, as before.
+
+**Backup shows every account**
+- Backup lists the transfers of every account. With two or more accounts each row starts with its account's photo; a file moving to another account shows both photos with an arrow.
+- Stop on a row stops that file in its own account. Stop all, Clear and Retry all work for every account. The notification already counted every account.
+
+**Move or copy to another account**
+- Why: the suggestion you said yes to: "select in one account, Move to @other".
+- Select files or folders in the Cloud, then More → **Move to @bea** or **Copy to @bea** (with three or more accounts: "another account", then pick one). The other account's cloud opens if it was resting, you pick a folder there, then confirm.
+- Each file is downloaded to the phone and uploaded to the other account, encrypted with that account's key. A move deletes it from this account only once it's there; a copy leaves this account's file alone. Folders come with everything inside. One row per file on Backup, with both photos.
+- Not offered in the Safe: the Safe's files stay behind its own lock.
+
+**Upload to PRISM Cloud from other apps**
+- The share sheet uploads to the account on screen. With two or more accounts it shows that account's photo and name; tap the photo to pick another. The last folder used is remembered for each account.
+
+**Space on this phone**
+- Free up space looks in every account's cloud for exact copies of phone files. Bring back downloads each file from the account that has it (an account that's resting wakes for it).
+- Telegram's cache (videos you streamed) stays under 512 MB for all accounts together: each account keeps its share.
+- The cloud marks on the Files side count every account's files.
+- "Delete this phone's backups" with two or more accounts stops only the folders going to that account.
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc34 (342)`.
+- [ ] With one account, Folder backup, Backup and the share sheet look as before.
+- [ ] Cloud › Settings › Folder backup with two accounts: turn on a folder. Its row shows the account on screen's photo. Tap the photo, pick the other account: the toast says where it now goes.
+- [ ] Switch accounts: the folder says "Backed up to @handle" (the other account).
+- [ ] Put a photo that one account already has into a folder that backs up to the other account, then Back up now: Backup shows "Same file already in @…'s cloud, skipped", and the other account doesn't get it.
+- [ ] Start an upload in each account: Backup lists both, each with its photo. Stop one row: only that one stops. Stop all stops both.
+- [ ] Select a file in the Cloud → More → **Copy to @other**, pick a folder, Copy: it shows on Backup with both photos; switch accounts: the file is there, and the first account still has it.
+- [ ] Same with **Move to @other** and a folder: it arrives with what's inside and leaves the first account.
+- [ ] Share a picture from Gallery → Upload to PRISM Cloud: the sheet shows the account on screen; tap its photo, pick the other, Upload: it goes to that account.
+- [ ] Settings → Free up space finds copies from both accounts; Bring back returns them.
+
 ## 2.0.0-rc33 · 2026-12-15
 
 The owner: "Start part B" (several accounts, part B: switching and adding, with the colour ring and searching every account at once that they said yes to).

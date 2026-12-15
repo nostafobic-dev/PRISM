@@ -375,7 +375,6 @@ class Rc34Test {
         compose.onNodeWithText("Here").performClick()
         compose.waitForIdle()
         assertTrue(shows("Move plan.txt to @bea?"))
-        save(frame(), "rc34-move-to-account")
         compose.onNodeWithText("Move").performClick()
         compose.waitForIdle()
         waitFor("the file in Bea's Inbox") { bea.second.index.all().any { it.name == "plan.txt" } && ada.second.index.get(file.id) == null }

@@ -18,6 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import dev.nostafobic.prism.design.accountRing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -167,15 +171,26 @@ private fun TransferAccounts(owner: Cloud, t: CloudTransfer) {
     val words = (from?.at() ?: owner.named) + (target?.let { " to " + (toProfile?.at() ?: it.named) } ?: "")
     Row(Modifier.semantics(mergeDescendants = true) { contentDescription = words }, verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
-        Avatar(from, TRANSFER_AVATAR, ring = accountColour(owner.accountId))
+        MiniAvatar(from, accountColour(owner.accountId))
         if (target != null) {
             PrismIcon(R.drawable.ic_chevron, null, size = 12.dp, tint = PrismColors.Muted)
-            Avatar(toProfile, TRANSFER_AVATAR, ring = accountColour(target.accountId))
+            MiniAvatar(toProfile, accountColour(target.accountId))
         }
     }
 }
 
-private val TRANSFER_AVATAR = 20.dp
+/** A transfer row's account: its photo, or its first initial in the theme's ink on its well, in its ring (24 dp). */
+@Composable
+private fun MiniAvatar(profile: dev.nostafobic.prism.cloud.CloudProfile?, ring: androidx.compose.ui.graphics.Color) {
+    val photo = profile?.photo
+    Box(Modifier.size(TRANSFER_AVATAR).accountRing(ring).clip(CircleShape).background(PrismColors.Well), contentAlignment = Alignment.Center) {
+        if (photo != null) androidx.compose.foundation.Image(remember(photo) { photo.asImageBitmap() }, null, Modifier.fillMaxSize(),
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        else PrismText(profile?.name?.trim()?.take(1)?.uppercase()?.ifBlank { null } ?: "?", style = Prism.type.caption, color = PrismColors.White, maxLines = 1)
+    }
+}
+
+private val TRANSFER_AVATAR = 24.dp
 
 /** A group's heading in Backup's list: its name and count, and an action. */
 @Composable
@@ -326,11 +341,11 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
     fun update(next: CameraBackup.Settings) { settings = next; CameraBackup.save(context, next) }
     // rc34 (N-308): one list for the phone; a folder turned on goes to the account on screen, and its chip changes that.
     val accounts = rememberAccounts()
-    val shown = rememberShownCloud()
+    val onScreen = rememberShownCloud()
     var choosing by remember { mutableStateOf<String?>(null) }
     fun toggle(path: String, on: Boolean) {
-        update(if (on) settings.withFolder(path, shown.accountId) else settings.withoutFolder(path))
-        if (on) { CameraBackup.runNow(context); toast.show("${java.io.File(path).name} will be backed up" + if (accounts.size > 1) " to ${shown.named}" else "") }
+        update(if (on) settings.withFolder(path, onScreen.accountId) else settings.withoutFolder(path))
+        if (on) { CameraBackup.runNow(context); toast.show("${java.io.File(path).name} will be backed up" + if (accounts.size > 1) " to ${onScreen.named}" else "") }
     }
     SectionCard("Folder backup", detail = if (settings.folders.isEmpty()) "Off" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}", icon = R.drawable.ic_backup) {
         Note(if (accounts.size > 1) "Pick folders on this phone and the account each goes to. PRISM keeps each one in that account's cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once, to one account."
@@ -373,7 +388,7 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
                     PrismText(file.name, style = Prism.type.headline, maxLines = 1)
                     Note(path.removePrefix(dev.nostafobic.prism.files.PhoneFiles.root.path).trimStart('/').ifBlank { "Internal storage" })
                     // rc34: turned on in another account: says which.
-                    if (account != null && account != shown.accountId) {
+                    if (account != null && account != onScreen.accountId) {
                         val to = remember(account) { Cloud.of(context, account) }
                         val profile by to.profile.collectAsState()
                         Note("Backed up to ${profile?.at() ?: to.named}", PrismColors.Cyan)
