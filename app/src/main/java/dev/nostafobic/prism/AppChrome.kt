@@ -13,6 +13,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -547,12 +547,12 @@ private fun SideHint(done: () -> Unit) {
         androidx.compose.animation.core.infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "Pulse")
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = arrive.value }.background(Color.Black.copy(alpha = 0.45f))
         .clickable(remember { MutableInteractionSource() }, null, onClick = done)) {
-        Box(Modifier.statusBarsPadding().padding(start = PrismSpace.l, top = PrismSpace.s).size(48.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
+        Box(Modifier.windowInsetsPadding(dev.nostafobic.prism.design.steadyStatusBars).padding(start = PrismSpace.l, top = PrismSpace.s).size(48.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
             .background(PrismColors.Surface, CircleShape), contentAlignment = Alignment.Center) {
             dev.nostafobic.prism.design.PrismSideGlyph({ 0f }, { 0f }, Modifier.size(32.dp))
         }
         Column(
-            Modifier.statusBarsPadding().padding(start = PrismSpace.l, end = PrismSpace.l, top = 72.dp).widthIn(max = 360.dp)
+            Modifier.windowInsetsPadding(dev.nostafobic.prism.design.steadyStatusBars).padding(start = PrismSpace.l, end = PrismSpace.l, top = 72.dp).widthIn(max = 360.dp)
                 .glass(RoundedCornerShape(PrismRadius.card), Prism.glass, raised = false).padding(PrismSpace.l),
             verticalArrangement = Arrangement.spacedBy(PrismSpace.s),
         ) {

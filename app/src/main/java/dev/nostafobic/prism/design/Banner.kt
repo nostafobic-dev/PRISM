@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -89,7 +89,7 @@ fun TopBanner(
     val shown = remember { arrayOfNulls<Shown>(1) }
     if (key != null) shown[0] = Shown(key, icon, title, detail, actions, content)
     // rc9: ColorOS's margins (measured): 18 dp at the sides, 10 dp under the status bar, 8 dp between stacked cards.
-    val frame = if (framed) Modifier.statusBarsPadding().padding(start = NOTICE_SIDE, end = NOTICE_SIDE, top = NOTICE_UNDER_BAR, bottom = PrismSpace.s)
+    val frame = if (framed) Modifier.windowInsetsPadding(steadyStatusBars).padding(start = NOTICE_SIDE, end = NOTICE_SIDE, top = NOTICE_UNDER_BAR, bottom = PrismSpace.s)
         else Modifier.padding(bottom = PrismSpace.s)
     AnimatedVisibility(key != null, modifier.fillMaxWidth().then(frame), enter = noticeEnter(reduced), exit = noticeExit(reduced)) {
         val now = shown[0] ?: return@AnimatedVisibility

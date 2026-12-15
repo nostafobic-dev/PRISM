@@ -15,17 +15,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -116,8 +112,8 @@ fun PrismScaffold(
     instantTurn: () -> Boolean = { false },
     content: @Composable (Destination) -> Unit,
 ) {
-    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val bottom = dev.nostafobic.prism.design.steadyNavigationBars.asPaddingValues().calculateBottomPadding()
+    val top = dev.nostafobic.prism.design.steadyStatusBars.asPaddingValues().calculateTopPadding()
     val contentTop = top + TopBarHeight + PrismSpace.l + PrismSpace.s
     // beta21: the mini player sits above the tab bar, so pages end above it too.
     val miniRoom = if (mini != null) MiniRoom else 0.dp
@@ -237,16 +233,16 @@ private fun BoxScope.Chrome(
     // rc22: where pages blur under the top bar (scrollEdgeBlur, live blur only), these strips would hide it; they stay
     // where there's no live blur (Android 11, low-RAM phones, blur off).
     if (dev.nostafobic.prism.design.LocalBackdrop.current == null) {
-    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().height(TopBarHeight + PrismSpace.s + PrismSpace.xl)
+    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsPadding(dev.nostafobic.prism.design.steadyStatusBars).height(TopBarHeight + PrismSpace.s + PrismSpace.xl)
         .pageSurface(background, Brush.verticalGradient(0f to background, 0.76f to background, 1f to background.copy(alpha = 0f))))
-    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding()).pageSurface(background))
+    Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(dev.nostafobic.prism.design.steadyStatusBars.asPaddingValues().calculateTopPadding()).pageSurface(background))
     }
-    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)
+    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(dev.nostafobic.prism.design.steadyNavigationBars.asPaddingValues().calculateBottomPadding() + 96.dp)
         .pageSurface(background, Brush.verticalGradient(listOf(background.copy(alpha = 0f), background.copy(alpha = 0.92f), background))))
     // A page's own top bar (beta22) drops in over the logo row and lifts away again.
     AnimatedContent(
         targetState = bars.top,
-        modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(horizontal = PrismSpace.l, vertical = PrismSpace.s)
+        modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(dev.nostafobic.prism.design.steadyStatusBars).padding(horizontal = PrismSpace.l, vertical = PrismSpace.s)
             .widthIn(max = 640.dp).fillMaxWidth().height(TopBarHeight),
         // beta37: no clipping and a per-drawing fade (shadowSafeFade), so shadows stay whole while bars swap.
         transitionSpec = {
@@ -265,7 +261,7 @@ private fun BoxScope.Chrome(
     // beta98 (owner: toasts "like an iOS 27 type notification"): from the top, over the top bar. rc4: a notice and a
     // toast showing together stack (the notice first) on the frosted glass, never on top of each other.
     // rc9: at ColorOS's margins (measured from the owner's screenshots).
-    androidx.compose.foundation.layout.Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding()
+    androidx.compose.foundation.layout.Column(Modifier.align(Alignment.TopCenter).fillMaxWidth().windowInsetsPadding(dev.nostafobic.prism.design.steadyStatusBars)
         .padding(start = NOTICE_SIDE, end = NOTICE_SIDE, top = NOTICE_UNDER_BAR)) {
         notices()
         GlassToastHost(toast)
@@ -274,7 +270,7 @@ private fun BoxScope.Chrome(
     val shown = remember { androidx.compose.runtime.mutableStateOf<(@Composable (Modifier) -> Unit)?>(null) }
     if (mini != null) shown.value = mini
     androidx.compose.animation.AnimatedVisibility(mini != null,
-        Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+        Modifier.align(Alignment.BottomCenter).windowInsetsPadding(dev.nostafobic.prism.design.steadyNavigationBars)
             .padding(start = PrismSpace.l, end = PrismSpace.l, bottom = TabBarClearance - PrismSpace.s).widthIn(max = 560.dp),
         // beta47: right after the player shrank onto it, the floating video box is simply there.
         enter = if (dev.nostafobic.prism.MiniBox.handedOver()) androidx.compose.animation.EnterTransition.None
@@ -284,7 +280,7 @@ private fun BoxScope.Chrome(
     // A page's own bottom bar (beta22) rises in place of the tab bar.
     AnimatedContent(
         targetState = bars.bottom,
-        modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+        modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(dev.nostafobic.prism.design.steadyNavigationBars)
             .padding(horizontal = PrismSpace.l, vertical = PrismSpace.m).widthIn(max = 560.dp).fillMaxWidth(),
         transitionSpec = {
             androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.74f, stiffness = 420f)) { it } togetherWith

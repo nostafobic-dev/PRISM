@@ -10,8 +10,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
-import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,9 +58,7 @@ import dev.nostafobic.prism.design.PrismIcon
 import dev.nostafobic.prism.design.PrismSpace
 import dev.nostafobic.prism.design.PrismText
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlin.math.abs
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -142,9 +138,29 @@ internal fun Modifier.mediaGridTouch(touch: MediaGridTouch, selected: SnapshotSt
             val down = awaitFirstDown(requireUnconsumed = false)
             val start = touch.tileAt(down.position) ?: return@awaitEachGesture
             touch.pressed = start.first.key
-            val long = awaitLongPressOrCancellation(down.id)
+            // rc35 (N-309): while selecting, a drag that goes sideways first sweeps at once (up or down still scrolls).
+            val wasSelecting = selecting()
+            var sideways = false
+            // The finger lifted, moved off or was taken before the hold time: not a hold (null: held).
+            val notHeld = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                var over = false
+                while (!over) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id }
+                    if (event.changes.size > 1 || change == null || !change.pressed || change.isConsumed) over = true
+                    else {
+                        val moved = change.position - down.position
+                        if (moved.getDistance() > viewConfiguration.touchSlop) {
+                            if (wasSelecting && abs(moved.x) > abs(moved.y)) { change.consume(); sideways = true }
+                            over = true
+                        }
+                    }
+                }
+                true
+            }
+            val long = notHeld == null
             touch.pressed = null
-            if (long == null) {
+            if (!long && !sideways) {
                 val last = currentEvent.changes.firstOrNull { it.id == down.id }
                 val tapped = last != null && !last.pressed && !last.isConsumed && (last.position - down.position).getDistance() < viewConfiguration.touchSlop
                 if (tapped) {
@@ -156,49 +172,45 @@ internal fun Modifier.mediaGridTouch(touch: MediaGridTouch, selected: SnapshotSt
                 }
                 return@awaitEachGesture
             }
-            // Hold: start selecting here, then drag to sweep a range.
-            PrismHaptics.longPress(view)
+            // Hold (or a sideways start): start selecting here, then drag to sweep a range.
+            if (long) PrismHaptics.longPress(view)
             if (!selecting()) startSelecting()
             val tiles = touch.tiles
             val first = tiles.indexOfFirst { it.key == start.first.key }
             val adding = start.first.key !in selected
             val before = selected.toSet()
+            var ticked = 0L
             fun sweep(to: Int) {
                 if (first < 0 || to < 0) return
                 val range = (minOf(first, to)..maxOf(first, to)).map { tiles[it].key }.toSet()
                 val next = if (adding) before + range else before - range
                 if (next.size != selected.size || next != selected.toSet()) {
                     selected.clear(); selected.addAll(tiles.map { it.key }.filter { it in next })
-                    PrismHaptics.tick(view)
+                    val t = android.os.SystemClock.uptimeMillis()
+                    if (t - ticked >= TICK_MS) { ticked = t; PrismHaptics.tick(view) }
                 }
             }
             sweep(first)
-            var pointer = down.position
-            var scroller: Job? = null
+            var pointer = currentEvent.changes.firstOrNull { it.id == down.id }?.position ?: down.position
+            touch.tileAt(pointer)?.let { (tile, _) -> sweep(tiles.indexOfFirst { it.key == tile.key }) }
+            // rc35: the page scrolls by itself near the list's top and bottom (under the bars), each frame, slow at the
+            // zone's inner edge and quicker deeper in ([edgeSpeed]); [edge] is no longer used for it.
+            val padding = { touch.state.layoutInfo.beforeContentPadding.toFloat() to touch.state.layoutInfo.afterContentPadding.toFloat() }
+            val edges = EdgeScroller(touch.scope, touch.state, padding, size.height.toFloat(), EDGE_ZONE_DP * density, density)
+            val follow = { at: Offset -> touch.tileAt(at)?.let { (tile, _) -> sweep(tiles.indexOfFirst { it.key == tile.key }) }; Unit }
             try {
-                scroller = touch.scope.launch {
-                    while (isActive) {
-                        val speed = when {
-                            pointer.y < edge -> -(edge - pointer.y) / edge * 28f
-                            pointer.y > size.height - edge -> (pointer.y - (size.height - edge)) / edge * 28f
-                            else -> 0f
-                        }
-                        if (speed != 0f) {
-                            touch.state.scrollBy(speed)
-                            touch.tileAt(pointer)?.let { (tile, _) -> sweep(tiles.indexOfFirst { it.key == tile.key }) }
-                        }
-                        delay(16)
-                    }
-                }
+                edges.follow(pointer, follow)
                 while (true) {
-                    val event = awaitPointerEvent()
+                    // Taken on the way in, so the grid doesn't scroll under the sweep.
+                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) { change.consume(); break }
-                    pointer = change.position
                     change.consume()
-                    touch.tileAt(pointer)?.let { (tile, _) -> sweep(tiles.indexOfFirst { it.key == tile.key }) }
+                    if (!change.pressed) break
+                    pointer = change.position
+                    follow(pointer)
+                    edges.follow(pointer, follow)
                 }
-            } finally { scroller?.cancel() }
+            } finally { edges.stop() }
         }
     }
 

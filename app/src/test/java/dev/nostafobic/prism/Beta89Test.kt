@@ -456,8 +456,9 @@ class Beta89Test {
         noActions.events.clear()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.mainClock.advanceTimeBy(100)
-        // On its way down: nothing see-through, nothing turned.
-        assertEquals(emptyList<String>(), noActions.events)
+        // On its way down: nothing see-through, nothing turned. rc35 (N-309): the player asks to leave as the drop starts
+        // (Android's cut takes its time; rc31 waited for the drop first, the pause on black), so "minimize" is already there.
+        assertEquals(listOf("minimize"), noActions.events)
         save(frame(), "beta89-minimize-midway")
         compose.mainClock.advanceTimeBy(300)
         assertEquals(listOf("minimize"), noActions.events)

@@ -100,7 +100,19 @@ class PlayerActivity : ComponentActivity() {
     private val types = HashMap<String, String>()
 
     override fun onStart() { super.onStart(); if (secure) secureShowing = true }
-    override fun onStop() { if (secure) secureShowing = false; super.onStop() }
+    override fun onStop() {
+        if (secure) secureShowing = false
+        // rc35 (N-309): how long leaving full screen took to cut to the page on this phone, for the next drop's length.
+        if (leftFullScreenAt > 0L) {
+            val known = playerPrefs.getInt(LEAVE_LATENCY, -1).takeIf { it > 0 }
+            FullscreenDrop.learn(known, android.os.SystemClock.uptimeMillis() - leftFullScreenAt)?.let { playerPrefs.edit().putInt(LEAVE_LATENCY, it).apply() }
+            leftFullScreenAt = 0L
+        }
+        super.onStop()
+    }
+
+    /** rc35: when the player started leaving full screen for the floating box (0: it didn't). */
+    private var leftFullScreenAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -409,6 +421,7 @@ class PlayerActivity : ComponentActivity() {
             // the box shows it until the player draws there, and the window goes without an animation of its own.
             val picture = VideoHandoff.findPicture(window.decorView)
             if (picture == null || !view.video) { finish(); leave(R.anim.player_minimize); return }
+            if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) leftFullScreenAt = android.os.SystemClock.uptimeMillis()
             VideoHandoff.capture(picture, 640) { still ->
                 VideoHandoff.keep(still)
                 MiniBox.handoff = android.os.SystemClock.uptimeMillis()
@@ -440,6 +453,7 @@ class PlayerActivity : ComponentActivity() {
             playerPrefs.edit().putBoolean(AMBIENT, on).apply()
             view = view.copy(ambient = on)
         }
+        override fun leaveLatency(): Int = playerPrefs.getInt(LEAVE_LATENCY, -1).takeIf { it > 0 } ?: FullscreenDrop.DEFAULT_LATENCY_MS
         override fun settled() {
             if (!growing) return
             growing = false
@@ -864,6 +878,8 @@ internal object PlayerRotation {
 private const val ROTATION_LOCKED = "rotationLocked"
 /** rc23: ambient mode on (the default, as YouTube) or off. */
 private const val AMBIENT = "ambient"
+/** rc35: the learned time from leaving full screen to the page showing (ms), [FullscreenDrop.learn]. */
+private const val LEAVE_LATENCY = "leaveLatency"
 
 /**
  * beta89: the pop-up window's buttons, left to right: Previous (when there's an item before), Play or Pause, Next (when

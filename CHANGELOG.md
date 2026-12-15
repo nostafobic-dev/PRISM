@@ -2,6 +2,36 @@
 
 Newest first.
 
+## 2.0.0-rc35 · 2026-12-15
+
+The owner, with three recordings: "Move finger to select… with a seamless scrolling animation and with an optimal sensitivity", "the full screen→minimize animation still not seamless… a little screen shaking/stuttering", and face recognition with a People section (questions first; not built yet).
+
+**Move a finger to select**
+- Like Google Photos: hold a photo, video, series card or file row. It's picked and selecting starts, as before. Keep your finger down and move it: everything between that item and your finger is picked, in reading order. Move back and what's no longer between is unpicked again. What you had picked before stays as it was.
+- Hold something already picked and move: the run is unpicked instead.
+- While selecting, you don't need the hold: drag sideways first, starting on an item, and the run is picked at once. Dragging up or down still scrolls.
+- Near the top or bottom of the list, the page scrolls by itself. It starts slowly, so you can pick a row or two. It speeds up the deeper your finger goes (fastest over the top bar or the bottom bar) and the longer you stay there. It stops when your finger leaves the edge or lifts. One soft tick for each change, never a buzz.
+- Works in Files (photos, Videos and series, every folder's rows), the Cloud (the same) and Media › Library (videos, series, songs). The photo grids had a simpler version since beta25; they now scroll the same way and take the sideways start too.
+
+**Full screen → minimize without the shake**
+- Your recording showed two things. First, the picture sped into place and stopped dead, then sat on black for about 0.2 s while Android turned the screen and drew the page. Second, right after the cut the page jumped up by the status bar's height for about 0.05 s, then dropped back.
+- The jump: the full-screen player hides the status and navigation bars, and they slide back in as PRISM comes forward. PRISM's top bar, pages, notices and tab bar followed them frame by frame. They now keep the bars' room whether the bars show at that moment or not, so nothing moves. The same goes for the picture viewer, which hides the bars too.
+- The pause: the player now leaves as soon as you let go. The picture carries on from your finger's speed and slows to rest just as the page comes. How long that takes is learned on your phone each time, so a quick phone and a slow one both land smoothly. Back and the minimize button do the same from a standstill.
+
+**Face recognition (People)**
+- Not built yet. Questions about it are in the chat, and the plan is in NEXT_SESSION › Face recognition plan.
+
+**Test this**
+- [ ] **You → About PRISM** reads `2.0.0-rc35 (343)`.
+- [ ] Files › Videos: hold a video, keep your finger down and move it across and down. Every video between is picked, and moving back unpicks them. Lift: the selection stays.
+- [ ] Keep moving to the bottom bar: the list scrolls by itself, slowly at first, faster further down and the longer you stay. Move back up a little and it stops.
+- [ ] While selecting, drag sideways from a video (no hold): a run is picked. Drag straight up or down: it scrolls, nothing is picked.
+- [ ] The same in a folder's rows (Files › Browse), Files › Photos, a series, the Cloud's Videos and Photos, and Media › Library.
+- [ ] Hold a picked item and move: the run is unpicked and the rest stays picked.
+- [ ] Full screen video, swipe down the middle and let go (slow, then a quick flick): the picture keeps moving and settles as the page comes. No pause on black, and the page and the top bar don't jump. Try Back and the minimize button too.
+- [ ] Do it three or four times: from the second time on it should match your phone's timing even better.
+- [ ] Open a picture in the viewer, tap to hide its bars, then go back: the page underneath doesn't jump.
+
 ## 2.0.0-rc34 · 2026-12-15
 
 The owner: "Now part C" (several accounts, part C: backup and transfers across accounts, with moving and copying between accounts that they said yes to).

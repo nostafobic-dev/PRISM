@@ -322,6 +322,17 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
         else { selected.addAll(keys.filter { it !in selected }); dev.nostafobic.prism.design.PrismHaptics.select(view) }
     }
     fun hold(list: List<LibraryItem>) { if (!selecting) { selecting = true; selected.addAll(list.map(::keyOf).filter { it !in selected }) } else toggleGroup(list) }
+    // rc35 (N-309): hold a video or row and move to pick everything between (DragSelect.kt).
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val drag = rememberDragSelect(selected, { selecting }) {
+        when {
+            group != null && kind == LibraryKind.Video -> group.items.map { SweepEntry(keyOf(it), listOf(keyOf(it))) }
+            kind == LibraryKind.Video -> entries.map { e ->
+                SweepEntry(entryKey(e), when (e) { is VideoGroups.Entry.Single -> listOf(keyOf(e.item)); is VideoGroups.Entry.Group -> e.items.map(::keyOf) })
+            }
+            else -> shown.map { SweepEntry(keyOf(it), listOf(keyOf(it))) }
+        }
+    }
     // What Select all covers: what the page shows (inside a series, that series).
     val selectable by androidx.compose.runtime.rememberUpdatedState(if (group != null && kind == LibraryKind.Video) group.items else shown)
     PruneSelection(selected, media?.map(::keyOf))
@@ -375,7 +386,7 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
     }
     // Pull down to look for new files (beta11).
     dev.nostafobic.prism.design.PullToRefresh({ model.rescan(prefs.destination) }) {
-    PrismLazyPage(Modifier.partSlide(slide)) {
+    PrismLazyPage(Modifier.partSlide(slide).dragSelect(drag, listState), state = listState) {
             if (group != null && kind == LibraryKind.Video) {
                 // beta47: one series or set of movies, in watching order; playing goes on to the next.
                 item(key = "group-title", contentType = "title") {
@@ -394,7 +405,7 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                 }
                 videoGrid(group.items.map { VideoGroups.Entry.Single(it) },
                     onOpen = { item -> if (selecting) toggle(item) else onPlay(group.items, group.items.indexOf(item)) },
-                    onGroup = {}, onHold = { hold(listOf(it)) }, numbered = true, selectedOf = { if (selecting) keyOf(it) in selected else null })
+                    onGroup = {}, onHold = { hold(listOf(it)) }, numbered = true, selectedOf = { if (selecting) keyOf(it) in selected else null }, drag = drag)
                 return@PrismLazyPage
             }
             item(key = "title", contentType = "title") {
@@ -434,10 +445,10 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                 // beta47 (owner, like VLC): videos in two columns, groups as one card.
                 kind == LibraryKind.Video -> videoGrid(entries, onOpen = { item -> if (selecting) toggle(item) else onPlay(playable, playable.indexOf(item)) },
                     onGroup = { if (selecting) toggleGroup(it.items) else openGroup = it.title }, onHold = { hold(listOf(it)) },
-                    selectedOf = { if (selecting) keyOf(it) in selected else null }, onHoldGroup = { hold(it.items) })
+                    selectedOf = { if (selecting) keyOf(it) in selected else null }, onHoldGroup = { hold(it.items) }, drag = drag)
                 else -> items(shown, key = { it.uri.toString() }, contentType = { "file" }) { item ->
                     // beta78 (owner: lists): rows slide into place, and out when they go, the others closing the gap.
-                    Box(Modifier.animateItem()) {
+                    Box(Modifier.animateItem().dragSelectable(drag, keyOf(item))) {
                     LibraryRow(item, onOpen = {
                         if (selecting) toggle(item)
                         else if (item.playable) onPlay(playable, playable.indexOf(item))
@@ -458,12 +469,14 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
 internal fun androidx.compose.foundation.lazy.LazyListScope.videoGrid(entries: List<VideoGroups.Entry<LibraryItem>>, onOpen: (LibraryItem) -> Unit,
     onGroup: (VideoGroups.Entry.Group<LibraryItem>) -> Unit, onHold: (LibraryItem) -> Unit, numbered: Boolean = false,
     /** beta94: whether a video is picked (null when not selecting); holding a group picks all of it ([onHoldGroup]). */
-    selectedOf: (LibraryItem) -> Boolean? = { null }, onHoldGroup: ((VideoGroups.Entry.Group<LibraryItem>) -> Unit)? = null) =
+    selectedOf: (LibraryItem) -> Boolean? = { null }, onHoldGroup: ((VideoGroups.Entry.Group<LibraryItem>) -> Unit)? = null,
+    /** rc35: the page's drag selection (hold and move), if it selects. */
+    drag: DragSelect? = null) =
     videoRows(entries, ::entryKey) { e, modifier, index ->
         when (e) {
-            is VideoGroups.Entry.Single -> VideoCard(e.item, modifier, onClick = { onOpen(e.item) }, onHold = { onHold(e.item) },
+            is VideoGroups.Entry.Single -> VideoCard(e.item, modifier.dragSelectable(drag, entryKey(e)), onClick = { onOpen(e.item) }, onHold = { onHold(e.item) },
                 number = if (numbered) index + 1 else 0, selected = selectedOf(e.item), longLabel = "Select")
-            is VideoGroups.Entry.Group -> VideoCard(e.items.first(), modifier, group = e, onClick = { onGroup(e) },
+            is VideoGroups.Entry.Group -> VideoCard(e.items.first(), modifier.dragSelectable(drag, entryKey(e)), group = e, onClick = { onGroup(e) },
                 onHold = onHoldGroup?.let { hold -> { hold(e) } }, longLabel = "Select",
                 selected = selectedOf(e.items.first())?.let { e.items.all { item -> selectedOf(item) == true } })
         }

@@ -247,6 +247,8 @@ internal interface PlayerActions {
     fun see(through: Boolean) {}
     /** beta89: the player has grown out of the floating box and covers the screen: it can turn sideways now if the video is wide. */
     fun settled() {}
+    /** rc35: how long this phone took, the last times, from leaving full screen to the page showing (ms). */
+    fun leaveLatency(): Int = FullscreenDrop.DEFAULT_LATENCY_MS
     /** beta89: back to the beginning of a file that was resumed where it was stopped. */
     fun startOver() {}
     /** beta90: Up next's buttons. */
@@ -322,7 +324,8 @@ internal fun PlayerUi(
     val pull = remember { Animatable(0f) }
     val latestFullscreen by androidx.compose.runtime.rememberUpdatedState(fullscreen)
     var leaving by remember { mutableStateOf(false) }
-    val minimizeVideo: () -> Unit = {
+    // rc35: [speed] is the pull's speed as the finger let go (0…1 a second; 0 for Back or the button).
+    val minimizeVideo: (Float) -> Unit = { speed ->
         if (!leaving) {
             leaving = true
             PrismHaptics.select(haptics)
@@ -332,7 +335,13 @@ internal fun PlayerUi(
                     // page popping in; N-304): no upright detour. The pull goes on down and in, and the player closes
                     // from full screen onto the floating box (its frame goes with it): one cut, which Android makes once
                     // the page has drawn, so nothing turns or flashes black on the way.
-                    pull.animateTo(1f, tween(((1f - pull.value) * FULLSCREEN_DROP_MS).toInt().coerceAtLeast(90), easing = androidx.compose.animation.core.FastOutLinearInEasing))
+                    // rc35 (owner: "still not seamless… a little screen shaking/stuttering"; N-309): the pull sped up into
+                    // place and stopped dead, then sat on black ~200 ms while Android turned the screen and drew the page.
+                    // Now it goes on from the finger's speed and slows to rest as the cut comes: the player leaves at
+                    // once, and the drop lasts about as long as this phone took to cut the last times (FullscreenDrop).
+                    val plan = FullscreenDrop.plan(pull.value, speed, actions.leaveLatency())
+                    launch { pull.animateTo(1f, tween(plan.durationMs, easing = plan.easing)) }
+                    if (plan.leaveAfterMs > 0) delay(plan.leaveAfterMs.toLong())
                     MiniBox.handoff = android.os.SystemClock.uptimeMillis()
                     actions.minimize()
                     return@launch
@@ -363,12 +372,12 @@ internal fun PlayerUi(
                     scope.launch { shrink.snapTo(progress) }
                 }
             },
-            end = { minimize ->
+            end = { minimize, speed ->
                 armed[0] = false
                 when {
-                    latestFullscreen && minimize -> minimizeVideo()
+                    latestFullscreen && minimize -> minimizeVideo(speed)
                     latestFullscreen -> scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) }
-                    minimize -> minimizeVideo()
+                    minimize -> minimizeVideo(speed)
                     // Let go early: it settles back and the window covers the page again.
                     else -> scope.launch { shrink.animateTo(0f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.8f, stiffness = 500f)); if (!leaving) { actions.see(false); MiniBox.incoming = false } }
                 }
@@ -376,7 +385,7 @@ internal fun PlayerUi(
             cancel = { scope.launch { pull.animateTo(0f); shrink.animateTo(0f); if (!leaving) { actions.see(false); MiniBox.incoming = false } } },
         )
     }
-    androidx.activity.compose.BackHandler(enabled = view.video && !leaving) { minimizeVideo() }
+    androidx.activity.compose.BackHandler(enabled = view.video && !leaving) { minimizeVideo(0f) }
     androidx.compose.runtime.CompositionLocalProvider(LocalOpenTracks provides { tracks = true }) {
     // beta89: a video's black backdrop is drawn by its stage, fading as it shrinks, so the page can show behind it.
     Box(Modifier.fillMaxSize().then(if (view.video) Modifier else Modifier.background(PrismColors.Background))) {
@@ -403,7 +412,7 @@ internal fun PlayerUi(
             // beta21: video always fills the screen, upright or sideways as the video is; its options are in the menu.
             if (view.video) VideoStage(view, clock, actions, surface, fullscreen = fullscreen, openOptions = { options = true },
                 minimizer = minimizer, modifier = Modifier.fillMaxSize(),
-                shrink = { shrink.value }, fromMini = fromMini, onMinimize = minimizeVideo,
+                shrink = { shrink.value }, fromMini = fromMini, onMinimize = { minimizeVideo(0f) },
                 fill = fill, zoomable = zoomable, onFill = { fill = it })
             else {
                 Ambient(art, tint, false)
@@ -822,7 +831,8 @@ private enum class Level { Brightness, Volume }
  */
 private class VideoMinimizer(
     val step: (change: androidx.compose.ui.input.pointer.PointerInputChange, progress: Float, over: Boolean) -> Unit,
-    val end: (minimize: Boolean) -> Unit,
+    /** The finger lifting: whether it minimizes, and the pull's speed then (0…1 of the way a second, rc35). */
+    val end: (minimize: Boolean, speed: Float) -> Unit,
     val cancel: () -> Unit,
 )
 
@@ -916,8 +926,55 @@ internal fun pinchFill(ratio: Float, filling: Boolean): Boolean = when {
 
 /** How long "Zoomed to fill" or "Original" shows after a change. */
 internal const val ZOOM_NOTE_MS = 1_400L
-/** rc31: how long the full-screen pull takes to finish its way down and in once let go (from where the finger left it). */
-internal const val FULLSCREEN_DROP_MS = 200
+/** rc31: the longest the full-screen pull takes to finish its way down and in once let go (rc35: [FullscreenDrop]). */
+internal const val FULLSCREEN_DROP_MS = FullscreenDrop.MAX_MS
+
+/**
+ * rc35 (owner: full screen → minimize "still not seamless and optimal for every device… a little screen shaking/
+ * stuttering"; N-309). Their recording: the pull sped up into place in ~85 ms, stopped dead, and sat on black ~200 ms
+ * until Android had turned the screen and drawn the page (the jump cut waits for that). Now the player leaves as soon
+ * as the finger lifts, and the drop slows to rest over about the time this phone took to cut before ([latencyMs],
+ * learned by [learn] from the player's own stop), starting at the finger's speed, so it is still easing in when the
+ * page comes and never waits frozen. The first time, [DEFAULT_LATENCY_MS] (the owner's phone).
+ */
+internal object FullscreenDrop {
+    const val MIN_MS = 140
+    const val MAX_MS = 320
+    const val DEFAULT_LATENCY_MS = 220
+
+    /** The drop: how long it eases, when the player should leave (ms after letting go), and its curve. */
+    class Plan(val durationMs: Int, val leaveAfterMs: Int, val easing: androidx.compose.animation.core.Easing)
+
+    /** From pull [from] (0…1) moving at [speed] (pull a second) on a phone that cut [latencyMs] after leaving. */
+    fun plan(from: Float, speed: Float, latencyMs: Int): Plan {
+        val duration = latencyMs.coerceIn(MIN_MS, MAX_MS)
+        val left = (1f - from).coerceAtLeast(0.001f)
+        // The curve's starting slope in its own units: the finger's speed, as a share of what's left over the drop.
+        val slope = (speed.coerceAtLeast(0f) * duration / 1000f / left).coerceIn(0f, 3f)
+        return Plan(duration, (duration - latencyMs).coerceAtLeast(0), EaseToRest(slope))
+    }
+
+    /** The next latency to plan with after one that took [sampleMs] (null: none learned yet); odd samples are skipped. */
+    fun learn(known: Int?, sampleMs: Long): Int? {
+        if (sampleMs !in 40L..1_500L) return known
+        if (known == null) return sampleMs.toInt()
+        return Math.round(known * 0.6f + sampleMs * 0.4f)
+    }
+}
+
+/**
+ * A curve that leaves with slope [start] (0…3, in its own units) and comes to rest at 1 without overshooting (a cubic
+ * Hermite: 0 starts and ends at rest; 3 starts fast and only slows).
+ */
+internal class EaseToRest(private val start: Float) : androidx.compose.animation.core.Easing {
+    override fun transform(fraction: Float): Float {
+        val u = fraction.coerceIn(0f, 1f)
+        val m = start.coerceIn(0f, 3f)
+        return m * u + (3f - 2f * m) * u * u + (m - 2f) * u * u * u
+    }
+    override fun equals(other: Any?) = other is EaseToRest && other.start == start
+    override fun hashCode() = start.hashCode()
+}
 
 /** rc23: "Zoomed to fill" or "Original", over the video for a moment (and read out by screen readers). */
 @Composable
@@ -1086,7 +1143,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                             level = kind
                         }
                     },
-                    onDragEnd = { level = null; activeZone = null; if (zone == VideoZone.Minimize) minimizer?.end(swipe.minimizes(speed.calculateVelocity().y)) },
+                    onDragEnd = { level = null; activeZone = null; if (zone == VideoZone.Minimize) speed.calculateVelocity().y.let { v ->
+                        minimizer?.end(swipe.minimizes(v), (v / (size.height * 0.6f)).coerceAtLeast(0f)) } },
                     onDragCancel = { level = null; activeZone = null; if (zone == VideoZone.Minimize) minimizer?.cancel() },
                 ) { change, dy ->
                     if (zone == null) return@detectVerticalDragGestures
@@ -1131,7 +1189,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         // beta47 (owner, like YouTube): minimizing shrinks the picture onto the floating mini player's place; opening
         // from it grows the picture out of it. Coming from the mini player, its own place is used at first.
         val density = androidx.compose.ui.platform.LocalDensity.current
-        val navBottom = WindowInsets.navigationBars.getBottom(density).toFloat()
+        // rc35: the shell's mini player slot keeps the navigation bar's room shown or not (design/SteadyBars.kt).
+        val navBottom = dev.nostafobic.prism.design.steadyNavigationBars.getBottom(density).toFloat()
         val stageW = constraints.maxWidth.toFloat()
         val stageH = constraints.maxHeight.toFloat()
         val miniTarget = remember(stageW, stageH, navBottom, view.aspect, fullscreen, fromMini) {

@@ -461,6 +461,20 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     }
     val shownGroup = groupEntries.firstNotNullOfOrNull { e -> (e as? VideoGroups.Entry.Group)?.takeIf { it.title == openGroup } }
     BackHandler(shownGroup != null && !selecting) { openGroup = null }
+    // rc35 (N-309): hold a video or row and move to pick everything between (DragSelect.kt); photos have their grid's own.
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val drag = rememberDragSelect(selected, { selecting }) {
+        when {
+            videos && shownGroup != null -> shownGroup.items.map { SweepEntry(it.path, listOf(it.path)) }
+            videos -> groupEntries.map { e ->
+                when (e) {
+                    is VideoGroups.Entry.Single -> SweepEntry(e.item.path, listOf(e.item.path))
+                    is VideoGroups.Entry.Group -> SweepEntry("group:" + e.title, e.items.map { it.path })
+                }
+            }
+            else -> files.orEmpty().map { SweepEntry(it.path, listOf(it.path)) }
+        }
+    }
     // rc6 (owner's item 10, N-251): a series opened comes in from the right, all the videos back from the left; the
     // title and tools stay, and the list keeps its place.
     val slide = dev.nostafobic.prism.design.rememberPartSlide(shownGroup?.title) { _, to -> to != null }
@@ -563,7 +577,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                 )
             }
         }
-    } else PrismLazyPage {
+    } else PrismLazyPage(Modifier.dragSelect(drag, listState), state = listState) {
         item(key = "title") { LargeTitle(title, titleSummary, onBack = up) }
         if (folder != null && folder.path != PhoneFiles.root.path) item(key = "path") {
             Note(folder.path.removePrefix(PhoneFiles.root.path).trimStart('/').replace("/", " / "))
@@ -613,7 +627,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                     }
                 }
                 videoRows(group.items, { it.path }) { file, modifier, index ->
-                    VideoCard(file.asLibraryItem(), modifier.partSlide(slide), number = index + 1, selected = if (selecting) file.path in selected else null, longLabel = "Select",
+                    VideoCard(file.asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, file.path), number = index + 1, selected = if (selecting) file.path in selected else null, longLabel = "Select",
                         onClick = {
                             if (selecting) toggle(file)
                             else PlayerActivity.open(context, group.items.map { GrabFiles.uriFor(context, it.file) }, group.items.map { it.name }, index)
@@ -623,12 +637,12 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             }
             videos -> videoRows(groupEntries, { e -> when (e) { is VideoGroups.Entry.Single -> e.item.path; is VideoGroups.Entry.Group -> "group:" + e.title } }) { e, modifier, _ ->
                 when (e) {
-                    is VideoGroups.Entry.Single -> VideoCard(e.item.asLibraryItem(), modifier.partSlide(slide), selected = if (selecting) e.item.path in selected else null, longLabel = "Select",
+                    is VideoGroups.Entry.Single -> VideoCard(e.item.asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, e.item.path), selected = if (selecting) e.item.path in selected else null, longLabel = "Select",
                         onClick = { tap(e.item) },
                         onHold = { if (!selecting) { selecting = true; selected.add(e.item.path) } else toggle(e.item) })
                     is VideoGroups.Entry.Group -> {
                         val paths = e.items.map { it.path }
-                        VideoCard(e.items.first().asLibraryItem(), modifier.partSlide(slide),
+                        VideoCard(e.items.first().asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, "group:" + e.title),
                             group = VideoGroups.Entry.Group(e.title, e.items.map { it.asLibraryItem() }),
                             selected = if (selecting) paths.all { it in selected } else null, longLabel = "Select",
                             onClick = { if (selecting) toggleGroup(paths) else openGroup = e.title },
@@ -638,7 +652,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             }
             else -> items(list, key = { it.path }) { file ->
                 // beta27: rows slide into place, and out when they're deleted or moved.
-                Box(Modifier.animateItem()) {
+                Box(Modifier.animateItem().dragSelectable(drag, file.path)) {
                     FileRow(file, file.path in starred, selecting, file.path in selected,
                         onClick = { tap(file) },
                         detail = if (file.path in appOnPhone) "Installed · " + describe(context, file) else null,

@@ -164,6 +164,20 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     }
     val shownGroup = groupEntries.firstNotNullOfOrNull { e -> (e as? VideoGroups.Entry.Group)?.takeIf { it.title == openGroup } }
     BackHandler(shownGroup != null && !selecting) { openGroup = null }
+    // rc35 (N-309): hold a video or row and move to pick everything between (DragSelect.kt); photos have their grid's own.
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val drag = rememberDragSelect(selected, { selecting }) {
+        when {
+            videos && shownGroup != null -> shownGroup.items.map { SweepEntry(it.id, listOf(it.id)) }
+            videos -> groupEntries.map { e ->
+                when (e) {
+                    is VideoGroups.Entry.Single -> SweepEntry(e.item.id, listOf(e.item.id))
+                    is VideoGroups.Entry.Group -> SweepEntry("group:" + e.title, e.items.map { it.id })
+                }
+            }
+            else -> entries.map { SweepEntry(it.id, listOf(it.id)) }
+        }
+    }
     // rc6 (owner's item 10, N-251): a series opened comes in from the right, all the videos back from the left; the
     // title and tools stay, and the list keeps its place.
     val slide = dev.nostafobic.prism.design.rememberPartSlide(shownGroup?.title) { _, to -> to != null }
@@ -371,7 +385,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                 hold = { tile -> if (!selecting) { selecting = true; selected.add(tile.key) } },
             )
         }
-    } else PrismLazyPage {
+    } else PrismLazyPage(Modifier.dragSelect(drag, listState), state = listState) {
         item(key = "title") { LargeTitle(title, summary, onBack = up, trailing = chip) }
         if (path.isNotEmpty()) item(key = "path") { Note(path.joinToString(" / ") { it.name }) }
         // The cloud's own note: a folder whose files go up as they are, not encrypted.
@@ -424,7 +438,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                     }
                 }
                 videoRows(group.items, { it.id }) { node, modifier, index ->
-                    CloudVideoCard(cloud, node, space, modifier.partSlide(slide), if (selecting) node.id in selected else null,
+                    CloudVideoCard(cloud, node, space, modifier.partSlide(slide).dragSelectable(drag, node.id), if (selecting) node.id in selected else null,
                         onClick = {
                             if (selecting) toggle(node.id)
                             else PlayerActivity.open(context, group.items.map { dev.nostafobic.prism.cloud.CloudStreams.uri(space, it, cloud.accountId) }, group.items.map { it.name }, index, secure = safe)
@@ -434,12 +448,12 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
             }
             videos -> videoRows(groupEntries, { e -> when (e) { is VideoGroups.Entry.Single -> e.item.id; is VideoGroups.Entry.Group -> "group:" + e.title } }) { e, modifier, _ ->
                 when (e) {
-                    is VideoGroups.Entry.Single -> CloudVideoCard(cloud, e.item, space, modifier.partSlide(slide), if (selecting) e.item.id in selected else null,
+                    is VideoGroups.Entry.Single -> CloudVideoCard(cloud, e.item, space, modifier.partSlide(slide).dragSelectable(drag, e.item.id), if (selecting) e.item.id in selected else null,
                         onClick = { if (selecting) toggle(e.item.id) else openNode(e.item) },
                         onHold = { if (!selecting) { selecting = true; selected.add(e.item.id) } else toggle(e.item.id) })
                     is VideoGroups.Entry.Group -> {
                         val ids = e.items.map { it.id }
-                        CloudVideoCard(cloud, e.items.first(), space, modifier.partSlide(slide), if (selecting) ids.all { it in selected } else null,
+                        CloudVideoCard(cloud, e.items.first(), space, modifier.partSlide(slide).dragSelectable(drag, "group:" + e.title), if (selecting) ids.all { it in selected } else null,
                             onClick = { if (selecting) toggleGroup(ids) else openGroup = e.title },
                             onHold = { if (!selecting) { selecting = true; selected.addAll(ids.filter { it !in selected }) } else toggleGroup(ids) }, group = e)
                     }
@@ -447,7 +461,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
             }
             else -> items(entries, key = { it.id }) { node ->
                 // beta27: rows slide into place, and out when they're deleted or moved.
-                Box(Modifier.animateItem()) {
+                Box(Modifier.animateItem().dragSelectable(drag, node.id)) {
                     CloudEntryRow(node, counts[node.id] ?: 0, space, selecting, node.id in selected,
                         onClick = { if (selecting) toggle(node.id) else openNode(node) },
                         onLongClick = { if (!selecting) { selecting = true; selected.add(node.id) } else toggle(node.id) },
