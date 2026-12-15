@@ -2,6 +2,24 @@
 
 Newest first.
 
+## 2.0.0-rc41 · 2026-12-15
+
+On its own branch, `theme-title-fit`, built from rc39 (rc40's minimize work stays on `rc40-minimize`). The owner, with a screenshot of the Cloud's Photos: "can you fix this "Photos" text? … Affected themes are: crema, pitlane, gallery, aurora … the albums button adopts and make space ("Albums" text gone, only icon). But it doesn't happen with the mentioned themes."
+
+**PHOTOS keeps one line beside Albums**
+- Your screenshot: the title broke into "PHOTO" and "S" while the Albums button kept its word.
+- The cause: the button checks whether the title, the word and the account photo fit on the line, and drops the word when they don't. The check left out the gap between the title and the button, so a title that came within that gap of the end kept the word and was squeezed onto two lines. It depended on the theme's face, the phone's width and the text size, which is why only some themes showed it on your phone.
+- Fixed: the check counts the gap. Where the title needs the room, the button shows the albums icon alone, as it already did in the other themes. The same button on the Files side's Images is fixed too.
+- A new test goes through every theme at three phone widths and five text sizes, with and without a second account, and fails if the word stays beside a title on two lines.
+- Still a limit: on a narrow phone with two accounts, Zest, Obsidian and Slate can't fit PHOTOS even beside the icon alone, so the title still wraps there.
+
+**Test this**
+1. Install over rc39 (this build doesn't have rc40's minimize changes). In You → Style pick **Crema**, open Cloud → Photos: PHOTOS on one line, with the Albums icon alone beside it if the word doesn't fit.
+2. Do the same in **Pitlane**, **Gallery** and **Aurora**.
+3. Tap the Albums icon: the Albums page opens.
+4. On the Files side, open Images in the same themes: the title stays on one line there too.
+5. Pick a theme that was fine before (Light or Dark): the word "Albums" still shows when there's room.
+
 ## 2.0.0-rc39 · 2026-12-15
 
 The owner, with rc38's log and an older one: "Now I can't download anything, the app crashes when I click on analyse button … Maybe, it's because … we tried to compact the app by removing unnecessary codes. Cause before that, it was fine."

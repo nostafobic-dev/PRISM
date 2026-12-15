@@ -113,7 +113,10 @@ internal fun AlbumsTitleButton(title: String, onClick: () -> Unit, chip: (@Compo
         // The pill: its padding, icon and gap around the word; the chip keeps its own room after it.
         val pill = wordWidth + with(density) { (PrismSpace.m + 20.dp + PrismSpace.s + PrismSpace.l).roundToPx() }
         val besides = if (chip == null) 0 else with(density) { (dev.nostafobic.prism.design.MinTouch + PrismSpace.s).roundToPx() }
-        val fits = titleWidth + pill + besides <= constraints.maxWidth
+        // rc41 (owner's Crema screenshot, "PHOTO / S"): LargeTitle's row puts PrismSpace.m between the title and this
+        // button, and that gap is inside the room measured here; left out, a title within it of the end took the pill.
+        val gap = with(density) { PrismSpace.m.roundToPx() }
+        val fits = titleWidth + gap + pill + besides <= constraints.maxWidth
         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
             if (fits) dev.nostafobic.prism.design.GlassPillButton(R.drawable.ic_albums, "Albums", onClick)
             else dev.nostafobic.prism.design.GlassIconButton(R.drawable.ic_albums, "Albums", onClick)
