@@ -236,14 +236,18 @@ class Rc33Test {
         // The sheet's (its window comes after the page's).
         adds[count - 1].performClick()
         compose.waitForIdle()
-        // A third account, on screen, at its sign-in (this build has no app ID, so the first step asks for one); the
+        // A third account, on screen, at its sign-in (without a built-in app ID, the first step asks for one); the
         // first is still signed in, with its keys and its sign-in untouched.
         val ids = CloudAccounts.all(context)
         assertEquals(3, ids.size)
         val added = ids.last()
         assertEquals(added, CloudAccounts.shownId(context))
         assertEquals(1, adding)
-        assertTrue(Cloud.of(context, added).phase.value is CloudPhase.AppId || Cloud.of(context, added).phase.value == CloudPhase.Starting)
+        // 2.0.0 (N-316): a build with the Telegram app ID built in skips that step and starts Telegram's library at once,
+        // which a unit test's JVM can't load (Failed); either way the new account is at its sign-in, not signed in.
+        val first = Cloud.of(context, added).phase.value
+        if (BuildConfig.TELEGRAM_API_ID == 0) assertTrue(first is CloudPhase.AppId || first == CloudPhase.Starting)
+        else assertTrue("$first", first == CloudPhase.Starting || first is CloudPhase.Phone || first is CloudPhase.Failed)
         assertTrue(ada.signedIn)
         assertEquals("Ada Lovelace", ada.profile.value?.name)
         assertTrue(ada.phase.value is CloudPhase.Ready)
