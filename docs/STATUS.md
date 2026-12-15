@@ -125,6 +125,8 @@ Items 1 and 2: done in beta89 (the ball takes each theme's own colours per tab).
 
 4. ~~**Split the biggest files**~~: done 2026-12-12 (N-265; `CloudScreen.kt` into 12 files, `cloud/Cloud.kt` into 11, mapped in `docs/SKELETON.md` › 4; phone test with the next release candidate). The owner's note (2026-12-11, for later, in a session of its own): `CloudScreen.kt` (about 2,700 lines) and `cloud/Cloud.kt` (about 2,450) into files of a few hundred lines, one part each (for example the Backup list, the Upload picker, Cloud settings, sign-in; the transfer engine, the Safe, sharing), each with a header saying what it covers, mapped in `docs/SKELETON.md`. No behaviour change; tested on the phone with the next release candidate.
 
+5. **People (face recognition), like Google Photos** (owner, 2026-12-15: "keep people recognition feature in the bucket list along with those 15 questions, it's a big implementation, and it needs time"): a People section in Albums, name a person, see their photos at once. The proposal (on-device BlazeFace + SFace, Apache-2.0, ~+11 MB), the **15 questions still to answer** and the parts are in `docs/NEXT_SESSION.md` › Face recognition plan; decision record N-309 (4). Not before 2.0.0 stable.
+
 ## Left: limits in what's built
 
 1. **Phone-to-phone sending runs in the app, not a service.** A long transfer continues while PRISM is in the background, but Android may stop it if the phone is short of memory; keep PRISM open for big files.
