@@ -223,7 +223,8 @@ internal fun AddingPanel(cloud: Cloud) {
     val context = LocalContext.current
     val accounts = rememberAccounts()
     val phase by cloud.phase.collectAsState()
-    val adding = accounts.size > 1 && !cloud.signedIn && phase !is CloudPhase.Ready
+    // Not for a session Telegram ended (its own page says so and signs in again).
+    val adding = accounts.size > 1 && !cloud.signedIn && phase !is CloudPhase.Ready && phase !is CloudPhase.SignedOut
     fun cancel() = CloudAccounts.signOut(context, cloud.accountId)
     androidx.activity.compose.BackHandler(adding) { cancel() }
     if (!adding) return

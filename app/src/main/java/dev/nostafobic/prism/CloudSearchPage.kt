@@ -65,7 +65,8 @@ internal fun CloudSearchPage(cloud: Cloud, openFolder: (account: String, folder:
         kotlinx.coroutines.flow.combine(clouds.flatMap { listOf(it.version, it.phase) }) { it.contentHashCode() }
     }.collectAsState(0)
     val results = remember(text, changed, clouds) { searchClouds(clouds, text) }
-    val waking = remember(changed, clouds) { clouds.count { it.phase.value !is CloudPhase.Ready } }
+    // The other accounts still opening (the one on screen is first in the list).
+    val waking = remember(changed, clouds) { clouds.drop(1).count { it.phase.value !is CloudPhase.Ready } }
     val install = rememberInstaller()
     PrismLazyPage {
         item(key = "title") {
