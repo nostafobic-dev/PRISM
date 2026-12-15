@@ -1,216 +1,298 @@
-# PRISM guide
+# PRISM user guide
 
-- [Install](#install)
-- [Using PRISM](#using-prism)
-- [What to test](#what-to-test)
-- [Report a bug](#report-a-bug)
-- [Request a feature](#request-a-feature)
+Everything PRISM can do, in plain words. New here? Install it first: **[INSTALL.md](INSTALL.md)**.
+
+- [Finding your way around](#finding-your-way-around)
+- [Media: download and play](#media-download-and-play)
+- [The player](#the-player)
+- [Cloud: your Telegram as an encrypted cloud](#cloud-your-telegram-as-an-encrypted-cloud)
+- [The Safe](#the-safe)
+- [Files: your phone's storage](#files-your-phones-storage)
+- [Photo albums](#photo-albums)
+- [Hub: share and stream to nearby devices](#hub-share-and-stream-to-nearby-devices)
+- [Broadcast and screen sharing](#broadcast-and-screen-sharing)
+- [Away from home: remote access](#away-from-home-remote-access)
+- [You: themes, app lock and more](#you-themes-app-lock-and-more)
+- [Troubleshooting](#troubleshooting)
+- [Report a bug or ask for a feature](#report-a-bug-or-ask-for-a-feature)
 - [Build it yourself](#build-it-yourself)
 - [Glossary](#glossary)
 
 ---
 
-## Install
+## Finding your way around
 
-1. Copy the APK to the phone and open it. Use `PRISM-2.0.0-beta05-arm64-v8a-optimized.apk` for most phones, `…-armeabi-v7a-…` for older 32-bit phones, or `…-universal-…` if unsure (it works everywhere but is about 205 MB). It installs over beta04 and the debug APK and keeps your settings and queue. Use the **optimized** APK: the `…-debug.apk` ones are much slower because debugging is on. Allow *Install unknown apps* for your file manager or browser if Android asks.
-2. The app is called **PRISM**, with package `dev.nostafobic.prism.debug`. It installs **next to** V1.2.0 (`dev.nostafobic.grab`), so you can compare the two. Data is not shared between them: set your download folder and cookies again in Settings.
-3. Requirements: Android 11 or newer, any CPU type. Android 16 gets everything; see *Android versions* below.
-4. Future debug builds are signed with the same key (`app/debug.keystore`), so they install over this one and keep your data. That key is public and only for testing; never sign a release with it.
+PRISM has four **sides**. The **side button** in the top bar shows which side you're on; tap it to pick another (or **hold the PRISM logo** and slide to one).
 
-## Android versions
+| Side | Tabs |
+|---|---|
+| **Media** | Download · Queue · Library · Settings |
+| **Hub** | Hub · Share · Broadcast · Settings |
+| **Cloud** | Files · Search · Backup · Settings |
+| **Files** | Browse · Search · Clean · Apps · Settings |
 
-Everything works on Android 11 and newer. A few effects need newer system features:
+- **Swipe** left or right on a page to go to the next or previous tab, or drag along the tab bar.
+- **Your photo** (or the profile button) at the top right opens **You**: themes, app icon, app lock, the troubleshooting log and PRISM's version.
+- **Selecting:** hold a file to select it, then tap more, or keep your finger down and slide to select a whole run.
+- **You → Tour** shows the welcome tour again.
 
-| Feature | Android 13–16 | Android 12 | Android 11 |
-|---|---|---|---|
-| Live glass blur behind the top and tab bars | ✅ with refraction | ✅ blur only | Frosted glass (no live blur) |
-| Blurred app behind dialogs and the share sheet | ✅ | ✅ | Darker dim instead |
-| Notification permission prompt | Asked once | Not needed | Not needed |
+## Media: download and play
 
-## Using PRISM
+### Download a video or song
 
-The tabs are **Download · Queue · Library · Cloud · Hub**. Settings is the gear in the top bar.
+1. Copy a link (YouTube, or [one of many other sites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md)).
+2. Go to **Media → Download**, paste the link and tap **Analyze**.
+3. Pick **Video** or **Audio**, the quality, and subtitles if you want them.
+4. Tap **Queue download**.
 
-**Opening PRISM again** (beta89): within six hours it opens on the tab you left; later, on the first one.
+**Faster ways:** share a link from another app to **PRISM**, or copy a link and open PRISM; it offers to download it (turn this off in Media → Settings).
 
-**Moving around** (beta78): swipe left or right anywhere on a page for the next or previous tab, or drag along the tab bar and let go over a tab. On a tab with two or three views (Broadcast: Go live / Watch, Share: Send / Receive, Files → Clean), tap the switch under the title or drag its highlight across.
-
-### Download
-- **Video / Audio / Shorts / Reels**: paste a link, **Analyze**, pick the quality and tap **Queue download**.
-- **Playlist**: paste a playlist or channel link (a channel lists its Videos tab). Tick the items you want (up to 300), pick one quality, then **Queue N items**.
-- **Subtitles only**: after analyzing, select subtitle tracks and tap **Save subtitles only**. They go to *Subtitles*.
-- **When**: choose *Now*, *In 1 hour*, *Tonight, 1 AM* or *Tomorrow, 6 AM*, and/or **Wi-Fi only**. PRISM wakes itself up at that time, even if it's closed.
-- **Song covers**: PRISM puts the video's thumbnail in MP3, M4A, Opus and FLAC files as their cover, and checks that it's there. WAV files can't hold one, so their cover appears only in PRISM. If a source has no picture, the song still saves and the Queue says "No cover art".
-- **Copied links**: copy a link in another app, then open PRISM. A message offers **Download**. Turn this off in Settings → Downloads.
-
-### Library
-Everything PRISM saved in its download folder: filter by type, search, **Play all**. Tap a video or song to play it in PRISM's player:
-- Songs show their cover large, and its colours light the screen. Drag the seek bar: a bubble shows the time under your finger.
-- Audio keeps playing after you leave the app, with lock-screen controls.
-- Videos: **tap** to show or hide the controls, **double-tap** the left or right side to skip 10 s (keep tapping to add more), the middle to play or pause. **Swipe up or down** on the left for brightness, on the right for volume. **Full screen** turns the phone sideways; turn it back by hand to leave.
-- A video floats in picture-in-picture when you go home, with Previous, Play/Pause and Next.
-- **Minimize**: swipe down (in full screen, the middle of the screen) or press Back: the video shrinks into a floating box over the page. **Drag the box up** (or tap it) to open the player again; drag it sideways to move it to the other corner, down to close it.
-- **Resume**: a video (or long audio) opens where you stopped, with **Start over** for a few seconds. It keeps the audio track and speed you picked for it; repeat and shuffle stay too. Files → Settings → **Player memory** → **Forget what you watched** clears this.
-- **Continue watching** at the top of the Library's Videos and Files → Videos, as big cards with a play button and how much is left; video cards show how far you got. **Group series** (Library, Files → Videos, the Cloud's videos) puts a show's episodes together.
-- **Up next**: at the end of a video in a folder or series, the next one starts after 5 seconds; **Cancel** stays, **Play now** goes at once. Songs play straight on.
-- **Subtitles** turn on by themselves, in your phone's language when the video has it (or the language you picked last). The **subtitles button** picks another track, **Off** (remembered for the next videos) or **Load a subtitle file**. Picture subtitles from Blu-ray and DVD rips show too.
-- **⋯ → Playback**: speed, repeat, shuffle and a **sleep timer** (15–60 min with a 10-second fade, or "end of item"). The "Up next" list is below the player.
+**More options**
+- **Playlists and channels:** paste the link, tick the items you want (up to 300), pick one quality, then **Queue N items**.
+- **Subtitles only:** after Analyze, pick subtitle tracks and tap **Save subtitles only**.
+- **Later or on Wi-Fi only:** choose *In 1 hour*, *Tonight* or *Tomorrow morning*, and/or **Wi-Fi only**. PRISM wakes up by itself at that time, even if it's closed.
+- **Song covers:** MP3, M4A, Opus and FLAC files get the video's picture as their cover.
+- **Save folder, cookies, presets:** Media → Settings. Cookies are only needed for sites that ask you to sign in; they stay on your phone.
 
 ### Queue
-Three filters: **Active** (queued, scheduled, downloading and processing), **Done** and **Failed**. Cancelled downloads are under **Failed**, where **Retry** puts them back in Active and **×** dismisses them (with Undo).
-- **Play** opens a finished file in PRISM's player; the link icon shares it.
-- While something downloads, the notification shows the item, its state, percent, speed and time left, with **Cancel**. Tap it to jump to that item in the Queue. If notifications are off, downloads still run; the Queue shows **Turn on** to fix it.
 
-### Cloud
-Your own Telegram account as cloud storage. There's no PRISM server: files go to a private channel called **PRISM Cloud** in your account. PRISM isn't made by or affiliated with Telegram.
+**Active** (waiting, scheduled and downloading), **Done** and **Failed**. A failed or cancelled download can be **retried**. While something downloads, its notification shows the progress with **Cancel**.
 
-**First time**
-1. **Connect Telegram** and read what PRISM will and won't do, then **I understand**.
-2. If PRISM asks for an **app ID**: open my.telegram.org in a browser, sign in with your number (the code arrives in your Telegram app), tap **API development tools**, fill in App title *PRISM*, Short name *prism*, Platform *Android*, and **Create application**. Copy **api_id** and **api_hash** into PRISM. You do this once; it stays encrypted on the phone.
-3. Sign in with your phone number and the code Telegram sends (or **Sign in with a QR code** from another device: Telegram → Settings → Devices → Link Desktop Device). Enter your Telegram password if you have two-step verification.
-4. PRISM creates the **PRISM Cloud** channel (muted and archived, so it stays out of your way).
-5. Choose a **passphrase**. Then PRISM shows a **recovery key** once: copy or save it somewhere safe, away from the phone. Without the passphrase or the recovery key, encrypted files can't be opened by anyone, including you.
+### Library
 
-**Using it**
-- **Upload** files, **New folder** (encrypted by default; you can make a folder unencrypted after reading the warning; this can't be changed later), tap a folder to open it, and the path at the top to go back.
-- **⋯** on any item: **Open on this phone**, **Save to phone** (Downloads / PRISM / Cloud), **Rename**, **Move to…**, **Delete** (removes it from your Telegram for good).
-- Encrypted files show a small lock. Telegram only ever receives scrambled data for them, with random names. Folder names are always private, even for unencrypted folders.
-- Uploads and downloads keep going in the background, with a notification. Files over 2 GB are split into parts automatically.
-- **Keep PRISM connected** (the card on the Cloud home, **Set up** or **Background**): **Allow** asks Android's own question to stop pausing PRISM to save battery; the steps above it open your phone maker's own switches.
-- **Another phone**: sign in to the same Telegram account in PRISM and unlock with the passphrase (or recovery key) to see the same cloud.
-- **Sign out of Telegram** forgets the session and the cloud's key on this phone. Your files stay in Telegram.
+Everything PRISM downloaded, by kind, with search. **Continue watching** at the top shows videos you didn't finish. **Group series** puts a show's episodes together. Hold items to share or delete them.
 
-**Camera-roll backup** (in the Cloud tab, below your files)
-- **Turn on**, allow access to photos and videos, choose what to back up and keep **Encrypt** and **Wi-Fi only** on unless you have a reason not to, then **Start**.
-- New photos and videos go to **Camera roll / YYYY-MM**. PRISM checks when new ones appear and every few hours, waits while the battery is low, and never uploads the same photo twice.
-- **Back up now** checks straight away. **Free up space** deletes from the phone the photos and videos that are already in your cloud; Android asks you to confirm first.
-- It only runs while you're signed in and the cloud is unlocked on this phone.
+## The player
 
-**Safe** (switch at the top of the Cloud tab)
-- A second lock for private documents, audio and videos, with **its own passphrase and recovery key**. The cloud's passphrase doesn't open it, and the main cloud can't see what's inside.
-- **Add here** opens PRISM's own Files browser: tap files, or hold a folder to add all of it with its folders inside, then **Add** → **Move** (each original leaves the phone once it's stored) or **Copy** (the originals stay). **From another app** uses Android's picker.
-- **Moving between the cloud and the Safe**: hold files or folders → **More → Move to the Safe** (in the Safe: **Move to the cloud**), pick the folder, read what will happen, **Move**. Each file is downloaded to the phone and uploaded again with the other key, so it takes about as long as both; the original is deleted only once the new copy is stored. Follow it on **Backup**. If the Safe is locked, PRISM opens it first.
-- Photos open inside PRISM; videos and songs play in PRISM's player. Other kinds of files open in another app only after a warning, because that app gets a decrypted copy.
-- **Opening the Safe on another phone**: it shows the keyboard first; if your Safe has a 6-digit PIN, tap **Use PIN instead**.
-- **Forgot the cloud's passphrase?** On the unlock page, **Use my recovery key** opens it too. Lost both? **Forgot it?** → **Start over…** makes a new, empty cloud: you choose whether the old "PRISM Cloud" channel is deleted or kept in Telegram as "PRISM Cloud (old)" (files from normal folders can still be saved from it there), type DELETE and confirm with your screen lock. Encrypted files in the old cloud can't be opened by anyone.
-- **Safe settings**: **Unlock with fingerprint** (on this phone), **Ask for both** (passphrase and fingerprint every time), **Lock now**. The Safe also locks when you leave the Cloud tab, or two minutes after you leave PRISM; uploads and moves already running finish first. Screenshots are blocked while it's open.
+The same player opens videos and songs from Media, Files, Cloud and broadcasts.
 
-### Photo albums
-On the **Files** home (your phone) and the **Cloud** home (your cloud), under Kinds.
-- **Sort photos** starts it. PRISM looks at each photo on the phone itself (nothing is sent anywhere; videos aren't sorted) and puts it in an album: Selfies & portraits, People, Pets & animals, Food & drinks, Nature & travel, City & places, Home & things, Screenshots, Documents & cards. The count shows how far it is; **Stop** keeps what's done and **Sort now** carries on. New photos on the phone are sorted as they arrive, even while PRISM is closed; new photos in the cloud while the Cloud is open.
-- **Sort again** (in the pencil's page, or Settings → Photo albums) sorts every photo afresh; photos you moved stay put.
-- Tap an album to see it as the photo grid. To put a photo somewhere else: hold it, **More → Move to album**, and pick one or **New album…**.
-- The **pencil** next to Albums: rename, hide (the photos stay), make your own album, remove your own. The **folder** button on your own album picks folders whose photos (sub-folders too) fill it; a new album asks for them straight away.
-- **Duplicates** (Files → Clean → Duplicates, or Cloud → Places → Duplicates): files with exactly the same content. The oldest copy is kept; tap to change the picks, then **Delete**. **Look again** checks the phone again and says what it found.
-- **Forget albums** (Files or Cloud → Settings) turns it off and deletes what was sorted. The Safe is never sorted.
+- **Tap** to show or hide the controls. **Double-tap** the left or right side to skip 10 seconds (keep tapping for more), the middle to pause.
+- **Swipe up or down** on the left for brightness, on the right for volume.
+- **Full screen:** the button, or turn the phone sideways.
+- **Minimize:** swipe down or press Back. The video keeps playing in a small floating box; tap it or drag it up to open it again, drag it down to close it.
+- **Picture-in-picture** when you go to the home screen, and **background audio** with lock-screen controls.
+- **Resume:** videos (and long audio) start where you stopped, with a **Start over** button for a few seconds.
+- **Subtitles** turn on in your phone's language when the video has it. The subtitles button picks another track, turns them off, or loads a subtitle file.
+- **⋯ → Playback:** speed, repeat, shuffle and a sleep timer.
+- **Up next:** the next video in a folder or series starts after 5 seconds (**Cancel** or **Play now**).
 
-### Settings
-**App icon** (beta85, You → App icon): pick any theme's icon, or **Restore default icon**. **Change with day and night** (beta87) makes it follow the theme on screen; tapping Day or Night at the top asks, and choosing Auto asks once. Picking a theme in You → Themes also offers its icon; **Keep current** leaves the icon alone. PRISM stays open while the icon changes; some launchers take the old icon off the home screen, so add PRISM again from the app drawer.
+To clear what the player remembers: **Files → Settings → Forget what you watched**.
 
-**Glass intensity** moves the glass from Clear to Tinted. **Live blur** (Android 12+) blurs what scrolls under the top and tab bars; turn it off if scrolling feels slow. **Spectrum light** turns the color accents on and off (so does the RGB chip in the top bar).
+## Cloud: your Telegram as an encrypted cloud
 
-### Hub
-Open **Hub → Start**. The home screen is a grid; each tile opens its own page:
+PRISM can use **your own Telegram account** as cloud storage. Files go into a private channel called **PRISM Cloud** in your account. There's no PRISM server in between. (PRISM isn't made by or affiliated with Telegram.)
 
-- **Pair a browser**: start the hub, open the address it shows (Wi-Fi, hotspot or Tailscale) in a browser on the other device and type the pairing code, or scan the code's QR. Browsers on your network use plain http:// and the page says so; Hub → Browser setup lets them use https:// once they trust PRISM's certificate.
-- **Join another phone's hub**: Hub → Connect on the second phone, scan the first phone's pairing QR. PRISM phones always connect encrypted.
-- **Share**: **Send** picks files, folders or apps and who gets them; **Receive** lists what's sent to you. Nothing arrives until you tap Accept; accepted files are saved in *Received*.
-- **Broadcast**: opens the broadcast studio.
-- **Clipboard**: type or paste text or a link and **Send to devices**. It appears on the phone and in every paired browser (the browser hub has a Clipboard pane too), where anyone can **Copy** or **Open** it. Cleared when the hub stops. A text from another device is announced (beta91): a notice with **Copy** in PRISM, a notification outside it; in a browser it counts on **Receive** and shows there.
-- **The ring next to Hub** in the top bar fills while files move between devices (a number when several); tap it to open Share. **Retry** sends a failed or stopped file again. A saved file says **Saved to Received · Open**.
-- **Send with PRISM Hub**: in any app, Share → Send with PRISM Hub, pick who, Send. A text goes on the hub's clipboard.
-- **Web pages in your theme**: a browser in light mode shows your Day theme, in dark mode your Night theme.
-- **Devices**: paired browsers. **End session** disconnects one.
+### Set it up (once)
 
-### Broadcast
-1. **Hub → Broadcast** → enter a title → **Choose files** or **Choose a folder** (sub-folders keep their structure). To add subtitles, pick an `.srt` file with the same name as the video, or put it next to the video in the folder.
-2. Only devices paired with your hub can watch (no links or viewer codes since beta69): in a browser, the hub page's **Broadcast** tab → **Watch**; on a phone that joined your hub, **Hub → Broadcast → Watch**. They're told when it starts.
-3. Viewers show under their device's name; **Remove** takes one out.
-4. Viewers get a file manager (folders, search, sort, grid/list, Play all, select several) and a player. The player has:
-   - seeking, ±10 s, speed 0.5–2×, volume
-   - full screen, picture-in-picture, background audio with lock-screen controls
-   - a sleep timer, subtitles, repeat/shuffle, and resume where they left off
-5. **Watch party**: choose a file and tap **Start watch party**. Your phone becomes the remote (**Play all / Pause all**, ±10 s, scrub, switch file) and every viewer's player follows within about a second. A viewer can tap **Watch on my own** to step out, and **Follow the host** to rejoin.
-6. You can leave the screen or lock the phone; the broadcast keeps going. **Remove** disconnects one viewer; **Stop broadcast** ends it for everyone.
+1. **Cloud → Connect Telegram**, read what PRISM will and won't do, and agree.
+2. Sign in with your **phone number** and the **code** Telegram sends to your Telegram app, or tap **Sign in with a QR code** and scan it from Telegram on another device (Settings → Devices → Link Desktop Device). Enter your Telegram password if you use two-step verification.
+3. Choose a **passphrase**. This encrypts your files; PRISM never sees it leave your phone.
+4. PRISM shows a **recovery key once. Save it somewhere safe, away from the phone** (a password manager, or on paper). If you forget the passphrase, the recovery key is the only other way in.
 
-**Share your screen**
-1. **Hub → Broadcast → Screen**. Give it a title if you like.
-2. Only devices paired with your hub can watch (no links or codes since beta69).
-3. Pick a **Quality**: 720p · smooth for most Wi-Fi, 1080p · sharp for text and slides, 720p · 60 fps for games and fast motion.
-4. **Share sound** sends what apps play (not your microphone). Android asks for permission the first time. Apps that block capture stay silent, and some (banking, most streaming apps) show black.
-5. **Share my screen** → confirm Android's prompt. Paired devices watch from **Broadcast → Watch**, in a recent Chrome, Edge, Safari or Firefox or in PRISM. If you shared sound, they tap **Tap for sound** once.
-6. Use your phone as usual: viewers see it live and the picture turns with the phone. **Remove** cuts one viewer off; **Stop sharing** (here or in the notification) ends it for everyone.
+> ⚠️ Without your passphrase or recovery key, **nobody** can open your encrypted files, not even you or the developer.
 
-**In the viewer's browser:** controls float over the picture and hide while it plays. Click to play or pause, double-click for full screen; on a phone, tap to show the controls and double-tap the sides to skip 10 s. **⚙** holds repeat, shuffle and the sleep timer. Press **?** for keyboard shortcuts (Space, J/L, ←/→, ↑/↓, 0–9, F, M, C, P, N, < >).
+### Use it
 
-### Intro
-The opening film always plays from the launcher and can't be skipped by tapping. It is still bypassed when Android animations are off, with TalkBack, and when PRISM opens from a share, a notification or the hub.
+- **Upload** files or whole folders, make **New folder**, open a folder by tapping it.
+- Folders are **encrypted** by default. You can make a folder *unencrypted* after reading the warning (Telegram can then see those files); this can't be changed later.
+- Hold a file for **Save** (to the phone), **Move**, **Share**, **Delete** and **More** (rename, details, move to the Safe, copy to another account, albums, star).
+- **Search** finds files by name, in this account or all of them.
+- **Backup** shows every upload and download, with **Stop**, **Retry** and **Clear**. Transfers keep going in the background. Files over 2 GB are split automatically.
+- **Another phone:** sign in to the same Telegram account in PRISM and unlock with your passphrase to see the same cloud.
+
+### Folder backup
+
+**Cloud → Settings → Folder backup** uploads new files from the folders you pick (Camera, Screenshots, WhatsApp media…), with their sub-folders, encrypted. It checks when files change and every few hours, and never uploads the same file twice. With several accounts, you choose which account each folder goes to.
+
+**Free up space** (Cloud → Settings) deletes from your phone the photos and videos that are already safely in your cloud; Android asks you to confirm first.
+
+### More than one account
+
+**Cloud → Settings → Add account** signs in to another Telegram account (up to 5). Each has its own cloud, passphrase and Safe. Tap the small account photo in a page's title, or swipe on your profile photo, to switch. You can **Move** or **Copy** files between accounts from a selection.
+
+### Keep PRISM connected
+
+Some phones pause apps in the background to save battery, which stops uploads. **Cloud → Settings → Keep PRISM connected** has **Allow**, which asks Android to let PRISM run, plus your phone maker's own switches.
+
+### Signing out and starting over
+
+- **Cloud → Settings → Sign out** removes the session and keys from this phone. Your files stay in Telegram.
+- **Forgot your passphrase?** On the unlock page, **Use my recovery key**.
+- **Lost both?** **Forgot it? → Start over** makes a new, empty cloud. You choose whether the old "PRISM Cloud" channel is deleted or kept as "PRISM Cloud (old)". Encrypted files in the old one can't be opened by anyone.
+
+### Your own Telegram app ID (only if asked)
+
+The official PRISM release has its own Telegram app ID built in, so you can skip this. A copy of PRISM built without one asks for yours: open **my.telegram.org**, sign in, tap **API development tools**, create an app (title *PRISM*, short name *prism*, platform *Android*) and copy **api_id** and **api_hash** into PRISM. It's kept encrypted on the phone.
+
+## The Safe
+
+A second lock inside the Cloud, for your most private files, with **its own PIN or password and recovery key**. The cloud's passphrase doesn't open it.
+
+- Switch to it at the top of the Cloud. Unlock with your PIN/password, or your **fingerprint** after you turn that on in Safe settings.
+- **Add here** picks files from your phone. Choose **Move** (the originals leave the phone once they're safely stored) or **Copy**.
+- **Moving between the cloud and the Safe:** hold files → **More → Move to the Safe** (in the Safe, **Move to the cloud**). Each file is downloaded and uploaded again with the other key; the original goes only once the new copy is stored.
+- Photos open inside PRISM, videos and songs in PRISM's player. Other files open in another app only after a warning, because that app gets an unencrypted copy.
+- The Safe **locks** when you leave the Cloud, two minutes after you leave PRISM, or with **Lock now**. Screenshots are blocked while it's open.
+
+## Files: your phone's storage
+
+PRISM needs **All files access** for this side; it asks the first time.
+
+- **Browse:** files by kind (Images, Videos, Audio, Documents, Archives, APKs), your places and folders, and how full your storage is. Hold files to **Copy**, **Move**, **ZIP**, share, upload to your Cloud or delete them. Big jobs show their progress in a notification with **Cancel**.
+- **Search:** find files by name anywhere on the phone.
+- **Clean:** **Large files** and **Duplicates** (files with exactly the same content). The oldest copy is kept; nothing is deleted until you tap **Delete** and confirm.
+- **Apps:** back up the install file of any app to `Downloads/PRISM/Apps` or your Cloud. Tap an `.apk`, `.apks` or `.xapk` file to install it; Android asks you to confirm.
+- **Settings:** show hidden files, cleaning options, and **Forget what you watched**.
+
+## Photo albums
+
+PRISM can sort your photos into albums **on your phone** (nothing is sent anywhere): Selfies & portraits, People, Pets & animals, Food & drinks, Nature & travel, City & places, Home & things, Screenshots, Documents & cards.
+
+1. Open **Files → Images** (your phone) or **Cloud → Photos** (your cloud), and tap **Albums** next to the title.
+2. Tap **Sort photos**. You can watch the count, **Stop**, and carry on later.
+3. New photos are sorted as they arrive.
+
+- To move a photo: hold it → **More → Move to album**.
+- The pencil renames, hides or adds albums. Your own album can be filled from folders you choose.
+- **Forget albums** (Files or Cloud → Settings) turns it off and deletes what was sorted; your photos stay. The Safe is never sorted.
+
+## Hub: share and stream to nearby devices
+
+The hub turns your phone into a small private server for the devices around you: laptops, tablets, other phones. It works over **Wi-Fi or your phone's hotspot**, without the internet.
+
+### Connect a browser (laptop, tablet, PC)
+
+1. **Hub → Start**.
+2. On the other device, open the address the phone shows (like `http://192.168.1.20:7743`) in a browser on the **same Wi-Fi or hotspot**.
+3. Type the **pairing code** from the phone, or scan the code's QR. The device stays paired for 4 hours.
+
+Browsers on your network use plain `http://`, and the page says so. **Hub → Browser setup** lets them use `https://` instead, once they trust the phone's certificate.
+
+### Connect another phone with PRISM
+
+On the second phone: **Hub → Connect**, then scan the first phone's pairing QR code. PRISM phones always connect encrypted.
+
+### Share
+
+- **Send:** pick files, folders or apps and the devices to send them to.
+- **Receive:** what's sent to you. Nothing arrives until you tap **Accept**; files are saved in *Received*.
+- **Clipboard:** send a text or link to every paired device, which can **Copy** or **Open** it.
+- **From any app:** Share → **Send with PRISM Hub**.
+
+## Broadcast and screen sharing
+
+Only devices **paired with your hub** can watch; there are no public links.
+
+### Stream your files
+
+1. **Hub → Broadcast → Go live**, give it a title, then **Choose files** or **Choose a folder**. For subtitles, add an `.srt` file with the same name as the video.
+2. Viewers open **Broadcast → Watch** in the hub's page (browser) or in PRISM (phone). They get a file browser and a full player.
+3. **Watch party:** choose a file and tap **Start watch party**. Your phone becomes the remote, and every viewer's player follows yours.
+4. **Remove** takes a viewer out; **Stop broadcast** ends it for everyone. It keeps going if you lock your phone.
+
+### Share your screen live
+
+1. **Hub → Broadcast → Screen**.
+2. Pick a **quality**: 720p (most Wi-Fi), 1080p (text and slides) or 720p 60 fps (games).
+3. **Share sound** sends what apps play, never your microphone.
+4. Tap **Share my screen** and confirm Android's prompt. Viewers watch in a recent Chrome, Edge, Safari or Firefox, or in PRISM.
+
+Some apps (banking, most streaming apps) show black, because they block screen capture.
 
 ## Away from home: remote access
 
-PRISM has no cloud service or relay of its own. To reach the hub when you're not on the same Wi-Fi, use Tailscale (or ZeroTier or WireGuard) through **Hub → Remote access**. It's off until you turn it on, and every device still needs the pairing code that only the phone shows.
+PRISM has no relay server of its own. To reach your hub when you're not on the same Wi-Fi, use **Tailscale** (free), or ZeroTier or WireGuard:
 
-**Tailscale (recommended for everyone)**
-1. Install Tailscale on the phone and on the device you'll use (laptop, tablet, another phone), and sign in to both with the same account.
-2. In PRISM, **Hub → Remote access → Listen on VPN networks**. The page shows the hub's Tailscale address, for example `http://100.101.102.103:7743`.
-3. On the other device, open that address in a browser and pair with the code from the phone (Tailscale already encrypts the way, so there's no certificate step), or join from a second PRISM phone.
+1. Install Tailscale on the phone and the other device, and sign in to both with the same account.
+2. In PRISM: **Hub → Remote access → Listen on VPN networks**. It shows the hub's Tailscale address.
+3. Open that address on the other device and pair with the code from the phone.
 
-Only devices in your own Tailscale network can reach the hub; nothing is opened to the internet. ZeroTier and WireGuard work the same way. VPNs that only protect your traffic on the internet (1.1.1.1, Proton, Nord…) can't be used for this: other devices can't reach the phone through them, and Remote access says so when one is on. Downloads, the Cloud and the hub on Wi-Fi work with any VPN. (Before beta07 PRISM deliberately ignored VPN networks; now it's your choice, and still off by default.)
+Only devices in your own Tailscale network can reach the hub. **Never open or forward a router port to the hub.** Privacy VPNs (1.1.1.1, Proton, Nord…) can't be used for this.
 
-**Good to know**
-- **Never open or forward a router port to the hub** (and don't let UPnP do it).
-- Speed depends on the phone's upload speed.
-- **Without anything on the phone:** a device at home can route your Tailscale network into the home network (a Tailscale *subnet router*, a ZeroTier managed route, or a WireGuard server on the router). Then open the phone's ordinary home address; give the phone a fixed address (DHCP reservation) so it doesn't change.
-- Until beta74 PRISM also had tunnels (your own public address, bore, and an SSH tunnel to your own server). They were removed in beta75 to keep one simple, private way; their code is kept in `removed_features/remote-tunnels/` in case they come back.
+## You: themes, app lock and more
 
-## Troubleshooting the hub
+Tap your photo (top right).
 
-| What you see on the other device | Cause | Fix |
+- **Themes:** one for the day and one for the night, each with its own colours, fonts and texture.
+- **App icon:** pick any theme's icon, or let it change with day and night. (Some launchers need PRISM added to the home screen again afterwards.)
+- **App lock:** asks for your fingerprint, face or screen lock when PRISM opens, right away or after 1–10 minutes away.
+- **Troubleshooting log:** turn it on or off, clear it, or **Share log** to attach to a bug report.
+- **Last error report:** appears after a crash. **Copy report** to paste it into a bug report.
+- **PRISM:** the version you have, and the licence.
+
+## Troubleshooting
+
+### Downloads
+
+| Problem | Try this |
+|---|---|
+| "Couldn't analyze" or a site stops working | Sites change often. Update PRISM when a new release comes out. For sites that need sign-in, import cookies in Media → Settings |
+| Downloads stop in the background | **Cloud → Settings → Keep PRISM connected** → **Allow**, and your phone maker's battery switches |
+
+### Cloud
+
+| Problem | Try this |
+|---|---|
+| Uploads pause when the screen is off | **Cloud → Settings → Keep PRISM connected** |
+| "Signed out" on your profile photo | The session was ended in Telegram (Settings → Devices). Sign in again; your files are still there |
+| Forgot the passphrase | **Use my recovery key** on the unlock page |
+
+### Hub
+
+| What the other device shows | Why | Fix |
 |---|---|---|
-| "Didn't send any data" / empty page | Older builds: the address was opened with `http://` | Use the full `https://` address. Builds after beta01 redirect automatically |
-| "Your connection is not private" | The browser tried `https://` (since beta82 the hub turns that away, so this only shows when **Hub → Browser setup → Let browsers use https://** is on) | Open the `http://` address, or install this phone's certificate on that device (Browser setup) |
-| Typing the address without `http://` fails, but it opens in a private tab | The browser remembers an old `https://` address of the hub (hubs used https before beta71) and autocompletes to it | Remove that suggestion from the browser's history (long-press it in the address bar's list, or clear history for that address), or type `http://` once |
-| "Took too long to respond" | The two devices can't reach each other: guest Wi-Fi or "AP/client isolation" on the router, or different networks | Use the same normal Wi-Fi, or your phone's hotspot |
-| Works on the host phone only | One of the above. The host phone always reaches itself | Check the three rows above in order |
+| "Your connection is not private" | The browser tried `https://` | Type the `http://` address the phone shows, or set up **Hub → Browser setup** |
+| Typing the address without `http://` fails | The browser remembers an older `https://` address | Type `http://` once, or remove the old suggestion from the browser's history |
+| "Took too long to respond" | The devices can't reach each other: guest Wi-Fi, "AP/client isolation" on the router, or different networks | Use the same normal Wi-Fi, or your phone's hotspot |
+| Works on the hub phone only | One of the above | Check the rows above in order |
 
-## What to test
+## Report a bug or ask for a feature
 
-See [docs/TEST_REPORT.md](docs/TEST_REPORT.md): it lists everything proven by tests here and the checks that need your phone.
+- **Bug:** open a **[bug report](https://github.com/nostafobic-dev/PRISM/issues/new/choose)**. Attach the file from **You → Troubleshooting log → Share log**, and after a crash paste **You → Last error report → Copy report**. These stay on your phone until you share them; see the [privacy policy](PRIVACY.md#crash-reports-and-the-troubleshooting-log).
+- **Idea:** open a **[feature request](https://github.com/nostafobic-dev/PRISM/issues/new/choose)** and say what you want to achieve.
+- **Security problem:** report it privately, as [SECURITY.md](SECURITY.md) explains.
 
-## Report a bug
-
-```
-Build:      2.0.0-beta05-optimized (207)   (Settings → bottom card)
-Phone:      model, Android version
-Where:      tab / page / button
-Steps:      1. … 2. … 3. …
-Expected:   …
-Actual:     …  (exact message text; for codes, the "Last failed attempt" line)
-Every time? yes / sometimes / once
-Other side: browser + device, if a second device was involved
-```
-
-Never send codes, passwords, cloud passphrases or recovery keys in a report.
-
-## Request a feature
-
-Say what you want to achieve and who uses it (you on the phone, a paired browser, a broadcast viewer). I'll add it to [docs/ROADMAP.md](docs/ROADMAP.md) and note any decision in [docs/DECISIONS.md](docs/DECISIONS.md).
+**Never post** codes, passwords, passphrases, recovery keys or cookies anywhere.
 
 ## Build it yourself
 
-- Install JDK 21, the Android SDK with platform 36, and Python 3.
-- `./gradlew :app:assembleDebug` builds `app/build/outputs/apk/debug/app-debug.apk`.
-- `./gradlew :app:testDebugUnitTest` runs every test; screen previews land in `app/build/screenshots/`.
-- Pushing to GitHub runs the same steps in Actions and attaches the APK and screenshots to the run.
+You need **JDK 21**, the **Android SDK** (platform 36, build-tools 36.0.0) and **Python 3** (it prepares FFmpeg and yt-dlp's Python).
+
+```sh
+./gradlew :app:assembleDebug        # debug APKs (app/build/outputs/apk/debug/), package dev.nostafobic.prism.debug
+./gradlew :app:assembleOptimized    # fast test APKs, same package and public test key as debug
+./gradlew :app:testDebugUnitTest    # every test; screen previews land in app/build/screenshots/
+./gradlew :app:lintDebug            # fails if code needs a newer Android than 11 without a check
+```
+
+Debug and optimized builds use the **public test key** `app/debug.keystore`. Never sign anything you publish with it.
+
+### Release build
+
+`./gradlew :app:assembleRelease` builds `app/build/outputs/apk/release/app-<cpu>-release.apk` with the package `dev.nostafobic.prism`. Two things come from outside git, either from `local.properties` (which git ignores) or from environment variables:
+
+| What | `local.properties` | Environment variable |
+|---|---|---|
+| Release keystore | `prism.releaseStoreFile=/path/to/release.jks` | `PRISM_RELEASE_STORE_FILE`, or the file as base64 in `PRISM_RELEASE_KEYSTORE_BASE64` |
+| Keystore password | `prism.releaseStorePassword` | `PRISM_RELEASE_STORE_PASSWORD` |
+| Key alias | `prism.releaseKeyAlias` | `PRISM_RELEASE_KEY_ALIAS` |
+| Key password (if different) | `prism.releaseKeyPassword` | `PRISM_RELEASE_KEY_PASSWORD` |
+| Telegram app ID (optional) | `prism.telegramApiId`, `prism.telegramApiHash` | `PRISM_TELEGRAM_API_ID`, `PRISM_TELEGRAM_API_HASH` |
+
+Without the key, the release APKs come out **unsigned**; without a Telegram app ID, the app asks each user for their own. The build prints a `PRISM:` warning for each. **Never commit a keystore, password or API hash.**
+
+GitHub Actions can build test APKs and run the tests on demand: Actions → **Android build** → Run workflow.
 
 ## Glossary
 
-| Term | Meaning |
+| Word | Meaning |
 |---|---|
-| **Hub** | The phone's private server for paired browsers and PRISM phones (http:// for browsers on your network, encrypted for phones) |
-| **Pairing code** | Lets a browser or phone become a paired device for 4 hours |
-| **Send / Receive** | Share's two views: files you send to paired devices, and files and texts sent to you |
-| **Broadcast** | Streaming your media files to viewers through a web player |
-| **Watch party** | A broadcast mode where every viewer plays the same file at the same moment, controlled from the phone |
-| **Liquid Glass** | PRISM's translucent, blurred, refracting material |
-| **PrismFx** | Short light effects for toggles, starts, success and failure |
+| **Side** | One of PRISM's four parts: Media, Hub, Cloud, Files |
+| **Hub** | Your phone's private server for paired browsers and PRISM phones nearby |
+| **Pairing code** | A short code from your phone that lets a device use your hub for 4 hours |
+| **PRISM Cloud** | The private channel in your Telegram where PRISM keeps your cloud files |
+| **Passphrase / recovery key** | What encrypts your cloud. Keep the recovery key safe; it's the only way back in if you forget the passphrase |
+| **Safe** | A second, separately locked area inside your cloud |
+| **Broadcast** | Streaming your files or screen to paired devices |
+| **Watch party** | A broadcast where every viewer plays the same thing at the same moment |
+| **APK** | Android's app file, which you install PRISM from |

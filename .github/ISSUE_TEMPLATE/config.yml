@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem (private)
+    url: https://github.com/nostafobic-dev/PRISM/security/advisories/new
+    about: Please don't report security problems in public issues.
+  - name: User guide
+    url: https://github.com/nostafobic-dev/PRISM/blob/main/GUIDE.md
+    about: How to use every part of PRISM, and fixes for common problems.

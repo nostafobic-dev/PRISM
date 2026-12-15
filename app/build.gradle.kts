@@ -1,5 +1,6 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import java.security.MessageDigest
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -12,6 +13,17 @@ fun localSetting(property: String, environment: String): String? {
     val file = rootProject.file("local.properties")
     val local = if (file.isFile) Properties().apply { file.inputStream().use { load(it) } }.getProperty(property) else null
     return local?.takeIf { it.isNotBlank() } ?: System.getenv(environment)?.takeIf { it.isNotBlank() }
+}
+
+// The owner's release keystore (2.0.0): a path in prism.releaseStoreFile / PRISM_RELEASE_STORE_FILE, or the file as
+// base64 in PRISM_RELEASE_KEYSTORE_BASE64 (written under build/, which git ignores). Null when neither is set.
+fun releaseKeystore(): File? {
+    localSetting("prism.releaseStoreFile", "PRISM_RELEASE_STORE_FILE")?.let { path -> return rootProject.file(path).takeIf { it.isFile } }
+    val encoded = System.getenv("PRISM_RELEASE_KEYSTORE_BASE64")?.filterNot { it.isWhitespace() }?.takeIf { it.isNotEmpty() } ?: return null
+    val out = layout.buildDirectory.file("signing/release.jks").get().asFile
+    out.parentFile.mkdirs()
+    out.writeBytes(Base64.getDecoder().decode(encoded))
+    return out
 }
 
 // Every CPU type Android 11+ devices use. One APK per ABI plus a universal APK (see `splits` below).
@@ -56,8 +68,8 @@ android {
         // Android 11 and newer; built and tuned for Android 16.
         minSdk = 30
         targetSdk = 36
-        versionCode = 350
-        versionName = "2.0.0-rc42"
+        versionCode = 351
+        versionName = "2.0.0"
         // PRISM Cloud (N-31): an optional Telegram app ID baked into the build, from local.properties
         // (prism.telegramApiId / prism.telegramApiHash) or the environment. Never committed. Without one, the app
         // asks the user for their own from my.telegram.org.
@@ -76,6 +88,21 @@ android {
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
+        // 2.0.0 (owner, 2026-12-15): the stable release is signed with the owner's own key, which never goes in git.
+        // It comes from local.properties (prism.release*) or the environment (PRISM_RELEASE_*); the keystore itself
+        // as a file path, or base64 text for a cloud environment. Without all four, the release APK is left unsigned.
+        val releaseStore = releaseKeystore()
+        val releaseStorePassword = localSetting("prism.releaseStorePassword", "PRISM_RELEASE_STORE_PASSWORD")
+        val releaseKeyAlias = localSetting("prism.releaseKeyAlias", "PRISM_RELEASE_KEY_ALIAS")
+        val releaseKeyPassword = localSetting("prism.releaseKeyPassword", "PRISM_RELEASE_KEY_PASSWORD") ?: releaseStorePassword
+        if (releaseStore != null && releaseStorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null) {
+            create("release") {
+                storeFile = releaseStore
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -89,6 +116,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
         // The build to judge speed on a phone (decision N-26). Debuggable apps aren't compiled ahead of time and run
         // Compose with debug overhead, so the debug APK feels slow. This one is release code that isn't debuggable,
@@ -296,4 +324,13 @@ fun checkEngineKeeps(mapping: File) {
 listOf("Optimized", "Release").forEach { variant ->
     val mapping = layout.buildDirectory.file("outputs/mapping/${variant.lowercase()}/mapping.txt")
     tasks.matching { it.name == "minify${variant}WithR8" }.configureEach { doLast { checkEngineKeeps(mapping.get().asFile) } }
+}
+
+// 2.0.0: say plainly when a release build lacks the owner's key or the built-in Telegram app ID (both come from
+// outside git; see GUIDE.md › Build it yourself).
+if (gradle.startParameter.taskNames.any { "Release" in it || it.endsWith("assemble") || it.endsWith("build") }) {
+    if (android.signingConfigs.findByName("release") == null)
+        logger.warn("PRISM: no release key (PRISM_RELEASE_*), so the release APKs are unsigned.")
+    if ((localSetting("prism.telegramApiId", "PRISM_TELEGRAM_API_ID") ?: "0").toIntOrNull() in setOf(null, 0))
+        logger.warn("PRISM: no Telegram app ID (PRISM_TELEGRAM_API_ID/HASH), so Cloud will ask users for their own.")
 }

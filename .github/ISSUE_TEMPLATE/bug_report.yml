@@ -1,0 +1,68 @@
+name: Bug report
+description: Something in PRISM doesn't work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report this!
+        **Never post codes, passwords, passphrases, recovery keys or cookies.** Security problems go to a private report instead: see SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: PRISM version
+      description: In PRISM, open You → PRISM. For example `2.0.0 (351)`.
+      placeholder: 2.0.0 (351)
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 8, Android 16
+    validations:
+      required: true
+  - type: dropdown
+    id: side
+    attributes:
+      label: Where in PRISM?
+      options:
+        - Media (Download, Queue, Library)
+        - Player
+        - Cloud (Telegram, Safe, backup)
+        - Files
+        - Hub (pairing, Share, Broadcast)
+        - You, themes or settings
+        - Installing or opening PRISM
+        - Somewhere else
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Tap …
+        3. See …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected, and what happened instead
+      description: Copy any message PRISM showed, word for word. Screenshots and screen recordings help.
+    validations:
+      required: true
+  - type: dropdown
+    id: often
+    attributes:
+      label: How often?
+      options: [Every time, Sometimes, Only once]
+  - type: textarea
+    id: log
+    attributes:
+      label: Log or crash report (optional, recommended)
+      description: |
+        Attach the file from You → Troubleshooting log → Share log. If PRISM crashed, paste You → Last error report → Copy report.
+        They never contain codes, passwords or keys, but can contain a file name or web address. Read them first if you like.

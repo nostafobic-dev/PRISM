@@ -2,6 +2,34 @@
 
 Newest first.
 
+## 2.0.0 · 2026-12-15 · stable
+
+**PRISM 2.0.0 is the first stable release.** It's rc42's app, unchanged: you tested rc42 on your phone and found no bugs. You asked: "fix the github repo. Readme.md, installation, guide, screenshots … change the package name and check if the privacy policy needs to change or not for latest rc42 … I would like to keep the logging system, but privacy policy says no crash reporting … clear this type of statements … upload rc42 (with a fresh version code) as stable release."
+
+**A real app, not a test build**
+- Version **2.0.0**, code **351**.
+- The stable app's package is **`dev.nostafobic.prism`** and it's signed with **your own release key**. The test builds (debug and optimized) keep `dev.nostafobic.prism.debug` and the public test key, so the two install side by side. Moving from rc42 means signing in and unlocking the cloud once in the stable app; INSTALL.md explains it.
+- The release build reads the key from `local.properties` or the environment (`PRISM_RELEASE_*`, the keystore as a path or base64), never from git. Without it the release APKs come out unsigned and the build says so; the same for the built-in Telegram app ID (`PRISM_TELEGRAM_API_*`).
+- The release has PRISM's Telegram app ID built in (from this build environment, like the test builds), so Cloud goes straight to the phone number; nobody has to visit my.telegram.org.
+
+**Privacy policy 2026-12-15.1** (PRISM shows it once)
+- **Crash reports and the log, said plainly.** The old short version said "no crash reporting", which wasn't the whole truth: PRISM does record crashes, on the phone. It now says what really happens: a crash is saved on the phone (You → Last error report) and in the troubleshooting log; nothing is ever sent automatically; it leaves the phone only when you copy or share it yourself, to whoever you choose. PRISM still has no crash-reporting service.
+- Brought up to date with rc27–rc42: several Telegram accounts (up to 5, each kept apart), each folder backup's account, the channel photo (rc42), PRISM's own Telegram app ID, Live Updates, and the photos permission only kept for old camera-roll backups.
+- Security problems now go to a private report (SECURITY.md).
+
+**The GitHub repository, ready to be public**
+- A new **README** (what PRISM is, screenshots, install in three steps, privacy, FAQ), a step-by-step **INSTALL.md** (which APK, unknown apps, Play Protect, moving from a test build, checking an APK is genuine, install problems) and a rewritten **GUIDE.md** for today's four sides.
+- **SECURITY.md**, **CONTRIBUTING.md**, **CODE_OF_CONDUCT.md**, bug and feature forms for issues, and a pull-request checklist.
+- New screenshots from the app as it is now.
+
+**Test this**
+1. Install `PRISM-2.0.0-arm64-v8a.apk` from the release. It installs **next to** rc42 (two PRISM icons); App info says version 2.0.0.
+2. Open it: the tour, then the privacy page. Read the short version: the second point is about crash reports and the log staying on the phone. Agree.
+3. Cloud → Connect Telegram: PRISM doesn't ask for an app ID; sign in, unlock with your passphrase; your files are there.
+4. You → Troubleshooting log → Share log: Android's share sheet opens and nothing is sent until you pick an app.
+5. Once all is well in 2.0.0, uninstall the rc42 app.
+6. On GitHub (once it's public): the README shows the logo, badges and screenshots; Issues → New issue offers the bug and feature forms.
+
 ## 2.0.0-rc42 · 2026-12-15
 
 On `main`, after rc41 (you tested it on your phone and it's merged). rc40's minimize work is still only on its own branch, `rc40-minimize`. You asked: "prism cloud channel doesn't have a channel picture. So, use prism's default logo as backup channels picture", and, with a screenshot of the phone sign-in: "there a space while the keyboard appears while entering phone number. And the upper part got overlapped to phones status bar."

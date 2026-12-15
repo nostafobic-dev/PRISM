@@ -4,7 +4,7 @@ The map to read **instead of the source** when something breaks. Find the side (
 only the files listed there, follow its **Links out** only if the bug crosses them, and run that side's tests. Leave
 the other sides alone.
 
-Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0-rc16`). **Keep it current:** when a commit adds, moves, renames or
+Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0`). **Keep it current:** when a commit adds, moves, renames or
 deletes a file, or makes one side call another, update this file in the same commit (CLAUDE.md asks for it).
 
 Paths below are relative to `app/src/main/java/dev/nostafobic/prism/` unless they start with `app/`, `docs/` or
@@ -479,6 +479,14 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
   `tools/photos/kinds.py`, `tools/textures/textures.py` (rc18: the themes' textures; `--preview DIR`), `tools/hub/send-check.mjs`,
   `tools/hub/big-send-check.mjs`, `tools/hub/theme-check.mjs`.
 - For the current list of release documents to update, follow [Ground rules](../CLAUDE.md#ground-rules).
+- **Stable release (2.0.0, N-316):** `./gradlew :app:assembleRelease` → `app/build/outputs/apk/release/app-<abi>-release.apk`,
+  package `dev.nostafobic.prism` (no suffix), signed by `signingConfigs.release` from `local.properties` `prism.release*` or
+  `PRISM_RELEASE_*` (keystore path or `PRISM_RELEASE_KEYSTORE_BASE64`, decoded to `app/build/signing/`); Telegram app ID from
+  `PRISM_TELEGRAM_API_*`. A `PRISM:` warning at configuration time when either is missing. Publish as a GitHub release
+  `v<version>` with `PRISM-<version>-<abi>.apk` assets, their SHA-256 and the certificate's SHA-256 in the notes.
+- Repository documents for people (2.0.0): `README.md`, `INSTALL.md`, `GUIDE.md`, `PRIVACY.md` (= `app/src/main/assets/privacy.md`),
+  `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.github/ISSUE_TEMPLATE/` (bug, feature, links), `.github/pull_request_template.md`;
+  README pictures in `docs/screenshots/` (from the screenshot tests' `app/build/screenshots/`; `logo.png` from `tools/logo/prism-logo.png`).
 
 ## 11. Removed features (not compiled)
 

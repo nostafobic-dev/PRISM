@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest an idea for PRISM
+labels: [enhancement]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What would you like to do?
+      description: Describe what you're trying to achieve, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea (optional)
+      description: How you imagine it could work. Examples from other apps are welcome.
+  - type: dropdown
+    id: side
+    attributes:
+      label: Which part of PRISM?
+      options: [Media, Player, Cloud, Files, Hub, Everywhere, Not sure]

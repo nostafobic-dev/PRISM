@@ -1,0 +1,79 @@
+# Installing PRISM
+
+PRISM isn't on the Play Store. You install it from an APK file (Android's app file) that you download from this repository. It takes about two minutes.
+
+**You need:** an Android phone or tablet with **Android 11 or newer**. PRISM is built for Android 16, and everything works from Android 11 up.
+
+---
+
+## 1. Download the right APK
+
+Open the **[latest release](https://github.com/nostafobic-dev/PRISM/releases/latest)** on your phone and, under **Assets**, tap the file for your phone:
+
+| File | Which phones | Size |
+|---|---|---|
+| **`PRISM-2.0.0-arm64-v8a.apk`** | Almost every phone made in the last 7 years. **Not sure? Pick this one.** | ~70 MB |
+| `PRISM-2.0.0-armeabi-v7a.apk` | Older or low-cost phones with a 32-bit processor | ~65 MB |
+| `PRISM-2.0.0-universal.apk` | Works on every device, but is much bigger (it holds all four) | ~230 MB |
+| `PRISM-2.0.0-x86_64.apk`, `PRISM-2.0.0-x86.apk` | Emulators, Chromebooks and a few tablets | ~70 MB |
+
+If you pick the wrong one, Android says *"App not installed"* or *"problem parsing the package"*. Nothing breaks: just download the **universal** APK instead.
+
+## 2. Install it
+
+1. When the download finishes, tap the notification, or open the file from your **Downloads**.
+2. Android may say that your browser or file manager **isn't allowed to install unknown apps**. Tap **Settings**, turn on **Allow from this source**, and go back.
+3. Tap **Install**.
+4. If **Google Play Protect** asks about an unknown app, tap **More details → Install anyway**. It asks because PRISM doesn't come from the Play Store, not because something was found.
+5. Tap **Open**.
+
+> Phone makers word these screens a little differently (Xiaomi/HyperOS, Samsung, Oppo/ColorOS…), but the steps are the same.
+
+## 3. First start
+
+1. A short tour shows PRISM's four sides: **Media**, **Hub**, **Cloud** and **Files**.
+2. Read the **privacy policy** and tap **Agree**. In short: PRISM has no servers, no analytics and no ads, and nothing leaves your phone unless you use a feature that needs it. The full text is in [PRIVACY.md](PRIVACY.md).
+3. Allow **notifications** when Android asks, so you can see downloads and transfers.
+
+PRISM asks for other permissions (camera for QR codes, all files access for the Files side…) only when you first use the feature that needs them. [PRIVACY.md › Permissions and why](PRIVACY.md#permissions-and-why) explains each one.
+
+Now see the **[user guide](GUIDE.md)** for how to use each part.
+
+---
+
+## Updating
+
+When a new version comes out, download its APK the same way and install it **over** the old one. Your settings, sign-ins and files stay.
+
+## Coming from a test build (2.0.0-rc, beta)
+
+Test builds were called **`dev.nostafobic.prism.debug`** and signed with a public test key. The stable release is **`dev.nostafobic.prism`**, signed with PRISM's own release key. Android treats them as two different apps, so:
+
+- The stable release installs **next to** your test build; it doesn't replace it or take its data.
+- In the stable app, set things up again: your download folder and Telegram sign-in. Then unlock your cloud with your **passphrase** (or **recovery key**). Your cloud files are safe in your Telegram; they don't depend on the app.
+- Once everything works in the stable app, **uninstall the test build** (the PRISM whose *App info* shows version `…-rc…` or `…-optimized`).
+
+## Uninstalling
+
+Long-press PRISM's icon → **App info** → **Uninstall**. This removes everything PRISM kept on the phone. Files in your download folder stay, and files in your PRISM Cloud stay in your Telegram account until you delete them there.
+
+---
+
+## Check that the APK is genuine (optional)
+
+Only download PRISM from this repository's **[Releases page](https://github.com/nostafobic-dev/PRISM/releases)**. If you want to be sure a file wasn't changed:
+
+- **Checksum.** Each release lists a **SHA-256** for every APK. On a computer, run `sha256sum PRISM-2.0.0-arm64-v8a.apk` (Linux), `shasum -a 256 PRISM-2.0.0-arm64-v8a.apk` (macOS) or `certutil -hashfile PRISM-2.0.0-arm64-v8a.apk SHA256` (Windows), and compare the result with the release notes.
+- **Signing certificate.** The release notes also show the SHA-256 fingerprint of PRISM's signing certificate. With the Android SDK installed, `apksigner verify --print-certs PRISM-2.0.0-arm64-v8a.apk` prints it. Every genuine update has the same fingerprint, and Android refuses to install an "update" signed with a different key.
+
+## Problems installing?
+
+| What you see | What to do |
+|---|---|
+| *App not installed* / *problem parsing the package* | You picked the wrong APK for your phone. Use `…-universal.apk`. Also check that your phone has Android 11 or newer (Settings → About phone). |
+| *App not installed as package conflicts with an existing package* | An older PRISM with a different signature is installed under the same name. Uninstall it first (your cloud files stay in Telegram). |
+| *Blocked by Play Protect* | Tap **More details → Install anyway**. |
+| The install button is greyed out | Another app is drawing over the screen (a screen filter, bubble or overlay). Turn it off for a moment. |
+| The download stops or the file is too small | Download it again on Wi-Fi. The arm64 APK is about 70 MB. |
+
+Still stuck? [Open an issue](https://github.com/nostafobic-dev/PRISM/issues/new/choose) and tell us your phone model and Android version.
