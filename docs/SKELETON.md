@@ -14,6 +14,8 @@ Paths below are relative to `app/src/main/java/dev/nostafobic/prism/` unless the
 
 ## 0. How to use it
 
+[AGENTS.md](../AGENTS.md) directs Codex to the [session handoff](NEXT_SESSION.md), [shared project rules](../CLAUDE.md) and [skills](../.claude/skills/).
+
 1. Name the side from what the owner saw: the side button in the top bar shows **Media**, **Hub**, **Cloud** or
    **Files**. The player, the design kit and the app frame are shared parts (sections 6 to 8).
 2. Read that side's **Tabs → files** table, then only the files that own the symptom. **Section 9** (bug triage)
@@ -473,8 +475,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 - Generators: `tools/logo/` (logo, launcher vectors, `brand.png`, theme icons), `tools/icons/phosphor.py`,
   `tools/photos/kinds.py`, `tools/textures/textures.py` (rc18: the themes' textures; `--preview DIR`), `tools/hub/send-check.mjs`,
   `tools/hub/big-send-check.mjs`, `tools/hub/theme-check.mjs`.
-- Docs to update with a release: `docs/NEXT_SESSION.md` › "The owner's standing instructions" (CHANGELOG, ROADMAP,
-  DECISIONS, STATUS, README, RECALL, NEXT_SESSION, and this file when files move).
+- For the current list of release documents to update, follow [Ground rules](../CLAUDE.md#ground-rules).
 
 ## 11. Removed features (not compiled)
 

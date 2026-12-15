@@ -1,6 +1,6 @@
 # PRISM: rules for AI-assisted work
 
-Read `docs/NEXT_SESSION.md` › Now and the latest few Live log entries first (two Claude accounts work on this repo at once: pull, read the log, add to it at every start, push and stop). PRISM is a from-scratch rebuild of an Android media app (download, convert, vault, local hub, broadcast). Open `RECALL.md`, `docs/FUTURE.md`, `docs/ROADMAP.md` or `docs/DECISIONS.md` only when the task needs history or a past decision; search them (grep), don't read them whole.
+Read `docs/NEXT_SESSION.md` › Now and the latest few Live log entries first (sessions can overlap: pull, read the log, add to it at every start, push and stop). PRISM is a from-scratch rebuild of an Android media app (download, convert, vault, local hub, broadcast). Open `RECALL.md`, `docs/FUTURE.md`, `docs/ROADMAP.md` or `docs/DECISIONS.md` only when the task needs history or a past decision; search them (grep), don't read them whole.
 
 ## Saving tokens (owner, 2026-12-11)
 - **One session per batch:** finish a batch, push, write the handoff in NEXT_SESSION, then stop and tell the owner to start a new session. Don't run several batches in one conversation.
@@ -12,6 +12,7 @@ Read `docs/NEXT_SESSION.md` › Now and the latest few Live log entries first (t
 **To fix a bug or change one area, start from `docs/SKELETON.md`:** it says which files own each side (Media, Hub, Cloud, Files), the shared parts (frame, player, design kit), the links between sides, a symptom → files table and the tests per side. Read only the files it points to; leave the other sides alone. Keep it current: a commit that adds, moves, renames or deletes a file, or makes one side call another, updates SKELETON.md too.
 
 ## Ground rules
+- **Use independent judgment.** Check the owner's proposed approach against their goal and the evidence. If an assumption looks wrong or a different approach would work better, say so before acting. Explain the risk or trade-off, recommend a concrete alternative when possible, and respect the owner's informed choice.
 - Do only the step that was asked. No drive-by refactors, renames or reformatting.
 - Work on `main` (owner's decision, 2026-12-03: all work happens there now). Commit each step that compiles and passes tests, then push `main`.
 - Update docs in the same commit as the code, and only these: CHANGELOG (with **Test this**), the NEXT_SESSION Live log and Now line, `docs/SKELETON.md` if files moved or sides got linked, DECISIONS only when a real choice was made, the README's version and APK table when the version changes. STATUS, RECALL and ROADMAP are frozen at 2.0.0-rc1 (history only); don't update them, except STATUS's Bucket list.
