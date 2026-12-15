@@ -17,23 +17,30 @@ fun localSetting(property: String, environment: String): String? {
 // Every CPU type Android 11+ devices use. One APK per ABI plus a universal APK (see `splits` below).
 val targetAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
 
-// FFmpeg comes from youtubedl-android's AAR. prepare_ffmpeg.py keeps the ABIs above and swaps in
-// 16 KB-aligned ARM64 libwebp builds (Android 15+ 16 KB page-size devices).
+// FFmpeg and yt-dlp's Python come from youtubedl-android's AARs. prepare_engine.py keeps the ABIs above, swaps in
+// 16 KB-aligned ARM64 libwebp builds (Android 15+ 16 KB page-size devices) and, since rc36 (N-310), leaves out the
+// files nothing PRISM runs loads or imports. The library AAR is taken without its POM, so its dependencies are
+// declared by hand in `dependencies` below.
 val upstreamFfmpeg: Configuration by configurations.creating { isTransitive = false }
+val upstreamLibrary: Configuration by configurations.creating { isTransitive = false }
 val ffmpegArchive = layout.buildDirectory.file("engine/ffmpeg-universal.aar")
-val prepareFfmpeg = tasks.register<Exec>("prepareFfmpeg") {
+val libraryArchive = layout.buildDirectory.file("engine/youtubedl-library.aar")
+val prepareEngine = tasks.register<Exec>("prepareEngine") {
     val engineDirectory = layout.projectDirectory.dir("engine")
-    val upstream: FileCollection = upstreamFfmpeg
-    inputs.files(upstream)
+    val ffmpeg: FileCollection = upstreamFfmpeg
+    val library: FileCollection = upstreamLibrary
+    inputs.files(ffmpeg, library)
     inputs.dir(engineDirectory)
     inputs.property("targetAbis", targetAbis)
-    outputs.file(ffmpegArchive)
+    outputs.files(ffmpegArchive, libraryArchive)
     executable = "python3"
     argumentProviders.add(CommandLineArgumentProvider {
         listOf(
-            engineDirectory.file("prepare_ffmpeg.py").asFile.path,
-            upstream.singleFile.path,
+            engineDirectory.file("prepare_engine.py").asFile.path,
+            ffmpeg.singleFile.path,
+            library.singleFile.path,
             ffmpegArchive.get().asFile.path,
+            libraryArchive.get().asFile.path,
             targetAbis.joinToString(","),
         )
     })
@@ -49,8 +56,8 @@ android {
         // Android 11 and newer; built and tuned for Android 16.
         minSdk = 30
         targetSdk = 36
-        versionCode = 343
-        versionName = "2.0.0-rc35"
+        versionCode = 344
+        versionName = "2.0.0-rc36"
         // PRISM Cloud (N-31): an optional Telegram app ID baked into the build, from local.properties
         // (prism.telegramApiId / prism.telegramApiHash) or the environment. Never committed. Without one, the app
         // asks the user for their own from my.telegram.org.
@@ -173,12 +180,21 @@ dependencies {
     implementation(libs.androidx.work.runtime)
     implementation(libs.coil.compose)
     implementation(libs.androidx.jankstats)
-    implementation(libs.youtubedl.library)
+    // rc36 (N-310): youtubedl-android's library with a slimmer Python (prepareEngine above), and the dependencies its
+    // POM declares (versions as published; newer ones win where other libraries ask for them).
+    add(upstreamLibrary.name, "${libs.youtubedl.library.get()}@aar")
+    implementation(files(libraryArchive).builtBy(prepareEngine))
+    implementation(libs.youtubedl.common)
+    implementation(libs.jackson.databind)
+    implementation(libs.jackson.annotations)
+    implementation(libs.commons.io)
+    implementation(libs.androidx.appcompat)
+    // core-ktx, the library's last one, is already declared above.
     // beta37: NewPipe Extractor reads YouTube links in-process (no Python start); yt-dlp stays for everything else
     // and as the fallback. GPL-3.0, like PRISM. Its JitPack jars' checksums are pinned below.
     implementation(libs.newpipe.extractor)
     add(upstreamFfmpeg.name, "${libs.youtubedl.ffmpeg.get()}@aar")
-    implementation(files(ffmpegArchive).builtBy(prepareFfmpeg))
+    implementation(files(ffmpegArchive).builtBy(prepareEngine))
     implementation(libs.nanohttpd)
     // beta77 (N-170): photo albums sorted on the phone (TensorFlow Lite, renamed LiteRT; Apache-2.0). Pinned below.
     implementation(libs.litert)

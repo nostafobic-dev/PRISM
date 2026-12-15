@@ -6,7 +6,7 @@
 - back up and organise files in your own Telegram, encrypted on the phone (PRISM Cloud)
 - turn your phone into a private local hub: pair browsers, share files, broadcast your media files or share your screen live with anyone nearby, with a 15-second code
 
-> **Status: `2.0.0-rc35`** (release candidate). This rebuild of V1.2.0-android fixes every finding in the [V1.2.0 master audit](docs/reference/v1.2.0-master-audit.md) (F-01 … F-15). What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
+> **Status: `2.0.0-rc36`** (release candidate). This rebuild of V1.2.0-android fixes every finding in the [V1.2.0 master audit](docs/reference/v1.2.0-master-audit.md) (F-01 … F-15). What changed in each version is in [CHANGELOG.md](CHANGELOG.md).
 > - **PRISM Cloud**: your own Telegram as an encrypted cloud and file manager, with no PRISM server, plus the **Safe** (its own passphrase and fingerprint) and automatic **camera-roll backup**.
 > - **Remote access**: reach the hub away from home with Tailscale (or ZeroTier or WireGuard).
 > - A plain-language **[privacy policy](PRIVACY.md)**, shown once before you start.
@@ -72,7 +72,7 @@ File by file, per side, with the links between sides and a symptom → files tab
 
 ```
 app/
-  engine/             FFmpeg preparation (16 KB-aligned libwebp) — prepare_ffmpeg.py
+  engine/             FFmpeg and Python preparation (16 KB-aligned libwebp, unused files left out) — prepare_engine.py
   motion/             Blender/Python sources of the old intro film (no longer shipped) and the PRISM Vector font
   src/main/java/dev/nostafobic/prism/
     design/           Design kit: palette and tokens, surfaces, controls, the PRISM mark, motion, PrismFx, toasts

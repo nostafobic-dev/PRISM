@@ -689,16 +689,24 @@ object MediaEngine {
     }
 
     /** beta53: FFmpeg or ffprobe ([binary]) ready to run for the broadcast's audio tracks and subtitles. */
-    internal fun toolProcess(context: Context, binary: String, arguments: List<String>): ProcessBuilder {
-        FFmpeg.init(context.applicationContext)
-        return tool(context, binary, arguments)
-    }
+    internal fun toolProcess(context: Context, binary: String, arguments: List<String>): ProcessBuilder =
+        tool(context, binary, arguments)
+
+    /**
+     * rc36 (N-310): where FFmpeg and ffprobe find their libraries, as youtubedl-android sets it for yt-dlp's runs:
+     * Python's folder first, then FFmpeg's. This FFmpeg build also needs libraries only Python's folder has
+     * (libc++_shared, libcrypto, libexpat, libandroid-support, libandroid-posix-semaphore); with FFmpeg's folder
+     * alone PRISM's own runs (cover, Fix, probe, the broadcast's tracks) could fail to start.
+     */
+    internal fun libraryPath(packages: File): String =
+        listOf("python", "ffmpeg").joinToString(":") { File(packages, "$it/usr/lib").absolutePath }
 
     private fun tool(context: Context, binary: String, arguments: List<String>): ProcessBuilder {
+        init(context) // both folders unpacked (each only once)
         val executable = File(context.applicationInfo.nativeLibraryDir, binary)
-        val libraries = File(context.noBackupFilesDir, "youtubedl-android/packages/ffmpeg/usr/lib")
+        val packages = File(context.noBackupFilesDir, "youtubedl-android/packages")
         return ProcessBuilder(listOf(executable.absolutePath) + arguments).apply {
-            environment()["LD_LIBRARY_PATH"] = libraries.absolutePath
+            environment()["LD_LIBRARY_PATH"] = libraryPath(packages)
             environment()["TMPDIR"] = context.cacheDir.absolutePath
         }
     }

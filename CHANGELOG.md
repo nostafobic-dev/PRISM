@@ -2,6 +2,28 @@
 
 Newest first.
 
+## 2.0.0-rc36 · 2026-12-15
+
+The owner's stable audit: "look for … code that is slowing the app or trash code that can be removed/shrunk safely". The owner said yes to the three safe items (no bigger changes before stable). Nothing on screen changes.
+
+**Smaller download engine**
+- FFmpeg's folder no longer carries the 59 files no FFmpeg or ffprobe library loads: the GLib object system and its type files, extra FFTW precisions, HarfBuzz add-ons, the V4L helper plugins, static libraries and a header. Worked out from the libraries themselves for each CPU type, not from a list of names.
+- Python's folder no longer carries QuickJS's 6 MB static library and the parts of Python yt-dlp never imports (test modules, lib2to3, curses, readline, venv, xmlrpc, wsgiref, dbm), with the terminal libraries only they used.
+- The build now stops if anything kept would miss a library it needs.
+- On a 64-bit ARM phone: about 18 MB less in the unzipped engine (9.9 MB FFmpeg, 8.4 MB Python), and 6.4 MB less both in the APK and in the copy of its libraries Android unpacks: about 31 MB less in all.
+- The first Analyze or download after updating unpacks the engine again, once (a few seconds longer).
+
+**FFmpeg's library path**
+- PRISM's own FFmpeg and ffprobe runs (a song's cover, companion art, the player's Fix, the file check, a broadcast's audio languages and subtitles) now find their libraries the way yt-dlp's runs do: Python's folder first, then FFmpeg's. This FFmpeg needs five libraries only Python's folder has, so those runs could fail to start before.
+
+**Test this**
+1. Update over rc35 (don't uninstall). Note PRISM's app size in Android's Settings › Apps › PRISM › Storage before and after: about 30 MB smaller once the first download has run.
+2. A YouTube video in HD (picture and sound joined): it downloads and plays with sound.
+3. A song as MP3: it has its cover in the player and in another music app.
+4. A link that isn't YouTube (e.g. Vimeo, SoundCloud or X): Analyze shows its formats and the download finishes.
+5. If a video says it was saved without an index and can't jump, tap Fix in the player: it finishes and the video jumps again.
+6. Broadcast a video with two audio languages and subtitles; in the browser, switch the language and turn subtitles on.
+
 ## 2.0.0-rc35 · 2026-12-15
 
 The owner, with three recordings: "Move finger to select… with a seamless scrolling animation and with an optimal sensitivity", "the full screen→minimize animation still not seamless… a little screen shaking/stuttering", and face recognition with a People section (questions first; not built yet).

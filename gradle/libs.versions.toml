@@ -14,6 +14,9 @@ documentFile = "1.1.0"
 coroutines = "1.10.2"
 coil = "2.7.0"
 youtubedl = "0.18.1"
+jackson = "2.11.1"
+commonsIo = "2.5"
+appcompat = "1.4.2"
 newpipe = "v0.27.1"
 nanohttpd = "2.3.1"
 bouncycastle = "1.83"
@@ -44,6 +47,12 @@ coil-compose = { module = "io.coil-kt:coil-compose", version.ref = "coil" }
 newpipe-extractor = { module = "com.github.TeamNewPipe:NewPipeExtractor", version.ref = "newpipe" }
 youtubedl-library = { module = "io.github.junkfood02.youtubedl-android:library", version.ref = "youtubedl" }
 youtubedl-ffmpeg = { module = "io.github.junkfood02.youtubedl-android:ffmpeg", version.ref = "youtubedl" }
+# rc36 (N-310): what youtubedl-library's POM declares, since its AAR is taken without it (versions as published)
+youtubedl-common = { module = "io.github.junkfood02.youtubedl-android:common", version.ref = "youtubedl" }
+jackson-databind = { module = "com.fasterxml.jackson.core:jackson-databind", version.ref = "jackson" }
+jackson-annotations = { module = "com.fasterxml.jackson.core:jackson-annotations", version.ref = "jackson" }
+commons-io = { module = "commons-io:commons-io", version.ref = "commonsIo" }
+androidx-appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
 nanohttpd = { module = "org.nanohttpd:nanohttpd", version.ref = "nanohttpd" }
 bouncycastle-pkix = { module = "org.bouncycastle:bcpkix-jdk18on", version.ref = "bouncycastle" }
 zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }

@@ -94,12 +94,14 @@ Also on this side: `ShareActivity.kt` (share a link from another app → quick d
 `BroadcastTracks`).
 
 **Links out:** Player (section 6) from Library; `BroadcastSession`/`BroadcastTracks` reuse `MediaEngine`'s FFmpeg;
-`Storage.kt`. yt-dlp binary: `app/src/main/res/raw/ytdlp` (overrides the library's copy on purpose). FFmpeg comes from
-`app/engine/prepare_ffmpeg.py` (16 KB-aligned).
+`Storage.kt`. yt-dlp binary: `app/src/main/res/raw/ytdlp` (overrides the library's copy on purpose). FFmpeg and yt-dlp's Python come from
+`app/engine/prepare_engine.py` (+ `engine_archive.py`: 16 KB-aligned WebP; since rc36 only what FFmpeg, ffprobe,
+Python and QuickJS load or yt-dlp imports, worked out from the ELF files; N-310). `MediaEngine.libraryPath` gives
+PRISM's own FFmpeg runs Python's library folder first, as youtubedl-android does.
 **Tests:** `AnalyzeSpeedTest`, `FastYouTubeTest` (`FastYouTubeLiveCheck` only with `PRISM_LIVE_YOUTUBE=1`),
 `PlaylistScheduleTest`, `DownloadNoticeTest`, `Rc4Test` (download notification), `QueueCardsTest`, `ArtworkTest`, `ConvertCommandTest`,
 `OutboundPolicyTest`, `Beta42Test`, `Beta44Test`, `Beta47Test`, `Beta49Test` (ICU regex scan), `Beta50Test`,
-`VideoGroupsTest`.
+`VideoGroupsTest`, `Rc36Test` (the engine archives' kept and left-out files, FFmpeg's library path).
 
 ---
 
