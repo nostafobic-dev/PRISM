@@ -486,7 +486,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
   `v<version>` with `PRISM-<version>-<abi>.apk` assets, their SHA-256 and the certificate's SHA-256 in the notes.
 - Repository documents for people (2.0.0): `README.md`, `INSTALL.md`, `GUIDE.md`, `PRIVACY.md` (= `app/src/main/assets/privacy.md`),
   `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.github/ISSUE_TEMPLATE/` (bug, feature, links), `.github/pull_request_template.md`;
-  README pictures in `docs/screenshots/` (from the screenshot tests' `app/build/screenshots/`; `logo.png` from `tools/logo/prism-logo.png`).
+  The README has no screenshots (owner, 2026-12-16); its logo is `docs/screenshots/logo.png` (from `tools/logo/prism-logo.png`). Its release badge (shields.io) shows only while the repo is public.
 
 ## 11. Removed features (not compiled)
 

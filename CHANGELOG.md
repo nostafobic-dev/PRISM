@@ -21,7 +21,7 @@ Newest first.
 **The GitHub repository, ready to be public**
 - A new **README** (what PRISM is, screenshots, install in three steps, privacy, FAQ), a step-by-step **INSTALL.md** (which APK, unknown apps, Play Protect, moving from a test build, checking an APK is genuine, install problems) and a rewritten **GUIDE.md** for today's four sides.
 - **SECURITY.md**, **CONTRIBUTING.md**, **CODE_OF_CONDUCT.md**, bug and feature forms for issues, and a pull-request checklist.
-- New screenshots from the app as it is now.
+- New screenshots from the app as it is now (taken out of the README again after the release, at your word: popular apps' READMEs go without them; the logo stays).
 
 **Test this**
 1. Install `PRISM-2.0.0-arm64-v8a.apk` from the release. It installs **next to** rc42 (two PRISM icons); App info says version 2.0.0.

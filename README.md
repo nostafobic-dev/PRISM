@@ -17,13 +17,6 @@ Download videos and music · Keep your files in your own encrypted cloud · Shar
 
 </div>
 
-<p align="center">
-  <img src="docs/screenshots/media.png" width="200" alt="Media side: download a link, pick the quality">
-  <img src="docs/screenshots/cloud.png" width="200" alt="Cloud side: your files in your own Telegram, encrypted on the phone">
-  <img src="docs/screenshots/files.png" width="200" alt="Files side: photo albums sorted on the phone">
-  <img src="docs/screenshots/hub.png" width="200" alt="Hub side: share files and stream to paired devices">
-</p>
-
 ---
 
 ## What is PRISM?
