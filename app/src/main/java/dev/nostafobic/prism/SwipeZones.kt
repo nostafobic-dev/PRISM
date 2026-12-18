@@ -52,7 +52,9 @@ internal fun takeZoneIntro(context: Context): Boolean {
 @Composable
 internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro: Boolean? = null,
     /** beta95: where the labels sit, top to bottom (0.5 the middle); upright they go above the player's centre buttons. */
-    labelsAt: Float = 0.5f) {
+    labelsAt: Float = 0.5f,
+    /** 2.0.1 part 3: what the middle's swipe down does (full screen leads back to the upright page now). */
+    middle: String = "Minimize\nswipe down") {
     val context = LocalContext.current
     var showing by remember { mutableStateOf(intro ?: takeZoneIntro(context)) }
     LaunchedEffect(Unit) { if (showing && intro == null) { kotlinx.coroutines.delay(3_200); showing = false } }
@@ -86,7 +88,7 @@ internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro
                     }, null, size = 28.dp, tint = Color.White)
                     PrismText(when (zone) {
                         VideoZone.Brightness -> "Brightness\nswipe up or down"
-                        VideoZone.Minimize -> "Minimize\nswipe down"
+                        VideoZone.Minimize -> middle
                         VideoZone.Volume -> "Volume\nswipe up or down"
                     }, style = Prism.type.caption, color = Color.White, textAlign = TextAlign.Center)
                 }

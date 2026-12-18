@@ -70,9 +70,9 @@ class Beta47Test {
     }
     private val picture = Brush.linearGradient(listOf(Color(0xFF1B3B6F), Color(0xFF6A2C70), Color(0xFFE07A5F)))
 
-    private fun player(fromMini: Rect? = null) = compose.setContent {
+    private fun player(fromMini: Rect? = null, page: Boolean = false) = compose.setContent {
         PrismTheme(dark = true) {
-            PlayerUi(PlayerView("Dark S01E01", playing = false, video = true, queue = queue), clock, actions, null, null, false, { null }, fromMini = fromMini) { m ->
+            PlayerUi(PlayerView("Dark S01E01", playing = false, video = true, queue = queue), clock, actions, null, null, false, { null }, fromMini = fromMini, page = page) { m ->
                 Box(m.background(picture))
             }
         }
@@ -134,7 +134,8 @@ class Beta47Test {
     }
 
     @Test fun minimizingShrinksOntoTheMiniBoxThenHandsOver() {
-        player()
+        // 2.0.1 part 3: the upright page shrinks into the box (full screen leads to the page first).
+        player(page = true)
         compose.mainClock.advanceTimeBy(800)
         compose.mainClock.autoAdvance = false
         compose.onNodeWithContentDescription("Minimize player").performClick()

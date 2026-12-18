@@ -185,7 +185,7 @@ internal fun cloudNameTaken(index: CloudIndex?, parent: String, name: String, ex
 
 /** beta50: a cloud video as the Library's card: its preview, resolution and length from what was saved with it. */
 @Composable
-internal fun CloudVideoCard(cloud: Cloud, node: CloudNode, space: CloudSpace, modifier: Modifier, selected: Boolean?, onClick: () -> Unit, onHold: () -> Unit,
+internal fun CloudVideoCard(cloud: Cloud, node: CloudNode, space: CloudSpace, modifier: Modifier, selected: Boolean?, onClick: () -> Unit, onHold: (() -> Unit)?,
     group: VideoGroups.Entry.Group<CloudNode>? = null) {
     val context = LocalContext.current
     val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, node.id, node.thumb) {

@@ -2,6 +2,7 @@ package dev.nostafobic.prism
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
@@ -54,6 +55,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
@@ -194,6 +196,8 @@ internal data class PlayerView(
     val rotationLocked: Boolean = false,
     /** rc23: the video's colours glow into the black around it (YouTube's ambient mode; [AmbientGlow]); rc24: full screen too. */
     val ambient: Boolean = true,
+    /** 2.0.1 part 3: what the player has read of the picture and sound, for the upright page's details. */
+    val details: VideoDetails = VideoDetails(),
 ) {
     val position get() = if (queue.size > 1) "${index + 1} of ${queue.size}" else ""
     val kind get() = queue.getOrNull(index)?.type.orEmpty().let { t -> listOf(t, if (video) "Video" else "Audio").filter { it.isNotBlank() }.joinToString(" · ") }
@@ -265,13 +269,14 @@ private val LocalOpenTracks = androidx.compose.runtime.staticCompositionLocalOf<
 
 internal val PlayerSpeeds = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
 
-private fun speedText(speed: Float) = (if (speed % 1f == 0f) speed.toInt().toString() else speed.toString().trimEnd('0')) + "×"
-private fun sleepText(sleep: PlaybackService.Sleep) = when {
+internal fun speedText(speed: Float) = (if (speed % 1f == 0f) speed.toInt().toString() else speed.toString().trimEnd('0')) + "×"
+internal fun sleepText(sleep: PlaybackService.Sleep) = when {
     sleep.endOfItem -> "End of item"
     sleep.until > 0 -> "Until " + java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(sleep.until)
     else -> "Sleep"
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun PlayerUi(
     view: PlayerView,
@@ -283,14 +288,26 @@ internal fun PlayerUi(
     thumbnail: suspend (QueueEntry) -> ImageBitmap?,
     /** beta47: where the floating mini player was when it was tapped (window pixels), to grow the video out of it. */
     fromMini: androidx.compose.ui.geometry.Rect? = null,
+    /**
+     * 2.0.1 part 3 (owner, YouTube's player; N-319): the upright page, the picture pinned at the top and the video's
+     * details and other videos under it. False: the video fills the screen (full screen, upright or sideways).
+     */
+    page: Boolean = false,
+    /** The page's other videos (null while they load). */
+    shelf: Shelf? = null,
+    /** A video tapped on the page, and the section it was in. */
+    onPick: (ShelfSection, ShelfItem) -> Unit = { _, _ -> },
     surface: @Composable (Modifier) -> Unit,
 ) {
     var options by remember { mutableStateOf(false) }
     var tracks by remember { mutableStateOf(false) }
     // rc23 (owner: "add YouTube's … zoom to fill"): the picture fills the screen, its edges cropped, where it's the
     // video's own screen (full screen; a tall video upright). Kept while the player is open, across videos and turns.
+    // Part 3: not on the page, where the picture keeps to its box.
     var fill by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    val zoomable = view.video && (fullscreen || !view.wide)
+    val zoomable = view.video && !page && (fullscreen || !view.wide)
+    // Part 3: the page keeps its place while full screen comes and goes.
+    val pageList = androidx.compose.foundation.lazy.rememberLazyListState()
     // beta21: swiping down shrinks the player towards the bottom, where the mini player takes over.
     val drop = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -313,42 +330,46 @@ internal fun PlayerUi(
     }
     // beta47: a video shrinks onto the floating mini player (1 = there); it starts there when opened from it.
     // beta89 (owner: "the screen flashes between switches"): the page behind shows through while it shrinks or grows
-    // (the window is see-through then), instead of a blank page in the theme's colour; sideways, it turns upright
-    // first, so that page is never shown on its side.
+    // (the window is see-through then), instead of a blank page in the theme's colour.
     val shrink = remember { Animatable(if (fromMini != null) 1f else 0f) }
     LaunchedEffect(Unit) {
         if (shrink.value > 0f) shrink.animateTo(0f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.86f, stiffness = 260f))
         actions.settled()
     }
-    // beta89: full screen, a swipe down pulls the picture down and in under the finger; let go far enough and it minimizes.
+    // beta89: full screen, a swipe down pulls the picture down and in under the finger.
     val pull = remember { Animatable(0f) }
     val latestFullscreen by androidx.compose.runtime.rememberUpdatedState(fullscreen)
+    val latestPage by androidx.compose.runtime.rememberUpdatedState(page)
     var leaving by remember { mutableStateOf(false) }
-    // rc35: [speed] is the pull's speed as the finger let go (0…1 a second; 0 for Back or the button).
-    val minimizeVideo: (Float) -> Unit = { speed ->
+    // Part 3: after a turn the pull is let go (the page is there, upright, in one cut; N-304).
+    LaunchedEffect(fullscreen) { if (pull.value != 0f) pull.snapTo(0f) }
+    // Part 3 (owner: "swipe down leaves: full screen → upright → minimize, never full screen straight to the box"):
+    // full screen gives way to the upright page. Sideways the drop goes on down and in while Android turns the screen
+    // (rc35's drop, timed to this phone's cut), so it never stops dead on black; upright the picture settles into its
+    // place on the page. [speed]: the pull's speed as the finger let go (0 for Back or the button).
+    val leaveFull: (Float) -> Unit = { speed ->
+        PrismHaptics.select(haptics)
+        scope.launch {
+            if (latestFullscreen && (pull.value > 0f || speed > 0f)) {
+                val plan = FullscreenDrop.plan(pull.value, speed, actions.leaveLatency())
+                launch { pull.animateTo(1f, tween(plan.durationMs, easing = plan.easing)) }
+                if (plan.leaveAfterMs > 0) delay(plan.leaveAfterMs.toLong())
+                actions.fullscreen(false)
+            } else {
+                actions.fullscreen(false)
+                if (!latestFullscreen) pull.animateTo(0f, spring(dampingRatio = 0.86f, stiffness = 420f))
+            }
+            // Asked and still in full screen (the turn didn't come): the picture comes back rather than stay pulled.
+            delay(900)
+            if (!latestPage && pull.value != 0f) pull.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f))
+        }
+    }
+    // The page shrinks into the floating box. [speed] is the pull's speed as the finger let go (unused: the shrink has its own pace).
+    val minimizeVideo: (Float) -> Unit = { _ ->
         if (!leaving) {
             leaving = true
             PrismHaptics.select(haptics)
             scope.launch {
-                if (latestFullscreen && view.video) {
-                    // rc31 (owner: minimizing showed the screen turning over black, then the picture spinning and the
-                    // page popping in; N-304): no upright detour. The pull goes on down and in, and the player closes
-                    // from full screen onto the floating box (its frame goes with it): one cut, which Android makes once
-                    // the page has drawn, so nothing turns or flashes black on the way.
-                    // rc35 (owner: "still not seamless… a little screen shaking/stuttering"; N-309): the pull sped up into
-                    // place and stopped dead, then sat on black ~200 ms while Android turned the screen and drew the page.
-                    // Now it goes on from the finger's speed and slows to rest as the cut comes: the player leaves at
-                    // once, and the drop lasts about as long as this phone took to cut the last times (FullscreenDrop).
-                    val plan = FullscreenDrop.plan(pull.value, speed, actions.leaveLatency())
-                    launch { pull.animateTo(1f, tween(plan.durationMs, easing = plan.easing)) }
-                    if (plan.leaveAfterMs > 0) delay(plan.leaveAfterMs.toLong())
-                    MiniBox.handoff = android.os.SystemClock.uptimeMillis()
-                    // rc37 (owner: "there is no animation/transition while switching"): after the cut, the box glides in
-                    // from the upright player's place (FloatingVideo).
-                    MiniBox.landing = MiniBox.handoff
-                    actions.minimize()
-                    return@launch
-                }
                 MiniBox.incoming = true
                 actions.see(true)
                 shrink.animateTo(1f, tween(((1f - shrink.value) * 380).toInt().coerceAtLeast(160), easing = androidx.compose.animation.core.FastOutSlowInEasing))
@@ -357,12 +378,14 @@ internal fun PlayerUi(
             }
         }
     }
+    /** Back, the ⌄ button and the swipe down: one step at a time, full screen → page → box. */
+    val leave: (Float) -> Unit = { speed -> if (latestPage) minimizeVideo(speed) else leaveFull(speed) }
     // beta51: the same swipe down is the whole screen upright and the middle third in full screen (VideoStage).
     val minimizer = remember {
         VideoMinimizer(
             step = { change, progress, over ->
-                if (latestFullscreen) {
-                    // Sideways the page behind isn't shown (it's upright): the picture is pulled down and in, under the finger.
+                if (!latestPage) {
+                    // Full screen: the picture is pulled down and in, under the finger (the page behind isn't shown).
                     if (progress > 0f || pull.value > 0f) {
                         change.consume()
                         if (over != armed[0]) { armed[0] = over; PrismHaptics.threshold(haptics, over) }
@@ -378,8 +401,8 @@ internal fun PlayerUi(
             end = { minimize, speed ->
                 armed[0] = false
                 when {
-                    latestFullscreen && minimize -> minimizeVideo(speed)
-                    latestFullscreen -> scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) }
+                    !latestPage && minimize -> leaveFull(speed)
+                    !latestPage -> scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) }
                     minimize -> minimizeVideo(speed)
                     // Let go early: it settles back and the window covers the page again.
                     else -> scope.launch { shrink.animateTo(0f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.8f, stiffness = 500f)); if (!leaving) { actions.see(false); MiniBox.incoming = false } }
@@ -388,8 +411,9 @@ internal fun PlayerUi(
             cancel = { scope.launch { pull.animateTo(0f); shrink.animateTo(0f); if (!leaving) { actions.see(false); MiniBox.incoming = false } } },
         )
     }
-    androidx.activity.compose.BackHandler(enabled = view.video && !leaving) { minimizeVideo(0f) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalOpenTracks provides { tracks = true }) {
+    androidx.activity.compose.BackHandler(enabled = view.video && !leaving) { leave(0f) }
+    val openTracks = { tracks = true }
+    androidx.compose.runtime.CompositionLocalProvider(LocalOpenTracks provides openTracks) {
     // beta89: a video's black backdrop is drawn by its stage, fading as it shrinks, so the page can show behind it.
     Box(Modifier.fillMaxSize().then(if (view.video) Modifier else Modifier.background(PrismColors.Background))) {
         Box(Modifier.fillMaxSize().graphicsLayer {
@@ -413,10 +437,42 @@ internal fun PlayerUi(
             shape = RoundedCornerShape(28.dp * t.coerceAtMost(0.3f) / 0.3f); clip = t > 0f
         }) {
             // beta21: video always fills the screen, upright or sideways as the video is; its options are in the menu.
-            if (view.video) VideoStage(view, clock, actions, surface, fullscreen = fullscreen, openOptions = { options = true },
-                minimizer = minimizer, modifier = Modifier.fillMaxSize(),
-                shrink = { shrink.value }, fromMini = fromMini, onMinimize = { minimizeVideo(0f) },
-                fill = fill, zoomable = zoomable, onFill = { fill = it })
+            // Part 3: upright, on its page, the picture sits at the top.
+            if (view.video) BoxWithConstraints(Modifier.fillMaxSize()) {
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val statusTop = with(density) { WindowInsets.statusBarsIgnoringVisibility.getTop(density).toDp() }
+                val pageHeight = pageStageHeight(maxWidth, maxHeight - statusTop, view.aspect)
+                // 0: the page; 1: the picture fills the screen. Between the page and full screen upright the picture grows
+                // or shrinks into place; a turn of the screen is a cut (N-304), so it's simply there.
+                val target = if (page) 0f else 1f
+                val filled = remember { androidx.compose.runtime.mutableFloatStateOf(target) }
+                val turnedAt = remember { booleanArrayOf(fullscreen) }
+                if (turnedAt[0] != fullscreen) { turnedAt[0] = fullscreen; filled.floatValue = target }
+                val reduced = rememberReducedMotion()
+                LaunchedEffect(target) {
+                    if (reduced) filled.floatValue = target
+                    else if (filled.floatValue != target) androidx.compose.animation.core.animate(filled.floatValue, target,
+                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f)) { v, _ -> filled.floatValue = v }
+                }
+                val f = filled.floatValue
+                if (f < 1f) {
+                    // The page under the picture, in the app's theme; it fades as the picture fills the screen or shrinks away.
+                    PlayerPage(view, clock, actions, shelf, pageList, openOptions = { options = true }, openTracks = openTracks, onPick = onPick,
+                        thumbnail = thumbnail, modifier = Modifier.fillMaxSize().padding(top = statusTop + pageHeight)
+                            .graphicsLayer { alpha = ((1f - f) * (1f - shrink.value * 2.2f)).coerceIn(0f, 1f) }
+                            .background(PrismColors.Background))
+                    // Black under the status bar, above the picture, as YouTube's.
+                    Box(Modifier.fillMaxWidth().height(statusTop).graphicsLayer { alpha = (1f - shrink.value).coerceIn(0f, 1f) }.background(Color.Black))
+                }
+                val onPage = f < 0.5f
+                VideoStage(view, clock, actions, surface, fullscreen = fullscreen, openOptions = { options = true },
+                    minimizer = minimizer,
+                    modifier = Modifier.padding(top = statusTop * (1f - f)).fillMaxWidth().height(pageHeight + (maxHeight - pageHeight) * f)
+                        .then(if (onPage) Modifier.consumeWindowInsets(WindowInsets.safeDrawing) else Modifier),
+                    shrink = { shrink.value }, fromMini = fromMini, onMinimize = { leave(0f) },
+                    fill = fill, zoomable = zoomable, onFill = { fill = it }, page = onPage,
+                    onSwipeUp = if (page) ({ PrismHaptics.select(haptics); actions.fullscreen(true) }) else null)
+            }
             else {
                 Ambient(art, tint, false)
                 AudioLayout(view, clock, actions, art, drag) { options = true }
@@ -763,7 +819,7 @@ private fun Seek(clock: PlayerClock, actions: PlayerActions, remaining: Boolean,
     }
 }
 
-private fun repeatLabel(mode: Int) = when (mode) {
+internal fun repeatLabel(mode: Int) = when (mode) {
     Player.REPEAT_MODE_ONE -> "Repeat one"
     Player.REPEAT_MODE_ALL -> "Repeat all"
     else -> "Repeat off"
@@ -771,7 +827,7 @@ private fun repeatLabel(mode: Int) = when (mode) {
 
 /** A glass pill with an icon, for player settings that open the options sheet. */
 @Composable
-private fun PlayerChip(@DrawableRes icon: Int, text: String, active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PlayerChip(@DrawableRes icon: Int, text: String, active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(50)
     Row(
         modifier.heightIn(min = 40.dp).prismClickable(label = text, shape = shape, onClick = onClick)
@@ -824,6 +880,12 @@ private class SeekWash {
         this.side = side; count++; last = now
     }
 }
+
+/** 2.0.1 part 3: whether a tap on [side] at [now] carries on a run of skips on [lastSide] (the last at [last]): it skips again, at once. */
+internal fun skipStreak(side: Int, lastSide: Int, now: Long, last: Long) = side != 0 && side == lastSide && now - last in 0 until SKIP_STREAK_MS
+
+/** How long after a skip a single tap on the same side still skips (YouTube's run of taps). */
+internal const val SKIP_STREAK_MS = 900L
 
 private enum class Level { Brightness, Volume }
 
@@ -889,6 +951,15 @@ internal fun videoZone(x: Float, width: Float): VideoZone = when {
  * [bottom] px of the bottom of a screen [height] px tall is the system's: no brightness, volume, minimize or seek.
  */
 internal fun fromSystemEdge(y: Float, height: Float, top: Float, bottom: Float): Boolean = y < top || y > height - bottom
+
+/**
+ * 2.0.1 part 3: whether a swipe up the page's picture (the middle third), [rise] px up and [down] px down in all, leaving
+ * at [velocityY] px/s, asks for full screen: 48 dp up, or a flick up once it has gone 16 dp, and not one that went down.
+ */
+internal fun swipeUpFullScreen(rise: Float, down: Float, velocityY: Float, density: Float): Boolean =
+    down <= MinimizeSwipe.DEAD_DP * density && (rise >= SWIPE_UP_DP * density || (rise >= 16f * density && velocityY <= -MinimizeSwipe.FLICK_DP_S * density))
+
+internal const val SWIPE_UP_DP = 48f
 
 /** The least height of a system edge band, and how far past the system's own area it reaches (a thumb lands loosely). */
 internal val SYSTEM_EDGE_LEAST = 24.dp
@@ -999,7 +1070,11 @@ private fun ZoomNote(text: String, modifier: Modifier) {
 private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActions, surface: @Composable (Modifier) -> Unit,
     fullscreen: Boolean, openOptions: () -> Unit, modifier: Modifier, minimizer: VideoMinimizer? = null,
     shrink: () -> Float = { 0f }, fromMini: androidx.compose.ui.geometry.Rect? = null, onMinimize: () -> Unit = actions::minimize,
-    fill: Boolean = false, zoomable: Boolean = false, onFill: (Boolean) -> Unit = {}) {
+    fill: Boolean = false, zoomable: Boolean = false, onFill: (Boolean) -> Unit = {},
+    /** 2.0.1 part 3: the picture at the top of the upright page (smaller controls, the title on the page below). */
+    page: Boolean = false,
+    /** Part 3: a swipe up the middle third (the page's way into full screen); null: none. */
+    onSwipeUp: (() -> Unit)? = null) {
     var chrome by remember { mutableStateOf(true) }
     var poke by remember { mutableIntStateOf(0) }
     var scrubbing by remember { mutableStateOf(false) }
@@ -1024,11 +1099,15 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     var seeking by remember { mutableStateOf(false) }
     val seekFrom = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     val seekTo = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
-    val showChrome = (chrome || !view.playing || scrubbing) && !locked
+    // Part 3 (owner: a seek by swipe or double tap "shows only the loading mark, never the whole controls flashing"):
+    // the player isn't playing while it loads after a jump, which used to bring every control up for a moment; only a
+    // pause by the user does now. The loading mark shows on its own (below).
+    val showChrome = (chrome || (!view.playing && !view.buffering) || scrubbing) && !locked
     val reduced = rememberReducedMotion()
     // rc23: where each touch went down, and the bands at the screen's edges where the system's own swipes start.
     val downY = remember { FloatArray(1) }
-    val edges by androidx.compose.runtime.rememberUpdatedState(systemEdgeBands())
+    // Part 3: on the page the picture is clear of both edges (the status bar sits above it), so no band is the system's.
+    val edges by androidx.compose.runtime.rememberUpdatedState(if (page) 0f to 0f else systemEdgeBands())
     fun systemSwipe(height: Int) = fromSystemEdge(downY[0], height.toFloat(), edges.first, edges.second)
     // rc23: zoom to fill: the picture's scale (1 = whole, shown fitted), following a pinch while [pinching].
     val zoom = remember { Animatable(1f) }
@@ -1115,13 +1194,29 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 }
             }
             .pointerInput(Unit) {
-                detectTapGestures(
-                    onTap = { chrome = !chrome; poke++ },
-                    onDoubleTap = { o ->
-                        val third = size.width / 3f
-                        when { o.x < third -> skip(-1); o.x > third * 2 -> skip(1); else -> actions.playPause() }
-                    },
-                )
+                // Part 3 (owner: "repeated double taps make them come and go"): a tap shows or hides the controls and a double
+                // tap skips (sides) or plays and pauses (middle), as before; but once a side has skipped, each further tap
+                // there skips again at once, as YouTube's, instead of the odd one toggling the controls.
+                fun sideOf(x: Float) = when { x < size.width / 3f -> -1; x > size.width * 2f / 3f -> 1; else -> 0 }
+                // The last tap that skipped, by the touch's own clock, and its side.
+                var lastSkip = Long.MIN_VALUE / 2
+                var lastSide = 0
+                awaitEachGesture {
+                    awaitFirstDown()
+                    val up = waitForUpOrCancellation() ?: return@awaitEachGesture
+                    val side = sideOf(up.position.x)
+                    if (skipStreak(side, lastSide, up.uptimeMillis, lastSkip)) {
+                        up.consume(); lastSkip = up.uptimeMillis; skip(side); return@awaitEachGesture
+                    }
+                    val second = withTimeoutOrNull(viewConfiguration.doubleTapTimeoutMillis) { awaitFirstDown() }
+                    if (second == null) { chrome = !chrome; poke++; return@awaitEachGesture }
+                    val again = waitForUpOrCancellation() ?: return@awaitEachGesture
+                    again.consume()
+                    when (val s = sideOf(again.position.x)) {
+                        0 -> actions.playPause()
+                        else -> { lastSkip = again.uptimeMillis; lastSide = s; skip(s) }
+                    }
+                }
             }
             .then(Modifier.pointerInput(minimizer) {
                 // beta51 (owner): brightness on the left third, volume on the right third, and the middle third's swipe
@@ -1132,6 +1227,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 // changes"): a swipe that starts at the top or bottom edge is the system's, and does nothing here (no zone).
                 var zone: VideoZone? = VideoZone.Volume
                 var swipe = MinimizeSwipe(size.height.toFloat(), density)
+                // Part 3: how far the middle third's swipe has gone up (the page's swipe into full screen).
+                var rise = 0f
                 val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
                 detectVerticalDragGestures(
                     onDragStart = { o ->
@@ -1139,6 +1236,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                             else videoZone(o.x, size.width.toFloat()).let { if (it == VideoZone.Minimize && minimizer == null) VideoZone.Volume else it }
                         activeZone = zone
                         swipe = MinimizeSwipe(size.height.toFloat(), density)
+                        rise = 0f
                         speed.resetTracking()
                         if (zone != null && zone != VideoZone.Minimize) {
                             val kind = if (zone == VideoZone.Brightness) Level.Brightness else Level.Volume
@@ -1147,12 +1245,16 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         }
                     },
                     onDragEnd = { level = null; activeZone = null; if (zone == VideoZone.Minimize) speed.calculateVelocity().y.let { v ->
-                        minimizer?.end(swipe.minimizes(v), (v / (size.height * 0.6f)).coerceAtLeast(0f)) } },
+                        val up = onSwipeUp
+                        if (up != null && swipeUpFullScreen(rise, swipe.travel, v, density)) { minimizer?.cancel(); up() }
+                        else minimizer?.end(swipe.minimizes(v), (v / (size.height * 0.6f)).coerceAtLeast(0f)) } },
                     onDragCancel = { level = null; activeZone = null; if (zone == VideoZone.Minimize) minimizer?.cancel() },
                 ) { change, dy ->
                     if (zone == null) return@detectVerticalDragGestures
                     if (zone == VideoZone.Minimize) {
                         swipe.add(dy)
+                        rise = (rise - dy).coerceAtLeast(0f)
+                        if (onSwipeUp != null && rise > 0f) change.consume()
                         speed.addPosition(change.uptimeMillis, change.position)
                         // Inside the dead zone the finger's move is still kept from the other gestures.
                         if (swipe.travel > 0f) change.consume()
@@ -1261,7 +1363,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         if (view.buffering) PrismSpinner(Modifier.align(Alignment.Center), size = 52.dp)
 
         // beta51: full screen shows its three swipe zones the first time (beta52: only then, no light on later swipes).
-        SwipeZones(activeZone.takeUnless { locked }, Modifier.fillMaxSize(), labelsAt = if (fullscreen) 0.5f else 0.3f)
+        // Part 3: not on the page's small picture; in full screen the middle's swipe down now leads to the page.
+        if (!page) SwipeZones(activeZone.takeUnless { locked }, Modifier.fillMaxSize(), labelsAt = if (fullscreen) 0.5f else 0.3f, middle = "Upright\nswipe down")
 
         val note = zoomNote
         if (note != null && level == null) ZoomNote(note, Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(top = 64.dp))
@@ -1284,8 +1387,11 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         .padding(horizontal = PrismSpace.s, vertical = PrismSpace.xs),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MediaButton(R.drawable.ic_expand, "Minimize player", onMinimize, iconSize = 24.dp, tint = Color.White)
-                    Column(Modifier.weight(1f)) {
+                    // Part 3: on the page ⌄ shrinks the player into the box; in full screen it leads back to the page.
+                    MediaButton(R.drawable.ic_expand, if (page) "Minimize player" else "Exit full screen", onMinimize, iconSize = 24.dp, tint = Color.White)
+                    // On the page the title is under the picture.
+                    if (page) Spacer(Modifier.weight(1f))
+                    else Column(Modifier.weight(1f)) {
                         PrismText(view.title, style = Prism.type.headline, color = Color.White, maxLines = 1)
                         if (view.position.isNotBlank()) PrismText(view.position, style = Prism.type.caption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
                     }
@@ -1301,13 +1407,16 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 Row(Modifier.align(Alignment.Center)
                     .animateEnterExit(enter = scaleIn(dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.7f, stiffness = 520f), initialScale = 0.86f) + fadeIn(tween(160)),
                         exit = scaleOut(tween(220), targetScale = 0.92f) + fadeOut(tween(200)))
-                    .graphicsLayer { alpha = if (seeking) 0f else 1f },
+                    .graphicsLayer { alpha = if (seeking) 0f else 1f }
+                    // Part 3: on the page's shorter picture the middle buttons sit a little higher, clear of the bottom row.
+                    .offset(y = if (page) (-6).dp else 0.dp),
                     horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 44.dp else PrismSpace.xxl),
                     verticalAlignment = Alignment.CenterVertically) {
-                    MediaButton(R.drawable.ic_back10, "Back 10 seconds", { skip(-1); poke++ }, Modifier.underBadge(-1), size = 56.dp, iconSize = 32.dp, scrim = true, tint = Color.White)
-                    if (!view.buffering) TransportButton(view.playing, { actions.playPause(); poke++ }, size = if (fullscreen) 60.dp else 54.dp, glass = true)
-                    else Spacer(Modifier.size(if (fullscreen) 76.dp else 66.dp))
-                    MediaButton(R.drawable.ic_fwd10, "Forward 10 seconds", { skip(1); poke++ }, Modifier.underBadge(1), size = 56.dp, iconSize = 32.dp, scrim = true, tint = Color.White)
+                    val skipSize = if (page) 48.dp else 56.dp
+                    MediaButton(R.drawable.ic_back10, "Back 10 seconds", { skip(-1); poke++ }, Modifier.underBadge(-1), size = skipSize, iconSize = if (page) 28.dp else 32.dp, scrim = true, tint = Color.White)
+                    if (!view.buffering) TransportButton(view.playing, { actions.playPause(); poke++ }, size = if (fullscreen) 60.dp else if (page) 50.dp else 54.dp, glass = true)
+                    else Spacer(Modifier.size(if (fullscreen) 76.dp else if (page) 60.dp else 66.dp))
+                    MediaButton(R.drawable.ic_fwd10, "Forward 10 seconds", { skip(1); poke++ }, Modifier.underBadge(1), size = skipSize, iconSize = if (page) 28.dp else 32.dp, scrim = true, tint = Color.White)
                 }
                 // Bottom: time, seek, speed and full screen.
                 Column(
@@ -1316,7 +1425,9 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                             exit = slideOutVertically(tween(260)) { it / 3 } + fadeOut(tween(220)))
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xC7000000))))
                         .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(start = PrismSpace.l, end = PrismSpace.s, top = PrismSpace.xl, bottom = if (fullscreen) 0.dp else PrismSpace.l),
+                        // Part 3: on the page the seek bar runs along the picture's bottom edge, as YouTube's.
+                        .padding(start = PrismSpace.l, end = PrismSpace.s, top = if (page) PrismSpace.xs else PrismSpace.xl,
+                            bottom = if (fullscreen || page) 0.dp else PrismSpace.l),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         MediaTime({ clock.position }, ::mediaClock, color = Color.White)
@@ -1339,11 +1450,11 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         // recording: Next and 1x jumped left after Next): the next video's shape isn't known for a moment
                         // and used to count as wide, so this button popped in and out. It now follows known shapes only,
                         // keeps the last video's answer meanwhile, and slides in or out when the shape really changes.
-                        AnimatedVisibility(view.wide || fullscreen, enter = expandHorizontally(spring(dampingRatio = 0.9f, stiffness = 420f)) + fadeIn(tween(160)),
-                            exit = shrinkHorizontally(tween(200)) + fadeOut(tween(120))) {
-                            MediaButton(if (fullscreen) R.drawable.ic_fullscreen_exit else R.drawable.ic_fullscreen,
-                                if (fullscreen) "Upright" else "Full screen", { actions.fullscreen(!fullscreen) }, iconSize = 22.dp, tint = Color.White)
-                        }
+                        // Part 3 (owner: "full screen by the button at the video's corner or swipe up"): every video has it
+                        // now (an upright one fills the screen upright), so it no longer comes and goes with the shape (beta60).
+                        // Full screen, it leads back to the page.
+                        MediaButton(if (page) R.drawable.ic_fullscreen else R.drawable.ic_fullscreen_exit,
+                            if (page) "Full screen" else "Upright", { if (page) actions.fullscreen(true) else onMinimize() }, iconSize = 22.dp, tint = Color.White)
                     }
                     Box(Modifier.padding(end = PrismSpace.s).onGloballyPositioned { cueLift.seekTop = it.positionInRoot().y }) {
                         GlassSeekBar({ clock.position }, { clock.duration }, { actions.seekTo(it); poke++ }, buffered = { clock.buffered },

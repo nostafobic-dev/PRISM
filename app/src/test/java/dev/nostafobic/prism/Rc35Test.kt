@@ -249,7 +249,7 @@ class Rc35Test {
         assertEquals(null, FullscreenDrop.learn(null, 10))
     }
 
-    @Test fun minimizingFromFullScreenLeavesAsTheDropStarts() {
+    @Test fun leavingFullScreenAsksAtOnce() {
         val events = ArrayList<String>()
         val actions = object : PlayerActions {
             override fun playPause() {}
@@ -264,7 +264,7 @@ class Rc35Test {
             override fun setSleep(minutes: Int) {}
             override fun pip() {}
             override fun close() {}
-            override fun fullscreen(on: Boolean) {}
+            override fun fullscreen(on: Boolean) { events += "fullscreen:$on" }
             override fun minimize() { events += "minimize" }
             override fun see(through: Boolean) { events += "see:$through" }
         }
@@ -282,8 +282,9 @@ class Rc35Test {
         events.clear()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.mainClock.advanceTimeBy(48)
-        // Android's cut takes its time; the player asks for it at once while the picture eases down (rc31's waited ~200 ms).
-        assertEquals(listOf("minimize"), events)
+        // Android's cut takes its time; the player asks for it at once (rc31's waited ~200 ms). 2.0.1 part 3: what it
+        // asks for is the upright page, never the box straight from full screen.
+        assertEquals(listOf("fullscreen:false"), events)
     }
 
     @Test fun theShellKeepsTheSystemBarsRoomWhetherTheyShowOrNot() {

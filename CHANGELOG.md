@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.0.1-rc2 · not built yet
 
-The second test build of 2.0.1. It's built once parts 2 to 6 of your list are done: one APK at the end, not one per part. Part 2 is in: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address.
+The second test build of 2.0.1. It's built once parts 2 to 6 of your list are done: one APK at the end, not one per part. Part 2 is in: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address. Part 3 is in: videos open on their own page, like YouTube.
 
 **One progress mark for everything that takes time (3)**
 - The receive ring at the top is now the mark for every job you wait on, on every side: files going to or coming from other devices, copying, moving, compressing and deleting phone files, downloads, cloud uploads, downloads and moves, folder backups, and deleting cloud items. Its ring fills with all of them together and its icon shows the newest. A small dot under the icon means several are running.
@@ -25,6 +25,13 @@ The second test build of 2.0.1. It's built once parts 2 to 6 of your list are do
 **About: Solana (13)**
 - You → About → Support PRISM has a third address: Solana (SOL and other tokens), with Copy and a "Send only on Solana" warning.
 
+**A video opens on its own page, like YouTube (10)**
+- Every video now opens upright, wide ones too: the picture at the top, its page below. The page shows the series place ("2 of 3 · Dark") and the name, then how long it is, its quality, size and date, and where it is. Then quick buttons (Subtitles, speed, Loop, Sleep, Pop out, Open with), how much is left and the time it ends, and **Details**: tap it for the file, folder, size, picture and sound formats, subtitles and date.
+- Below that, your other videos, two per row: the phone's when you play from Files or the Library, the Cloud's when you play from the Cloud, the broadcast's when you watch one. A video in a series shows its series first, in watching order, then "More videos". The one playing is ringed and says "Playing". Tap another and it plays on the same page; a series then plays on in order.
+- Full screen: the button at the picture's bottom right (it's there for every video now), or swipe up on the picture. A wide video turns the phone sideways; one filmed upright fills the screen upright.
+- Swipe down, Back or the ⌄ button go one step at a time: full screen → the page → the small box at the bottom right. Full screen never jumps straight to the box any more. From the box, a video grows back onto its page.
+- Seeking by swipe or double tap shows only the loading mark: the controls no longer flash. Keep tapping the same side after a double tap and each tap skips 10 seconds more, as on YouTube, with the controls left alone.
+
 **Test this**
 - Files: copy a big folder. After a moment the pop-up shows "x / y" and the percent. Tap **Hide**: it shrinks into the round mark at the top. Tap the mark: it grows into the window, with the copy and its ✕.
 - Start a second copy and a cloud upload, then tap the mark: three rows, and a small dot under the mark's icon. Tap ✕ on one, then **Cancel all**: what was copied stays, the rest stops.
@@ -35,6 +42,12 @@ The second test build of 2.0.1. It's built once parts 2 to 6 of your list are do
 - Have another device send you a file: Share and Receive still get a red dot while it asks to be accepted.
 - You → About: the Solana address copies.
 - With ColorOS's larger text, and with the phone on its side: both windows fit, and scroll when they're taller than the screen.
+- Play a video from Files: it opens upright, picture at the top, details below, then other videos two per row. Scroll the page: the picture stays put above it.
+- Play an episode of a series: "2 of 3 · …" above the name, the series first, then More videos. Tap the next episode: it plays on the page, and the one after follows when it ends.
+- Play a video from the Cloud: the other videos are your cloud's, with their pictures. Open one from a broadcast in Watch: the broadcast's videos.
+- Swipe up on the picture (or tap the button at its bottom right): a wide video goes sideways in full screen, an upright one fills the screen. Swipe down: back to the page. Swipe down again: the box. Back does the same steps. Tap the box: back on the page.
+- Double tap the right side, then tap it a few more times: each tap skips 10 s, only the loading mark shows, no controls flashing.
+- Tap **Details** and tap it again: it opens and closes. With ColorOS's larger text, the page's text and buttons fit.
 
 ## 2.0.1-rc1 · 2026-12-18 · test build
 

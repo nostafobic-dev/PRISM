@@ -321,7 +321,7 @@ class Beta89Test {
         override fun setSleep(minutes: Int) {}
         override fun pip() {}
         override fun close() {}
-        override fun fullscreen(on: Boolean) {}
+        override fun fullscreen(on: Boolean) { events += "fullscreen:$on" }
         override fun minimize() { events += "minimize" }
         override fun see(through: Boolean) { events += "see:$through" }
         override fun settled() { events += "settled" }
@@ -437,9 +437,10 @@ class Beta89Test {
         }
     }
 
-    @Test fun minimizingSidewaysClosesStraightOntoTheBox() {
+    @Test fun leavingSidewaysGoesToThePageNotTheBox() {
         // rc31 (N-304): sideways, the player no longer turns upright and shrinks over the page (the screen turned over
-        // black, then the picture spun into place): the pull goes on down and in, and the player closes onto the box.
+        // black, then the picture spun into place). 2.0.1 part 3 (owner: "full screen → upright → minimize, never full
+        // screen straight to the box"; N-319): Back leaves full screen for the upright page, in one cut.
         compose.mainClock.autoAdvance = false
         val clock = PlayerClock().apply { position = 83_000; duration = 214_000 }
         compose.setContent {
@@ -456,12 +457,11 @@ class Beta89Test {
         noActions.events.clear()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.mainClock.advanceTimeBy(100)
-        // On its way down: nothing see-through, nothing turned. rc35 (N-309): the player asks to leave as the drop starts
-        // (Android's cut takes its time; rc31 waited for the drop first, the pause on black), so "minimize" is already there.
-        assertEquals(listOf("minimize"), noActions.events)
+        // Nothing see-through, nothing shrinking into the box: the player asks for the upright page at once.
+        assertEquals(listOf("fullscreen:false"), noActions.events)
         save(frame(), "beta89-minimize-midway")
         compose.mainClock.advanceTimeBy(300)
-        assertEquals(listOf("minimize"), noActions.events)
+        assertEquals(listOf("fullscreen:false"), noActions.events)
     }
 
     @Test fun openingFromTheBoxGrowsOverThePageThenSettles() {

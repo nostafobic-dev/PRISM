@@ -56,7 +56,7 @@ class Beta95Test {
         override fun setSleep(minutes: Int) {}
         override fun pip() {}
         override fun close() {}
-        override fun fullscreen(on: Boolean) {}
+        override fun fullscreen(on: Boolean) { calls += "fullscreen $on" }
         override fun setBrightness(level: Float) { calls += "brightness" }
         override fun setVolume(level: Float) { calls += "volume" }
         override fun see(through: Boolean) { calls += "see $through" }
@@ -72,8 +72,9 @@ class Beta95Test {
         }
         compose.mainClock.advanceTimeBy(1_000)
         fun swipeAt(x: Float, up: Boolean) = compose.onRoot().performTouchInput {
-            val from = if (up) height * 0.62f else height * 0.4f
-            val to = if (up) height * 0.38f else height * 0.66f
+            // Down: far enough to leave full screen (a short one gives the picture back; Part3Test).
+            val from = if (up) height * 0.62f else height * 0.3f
+            val to = if (up) height * 0.38f else height * 0.85f
             swipe(Offset(width * x, from), Offset(width * x, to), 350)
         }
         swipeAt(0.15f, up = true)
@@ -85,11 +86,12 @@ class Beta95Test {
         compose.mainClock.advanceTimeBy(500)
         assertTrue("the right third is volume: $calls", "volume" in calls)
         calls.clear()
-        // The middle third's swipe down still shrinks the player toward the box.
+        // The middle third's swipe down leaves: 2.0.1 part 3, this full-height picture is full screen now, so it leads to
+        // the upright page (whose own swipe down shrinks it into the box, Part3Test), never straight to the box.
         swipeAt(0.5f, up = false)
-        compose.mainClock.advanceTimeBy(600)
-        assertTrue("the middle third minimizes: $calls", "see true" in calls)
-        assertFalse(calls.contains("brightness") || calls.contains("volume"))
+        compose.mainClock.advanceTimeBy(FULLSCREEN_DROP_MS + 200L)
+        assertTrue("the middle third leaves full screen: $calls", "fullscreen false" in calls)
+        assertFalse(calls.contains("brightness") || calls.contains("volume") || calls.contains("see true"))
     }
 
     @Test fun theRotateLockKeepsFullScreenOnItsSide() {

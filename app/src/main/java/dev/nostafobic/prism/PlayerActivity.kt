@@ -24,7 +24,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -98,6 +97,15 @@ class PlayerActivity : ComponentActivity() {
     private var growing by mutableStateOf(false)
     /** beta38: the type Android gives content addresses whose name says nothing, asked once per item. */
     private val types = HashMap<String, String>()
+    /**
+     * 2.0.1 part 3 (N-319): full screen while the phone stays upright: a video that isn't wide fills the screen upright
+     * (a wide one turns sideways instead). Off: the upright page, the picture at its top.
+     */
+    private var uprightFull by mutableStateOf(false)
+    /** Part 3: the page's other videos for the playing one (null while they load). */
+    private var shelf by mutableStateOf<Shelf?>(null)
+    private var shelfJob: kotlinx.coroutines.Job? = null
+    private var shelfFor: String? = null
 
     override fun onStart() { super.onStart(); if (secure) secureShowing = true }
     override fun onStop() {
@@ -135,32 +143,16 @@ class PlayerActivity : ComponentActivity() {
         val names = intent.getStringArrayListExtra("names").orEmpty()
         val subtitles = intent.getStringArrayListExtra("subtitles").orEmpty()
         val start = intent.getIntExtra("start", 0)
+        // 2.0.1 part 3 (owner: "wide videos open upright first too"; N-319): from the floating box every video grows back
+        // into the upright page, its picture at the top; rc31's straight jump into full screen for a wide one is gone.
         growing = savedInstanceState == null && intent.hasExtra(FROM_MINI)
-        // rc31 (owner: opening from the floating box sat upright on black for a second, then turned and spun; N-304): a
-        // wide video that would turn sideways anyway opens in full screen at once, showing the box's last frame until it
-        // draws, instead of growing upright first. One cut, no turn.
-        val straight = growing && PlayerRotation.opensFullScreen(intent.getFloatExtra(ASPECT, 0f), rotationLocked,
-            resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
-        if (straight) growing = false
         // beta27: the app's one shared connection (see PlayerLink), so the mini player can't blank this picture.
         PlayerLink.acquire(this) { c ->
             if (isDestroyed) return@acquire
             controller = c
             if (savedInstanceState == null && uris.isNotEmpty()) {
                 PlaybackService.markSecure(secure)
-                c.setMediaItems(uris.mapIndexed { i, uri ->
-                    val name = names.getOrNull(i) ?: if (uri.scheme == "https") uri.lastPathSegment.orEmpty() else GrabFiles.fileName(this, uri)
-                    MediaItem.Builder().setUri(uri).setMediaId(uri.toString())
-                        .setSubtitleConfigurations(subtitles.getOrNull(i)?.takeIf { it.isNotBlank() }?.let {
-                            listOf(MediaItem.SubtitleConfiguration.Builder(Uri.parse(it)).setMimeType(androidx.media3.common.MimeTypes.TEXT_VTT)
-                                .setLabel("Subtitles").setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build())
-                        }.orEmpty() + listOfNotNull(if (secure) null else loadedBefore(name)))
-                        .setMediaMetadata(run {
-                            // beta72: a Safe file's name stays inside PRISM; Android shows "From the Safe".
-                            if (secure) SafeMedia.metadata(this).also { SafeMedia.remember(uri.toString(), name) }
-                            else MediaMetadata.Builder().setTitle(name).build()
-                        }).build()
-                }, start.coerceIn(0, uris.size - 1), 0)
+                c.setMediaItems(uris.mapIndexed { i, uri -> mediaItem(uri, names.getOrNull(i), subtitles.getOrNull(i)) }, start.coerceIn(0, uris.size - 1), 0)
                 c.prepare(); c.play()
             }
             c.addListener(listener)
@@ -170,7 +162,7 @@ class PlayerActivity : ComponentActivity() {
             tick(c)
         }
         // beta47: opened by tapping the floating mini player: the video grows out of where it was.
-        val fromMini = if (savedInstanceState == null && !straight) intent.getFloatArrayExtra(FROM_MINI)?.takeIf { it.size == 4 }
+        val fromMini = if (savedInstanceState == null) intent.getFloatArrayExtra(FROM_MINI)?.takeIf { it.size == 4 }
             ?.let { androidx.compose.ui.geometry.Rect(it[0], it[1], it[2], it[3]) } else null
         val store = GrabStore.get(this)
         lifecycleScope.launch { PlaybackService.sleep.collect { view = view.copy(sleep = it) } }
@@ -187,21 +179,22 @@ class PlayerActivity : ComponentActivity() {
             val prefs by store.settings.collectAsState()
             val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
             val fullscreen = landscape && view.video
-            LaunchedEffect(fullscreen) { immersive(fullscreen) }
+            // Part 3: upright, a video is on its page unless it was put in full screen there.
+            val page = view.video && !landscape && !uprightFull
+            LaunchedEffect(fullscreen || (view.video && uprightFull && !landscape)) { immersive(fullscreen || (view.video && uprightFull)) }
+            LaunchedEffect(view.queue.getOrNull(view.index)?.uri, view.index, view.video) { if (view.video) loadShelf() }
             LaunchedEffect(view.queue.getOrNull(view.index)?.uri, view.video) { loadArt() }
             // The player follows the app's theme; the video itself and the controls over it stay dark.
             PrismTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), look = dev.nostafobic.prism.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
-                if (!pip) dev.nostafobic.prism.design.PrismSystemBars()
+                // Part 3: the page's status bar sits on black over the picture (light marks); the rest follows the theme.
+                if (!pip) { if (page) PageSystemBars() else dev.nostafobic.prism.design.PrismSystemBars() }
                 val c = controller
                 when {
                     // beta89: growing out of the floating box, nothing covers the page until the picture is there.
-                    c == null -> Box(Modifier.fillMaxSize().then(if (growing) Modifier else Modifier.background(Color.Black)), contentAlignment = Alignment.Center) {
-                        // rc31: straight to full screen from the box: its frame shows even before the player is joined.
-                        if (straight) HandoffStill(Modifier.aspectRatio(intent.getFloatExtra(ASPECT, 16f / 9).coerceIn(0.3f, 4f)))
-                    }
+                    c == null -> Box(Modifier.fillMaxSize().then(if (growing) Modifier else Modifier.background(Color.Black)))
                     // beta39: the full player's picture wins over the mini player's while this screen is started (PiP too).
                     pip -> VideoSurface(c, Modifier.fillMaxSize().background(Color.Black), FULL, androidx.lifecycle.Lifecycle.State.STARTED)
-                    else -> PlayerUi(view, clock, actions, art, tint, fullscreen, ::thumbnail, fromMini = fromMini) { modifier ->
+                    else -> PlayerUi(view, clock, actions, art, tint, fullscreen, ::thumbnail, fromMini = fromMini, page = page, shelf = shelf, onPick = ::pick) { modifier ->
                         VideoSurface(c, modifier, FULL, androidx.lifecycle.Lifecycle.State.STARTED)
                     }
                 }
@@ -209,7 +202,6 @@ class PlayerActivity : ComponentActivity() {
         } }
         // beta89: the window is see-through only while shrinking into the floating box or growing out of it.
         if (!growing) runCatching { setTranslucent(false) }
-        if (straight) lockOrientation(true)
         androidx.core.content.ContextCompat.registerReceiver(this, pipReceiver, android.content.IntentFilter(PIP_ACTION),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
     }
@@ -250,15 +242,21 @@ class PlayerActivity : ComponentActivity() {
             audioTracks = tracks(p, C.TRACK_TYPE_AUDIO), textTracks = tracks(p, C.TRACK_TYPE_TEXT),
             hasNext = p.hasNextMediaItem(), hasPrevious = p.hasPreviousMediaItem(),
             unseekable = unseekable(p),
+            details = if (shaped || events == null || events.contains(Player.EVENT_TRACKS_CHANGED)) details(p, size) else view.details,
         )
+        if (!video && uprightFull) uprightFull = false
         // beta21: each video plays in its own shape: wide ones sideways and full screen, upright ones upright.
         // beta38: only by its own size, not the one the last video left behind.
+        // 2.0.1 part 3 (owner: "wide videos open upright first too"; N-319): a video opens on its upright page whatever
+        // its shape; full screen is asked for (the button, a swipe up, turning the phone). Once in full screen, each next
+        // video still takes its own shape there: a wide one sideways, any other upright.
         if (video && shaped && id != null && id != fitted && !pip && !growing) {
             fitted = id
+            val sideways = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             // beta46: not with the rotate lock on; the player keeps the mode it's in.
-            if (PlayerRotation.fitsVideo(rotationLocked)) {
-                if (aspect > PlayerRotation.WIDE) lockOrientation(true)
-                else if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) lockOrientation(false)
+            if (PlayerRotation.fitsVideo(rotationLocked)) when {
+                sideways && aspect <= PlayerRotation.WIDE -> { uprightFull = true; lockOrientation(false) }
+                uprightFull && aspect > PlayerRotation.WIDE -> { uprightFull = false; lockOrientation(true) }
             }
         }
         // beta32: a cloud song's cover comes from the song itself, once the player has read its tags.
@@ -378,10 +376,18 @@ class PlayerActivity : ComponentActivity() {
         tint = bitmap?.let(PlayerArt::tint)
     }
 
-    private suspend fun thumbnail(entry: QueueEntry): ImageBitmap? =
+    private suspend fun thumbnail(entry: QueueEntry): ImageBitmap? = when {
         // beta43: cloud songs in the queue show their covers too.
-        if (dev.nostafobic.prism.cloud.CloudStreams.isCloud(entry.uri)) dev.nostafobic.prism.cloud.CloudStreams.cloudFor(this, entry.uri).coverFor(entry.uri)?.asImageBitmap()
-        else Thumbnails.load(this, LibraryItem(entry.uri, entry.title, GrabFiles.mimeType(entry.title), 0, 0, ""))
+        dev.nostafobic.prism.cloud.CloudStreams.isCloud(entry.uri) -> dev.nostafobic.prism.cloud.CloudStreams.cloudFor(this, entry.uri).coverFor(entry.uri)?.asImageBitmap()
+        // 2.0.1 part 3: a friend's broadcast: the hub's own small picture of it (never the video itself, read over the network).
+        entry.uri.scheme == "https" || entry.uri.scheme == "http" -> hubThumb(entry.uri)?.let { withContext(Dispatchers.IO) { runCatching {
+            (java.net.URL(it).openConnection() as java.net.HttpURLConnection).run {
+                connectTimeout = 6_000; readTimeout = 8_000
+                try { if (responseCode == 200) inputStream.use { s -> BitmapFactory.decodeStream(s) } else null } finally { disconnect() }
+            }
+        }.getOrNull()?.asImageBitmap() } }
+        else -> Thumbnails.load(this, LibraryItem(entry.uri, entry.title, GrabFiles.mimeType(entry.title), 0, 0, ""))
+    }
 
     private val actions = object : PlayerActions {
         private val c get() = controller
@@ -442,7 +448,15 @@ class PlayerActivity : ComponentActivity() {
         override fun setSleep(minutes: Int) = PlaybackService.setSleep(minutes)
         override fun pip() = enterPip()
         override fun close() = finish()
-        override fun fullscreen(on: Boolean) = lockOrientation(on)
+        // Part 3: a wide video turns sideways; any other fills the screen upright. Leaving goes back to the page.
+        override fun fullscreen(on: Boolean) {
+            val sideways = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            when {
+                on && view.wide -> { uprightFull = false; lockOrientation(true) }
+                on -> uprightFull = true
+                else -> { uprightFull = false; if (sideways) lockOrientation(false) }
+            }
+        }
         override fun see(through: Boolean) { runCatching { setTranslucent(through) } }
         override fun frame(maxWidth: Int, done: (android.graphics.Bitmap?) -> Unit) {
             // rc23: ambient mode's copy of the frame showing (PixelCopy; null for a protected video or no picture yet).
@@ -535,6 +549,73 @@ class PlayerActivity : ComponentActivity() {
         if (runCatching { contentResolver.openFileDescriptor(uri, "r")?.use { true } }.getOrNull() != true) return null
         return MediaItem.SubtitleConfiguration.Builder(uri).setMimeType(file.mime).setLabel(file.label)
             .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
+    }
+
+    /** One item for the player: [uri] called [name] (read from the phone when null), with its broadcast [subtitle] link if any. */
+    private fun mediaItem(uri: Uri, name: String?, subtitle: String? = null): MediaItem {
+        val title = name ?: if (uri.scheme == "https") uri.lastPathSegment.orEmpty() else GrabFiles.fileName(this, uri)
+        return MediaItem.Builder().setUri(uri).setMediaId(uri.toString())
+            .setSubtitleConfigurations(subtitle?.takeIf { it.isNotBlank() }?.let {
+                listOf(MediaItem.SubtitleConfiguration.Builder(Uri.parse(it)).setMimeType(androidx.media3.common.MimeTypes.TEXT_VTT)
+                    .setLabel("Subtitles").setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build())
+            }.orEmpty() + listOfNotNull(if (secure) null else loadedBefore(title)))
+            .setMediaMetadata(run {
+                // beta72: a Safe file's name stays inside PRISM; Android shows "From the Safe".
+                if (secure) SafeMedia.metadata(this).also { SafeMedia.remember(uri.toString(), title) }
+                else MediaMetadata.Builder().setTitle(title).build()
+            }).build()
+    }
+
+    /**
+     * 2.0.1 part 3: the page's other videos for the one playing, read again when it changes (the list stays up meanwhile,
+     * so the page doesn't flash empty). Songs have no page.
+     */
+    private fun loadShelf() {
+        val entry = view.queue.getOrNull(view.index) ?: return
+        val key = "${entry.uri}#${view.index}#${view.queue.size}"
+        if (key == shelfFor) return
+        shelfFor = key
+        shelfJob?.cancel()
+        val queue = view.queue
+        val index = view.index
+        shelfJob = lifecycleScope.launch {
+            val hidden = GrabStore.get(this@PlayerActivity).settings.value.showHidden
+            shelf = runCatching { PlayerShelf.load(this@PlayerActivity, queue, index, hidden) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; PrismLog.w("player", "Couldn't list other videos: ${it.javaClass.simpleName}") }
+                .getOrNull() ?: Shelf(ShelfSource.Queue, emptyList(), null, emptyList())
+        }
+    }
+
+    /**
+     * Part 3: a video tapped on the page plays here, upright. From the series: the series in order from it. From the
+     * rest: its own series if it has one (the next episode follows), else the whole list from it (as Files' Videos).
+     * A broadcast's or the queue's own videos are already in the player: it moves to that one.
+     */
+    private fun pick(section: ShelfSection, item: ShelfItem) {
+        val c = controller ?: return
+        if (item is ShelfItem.Queued) { c.seekTo(item.index, 0); c.play(); return }
+        val all = shelf?.all ?: return
+        val (list, start) = if (section.series) section.items to section.items.indexOf(item).coerceAtLeast(0)
+            else PlayerShelf.queueFor(all, { it.name }, item)
+        lifecycleScope.launch {
+            // Phone addresses are made on the file system's thread (a long list takes a moment).
+            val items = withContext(Dispatchers.IO) { list.map { mediaItem(it.uri(this@PlayerActivity), it.name) } }
+            val p = controller ?: return@launch
+            p.setMediaItems(items, start, 0)
+            p.prepare(); p.play()
+        }
+    }
+
+    /** Part 3: the picture's size, frame rate and kind, and the sound's kind and channels, as the player reads them. */
+    private fun details(p: Player, size: androidx.media3.common.VideoSize): VideoDetails {
+        fun selected(type: Int) = p.currentTracks.groups.firstOrNull { it.type == type && it.isSelected }
+            ?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let(g::getTrackFormat) }
+        val v = selected(C.TRACK_TYPE_VIDEO)
+        val a = selected(C.TRACK_TYPE_AUDIO)
+        val width = if (size.width > 0) size.width else v?.width?.takeIf { it > 0 } ?: 0
+        val height = if (size.height > 0) size.height else v?.height?.takeIf { it > 0 } ?: 0
+        return VideoDetails(width, height, v?.frameRate?.takeIf { it > 0f } ?: 0f, VideoDetails.codec(v?.sampleMimeType),
+            VideoDetails.codec(a?.sampleMimeType), a?.channelCount?.takeIf { it > 0 } ?: 0)
     }
 
     /** The label of a subtitle file just loaded, until its track is chosen ([chooseLoadedSubtitle]). */
@@ -749,8 +830,8 @@ class PlayerActivity : ComponentActivity() {
         }
 
         /**
-         * beta47: opens the player growing out of the floating mini player at [from] (window pixels). rc31: [aspect], the
-         * video's shape, lets a wide one open in full screen at once ([PlayerRotation.opensFullScreen]).
+         * beta47: opens the player growing out of the floating mini player at [from] (window pixels), onto its upright page
+         * (2.0.1 part 3). [aspect]: the video's shape (rc31; kept with the intent, no longer used to open in full screen).
          */
         fun expand(context: Context, from: androidx.compose.ui.geometry.Rect, aspect: Float = 0f) {
             // beta89: no window animation: the player's first frame is the box itself, and it grows from there over the page.
@@ -848,6 +929,13 @@ internal class ScreenKind {
     fun sizeKnown(id: String?, size: androidx.media3.common.VideoSize) = id != null && id == sizeFor && size.width > 0
 }
 
+/** 2.0.1 part 3: a broadcast file's picture on its hub (`…/file/<id>` → `…/thumb/<id>`, as [dev.nostafobic.prism.watch.WatchClient] names them); null for any other address. */
+internal fun hubThumb(file: Uri): String? {
+    val text = file.toString()
+    val at = text.lastIndexOf("/file/").takeIf { it >= 0 } ?: return null
+    return text.substring(0, at) + "/thumb/" + text.substring(at + "/file/".length)
+}
+
 /** beta46: the orientation the player asks Android for, and what the rotate lock stops. */
 internal object PlayerRotation {
     /**
@@ -861,14 +949,8 @@ internal object PlayerRotation {
         lockedAt == 270 -> ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
         else -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
     }
-    /** A video wider than this (width over height) turns the screen sideways, into full screen. */
+    /** A video wider than this (width over height) turns the screen sideways in full screen (part 3: when full screen is asked for). */
     const val WIDE = 1.05f
-    /**
-     * rc31 (N-304): opening from the floating box, whether a video of [aspect] goes straight to full screen (it would turn
-     * sideways as soon as it had grown upright): wide, the rotate lock off, and the screen upright now.
-     */
-    fun opensFullScreen(aspect: Float, rotationLocked: Boolean, landscapeNow: Boolean) =
-        aspect > WIDE && fitsVideo(rotationLocked) && !landscapeNow
     /** Whether a newly read video turns the screen to its own shape (wide: full screen). */
     fun fitsVideo(rotationLocked: Boolean) = !rotationLocked
     /** Whether turning the phone may switch between upright and full screen. */

@@ -289,7 +289,8 @@ class Beta80Test {
         val next = bounds("Next")
         val density = compose.activity.resources.displayMetrics.density
         assertTrue("previous ${previous.left} after time ${time.right}", previous.left >= time.right && previous.left - time.right < 16 * density)
-        assertTrue("next stays on the right", next.left - previous.right > 80 * density)
+        // 2.0.1 part 3: the full-screen button now shows for every video (it used to for wide ones only), one more on the right.
+        assertTrue("next stays on the right", next.left - previous.right > 56 * density)
         assertTrue(abs(previous.center.y - time.center.y) < 4 * density)
         shot("beta80-player-previous")
     }

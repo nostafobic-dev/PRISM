@@ -294,10 +294,15 @@ background `AlbumSortWorker`, phone/cloud items), `photos/PhotoModel.kt` (LiteRT
 ```
 open: PlayerActivity.open(context, uris, names, index)      (Library, Files, Cloud, notices)
 PlayerActivity (PiP actions: pipKeys) ── hosts ──> PlayerUi (stateless screen: controls, gestures, lock, subtitles, Up next card)
+      │                        ├─ PlayerPage.kt (2.0.1 part 3: a video's upright page under the picture: about, quick
+      │                        │   buttons, time left, Details, the shelf of other videos two per row; PlayerShelf loads
+      │                        │   it from Files (PhoneFiles.category), the Cloud (account index) or the queue/broadcast)
       │                        ├─ design/Media.kt (seek bar, buttons, SwipeToUnlock), SwipeZones.kt
       │                        ├─ PlayerAmbient.kt (rc23/rc24: ambient mode, the frame's colours glowing around the picture)
       │                        └─ VideoSurface.kt (SurfaceArbiter: one picture owner, FULL/MINI; never Media3's PlayerSurface)
       └─ PlayerLink (in PlaybackService.kt: the shared MediaController)
+Modes (part 3, N-319): page (upright, picture on top) ── swipe up / ⛶ ──> full screen (sideways if wide, else upright
+filling the screen) ── swipe down / Back / ⛶ ──> page ── swipe down / Back / ⌄ ──> the box. Never full screen → box.
 PlaybackService (MediaSessionService: background audio, notification, sleep timer, SafeMedia hides Safe names)
  ├─ PlaybackMemory.kt  resume point, audio track, speed, repeat/shuffle, Continue watching
  ├─ UpNext.kt          5-second countdown between videos
@@ -315,7 +320,9 @@ fill, ambient mode), `Rc24Test` (ambient mode in full screen, mirrored copies, t
 from full screen closes straight onto the box, a wide video from the box opens in full screen, jump cuts on every
 full-screen window; a long track name keeps the section title on one line; the subtitle picked per video,
 `PlaybackMemory.saveSubtitle`/`PlayerSubtitles.Choice`), `Rc37Test` (the box glides in after full screen; play marks centred on
-Continue watching, the box and round buttons). For mid-animation checks set
+Continue watching, the box and round buttons), `Part3Test` (the page, its shelf and queue, swipe up/down one step at a
+time, seeks show only the loading mark, taps after a double tap keep skipping). Part 3 changed Rc31Test's and Rc35Test's
+full-screen leaving to "full screen → page". For mid-animation checks set
 `compose.mainClock.autoAdvance = false` before the click.
 
 ---
@@ -367,6 +374,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | `MediaEngine.kt` | Media, Hub (broadcast tracks, screen cast), `MediaIndex` | downloads and broadcasts |
 | Player (section 6) | Media, Files, Cloud, Hub Watch | playback everywhere |
 | `cloud/CloudStreams.kt` | Cloud, Player | cloud playback |
+| `PlayerPage.kt` (`PlayerShelf`) ← `files/PhoneFiles.kt` (`category`), `cloud/` (the account's index), `VideoCards.kt` (`VideoCard`, `VideoTile`), `CloudBrowseParts.kt` (`CloudVideoCard`, `onHold` may be null), `PlayerActivity.hubThumb` (broadcast thumbnails) | Player ← Files, Cloud, Hub Watch | the page's shelf of other videos (part 3) |
 | `CloudAccountsUi.kt` (`rememberShownCloud`, `AccountRow`), `design/AccountChip.kt` | Cloud, frame (top bar, You), Files (backed-up marks), Open with (share sheet's `ShareAccount`) | which account a screen shows, switching |
 | `cloud/CloudAcross.kt` (`knownIndex`, `backedUpAnywhere`), `cloud/PhoneSpace.kt` (`copiesIn`) | Cloud (folder backup, Free up space), Files (`BackupMarks`: every account's files) | what any account on the phone already has |
 | `IncomingFiles.kt`, `ShareNotices.kt` | Hub, frame (all sides) | notices, `transferTotals` |
@@ -407,6 +415,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Video black / flash on minimize / box | `VideoSurface.kt`, `PlayerHandoff.kt` (`VideoHandoff`, `HandoffStill`), `MiniPlayer.kt` (`MiniBox.incoming`, `FloatingVideo`), `PlayerActivity.kt` (`minimize`, `holdFrame`), `PlayerUi.kt` (`minimizeVideo`, `VideoMinimizer`) |
 | Full screen → minimize pauses on black, or the page/top bar jumps after it, or the box doesn't glide in (rc37: `MiniBox.landing` set in `PlayerUi.kt`'s `minimizeVideo`, the glide in `FloatingVideo`) | `PlayerUi.kt` (`FullscreenDrop`, `EaseToRest`), `PlayerActivity.kt` (`leaveLatency`, `onStop` learns it, prefs `leaveLatency`), `design/SteadyBars.kt` (the shell's insets) |
 | Drag to select: doesn't start, picks the wrong run, edge scroll too slow/fast | `DragSelect.kt` (`dragSelectLayer`, `EdgeScroller`, `edgeSpeed`, `EDGE_*`), the page's `rememberDragSelect` entries (`FilesScreen.kt` `BrowseList` and `FilesSearchPage`, `CloudBrowse.kt`, `CloudSearchPage.kt`, `LibraryScreen.kt`), `MediaGrid.kt` (`mediaGridTouch`) for photos |
+| The upright page (about, quick buttons, Details, the shelf of other videos and which list a tapped one plays), page ↔ full screen | `PlayerPage.kt` (`PlayerPage`, `PlayerShelf.load`/`sections`/`queueFor`, `pageStageHeight`), `PlayerUi.kt` (`page`, `filled`, `leave`, `leaveFull`, `swipeUpFullScreen`), `PlayerActivity.kt` (`uprightFull`, `loadShelf`, `pick`, `actions.fullscreen`) |
 | Player controls, gestures (swipe zones upright and full screen, rc3: `MinimizeSwipe`; rc23: swipes from the top/bottom edge left to the system, `fromSystemEdge`, `systemEdgeBands`), lock (`SwipeToUnlock`, `accentOnWhite`), skip, Up next | `PlayerUi.kt` (`VideoStage`), `design/Media.kt`, `SwipeZones.kt`, `UpNext.kt`; rotate lock: `PlayerActivity.kt` (`PlayerRotation`, `lockOrientation`) |
 | Zoom to fill (pinch only), ambient mode (glow upright and in full screen's bars, ⋯ switch; frames not read: beta log) | `PlayerUi.kt` (`VideoStage`: `fillScale`, `pinchFill`, `ZoomNote`; `PlaybackOptions`), `PlayerAmbient.kt` (`rememberAmbientLight`, `AmbientGlow`, `mirrorEdges`, `AmbientLog`), `PlayerActivity.kt` (`frame`, `setAmbient`, prefs `ambient`), `PlayerHandoff.kt` (`VideoHandoff.capture`) |
 | Seeking fails in a file | `MatroskaSeeking.kt`, `MediaIndex.kt` |

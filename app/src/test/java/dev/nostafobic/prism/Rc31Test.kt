@@ -106,12 +106,11 @@ class Rc31Test {
         assertNull(PlaybackMemory.subtitleFor(context, PlaybackMemory.key("Another.mkv")))
     }
 
-    @Test fun aWideVideoFromTheBoxOpensInFullScreenAtOnce() {
-        assertTrue(PlayerRotation.opensFullScreen(16f / 9, rotationLocked = false, landscapeNow = false))
-        assertFalse("the rotate lock keeps it upright", PlayerRotation.opensFullScreen(16f / 9, rotationLocked = true, landscapeNow = false))
-        assertFalse("an upright video grows upright", PlayerRotation.opensFullScreen(9f / 16, rotationLocked = false, landscapeNow = false))
-        assertFalse("no shape known", PlayerRotation.opensFullScreen(0f, rotationLocked = false, landscapeNow = false))
-        assertFalse("already sideways: nothing turns", PlayerRotation.opensFullScreen(16f / 9, rotationLocked = false, landscapeNow = true))
+    @Test fun aWideVideoFromTheBoxGrowsBackOntoItsPage() {
+        // 2.0.1 part 3 (owner: "wide videos open upright first too"; N-319): rc31's straight jump from the box into full
+        // screen is gone; every video grows back onto its upright page (Part3Test).
+        val main = File("src/main/java/dev/nostafobic/prism").takeIf { it.isDirectory } ?: File("app/src/main/java/dev/nostafobic/prism")
+        assertFalse(File(main, "PlayerActivity.kt").readText().contains("opensFullScreen"))
     }
 
     @Test fun noWindowTurnsThePictureOverBlack() {
@@ -122,7 +121,7 @@ class Rc31Test {
         assertFalse(File(main, "PlayerUi.kt").readText().contains("turnedFrom"))
     }
 
-    @Test fun minimizingFromFullScreenNeverShowsThePageSideways() {
+    @Test fun leavingFullScreenNeverShowsThePageSideways() {
         val events = ArrayList<String>()
         val actions = object : PlayerActions {
             override fun playPause() {}
@@ -155,7 +154,8 @@ class Rc31Test {
         events.clear()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.mainClock.advanceTimeBy(FULLSCREEN_DROP_MS + 120L)
-        // Closed straight from full screen: never see-through (the page behind would show sideways), never turned upright.
-        assertEquals(listOf("minimize"), events)
+        // 2.0.1 part 3 (owner: "never full screen straight to the box"): Back leaves full screen for the upright page;
+        // nothing is see-through (the page behind would show sideways) and nothing shrinks into the box.
+        assertEquals(listOf("fullscreen:false"), events)
     }
 }
