@@ -20,11 +20,12 @@ import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.cancellation.CancellationException
 
 /**
- * Another phone's Receive screen (beta11): "http://192.168.1.5:7743/#ca=…&pair=ABCD2345". Its QR code carries the
+ * Another phone's Receive screen (beta11): "http://192.168.1.5:31125/#ca=…&pair=ABCD2345". Its QR code carries the
  * address, the fingerprint of that phone's own certificate authority, and its current pairing code. Typed by hand,
- * the address alone is enough; the fingerprint is then checked by eye and the code typed. Since beta71 the QR code
- * says http:// so a browser that scans it opens the hub without a certificate warning (N-161); PRISM itself always
- * connects with https:// and the pinned certificate, whatever the code says.
+ * the address (or the hub's name, `qefto.local`) and the code are enough: since 2.0.1 part 4 the code itself proves the
+ * other phone ([HubPake]), so there's no fingerprint to compare by eye. Since beta71 the QR code says http:// so a
+ * browser that scans it opens the hub without a certificate warning (N-161); PRISM itself always connects with https://
+ * and the pinned certificate, whatever the code says.
  */
 internal data class PhoneLink(val base: String, val ca: String?, val code: String?) {
     val hostPort get() = base.removePrefix("https://")
@@ -54,16 +55,15 @@ internal data class PhoneLink(val base: String, val ca: String?, val code: Strin
 
 /**
  * This phone joined to another phone's hub (beta11; beta59, owner: pairing happens once, in Hub › Connect). It talks
- * to that hub like a paired browser does: it pairs with that phone's code, then [Sharing] sends and receives through
- * it. The other phone's certificate is trusted only if its authority matches the fingerprint in the QR code, or the
- * one the user compared by eye. This phone's own hub doesn't need to run.
+ * to that hub like a paired browser does, then [Sharing] sends and receives through it. 2.0.1 part 4 (N-320): it pairs
+ * by proving the code with EC J-PAKE ([HubPake]), and trusts the other phone's certificate authority only once that
+ * phone has proved the code too, on the very connection that served it (and, from a QR code, only if it's the one the
+ * code names). This phone's own hub doesn't need to run.
  */
 internal object PhoneSend {
     sealed interface State {
         data object Idle : State
         data class Connecting(val link: PhoneLink) : State
-        /** The address was typed, so its fingerprint must be compared with the other phone's before going on. */
-        data class Confirm(val link: PhoneLink, val ca: String, val code: String) : State
         data class Connected(val link: PhoneLink) : State
         data class Failed(val message: String) : State
     }
@@ -87,41 +87,108 @@ internal object PhoneSend {
         }
     }
 
-    /** Checks the other phone, then pairs with [code] under this phone's name. */
+    /** Finds the other phone, then pairs with [code] under this phone's name. */
     fun connect(context: Context, link: PhoneLink, code: String) = connect(watchName(context), link, code)
 
-    /** The user compared the fingerprint and it matches. */
-    fun confirm(context: Context, step: State.Confirm) = confirm(watchName(context), step)
-
-    /** Checks the other phone, then pairs as [name] with [code]. A link without a fingerprint stops at [State.Confirm]. */
+    /**
+     * Finds the other phone (a `.local` name becomes its address, [HubName.reach]), then pairs as [name] by proving
+     * [code] ([HubPake]). A QR code's fingerprint ([PhoneLink.ca]) must also match the authority that phone serves.
+     */
     fun connect(name: String, link: PhoneLink, code: String) {
         stateFlow.value = State.Connecting(link)
         scope.launch {
             stateFlow.value = try {
                 WatchTrust.install()
-                val ca = WatchTrust.fingerprint(link.watch)
-                when {
-                    link.ca == null -> State.Confirm(link, ca, code)
-                    link.ca != ca -> State.Failed("The phone at ${link.hostPort} isn't the one in this QR code. Scan it again on the other phone.")
-                    else -> pair(name, link, ca, code)
-                }
+                val target = HubName.reach(link)
+                val paired = withContext(Dispatchers.IO) { pake(target, name, code) }
+                WatchTrust.trust(target.watch, paired.ca)
+                WatchTrust.keep(target.hostPort, SESSION_COOKIE, paired.session)
+                State.Connected(target.copy(ca = paired.ca, code = null))
             } catch (e: CancellationException) { throw e } catch (e: Exception) { State.Failed(friendly(e)) }
         }
     }
 
-    fun confirm(name: String, step: State.Confirm) {
-        stateFlow.value = State.Connecting(step.link)
-        scope.launch {
-            stateFlow.value = try { pair(name, step.link, step.ca, step.code) }
-            catch (e: CancellationException) { throw e } catch (e: Exception) { State.Failed(friendly(e)) }
+    /** The cookie a hub's encrypted sessions use ([HubHttp]); a PAKE pairing hands its key over sealed instead. */
+    internal const val SESSION_COOKIE = "__Host-prism"
+
+    internal class Paired(val ca: String, val session: String)
+
+    /**
+     * The phone's side of [HubPake] against the hub at [link]: three steps over HTTPS, each answer read with the chain
+     * its connection served. The certificate is accepted for these steps only if it's signed by the authority it comes
+     * with; it's trusted for good ([WatchTrust.trust]) only once the hub has proved the code on that chain. This phone
+     * proves the code first, so a stranger posing as the hub learns only whether one guess was right.
+     */
+    internal fun pake(link: PhoneLink, name: String, code: String): Paired {
+        val me = HubPake.participant(HubPake.PHONE, code)
+        val first = pakeStep(link, JSONObject().put("step", 1).put("name", name).put("round1", HubPake.round1(me.createRound1PayloadToSend())), first = true)
+        val ca = WatchTrust.sha256(first.chain.last() as java.security.cert.X509Certificate)
+        if (link.ca != null && link.ca != ca)
+            throw HttpFailure(403, "The phone at ${link.hostPort} isn't the one in this QR code. Scan it again on the other phone.")
+        val run = first.json.getString("id")
+        val second = try {
+            me.validateRound1PayloadReceived(HubPake.round1(first.json.getJSONObject("round1")))
+            pakeStep(link, JSONObject().put("step", 2).put("id", run).put("round2", HubPake.round2(me.createRound2PayloadToSend())))
+                .also { me.validateRound2PayloadReceived(HubPake.round2(it.json.getJSONObject("round2"))) }
+        } catch (e: HttpFailure) { throw e } catch (e: IOException) { throw e } catch (e: Exception) {
+            throw HttpFailure(403, "The other phone's answer isn't valid. Connect again.")
         }
+        val keying = me.calculateKeyingMaterial()
+        val binding = HubPake.binding(second.chain)
+        if (!HubPake.binding(first.chain).contentEquals(binding)) throw HttpFailure(403, NOT_PROVED)
+        // This phone proves the code first; the hub counts a wrong proof and shows a new code (owner), and proves
+        // the code back only to a phone that knew it.
+        val third = try {
+            pakeStep(link, JSONObject().put("step", 3).put("id", run).put("confirm", HubPake.confirmation(keying, HubPake.PHONE, binding)))
+        } catch (e: HttpFailure) { throw if (e.status == 403) HttpFailure(403, WRONG_CODE) else e }
+        if (!HubPake.binding(third.chain).contentEquals(binding) || !HubPake.confirms(keying, HubPake.HUB, binding, third.json.optString("confirm")))
+            throw HttpFailure(403, NOT_PROVED)
+        return Paired(ca, HubPake.open(keying, binding, third.json.getJSONObject("session")))
     }
 
-    private suspend fun pair(name: String, link: PhoneLink, ca: String, code: String): State {
-        WatchTrust.trust(link.watch, ca)
-        // beta59: "app" tells the hub this is a PRISM phone, which takes files sent to it by itself.
-        call(link, "POST", "/api/pair", JSONObject().put("name", name).put("code", code).put("app", true))
-        return State.Connected(link.copy(ca = ca, code = null))
+    const val WRONG_CODE = "That code didn't work. The other phone now shows a new code: type that one."
+    const val NOT_PROVED = "The other phone couldn't prove it shows this code. Check both phones are on the same network and connect again."
+    const val OLD_HUB = "Update PRISM on the other phone. Phones now pair a safer way that PRISM 2.0.0 and older don't know."
+
+    private class Step(val json: JSONObject, val chain: Array<out java.security.cert.Certificate>)
+
+    /** Accepts a chain for the pairing steps only when its certificate is signed by the authority it came with. */
+    private val pakeSockets: javax.net.ssl.SSLSocketFactory by lazy {
+        val signedOnly = object : javax.net.ssl.X509TrustManager {
+            override fun checkClientTrusted(chain: Array<out java.security.cert.X509Certificate>, authType: String) =
+                throw java.security.cert.CertificateException("Not a client.")
+            override fun checkServerTrusted(chain: Array<out java.security.cert.X509Certificate>, authType: String) {
+                if (!HubPake.signed(chain)) throw java.security.cert.CertificateException("Not a PRISM hub's certificate.")
+            }
+            override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = emptyArray()
+        }
+        HubHello.factory(javax.net.ssl.SSLContext.getInstance("TLS").apply { init(null, arrayOf(signedOnly), null) }.socketFactory) { true }
+    }
+
+    private fun pakeStep(link: PhoneLink, body: JSONObject, first: Boolean = false): Step {
+        val connection = URL(link.base + "/api/pake").openConnection() as HttpsURLConnection
+        connection.sslSocketFactory = pakeSockets
+        connection.requestMethod = "POST"
+        connection.connectTimeout = 8000; connection.readTimeout = 20_000
+        connection.useCaches = false
+        val bytes = body.toString().toByteArray()
+        connection.doOutput = true
+        connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("Content-Type", "application/json")
+        connection.setRequestProperty("X-PRISM", "1")
+        connection.setRequestProperty("Origin", link.base)
+        connection.setFixedLengthStreamingMode(bytes.size)
+        try {
+            connection.outputStream.use { it.write(bytes) }
+            // The chain before the answer is read to its end: the connection may then go back to the pool.
+            val status = connection.responseCode
+            val chain = if (status in 200..299) connection.serverCertificates else emptyArray()
+            val json = try { read(connection) } catch (e: HttpFailure) {
+                // A hub on PRISM 2.0.0 or older has no /api/pake: it asks this phone to pair first (401) (owner).
+                throw if (first && (e.status == 401 || e.status == 404)) HttpFailure(e.status, OLD_HUB) else e
+            }
+            return Step(json, chain)
+        } finally { connection.disconnect() }
     }
 
     /** Forgets the other phone. Its session ends on its own after four hours, or when it disconnects this phone. */

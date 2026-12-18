@@ -65,9 +65,9 @@ class WatchTest {
             val client = WatchClient(link.copy(ca = ca))
             // beta69: not paired with the hub, no way in.
             try { client.join(); fail() } catch (e: WatchException) { assertEquals(401, e.status) }
-            // Paired as Hub › Connect does: that session is all joining needs.
-            PhoneSend.call(PhoneLink(server.origin, ca, null), "POST", "/api/pair",
-                JSONObject().put("name", "Couch").put("code", access.issue("pair").code).put("app", true))
+            // Paired as Hub › Connect does (2.0.1 part 4: by proving the code): that session is all joining needs.
+            val phone = PhoneLink(server.origin, ca, null)
+            WatchTrust.keep(phone.hostPort, PhoneSend.SESSION_COOKIE, PhoneSend.pake(phone, "Couch", access.issue("pair").code).session)
             val state = client.join()
             assertEquals("Movie night", state.getString("title"))
             assertEquals("Couch", hub.viewers().single().name)

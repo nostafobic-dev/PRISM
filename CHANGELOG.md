@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.0.1-rc2 · not built yet
 
-The second test build of 2.0.1. It's built once parts 2 to 6 of your list are done: one APK at the end, not one per part. Part 2 is in: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address. Part 3 is in: videos open on their own page, like YouTube.
+The second test build of 2.0.1. It's built once parts 2 to 6 of your list are done: one APK at the end, not one per part. Part 2 is in: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address. Part 3 is in: videos open on their own page, like YouTube. Part 4 is in: phones pair by proving the code, the hub's name `qefto.local` and its new port, 31125.
 
 **One progress mark for everything that takes time (3)**
 - The receive ring at the top is now the mark for every job you wait on, on every side: files going to or coming from other devices, copying, moving, compressing and deleting phone files, downloads, cloud uploads, downloads and moves, folder backups, and deleting cloud items. Its ring fills with all of them together and its icon shows the newest. A small dot under the icon means several are running.
@@ -32,6 +32,18 @@ The second test build of 2.0.1. It's built once parts 2 to 6 of your list are do
 - Swipe down, Back or the ⌄ button go one step at a time: full screen → the page → the small box at the bottom right. Full screen never jumps straight to the box any more. From the box, a video grows back onto its page.
 - Seeking by swipe or double tap shows only the loading mark: the controls no longer flash. Keep tapping the same side after a double tap and each tap skips 10 seconds more, as on YouTube, with the controls left alone.
 
+**Phones pair by proving the code (PAKE)**
+- Joining another phone's hub, the code itself now proves both phones: neither sends it, each shows it knows it (EC J-PAKE). The proof also covers the certificate the hub showed, so a device in between can't pass itself off as the hub. A typed address is now as safe as the QR code, and the step "compare this fingerprint with the other phone" is gone.
+- A wrong code ends that code at once and the hub's pairing window shows a new one with a note ("A phone tried a code that didn't match"), so each code gets one try. Browsers are unchanged: they type the code, with the same limits as before.
+- Both phones need this version. A phone on PRISM 2.0.0 or older that tries to join is told "Update PRISM on this phone", and the hub's pairing window says "Update PRISM on the other phone". Joining a hub that runs 2.0.0 or older says the same about that phone.
+- Browsers keep the certificate step for https:// (Hub › Browser setup), with a note saying why: a browser can't check the code the way a PRISM phone does.
+
+**The hub's name, qefto.local, and port 31125 (18)**
+- The hub's default port is 31125 (was 7743). A phone still on 7743 moves to 31125 by itself, once; a port you chose stays.
+- The hub has a name on your network: **qefto.local**. Browsers on computers and phones can open `http://qefto.local:31125`, and Hub › Join a hub takes `qefto.local` instead of the numbers (the port can be left out). The Hub tab, the pairing window and Browser setup show it above the address.
+- PRISM finds the name itself, so joining by name works on Android 11 too. Where a network blocks names (some routers do), the address with numbers below it always works. A second hub on the same network becomes qefto-2.local.
+- The name needs one new permission, given at install with no question: "change Wi-Fi multicast state". It lets the phone hear other devices asking for the name while the hub runs, the screen off too, and is let go when the hub stops. The privacy policy says so and shows itself once again.
+
 **Test this**
 - Files: copy a big folder. After a moment the pop-up shows "x / y" and the percent. Tap **Hide**: it shrinks into the round mark at the top. Tap the mark: it grows into the window, with the copy and its ✕.
 - Start a second copy and a cloud upload, then tap the mark: three rows, and a small dot under the mark's icon. Tap ✕ on one, then **Cancel all**: what was copied stays, the rest stops.
@@ -48,6 +60,12 @@ The second test build of 2.0.1. It's built once parts 2 to 6 of your list are do
 - Swipe up on the picture (or tap the button at its bottom right): a wide video goes sideways in full screen, an upright one fills the screen. Swipe down: back to the page. Swipe down again: the box. Back does the same steps. Tap the box: back on the page.
 - Double tap the right side, then tap it a few more times: each tap skips 10 s, only the loading mark shows, no controls flashing.
 - Tap **Details** and tap it again: it opens and closes. With ColorOS's larger text, the page's text and buttons fit.
+- Open PRISM: the privacy policy shows once (the new permission). Then Hub: the address now ends in :31125, with http://qefto.local:31125 above it.
+- Two phones on this version: on the second, Hub › Join a hub, type `qefto.local` and the first phone's code, then Connect. It connects with no fingerprint to compare. Do it again with the address with numbers, and by QR code.
+- Type a wrong code: "That code didn't work…", and the first phone's pairing window shows a new code with a note. The new code works.
+- On a computer on the same Wi-Fi, open http://qefto.local:31125 and pair with the code. If the name doesn't open there, say which computer and router: the address with numbers still works.
+- Join from a phone still on 2.0.0 (if you have one): it says "Update PRISM on this phone", and the hub's pairing window says "Update PRISM on the other phone".
+- Turn on the hotspot on the hub phone and join from a phone on that hotspot by name: it finds the hotspot's address.
 
 ## 2.0.1-rc1 · 2026-12-18 · test build
 

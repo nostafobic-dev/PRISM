@@ -53,7 +53,12 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
      * beta82 (N-189): whether a TLS connection without PRISM's hello ([HubHello]), that is a browser's, is served
      * (Browser setup › Encrypted in a browser). Off on phones by default: the browser is turned away and falls back to http://.
      */
-    private val browserTls: () -> Boolean = { true }) :
+    private val browserTls: () -> Boolean = { true },
+    /**
+     * 2.0.1 part 4 (item 18): the hub's name with its port ("qefto.local:31125", [NameResponder]), served like this
+     * listener's own address where browsers may use plain HTTP.
+     */
+    private val localNames: () -> Set<String> = { emptySet() }) :
     NanoHTTPD(address, port) {
     private val socket = ThreadLocal<Socket>()
     /** True while this thread serves a plain-HTTP connection. */
@@ -223,11 +228,12 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         val path = req.uri
         val own = "$address:$listeningPort"
         val claimed = req.headers["host"]
-        insist(claimed == own || (claimed != null && claimed in aliases()), 403, "Use the local address shown on the phone.")
+        val local = claimed == own || (plainHttp && claimed != null && claimed.lowercase() in localNames())
+        insist(local || (claimed != null && claimed in aliases()), 403, "Use the local address shown on the phone.")
         val host = claimed!!
         val plain = plainWire.get() == true
         // beta82: with browsers' https turned off there's nothing to send them to on loopback or an alias.
-        if (plain && !(plainHttp && claimed == own)) {
+        if (plain && !(plainHttp && local)) {
             insist(browserTls(), 403, "Open the address shown on the phone, http://$own.")
             return upgrade(host, path)
         }
@@ -242,11 +248,26 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             return static(req, path)
         }
         if (path.startsWith("/api/b/")) return broadcast(req, path, plain)
+        if (path == "/api/pake") {
+            // 2.0.1 part 4 (N-320): a PRISM phone pairs by proving the code ([HubPake]), only over TLS, where the chain
+            // this connection served is what both sides confirm.
+            insist(req.method == Method.POST, 405, "Use POST.")
+            insist(!plain, 403, "Pair over an encrypted connection.")
+            val served = (socket.get() as? javax.net.ssl.SSLSocket)?.session?.localCertificates
+            val answer = routes.access.pake.step(bodyJson(req), req.remoteIpAddress, HubPake.binding(served))
+            return json(200, answer.json)
+        }
         if (path == "/api/pair") {
             insist(req.method == Method.POST, 405, "Use POST.")
             val data = bodyJson(req)
+            // 2.0.1 part 4 (owner): PRISM 2.0.0 and older phones send the code itself; phones now prove it instead. The
+            // old phone shows this message, and the hub's pairing window says to update it.
+            if (data.optBoolean("app")) {
+                routes.access.oldPhoneAt = System.currentTimeMillis()
+                throw HubError(409, "Update PRISM on this phone to connect: the other phone runs a newer PRISM that pairs phones a safer way.")
+            }
             // beta59: a PRISM phone says so ("app"), so senders know it takes their files itself.
-            val key = routes.access.pair(data.optString("name"), data.optString("code"), req.remoteIpAddress, data.optBoolean("app"), plain)
+            val key = routes.access.pair(data.optString("name"), data.optString("code"), req.remoteIpAddress, app = false, plain = plain)
             return json(200, obj("ok" to true)).also {
                 it.addHeader("Set-Cookie", "${sessionCookie(plain)}=$key; ${cookieRules(plain)}; Max-Age=14400")
             }

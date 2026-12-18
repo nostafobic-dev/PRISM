@@ -31,6 +31,7 @@ class ManifestPermissionsTest {
             "android.permission.RECORD_AUDIO" to "sharing app sound with the screen",
             "android.permission.WAKE_LOCK" to "long transfers",
             "android.permission.CAMERA" to "the live QR scanner (beta68, the owner's choice over beta11's camera-app photo)",
+            "android.permission.CHANGE_WIFI_MULTICAST_STATE" to "the hub's name, qefto.local (2.0.1 part 4, the owner's choice)",
         )
         for ((permission, why) in needed) assertTrue("$permission is missing ($why)", permission in requested)
     }

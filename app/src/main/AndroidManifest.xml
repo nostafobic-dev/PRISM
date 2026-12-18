@@ -19,6 +19,9 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <!-- 2.0.1 part 4 (owner, 2026-12-18): the hub answers for its name (qefto.local) by multicast DNS; without a multicast
+         lock many phones' Wi-Fi drops those questions, above all with the screen off. Held only while the hub runs. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- beta88 (owner approved): Allow in the background guide asks Android's own question, so PRISM isn't paused to
          save battery (uploads, Cloud's connection, the hub). Asked only when tapped; can be changed back in Android's settings. -->

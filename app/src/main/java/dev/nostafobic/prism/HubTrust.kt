@@ -14,6 +14,17 @@ internal object HubTrust {
         "comes from PRISM's own certificate authority, made on this phone, not from a public website authority. " +
         "Install its public certificate once on each device you connect; it holds no private key."
 
+    /**
+     * 2.0.1 part 4 (owner: "browsers keep the Trust step, with a small note telling the user why"): PRISM phones prove
+     * the hub with the pairing code ([HubPake]); a browser can't.
+     */
+    const val PHONES = "PRISM phones don't need this: their pairing code also proves it's this phone. A browser can't " +
+        "check that, so the certificate is how it knows."
+
+    /** 2.0.1 part 4 (item 18): the hub's name ([HubName]) and when to fall back to the address. */
+    const val NAME = "If the name doesn't open, use the address with numbers: some networks and older phones (Android 11 " +
+        "and earlier) can't look names up."
+
     /** beta71 (N-161): what browsers on plain http:// should know. */
     const val PLAIN = "On Wi-Fi and the hotspot, browsers connect without encryption, so there's no warning page. Others on " +
         "the same network could see what you send. For private files, use the PRISM app: it always encrypts. Tailscale " +

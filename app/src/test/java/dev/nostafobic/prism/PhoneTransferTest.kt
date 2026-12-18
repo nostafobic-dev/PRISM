@@ -115,7 +115,7 @@ class ReceiveScreenTest {
     }
 
     private suspend fun connected(): PhoneSend.State = withTimeout(10_000) {
-        PhoneSend.state.first { it is PhoneSend.State.Connected || it is PhoneSend.State.Failed || it is PhoneSend.State.Confirm }
+        PhoneSend.state.first { it is PhoneSend.State.Connected || it is PhoneSend.State.Failed }
     }
 
     private suspend fun finished() = withTimeout(20_000) {
@@ -171,16 +171,15 @@ class ReceiveScreenTest {
         }
     }
 
-    @Test fun aTypedAddressShowsTheFingerprintFirst() = runBlocking {
+    /** 2.0.1 part 4 (N-320): a typed address pairs by the code alone; the code proves the other phone (J-PAKE). */
+    @Test fun aTypedAddressPairsByTheCodeAlone() = runBlocking {
         val library = HubLibrary(temp.newFolder(), access) { time }
         TestHub(transferRoutes(access, library) { time }).use { server ->
             WatchTrust.install()
             PhoneSend.connect("Pixel", PhoneLink.parse(server.origin.removePrefix("https://"))!!, access.issue("pair").code)
             val step = connected()
-            assertTrue("$step", step is PhoneSend.State.Confirm)
-            assertEquals(WatchTrust.fingerprint(PhoneLink.parse(server.origin)!!.watch), (step as PhoneSend.State.Confirm).ca)
-            PhoneSend.confirm("Pixel", step)
-            assertTrue(withTimeout(10_000) { PhoneSend.state.first { it is PhoneSend.State.Connected || it is PhoneSend.State.Failed } } is PhoneSend.State.Connected)
+            assertTrue("$step", step is PhoneSend.State.Connected)
+            assertEquals(WatchTrust.fingerprint(PhoneLink.parse(server.origin)!!.watch), (step as PhoneSend.State.Connected).link.ca)
             // A QR code from another phone (another authority) is refused.
             PhoneSend.disconnect()
             PhoneSend.connect("Pixel", PhoneLink.parse(server.origin)!!.copy(ca = "ab".repeat(32)), "ABCD2345")

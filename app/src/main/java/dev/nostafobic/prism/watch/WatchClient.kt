@@ -140,6 +140,14 @@ object WatchTrust {
     }
 
     /**
+     * 2.0.1 part 4: a session a hub handed this phone sealed ([dev.nostafobic.prism.HubPake]), kept as if it had come
+     * in a Set-Cookie from [hostPort] ("host:port", as [trust] spells it).
+     */
+    fun keep(hostPort: String, name: String, value: String) {
+        jar.getOrPut(hostPort) { ConcurrentHashMap() }[name] = value
+    }
+
+    /**
      * Connects once only to read the server's certificate chain and returns its authority's SHA-256, so the user can
      * compare it with the one on the friend's phone. No request is sent on this connection.
      */

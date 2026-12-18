@@ -276,7 +276,8 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                 enter = expandVertically(spring(dampingRatio = 0.9f, stiffness = 380f)) + fadeIn(tween(220, delayMillis = 80)),
                 exit = shrinkVertically(tween(220)) + fadeOut(tween(140))) {
                 FlowRowSpaced {
-                    snapshot.urls.forEach { url ->
+                    // 2.0.1 part 4 (item 18): the hub's name first, while it has one; the addresses always work.
+                    (listOfNotNull(snapshot.nameUrl.ifBlank { null }) + snapshot.urls).forEach { url ->
                         GlassButton(url, { qr = url }, Modifier.entrance(), icon = R.drawable.ic_scan, kind = ButtonKind.Secondary)
                     }
                 }
@@ -357,6 +358,11 @@ internal fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
     var code by remember(hub) { mutableStateOf<Ticket?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var paired by remember { mutableStateOf(0) }
+    // 2.0.1 part 4: a phone's attempt that didn't prove the code ends it (owner), and a phone on PRISM 2.0.0 or older
+    // can't pair any more; both are said here.
+    var refused by remember { mutableStateOf(false) }
+    var oldPhone by remember { mutableStateOf(false) }
+    val opened = remember { System.currentTimeMillis() }
     val fx = rememberPrismFx()
     LaunchedEffect(hub) {
         val access = hub?.access ?: return@LaunchedEffect
@@ -364,7 +370,9 @@ internal fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
             now = System.currentTimeMillis()
             val current = code
             val status = current?.let { access.status("pair", it.code) }
-            if (status == CodeStatus.Used) { paired++; fx.success() }
+            if (status == CodeStatus.Used) { paired++; refused = false; oldPhone = false; fx.success() }
+            if (status == CodeStatus.Refused) refused = true
+            if (access.oldPhoneAt >= opened) oldPhone = true
             if (current == null || status != CodeStatus.Active) code = access.issue("pair")
             delay(500)
         }
@@ -378,7 +386,10 @@ internal fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 QrImage(PhoneLink.of(url, snapshot.fingerprint, ticket.code), "QR code to connect a phone to this hub", Modifier.fillMaxWidth(0.62f))
             }
-            Note("PRISM phone: Hub › Scan QR code. Browser: open $url and type the code.")
+            Note("PRISM phone: Hub › Scan QR code, or type " + (snapshot.nameUrl.ifBlank { url }).removePrefix("http://") +
+                " and the code. Browser: open " + snapshot.nameUrl.ifBlank { url } + " and type the code.")
+            if (oldPhone) WarningNote("A phone with PRISM 2.0.0 or older tried to connect. Update PRISM on the other phone.")
+            else if (refused) WarningNote("A phone tried a code that didn't match, so this is a new one.")
             if (snapshot.urls.size > 1) GlassSelect("Network", url, snapshot.urls.map { it to it }, { chosen = it })
             dev.nostafobic.prism.design.CodeBoxes(ticket.code, Modifier.prismFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.prism.design.PrismRadius.control)))
             // beta62 (owner): the code can be copied, as on the broadcast's viewer code.
@@ -391,8 +402,9 @@ internal fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
 }
 
 /**
- * Joining the hub on another phone (beta59, owner): scan its QR code (or a screenshot of it), or type its address and
- * pairing code. A typed address shows the other phone's fingerprint to compare first.
+ * Joining the hub on another phone (beta59, owner): scan its QR code (or a screenshot of it), or type its name or address
+ * and pairing code. 2.0.1 part 4 (N-320): the code proves the other phone ([HubPake]), so a typed address no longer
+ * stops at a fingerprint to compare.
  */
 @Composable
 private fun JoinForm() {
@@ -414,38 +426,23 @@ private fun JoinForm() {
     }, onFail = { toast.show(it) })
     Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
         SectionTitle("Join a hub", "Connect once to the phone that runs the hub: same Wi-Fi, its hotspot, or a VPN.")
-        when (val s = state) {
-            is PhoneSend.State.Confirm -> {
-                Note("A typed address can't prove which phone answers. Check that this matches the fingerprint in Hub › Browser setup on the other phone.")
-                Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(PrismRadius.control), raised = false).padding(PrismSpace.m)) {
-                    dev.nostafobic.prism.watch.WatchTrust.pretty(s.ca).forEach {
-                        PrismText(it, style = Prism.type.callout.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace))
-                    }
-                }
-                dev.nostafobic.prism.design.ButtonRow {
-                    GlassButton("Cancel", PhoneSend::disconnect, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Quiet)
-                    GlassButton("They match", { PhoneSend.confirm(context, s) }, Modifier.weight(1f), kind = ButtonKind.Primary)
-                }
-            }
-            else -> {
-                val connecting = s is PhoneSend.State.Connecting
-                dev.nostafobic.prism.design.ButtonRow {
-                    GlassButton("Scan QR code", scanner.camera, Modifier.weight(1f), icon = R.drawable.ic_scan, kind = ButtonKind.Primary, enabled = !connecting)
-                    GlassButton("Screenshot", scanner.picture, Modifier.weight(1f), icon = R.drawable.ic_image, enabled = !connecting)
-                }
-                GlassField(address, { address = it.trim().take(120); scannedCa = null }, Modifier.fillMaxWidth(), label = "Address", placeholder = "192.168.1.5:7743",
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false), isError = address.length > 6 && link == null)
-                GlassField(code, { code = it.uppercase().filter { c -> c in 'A'..'Z' || c in '0'..'9' }.take(8) }, Modifier.fillMaxWidth(),
-                    label = "Pairing code", placeholder = "8 characters",
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false))
-                if (s is PhoneSend.State.Failed) ErrorNote(s.message)
-                GlassButton(if (connecting) "Connecting…" else "Connect", {
-                    link?.let { PhoneSend.connect(context, it.copy(ca = it.ca ?: scannedCa), code) }
-                }, Modifier.fillMaxWidth(), icon = R.drawable.ic_link, kind = ButtonKind.Primary,
-                    // beta79 (owner): the main button of a form is greyed out until its fields are filled.
-                    enabled = link != null && code.length == 8 && !connecting)
-            }
+        val s = state
+        val connecting = s is PhoneSend.State.Connecting
+        dev.nostafobic.prism.design.ButtonRow {
+            GlassButton("Scan QR code", scanner.camera, Modifier.weight(1f), icon = R.drawable.ic_scan, kind = ButtonKind.Primary, enabled = !connecting)
+            GlassButton("Screenshot", scanner.picture, Modifier.weight(1f), icon = R.drawable.ic_image, enabled = !connecting)
         }
+        GlassField(address, { address = it.trim().take(120); scannedCa = null }, Modifier.fillMaxWidth(), label = "Name or address", placeholder = "${HubName.NAME} or 192.168.1.5",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false), isError = address.length > 6 && link == null)
+        GlassField(code, { code = it.uppercase().filter { c -> c in 'A'..'Z' || c in '0'..'9' }.take(8) }, Modifier.fillMaxWidth(),
+            label = "Pairing code", placeholder = "8 characters",
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false))
+        if (s is PhoneSend.State.Failed) ErrorNote(s.message)
+        GlassButton(if (connecting) "Connecting…" else "Connect", {
+            link?.let { PhoneSend.connect(context, it.copy(ca = it.ca ?: scannedCa), code) }
+        }, Modifier.fillMaxWidth(), icon = R.drawable.ic_link, kind = ButtonKind.Primary,
+            // beta79 (owner): the main button of a form is greyed out until its fields are filled.
+            enabled = link != null && code.length == 8 && !connecting)
     }
 }
 
@@ -581,12 +578,13 @@ internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: 
         GlassPanel {
             SectionTitle("1 · Open the address", "On the other device, open one of these in a browser.")
             if (snapshot.urls.isEmpty()) WarningNote(snapshot.error.ifBlank { "Join Wi-Fi or turn on this phone's hotspot to get a local address." })
-            snapshot.urls.forEach { url ->
+            (listOfNotNull(snapshot.nameUrl.ifBlank { null }) + snapshot.urls).forEach { url ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.s)) {
                     PrismText(url, Modifier.weight(1f), style = Prism.type.headline)
                     dev.nostafobic.prism.design.CopyButton(url, kind = ButtonKind.Quiet)
                 }
             }
+            if (snapshot.nameUrl.isNotBlank()) Note(HubTrust.NAME)
             if (snapshot.urls.any { it.startsWith("http://") }) WarningNote(HubTrust.PLAIN)
             GlassDivider()
             SectionTitle("2 · Enter a pairing code", "Codes work once and last two minutes.")
@@ -603,6 +601,7 @@ internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: 
                 else "Off: browsers always get http://, even when the address is typed without it, so there's no warning. PRISM apps always encrypt.",
                 prefs.browserTls, { on -> store.setPreferences { it.copy(browserTls = on) } })
             Note(HubTrust.WHY)
+            Note(HubTrust.PHONES)
             // beta55 (owner): button rows share the width equally instead of wrapping at different widths.
             dev.nostafobic.prism.design.ButtonRow {
                 GlassButton("Share", {

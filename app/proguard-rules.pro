@@ -40,3 +40,7 @@
 # not drop or fold them.
 -keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
 -keep class org.schabi.newpipe.extractor.services.youtube.protos.** { *; }
+
+# 2.0.1 part 4 (N-320): phone pairing by EC J-PAKE (HubPake.kt) rebuilds the other phone's zero-knowledge proofs with
+# Bouncy Castle's package-private ECSchnorrZKP constructor, by reflection.
+-keepclassmembers class org.bouncycastle.crypto.agreement.ecjpake.ECSchnorrZKP { <init>(org.bouncycastle.math.ec.ECPoint, java.math.BigInteger); }

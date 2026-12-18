@@ -12,7 +12,7 @@ import java.net.URI
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Semaphore
 
-internal class HubRuntime(val context: Context, val port: Int = 7743) : HubRoutes {
+internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_PORT) : HubRoutes {
     companion object { const val STOP_WAIT_MS = 3_000L }
     override val access = HubAccess()
     val base = File(context.cacheDir, "local-hub").apply {
@@ -38,6 +38,13 @@ internal class HubRuntime(val context: Context, val port: Int = 7743) : HubRoute
     @Volatile private var closed = false
     /** beta71 (N-161): browsers reach the hub on Wi-Fi, hotspot and VPN addresses over plain HTTP. */
     private fun localUrls(hosts: Set<String>) = hosts.filter { it != "127.0.0.1" }.map { "http://$it:$port" }
+    /**
+     * 2.0.1 part 4 (item 18, N-320): the hub's name on the network (`qefto.local`), answered by multicast DNS on the
+     * phone only (not in the tests, which build their own [NameResponder]).
+     */
+    private val names = if (onAndroid && android.os.Build.FINGERPRINT != "robolectric") NameResponder(context).also { it.start() } else null
+    /** "http://qefto.local:31125" once the name is the hub's and it has a network; null otherwise. */
+    val nameUrl: String? get() = names?.name?.takeIf { urls.isNotEmpty() }?.let { "http://$it:$port" }
 
     init {
         access.removed = { who ->
@@ -53,12 +60,15 @@ internal class HubRuntime(val context: Context, val port: Int = 7743) : HubRoute
             urls = localUrls(hosts)
             return
         }
-        val certs = HubTls.open(context, hosts)
+        // The names it may take go in the certificate too, for browsers on https:// (Browser setup).
+        val certs = HubTls.open(context, hosts + HubName.candidates)
         servers.values.forEach { it.stop() }; servers.clear(); urls = emptyList()
         try {
             for (ip in hosts) {
                 // Loopback (this phone itself, and where a tunnel would arrive, N-167): HTTPS only there.
-                val listener = HubHttp(ip, port, certs.ssl, this, plainHttp = ip != "127.0.0.1", browserTls = { store.settings.value.browserTls })
+                val lan = ip != "127.0.0.1"
+                val listener = HubHttp(ip, port, certs.ssl, this, plainHttp = lan, browserTls = { store.settings.value.browserTls },
+                    localNames = { if (lan) setOfNotNull(names?.name?.let { "$it:$port" }) else emptySet() })
                 listener.start(20_000, true)
                 servers[ip] = listener
             }
@@ -78,7 +88,7 @@ internal class HubRuntime(val context: Context, val port: Int = 7743) : HubRoute
     fun close() {
         val handles = synchronized(this) {
             if (closed) return
-            closed = true; broadcast.stop(); tracks.close(); board.clear(); access.close()
+            closed = true; broadcast.stop(); tracks.close(); board.clear(); access.close(); names?.close()
             servers.values.forEach { it.stop() }; servers.clear()
             urls = emptyList(); tls = null; onRevoke = null
             running.values.snapshot() // beta42: safe while tasks end meanwhile
@@ -187,6 +197,8 @@ internal class HubRuntime(val context: Context, val port: Int = 7743) : HubRoute
         return obj("ok" to true)
     }
 }
+
+private val onAndroid = runCatching { Class.forName("dalvik.system.VMRuntime") }.isSuccess
 
 /** A copy to iterate while the original changes (beta42). */
 internal fun <T> Collection<T>.snapshot(): List<T> = ArrayList(this)

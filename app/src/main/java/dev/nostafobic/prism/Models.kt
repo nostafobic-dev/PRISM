@@ -142,7 +142,11 @@ data class Preferences(
     /** beta82 (N-189): browsers may use https:// on the hub (Browser setup › Encrypted in a browser); off, they get http://. */
     val browserTls: Boolean = false,
 ) {
-    companion object { const val HUB_PORT = 7743 }
+    companion object {
+        /** 2.0.1 part 4 (owner, item 18): 31125; 7743 until then ([OLD_HUB_PORT]). */
+        const val HUB_PORT = 31125
+        const val OLD_HUB_PORT = 7743
+    }
 
     /** The theme to force, or null to follow the phone. */
     val dark: Boolean? get() = when (theme) { "light" -> false; "dark" -> true; else -> null }
@@ -163,7 +167,7 @@ class GrabStore private constructor(context: Context) {
         prefs.getFloat("glassIntensity", 0.5f),
         prefs.getBoolean("liveBlur", true),
         prefs.getString("theme", "system") ?: "system",
-        prefs.getInt("hubPort", Preferences.HUB_PORT), prefs.getBoolean("showHidden", false),
+        movedHubPort(prefs), prefs.getBoolean("showHidden", false),
         prefs.getString("fileOrder", "-date") ?: "-date", prefs.getInt("largeMb", 100), prefs.getBoolean("toured", false),
         prefs.getBoolean("sideHoldHint", false),
         // rc12: a theme removed since it was saved opens as Light (Sorbet) or Dark (Polar, Afterhours, Signal).
@@ -253,6 +257,22 @@ class GrabStore private constructor(context: Context) {
             instance ?: GrabStore(context.applicationContext).also { instance = it }
         }
     }
+}
+
+/** Set once [movedHubPort] has run (2.0.1 part 4). */
+private const val PORT_MOVED = "hubPort31125"
+
+/**
+ * 2.0.1 part 4 (owner, item 18): the hub's default port is 31125 now. A phone still on the old default (7743) moves with
+ * it, once; a port the user chose stays.
+ */
+internal fun movedHubPort(prefs: android.content.SharedPreferences): Int {
+    if (!prefs.getBoolean(PORT_MOVED, false)) {
+        val edit = prefs.edit().putBoolean(PORT_MOVED, true)
+        if (prefs.getInt("hubPort", Preferences.OLD_HUB_PORT) == Preferences.OLD_HUB_PORT) edit.putInt("hubPort", Preferences.HUB_PORT)
+        edit.apply()
+    }
+    return prefs.getInt("hubPort", Preferences.HUB_PORT)
 }
 
 fun durationText(seconds: Long): String {

@@ -163,14 +163,14 @@ The hub turns your phone into a small private server for the devices around you:
 ### Connect a browser (laptop, tablet, PC)
 
 1. **Hub → Start**.
-2. On the other device, open the address the phone shows (like `http://192.168.1.20:7743`) in a browser on the **same Wi-Fi or hotspot**.
+2. On the other device, open the address the phone shows in a browser on the **same Wi-Fi or hotspot**: its name, `http://qefto.local:31125`, or its address with numbers (like `http://192.168.1.20:31125`), which works on every network.
 3. Type the **pairing code** from the phone, or scan the code's QR. The device stays paired for 4 hours.
 
 Browsers on your network use plain `http://`, and the page says so. **Hub → Browser setup** lets them use `https://` instead, once they trust the phone's certificate.
 
 ### Connect another phone with PRISM
 
-On the second phone: **Hub → Connect**, then scan the first phone's pairing QR code. PRISM phones always connect encrypted.
+On the second phone: **Hub → Join a hub**, then scan the first phone's pairing QR code, or type `qefto.local` (or its address) and its pairing code. The code proves both phones to each other without being sent, so a typed name is as safe as the QR code. Both phones need PRISM 2.0.1 or newer. PRISM phones always connect encrypted.
 
 ### Share
 

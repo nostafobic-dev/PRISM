@@ -28,8 +28,11 @@ internal data class Ticket(val code: String, val until: Long, val ttlMs: Long) {
     fun remaining(now: Long) = (until - now).coerceAtLeast(0)
 }
 
-/** What happened to a specific code, read from the server so the phone UI never guesses (F-02 §2.5). */
-internal enum class CodeStatus { Active, Used, Expired, Cancelled, Replaced }
+/**
+ * What happened to a specific code, read from the server so the phone UI never guesses (F-02 §2.5). [Refused]: a phone's
+ * pairing attempt with it failed (2.0.1 part 4), so the hub ended it and shows a new one.
+ */
+internal enum class CodeStatus { Active, Used, Expired, Cancelled, Replaced, Refused }
 
 /** Why a code was rejected. Recorded per scope for host-side diagnostics; never includes the code itself. */
 internal enum class CodeFailure { Wrong, Expired, Used }
@@ -57,6 +60,10 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
     private val wires = mutableMapOf<String, MutableSet<Closeable>>()
     val host = HubPeer("host", "PRISM phone", Long.MAX_VALUE)
     var removed: (String) -> Unit = {}
+    /** 2.0.1 part 4: phones pair by EC J-PAKE ([HubPake]); the runs in progress. */
+    val pake = PakeDesk(this, now)
+    /** When a PRISM phone too old for [HubPake] last tried to pair (owner: "Update PRISM on the other phone"); 0 if never. */
+    @Volatile var oldPhoneAt = 0L
 
     private fun token(): String = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also(rng::nextBytes))
 
@@ -137,6 +144,32 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         graced.entries.removeAll { it.value.until <= time }
     }
 
+    /**
+     * The live pairing code, for a phone's J-PAKE run ([PakeDesk]), which proves both phones know it without sending it.
+     * Nothing is consumed: a run that succeeds then calls [pair] with the same code; one that fails calls [failedPairing].
+     * Rate limits are the same as typing a code.
+     */
+    @Synchronized fun pairingSecret(client: String): String {
+        val time = now()
+        tries(client, time)
+        val live = listOfNotNull(tickets["pair"], graced["pair"]?.takeIf { it.until > time }).filter { it.until > time }
+        insist(live.isNotEmpty(), 403, "The code is incorrect or has expired.")
+        return live.first().code
+    }
+
+    /**
+     * A phone's J-PAKE run failed: a wrong code (or someone in the middle). It counts like a typed wrong code, and the
+     * owner's rule (2.0.1): the hub shows a new code, so each code gets one try. [code] is the one the run proved against.
+     */
+    @Synchronized fun failedPairing(client: String, code: String) {
+        val time = now()
+        runCatching { tries(client, time) }.getOrNull()?.add(time)
+        everyone.addLast(time)
+        failures["pair"] = CodeFailure.Wrong
+        if (tickets["pair"]?.code == code) { tickets.remove("pair"); ended["pair"] = code to CodeStatus.Refused }
+        if (graced["pair"]?.code == code) graced.remove("pair")
+    }
+
     @Synchronized fun pair(name: String, code: String, address: String, app: Boolean = false, plain: Boolean = false): String {
         val label = name.filter { !it.isISOControl() }.trim().take(48)
         insist(label.isNotBlank(), 400, "Enter a device name.")
@@ -177,7 +210,7 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
         removed(peerId)
     }
     @Synchronized fun close() {
-        sessions.clear(); tickets.clear(); graced.clear(); ended.clear(); failures.clear(); attempts.clear(); everyone.clear()
+        sessions.clear(); tickets.clear(); graced.clear(); ended.clear(); failures.clear(); attempts.clear(); everyone.clear(); pake.clear()
         wires.values.flatten().forEach { runCatching { it.close() } }; wires.clear()
     }
 }

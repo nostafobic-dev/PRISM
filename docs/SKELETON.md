@@ -117,7 +117,7 @@ PRISM's own FFmpeg runs Python's library folder first, as youtubedl-android does
 
 | Tab | Screen (in `HubScreen.kt` unless named) | Helpers |
 |---|---|---|
-| Hub | `HubHome` (start/stop, devices, connect), `JoinForm`, `PairSheet`, `QrDialog`/`QrImage`, `NoWifiCard`, `RemotePage` (Remote access), `BrowserSetupPage` | `HubViewModel.kt` (snapshot every 1.5 s while changing), `QrScan.kt` (live camera scanner, photo fallback), `HubTrust.kt` (certificate trust), `RemoteAccess.kt` (VPN/Tailscale only) |
+| Hub | `HubHome` (start/stop, devices, connect), `JoinForm`, `PairSheet`, `QrDialog`/`QrImage`, `NoWifiCard`, `RemotePage` (Remote access), `BrowserSetupPage` | `HubViewModel.kt` (snapshot every 1.5 s while changing), `QrScan.kt` (live camera scanner, photo fallback), `HubTrust.kt` (certificate trust), `RemoteAccess.kt` (VPN/Tailscale only), `PhoneSend.kt` (joining: `connect` → `HubName.reach` → `pake`) |
 | Share | `ShareScreen.kt` (`ShareTab`: views Send explorer (rc6: each place a page of its own in a `PageSwitch`, Send to pinned still) · Receive list (Retry) · Clipboard (beta94: `ClipboardPage` from `HubScreen.kt`, passed in)) | `Sharing.kt` (rooms: `HostRoom`, `JoinedRoom`, `ShareRoom`), `PhoneSend.kt` (HTTPS client to another PRISM phone), `IncomingFiles.kt` (accept/decline notice), `ShareNotices.kt` (`TransferRing`, `RoomNotices`, `ReceivedNotice`, `ShareActionReceiver`, `ShareNav`), `design/TransferRate.kt`, `HubBoard.kt` (the clipboard view's in-memory board) |
 | Broadcast | `SubTabs` Go live / Watch, `WatchPage` | `BroadcastActivity.kt` (studio), `BroadcastSession.kt` (items, viewers, watch party), `BroadcastMedia.kt` (picked files → items), `BroadcastTracks.kt` (FFmpeg audio/subtitle prep for browsers), screen cast: `ScreenCaster.kt` → `ScreenFeed.kt` → `ScreenCastService.kt`; watching in the app: `watch/WatchActivity.kt`, `watch/WatchClient.kt`, `watch/LiveDecoder.kt` |
 | Settings | `HubSettingsPage` (port, privacy, access) | `Models.kt` (`hubPort`, `browserTls`, …) |
@@ -132,7 +132,11 @@ HubService (foreground service) ── owns ──> HubRuntime (routes: state/ac
                                                │            static pages, /theme.css, /font/*.ttf; plain http on LAN, TLS when asked
                                                ├─ HubHello  "~PRISM/1" before TLS from PRISM apps (beta82)
                                                ├─ HubTls    CA + certificate, which interfaces it covers
-                                               ├─ HubAccess pairing codes, sessions, devices, rate limits
+                                               ├─ HubAccess pairing codes, sessions, devices, rate limits; 2.0.1 part 4: phones'
+                                               │            J-PAKE runs (`PakeDesk` in HubPake.kt, `POST /api/pake`), `oldPhoneAt`
+                                               ├─ HubPake   EC J-PAKE on the code, confirmations bound to the served chain, sealed key
+                                               ├─ NameResponder (HubName.kt) `qefto.local` by multicast DNS, multicast lock;
+                                               │            the joining phone's `HubName.ask`/`reach`; port 31125 (`movedHubPort`)
                                                ├─ HubLibrary offered/received files, 8 MiB chunks, SHA-256 as pieces arrive;
                                                │            rc17: space check (`capacity`, `noRoomMessage`), no size cap
                                                ├─ HubReceived files this phone accepts written straight into Received (rc17,
@@ -163,7 +167,8 @@ notices on every side via `IncomingFiles`/`ShareNotices`; rc4: send/receive noti
 `HubLifecycleTest`, `HubTrustTest`, `RemoteAccessTest`, `BroadcastTest`, `BoardPartyTest`, `ScreenFeedTest`,
 `PhoneTransferTest`, `WatchTest`, `Beta53Test`, `Beta55Test`, `Beta59Test`, `Beta60RemoteTest`, `Beta62Test`,
 `Beta68Test`, `Beta69Test`, `Beta71Test`, `Beta75Test`, `Beta81Test`, `Beta82Test`, `Beta83Test`, `Beta84Test`,
-`Beta91Test`, `Rc4Test` (sending/receiving notifications), `Rc17Test` + `Rc17SaveTest` (space check and message, files over 8 GiB, straight into Received, clean-up).
+`Beta91Test`, `Rc4Test` (sending/receiving notifications), `Rc17Test` + `Rc17SaveTest` (space check and message, files over 8 GiB, straight into Received, clean-up),
+`Part4Test` (J-PAKE pairing over real TLS, a wrong code, someone in the middle, old phones and hubs, the name's Host, mDNS answers and lookup; plain JVM: under Robolectric HubHttp takes its Android path), `Part4PortTest`, `Part4ScreensTest` (`part4-pair.png`, `part4-browsers.png`).
 
 ---
 
@@ -424,6 +429,8 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Hub won't start / address / certificate | `HubService.kt`, `HubRuntime.kt`, `HubTls.kt`, `HubScreen.kt` (`HubHome`, `startHub`) |
 | Browser can't pair / warning page / http vs https | `HubHttp.kt` (`session`, `upgrade`, `plainHttp`), `HubHello.kt`, `HubAccess.kt`, `assets/hub/hub.js` |
 | Phone ↔ phone send/receive, join a hub | `Sharing.kt`, `PhoneSend.kt`, `HubLibrary.kt`, `IncomingFiles.kt`, `ShareScreen.kt` |
+| A phone can't pair: "That code didn't work", "Update PRISM…", a new code after a wrong one | `PhoneSend.kt` (`pake`, `pakeStep`), `HubPake.kt` (`PakeDesk`), `HubAccess.kt` (`pairingSecret`, `failedPairing`, `oldPhoneAt`), `HubHttp.kt` (`/api/pake`, `/api/pair`), `HubScreen.kt` (`PairSheet`, `JoinForm`) |
+| `qefto.local` doesn't open, or opens the wrong hub | `HubName.kt` (`NameResponder`, `HubName.ask`/`reach`), `HubRuntime.kt` (`names`, `nameUrl`), `HubHttp.kt` (`localNames`), `HubTls` SANs |
 | Browser → phone upload slow or stuck | `assets/hub/transfer.js`, `digest.js`, `HubLibrary.kt` (`chunk`, `finish`) |
 | "Not enough free space" from the hub, a big file refused, a half-written file in Received | `HubLibrary.kt` (`capacity`, `noRoomMessage`, `accept`/`cancel` with the sink), `HubReceived.kt`, `Storage.kt` (`GrabFiles.begin`, `PendingSave`, `freeSpace`), `HubRuntime.kt` (`autoSave`) |
 | Received notice / Retry | `ShareNotices.kt`, `Sharing.kt` |

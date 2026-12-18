@@ -27,6 +27,8 @@ internal data class HubSnapshot(
     val ready: Boolean = false,
     val error: String = "",
     val urls: List<String> = emptyList(),
+    /** 2.0.1 part 4 (item 18): "http://qefto.local:31125" while the hub has its name; empty otherwise. */
+    val nameUrl: String = "",
     val peers: List<HubPeer> = emptyList(),
     val files: List<HubItem> = emptyList(),
     val offers: List<OfferRow> = emptyList(),
@@ -36,7 +38,7 @@ internal data class HubSnapshot(
     /** A live screen cast is running (N-28). */
     val broadcastScreen: Boolean = false,
     val viewers: Int = 0,
-    val port: Int = 7743,
+    val port: Int = Preferences.HUB_PORT,
     val clips: List<HubBoard.Clip> = emptyList(),
 )
 
@@ -71,6 +73,7 @@ internal class HubViewModel(app: Application, private val saved: SavedStateHandl
             ready = hub.tls != null,
             error = hub.startingError,
             urls = hub.urls,
+            nameUrl = hub.nameUrl.orEmpty(),
             peers = hub.access.peers().filter { it.id != "host" },
             files = hub.library.list("host").filter { it.owner == null },
             offers = hub.library.offered("host").map {
