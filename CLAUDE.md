@@ -5,7 +5,8 @@ Read `docs/NEXT_SESSION.md` › Now and the latest few Live log entries first (s
 ## Saving tokens (owner, 2026-12-11)
 - **One session per batch:** finish a batch, push, write the handoff in NEXT_SESSION, then stop and tell the owner to start a new session. Don't run several batches in one conversation.
 - **Long sessions:** once a conversation gets long (it has been compacted, or many big files and logs have been read), warn the owner that a new session will give better accuracy and code quality. Do it at the next safe stop: commit and push what passes, write the handoff in NEXT_SESSION, then say so plainly.
-- **Tests:** focused tests (`--tests '*X*'`) while working; the full suite once, before each APK.
+- **Long lists, one APK at the end (owner, 2026-12-18):** when the owner sends more bugs or features than one session can do, split them into parts, one part per session. Each part ends with the full suite, a commit and push to `main`, its lines in one CHANGELOG entry for the coming build (headed "not built yet", **Test this** included) and the handoff. No APK and no version bump per part. Once every part is done, bump the version, build, sign and send one APK. If an APK in the middle seems worth it (a fix the owner should check on the phone before the next part builds on it), ask the owner first.
+- **Tests:** focused tests (`--tests '*X*'`) while working; the full suite at the end of each part and before each APK.
 - **Screenshots:** crop to the part that changed (python/PIL into the scratchpad) before looking at it.
 - **Big files:** go by `docs/SKELETON.md`, then grep for the function; read line ranges, not whole files.
 
