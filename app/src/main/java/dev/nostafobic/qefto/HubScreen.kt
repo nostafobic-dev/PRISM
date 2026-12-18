@@ -1,0 +1,814 @@
+package dev.nostafobic.qefto
+
+import android.content.ClipData
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.MultiFormatWriter
+import dev.nostafobic.qefto.design.ButtonKind
+import dev.nostafobic.qefto.design.EmptyState
+import dev.nostafobic.qefto.design.GlassButton
+import dev.nostafobic.qefto.design.GlassChip
+import dev.nostafobic.qefto.design.GlowDot
+import dev.nostafobic.qefto.design.QeftoMotion
+import dev.nostafobic.qefto.design.qeftoClickable
+import dev.nostafobic.qefto.design.GlassDialog
+import dev.nostafobic.qefto.design.GlassDivider
+import dev.nostafobic.qefto.design.GlassField
+import dev.nostafobic.qefto.design.GlassSegmented
+import dev.nostafobic.qefto.design.GlassIconButton
+import dev.nostafobic.qefto.design.GlassPanel
+import dev.nostafobic.qefto.design.GlassProgress
+import dev.nostafobic.qefto.design.GlassSelect
+import dev.nostafobic.qefto.design.GlassStyle
+import dev.nostafobic.qefto.design.LocalToast
+import dev.nostafobic.qefto.design.Note
+import dev.nostafobic.qefto.design.WarningNote
+import dev.nostafobic.qefto.design.ErrorNote
+import dev.nostafobic.qefto.design.Qefto
+import dev.nostafobic.qefto.design.QeftoColors
+import dev.nostafobic.qefto.design.QeftoIcon
+import dev.nostafobic.qefto.design.QeftoRadius
+import dev.nostafobic.qefto.design.QeftoSpace
+import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.SectionTitle
+import dev.nostafobic.qefto.design.SectionCard
+import dev.nostafobic.qefto.design.StatusDot
+import dev.nostafobic.qefto.design.ToggleRow
+import dev.nostafobic.qefto.design.entrance
+import dev.nostafobic.qefto.design.glass
+import dev.nostafobic.qefto.design.qeftoFx
+import dev.nostafobic.qefto.design.rememberQeftoFx
+import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.QeftoPage
+import dev.nostafobic.qefto.ui.shell.SubTabs
+import dev.nostafobic.qefto.ui.shell.Destination
+import kotlinx.coroutines.delay
+import java.security.cert.X509Certificate
+
+/** Pages inside the Hub tab (beta59): the tab itself, browser setup and remote access. */
+private enum class HubInner { Home, Browsers, Remote }
+
+/** Starts this phone's hub. A phone that joined another hub leaves it first: one room at a time (beta59). */
+internal fun startHub(context: android.content.Context) {
+    if (PhoneSend.state.value is PhoneSend.State.Connected) PhoneSend.disconnect()
+    HubService.start(context)
+}
+
+@Composable
+internal fun HubScreen(store: GrabStore, prefs: Preferences, tab: Destination, go: (Destination) -> Unit, notifications: () -> Unit) {
+    val model: HubViewModel = viewModel()
+    val snapshot by model.snapshot.collectAsStateWithLifecycle()
+    val message by model.message.collectAsStateWithLifecycle()
+    val toast = LocalToast.current
+    LaunchedEffect(message) { if (message.isNotBlank()) { toast.show(message); model.say("") } }
+    var inner by rememberSaveable { mutableStateOf(HubInner.Home) }
+    // beta59 (owner): Broadcast is a tab of its own, with Go live and Watch side by side like Share's Send and Receive.
+    var watching by rememberSaveable { mutableStateOf(false) }
+
+    when (tab) {
+        // beta94: the clipboard is Share's third view (it was a tab of its own).
+        Destination.HubShare -> ShareTab(go) { if (snapshot.running) ClipboardPage(snapshot, model, null, title = "Share") else HubGate("Share", notifications) }
+        // rc8: Watch gets a red dot when the hub this phone joined goes live, until it's opened.
+        Destination.HubBroadcast -> SubTabs(listOf(false to "Go live", true to "Watch"), watching, { watching = it },
+            if (TabDots.dots.collectAsStateWithLifecycle().value.dot(DotSources.BROADCAST_WATCH)) setOf(true) else emptySet()) { watch ->
+            Looking(DotSources.BROADCAST_WATCH, watch)
+            if (watch) WatchPage(go) else BroadcastStudio(null)
+        }
+        Destination.HubSettings -> HubSettingsPage(store, prefs, snapshot)
+        else -> {
+            BackHandler(inner != HubInner.Home) { inner = HubInner.Home }
+            // beta64: Browser setup and Remote access come in from the right; back to the Hub tab, from the left.
+            dev.nostafobic.qefto.design.PageSwitch(inner, label = "Hub page", forward = { _, to -> to != HubInner.Home }) { page ->
+                when (page) {
+                    HubInner.Home -> HubHome(snapshot, open = { inner = it }, notifications)
+                    HubInner.Browsers -> if (snapshot.running) BrowserSetupPage(snapshot, model) { inner = HubInner.Home }
+                        else HubGate("Browsers", notifications) { inner = HubInner.Home }
+                    HubInner.Remote -> RemotePage(snapshot, back = { inner = HubInner.Home })
+                }
+            }
+        }
+    }
+}
+/** Hub settings (N-39): the port and what the hub keeps. */
+@Composable
+private fun HubSettingsPage(store: GrabStore, prefs: Preferences, snapshot: HubSnapshot) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    var port by rememberSaveable(prefs.hubPort) { mutableStateOf(prefs.hubPort.toString()) }
+    val number = port.toIntOrNull()
+    val valid = number != null && number in 1024..65535
+    QeftoPage {
+        LargeTitle("Settings", "How the hub listens and shares.")
+        SectionCard("Port", detail = "Browsers open http://this-phone:${prefs.hubPort}", icon = R.drawable.ic_wifi) {
+            Note("Change it if another app already uses ${Preferences.HUB_PORT}, or your network blocks it. Any number from 1024 to 65535.")
+            Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
+                GlassField(port, { port = it.filter(Char::isDigit).take(5) }, Modifier.weight(1f), placeholder = Preferences.HUB_PORT.toString(),
+                    isError = port.length >= 4 && !valid, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                GlassButton("Save", {
+                    store.setPreferences { it.copy(hubPort = number!!) }
+                    if (snapshot.running) { HubService.stop(context); HubService.start(context); toast.show("Hub restarted on port $number") }
+                    else toast.show("The hub will use port $number")
+                }, kind = ButtonKind.Primary, enabled = valid && number != prefs.hubPort)
+            }
+            if (prefs.hubPort != Preferences.HUB_PORT) GlassButton("Back to ${Preferences.HUB_PORT}", {
+                port = Preferences.HUB_PORT.toString()
+                store.setPreferences { it.copy(hubPort = Preferences.HUB_PORT) }
+                if (snapshot.running) { HubService.stop(context); HubService.start(context) }
+            }, Modifier.fillMaxWidth(), icon = dev.nostafobic.qefto.R.drawable.ic_reset, kind = ButtonKind.Secondary)
+            Note("Paired browsers need the new address after a change; scan the QR code on the Hub tab again.")
+        }
+        SectionCard("Privacy", icon = R.drawable.ic_shield) {
+            Note("The hub only answers devices that entered this phone's pairing code. Shared files, clipboard items and sessions are kept in memory and cleared when the hub stops.")
+            if (snapshot.running) GlassButton("Stop the hub", { HubService.stop(context) }, Modifier.fillMaxWidth(), icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
+        }
+    }
+}
+
+/** Shown instead of a blank page when a section needs this phone's hub (audit F-08). */
+@Composable
+private fun HubGate(title: String, notifications: () -> Unit, back: (() -> Unit)? = null) {
+    val context = LocalContext.current
+    val joined by PhoneSend.state.collectAsStateWithLifecycle()
+    QeftoPage {
+        LargeTitle(title, onBack = back)
+        if (joined is PhoneSend.State.Connected) EmptyState(R.drawable.ic_hub, "This works on the hub phone",
+            "For now, the shared clipboard is on the phone that runs the hub, and in browsers paired with it.")
+        else EmptyState(R.drawable.ic_hub, "Start the hub", "This section works while this phone's hub is running.") {
+            GlassButton("Start hub", { startHub(context); notifications() }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Home (beta59, owner): the hub's state and connecting are one panel; the devices and remote access are here too.
+// ---------------------------------------------------------------------------------------------
+
+private enum class HubStatus { Off, Starting, Running, Attention, Joined }
+
+@Composable
+private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notifications: () -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val fx = rememberQeftoFx()
+    val joinState by PhoneSend.state.collectAsStateWithLifecycle()
+    val devices by Sharing.devices.collectAsStateWithLifecycle()
+    val link = (joinState as? PhoneSend.State.Connected)?.link
+    var qr by remember { mutableStateOf("") }
+    var pairing by remember { mutableStateOf(false) }
+    var ending by remember { mutableStateOf<HubPeer?>(null) }
+    val wifi = rememberOnWifi()
+    // Pull down to look for the phone's addresses again (Wi-Fi changed, hotspot on, VPN up).
+    dev.nostafobic.qefto.design.PullToRefresh({ kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { HubService.current.value?.refresh() } } }) {
+    QeftoPage {
+        LargeTitle("Hub", "One phone runs the hub. Nearby phones and browsers connect to it once, then share with each other.")
+        GlassPanel(Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.card))) {
+            // beta53: the state's dot changes colour and rings once when it changes, the words roll over, and the
+            // buttons trade places.
+            val status = when {
+                link != null -> HubStatus.Joined
+                !snapshot.running -> HubStatus.Off
+                snapshot.ready -> HubStatus.Running
+                snapshot.error.isNotBlank() -> HubStatus.Attention
+                else -> HubStatus.Starting
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                dev.nostafobic.qefto.design.StateDot(when (status) {
+                    HubStatus.Off -> QeftoColors.Faint
+                    HubStatus.Starting -> QeftoColors.Caution
+                    HubStatus.Running, HubStatus.Joined -> QeftoColors.Mint
+                    HubStatus.Attention -> QeftoColors.Fault
+                }, status)
+                AnimatedContent(status, Modifier.weight(1f), transitionSpec = {
+                    (slideInVertically(spring(dampingRatio = 0.85f, stiffness = 420f)) { it / 3 } + fadeIn(tween(200, delayMillis = 40))) togetherWith
+                        (slideOutVertically(tween(160)) { -it / 4 } + fadeOut(tween(120))) using androidx.compose.animation.SizeTransform(clip = false)
+                }, label = "Hub status") { shown ->
+                    Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+                        QeftoText(when (shown) {
+                            HubStatus.Off -> "Hub is off"
+                            HubStatus.Running -> "Hub is running"
+                            HubStatus.Attention -> "Hub needs attention"
+                            HubStatus.Starting -> "Starting…"
+                            HubStatus.Joined -> "Connected to a hub"
+                        }, style = Qefto.type.headline)
+                        Note(when {
+                            shown == HubStatus.Joined -> "${link?.hostPort.orEmpty()} · " + when (devices.size) { 0 -> "nobody else yet"; 1 -> "1 device"; else -> "${devices.size} devices" }
+                            shown == HubStatus.Off -> "Start it here, or join the hub on another phone below."
+                            snapshot.urls.isEmpty() -> snapshot.error.ifBlank { "Join Wi-Fi or turn on this phone's hotspot to get a local address." }
+                            else -> when (snapshot.peers.size) { 0 -> "No devices yet"; 1 -> "1 device connected"; else -> "${snapshot.peers.size} devices connected" }
+                        })
+                    }
+                }
+                AnimatedContent(status == HubStatus.Off, transitionSpec = {
+                    (scaleIn(dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.8f) + fadeIn(tween(160))) togetherWith
+                        (scaleOut(tween(140), targetScale = 0.85f) + fadeOut(tween(120))) using androidx.compose.animation.SizeTransform(clip = false)
+                }, label = "Hub switch") { off ->
+                    when {
+                        off -> GlassButton("Start", { startHub(context); notifications(); fx.start() }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
+                        link != null -> GlassButton("Disconnect", { PhoneSend.disconnect(); toast.show("Disconnected from the hub") }, kind = ButtonKind.Danger)
+                        else -> GlassButton("Stop", { HubService.stop(context) }, icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
+                    }
+                }
+            }
+            androidx.compose.animation.AnimatedVisibility(link == null && snapshot.urls.isNotEmpty(),
+                enter = expandVertically(spring(dampingRatio = 0.9f, stiffness = 380f)) + fadeIn(tween(220, delayMillis = 80)),
+                exit = shrinkVertically(tween(220)) + fadeOut(tween(140))) {
+                FlowRowSpaced {
+                    // 2.0.1 part 4 (item 18): the hub's name first, while it has one; the addresses always work.
+                    (listOfNotNull(snapshot.nameUrl.ifBlank { null }) + snapshot.urls).forEach { url ->
+                        GlassButton(url, { qr = url }, Modifier.entrance(), icon = R.drawable.ic_scan, kind = ButtonKind.Secondary)
+                    }
+                }
+            }
+            // Connecting: hosting shows the pairing code; otherwise this phone can join the hub on another one.
+            if (link == null) {
+                GlassDivider()
+                AnimatedContent(snapshot.running, transitionSpec = {
+                    (fadeIn(tween(220, delayMillis = 60)) + expandVertically(spring(dampingRatio = 0.9f, stiffness = 380f))) togetherWith
+                        (fadeOut(tween(120)) + shrinkVertically(tween(200))) using androidx.compose.animation.SizeTransform(clip = false)
+                }, label = "Connect") { hosting ->
+                    Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+                        if (hosting) {
+                            SectionTitle("Connect a device", "Pairing happens once. On a QEFTO phone: Hub › Scan QR code. In a browser: open an address above, then type the code.")
+                            dev.nostafobic.qefto.design.ButtonRow {
+                                GlassButton("Pairing code", { pairing = true }, Modifier.weight(1f), icon = R.drawable.ic_shield, kind = ButtonKind.Primary, enabled = snapshot.ready)
+                                GlassButton("Browser setup", { open(HubInner.Browsers) }, Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Link)
+                            }
+                        } else JoinForm()
+                    }
+                }
+            }
+        }
+        if (snapshot.running && link == null && (!wifi || snapshot.urls.isEmpty())) NoWifiCard(snapshot.urls.isNotEmpty()) { open(HubInner.Remote) }
+        // beta59 (owner): the devices moved here from their own tab.
+        if (snapshot.running && link == null) GlassPanel {
+            SectionTitle("Devices", "Connected with a pairing code. A session ends after four hours, or when you end it.")
+            if (snapshot.peers.isEmpty()) Note("Nobody yet. Tap Pairing code and scan it on the other phone, or type it in a browser.")
+            snapshot.peers.forEachIndexed { index, peer ->
+                if (index > 0) GlassDivider()
+                Row(Modifier.entrance(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+                    dev.nostafobic.qefto.design.StateDot(QeftoColors.Mint, true)
+                    Column(Modifier.weight(1f)) {
+                        QeftoText(peer.name, style = Qefto.type.headline)
+                        Note(if (peer.app) "QEFTO phone" else "Browser")
+                    }
+                    GlassButton("End", { ending = peer }, icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
+                }
+            }
+        }
+        if (link != null) GlassPanel {
+            SectionTitle("Devices", "Everyone in this hub. Send to any of them in the Share tab.")
+            if (devices.isEmpty()) Note("Looking…")
+            devices.forEachIndexed { index, device ->
+                if (index > 0) GlassDivider()
+                Row(Modifier.entrance(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+                    dev.nostafobic.qefto.design.StateDot(QeftoColors.Mint, true)
+                    Column(Modifier.weight(1f)) {
+                        QeftoText(senderName(device.id, device.name), style = Qefto.type.headline)
+                        Note(when { device.host -> "Runs the hub"; device.app -> "QEFTO phone"; else -> "Browser" })
+                    }
+                }
+            }
+        }
+        if (link == null) Tile("Remote access", "Reach this hub away from home with Tailscale", R.drawable.ic_link, Modifier.fillMaxWidth(), wide = true) {
+            open(HubInner.Remote)
+        }
+    }
+    }
+    if (qr.isNotEmpty()) QrDialog(qr) { qr = "" }
+    if (pairing) PairSheet(snapshot) { pairing = false }
+    ending?.let { peer ->
+        GlassDialog(onDismiss = { ending = null }, title = "Disconnect ${peer.name}?", actions = {
+            GlassButton("Keep", { ending = null }, icon = dev.nostafobic.qefto.R.drawable.ic_check, kind = ButtonKind.Quiet)
+            GlassButton("Disconnect", { HubService.current.value?.access?.revoke(peer.id); toast.show("${peer.name} disconnected"); ending = null }, kind = ButtonKind.Danger)
+        }) { Note("This ends its session, transfers and streams at once. It needs a new pairing code to come back.") }
+    }
+}
+
+/**
+ * The pairing code (beta59, owner: pairing happens once, here). A QEFTO phone scans the QR code, which carries this
+ * phone's address, its certificate's fingerprint and the code; a browser types the code. While it's open, a fresh code
+ * appears when one is used or runs out, so several devices can pair in a row. Done only hides it.
+ */
+@Composable
+internal fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
+    val hub by HubService.current.collectAsStateWithLifecycle()
+    var code by remember(hub) { mutableStateOf<Ticket?>(null) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    var paired by remember { mutableStateOf(0) }
+    // 2.0.1 part 4: a phone's attempt that didn't prove the code ends it (owner), and a phone on PRISM 2.0.0 or older
+    // can't pair any more; both are said here.
+    var refused by remember { mutableStateOf(false) }
+    var oldPhone by remember { mutableStateOf(false) }
+    val opened = remember { System.currentTimeMillis() }
+    val fx = rememberQeftoFx()
+    LaunchedEffect(hub) {
+        val access = hub?.access ?: return@LaunchedEffect
+        while (true) {
+            now = System.currentTimeMillis()
+            val current = code
+            val status = current?.let { access.status("pair", it.code) }
+            if (status == CodeStatus.Used) { paired++; refused = false; oldPhone = false; fx.success() }
+            if (status == CodeStatus.Refused) refused = true
+            if (access.oldPhoneAt >= opened) oldPhone = true
+            if (current == null || status != CodeStatus.Active) code = access.issue("pair")
+            delay(500)
+        }
+    }
+    var chosen by rememberSaveable { mutableStateOf("") }
+    val url = snapshot.urls.firstOrNull { it == chosen } ?: snapshot.urls.firstOrNull().orEmpty()
+    GlassDialog(onDismiss = onClose, title = "Pair a device", actions = { GlassButton("Done", onClose, kind = ButtonKind.Primary) }) {
+        val ticket = code
+        if (url.isEmpty() || ticket == null || snapshot.fingerprint.isBlank()) WarningNote("Join Wi-Fi or turn on this phone's hotspot first, so other devices can reach it.")
+        else {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                QrImage(PhoneLink.of(url, snapshot.fingerprint, ticket.code), "QR code to connect a phone to this hub", Modifier.fillMaxWidth(0.62f))
+            }
+            Note("QEFTO phone: Hub › Scan QR code, or type " + (snapshot.nameUrl.ifBlank { url }).removePrefix("http://") +
+                " and the code. Browser: open " + snapshot.nameUrl.ifBlank { url } + " and type the code.")
+            if (oldPhone) WarningNote("A phone with PRISM, QEFTO's old name, tried to connect. Install QEFTO on that phone.")
+            else if (refused) WarningNote("A phone tried a code that didn't match, so this is a new one.")
+            if (snapshot.urls.size > 1) GlassSelect("Network", url, snapshot.urls.map { it to it }, { chosen = it })
+            dev.nostafobic.qefto.design.CodeBoxes(ticket.code, Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.control)))
+            // beta62 (owner): the code can be copied, as on the broadcast's viewer code.
+            dev.nostafobic.qefto.design.CopyButton(ticket.code, Modifier.fillMaxWidth(), label = "Copy code")
+            val left = ((ticket.until - now) / 1000).coerceAtLeast(0)
+            Note("Works once · ${left}s · a new code appears when it's used or runs out" + if (paired > 0) " · $paired paired" else "", QeftoColors.Mint)
+            GlassProgress(((ticket.until - now).toFloat() / ticket.ttlMs).coerceIn(0f, 1f))
+        }
+    }
+}
+
+/**
+ * Joining the hub on another phone (beta59, owner): scan its QR code (or a screenshot of it), or type its name or address
+ * and pairing code. 2.0.1 part 4 (N-320): the code proves the other phone ([HubPake]), so a typed address no longer
+ * stops at a fingerprint to compare.
+ */
+@Composable
+private fun JoinForm() {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val state by PhoneSend.state.collectAsStateWithLifecycle()
+    var address by rememberSaveable { mutableStateOf("") }
+    var code by rememberSaveable { mutableStateOf("") }
+    // The fingerprint from a scanned QR code, kept while the address it came with stays unchanged.
+    var scannedCa by rememberSaveable { mutableStateOf<String?>(null) }
+    val link = PhoneLink.parse(address)
+    val scanner = rememberQrScanner(onText = { text ->
+        val scanned = PhoneLink.parse(text)
+        if (scanned == null || scanned.ca == null) toast.show("That QR code isn't a QEFTO hub's pairing code.")
+        else {
+            address = scanned.hostPort; scannedCa = scanned.ca
+            scanned.code?.let { code = it; PhoneSend.connect(context, scanned, it) }
+        }
+    }, onFail = { toast.show(it) })
+    Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+        SectionTitle("Join a hub", "Connect once to the phone that runs the hub: same Wi-Fi, its hotspot, or a VPN.")
+        val s = state
+        val connecting = s is PhoneSend.State.Connecting
+        dev.nostafobic.qefto.design.ButtonRow {
+            GlassButton("Scan QR code", scanner.camera, Modifier.weight(1f), icon = R.drawable.ic_scan, kind = ButtonKind.Primary, enabled = !connecting)
+            GlassButton("Screenshot", scanner.picture, Modifier.weight(1f), icon = R.drawable.ic_image, enabled = !connecting)
+        }
+        GlassField(address, { address = it.trim().take(120); scannedCa = null }, Modifier.fillMaxWidth(), label = "Name or address", placeholder = "${HubName.NAME} or 192.168.1.5",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false), isError = address.length > 6 && link == null)
+        GlassField(code, { code = it.uppercase().filter { c -> c in 'A'..'Z' || c in '0'..'9' }.take(8) }, Modifier.fillMaxWidth(),
+            label = "Pairing code", placeholder = "8 characters",
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters, autoCorrectEnabled = false))
+        if (s is PhoneSend.State.Failed) ErrorNote(s.message)
+        GlassButton(if (connecting) "Connecting…" else "Connect", {
+            link?.let { PhoneSend.connect(context, it.copy(ca = it.ca ?: scannedCa), code) }
+        }, Modifier.fillMaxWidth(), icon = R.drawable.ic_link, kind = ButtonKind.Primary,
+            // beta79 (owner): the main button of a form is greyed out until its fields are filled.
+            enabled = link != null && code.length == 8 && !connecting)
+    }
+}
+
+/**
+ * Broadcast › Watch. beta69 (owner: "remove the broadcast link sharing completely, users now need to connect first and
+ * then they can watch"): the broadcast on the hub this phone joined in Hub › Connect, ready to watch; nothing to scan or
+ * type. A phone that isn't connected is sent to connect first; the hub's own phone broadcasts from Go live.
+ */
+@Composable
+private fun WatchPage(go: (Destination) -> Unit) {
+    val context = LocalContext.current
+    val room by Sharing.room.collectAsStateWithLifecycle()
+    val live by Sharing.broadcast.collectAsStateWithLifecycle()
+    QeftoPage {
+        LargeTitle("Broadcast", "Watch the hub's videos or live screen, here in QEFTO.")
+        val shown = live
+        when {
+            room == null -> EmptyState(R.drawable.ic_hub, "Connect to a hub first",
+                "Broadcasts play on the devices connected to the hub. Join it in Hub › Connect, then come back here.") {
+                GlassButton("Connect to a hub", { go(Destination.Hub) }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
+            }
+            room is HostRoom -> EmptyState(R.drawable.ic_cast, "This phone is the hub",
+                "The devices connected to it watch what you broadcast. Start one in Go live.")
+            shown == null -> EmptyState(R.drawable.ic_cast, "No broadcast right now", "When the hub's phone starts one, it appears here.")
+            else -> GlassPanel(Modifier.entrance()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+                    if (shown.screen || shown.party) dev.nostafobic.qefto.design.LiveBadge() else StatusDot(QeftoColors.Mint)
+                    QeftoText(shown.title, Modifier.weight(1f), style = Qefto.type.title, maxLines = 2)
+                }
+                Note(when {
+                    shown.screen -> "Live screen from the hub's phone"
+                    shown.party -> "Watch party on: everyone watches together, the host picks and plays"
+                    else -> "${shown.files} video${if (shown.files == 1) "" else "s"} to watch"
+                })
+                GlassButton(if (shown.screen || shown.party) "Watch live" else "Watch", { dev.nostafobic.qefto.watch.WatchActivity.open(context, shown.id) },
+                    Modifier.fillMaxWidth(), icon = R.drawable.ic_play, kind = ButtonKind.Primary)
+            }
+        }
+        Note("Only devices connected to the hub can watch, through the same secure connection they share files on.")
+    }
+}
+
+@Composable
+private fun Tile(title: String, detail: String, icon: Int, modifier: Modifier, wide: Boolean = false, live: Boolean = false,
+    status: String? = null, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(QeftoRadius.tile)
+    Box(
+        // rc27 (owner: compact box-shaped buttons): a wide tile is as tall as a kind tile, its words beside its icon.
+        modifier.entrance().heightIn(min = if (wide) KIND_TILE_HEIGHT else 132.dp)
+            .qeftoClickable(label = "Open $title", depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = onClick)
+            .glass(shape, Qefto.glass, button = true)
+            .padding(if (wide) androidx.compose.foundation.layout.PaddingValues(horizontal = KIND_TILE_SIDE, vertical = QeftoSpace.m)
+                else androidx.compose.foundation.layout.PaddingValues(QeftoSpace.l))
+            .semantics { contentDescription = "$title. $detail" },
+    ) {
+        if (wide) Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m),
+            verticalAlignment = Alignment.CenterVertically) {
+            IconWell(icon)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+                QeftoText(title, style = Qefto.type.headline)
+                Note(detail)
+            }
+            when {
+                live -> GlassChip("Live", leading = { GlowDot(QeftoColors.Mint) })
+                status != null -> GlassChip(status)
+                else -> QeftoIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
+            }
+        } else Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconWell(icon)
+                Box(Modifier.weight(1f))
+                if (live) StatusDot(QeftoColors.Mint)
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+                QeftoText(title, style = Qefto.type.headline)
+                Note(detail)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FlowRowSpaced(content: @Composable () -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) { content() }
+}
+
+@Composable
+internal fun QrDialog(text: String, onClose: () -> Unit) {
+    GlassDialog(onDismiss = onClose, title = "Scan to open", actions = { GlassButton("Done", onClose, kind = ButtonKind.Primary) }) {
+        QrImage(text, "QR code for $text", Modifier.fillMaxWidth())
+        QeftoText(text, style = Qefto.type.callout)
+        dev.nostafobic.qefto.design.CopyButton(text, label = "Copy address")
+    }
+}
+
+/** A QR code, dark on white in both themes so every camera reads it. */
+@Composable
+internal fun QrImage(text: String, description: String, modifier: Modifier = Modifier) {
+    val image = remember(text) {
+        val code = MultiFormatWriter().encode(text, BarcodeFormat.QR_CODE, 512, 512)
+        val pixels = IntArray(code.width * code.height) { i -> if (code[i % code.width, i / code.width]) android.graphics.Color.BLACK else android.graphics.Color.WHITE }
+        Bitmap.createBitmap(pixels, code.width, code.height, Bitmap.Config.ARGB_8888).asImageBitmap()
+    }
+    Image(image, description, modifier.aspectRatio(1f).glass(RoundedCornerShape(22.dp), GlassStyle.Clear, raised = false).padding(QeftoSpace.s))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Connect + Trust
+// ---------------------------------------------------------------------------------------------
+
+/** Hub › Browser setup: trusting this phone's certificate in a browser, its addresses, and the pairing code. */
+@Composable
+internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: () -> Unit) {
+    val context = LocalContext.current
+    var exporting by remember { mutableStateOf<X509Certificate?>(null) }
+    val exportCa = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pkix-cert")) { uri ->
+        val cert = exporting
+        if (uri != null && cert != null) model.work {
+            requireNotNull(context.contentResolver.openOutputStream(uri, "wt")).use { it.write(cert.encoded) }
+            "Certificate saved. Install it as a trusted CA on the other device."
+        }
+    }
+    var platformName by rememberSaveable { mutableStateOf(HubTrust.Platform.Android.name) }
+    val platform = HubTrust.Platform.valueOf(platformName)
+    val toast = LocalToast.current
+    QeftoPage {
+        LargeTitle("Browser setup", "Connect a computer or any browser on the same network.", onBack = back)
+        var pairing by remember { mutableStateOf(false) }
+        if (pairing) PairSheet(snapshot) { pairing = false }
+        // beta71 (owner, N-161): browsers on Wi-Fi, the hotspot or a VPN use plain http://, so trusting the certificate
+        // moved below as the encrypted way (optional).
+        GlassPanel {
+            SectionTitle("1 · Open the address", "On the other device, open one of these in a browser.")
+            if (snapshot.urls.isEmpty()) WarningNote(snapshot.error.ifBlank { "Join Wi-Fi or turn on this phone's hotspot to get a local address." })
+            (listOfNotNull(snapshot.nameUrl.ifBlank { null }) + snapshot.urls).forEach { url ->
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+                    QeftoText(url, Modifier.weight(1f), style = Qefto.type.headline)
+                    dev.nostafobic.qefto.design.CopyButton(url, kind = ButtonKind.Quiet)
+                }
+            }
+            if (snapshot.nameUrl.isNotBlank()) Note(HubTrust.NAME)
+            if (snapshot.urls.any { it.startsWith("http://") }) WarningNote(HubTrust.PLAIN)
+            GlassDivider()
+            SectionTitle("2 · Enter a pairing code", "Codes work once and last two minutes.")
+            GlassButton("Pairing code", { pairing = true }, icon = R.drawable.ic_shield, kind = ButtonKind.Primary, enabled = snapshot.ready)
+        }
+        GlassPanel {
+            SectionTitle("Encrypted in a browser", "Optional. Once on each device.")
+            // beta82 (owner, N-189): off by default, so a browser that tries https:// first (Brave, Chrome when the address
+            // is typed without http://) is turned away and opens the http:// page with no warning.
+            val store = remember { GrabStore.get(context) }
+            val prefs by store.settings.collectAsStateWithLifecycle()
+            ToggleRow("Let browsers use https://",
+                if (prefs.browserTls) "On: browsers that trust this phone's certificate can use https://. Others may show a warning when they try https:// first."
+                else "Off: browsers always get http://, even when the address is typed without it, so there's no warning. QEFTO apps always encrypt.",
+                prefs.browserTls, { on -> store.setPreferences { it.copy(browserTls = on) } })
+            Note(HubTrust.WHY)
+            Note(HubTrust.PHONES)
+            // beta55 (owner): button rows share the width equally instead of wrapping at different widths.
+            dev.nostafobic.qefto.design.ButtonRow {
+                GlassButton("Share", {
+                    model.work { hub ->
+                        val cert = requireNotNull(hub.tls).ca.encoded
+                        val file = java.io.File(context.cacheDir, "hub-trust/${HubTrust.FILE}")
+                        file.parentFile?.mkdirs(); file.writeBytes(cert)
+                        val uri = GrabFiles.uriFor(context, file)
+                        val share = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/pkix-cert"; putExtra(Intent.EXTRA_STREAM, uri)
+                            clipData = ClipData.newRawUri("QEFTO public certificate", uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        context.startActivity(Intent.createChooser(share, "Share public certificate").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        ""
+                    }
+                }, Modifier.weight(1f), icon = R.drawable.ic_link, enabled = snapshot.ready)
+                GlassButton("Save .cer", {
+                    exporting = model.runtime.value?.tls?.ca; exportCa.launch(HubTrust.FILE)
+                }, Modifier.weight(1f), icon = R.drawable.ic_download, enabled = snapshot.ready)
+            }
+            if (snapshot.fingerprint.isNotBlank()) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+                        QeftoText("SHA-256 fingerprint: check it matches on the other device", style = Qefto.type.caption, color = QeftoColors.Muted)
+                        Column { HubTrust.fingerprintLines(snapshot.fingerprint).forEach { QeftoText(it, style = Qefto.type.caption, color = QeftoColors.Silver) } }
+                    }
+                    GlassIconButton(R.drawable.ic_copy, "Copy fingerprint", {
+                        context.getSystemService(android.content.ClipboardManager::class.java)
+                            ?.setPrimaryClip(ClipData.newPlainText("QEFTO certificate fingerprint", snapshot.fingerprint))
+                        toast.show("Fingerprint copied")
+                    })
+                }
+            }
+            GlassDivider()
+            QeftoText("Steps for the other device", style = Qefto.type.headline)
+            GlassSegmented(HubTrust.Platform.entries.map { it to it.label }, platform, { platformName = it.name }, Modifier.fillMaxWidth())
+            HubTrust.steps(platform).forEachIndexed { index, step ->
+                Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+                    QeftoText("${index + 1}.", style = Qefto.type.callout, color = QeftoColors.Muted)
+                    QeftoText(step, Modifier.weight(1f), style = Qefto.type.callout)
+                }
+            }
+            HubTrust.secureAddresses(snapshot.urls).takeIf { it.isNotEmpty() }?.let { secure ->
+                Note("Then open the https:// address instead: " + secure.joinToString(", ") + ".")
+            }
+            WarningNote("Never tap through the browser warning on a network you don't trust. If the fingerprint doesn't match, don't install the file.")
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Clipboard (shared text and links)
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun ClipboardPage(snapshot: HubSnapshot, model: HubViewModel, back: (() -> Unit)?, title: String = "Clipboard") {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    var text by rememberSaveable { mutableStateOf("") }
+    QeftoPage {
+        LargeTitle(title, "Send text and links between this phone and paired browsers. Cleared when the hub stops.", onBack = back)
+        GlassPanel {
+            GlassField(text, { text = it.take(HubBoard.MAX_CHARS) }, label = "Text or link", placeholder = "Type or paste here", singleLine = false)
+            dev.nostafobic.qefto.design.ButtonRow {
+                GlassButton("Send", { if (model.postClip(text)) { text = ""; toast.show("Shared with paired devices") } }, Modifier.weight(1f),
+                    icon = R.drawable.ic_link, kind = ButtonKind.Primary, enabled = text.isNotBlank())
+                GlassButton("Paste", {
+                    context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.coerceToText(context)
+                        ?.toString()?.let { text = it.take(HubBoard.MAX_CHARS) }
+                }, Modifier.weight(1f), icon = R.drawable.ic_clipboard, kind = ButtonKind.Secondary)
+            }
+        }
+        if (snapshot.clips.isEmpty()) EmptyState(R.drawable.ic_clipboard, "Nothing shared yet", "Items sent from here or from a paired browser appear on every device.")
+        snapshot.clips.forEach { clip ->
+            GlassPanel {
+                Note("From ${if (clip.fromId == "host") "this phone" else clip.fromName}")
+                QeftoText(clip.text, style = Qefto.type.body, maxLines = 12)
+                dev.nostafobic.qefto.design.ButtonRow {
+                    GlassButton("Copy", {
+                        context.getSystemService(android.content.ClipboardManager::class.java)
+                            ?.setPrimaryClip(ClipData.newPlainText("QEFTO", clip.text))
+                        toast.show("Copied")
+                    }, Modifier.weight(1f), icon = R.drawable.ic_copy)
+                    normalizedLink(clip.text)?.takeIf { clip.text.trim().startsWith("http") }?.let { url ->
+                        GlassButton("Open", { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_chevron, kind = ButtonKind.Secondary)
+                    }
+                    GlassButton("Remove", { model.removeClip(clip.id) }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_trash, kind = ButtonKind.Danger)
+                }
+            }
+        }
+    }
+}
+
+/** Not on Wi-Fi (owner, beta11): join one, turn on the hotspot, or use remote access. */
+@Composable
+private fun NoWifiCard(hasAddress: Boolean, remote: () -> Unit) {
+    val context = LocalContext.current
+    GlassPanel {
+        SectionTitle("Not on Wi-Fi", if (hasAddress) "If this phone's hotspot is on, the other phone can join it and connect with a pairing code."
+            else "Both phones need to be on the same network.")
+        Note("Join the same Wi-Fi as the other phone, or turn on this phone's hotspot and connect the other phone to it. Far apart? Use remote access.")
+        dev.nostafobic.qefto.design.ButtonRow {
+            GlassButton("Wi-Fi", { openWifiSettings(context) }, Modifier.weight(1f), icon = R.drawable.ic_wifi)
+            GlassButton("Hotspot", { openHotspotSettings(context) }, Modifier.weight(1f), icon = R.drawable.ic_hotspot)
+            GlassButton("Remote", remote, Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
+        }
+    }
+}
+
+internal fun openWifiSettings(context: android.content.Context) {
+    runCatching { context.startActivity(Intent(Settings.ACTION_WIFI_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/** Android has no public hotspot screen; these open it on most phones, then fall back to network settings. */
+internal fun openHotspotSettings(context: android.content.Context) {
+    val tries = listOf(
+        Intent("android.settings.TETHER_SETTINGS"),
+        Intent().setClassName("com.android.settings", "com.android.settings.TetherSettings"),
+        Intent(Settings.ACTION_WIRELESS_SETTINGS),
+        Intent(Settings.ACTION_SETTINGS),
+    )
+    for (intent in tries) if (runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
+}
+
+/** Whether the phone's current network is Wi-Fi (or Ethernet), kept up to date while shown. */
+@Composable
+private fun rememberOnWifi(): Boolean {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) {
+        val manager = context.getSystemService(ConnectivityManager::class.java)
+        fun check() {
+            on = runCatching {
+                manager?.getNetworkCapabilities(manager.activeNetwork)?.let {
+                    it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || it.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+                } ?: false
+            }.getOrDefault(true)
+        }
+        check()
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) = check()
+            override fun onLost(network: Network) = check()
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) = check()
+        }
+        val registered = runCatching { manager?.registerDefaultNetworkCallback(callback) }.isSuccess
+        onDispose { if (registered) runCatching { manager?.unregisterNetworkCallback(callback) } }
+    }
+    return on
+}
+
+// ---------------------------------------------------------------------------------------------
+// Remote access (N-35)
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+internal fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?, findVpns: (() -> List<VpnLink>)? = null) {
+    val context = LocalContext.current
+    val settings by RemoteAccess.settings.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { RemoteAccess.load(context) }
+    var qr by remember { mutableStateOf("") }
+    // beta60: with the hub off, the port it will use (Hub › Settings), not always the default.
+    val port = HubService.current.value?.port ?: remember { GrabStore.get(context).settings.value.hubPort }
+    // beta60 (owner): the phone's VPNs are read on their own, every two seconds while this page is open, so a
+    // connected Tailscale shows even with the hub off (it used to be looked for only among the hub's addresses).
+    var links by remember { mutableStateOf(emptyList<VpnLink>()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            links = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { findVpns?.invoke() ?: vpnLinks(vpnsCarryingEverything(context)) }.getOrDefault(emptyList())
+            }
+            delay(2_000)
+        }
+    }
+    // beta81: 1.1.1.1 can't be a way in at all, so it counts as no VPN here and its address isn't offered.
+    val usable = links.filter { it.name != WARP_NAME }
+    val vpnUrls = usable.map { "http://${it.address}:$port" }.filter { it in snapshot.urls }
+    QeftoPage {
+        LargeTitle("Remote access", "Reach this hub away from home. Every device still needs the pairing code from this phone.", onBack = back)
+        GlassPanel {
+            SectionTitle("Tailscale", "Your own devices, anywhere")
+            Note("Install Tailscale on this phone and on the device you'll use, sign in to both with the same account, then turn this on. Only devices in your own Tailscale network can reach the hub, and Tailscale encrypts everything between them, so browsers use its plain http:// address. ZeroTier and WireGuard work the same way.")
+            ToggleRow("Listen on VPN networks", "Tailscale, ZeroTier or WireGuard on this phone", settings.vpn, { RemoteAccess.save(context, settings.copy(vpn = it)) })
+            val internet = links.filter { it.internet }
+            internet.forEach { WarningNote(internetVpnNote(it)) }
+            // The status line counts private networks only: a VPN for the internet gets the note above instead of
+            // "connected", and the note already says which VPNs work, so "isn't connected" isn't repeated under it.
+            vpnNote(links.filterNot { it.internet }, settings.vpn, snapshot.running, vpnUrls.isNotEmpty())
+                ?.takeUnless { (_, tone) -> tone == NoteTone.Problem && internet.isNotEmpty() }?.let { (text, tone) ->
+                if (tone == NoteTone.Problem) WarningNote(text)
+                else Note(text, if (tone == NoteTone.Good) QeftoColors.Success else QeftoColors.Muted)
+                if (tone == NoteTone.Good && !snapshot.running) GlassButton("Start hub", { startHub(context) }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
+            }
+            if (settings.vpn && vpnUrls.isNotEmpty()) FlowRowSpaced { vpnUrls.forEach { url -> GlassButton(url, { qr = url }, icon = R.drawable.ic_scan) } }
+            GlassButton("Get Tailscale", {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://tailscale.com/download")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }, icon = R.drawable.ic_link, kind = ButtonKind.Link)
+        }
+        // beta75 (owner: "remove the others", N-167): your own tunnel, bore and SSH are in removed_features/remote-tunnels/.
+    }
+    if (qr.isNotEmpty()) QrDialog(qr) { qr = "" }
+}
+
+/** An icon in a soft round well, as in the owner's reference designs. */
+@Composable
+private fun IconWell(icon: Int) {
+    Box(Modifier.size(46.dp).glass(CircleShape, GlassStyle.Tinted), contentAlignment = Alignment.Center) {
+        QeftoIcon(icon, null, size = 22.dp, tint = QeftoColors.White)
+    }
+}

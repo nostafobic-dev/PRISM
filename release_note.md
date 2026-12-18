@@ -1,37 +1,39 @@
-# PRISM 2.0.1 release notes
+# QEFTO 2.0.1 release notes
 
-> **Draft, as of 2.0.1-rc1 and parts 2–5 of rc2 (2026-12-18).** 2.0.1 isn't released yet. Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.0.1-rc1 and parts 2–6 of rc2 (2026-12-18).** 2.0.1 isn't released yet. Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
-PRISM 2.0.1 fixes bugs found in 2.0.0 and adds a few small features. It installs over 2.0.0 and keeps your accounts, files and settings.
+**PRISM is now QEFTO.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so QEFTO installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: QEFTO opens the "PRISM Cloud" channel with the same passphrase. A phone still on PRISM can't join a QEFTO hub (it's told to install QEFTO), and the other way round.
+
+QEFTO 2.0.1 fixes bugs found in PRISM 2.0.0 and adds a few small features.
 
 ## New
 
-- **Clear copies after I leave** (Cloud → Settings → This phone, off by default). Downloaded copies of cloud files (videos you played, files you opened) are cleared 10 minutes after you leave PRISM. Files you saved to your phone are never touched. If Android stops PRISM first, the copies are cleared the next time it starts, and PRISM tells you. With it off, PRISM keeps up to 512 MB of copies, as before.
+- **Clear copies after I leave** (Cloud → Settings → This phone, off by default). Downloaded copies of cloud files (videos you played, files you opened) are cleared 10 minutes after you leave QEFTO. Files you saved to your phone are never touched. If Android stops QEFTO first, the copies are cleared the next time it starts, and QEFTO tells you. With it off, QEFTO keeps up to 512 MB of copies, as before.
 - **Forgot your Telegram password?** The two-step verification step can now reset it with a code from Telegram, sent to your recovery email.
-- **About** (You → About): who makes PRISM, its source code, how to support it and how to get in touch.
+- **About** (You → About): who makes QEFTO, its source code, how to support it and how to get in touch.
 - **Pull to refresh on Cloud → Settings.**
 - **One progress mark for everything that takes time.** Copies, moves, deletes, downloads, uploads, backups and files between devices all show in one round mark at the top. Tap it for a window with every task, how far it is and Cancel (or Cancel all). A task you start first shows a small pop-up with its progress, Hide and Cancel.
 - **The Hub mark shows the hub's activity** (sending, receiving, live), and holding it opens a window with the hub's address, devices and broadcast, and its main buttons.
 - **Solana** in About, for tips.
 - **Videos open on their own page, like YouTube.** The picture sits at the top, upright, with the video's details, quick buttons and time left below it, then your other videos two per row: from your phone, your cloud or the broadcast, wherever you played it from, with a series first. Swipe up (or the corner button) for full screen; swipe down or Back goes one step at a time: full screen, the page, then the small box.
 - **Phones pair by proving the code.** Typing a hub's address is now as safe as scanning its QR code, with no fingerprint to compare. The hub also has a name on your network, `qefto.local`, and a new default port, 31125.
-- **Tips.** A short walk the first time you open each side, a small pointer the first time something new is on screen, cards in a few pages, and now and then a tip about something PRISM can do, never for what you already use. Guide takes you there and rings the spot; You → Tips turns them all off.
+- **Tips.** A short walk the first time you open each side, a small pointer the first time something new is on screen, cards in a few pages, and now and then a tip about something QEFTO can do, never for what you already use. Guide takes you there and rings the spot; You → Tips turns them all off.
 - **Modern fonts** for Matcha, Murano, Gallery, Obsidian, Indigo and Cognac (their serif titles looked old).
 - **The cloud mark on videos and photos.** Files › Videos and Images show which ones are already in your cloud, as documents did.
 
 ## Fixed
 
 - **Sign-in:** after a wrong two-step password you can go **Back** to the phone number and use another account.
-- **Folder backup with two Telegram accounts:** folders backed up to the account that isn't on screen now go up by themselves in the background, as they do with one account. They no longer wait until you open PRISM.
+- **Folder backup with two Telegram accounts:** folders backed up to the account that isn't on screen now go up by themselves in the background, as they do with one account. They no longer wait until you open QEFTO.
 - **Permissions update by themselves:** after you allow All files access in Android's settings, Folder backup and Free up space see it as soon as you return.
 - **Pull to refresh shows it worked:** the page fades and comes back with what's new, and the Cloud card's count runs again, even when nothing changed.
-- **Themes:** in System mode, changing the theme that isn't showing no longer asks to change the app icon. In Day mode, changing the night theme no longer switches PRISM to night.
+- **Themes:** in System mode, changing the theme that isn't showing no longer asks to change the app icon. In Day mode, changing the night theme no longer switches QEFTO to night.
 - **Video player:** the lock's swipe-to-unlock follows night themes' colour too, not only day themes'.
 - **Offline cloud videos** minimize into the video box, not the audio bar.
 - **Smoother moves:** opening Download from the "Copied link" notice no longer leaves the old side on screen for a second, and the Hub mark slides smoothly when the receive ring finishes.
-- **Blur:** a sheet's blurred background stays blurred after Android's folder picker (or another app) opens over PRISM.
+- **Blur:** a sheet's blurred background stays blurred after Android's folder picker (or another app) opens over QEFTO.
 - **Cloud card:** the Folder button is gone (make folders in the cloud's explorer). Upload and Sync have more room.
-- **No more red dot for work that's running:** a backup or download no longer leaves a red dot by the PRISM logo on every side. Red dots only mark what waits for you.
+- **No more red dot for work that's running:** a backup or download no longer leaves a red dot by the QEFTO logo on every side. Red dots only mark what waits for you.
 - **Video player:** seeking by swipe or double tap shows only the loading mark, without the controls flashing, and taps after a double tap keep skipping.
 - **Deleting shows its progress:** deleting a big folder on the phone, or many items in the cloud, shows how far it is and can be cancelled. Cloud deletes are slow on purpose (Telegram's limits); before, nothing showed them.
 - **Photo viewer:** pulling a photo down leaves an empty spot in the grid behind and the photo lands back in it, as in a gallery app.
@@ -43,4 +45,4 @@ PRISM 2.0.1 fixes bugs found in 2.0.0 and adds a few small features. It installs
 
 ## Install
 
-Download `PRISM-2.0.1-…-arm64-v8a.apk` (or the universal APK if you're not sure) and install it over 2.0.0. It's signed with the same key, so nothing is lost. Android 11 or newer.
+Download `QEFTO-2.0.1-…-arm64-v8a.apk` (or the universal APK if you're not sure) and install it. It installs beside PRISM, signed with the same key; once QEFTO has your cloud, you can uninstall PRISM. Android 11 or newer.

@@ -1,4 +1,4 @@
-# PRISM skeleton: what is where, and what touches what
+# QEFTO skeleton: what is where, and what touches what
 
 The map to read **instead of the source** when something breaks. Find the side (or shared part) the bug is in, read
 only the files listed there, follow its **Links out** only if the bug crosses them, and run that side's tests. Leave
@@ -7,7 +7,7 @@ the other sides alone.
 Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.0.0`). **Keep it current:** when a commit adds, moves, renames or
 deletes a file, or makes one side call another, update this file in the same commit (CLAUDE.md asks for it).
 
-Paths below are relative to `app/src/main/java/dev/nostafobic/prism/` unless they start with `app/`, `docs/` or
+Paths below are relative to `app/src/main/java/dev/nostafobic/qefto/` unless they start with `app/`, `docs/` or
 `tools/`. Big files are listed with the function names to `grep -n "fun Name"` for, so you can read one part.
 
 ---
@@ -27,22 +27,22 @@ Paths below are relative to `app/src/main/java/dev/nostafobic/prism/` unless the
    `docs/DECISIONS.md` (N-numbers). Grep DECISIONS for the feature before changing behaviour.
 
 ```
-PrismActivity (launcher aliases .MainActivity / .Icon<Theme>)
- └─ PrismApp  (AppChrome.kt: top bar, side button, You sheet, mini player slot, notices into PrismScaffold(notices = …))
-     └─ PrismShell (ui/shell/PrismShell.kt: side turn, tab bar, page motion, mini player)
+QeftoActivity (launcher aliases .MainActivity / .Icon<Theme>)
+ └─ QeftoApp  (AppChrome.kt: top bar, side button, You sheet, mini player slot, notices into QeftoScaffold(notices = …))
+     └─ QeftoShell (ui/shell/QeftoShell.kt: side turn, tab bar, page motion, mini player)
          ├─ Media  → DownloadScreen · QueueScreen · LibraryScreen · MediaSettingsScreen (SettingsScreen.kt)
          ├─ Hub    → HubScreen (Hub · Share [Send · Receive · Clipboard] · Broadcast · Settings)
          ├─ Cloud  → CloudScreen (Files · Search · Backup · Settings)
          └─ Files  → FilesScreen (Browse · Search · Clean · Apps · Settings)
  Separate activities: PlayerActivity (player), BroadcastActivity (studio), watch/WatchActivity (watch a broadcast),
  ShareActivity (quick download from the share sheet), HubSendActivity (send to the hub from the share sheet),
- OpenWith.kt: OpenWithActivity (Open with PRISM: videos, songs → player; pictures → viewer) and CloudShareActivity
- (Upload to PRISM Cloud from the share sheet) (beta97; rc34: `ShareAccount`, the account chip).
+ OpenWith.kt: OpenWithActivity (Open with QEFTO: videos, songs → player; pictures → viewer) and CloudShareActivity
+ (Upload to QEFTO Cloud from the share sheet) (beta97; rc34: `ShareAccount`, the account chip).
  Services: PlaybackService (player), DownloadService, HubService, ScreenCastService, cloud/CloudService.
 ```
 
 The four sides and their tabs are declared in `ui/shell/Destination.kt` (`Side`, `Destination`); the tab → screen
-dispatch is the `when (current)` in `PrismApp` (`AppChrome.kt`).
+dispatch is the `when (current)` in `QeftoApp` (`AppChrome.kt`).
 
 ---
 
@@ -50,40 +50,40 @@ dispatch is the `when (current)` in `PrismApp` (`AppChrome.kt`).
 
 | File | What it owns |
 |---|---|
-| `PrismActivity.kt` | The one real activity (launcher aliases point here). Intro, privacy agreement, app lock, welcome tour, then `PrismApp`. `Incoming` (what opened it: shared link, queue, hub, copied link). |
-| `AppChrome.kt` | `PrismApp`: top bar (side button, `HubIndicator` (HubMark.kt), `JobsMark` (JobsMark.kt; 2.0.1 part 2: it took `TransferRing`'s place), `ThemeSwitch`, profile/You button; rc33: the account on screen's, a swipe on the profile button switches accounts, You's `AccountCard` lists the others), tab → screen dispatch, `YouSheet` (You: themes, style, app icon, app lock, vibration, beta log, tour, privacy; rc16: section cards in `YouCards`: `AccountCard`, Themes, App icon, Style, `LockCard`, About, error report, beta log), `LastPlace` (reopen on last tab), `BetaLogPanel`. Largest fan-out in the app: touch it only for frame-level bugs. |
+| `QeftoActivity.kt` | The one real activity (launcher aliases point here). Intro, privacy agreement, app lock, welcome tour, then `QeftoApp`. `Incoming` (what opened it: shared link, queue, hub, copied link). |
+| `AppChrome.kt` | `QeftoApp`: top bar (side button, `HubIndicator` (HubMark.kt), `JobsMark` (JobsMark.kt; 2.0.1 part 2: it took `TransferRing`'s place), `ThemeSwitch`, profile/You button; rc33: the account on screen's, a swipe on the profile button switches accounts, You's `AccountCard` lists the others), tab → screen dispatch, `YouSheet` (You: themes, style, app icon, app lock, vibration, beta log, tour, privacy; rc16: section cards in `YouCards`: `AccountCard`, Themes, App icon, Style, `LockCard`, About, error report, beta log), `LastPlace` (reopen on last tab), `BetaLogPanel`. Largest fan-out in the app: touch it only for frame-level bugs. |
 | `ui/shell/Destination.kt` | `Side` and `Destination` enums: every side and tab, their order, icons, routes. |
-| `ui/shell/PrismShell.kt` | `PrismShell`: side turn (rc11: `PrismScaffold(instantTurn)` swaps a side at once under the sides menu's grown piece), `SideFace` tab paging/swipes, tab bar (Glass or Meniscus), mini player slot, the tip slot above it (2.0.1 part 5), `ShellBars` (a page's own top/bottom bars while selecting). |
-| `ui/shell/Page.kt` | `PrismPage`, `PrismLazyPage`, `PrismLazyGridPage` (page scaffolds with padding; the first two make room for the keyboard with `imePadding`, which needs the manifest's `adjustResize`, rc42), `SubTabs` (views inside a tab, e.g. Go live / Watch), `LargeTitle`. |
+| `ui/shell/QeftoShell.kt` | `QeftoShell`: side turn (rc11: `QeftoScaffold(instantTurn)` swaps a side at once under the sides menu's grown piece), `SideFace` tab paging/swipes, tab bar (Glass or Meniscus), mini player slot, the tip slot above it (2.0.1 part 5), `ShellBars` (a page's own top/bottom bars while selecting). |
+| `ui/shell/Page.kt` | `QeftoPage`, `QeftoLazyPage`, `QeftoLazyGridPage` (page scaffolds with padding; the first two make room for the keyboard with `imePadding`, which needs the manifest's `adjustResize`, rc42), `SubTabs` (views inside a tab, e.g. Go live / Watch), `LargeTitle`. |
 | `SidesMenu.kt` | Hold the logo → the sides menu (live logo you slide to pick a side). rc11: frosted pieces (`glassPiece`, `SIDES_*`), the grow into the picked side (`SIDES_GROW_MS`, `SIDES_REVEAL_MS`, `SidesMenuState.instant`); rc12: `sidesFrame` (on the frame in `AppChrome.kt`) blurs it (`SidesMenuState.blur`) and records it (`SidesMenuState.frame`): the grow keeps a picture of the side being left, blurred round the growing piece, while the new side's page shows live inside it. |
 | `WelcomeTour.kt` | One-time tour of the four sides (also You → Tour). |
-| `PrismIntro.kt`, `PrismIntroMotion.kt`, `IntroScenes.kt` | The opening animation per theme (`IntroStyle`, `drawIntro`), skip/timeouts. rc12: the seven new themes' openings end on their app icons (`sheen`, `behind`); rc19: the seven night themes' too (`obsidian` … `slate`). |
+| `QeftoIntro.kt`, `QeftoIntroMotion.kt`, `IntroScenes.kt` | The opening animation per theme (`IntroStyle`, `drawIntro`), skip/timeouts. rc12: the seven new themes' openings end on their app icons (`sheen`, `behind`); rc19: the seven night themes' too (`obsidian` … `slate`). |
 | `SplashLooks.kt` (+ `res/values*/splash_looks.xml`) | Launch screen colour of the next theme. Generated (rc12) by `tools/logo/splash.py` from `Looks.kt`: run it after adding or removing a theme (`Beta66Test`). |
 | `AppIcons.kt` (+ `res/values/app_icons.xml`, manifest aliases) | Theme app icons: aliases on/off, Day/Night following, the prompts (beta98: `DayNightTile`, one tile sweeping day → night, in the Day/Night question). Icons generated by `tools/logo/icons.py`. rc12: `moveOffRetired` moves a phone off a removed theme's alias (those aliases stay in the manifest, off). rc16: `AppIconSettings` shows the icon in use large and a row (`iconOrder`, `iconColumns`, 48 dp cells) that opens to every icon. |
 | `ThemeGallery.kt`, `StylePicker.kt` | You → Themes (rc16: day/night previews, `ThemeChip` sized from its own height, `themeColumns`) and You → Style (Motion, Icons, Tab bar). |
-| `AppLock.kt` | App lock cover + biometric check. rc16 (N-283): the time away is kept on disk with the boot count (`Away`, `shouldLock`, `processStarted`/`screenStarted`/`screenStopped`), so Lock after holds when Android closes PRISM in the background; `AppLock.confirm` for the cover's own check. rc28 (N-301): `AppLockGate` clears the covered screens' semantics and provides `LocalCovered` (design/Sheet.kt: `PrismSheet` and `QrScan` leave their windows out while covered); `QuickLockGate` for the share-sheet windows (`HubSendActivity`, `CloudShareActivity`). rc38: the cover's logo is the theme's app icon (`AppIconImage`, `AppIcons.kt`). |
-| `PrivacyScreen.kt` (+ `app/src/main/assets/privacy.md` = `PRIVACY.md`) | Policy shown once; `PrivacyPolicy.VERSION` must bump with any policy change (`PrivacyTest` checks both copies match and the version). rc28 (N-301): `PrivacyAgreement` is a full page (no pop-up); `PrismActivity` composes `PrismApp` only after Agree; `PrivacyPolicy.askFirst` sends the share-sheet windows to PRISM until it's agreed to. `Rc28Test`. |
+| `AppLock.kt` | App lock cover + biometric check. rc16 (N-283): the time away is kept on disk with the boot count (`Away`, `shouldLock`, `processStarted`/`screenStarted`/`screenStopped`), so Lock after holds when Android closes QEFTO in the background; `AppLock.confirm` for the cover's own check. rc28 (N-301): `AppLockGate` clears the covered screens' semantics and provides `LocalCovered` (design/Sheet.kt: `QeftoSheet` and `QrScan` leave their windows out while covered); `QuickLockGate` for the share-sheet windows (`HubSendActivity`, `CloudShareActivity`). rc38: the cover's logo is the theme's app icon (`AppIconImage`, `AppIcons.kt`). |
+| `PrivacyScreen.kt` (+ `app/src/main/assets/privacy.md` = `PRIVACY.md`) | Policy shown once; `PrivacyPolicy.VERSION` must bump with any policy change (`PrivacyTest` checks both copies match and the version). rc28 (N-301): `PrivacyAgreement` is a full page (no pop-up); `QeftoActivity` composes `QeftoApp` only after Agree; `PrivacyPolicy.askFirst` sends the share-sheet windows to QEFTO until it's agreed to. `Rc28Test`. |
 | `Models.kt` | `Preferences` (every setting) and `GrabStore` (SharedPreferences `grab` + the download queue flow), `DownloadJob`, formatting helpers. Adding a setting = field + read + write here. |
-| `Storage.kt` | `GrabFiles`: save locations (Downloads/PRISM, picked folder), `publish` into shared storage (rc2: `inside` sub-folders, cleaned by `insideParts`), rc17: `begin` → `PendingSave` (a file written at its offsets straight into its folder, then `finish`ed or `abandon`ed), `freeSpace` (bytes free where a destination saves), Uri helpers (`fromUri`, `uriFor`, `open`, `mimeType`); `sanitizeName`. |
-| `CrashLog.kt` | `PrismApplication` (app class: crash report, beta log, vibration setting; 2.0.1: `CopiesAutoClear.install`). |
+| `Storage.kt` | `GrabFiles`: save locations (Downloads/QEFTO, picked folder), `publish` into shared storage (rc2: `inside` sub-folders, cleaned by `insideParts`), rc17: `begin` → `PendingSave` (a file written at its offsets straight into its folder, then `finish`ed or `abandon`ed), `freeSpace` (bytes free where a destination saves), Uri helpers (`fromUri`, `uriFor`, `open`, `mimeType`); `sanitizeName`. |
+| `CrashLog.kt` | `QeftoApplication` (app class: crash report, beta log, vibration setting; 2.0.1: `CopiesAutoClear.install`). |
 | `AboutDialog.kt` | 2.0.1 (owner, item 13): You → About (`YouCards`' last card opens `AboutDialog`): `About` (the owner's links, Binance Pay ID, BNB Smart Chain and (part 2) Solana addresses, bio), `AboutCards`. `Release201Test`, `Part2Test`. |
-| `PrismLog.kt` | The beta log, shown as You → Troubleshooting log (every build since rc26, N-299). Never log codes, passwords, keys, names, message text (N-51). |
+| `QeftoLog.kt` | The beta log, shown as You → Troubleshooting log (every build since rc26, N-299). Never log codes, passwords, keys, names, message text (N-51). |
 | `SystemCheck.kt`, `FrameStats.kt` | Phone check during the opening (into the beta log); JankStats per tab. |
-| `BackgroundGuide.kt`, `PhoneMaker.kt` | "Let PRISM run in the background" guide per phone maker, Reconnect, one-tap battery Allow. |
+| `BackgroundGuide.kt`, `PhoneMaker.kt` | "Let QEFTO run in the background" guide per phone maker, Reconnect, one-tap battery Allow. |
 | `OpeningProgress.kt` | Despite the name, shared: progress ring/bar of a cloud file being opened (`OpeningRing`, `OpeningBar`). |
 | `TabDots.kt` | rc8: red dots on tabs and their sections (`TabDots` book per place, `Looking(place)` marks a place seen; drawn by `GlassTab.dot`, `SubTabs(dots = …)` and the side button). 2.0.1 part 2 (item 11): only what waits for you lights one (`DotSources`: files asking to come in, a live broadcast); running work shows in the jobs mark instead. |
 | `Jobs.kt` | 2.0.1 part 2 (owner, item 3): every job someone waits on, all sides, as one list (`Jobs.all`, `WorkJob`, `JobKind`, `JobStop`): `hubJobs` (`Sharing`), `fileJob` (`files/FileJobs`), `downloadJob` (`GrabStore.downloads`), `cloudJobs` (`Cloud.ownedTransfers`, `CameraBackup.pass`), and `Jobs.track` for work no list holds (`Cloud.deleteMany`). `JobRuns` counts "3 / 12" over a run; `Jobs.stop` cancels (what's done stays done). |
 | `JobsMark.kt` | The top bar's jobs mark (`JobsMark`: ring of all jobs, the newest's icon, a dot when several), its window (`JobsWindow`: each job, Cancel, Cancel all; grows out of the mark) and the pop-up for a job the user starts (`JobPopup`: "3 / 12" circle, Hide into the mark, Cancel), drawn by `JobsLayer` above the app; `JobsUi` (anchor, open, which job pops up: `look`). |
 | `HubMark.kt` | The top bar's hub mark (`HubIndicator`, moved from AppChrome.kt; 2.0.1 part 2, item 4: `hubActivity` says Sending/Receiving %, Live or Hub/Joined) and, on a hold, `HubWindow` (address, devices, broadcast, files; Share, Broadcast, Open Hub, Copy address, Stop/Disconnect). |
-| `Tips.kt` | 2.0.1 part 5 (item 12, N-321): the tip list (`Tips.all`: words, catch-up words after Later, `TipGuide`, `fits`/`done` on `TipFacts`), the rules (`Tips.choose`: none on launch 1, the backup tip on launch 2, then one per `GAP_MS` at random), what was said and done (`TipBook`, prefs `prism.tips`; `Tips.used` from the features), the switch (`Tips.on`, You → Tips) and `TipCard`. `PrismApp` picks one and shows it in `PrismScaffold(tip)`. 2.0.1 part 5b (N-322): titles and marks (`Tip.kind`), Guide's spot (`Tip.spot`, `TipGuide.Here`), the first-visit walks (`Tips.walks`, by side), floating tips (`Tips.pages`), moments (`Tips.moments`, `Tips.say`), inline cards (`InlineTip`, `Tips.inlineOpen`), what's been seen (`Tips.seen`/`markSeen`), `TipCard` on the kit and `TipLayer` (spotlight and floating tip over the frame; `AppChrome` decides which shows). |
-| `IncomingFiles.kt`, `ShareNotices.kt` | Hub notices shown on every side (see Hub); rc4: drawn in the frame's chrome above the toasts (`PrismScaffold(notices = …)`), above the picture viewer while it's open. |
+| `Tips.kt` | 2.0.1 part 5 (item 12, N-321): the tip list (`Tips.all`: words, catch-up words after Later, `TipGuide`, `fits`/`done` on `TipFacts`), the rules (`Tips.choose`: none on launch 1, the backup tip on launch 2, then one per `GAP_MS` at random), what was said and done (`TipBook`, prefs `qefto.tips`; `Tips.used` from the features), the switch (`Tips.on`, You → Tips) and `TipCard`. `QeftoApp` picks one and shows it in `QeftoScaffold(tip)`. 2.0.1 part 5b (N-322): titles and marks (`Tip.kind`), Guide's spot (`Tip.spot`, `TipGuide.Here`), the first-visit walks (`Tips.walks`, by side), floating tips (`Tips.pages`), moments (`Tips.moments`, `Tips.say`), inline cards (`InlineTip`, `Tips.inlineOpen`), what's been seen (`Tips.seen`/`markSeen`), `TipCard` on the kit and `TipLayer` (spotlight and floating tip over the frame; `AppChrome` decides which shows). |
+| `IncomingFiles.kt`, `ShareNotices.kt` | Hub notices shown on every side (see Hub); rc4: drawn in the frame's chrome above the toasts (`QeftoScaffold(notices = …)`), above the picture viewer while it's open. |
 | `TransferNotices.kt` | rc4: the notification helpers every transfer shares (`LiveUpdate.promote`, `shortBytes`, `bytesLine`, `paceLine`) and the hub's sending/receiving notifications (`HubTransferNotices`, started by `Sharing.attach` and `HubService`). |
 
 **Links out:** every side's screen; `cloud/Cloud` (profile photo, problem mark), `MiniPlayer` (player), `HubService`
 (hub indicator); the jobs mark (2.0.1 part 2) reads `Sharing`, `files/FileJobs`, `GrabStore.downloads`, `cloud/Cloud.ownedTransfers` and `CameraBackup.pass`, and cancels through each (`Jobs.stop`). **Tests:** `ScreenshotTest`, `SidesScreenshotTest`, `Android11ScreensTest`, `DestinationTest`,
 `Beta60Test`, `Beta63Test`, `Beta65Test`, `Beta66Test`, `Beta70Test`, `Beta73Test`, `Beta76Test` (every tab, random
-walk), `Beta78Test`, `Beta85Test`, `Beta86Test`, `Beta87Test`, `PrismIntroTest`, `BrandScreenshotTest`, `PrivacyTest`,
-`BetaLogTest`, `ManifestPermissionsTest`, `Rc42Test` (PrismActivity and BroadcastActivity resize for the keyboard), `Rc3Test` (App icon grid), `Rc4Test` (toast and notice cards), `Rc5Test` (sheets), `Rc16Test` (app lock timing, theme previews, icon row, You's cards), `Rc18Test` + `Rc18TextureTest` (textures: strengths against each theme's words, parallax, strips lined up, the hub's texture, pictures `rc18-<theme>-{page,popup}.png`), `Rc21Test` (the texture still while a page scrolls, frosted see-through cards, cards turned in the 3D turn left out, the soft tile seamless, `rc21-frost-<theme>.png`), `Rc22Test` (no frosted patches from a page not shown yet, the pull mark's colour, the scroll edge blur at rest and scrolled, `rc22-edge-<theme>-*.png`), `Rc19Test` (the night themes: eight each, retired ones open as Dark and their icon moves, palettes, fonts and kinds apart, openings end on their icons, `rc19-intro-<theme>.png`, `rc19-gallery.png`), `Rc25Test` (the theme's colour on video: the buffering mark and the Continue watching bar, `rc25-spinner-*.png`, `rc25-continue-watching.png`; no buzz and a still picture while the app is composed behind every opening; the glass bar's icons never smaller or turned and no tab squeezed on quick changes, `rc25-tab-quick-changes.png`; Matcha, Zest, Murano and Pitlane against `docs/redesign/theme-roles.json`).
+walk), `Beta78Test`, `Beta85Test`, `Beta86Test`, `Beta87Test`, `QeftoIntroTest`, `BrandScreenshotTest`, `PrivacyTest`, `Part6Test` (2.0.1 part 6, the rename: package and name, nothing shown still says PRISM, the cloud's kept labels, the PRISM Cloud still found, both hellos, a PRISM phone told to install QEFTO, the lettering's letters),
+`BetaLogTest`, `ManifestPermissionsTest`, `Rc42Test` (QeftoActivity and BroadcastActivity resize for the keyboard), `Rc3Test` (App icon grid), `Rc4Test` (toast and notice cards), `Rc5Test` (sheets), `Rc16Test` (app lock timing, theme previews, icon row, You's cards), `Rc18Test` + `Rc18TextureTest` (textures: strengths against each theme's words, parallax, strips lined up, the hub's texture, pictures `rc18-<theme>-{page,popup}.png`), `Rc21Test` (the texture still while a page scrolls, frosted see-through cards, cards turned in the 3D turn left out, the soft tile seamless, `rc21-frost-<theme>.png`), `Rc22Test` (no frosted patches from a page not shown yet, the pull mark's colour, the scroll edge blur at rest and scrolled, `rc22-edge-<theme>-*.png`), `Rc19Test` (the night themes: eight each, retired ones open as Dark and their icon moves, palettes, fonts and kinds apart, openings end on their icons, `rc19-intro-<theme>.png`, `rc19-gallery.png`), `Rc25Test` (the theme's colour on video: the buffering mark and the Continue watching bar, `rc25-spinner-*.png`, `rc25-continue-watching.png`; no buzz and a still picture while the app is composed behind every opening; the glass bar's icons never smaller or turned and no tab squeezed on quick changes, `rc25-tab-quick-changes.png`; Matcha, Zest, Murano and Pitlane against `docs/redesign/theme-roles.json`).
 
 ---
 
@@ -104,8 +104,8 @@ Also on this side: `ShareActivity.kt` (share a link from another app → quick d
 `Storage.kt`. yt-dlp binary: `app/src/main/res/raw/ytdlp` (overrides the library's copy on purpose). FFmpeg and yt-dlp's Python come from
 `app/engine/prepare_engine.py` (+ `engine_archive.py`: 16 KB-aligned WebP; since rc36 only what FFmpeg, ffprobe,
 Python and QuickJS load or yt-dlp imports, worked out from the ELF files; N-310). `MediaEngine.libraryPath` gives
-PRISM's own FFmpeg runs Python's library folder first, as youtubedl-android does.
-**Tests:** `AnalyzeSpeedTest`, `FastYouTubeTest` (`FastYouTubeLiveCheck` only with `PRISM_LIVE_YOUTUBE=1`),
+QEFTO's own FFmpeg runs Python's library folder first, as youtubedl-android does.
+**Tests:** `AnalyzeSpeedTest`, `FastYouTubeTest` (`FastYouTubeLiveCheck` only with `QEFTO_LIVE_YOUTUBE=1`),
 `PlaylistScheduleTest`, `DownloadNoticeTest`, `Rc4Test` (download notification), `QueueCardsTest`, `ArtworkTest`, `ConvertCommandTest`,
 `OutboundPolicyTest`, `Beta42Test`, `Beta44Test`, `Beta47Test`, `Beta49Test` (ICU regex scan), `Beta50Test`,
 `VideoGroupsTest`, `Rc36Test` (the engine archives' kept and left-out files, FFmpeg's library path).
@@ -119,7 +119,7 @@ PRISM's own FFmpeg runs Python's library folder first, as youtubedl-android does
 | Tab | Screen (in `HubScreen.kt` unless named) | Helpers |
 |---|---|---|
 | Hub | `HubHome` (start/stop, devices, connect), `JoinForm`, `PairSheet`, `QrDialog`/`QrImage`, `NoWifiCard`, `RemotePage` (Remote access), `BrowserSetupPage` | `HubViewModel.kt` (snapshot every 1.5 s while changing), `QrScan.kt` (live camera scanner, photo fallback), `HubTrust.kt` (certificate trust), `RemoteAccess.kt` (VPN/Tailscale only), `PhoneSend.kt` (joining: `connect` → `HubName.reach` → `pake`) |
-| Share | `ShareScreen.kt` (`ShareTab`: views Send explorer (rc6: each place a page of its own in a `PageSwitch`, Send to pinned still) · Receive list (Retry) · Clipboard (beta94: `ClipboardPage` from `HubScreen.kt`, passed in)) | `Sharing.kt` (rooms: `HostRoom`, `JoinedRoom`, `ShareRoom`), `PhoneSend.kt` (HTTPS client to another PRISM phone), `IncomingFiles.kt` (accept/decline notice), `ShareNotices.kt` (`TransferRing`, `RoomNotices`, `ReceivedNotice`, `ShareActionReceiver`, `ShareNav`), `design/TransferRate.kt`, `HubBoard.kt` (the clipboard view's in-memory board) |
+| Share | `ShareScreen.kt` (`ShareTab`: views Send explorer (rc6: each place a page of its own in a `PageSwitch`, Send to pinned still) · Receive list (Retry) · Clipboard (beta94: `ClipboardPage` from `HubScreen.kt`, passed in)) | `Sharing.kt` (rooms: `HostRoom`, `JoinedRoom`, `ShareRoom`), `PhoneSend.kt` (HTTPS client to another QEFTO phone), `IncomingFiles.kt` (accept/decline notice), `ShareNotices.kt` (`TransferRing`, `RoomNotices`, `ReceivedNotice`, `ShareActionReceiver`, `ShareNav`), `design/TransferRate.kt`, `HubBoard.kt` (the clipboard view's in-memory board) |
 | Broadcast | `SubTabs` Go live / Watch, `WatchPage` | `BroadcastActivity.kt` (studio), `BroadcastSession.kt` (items, viewers, watch party), `BroadcastMedia.kt` (picked files → items), `BroadcastTracks.kt` (FFmpeg audio/subtitle prep for browsers), screen cast: `ScreenCaster.kt` → `ScreenFeed.kt` → `ScreenCastService.kt`; watching in the app: `watch/WatchActivity.kt`, `watch/WatchClient.kt`, `watch/LiveDecoder.kt` |
 | Settings | `HubSettingsPage` (port, privacy, access) | `Models.kt` (`hubPort`, `browserTls`, …) |
 
@@ -129,9 +129,9 @@ Share sheet entry: `HubSendActivity.kt` (any app → send to hub devices; copies
 
 ```
 HubService (foreground service) ── owns ──> HubRuntime (routes: state/action, rooms, broadcasts, themes)
-                                               ├─ HubHttp   NanoHTTPD server: /api/* (cookie prism), /api/b/<id>/* (viewer cookie prism-b),
+                                               ├─ HubHttp   NanoHTTPD server: /api/* (cookie qefto), /api/b/<id>/* (viewer cookie qefto-b),
                                                │            static pages, /theme.css, /font/*.ttf; plain http on LAN, TLS when asked
-                                               ├─ HubHello  "~PRISM/1" before TLS from PRISM apps (beta82)
+                                               ├─ HubHello  "~QEFTO/1" before TLS from QEFTO apps (beta82)
                                                ├─ HubTls    CA + certificate, which interfaces it covers
                                                ├─ HubAccess pairing codes, sessions, devices, rate limits; 2.0.1 part 4: phones'
                                                │            J-PAKE runs (`PakeDesk` in HubPake.kt, `POST /api/pake`), `oldPhoneAt`
@@ -154,8 +154,8 @@ HubService (foreground service) ── owns ──> HubRuntime (routes: state/ac
 | `index.html`, `hub.js`, `ui.js`, `hub.css` | The browser hub (pair, Send/Receive, Clipboard, broadcast banner) |
 | `transfer.js`, `digest.js` | Browser uploads in 8 MiB pieces; SHA-256 in a worker (no WebCrypto on http://) |
 | `watch.html`, `watch.js`, `watch.css`, `live.js` | Broadcast player, watch party, live screen (WebCodecs) |
-| `themed.css`, `theme.js` | Theme rules applied with `/theme.css` variables from `WebThemes.kt` (the theme the phone shows now); `theme.js` (rc18: also puts in the `.prism-texture` layer, under the glows; still since rc21) swaps the stylesheet when an `/api/` answer's `X-Prism-Theme` tag changes (beta94) |
-| `brand.png`, `geist.woff2`, `wordmark.woff` | Assets; `brand.png` is generated by `tools/logo/` |
+| `themed.css`, `theme.js` | Theme rules applied with `/theme.css` variables from `WebThemes.kt` (the theme the phone shows now); `theme.js` (rc18: also puts in the `.qefto-texture` layer, under the glows; still since rc21) swaps the stylesheet when an `/api/` answer's `X-Qefto-Theme` tag changes (beta94) |
+| `brand.png`, `geist.woff2`, `wordmark.woff` | Assets; `brand.png` is generated by `tools/logo/`, `wordmark.woff` by `app/motion/add_inlay_letters.py` |
 
 Check pages with `python3 -m http.server` in that folder + Playwright (Chromium is preinstalled), both colour schemes;
 `node tools/hub/send-check.mjs` checks browser sending; `node tools/hub/big-send-check.mjs` sends a sparse 9 GiB file (rc17);
@@ -175,7 +175,7 @@ notices on every side via `IncomingFiles`/`ShareNotices`; rc4: send/receive noti
 
 ## 4. Cloud side (Files · Search · Backup · Settings)
 
-### Screens (package `dev.nostafobic.prism`, one file per part; bucket list 4, 2026-12-12)
+### Screens (package `dev.nostafobic.qefto`, one file per part; bucket list 4, 2026-12-12)
 
 | File (lines) | What it holds |
 |---|---|
@@ -198,7 +198,7 @@ notices on every side via `IncomingFiles`/`ShareNotices`; rc4: send/receive noti
 
 `Cloud` is one class spread over several files (N-265): `Cloud.kt` holds its state, start-up and constants; each
 part file adds its functions as extensions (`fun Cloud.upload(…)`), so `cloud.upload(…)` reads as before. A caller
-outside `cloud/` imports each function it uses (`import dev.nostafobic.prism.cloud.upload`).
+outside `cloud/` imports each function it uses (`import dev.nostafobic.qefto.cloud.upload`).
 rc32 (N-305/N-306): one `Cloud` per Telegram account. `Cloud.of(context, id)` is an account's; `Cloud.get(context)` is
 the account on screen (`CloudAccounts.shown`). Each keeps its state under its own names (`cloud.place`, an
 `AccountPlace`: the first account, id `0`, keeps the names from before; others add `-<id>`). Background work names
@@ -221,7 +221,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  ├─ CloudConnection.kt  link health (problem mark), the phone's network, reconnect/resume, starting TDLib, app ID
  ├─ CloudAuth.kt        Telegram sign-in: phone, code, password, email, QR; error wording (friendly)
  ├─ CloudChannel.kt     opening the cloud: find or make the channel, its key message, create/unlock/recovery,
- │                      engineFor, refresh; keyStep and channelChoice; rc42: the channel's photo, PRISM's default
+ │                      engineFor, refresh; keyStep and channelChoice; rc42: the channel's photo, QEFTO's default
  │                      logo, once the cloud is open (giveChannelPhoto, channelPhoto)
  ├─ CloudAccount.kt     profile, logout, session ended, start over; tidying the log (tidyLog, loadTidy)
  ├─ CloudSafe.kt        the Safe: set up, unlock (passphrase, PIN, recovery, fingerprint), settings, reset, lock
@@ -240,7 +240,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  ├─ UploadJournals.kt   rc15: versioned upload journals (part hashes, pending), find/claim, the plan when the cloud opens (carry on, leave for backup, abandon after 7 days)
  ├─ UploadTrace.kt   rc14: each upload part's timing for the beta log (tag `upload`): wait, pace, start, send MB/s, finish; speed-limit notices, flood waits, failures; never names, paths, content or keys
  ├─ CloudEngine.kt   uploads/downloads over CloudBackend (Telegram or in-memory in tests), checkpoints (compact);
- │                   UploadResume/UploadJournal: an upload's place after each part, carried on after PRISM closed (beta96)
+ │                   UploadResume/UploadJournal: an upload's place after each part, carried on after QEFTO closed (beta96)
  ├─ CloudIndex.kt    the folder tree as an encrypted log of operations (CloudNode, CloudOp)
  ├─ CloudCrypto.kt   Argon2id, AES-256-GCM STREAM, recovery key
  ├─ DeviceSecrets.kt Keystore-wrapped small secrets (app ID, TDLib key, master key, cached index)
@@ -250,7 +250,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  │                   rc34: each folder's account (`Settings.accounts`, `accountOf`, `withFolder`, `forgetAccount`), every account checked first
  ├─ PhoneSpace.kt    Free up space (exact copies), Bring back list, this phone's backups (beta96)
  ├─ CloudStars.kt    starred cloud folders (ids, this phone; beta97); rc32: one per account (`cloud.stars`)
- ├─ CloudStreams.kt  prism-cloud:// data source: play songs/videos from the cloud, decrypted in memory; rc32: `?a=<account>`, `cloudFor(uri)`
+ ├─ CloudStreams.kt  qefto-cloud:// data source: play songs/videos from the cloud, decrypted in memory; rc32: `?a=<account>`, `cloudFor(uri)`
  ├─ CloudService.kt  foreground service while transfers run (`noticeRows`: a folder backup's rows are on the backup's own notification, rc20)
  └─ Countries.kt     calling codes for sign-in
 ```
@@ -258,18 +258,18 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
 **Links out:** Player (`CloudStreams` ← `PlaybackService`/`PlayerActivity`/`MiniPlayer`; Safe items show as
 "From the Safe"), Files (`Explorer.kt`, `PhoneBrowser` as upload picker, `PhoneFiles` kinds, `AlbumsUi.kt`,
 `VideoCards.kt`), photos (`photos/PhotoAlbums` cloud albums, cleared on sign-out), design (`SecretEntry`,
-`SecureKeys`, `PinField`: PRISM's own keyboards for secrets), `BackgroundGuide` (Reconnect), `files/ApkInstaller`
+`SecureKeys`, `PinField`: QEFTO's own keyboards for secrets), `BackgroundGuide` (Reconnect), `files/ApkInstaller`
 (install from cloud).
 **Tests:** `CloudTest` (engine, crypto, index, backup; in-memory backend), `SafeScreensTest`, `SafeLockTypesTest`,
 `SecureKeysTest`, `Beta28Test`, `Beta34Test`, `Beta35Test`, `Beta51Test`, `Beta56Test`, `Beta72Test`, `Beta77Test`,
 `Beta79Test`, `Beta80Test`, `Beta88Test`, `Rc3Test` (Backup's views), `Rc20Test` (the folder backup notification),
-`Rc26Test` (downloads beside uploads, taken names, one row's Stop, PRISM's storage), `Rc26UiTest` (a held card's lift shadow stays outside see-through cards; the Cloud card's compact buttons at large text),
+`Rc26Test` (downloads beside uploads, taken names, one row's Stop, QEFTO's storage), `Rc26UiTest` (a held card's lift shadow stays outside see-through cards; the Cloud card's compact buttons at large text),
 `Rc32Test` (accounts: separate state, the first account's old names, stream addresses, add/remove, sleep, every account's transfers),
 `Rc33Test` (switching by a swipe on the top bar's photo and the chip, Settings' switch button and Add account, Cancel and sign-out of one, the same place, Search all accounts, colours, the same account twice),
 `Rc34Test` (each folder's account and "treated as one", a signed-out account's folders, Backup's every-account list, the share sheet's chip, the shared Telegram cache, Free up space in every account, backed-up marks, Move/Copy to another account),
 `Rc37Test` (Albums beside Photos' title, the Albums page; also the glide into the box and play marks centred, see Player),
 `Rc38Test` (hold to select in Search, its bars, Show in folder, delete; also Files' Search and the lock screen's icon),
-`Rc42Test` (the channel's photo: PRISM's default logo, its colours and the round crop; also the keyboard, see App frame). `Release201Test` (2.0.1-rc1: password Back/Forgot, an account that backs up folders stays awake, the copies' 10-minute timer, a video known by its name, themes, night accents on white, About).
+`Rc42Test` (the channel's photo: QEFTO's default logo, its colours and the round crop; also the keyboard, see App frame). `Release201Test` (2.0.1-rc1: password Back/Forgot, an account that backs up folders stays awake, the copies' 10-minute timer, a video known by its name, themes, night accents on white, About).
 
 ---
 
@@ -281,7 +281,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
 | Search | `FilesSearchPage` (rc38: hold to select, `PhoneSelectionTools`) | `PhoneFiles` |
 | Clean | `CleanPage`, `LargeFiles`, `Duplicates` | `PhoneFiles` (checksums) |
 | Apps | `AppsPage`, `AppRow` (back up APKs) | `files/ApkInstaller.kt` (install .apk/.apks/.xapk, `InstallReceiver`) |
-| Copy · Move · ZIP · Delete (from `BrowseList`, Search and Clean) | `FilesScreen.kt` (`PhoneSelectionTools`: asks, then says how it went) | `files/FileJobs.kt` (rc20: `FileJobs` runs them on PRISM's own scope, one at a time; `FileJobService` + `fileJobNotice`: the notification with bar, bytes, speed, Cancel; 2.0.1 part 2: `delete`, `Running.finished` for the jobs mark), `files/PhoneFiles.kt` (`copyInto`, `moveInto`, `zip`, `deleteCounting` count their bytes) |
+| Copy · Move · ZIP · Delete (from `BrowseList`, Search and Clean) | `FilesScreen.kt` (`PhoneSelectionTools`: asks, then says how it went) | `files/FileJobs.kt` (rc20: `FileJobs` runs them on QEFTO's own scope, one at a time; `FileJobService` + `fileJobNotice`: the notification with bar, bytes, speed, Cancel; 2.0.1 part 2: `delete`, `Running.finished` for the jobs mark), `files/PhoneFiles.kt` (`copyInto`, `moveInto`, `zip`, `deleteCounting` count their bytes) |
 | Settings | `FilesSettingsPage` (hidden files, Player memory › Forget what you watched, cleaning) | `Models.kt` (`showHidden`, `fileSort`, `largeMb`), `PlaybackMemory.kt` |
 
 Photo albums (used by Files and Cloud): `photos/Albums.kt` (rules, books), `photos/PhotoAlbums.kt` (sorting runner,
@@ -313,8 +313,8 @@ PlaybackService (MediaSessionService: background audio, notification, sleep time
  ├─ PlaybackMemory.kt  resume point, audio track, speed, repeat/shuffle, Continue watching
  ├─ UpNext.kt          5-second countdown between videos
  ├─ PlayerSubtitles.kt tracks without "default", picture subtitles (CueImage)
- ├─ MatroskaSeeking.kt MKV without a usable index (PrismExtractors)
- └─ cloud/CloudStreams prism-cloud:// sources
+ ├─ MatroskaSeeking.kt MKV without a usable index (QeftoExtractors)
+ └─ cloud/CloudStreams qefto-cloud:// sources
 MiniPlayer.kt (mini bar for songs: rc3 swipe down closes; FloatingVideo/MiniBox for videos; rc37: after full screen the box glides in from the upright place, `MiniBox.landing`, `uprightRect`, `LandSpring`) + PlayerHandoff.kt (carried frame between surfaces)
 ```
 
@@ -335,35 +335,35 @@ full-screen leaving to "full screen → page". For mid-animation checks set
 
 ## 7. Design kit (`design/`, shared by everything)
 
-Rules: no `androidx.compose.material*`, ever; spacing `PrismSpace`, radii `PrismRadius`, colours `PrismColors`, text
-`Prism.type`; read animated values in layout/draw lambdas. Extend the kit instead of styling locally.
+Rules: no `androidx.compose.material*`, ever; spacing `QeftoSpace`, radii `QeftoRadius`, colours `QeftoColors`, text
+`Qefto.type`; read animated values in layout/draw lambdas. Extend the kit instead of styling locally.
 
 | File | What |
 |---|---|
-| `Tokens.kt`, `Type.kt`, `Theme.kt` | Tokens (colours by role, spacing, radii), typefaces, `PrismTheme` / `Prism` locals |
-| `Looks.kt`, `Tones.kt`, `Silk.kt` | Themes (`PrismLook`, `PrismLooks`, 16 palettes, eight by day and eight by night since rc19, fonts; rc12: `PrismLooks.retired`/`kept` open a removed theme as Light or Dark), card tones, moving backdrop (`prismBackdrop`; rc18: the texture over it) |
+| `Tokens.kt`, `Type.kt`, `Theme.kt` | Tokens (colours by role, spacing, radii), typefaces, `QeftoTheme` / `Qefto` locals |
+| `Looks.kt`, `Tones.kt`, `Silk.kt` | Themes (`QeftoLook`, `QeftoLooks`, 16 palettes, eight by day and eight by night since rc19, fonts; rc12: `QeftoLooks.retired`/`kept` open a removed theme as Light or Dark), card tones, moving backdrop (`qeftoBackdrop`; rc18: the texture over it) |
 | `Style.kt`, `PhosphorIcons.kt` (generated: `tools/icons/`) | Motion/Icons/Tab bar choices; icon lookup; rc30 (N-303): `fineSpring`/`FINE_SETTLE` and `MotionStyle.fine*()`, springs for 0…1 shares (page, side, sheet, viewer, press, progress) that ease to the end instead of jumping the last 1 % |
-| `Primitives.kt` | `PrismText`, `PrismIcon`, press wash, basic clickable |
+| `Primitives.kt` | `QeftoText`, `QeftoIcon`, press wash, basic clickable |
 | `Controls.kt` (935 lines) | Panels, buttons by action (`ButtonKind`: Primary, Secondary, Danger, Quiet, Link, Chip), `ErrorNote`/`WarningNote`, toggle, field, segmented, select, progress, slider, dialogs, menus, `SeriesBack` (rc7: a series' small "‹ All videos" chip), rc29: `ChoiceRow` (one choice of a few as a full-width row, radio role, ticked when in use; Save location), rc37: `GlassPillButton` (the wide `GlassIconButton`: glass, an icon and a word; `GlassIconButton` centres a play triangle) |
-| `Interaction.kt`, `PrismFx.kt`, `Feedback.kt`, `DrawnCheck.kt`, `TapOrigin.kt` | Press squish and springs, haptics (rc6: `PrismHaptics.tapped` ticks every tap unless its action buzzes its own way; `prismClickable` and the kit's buttons use it), motion moments, rings/fly icons, drawn tick, pop-ups growing from the tap |
+| `Interaction.kt`, `QeftoFx.kt`, `Feedback.kt`, `DrawnCheck.kt`, `TapOrigin.kt` | Press squish and springs, haptics (rc6: `QeftoHaptics.tapped` ticks every tap unless its action buzzes its own way; `qeftoClickable` and the kit's buttons use it), motion moments, rings/fly icons, drawn tick, pop-ups growing from the tap |
 | `Textures.kt` (+ `res/raw/texture_linen.webp`, generated: `tools/textures/textures.py`) | rc22 (N-290): every theme draws Linen's tile, each at its own strengths; rc18 (N-286): each theme's texture (`Textures.all`: tile, size, light/shade strengths; `overlay`, `overlayBitmap`, `pageBitmap` for the hub), `rememberTexture`, `drawTexture` (lined up with the window; still since rc21, rc18's scroll parallax removed), `pageSurface` (the top bar's and tab bar's strips), `faintTexture` (the pop-up's glass); rc21 (N-289): frosted cards: `softBitmap` (the tile blurred as much as the chrome's glass, wrapping round; `LoadedTexture.soft`, glass themes only), `FrostedField` (where see-through cards lie; the field draws the soft tile there, `LocalFrostedField`, provided by the shell and Broadcast), `frostedSpot` (the node `glass()` puts on a see-through card); rc22: the frost follows each page's fade while tabs change (`LocalPageShown`, `FrostedField.Frost`; rc30: `Frost.pages`, outlines added with `addCard`, no `Path.op` per frame, `MAX_FROST_PAGES`) |
 | `Glass.kt`, `Backdrop.kt` | Surfaces (`glass`; rc28 (N-301): `glass(button = true)` for button tiles (kinds, Hub's tiles, albums), raised as in Dark in every theme (`buttonFill`, `BUTTON_FILL_FLOOR`); rc27 (N-300): a card is `raisedCard`, the page's weave showing through it (`CARD_FILL_*`), `cardSheen`, `litEdge` and a `glassShadow` (`CARD_SHADOW_*`); `raised = false` for chips, icon buttons, fields, floating bars, fallbacks; rc21: a see-through card in a glass theme tells the field to frost the texture under it, `frostedSpot`; rc12: `glassShadow`, a shadow drawn outside a see-through shape only (rc30: made once per shape and size in `Shadows`, an LRU; a press shadow at the first press), on the pop-up glass, tab bar, notice card and the selection/Send bars; rc7: rc5's frost taken back, N-262; rc11: see-through on a pop-up's glass, `LocalOnGlass`; `chromeGlass`: the frosted tab bar and mini player, `CHROME_*`; `chromeTint`: the top bar's glass-tinted pills and buttons) and the blurred backdrop the notice card samples (`FrostSource`, `drawFrost` with `grey`, `frost`; rc10: `backdropUpper` records the shell's top bar for the card's blur, `rememberFrost(spread, tame)`, `frostPin`) |
-| `TipKit.kt` | 2.0.1 part 5b (N-322): the tip kit from the owner's sheet: `TipKind` + `TipMark` (bulb, PRISM mark, i/✓/! on the theme's accent/success/caution), `tipColor`/`tipInk`, `TipBody`, `TipAction`, `TipBubble` (floating glass with a tail, `TipBubbleShape`), `TipInline` (striped card), `TipSpotlight` (dim, ringed hole, dots, Skip/Next), `tipAnchor` + `TipAnchors`/`LocalTipAnchors` (spots by name, root coordinates; tab bars, Files' storage card, Cloud's backup card and Free up space, Albums, the PRISM mark, the day/night switch) |
+| `TipKit.kt` | 2.0.1 part 5b (N-322): the tip kit from the owner's sheet: `TipKind` + `TipMark` (bulb, QEFTO mark, i/✓/! on the theme's accent/success/caution), `tipColor`/`tipInk`, `TipBody`, `TipAction`, `TipBubble` (floating glass with a tail, `TipBubbleShape`), `TipInline` (striped card), `TipSpotlight` (dim, ringed hole, dots, Skip/Next), `tipAnchor` + `TipAnchors`/`LocalTipAnchors` (spots by name, root coordinates; tab bars, Files' storage card, Cloud's backup card and Free up space, Albums, the QEFTO mark, the day/night switch) |
 | `Sections.kt` | rc16 (N-282): a section as its own card: `SectionCard` (header with icon, title, detail, value or chevron; rc31: the value at most `VALUE_SHARE` of the row, `atMostShare`), `SectionHeader`, `SectionLabel` (a part of a section: small icon, name, choice), `sectionSurface`/`sectionShape` (on a page a card; on a pop-up's glass a lighter film with a hairline, corners parallel to the pop-up's). Used by You (`YouCards`), Audio and subtitles, Playback, Safe settings and every side's Settings page. |
 | `SteadyBars.kt` | rc35 (N-309): `steadyStatusBars`, `steadyNavigationBars`: the system bars' room whether they show or not, for the shell's bars, pages, notices and the mini player (and the player's box target), so bars sliding in after full screen or the picture viewer never move them |
-| `Sheet.kt` | rc5: `PrismSheet`, rc16: `sectioned` (cards closer to the edges, `SHEET_SECTIONED_SIDE`), every pop-up (`GlassDialog`, `GlassMenu`, `GlassSelect`'s choices): slide-up sheet, a right side panel in landscape, drag/pull/tap/Back to close (rc7: a solid card over a plain shade, `SHEET_SHADE`); rc11: a floating glass card (`SHEET_GAP`, `SHEET_RADIUS`) over Android's blur (`crossWindowBlur`, `blurBehind`, `SHEET_BLUR`), the shade cut out under the card, `sheetGlass` (dark glass's film from `behindLight`/`brightestBands`/`filmFor`, band by band; light glass), `glassPalette`, `LocalOnGlass` (outlined chips in `Controls.kt`, film fields), `SheetBlurForTests` |
+| `Sheet.kt` | rc5: `QeftoSheet`, rc16: `sectioned` (cards closer to the edges, `SHEET_SECTIONED_SIDE`), every pop-up (`GlassDialog`, `GlassMenu`, `GlassSelect`'s choices): slide-up sheet, a right side panel in landscape, drag/pull/tap/Back to close (rc7: a solid card over a plain shade, `SHEET_SHADE`); rc11: a floating glass card (`SHEET_GAP`, `SHEET_RADIUS`) over Android's blur (`crossWindowBlur`, `blurBehind`, `SHEET_BLUR`), the shade cut out under the card, `sheetGlass` (dark glass's film from `behindLight`/`brightestBands`/`filmFor`, band by band; light glass), `glassPalette`, `LocalOnGlass` (outlined chips in `Controls.kt`, film fields), `SheetBlurForTests` |
 | `ScrollEdge.kt` | rc22 (N-290): `scrollEdgeBlur`, on the shell's pages: a page scrolled up under the top bar blurs (four copies, 2–28 dp, mixed by height) and dims the higher it goes, after the owner's ColorOS recordings; live blur only (the shell keeps its solid top strips otherwise); `EDGE_*` |
-| `GlassTabBar.kt`, `MeniscusTabBar.kt`, `PageMotion.kt`, `PrismOverscroll.kt` | Tab bars (rc11: frosted, `chromeGlass`; the Meniscus bar's dark wash `MENISCUS_WASH`), page switch/glide/swipe (rc6: `HeaderPin` keeps several marks, so a view's own pages can pin their band under the view switch's; `rememberPartSlide`/`partSlide` glide a part of a list that changes in place, a series among the videos), pull mark (beta98: the pill's edges, zoom and pops take the Motion style's springs, `PillEdges.lead/trail(style)`; segmented switches in `Controls.kt` use `motion.tab()`); rc22: `PageFrame` provides its page's fade (`LocalPageShown`) for the frost, `pullMarkColor` (the pull mark and end dots in the theme's colour); 2.0.1: a refresh fades the page to `REFRESH_VEIL` and back, `PullRefresh.round`/`refreshRound()` (`CountUp` counts again, panels read their state again) |
-| `Toast.kt`, `Banner.kt`, `Alerts.kt` | rc7: one ColorOS 17 card for toasts and notices, the same in every theme (`NoticeBody`, `NoticeColors` `NoticeLight`/`NoticeDark` by the phone's dark mode, `NoticeType`, round call buttons for accept/decline, the only frost left; rc8: sideways-only `dragToDismiss`; rc9: measured from the owner's ColorOS 16/17 screenshots: `noticeGlass` (blur `NOTICE_BLUR` with colours boosted `NOTICE_VIVID` via `rememberFrost(blur, saturation)`, an even `NoticeColors.glass` wash, a hairline of light top and bottom, grey shadow), the `NOTICE_*` sizes, `NoticeTime` (time + arrow, opens cut-short words), `CallBody` (ColorOS's red/green call buttons), grey pills as wide as their words, `noticeEnter`/`noticeExit`/`noticeSwap` (no bounce); rc10: the motion from the owner's ColorOS recording (`noticeEnter` spring, `dragToDismiss` with velocity, `NOTICE_FLING`/`NOTICE_FAR`), `pressGlow` on the pills and call buttons; `NOTICE_SIDE`/`NOTICE_UNDER_BAR` in `Banner.kt` for the margins); Toasts (rc4: one at a time, the newest morphing into the card showing; `ToastGlyph`, `toastParts` title/line, `FloatingCard` shared with notices, `GlyphTile`, `NoticePill`, `glyphInk`; the host sits at the top in `PrismShell` and `BroadcastActivity`), top notices (`TopBanner(actions = BannerAction…, framed)` on the same card: the compact ask used by `IncomingFiles`), error/warning marks and notes |
+| `GlassTabBar.kt`, `MeniscusTabBar.kt`, `PageMotion.kt`, `QeftoOverscroll.kt` | Tab bars (rc11: frosted, `chromeGlass`; the Meniscus bar's dark wash `MENISCUS_WASH`), page switch/glide/swipe (rc6: `HeaderPin` keeps several marks, so a view's own pages can pin their band under the view switch's; `rememberPartSlide`/`partSlide` glide a part of a list that changes in place, a series among the videos), pull mark (beta98: the pill's edges, zoom and pops take the Motion style's springs, `PillEdges.lead/trail(style)`; segmented switches in `Controls.kt` use `motion.tab()`); rc22: `PageFrame` provides its page's fade (`LocalPageShown`) for the frost, `pullMarkColor` (the pull mark and end dots in the theme's colour); 2.0.1: a refresh fades the page to `REFRESH_VEIL` and back, `PullRefresh.round`/`refreshRound()` (`CountUp` counts again, panels read their state again) |
+| `Toast.kt`, `Banner.kt`, `Alerts.kt` | rc7: one ColorOS 17 card for toasts and notices, the same in every theme (`NoticeBody`, `NoticeColors` `NoticeLight`/`NoticeDark` by the phone's dark mode, `NoticeType`, round call buttons for accept/decline, the only frost left; rc8: sideways-only `dragToDismiss`; rc9: measured from the owner's ColorOS 16/17 screenshots: `noticeGlass` (blur `NOTICE_BLUR` with colours boosted `NOTICE_VIVID` via `rememberFrost(blur, saturation)`, an even `NoticeColors.glass` wash, a hairline of light top and bottom, grey shadow), the `NOTICE_*` sizes, `NoticeTime` (time + arrow, opens cut-short words), `CallBody` (ColorOS's red/green call buttons), grey pills as wide as their words, `noticeEnter`/`noticeExit`/`noticeSwap` (no bounce); rc10: the motion from the owner's ColorOS recording (`noticeEnter` spring, `dragToDismiss` with velocity, `NOTICE_FLING`/`NOTICE_FAR`), `pressGlow` on the pills and call buttons; `NOTICE_SIDE`/`NOTICE_UNDER_BAR` in `Banner.kt` for the margins); Toasts (rc4: one at a time, the newest morphing into the card showing; `ToastGlyph`, `toastParts` title/line, `FloatingCard` shared with notices, `GlyphTile`, `NoticePill`, `glyphInk`; the host sits at the top in `QeftoShell` and `BroadcastActivity`), top notices (`TopBanner(actions = BannerAction…, framed)` on the same card: the compact ask used by `IncomingFiles`), error/warning marks and notes |
 | `GrowWindow.kt` | 2.0.1 part 2: `GrowWindow` (a compact card that grows out of a top-bar mark and back, `anchorBounds`), `PopCard` (a centred pop-up that leaves into a mark or fades); moves read in placement (`placeWithLayer`) |
 | `Media.kt`, `Skeleton.kt`, `TransferRate.kt` | Player controls (rc32: `playGlyphShift`; rc37: `PlayGlyph`, the play triangle centred in any round button), loading skeletons, speed/time left |
-| `AccountChip.kt` | rc33 (N-307): `AccountChip` (32 dp account photo in its colour ring, a swap mark, 48 dp touch), `accountRing`, the swipe that switches accounts on a photo (`swipeToSwitch`, `swipeShown`, `SwipeSwitch`); the colours are `PrismColors.account` in `Tokens.kt` |
+| `AccountChip.kt` | rc33 (N-307): `AccountChip` (32 dp account photo in its colour ring, a swap mark, 48 dp touch), `accountRing`, the swipe that switches accounts on a photo (`swipeToSwitch`, `swipeShown`, `SwipeSwitch`); the colours are `QeftoColors.account` in `Tokens.kt` |
 | `ClockDial.kt` | A 12-hour clock face with one draggable hand (beta97: Pick a time…) |
-| `CodeBoxes.kt`, `PinField.kt`, `SecureKeys.kt`, `SecretEntry.kt` | Code boxes and copy, PRISM's own PIN pad and keyboard |
-| `PrismMark.kt` (generated: `tools/logo/`, keep `PrismMark.kt.in` in step) | The logo |
+| `CodeBoxes.kt`, `PinField.kt`, `SecureKeys.kt`, `SecretEntry.kt` | Code boxes and copy, QEFTO's own PIN pad and keyboard |
+| `QeftoMark.kt` (generated: `tools/logo/`, keep `QeftoMark.kt.in` in step) | The logo |
 
 **Tests:** `PressWashTest`, `Beta67Test` (contrast), `Beta78Test`, `Beta80Test` (buttons, toasts, errors in every
-theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark and end dots in their gaps), `Rc5Test` (sheets, side panel), `Rc28Test` (the privacy page can't be skipped, a wrong Safe PIN stays on the pad, button tiles show the texture like Dark in every theme, words on them, `rc28-*.png`), `Rc30Test` (page, bar and press springs end without a jump, a pushed page glides into place, shared shadows, frost without `Path.op`, Linen's and Velvet's fonts, `rc30-files-*.png`), `Rc29Test` (Back from a place returns to the Files home, no Downloads kind or Starred row, the trail, Cloud's trail and Search, Save location's rows, settings cards' full-width buttons, `rc29-*.png`), `Rc6Test` (a tick per tap, cards sink, series glide, Send's places slide), `Rc7Test` (one card in every theme, no shake, solid cards, no glow by the profile picture, the series chip, the notice's 10 s, stops aren't failures, cloud saves), `Rc9Test` (the notice card's ColorOS proportions, pills, arrow; pictures over dark and light scenes in both modes), `Rc10Test` (the card's blur over the top bar, entrance, swipe rules, round shadow while swiped, held-button glow; Share's narrower incoming card), `Rc11Test` (frosted chrome in six themes and both bars, the sides menu frosted and its grow, floating glass pop-ups and their readable dark glass, the solid fallback and landscape panel, the notice tile in the card's middle, every PRISM icon in the middle of its box), `Rc27Test` (raised cards: words over every texture, the weave through a card and not a chip; compact kinds and their words on a narrow phone with large text; Dark's violet Safe; the Albums label's gap). Look at `app/build/screenshots/*.png` after UI changes.
+theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark and end dots in their gaps), `Rc5Test` (sheets, side panel), `Rc28Test` (the privacy page can't be skipped, a wrong Safe PIN stays on the pad, button tiles show the texture like Dark in every theme, words on them, `rc28-*.png`), `Rc30Test` (page, bar and press springs end without a jump, a pushed page glides into place, shared shadows, frost without `Path.op`, Linen's and Velvet's fonts, `rc30-files-*.png`), `Rc29Test` (Back from a place returns to the Files home, no Downloads kind or Starred row, the trail, Cloud's trail and Search, Save location's rows, settings cards' full-width buttons, `rc29-*.png`), `Rc6Test` (a tick per tap, cards sink, series glide, Send's places slide), `Rc7Test` (one card in every theme, no shake, solid cards, no glow by the profile picture, the series chip, the notice's 10 s, stops aren't failures, cloud saves), `Rc9Test` (the notice card's ColorOS proportions, pills, arrow; pictures over dark and light scenes in both modes), `Rc10Test` (the card's blur over the top bar, entrance, swipe rules, round shadow while swiped, held-button glow; Share's narrower incoming card), `Rc11Test` (frosted chrome in six themes and both bars, the sides menu frosted and its grow, floating glass pop-ups and their readable dark glass, the solid fallback and landscape panel, the notice tile in the card's middle, every QEFTO icon in the middle of its box), `Rc27Test` (raised cards: words over every texture, the weave through a card and not a chip; compact kinds and their words on a narrow phone with large text; Dark's violet Safe; the Albums label's gap). Look at `app/build/screenshots/*.png` after UI changes.
 
 ---
 
@@ -393,7 +393,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | `design/GrowWindow.kt` | frame (jobs mark, hub mark) | `GrowWindow` (a card grown out of a mark), `PopCard` (centred, leaves into a mark) |
 | `Models.kt` (`Preferences`, `GrabStore`) | everything | settings, queue |
 | `Storage.kt` | Media, Hub, Cloud, Files | where files are saved |
-| `StorageTidy.kt` | frame (start), Cloud (`pruneOpened`, `SHARED`) | rc26: PRISM's own storage: share-sheet copies and upload scratch left behind removed at start, opened copies capped, the beta log's "PRISM's storage" line |
+| `StorageTidy.kt` | frame (start), Cloud (`pruneOpened`, `SHARED`) | rc26: QEFTO's own storage: share-sheet copies and upload scratch left behind removed at start, opened copies capped, the beta log's "QEFTO's storage" line |
 | `OpeningProgress.kt` | Cloud, Files, design | open progress rings |
 
 ---
@@ -402,25 +402,25 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 
 | Symptom | Read |
 |---|---|
-| Taps ignored after pull to refresh, the pull mark, the bottom dots (or their colour), the page's fade while it refreshes | `design/PrismOverscroll.kt` (`PrismOverscroll`, `PullToRefresh`, `pullMarkColor`, `REFRESH_VEIL`, `refreshRound`) |
-| Pages under the top bar: blurred at rest, too sharp or too dim when scrolled, a band behind the bar | `design/ScrollEdge.kt` (`scrollEdgeBlur`, `EDGE_*`), `ui/shell/PrismShell.kt` (where it's put, `TitleCollapse`, the strips kept without live blur); `Rc22Test` |
-| Crash when switching sides/tabs, wrong tab after swipe | `ui/shell/PrismShell.kt`, `design/PageMotion.kt`, the tab bar in use (`design/GlassTabBar.kt` / `design/MeniscusTabBar.kt`), `AppChrome.kt` (dispatch) |
+| Taps ignored after pull to refresh, the pull mark, the bottom dots (or their colour), the page's fade while it refreshes | `design/QeftoOverscroll.kt` (`QeftoOverscroll`, `PullToRefresh`, `pullMarkColor`, `REFRESH_VEIL`, `refreshRound`) |
+| Pages under the top bar: blurred at rest, too sharp or too dim when scrolled, a band behind the bar | `design/ScrollEdge.kt` (`scrollEdgeBlur`, `EDGE_*`), `ui/shell/QeftoShell.kt` (where it's put, `TitleCollapse`, the strips kept without live blur); `Rc22Test` |
+| Crash when switching sides/tabs, wrong tab after swipe | `ui/shell/QeftoShell.kt`, `design/PageMotion.kt`, the tab bar in use (`design/GlassTabBar.kt` / `design/MeniscusTabBar.kt`), `AppChrome.kt` (dispatch) |
 | A red dot that won't go, or is missing | `TabDots.kt` (rules, sources), `AppChrome.kt` (feeds it, tab seen), the section's screen (`ShareScreen.kt`, `HubScreen.kt` Broadcast) |
 | Top bar progress mark: a job missing or wrong, "3 / 12" off, Cancel does nothing, the pop-up shows (or not) | `Jobs.kt` (each side's `…Job(s)`, `JobRuns`, `Jobs.stop`), `JobsMark.kt` (`JobsUi.look`: which job pops up), `design/GrowWindow.kt` (grow and shrink) |
 | Hub mark's words, or its hold window | `HubMark.kt` (`hubActivity`, `HubWindow`) |
-| A tip shows too often, for something already used, or not at all; its words; Guide goes to the wrong place | `Tips.kt` (`Tips.all`, `choose`, `facts`, `used` callers in §8), `AppChrome.kt` (when one is picked, `tipGuide`), `ui/shell/PrismShell.kt` (the slot); `Part5Test` |
+| A tip shows too often, for something already used, or not at all; its words; Guide goes to the wrong place | `Tips.kt` (`Tips.all`, `choose`, `facts`, `used` callers in §8), `AppChrome.kt` (when one is picked, `tipGuide`), `ui/shell/QeftoShell.kt` (the slot); `Part5Test` |
 | A spotlight, floating tip or inline card in the wrong place, the wrong colour in a theme, or showing again | `design/TipKit.kt` (`TipBubble` placement, `TipSpotlight`, `tipColor`/`tipInk`), the spot's `tipAnchor` (page file), `Tips.kt` (`walks`, `pages`, `seen`, `inlineOpen`), `AppChrome.kt` (which shows when); `Part5bTest` |
 | A photo closing: no empty spot in the grid, it doesn't land in its tile, the grid doesn't follow | `ImageViewer.kt` (`showing`, `PULL_*`, the drop's offset), `MediaGrid.kt` (`MediaTile`'s alpha, `ViewerFollow`, `reveal`), the grid's `boundsOf` in `FilesScreen.kt`/`CloudBrowse.kt`; `Part5Test`, `ImageViewerTest` |
 | Sideways swipe on a video moves too little or too much | `SwipeZones.kt` (`SwipeSeek`, `SwipePace`), `PlayerUi.kt` (the horizontal drag in `VideoStage`); `Part5Test` |
 | Top bar, You sheet, hub mark, theme switch | `AppChrome.kt` (+ `ThemeGallery.kt`, `StylePicker.kt`, `AppIcons.kt`) |
-| Opening / splash / launcher icon | `PrismActivity.kt`, `PrismIntro.kt`, `IntroScenes.kt`, `SplashLooks.kt`, `AppIcons.kt`, manifest aliases |
-| The keyboard leaves a blank band above it, or pushes the top under the status bar | `AndroidManifest.xml` (`windowSoftInputMode="adjustResize"` on `PrismActivity`, `BroadcastActivity`; rc42), `ui/shell/Page.kt` (`imePadding`), `design/Sheet.kt` (sheets: their own window) |
-| Analyze or a download closes PRISM, or "The download engine couldn't start" | `MediaEngine.kt` (`init`: a `LinkageError` becomes a message), `app/proguard-rules.pro` (rc39: the zip extra fields youtubedl-android's unpacking makes by reflection), `app/build.gradle.kts` (`checkEngineKeeps`, `prepareEngine`); the engine unpacks again whenever `libpython.zip.so`/`libffmpeg.zip.so` change size; `Rc39Test` |
+| Opening / splash / launcher icon | `QeftoActivity.kt`, `QeftoIntro.kt`, `IntroScenes.kt`, `SplashLooks.kt`, `AppIcons.kt`, manifest aliases |
+| The keyboard leaves a blank band above it, or pushes the top under the status bar | `AndroidManifest.xml` (`windowSoftInputMode="adjustResize"` on `QeftoActivity`, `BroadcastActivity`; rc42), `ui/shell/Page.kt` (`imePadding`), `design/Sheet.kt` (sheets: their own window) |
+| Analyze or a download closes QEFTO, or "The download engine couldn't start" | `MediaEngine.kt` (`init`: a `LinkageError` becomes a message), `app/proguard-rules.pro` (rc39: the zip extra fields youtubedl-android's unpacking makes by reflection), `app/build.gradle.kts` (`checkEngineKeeps`, `prepareEngine`); the engine unpacks again whenever `libpython.zip.so`/`libffmpeg.zip.so` change size; `Rc39Test` |
 | Subtitles missing after a download, Save subtitles only | `MediaEngine.kt` (`fetchCaption`, `downloadCaption`, `captionByYtDlp`, `CaptionText`), `FastYouTube.kt` (`asVtt`) |
 | A loaded subtitle file doesn't show | `PlayerActivity.kt` (`subtitlePicker`, `chooseLoadedSubtitle`), `PlayerSubtitles.kt` |
 | Link won't analyze / download fails / wrong format | `DownloadScreen.kt`, `MediaEngine.kt`, `FastYouTube.kt` (YouTube), `OutboundPolicy.kt`, `DownloadProgress.kt` |
 | Download notification, scheduled downloads (Pick a time…) | `DownloadService.kt`, `DownloadScheduler.kt` (`When.Custom`, `customAllowed`), `DownloadScreen.kt` (`WhenRow`, `PickTimeDialog`), `design/ClockDial.kt` |
-| Open with PRISM / Upload to PRISM Cloud from other apps | `OpenWith.kt`, manifest filters, `PlayerActivity.open` (ClipData grant) |
+| Open with QEFTO / Upload to QEFTO Cloud from other apps | `OpenWith.kt`, manifest filters, `PlayerActivity.open` (ClipData grant) |
 | Folder upload asks about files already in the cloud | `cloud/CloudTransfers.kt` (`folderTwins`), `cloud/CloudUploads.kt` (`uploadFilesIn` moves), `CloudUploadPicker.kt` (`FolderTwinsGate`, `FolderUpload`), `FilesScreen.kt` (`sendToCloud`) |
 | Starred folders (rc29: no Starred list; starred folders in Places) | Files: `files/PhoneFiles.kt` (`Starred`), `FilesScreen.kt` (`BrowseHome`, folder tools); Cloud: `cloud/CloudStars.kt`, `CloudHomePage.kt` (`CloudHomeContent` starred), `CloudBrowse.kt` (folder tools, More) |
 | Queue rows, retry, cancel | `QueueScreen.kt`, `Models.kt` (`DownloadJob`, `GrabStore`), `MediaEngine.kt` (cancel) |
@@ -437,13 +437,13 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Hub won't start / address / certificate | `HubService.kt`, `HubRuntime.kt`, `HubTls.kt`, `HubScreen.kt` (`HubHome`, `startHub`) |
 | Browser can't pair / warning page / http vs https | `HubHttp.kt` (`session`, `upgrade`, `plainHttp`), `HubHello.kt`, `HubAccess.kt`, `assets/hub/hub.js` |
 | Phone ↔ phone send/receive, join a hub | `Sharing.kt`, `PhoneSend.kt`, `HubLibrary.kt`, `IncomingFiles.kt`, `ShareScreen.kt` |
-| A phone can't pair: "That code didn't work", "Update PRISM…", a new code after a wrong one | `PhoneSend.kt` (`pake`, `pakeStep`), `HubPake.kt` (`PakeDesk`), `HubAccess.kt` (`pairingSecret`, `failedPairing`, `oldPhoneAt`), `HubHttp.kt` (`/api/pake`, `/api/pair`), `HubScreen.kt` (`PairSheet`, `JoinForm`) |
+| A phone can't pair: "That code didn't work", "Install QEFTO…" (a PRISM phone or hub, 2.0.1 part 6: `HubHello.LEGACY`, `X-PRISM`), a new code after a wrong one | `PhoneSend.kt` (`pake`, `pakeStep`), `HubPake.kt` (`PakeDesk`), `HubAccess.kt` (`pairingSecret`, `failedPairing`, `oldPhoneAt`), `HubHttp.kt` (`/api/pake`, `/api/pair`), `HubScreen.kt` (`PairSheet`, `JoinForm`) |
 | `qefto.local` doesn't open, or opens the wrong hub | `HubName.kt` (`NameResponder`, `HubName.ask`/`reach`), `HubRuntime.kt` (`names`, `nameUrl`), `HubHttp.kt` (`localNames`), `HubTls` SANs |
 | Browser → phone upload slow or stuck | `assets/hub/transfer.js`, `digest.js`, `HubLibrary.kt` (`chunk`, `finish`) |
 | "Not enough free space" from the hub, a big file refused, a half-written file in Received | `HubLibrary.kt` (`capacity`, `noRoomMessage`, `accept`/`cancel` with the sink), `HubReceived.kt`, `Storage.kt` (`GrabFiles.begin`, `PendingSave`, `freeSpace`), `HubRuntime.kt` (`autoSave`) |
 | Received notice / Retry | `ShareNotices.kt`, `Sharing.kt` |
 | Send/receive notification, Live Update chip, "18 MB / 2.98 GB" in any transfer notification | `TransferNotices.kt` (`HubTransferNotices`, `LiveUpdate`), `ShareNotices.kt` (`ReceivedNotice`, `ShareActionReceiver`), `DownloadService.kt`, `DownloadProgress.kt`, `cloud/CloudService.kt` (`cloudNotice`) |
-| Share sheet "Send with PRISM Hub" | `HubSendActivity.kt` |
+| Share sheet "Send with QEFTO Hub" | `HubSendActivity.kt` |
 | Broadcast studio / files / tracks | `BroadcastActivity.kt`, `BroadcastSession.kt`, `BroadcastMedia.kt`, `BroadcastTracks.kt` |
 | Screen cast | `ScreenCaster.kt`, `ScreenFeed.kt`, `ScreenCastService.kt`, `assets/hub/live.js` |
 | Web player / watch party | `assets/hub/watch.js`, `watch.html`, `watch.css`, `BroadcastSession.kt` (`Party`) |
@@ -451,12 +451,13 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | QR scanner | `QrScan.kt` |
 | Remote access / VPN notes | `RemoteAccess.kt`, `HubTls.kt`, `HubScreen.kt` (`RemotePage`) |
 | Web page too big, too small or scrolls on a phone | rc8: the end blocks of `assets/hub/hub.css` and `watch.css` (root size from the screen; every other length in rem; upright touch screens take the phone layout) |
-| Web pages' colours/fonts, page not following the app's theme | `WebThemes.kt`, `HubRuntime.theme`, `HubHttp` (`X-Prism-Theme`), `assets/hub/themed.css`, `theme.js` |
+| Web pages' colours/fonts, page not following the app's theme | `WebThemes.kt`, `HubRuntime.theme`, `HubHttp` (`X-Qefto-Theme`), `assets/hub/themed.css`, `theme.js` |
 | Telegram sign-in, flood waits, session ended | `cloud/Telegram.kt`, `cloud/Cloud.kt` (phases), `cloud/CloudAuth.kt`, `cloud/CloudAccount.kt` (`sessionEnded`), `CloudSignIn.kt` (setup steps) |
 | Passphrase, unlock, "couldn't read your key" | `cloud/CloudChannel.kt`, `cloud/CloudCrypto.kt`, `cloud/DeviceSecrets.kt`, `CloudPassphrase.kt` (`UnlockStep`) |
+| A new, empty cloud made although the account has one (from PRISM too) | `cloud/CloudChannel.kt` (`findChannel`), `cloud/Cloud.kt` (`CHANNEL_TITLES`, `marked`: "QEFTO Cloud"/"PRISM Cloud" and both markers); the cloud's data labels keep "prism" on purpose (N-323) |
 | Cloud folders wrong / missing / duplicates | `cloud/CloudIndex.kt`, `cloud/CloudEngine.kt`, `cloud/CloudFolders.kt`, `cloud/CloudChannel.kt` (`refresh`) |
 | Upload/download stuck or slow, speed in the notification | `cloud/CloudEngine.kt`, `cloud/Telegram.kt` (`TelegramLimits.slowed`), `cloud/CloudService.kt` (`cloudNotice`), `cloud/CloudTransfers.kt`, `cloud/CloudUploads.kt`, `cloud/CloudDownloads.kt` |
-| Upload didn't carry on after PRISM closed, parts left in Telegram | `cloud/CloudEngine.kt` (`upload` resume, `abandon`, `PartWriter`), `cloud/CloudTransfers.kt` (`journal`, `resumeUploads`), `cloud/CloudCrypto.kt` (`encrypt` prefix) |
+| Upload didn't carry on after QEFTO closed, parts left in Telegram | `cloud/CloudEngine.kt` (`upload` resume, `abandon`, `PartWriter`), `cloud/CloudTransfers.kt` (`journal`, `resumeUploads`), `cloud/CloudCrypto.kt` (`encrypt` prefix) |
 | Free up space / Bring back / this phone's backups | `cloud/PhoneSpace.kt`, `cloud/CloudTransfers.kt` (`bringBack`, `deletePhoneBackups`), `CloudSettingsPage.kt` (`PhoneSpacePanel`) |
 | Cloud song/video won't play | `cloud/CloudStreams.kt`, `PlaybackService.kt` |
 | Safe (PIN, fingerprint, move in/out) | `cloud/SafeLock.kt`, `cloud/SafeLockTypes.kt`, `cloud/CloudSafe.kt`, `cloud/CloudFolders.kt` (`moveAcross`), `CloudSafeScreens.kt`, `design/SecureKeys.kt` |
@@ -464,9 +465,9 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Move or copy to another account | `CloudAccountsUi.kt` (`SendToAccount`), `CloudSelection.kt` (menu), `cloud/CloudAcross.kt` (`sendToAccount`) |
 | Folder backup notification (bar, "3 of 40 files", Stop), shown twice | `cloud/CameraBackup.kt` (`CameraBackupWorker`, `backupNotice`, `notification`, `CameraBackupStopReceiver`), `cloud/CloudService.kt` (`noticeRows`), `cloud/CloudTransfers.kt` (`dropBackupRows`) |
 | Copy/move/ZIP of phone files: no progress, stops when the screen is left | `files/FileJobs.kt` (`FileJobs`, `FileJobService`), `FilesScreen.kt` (`PhoneSelectionTools`), `files/PhoneFiles.kt` |
-| Folder backup only runs with Back up now (nothing goes up by itself) | `cloud/CameraBackup.kt` (`schedule`, `ensureScheduled`, `stop` must keep the automatic jobs while backup is on), `CrashLog.kt` (`PrismApplication` calls `ensureScheduled`), the phone's battery limits (`BackgroundGuide.kt`, shown in `FolderBackupPanel`) |
+| Folder backup only runs with Back up now (nothing goes up by itself) | `cloud/CameraBackup.kt` (`schedule`, `ensureScheduled`, `stop` must keep the automatic jobs while backup is on), `CrashLog.kt` (`QeftoApplication` calls `ensureScheduled`), the phone's battery limits (`BackgroundGuide.kt`, shown in `FolderBackupPanel`) |
 | An interrupted upload starts over, sends parts again, or a changed file is mixed with old parts | `cloud/CloudEngine.kt` (`upload`/`uploadOnce`, `PartWriter` hashes), `cloud/UploadResumption.kt`, `cloud/UploadJournals.kt`, `cloud/CloudTransfers.kt` (`withJournal`, `resumeUploads`), `cloud/CloudUploads.kt`; DECISIONS N-281; `Rc15Test` |
-| PRISM takes a lot of storage (Android's Data / Cache) | the beta log's `storage` lines (`StorageTidy.kt`), `OpenWith.kt` (`copyIn` → share-cloud), `cloud/CloudTransfers.kt` (`dropSharedCopy`), `cloud/CloudDownloads.kt` (`trimTelegramCache`, cloud-open), `CloudSettingsPage.kt` (Clear downloaded copies, Clear copies after I leave), `cloud/CopiesAutoClear.kt` (2.0.1: the 10-minute timer after leaving PRISM, `CopiesClearWorker`, cleared at the next start if Android stopped PRISM) |
+| QEFTO takes a lot of storage (Android's Data / Cache) | the beta log's `storage` lines (`StorageTidy.kt`), `OpenWith.kt` (`copyIn` → share-cloud), `cloud/CloudTransfers.kt` (`dropSharedCopy`), `cloud/CloudDownloads.kt` (`trimTelegramCache`, cloud-open), `CloudSettingsPage.kt` (Clear downloaded copies, Clear copies after I leave), `cloud/CopiesAutoClear.kt` (2.0.1: the 10-minute timer after leaving QEFTO, `CopiesClearWorker`, cleared at the next start if Android stopped QEFTO) |
 | Cloud uploads slow (measure first) | beta log lines tagged `upload` (`cloud/UploadTrace.kt`, fed by `CloudEngine.upload`, `TelegramCloud.sendFile`/`awaitSent`, `Telegram.patiently`, the speed-limit listener in `CloudChannel.kt`); DECISIONS N-280 |
 | Connection drops in the background | `BackgroundGuide.kt`, `PhoneMaker.kt`, `cloud/CloudConnection.kt` (`reconnect`) |
 | Files list / access / sort / star | `FilesScreen.kt` (`BrowseList`, `AccessGate`), `files/PhoneFiles.kt`, `Explorer.kt` |
@@ -477,15 +478,15 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Picture viewer | `ImageViewer.kt`, `MediaGrid.kt` |
 | A colour/contrast issue in one theme | `design/Looks.kt`, `design/Tokens.kt`, `design/Tones.kt` |
 | Button / toast / dialog looks | `design/Controls.kt`, `design/Toast.kt`, `design/Banner.kt`, `design/Backdrop.kt` (`frost`), `design/Alerts.kt` |
-| A theme's texture (too strong or faint, words hard to read on it, a band under the bars, moving when it should hold still, missing on the hub's pages), or sharp through a see-through card (not frosted), or frosted patches on the wrong page while tabs change | `design/Textures.kt` (`Textures.all` strengths, `softBitmap`, `FrostedField`, `frostedSpot`, `LocalPageShown`, `pageSurface`), `design/Glass.kt` (`glass`), `design/Silk.kt` (`prismBackdrop`), `design/PageMotion.kt` (`PageFrame`'s fade), `ui/shell/PrismShell.kt` (strips, `LocalFrostedField`), `tools/textures/textures.py` (the picture), `WebThemes.texture`, `assets/hub/theme.js`; `Rc21Test`, `Rc22Test` |
-| Pop-up / sheet / menu / dropdown behaviour (slide, drag to close, landscape panel, blur behind, glass, words hard to read on it) | `design/Sheet.kt` (`PrismSheet`, `sheetGlass`, `filmFor`), `design/Controls.kt` (`GlassDialog`, `GlassMenu`, `GlassSelect`, `GlassChoiceChip` on glass) |
+| A theme's texture (too strong or faint, words hard to read on it, a band under the bars, moving when it should hold still, missing on the hub's pages), or sharp through a see-through card (not frosted), or frosted patches on the wrong page while tabs change | `design/Textures.kt` (`Textures.all` strengths, `softBitmap`, `FrostedField`, `frostedSpot`, `LocalPageShown`, `pageSurface`), `design/Glass.kt` (`glass`), `design/Silk.kt` (`qeftoBackdrop`), `design/PageMotion.kt` (`PageFrame`'s fade), `ui/shell/QeftoShell.kt` (strips, `LocalFrostedField`), `tools/textures/textures.py` (the picture), `WebThemes.texture`, `assets/hub/theme.js`; `Rc21Test`, `Rc22Test` |
+| Pop-up / sheet / menu / dropdown behaviour (slide, drag to close, landscape panel, blur behind, glass, words hard to read on it) | `design/Sheet.kt` (`QeftoSheet`, `sheetGlass`, `filmFor`), `design/Controls.kt` (`GlassDialog`, `GlassMenu`, `GlassSelect`, `GlassChoiceChip` on glass) |
 | Tab bar / mini player glass, the top bar's glass buttons | `design/Backdrop.kt` (`chromeGlass`, `chromeTint`), `design/GlassTabBar.kt`, `design/MeniscusTabBar.kt`, `MiniPlayer.kt`, `AppChrome.kt` |
-| Sides menu (hold the logo): blur behind, pieces, the grow into a side | `SidesMenu.kt`, `AppChrome.kt` (`sidesFrame` on the frame), `ui/shell/PrismShell.kt` (`instantTurn`) |
+| Sides menu (hold the logo): blur behind, pieces, the grow into a side | `SidesMenu.kt`, `AppChrome.kt` (`sidesFrame` on the frame), `ui/shell/QeftoShell.kt` (`instantTurn`) |
 | A square or box inside see-through glass (a shadow showing through) | `design/Glass.kt` (`glassShadow`, not `Modifier.shadow` under glass) |
-| A move that flicks or jumps as it ends (page, side, sheet, viewer, progress bar, press bounce) | the spring's `visibilityThreshold`: `fineSpring`/`MotionStyle.fine*()` in `design/Style.kt` for 0…1 shares; `design/PageMotion.kt` (`pageShare`), `design/Interaction.kt` (`PrismMotion`), `design/Controls.kt` (`progressSpring`); `Rc30Test` |
+| A move that flicks or jumps as it ends (page, side, sheet, viewer, progress bar, press bounce) | the spring's `visibilityThreshold`: `fineSpring`/`MotionStyle.fine*()` in `design/Style.kt` for 0…1 shares; `design/PageMotion.kt` (`pageShare`), `design/Interaction.kt` (`QeftoMotion`), `design/Controls.kt` (`progressSpring`); `Rc30Test` |
 | A hitch as a page opens or Back starts | first-frame work on the UI thread: `design/Glass.kt` (`Shadows`), `design/Textures.kt` (`FrostedField.area`), the new page's composition; `Rc30Test` |
-| An icon off the middle of its button | its vector in `res/drawable/ic_*.xml` (Phosphor's come from `tools/icons/phosphor.py`); `Rc11Test.everyPrismIconSitsInTheMiddle` |
-| The notice card's look (ColorOS 16/17, the same in every theme) or its blur | `design/Toast.kt` (`FloatingCard`, `NoticeBody`, `NoticeColors`, `NOTICE_*`, `noticeGlass`), `design/Backdrop.kt` (`rememberFrost(blur, saturation, spread, tame)`, `drawFrost`, `backdropUpper`), margins `design/Banner.kt` (`NOTICE_SIDE`) used by `ui/shell/PrismShell.kt` (which also records the top bar for the card's blur) |
+| An icon off the middle of its button | its vector in `res/drawable/ic_*.xml` (Phosphor's come from `tools/icons/phosphor.py`); `Rc11Test.everyQeftoIconSitsInTheMiddle` |
+| The notice card's look (ColorOS 16/17, the same in every theme) or its blur | `design/Toast.kt` (`FloatingCard`, `NoticeBody`, `NoticeColors`, `NOTICE_*`, `noticeGlass`), `design/Backdrop.kt` (`rememberFrost(blur, saturation, spread, tame)`, `drawFrost`, `backdropUpper`), margins `design/Banner.kt` (`NOTICE_SIDE`) used by `ui/shell/QeftoShell.kt` (which also records the top bar for the card's blur) |
 | App lock | `AppLock.kt` |
 | Crash on the phone only with a regex | ICU vs JVM regex: escape braces (`Beta49Test` scans literals) |
 
@@ -497,7 +498,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
   `app/build.gradle.kts` (version, build types `debug`/`release`/`optimized`, ABI splits, SHA-256 pins
   `verifyTdlib`/`verifyNewPipe`/`verifyLitert`, rc39: `checkEngineKeeps` after R8 (the engine's zip extra fields keep their constructors), APK excludes), `app/proguard-rules.pro` (R8 keeps: since rc1 R8 runs
   on `release` and `optimized`, names kept; code reached by name from native code or reflection needs a rule here,
-  guarded by `Rc1Test`), `app/src/main/baseline-prof.txt` (startup profile for PRISM's interface, rc1; list a new
+  guarded by `Rc1Test`), `app/src/main/baseline-prof.txt` (startup profile for QEFTO's interface, rc1; list a new
   screen file there).
   - After a change to rules or libraries: build `assembleOptimized`, then check the APK's classes with
     `dexdump` (build-tools) and `app/build/outputs/mapping/optimized/usage.txt` (what R8 removed).
@@ -507,20 +508,20 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
   - Focused: `./gradlew :app:testDebugUnitTest --tests '*Beta88Test*' --console=plain`
   - Full: `./gradlew :app:testDebugUnitTest --console=plain`, then `./gradlew :app:lintDebug :app:assembleOptimized --console=plain`
   - APK to send: `app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk` →
-    `PRISM-<version>-<code>-arm64-v8a-optimized.apk`.
-- CI: `.github/workflows/android.yml` ("Android build"), never on a push (owner, N-243): started by hand (Actions → Android build → Run workflow: arm64 only / all phone types (four per-CPU APKs) / universal / none, tests on or off), on pull requests into `main` (tests and lint) and Mondays 03:17 UTC (tests and lint). It builds the optimized APK (uploaded first, kept 7 days); reports and screenshots only when a test fails (3 days). From a session: `gh api -X POST repos/nostafobic-dev/prism/actions/workflows/android.yml/dispatches -f ref=main -f "inputs[apks]=arm64 only" -F "inputs[tests]=false"`.
-- Generators: `tools/logo/` (logo, launcher vectors, `brand.png`, theme icons), `tools/icons/phosphor.py`,
+    `QEFTO-<version>-<code>-arm64-v8a-optimized.apk`.
+- CI: `.github/workflows/android.yml` ("Android build"), never on a push (owner, N-243): started by hand (Actions → Android build → Run workflow: arm64 only / all phone types (four per-CPU APKs) / universal / none, tests on or off), on pull requests into `main` (tests and lint) and Mondays 03:17 UTC (tests and lint). It builds the optimized APK (uploaded first, kept 7 days); reports and screenshots only when a test fails (3 days). From a session: `gh api -X POST repos/nostafobic-dev/qefto/actions/workflows/android.yml/dispatches -f ref=main -f "inputs[apks]=arm64 only" -F "inputs[tests]=false"`.
+- Generators: `tools/logo/` (logo, launcher vectors, `brand.png`, theme icons), `app/motion/add_inlay_letters.py` (2.0.1 part 6: Q E F T O in the Inlay lettering, `qefto_inlay.ttf` and the hub's `wordmark.woff`), `app/motion/build_vector_font.py` (`qefto_vector.ttf`), `tools/icons/phosphor.py`,
   `tools/photos/kinds.py`, `tools/textures/textures.py` (rc18: the themes' textures; `--preview DIR`), `tools/hub/send-check.mjs`,
   `tools/hub/big-send-check.mjs`, `tools/hub/theme-check.mjs`.
 - For the current list of release documents to update, follow [Ground rules](../CLAUDE.md#ground-rules).
 - **Stable release (2.0.0, N-316):** `./gradlew :app:assembleRelease` → `app/build/outputs/apk/release/app-<abi>-release.apk`,
-  package `dev.nostafobic.prism` (no suffix), signed by `signingConfigs.release` from `local.properties` `prism.release*` or
-  `PRISM_RELEASE_*` (keystore path or `PRISM_RELEASE_KEYSTORE_BASE64`, decoded to `app/build/signing/`); Telegram app ID from
-  `PRISM_TELEGRAM_API_*`. A `PRISM:` warning at configuration time when either is missing. Publish as a GitHub release
-  `v<version>` with `PRISM-<version>-<abi>.apk` assets, their SHA-256 and the certificate's SHA-256 in the notes.
+  package `dev.nostafobic.qefto` (no suffix), signed by `signingConfigs.release` from `local.properties` `qefto.release*` or
+  `QEFTO_RELEASE_*` (keystore path or `QEFTO_RELEASE_KEYSTORE_BASE64`, decoded to `app/build/signing/`); Telegram app ID from
+  `QEFTO_TELEGRAM_API_*`; 2.0.1 part 6: each also from its old name (`prism.*`, `PRISM_*`, where the owner's key and app ID are kept; `oldName`/`environmentSetting`). A `QEFTO:` warning at configuration time when either is missing. Publish as a GitHub release
+  `v<version>` with `QEFTO-<version>-<abi>.apk` assets, their SHA-256 and the certificate's SHA-256 in the notes.
 - Repository documents for people (2.0.0): `README.md`, `INSTALL.md`, `GUIDE.md`, `PRIVACY.md` (= `app/src/main/assets/privacy.md`),
   `SECURITY.md`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.github/ISSUE_TEMPLATE/` (bug, feature, links), `.github/pull_request_template.md`;
-  The README has no screenshots (owner, 2026-12-16); its logo is `docs/screenshots/logo.png` (from `tools/logo/prism-logo.png`). Its release badge (shields.io) shows only while the repo is public.
+  The README has no screenshots (owner, 2026-12-16); its logo is `docs/screenshots/logo.png` (from `tools/logo/qefto-logo.png`). Its release badge (shields.io) shows only while the repo is public.
 
 ## 11. Removed features (not compiled)
 
@@ -546,5 +547,5 @@ rc19) and `fonts-rc30/` (Linen's and Velvet's old fonts; rc30) and `fonts-2.0.1/
 | rc4: rc2 list, batch B (toasts, notifications, Live Updates, hub notices: 4, 5, 11) | Done (N-252…N-255); waiting for the owner's phone test |
 | rc5: rc2 list, batch C (slide-up frosted sheets, frosted glass: 7, 8) | Done (N-256…N-258); waiting for the owner's phone test |
 | rc2 list, batch D (tap feel: 10) | Left; the owner's answers are N-251 |
-| Stable release steps | Left (owner's decisions of 2026-12-08 in `docs/NEXT_SESSION.md`): the owner's phone test of rc1; release signing with the owner's own key from a GitHub secret (never in the repo); app ID `dev.nostafobic.prism`; TDLib built from Telegram's source in GitHub Actions; signed release on a tag |
+| Stable release steps | Left (owner's decisions of 2026-12-08 in `docs/NEXT_SESSION.md`): the owner's phone test of rc1; release signing with the owner's own key from a GitHub secret (never in the repo); app ID `dev.nostafobic.qefto`; TDLib built from Telegram's source in GitHub Actions; signed release on a tag |
 | After stable | Open-source release, then desktop, then new features (`docs/FUTURE.md`) |

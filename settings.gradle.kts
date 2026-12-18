@@ -29,5 +29,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PRISM"
+rootProject.name = "QEFTO"
 include(":app")

@@ -6,7 +6,7 @@
     <!-- rc4 (owner, N-251): Android 16 Live Updates for downloads, cloud and hub transfers. A normal permission. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <!-- Camera-roll backup to PRISM Cloud (N-34): read photos and videos, asked for only when it's turned on. -->
+    <!-- Camera-roll backup to QEFTO Cloud (N-34): read photos and videos, asked for only when it's turned on. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
@@ -14,7 +14,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
-    <!-- PRISM's own installer for .apk, .apks and .xapk (N-43). Android still asks the user to confirm every install. -->
+    <!-- QEFTO's own installer for .apk, .apks and .xapk (N-43). Android still asks the user to confirm every install. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -23,7 +23,7 @@
          lock many phones' Wi-Fi drops those questions, above all with the screen off. Held only while the hub runs. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- beta88 (owner approved): Allow in the background guide asks Android's own question, so PRISM isn't paused to
+    <!-- beta88 (owner approved): Allow in the background guide asks Android's own question, so QEFTO isn't paused to
          save battery (uploads, Cloud's connection, the hub). Asked only when tapped; can be changed back in Android's settings. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Fingerprint, face or screen lock for the Safe and the app lock: without it Android refuses every check (beta12). -->
@@ -34,11 +34,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- beta68: the live QR scanner; asked the first time it opens. Phones without a camera can still install PRISM. -->
+    <!-- beta68: the live QR scanner; asked the first time it opens. Phones without a camera can still install QEFTO. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
-    <!-- TDLib's library manifest asks for backups; PRISM keeps them off so a Telegram session never lands in a phone backup. -->
+    <!-- TDLib's library manifest asks for backups; QEFTO keeps them off so a Telegram session never lands in a phone backup. -->
     <!-- Files → Apps (N-41): see the apps that show in the launcher, to back up their APKs. The list stays on the phone. -->
     <queries>
         <intent>
@@ -48,32 +48,32 @@
     </queries>
 
     <application
-        android:name=".PrismApplication"
+        android:name=".QeftoApplication"
         android:largeHeap="true"
         tools:replace="android:allowBackup"
         android:allowBackup="false"
-        android:icon="@mipmap/ic_prism"
-        android:roundIcon="@mipmap/ic_prism"
+        android:icon="@mipmap/ic_qefto"
+        android:roundIcon="@mipmap/ic_qefto"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Prism.Starting"
+        android:theme="@style/Theme.Qefto.Starting"
         android:usesCleartextTraffic="false">
 
-        <!-- beta85 (owner: theme-matching app icons): the app itself is PrismActivity; the launcher shows one of these
+        <!-- beta85 (owner: theme-matching app icons): the app itself is QeftoActivity; the launcher shows one of these
              aliases, each with its own icon, and AppIcons enables one and disables the rest. The default keeps the old
              name, .MainActivity, so a home-screen icon from before beta85 keeps working after the update. -->
-        <!-- rc42: adjustResize, so the keyboard only hands its height to the page (PrismPage's imePadding). Unset,
+        <!-- rc42: adjustResize, so the keyboard only hands its height to the page (QeftoPage's imePadding). Unset,
              Android panned the whole window up as well: the top slid under the status bar and a blank band
              opened above the keyboard (the owner's Cloud sign-in). -->
         <activity
-            android:name=".PrismActivity"
+            android:name=".QeftoActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize" />
         <activity-alias
             android:name=".MainActivity"
             android:exported="true"
-            android:targetActivity=".PrismActivity">
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -83,22 +83,22 @@
             android:name=".IconDark"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_dark"
-            android:roundIcon="@mipmap/ic_prism_dark"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_dark"
+            android:roundIcon="@mipmap/ic_qefto_dark"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- rc12: the Sorbet theme was removed (removed_features/themes-rc11/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps PRISM in its launcher until AppIcons.moveOffRetired moves it. -->
+        <!-- rc12: the Sorbet theme was removed (removed_features/themes-rc11/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps QEFTO in its launcher until AppIcons.moveOffRetired moves it. -->
         <activity-alias
             android:name=".IconSorbet"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism"
-            android:roundIcon="@mipmap/ic_prism"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto"
+            android:roundIcon="@mipmap/ic_qefto"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -108,9 +108,9 @@
             android:name=".IconCrema"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_crema"
-            android:roundIcon="@mipmap/ic_prism_crema"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_crema"
+            android:roundIcon="@mipmap/ic_qefto_crema"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -120,9 +120,9 @@
             android:name=".IconLinen"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_linen"
-            android:roundIcon="@mipmap/ic_prism_linen"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_linen"
+            android:roundIcon="@mipmap/ic_qefto_linen"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -132,74 +132,74 @@
             android:name=".IconMatcha"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_matcha"
-            android:roundIcon="@mipmap/ic_prism_matcha"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_matcha"
+            android:roundIcon="@mipmap/ic_qefto_matcha"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- rc19: the Kiln theme was removed (removed_features/themes-rc19/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps PRISM in its launcher until AppIcons.moveOffRetired moves it. -->
+        <!-- rc19: the Kiln theme was removed (removed_features/themes-rc19/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps QEFTO in its launcher until AppIcons.moveOffRetired moves it. -->
         <activity-alias
             android:name=".IconKiln"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_dark"
-            android:roundIcon="@mipmap/ic_prism_dark"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_dark"
+            android:roundIcon="@mipmap/ic_qefto_dark"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- rc12: the Polar theme was removed (removed_features/themes-rc11/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps PRISM in its launcher until AppIcons.moveOffRetired moves it. -->
+        <!-- rc12: the Polar theme was removed (removed_features/themes-rc11/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps QEFTO in its launcher until AppIcons.moveOffRetired moves it. -->
         <activity-alias
             android:name=".IconPolar"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_dark"
-            android:roundIcon="@mipmap/ic_prism_dark"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_dark"
+            android:roundIcon="@mipmap/ic_qefto_dark"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- rc12: the Afterhours theme was removed (removed_features/themes-rc11/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps PRISM in its launcher until AppIcons.moveOffRetired moves it. -->
+        <!-- rc12: the Afterhours theme was removed (removed_features/themes-rc11/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps QEFTO in its launcher until AppIcons.moveOffRetired moves it. -->
         <activity-alias
             android:name=".IconAfterhours"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_dark"
-            android:roundIcon="@mipmap/ic_prism_dark"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_dark"
+            android:roundIcon="@mipmap/ic_qefto_dark"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- rc12: the Signal theme was removed (removed_features/themes-rc11/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps PRISM in its launcher until AppIcons.moveOffRetired moves it. -->
+        <!-- rc12: the Signal theme was removed (removed_features/themes-rc11/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps QEFTO in its launcher until AppIcons.moveOffRetired moves it. -->
         <activity-alias
             android:name=".IconSignal"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_dark"
-            android:roundIcon="@mipmap/ic_prism_dark"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_dark"
+            android:roundIcon="@mipmap/ic_qefto_dark"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- rc19: the Voltage theme was removed (removed_features/themes-rc19/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps PRISM in its launcher until AppIcons.moveOffRetired moves it. -->
+        <!-- rc19: the Voltage theme was removed (removed_features/themes-rc19/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps QEFTO in its launcher until AppIcons.moveOffRetired moves it. -->
         <activity-alias
             android:name=".IconVoltage"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_dark"
-            android:roundIcon="@mipmap/ic_prism_dark"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_dark"
+            android:roundIcon="@mipmap/ic_qefto_dark"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -210,9 +210,9 @@
             android:name=".IconZest"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_zest"
-            android:roundIcon="@mipmap/ic_prism_zest"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_zest"
+            android:roundIcon="@mipmap/ic_qefto_zest"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -222,9 +222,9 @@
             android:name=".IconMurano"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_murano"
-            android:roundIcon="@mipmap/ic_prism_murano"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_murano"
+            android:roundIcon="@mipmap/ic_qefto_murano"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -234,9 +234,9 @@
             android:name=".IconPitlane"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_pitlane"
-            android:roundIcon="@mipmap/ic_prism_pitlane"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_pitlane"
+            android:roundIcon="@mipmap/ic_qefto_pitlane"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -246,48 +246,48 @@
             android:name=".IconGallery"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_gallery"
-            android:roundIcon="@mipmap/ic_prism_gallery"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_gallery"
+            android:roundIcon="@mipmap/ic_qefto_gallery"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- rc19: the Modena theme was removed (removed_features/themes-rc19/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps PRISM in its launcher until AppIcons.moveOffRetired moves it. -->
+        <!-- rc19: the Modena theme was removed (removed_features/themes-rc19/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps QEFTO in its launcher until AppIcons.moveOffRetired moves it. -->
         <activity-alias
             android:name=".IconModena"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_dark"
-            android:roundIcon="@mipmap/ic_prism_dark"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_dark"
+            android:roundIcon="@mipmap/ic_qefto_dark"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- rc19: the Grove theme was removed (removed_features/themes-rc19/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps PRISM in its launcher until AppIcons.moveOffRetired moves it. -->
+        <!-- rc19: the Grove theme was removed (removed_features/themes-rc19/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps QEFTO in its launcher until AppIcons.moveOffRetired moves it. -->
         <activity-alias
             android:name=".IconGrove"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_dark"
-            android:roundIcon="@mipmap/ic_prism_dark"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_dark"
+            android:roundIcon="@mipmap/ic_qefto_dark"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <!-- rc19: the Fizz theme was removed (removed_features/themes-rc19/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps PRISM in its launcher until AppIcons.moveOffRetired moves it. -->
+        <!-- rc19: the Fizz theme was removed (removed_features/themes-rc19/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps QEFTO in its launcher until AppIcons.moveOffRetired moves it. -->
         <activity-alias
             android:name=".IconFizz"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_dark"
-            android:roundIcon="@mipmap/ic_prism_dark"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_dark"
+            android:roundIcon="@mipmap/ic_qefto_dark"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -298,9 +298,9 @@
             android:name=".IconObsidian"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_obsidian"
-            android:roundIcon="@mipmap/ic_prism_obsidian"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_obsidian"
+            android:roundIcon="@mipmap/ic_qefto_obsidian"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -310,9 +310,9 @@
             android:name=".IconVelvet"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_velvet"
-            android:roundIcon="@mipmap/ic_prism_velvet"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_velvet"
+            android:roundIcon="@mipmap/ic_qefto_velvet"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -322,9 +322,9 @@
             android:name=".IconTide"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_tide"
-            android:roundIcon="@mipmap/ic_prism_tide"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_tide"
+            android:roundIcon="@mipmap/ic_qefto_tide"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -334,9 +334,9 @@
             android:name=".IconAurora"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_aurora"
-            android:roundIcon="@mipmap/ic_prism_aurora"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_aurora"
+            android:roundIcon="@mipmap/ic_qefto_aurora"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -346,9 +346,9 @@
             android:name=".IconIndigo"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_indigo"
-            android:roundIcon="@mipmap/ic_prism_indigo"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_indigo"
+            android:roundIcon="@mipmap/ic_qefto_indigo"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -358,9 +358,9 @@
             android:name=".IconCognac"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_cognac"
-            android:roundIcon="@mipmap/ic_prism_cognac"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_cognac"
+            android:roundIcon="@mipmap/ic_qefto_cognac"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -370,9 +370,9 @@
             android:name=".IconSlate"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_prism_slate"
-            android:roundIcon="@mipmap/ic_prism_slate"
-            android:targetActivity=".PrismActivity">
+            android:icon="@mipmap/ic_qefto_slate"
+            android:roundIcon="@mipmap/ic_qefto_slate"
+            android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -383,24 +383,24 @@
             android:exported="false"
             android:label="Broadcast"
             android:launchMode="singleTop"
-            android:theme="@style/Theme.Prism"
+            android:theme="@style/Theme.Qefto"
             android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".PlayerActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false"
-            android:label="PRISM player"
+            android:label="QEFTO player"
             android:launchMode="singleTask"
             android:resizeableActivity="true"
             android:supportsPictureInPicture="true"
-            android:theme="@style/Theme.Prism.Player" />
+            android:theme="@style/Theme.Qefto.Player" />
         <activity
             android:name=".ShareActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:label="PRISM quick download"
+            android:label="QEFTO quick download"
             android:taskAffinity=""
-            android:theme="@style/Theme.Prism.QuickShare">
+            android:theme="@style/Theme.Qefto.QuickShare">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -413,9 +413,9 @@
             android:name=".HubSendActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:label="Send with PRISM Hub"
+            android:label="Send with QEFTO Hub"
             android:taskAffinity=""
-            android:theme="@style/Theme.Prism.QuickShare">
+            android:theme="@style/Theme.Qefto.QuickShare">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -428,14 +428,14 @@
             </intent-filter>
         </activity>
 
-        <!-- beta97 (owner): "Open with PRISM" for videos, songs and pictures from other apps (content Uris only). -->
+        <!-- beta97 (owner): "Open with QEFTO" for videos, songs and pictures from other apps (content Uris only). -->
         <activity
             android:name=".OpenWithActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:label="PRISM"
+            android:label="QEFTO"
             android:taskAffinity=""
-            android:theme="@style/Theme.Prism.Player">
+            android:theme="@style/Theme.Qefto.Player">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -446,14 +446,14 @@
             </intent-filter>
         </activity>
 
-        <!-- beta97 (owner): "Upload to PRISM Cloud" in Android's share sheet, for any files. -->
+        <!-- beta97 (owner): "Upload to QEFTO Cloud" in Android's share sheet, for any files. -->
         <activity
             android:name=".CloudShareActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:label="Upload to PRISM Cloud"
+            android:label="Upload to QEFTO Cloud"
             android:taskAffinity=""
-            android:theme="@style/Theme.Prism.QuickShare">
+            android:theme="@style/Theme.Qefto.QuickShare">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -497,7 +497,7 @@
             android:name=".watch.WatchActivity"
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
-            android:theme="@style/Theme.Prism" />
+            android:theme="@style/Theme.Qefto" />
         <receiver android:name=".files.InstallReceiver" android:exported="false" />
         <receiver android:name=".ShareActionReceiver" android:exported="false" />
         <!-- rc20: Stop on the folder backup notification. -->

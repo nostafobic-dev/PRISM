@@ -1,4 +1,4 @@
-"""Compile the original PRISM Vector title face. Requires Python 3 and fontTools.
+"""Compile the original QEFTO Vector title face. Requires Python 3 and fontTools.
 
 All points below describe unslanted pen-space silhouettes in font units.
 The terminal cuts are drawn into the shapes. Negative contours begin with "!".
@@ -278,7 +278,7 @@ glyph(
 glyph("–", 670, "0,280 0,348 66,414 670,414 670,348 602,280")
 glyph("—", 900, "0,280 0,348 66,414 900,414 900,348 832,280")
 
-# Minimize a few optical gaps at acute joins. These pairs avoid altering PRISM's measured default placement.
+# Minimize a few optical gaps at acute joins. These pairs avoid altering QEFTO's measured default placement.
 PAIRS = {
     ("A", "V"): -42,
     ("A", "W"): -33,
@@ -379,13 +379,13 @@ def build():
     )
     builder.setupNameTable(
         {
-            "familyName": "PRISM Vector",
+            "familyName": "QEFTO Vector",
             "styleName": "Bold Italic",
-            "fullName": "PRISM Vector Bold Italic",
-            "psName": "PRISMVector-BoldItalic",
-            "uniqueFontIdentifier": "PRISM Vector 1.000",
+            "fullName": "QEFTO Vector Bold Italic",
+            "psName": "QEFTOVector-BoldItalic",
+            "uniqueFontIdentifier": "QEFTO Vector 1.000",
             "version": "Version 1.000",
-            "copyright": "Original display lettering for PRISM by nostafobic-dev",
+            "copyright": "Original display lettering for QEFTO by nostafobic-dev",
             "description": "A wide, forward-canted display face with cut shoulders and vented bowls.",
         }
     )
@@ -409,12 +409,12 @@ def build():
     for (a, b), amount in PAIRS.items():
         features += f"  pos {a} {b} {amount};\n"
     addOpenTypeFeaturesFromString(font, features + "} kern;")
-    stem = ROOT / "prism-vector"
+    stem = ROOT / "qefto-vector"
     builder.save(stem.with_suffix(".ttf"))
     browser = TTFont(stem.with_suffix(".ttf"), recalcTimestamp=False)
     browser.flavor = "woff2" if find_spec("brotli") else "woff"
     browser.save(stem.with_suffix("." + browser.flavor))
-    display = "PRISM"
+    display = "QEFTO"
     pen = BoundsPen(font.getGlyphSet())
     p = 0
     from fontTools.pens.transformPen import TransformPen
@@ -426,7 +426,7 @@ def build():
         shape.draw(TransformPen(pen, (1, 0, 0, 1, p, 0)))
         p += metrics[c][0]
     report = {
-        "family": "PRISM Vector",
+        "family": "QEFTO Vector",
         "unitsPerEm": 1000,
         "capHeight": CAP,
         "ascent": 840,

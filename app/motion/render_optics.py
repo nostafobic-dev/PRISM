@@ -27,7 +27,7 @@ def smooth(a, b, x):
     return p * p * (3 - 2 * p)
 
 
-# Each pair follows an outer and inner edge of one blade of the PRISM iris.
+# Each pair follows an outer and inner edge of one blade of the QEFTO iris.
 # The third dimension is shaped independently across six rails and two back rails.
 profiles = [
     (
@@ -186,7 +186,7 @@ for light in [
     (0.29, 68, 97, 20, -2, (0.83, 0.90, 1), 2, 0.22),
 ]:
     box(*light)
-img = bpy.data.images.new("PRISM stripbox studio", width=w, height=h, alpha=True, float_buffer=True)
+img = bpy.data.images.new("QEFTO stripbox studio", width=w, height=h, alpha=True, float_buffer=True)
 img.pixels.foreach_set(env.ravel())
 world = bpy.data.worlds.new("Optical studio")
 scene.world = world

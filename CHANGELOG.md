@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.0.1-rc2 · not built yet
 
-The second test build of 2.0.1. It's built once parts 2 to 6 of your list are done: one APK at the end, not one per part. Part 2 is in: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address. Part 3 is in: videos open on their own page, like YouTube. Part 4 is in: phones pair by proving the code, the hub's name `qefto.local` and its new port, 31125. Part 5 is in: tips, a photo pulled down lands back in its spot in the grid, the cloud mark on Files' videos and photos, and swiping through a video by its length and your finger's speed. After it, your tip designs (floating tips, inline cards, spotlights, info/success/warning marks, more tips) and modern fonts for the six serif themes.
+The second test build of 2.0.1. It's built once parts 2 to 6 of your list are done: one APK at the end, not one per part. Part 2 is in: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address. Part 3 is in: videos open on their own page, like YouTube. Part 4 is in: phones pair by proving the code, the hub's name `qefto.local` and its new port, 31125. Part 5 is in: tips, a photo pulled down lands back in its spot in the grid, the cloud mark on Files' videos and photos, and swiping through a video by its length and your finger's speed. After it, your tip designs (floating tips, inline cards, spotlights, info/success/warning marks, more tips) and modern fonts for the six serif themes. Part 6 is in: PRISM is now QEFTO, the first build under the new name.
 
 **One progress mark for everything that takes time (3)**
 - The receive ring at the top is now the mark for every job you wait on, on every side: files going to or coming from other devices, copying, moving, compressing and deleting phone files, downloads, cloud uploads, downloads and moves, folder backups, and deleting cloud items. Its ring fills with all of them together and its icon shows the newest. A small dot under the icon means several are running.
@@ -20,10 +20,10 @@ The second test build of 2.0.1. It's built once parts 2 to 6 of your list are do
 - Hold it and it grows into the hub's window: the address (or the hub you joined), the devices in it, the broadcast (with how many are watching, on your own hub), files on their way, and **Share**, **Broadcast**, **Open Hub**, **Copy address** and **Stop the hub** (**Disconnect** when you joined one). A tap still opens the Hub tab.
 
 **No red dot for running work (11)**
-- Your screenshots: a red dot sat by the PRISM logo on every side through a whole cloud backup. Red dots now only mark what waits for you: files asking to be accepted, and a broadcast to watch. Downloads, transfers and backups show in the progress mark instead. The dots on Queue, Backup › Active and Share › Send are gone with it.
+- Your screenshots: a red dot sat by the QEFTO logo on every side through a whole cloud backup. Red dots now only mark what waits for you: files asking to be accepted, and a broadcast to watch. Downloads, transfers and backups show in the progress mark instead. The dots on Queue, Backup › Active and Share › Send are gone with it.
 
 **About: Solana (13)**
-- You → About → Support PRISM has a third address: Solana (SOL and other tokens), with Copy and a "Send only on Solana" warning.
+- You → About → Support QEFTO has a third address: Solana (SOL and other tokens), with Copy and a "Send only on Solana" warning.
 
 **A video opens on its own page, like YouTube (10)**
 - Every video now opens upright, wide ones too: the picture at the top, its page below. The page shows the series place ("2 of 3 · Dark") and the name, then how long it is, its quality, size and date, and where it is. Then quick buttons (Subtitles, speed, Loop, Sleep, Pop out, Open with), how much is left and the time it ends, and **Details**: tap it for the file, folder, size, picture and sound formats, subtitles and date.
@@ -35,32 +35,32 @@ The second test build of 2.0.1. It's built once parts 2 to 6 of your list are do
 **Phones pair by proving the code (PAKE)**
 - Joining another phone's hub, the code itself now proves both phones: neither sends it, each shows it knows it (EC J-PAKE). The proof also covers the certificate the hub showed, so a device in between can't pass itself off as the hub. A typed address is now as safe as the QR code, and the step "compare this fingerprint with the other phone" is gone.
 - A wrong code ends that code at once and the hub's pairing window shows a new one with a note ("A phone tried a code that didn't match"), so each code gets one try. Browsers are unchanged: they type the code, with the same limits as before.
-- Both phones need this version. A phone on PRISM 2.0.0 or older that tries to join is told "Update PRISM on this phone", and the hub's pairing window says "Update PRISM on the other phone". Joining a hub that runs 2.0.0 or older says the same about that phone.
-- Browsers keep the certificate step for https:// (Hub › Browser setup), with a note saying why: a browser can't check the code the way a PRISM phone does.
+- Both phones need this version. A phone on QEFTO 2.0.0 or older that tries to join is told "Update QEFTO on this phone", and the hub's pairing window says "Update QEFTO on the other phone". Joining a hub that runs 2.0.0 or older says the same about that phone.
+- Browsers keep the certificate step for https:// (Hub › Browser setup), with a note saying why: a browser can't check the code the way a QEFTO phone does.
 
 **The hub's name, qefto.local, and port 31125 (18)**
 - The hub's default port is 31125 (was 7743). A phone still on 7743 moves to 31125 by itself, once; a port you chose stays.
 - The hub has a name on your network: **qefto.local**. Browsers on computers and phones can open `http://qefto.local:31125`, and Hub › Join a hub takes `qefto.local` instead of the numbers (the port can be left out). The Hub tab, the pairing window and Browser setup show it above the address.
-- PRISM finds the name itself, so joining by name works on Android 11 too. Where a network blocks names (some routers do), the address with numbers below it always works. A second hub on the same network becomes qefto-2.local.
+- QEFTO finds the name itself, so joining by name works on Android 11 too. Where a network blocks names (some routers do), the address with numbers below it always works. A second hub on the same network becomes qefto-2.local.
 - The name needs one new permission, given at install with no question: "change Wi-Fi multicast state". It lets the phone hear other devices asking for the name while the hub runs, the screen off too, and is let go when the hub stops. The privacy policy says so and shows itself once again.
 
 **Tips (12)**
-- Now and then a small card rises above the tab bar with something PRISM can do, like "Did you know PRISM can back up your files for you?". Three buttons: **Later** (it goes, and when that tip comes back another day it says it in other words), **Never show** (that tip alone, for good) and **Guide** (takes you there). Tips about the player's gestures have nowhere to take you, so they say **Got it**. A sideways swipe sends the card away, like Later; left alone, it goes by itself after 25 seconds.
-- None on the first launch. The second launch shows the backup tip; after that at most one a day, picked at random from those that fit, and only once PRISM has been open a few seconds with nothing else going on (no video playing, no picture open, no sheet).
+- Now and then a small card rises above the tab bar with something QEFTO can do, like "Did you know QEFTO can back up your files for you?". Three buttons: **Later** (it goes, and when that tip comes back another day it says it in other words), **Never show** (that tip alone, for good) and **Guide** (takes you there). Tips about the player's gestures have nowhere to take you, so they say **Got it**. A sideways swipe sends the card away, like Later; left alone, it goes by itself after 25 seconds.
+- None on the first launch. The second launch shows the backup tip; after that at most one a day, picked at random from those that fit, and only once QEFTO has been open a few seconds with nothing else going on (no video playing, no picture open, no sheet).
 - A tip never shows for something you already use: backup on, automatic clearing on, two accounts, a theme picked, App lock on, the Safe set up, something downloaded, the player's swipes used, and so on. "Stream from the cloud" waits until a video or song is in your cloud, and "Free up space" until something is backed up.
 - **You → Tips** turns them off (on by default). The list of 21 tips went to you first; their words are easy to change.
 
 **Your tip designs (after part 5)**
-- Every tip now has your sheet's look: a short title, the words, a ✕ in the corner, 24 dp corners, the theme's glass and soft shadow, and it fades in with a slight rise. Its mark says what kind it is: the PRISM mark for something PRISM does, a bulb for a knack (gestures), a blue **i** for good to know, a green **✓** when something worked, an amber **!** for a heads-up.
+- Every tip now has your sheet's look: a short title, the words, a ✕ in the corner, 24 dp corners, the theme's glass and soft shadow, and it fades in with a slight rise. Its mark says what kind it is: the QEFTO mark for something QEFTO does, a bulb for a knack (gestures), a blue **i** for good to know, a green **✓** when something worked, an amber **!** for a heads-up.
 - Colours come from the theme you're on: your sheet's blue is Linen's accent; Obsidian's tips are gold, Matcha's green, and so on. Where a theme's colour would be hard to read as words, its text colour is used.
 - **The tip card** (above the tab bar) keeps its rules from part 5. The ✕ is **Later**; **Never show** and **Guide** (or **Got it**) are under the words.
-- **Spotlight (onboarding):** the first time you open each side, PRISM dims the screen but for one spot, rings it in the accent and says what it is: Files (storage, Clean, Search), Cloud (Backup, Search), Hub (Share, Broadcast), Media (Queue, Library). Step dots, **Skip** and **Next**; Back or a tap on the dim ends it. Once per side, ever.
-- **Guide** now rings what it talks about once you're there: Folder backup, Free up space, the PRISM mark (hold it for all sides) and the day/night switch.
+- **Spotlight (onboarding):** the first time you open each side, QEFTO dims the screen but for one spot, rings it in the accent and says what it is: Files (storage, Clean, Search), Cloud (Backup, Search), Hub (Share, Broadcast), Media (Queue, Library). Step dots, **Skip** and **Next**; Back or a tap on the dim ends it. Once per side, ever.
+- **Guide** now rings what it talks about once you're there: Folder backup, Free up space, the QEFTO mark (hold it for all sides) and the day/night switch.
 - **Floating tips (contextual):** the first time something new is on screen, a small glass tip points at it: Cloud's Folder backup, Free up space, and the Albums button. **Got it**, the ✕, or it goes by itself after 15 seconds.
 - **Inline cards (persistent):** Clean says nothing is deleted until you pick it and confirm (until you close it). Files' home warns when this phone has under a tenth of its space free, with **Clean** one tap away; closed, it comes back a week later if space is still short.
 - **Moments:** the first time you turn on a folder backup, an **All set!** card says new files go up by themselves.
 - At most one tip on screen at a time, and a launch with a spotlight or a floating tip gets no tip card. All of it follows **You → Tips**.
-- **More tips:** Search on Files, Search on Cloud, the PRISM mark's hold, the day/night switch, You → Style, pull to refresh on Cloud, and Library (29 in all).
+- **More tips:** Search on Files, Search on Cloud, the QEFTO mark's hold, the day/night switch, You → Style, pull to refresh on Cloud, and Library (29 in all).
 
 **Modern fonts for six themes (after part 5)**
 - The serif title fonts are gone (none was really italic, but they looked old): Matcha now uses Outfit, Murano Sora (and Outfit for its words, which were a serif too), Gallery Space Grotesk, Obsidian Unbounded, Indigo Lexend and Cognac Epilogue. Titles are about as wide as before. The hub's web pages follow.
@@ -78,13 +78,23 @@ The second test build of 2.0.1. It's built once parts 2 to 6 of your list are do
 - A swipe across the whole screen used to move 90 seconds, whatever the video. Now it moves a share of the video that grows with its length: about 36 s on a 1-minute clip, 1:54 on 10 minutes, 3:00 on 25 minutes, 6:34 on 2 hours (never more than the video).
 - How fast you swipe changes it: a slow, careful swipe moves half that, for fine steps; a quick one up to 1.8 times. Beyond a quick flick it goes no further (the speed limit), and one screen's width never moves more than 8 minutes (the sensitivity limit), so no swipe races through a film. A 25-minute episode: 1:30 slow, 3:00 normal, 5:24 quick for a full width.
 
+**PRISM is now QEFTO (14)**
+- Every name is QEFTO: the app's name under its icon, the opening, the lettering, notices, Android's settings, the hub's pages, the troubleshooting log, the privacy policy and the code. The lettering was cut for P, R, I, S and M only; Q, E, F, T and O are new, drawn the same way (the same weight, the slanted ends of S, the rounding of P, R's leg for Q's tail). The mark stays as it is.
+- The package is `dev.nostafobic.qefto` now, so QEFTO installs as a new app beside PRISM, signed with your key as before. Nothing moves over by itself: sign in to Telegram again, pair the hub again, set your theme and settings again. What PRISM downloaded stays in Download/PRISM; QEFTO saves to Download/QEFTO.
+- Your cloud stays as it is. QEFTO finds the "PRISM Cloud" channel PRISM made, opens it with the same passphrase or recovery key, and leaves its name alone; a new cloud is called "QEFTO Cloud". The labels inside the cloud's files keep the old name on purpose: renamed, no cloud made before would open.
+- A phone still on PRISM that joins a QEFTO hub is told "Install QEFTO on this phone", and the hub's pairing window says a phone with PRISM tried. The other way doesn't work: a PRISM hub turns a QEFTO phone away ("couldn't be verified"), so put QEFTO on both phones.
+- The hub's certificate is QEFTO's, so a browser set up to trust PRISM's hub (Browser setup) needs it again.
+- About › the code links to github.com/nostafobic-dev/qefto: rename the repository on GitHub to QEFTO (Settings › General › Repository name), and the old address forwards to it.
+- Privacy policy 2026-12-18.2: the new name, and that QEFTO keeps using a "PRISM Cloud" channel. Nothing else changed.
+- For building: the release key and Telegram app ID are read from `QEFTO_*` (or `qefto.*` in local.properties), and still from the old `PRISM_*` / `prism.*` names, so nothing needs renaming.
+
 **Test this**
 - Files: copy a big folder. After a moment the pop-up shows "x / y" and the percent. Tap **Hide**: it shrinks into the round mark at the top. Tap the mark: it grows into the window, with the copy and its ✕.
 - Start a second copy and a cloud upload, then tap the mark: three rows, and a small dot under the mark's icon. Tap ✕ on one, then **Cancel all**: what was copied stays, the rest stops.
 - Delete a big folder in Files, and 30 or more items in the Cloud: both show the pop-up and their progress. **Cancel** halfway leaves the rest in place, and the toast says it stopped.
-- Start a download: PRISM goes to Queue and no pop-up shows. Change sides: the mark shows the download.
+- Start a download: QEFTO goes to Queue and no pop-up shows. Change sides: the mark shows the download.
 - Turn the hub on and send a file to another device: the Hub mark says "Sending x%" with a small ring. Start a broadcast: "Live" with a red dot. Hold the mark: its window opens with the address, devices, broadcast and the buttons. Copy address and Broadcast work, and Stop the hub stops it.
-- Run a folder backup and change sides: no red dot by the PRISM logo, and the mark shows "Backing up …".
+- Run a folder backup and change sides: no red dot by the QEFTO logo, and the mark shows "Backing up …".
 - Have another device send you a file: Share and Receive still get a red dot while it asks to be accepted.
 - You → About: the Solana address copies.
 - With ColorOS's larger text, and with the phone on its side: both windows fit, and scroll when they're taller than the screen.
@@ -94,13 +104,12 @@ The second test build of 2.0.1. It's built once parts 2 to 6 of your list are do
 - Swipe up on the picture (or tap the button at its bottom right): a wide video goes sideways in full screen, an upright one fills the screen. Swipe down: back to the page. Swipe down again: the box. Back does the same steps. Tap the box: back on the page.
 - Double tap the right side, then tap it a few more times: each tap skips 10 s, only the loading mark shows, no controls flashing.
 - Tap **Details** and tap it again: it opens and closes. With ColorOS's larger text, the page's text and buttons fit.
-- Open PRISM: the privacy policy shows once (the new permission). Then Hub: the address now ends in :31125, with http://qefto.local:31125 above it.
+- Open QEFTO: the privacy policy shows once (the new permission). Then Hub: the address now ends in :31125, with http://qefto.local:31125 above it.
 - Two phones on this version: on the second, Hub › Join a hub, type `qefto.local` and the first phone's code, then Connect. It connects with no fingerprint to compare. Do it again with the address with numbers, and by QR code.
 - Type a wrong code: "That code didn't work…", and the first phone's pairing window shows a new code with a note. The new code works.
 - On a computer on the same Wi-Fi, open http://qefto.local:31125 and pair with the code. If the name doesn't open there, say which computer and router: the address with numbers still works.
-- Join from a phone still on 2.0.0 (if you have one): it says "Update PRISM on this phone", and the hub's pairing window says "Update PRISM on the other phone".
 - Turn on the hotspot on the hub phone and join from a phone on that hotspot by name: it finds the hotspot's address.
-- Open PRISM a second time (close it from recents first): after a few seconds the backup tip rises above the tab bar (if backup is off). **Guide** opens Cloud › Backup. Close and open PRISM again: no tip the same day.
+- Open QEFTO a second time (close it from recents first): after a few seconds the backup tip rises above the tab bar (if backup is off). **Guide** opens Cloud › Backup. Close and open QEFTO again: no tip the same day.
 - Over the next days (one tip a day at most): tap **Later** on one; when it comes back, it says other words. **Never show**: that one stops, and a toast says You › Tips turns them all off. You → Tips off: none show.
 - Swipe a tip card sideways: it slides away. Play something: no tip appears while the mini player shows.
 - Cloud → Photos (and Files → Images): open a photo, pull it down slowly. The grid shows through with an empty block where its tile is; the photo follows your finger, left and right too. Let go: it shrinks into the block and the tile is back. A short pull let go eases back; a quick flick down closes it.
@@ -109,9 +118,17 @@ The second test build of 2.0.1. It's built once parts 2 to 6 of your list are do
 - Play a long video (an hour or more) in full screen and swipe slowly across: the readout moves a few minutes at most. Swipe quickly: it goes further, but never more than 8 minutes for a full width. Try a 2-minute clip: a full slow swipe moves well under a minute.
 - Open each side for the first time after updating: a spotlight walks you through it (2 or 3 steps). Try **Skip**, **Next**, Back, and a tap on the dim. It doesn't come back for that side.
 - Cloud → Backup, Cloud → Settings and Files → Images: the first time, a small tip points at Folder backup, Free up space and Albums. Check it sits beside the right thing on your phone, with ColorOS's larger text too.
-- On a tip card, tap **Guide** on the backup tip (or wait for the PRISM-mark or day/night tip): once there, the spot it talks about is ringed.
+- On a tip card, tap **Guide** on the backup tip (or wait for the QEFTO-mark or day/night tip): once there, the spot it talks about is ringed.
 - Files → Clean: the blue card at the top; close it and it stays closed. Turn on a folder backup for the first time: after the toast, an **All set!** card.
 - Switch through all themes with a tip on screen (or a spotlight): colours follow each theme, words stay readable.
+- Install this APK: it shows up as a second app, **QEFTO**, beside PRISM. Open it: the opening spells QEFTO in the lettering, the privacy policy shows once, and Android's app info says QEFTO.
+- Cloud: sign in to Telegram. It finds your PRISM Cloud and asks for its passphrase; your folders, files, photos and the Safe (its PIN) are all there, and a cloud video streams. In Telegram the channel is still "PRISM Cloud".
+- Add a Telegram account that never had a cloud: its new channel is "QEFTO Cloud", with the mark as its photo.
+- Hub with two phones on QEFTO: pair by code and send a file. If one phone still has PRISM: joining the QEFTO hub from it says "Install QEFTO on this phone…", and the hub's pairing window says a phone with PRISM tried.
+- A computer on the same Wi-Fi: the hub's page says QEFTO in the lettering, in the tab's title too.
+- Look around (You, About, notices for downloads, backups and the hub, the share sheet's "Upload to QEFTO Cloud"): QEFTO everywhere; only your old channel's name says PRISM.
+- Download something: it lands in Download/QEFTO.
+- Before you uninstall PRISM: check nothing you need is only inside PRISM (its downloads in Download/PRISM stay after uninstalling).
 - Matcha, Murano, Gallery, Obsidian, Indigo and Cognac: page titles in the new fonts, nothing cut short (try Cloud's longer titles), and on the hub's web pages.
 
 ## 2.0.1-rc1 · 2026-12-18 · test build

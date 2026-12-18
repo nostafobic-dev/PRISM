@@ -83,8 +83,8 @@ def line_weights(text):
     return glyph(text, ft)
 
 
-wordfont = ImageFont.truetype(str(RES / "font/prism_vector.ttf"), 372)
-letters = [glyph(c, wordfont) for c in "PRISM"]
+wordfont = ImageFont.truetype(str(RES / "font/qefto_vector.ttf"), 372)
+letters = [glyph(c, wordfont) for c in "QEFTO"]
 tracking = 7.0
 pen = 0
 for g in letters:
@@ -284,7 +284,7 @@ def render_traces(t):
 def production_mark(locked_plate):
     # Use the launcher artwork for the final polished hold. It is registered
     # against the seated 3D geometry, with no transform applied during the hold.
-    ref = Image.open(RES / "drawable-nodpi/prism_glass.webp").convert("RGBA")
+    ref = Image.open(RES / "drawable-nodpi/qefto_glass.webp").convert("RGBA")
     ref = Image.alpha_composite(Image.new("RGBA", ref.size, (0, 0, 0, 255)), ref).convert("RGB")
     pix = np.asarray(ref)
     yr, xr = np.where(pix.max(2) > 26)

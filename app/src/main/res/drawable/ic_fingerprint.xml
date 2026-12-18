@@ -1,5 +1,5 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-  <!-- beta21+: thin concentric ridges, like the in-display fingerprint on Pixel phones (drawn for PRISM). -->
+  <!-- beta21+: thin concentric ridges, like the in-display fingerprint on Pixel phones (drawn for QEFTO). -->
   <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="1.25" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M4.65,6.93 C6.47,4.76 9.16,3.50 12.00,3.50 C14.84,3.50 17.53,4.76 19.35,6.93"/>
   <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="1.25" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M4.77,15.45 C4.13,13.49 4.32,11.35 5.29,9.53 C6.26,7.71 7.92,6.36 9.91,5.79 C11.89,5.23 14.01,5.49 15.80,6.52 C17.59,7.55 18.88,9.26 19.37,11.26"/>
   <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="1.25" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M7.84,16.85 C6.53,15.40 6.08,13.38 6.63,11.51 C7.18,9.64 8.67,8.20 10.55,7.69 C12.43,7.19 14.44,7.70 15.85,9.04 C17.27,10.38 17.88,12.36 17.48,14.26"/>

@@ -27,7 +27,7 @@ const page = `<!doctype html><meta charset=utf-8><link rel=stylesheet href=/hub.
 import {createTransfers} from "/transfer.js";
 const MB = 1024 * 1024;
 const log = window.checkLog = {offerAt: 0, submitAt: 0, pieces: [], texts: [], finish: null, digestOk: null};
-const hub = {self: {id: "laptop"}, devices: [{id: "host", name: "PRISM phone"}], offers: []};
+const hub = {self: {id: "laptop"}, devices: [{id: "host", name: "QEFTO phone"}], offers: []};
 const stored = [];
 const api = {
   state: () => hub,
@@ -36,7 +36,7 @@ const api = {
   async action(name, data) {
     if (name === "offer") {
       log.offerAt = performance.now(); log.offerHash = data.sha256;
-      hub.offers.unshift({id: "o1", name: data.name, size: data.size, from: "laptop", to: "host", toName: "PRISM phone", status: "pending", offset: 0, sha256: data.sha256});
+      hub.offers.unshift({id: "o1", name: data.name, size: data.size, from: "laptop", to: "host", toName: "QEFTO phone", status: "pending", offset: 0, sha256: data.sha256});
       // The phone's user accepts after a moment.
       setTimeout(() => { hub.offers[0].status = "accepted"; transfers.render(hub); }, 300);
       return {id: "o1"};

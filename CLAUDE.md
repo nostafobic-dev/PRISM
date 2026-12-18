@@ -1,6 +1,6 @@
-# PRISM: rules for AI-assisted work
+# QEFTO: rules for AI-assisted work
 
-Read `docs/NEXT_SESSION.md` › Now and the latest few Live log entries first (sessions can overlap: pull, read the log, add to it at every start, push and stop). PRISM is a from-scratch rebuild of an Android media app (download, convert, vault, local hub, broadcast). Open `RECALL.md`, `docs/FUTURE.md`, `docs/ROADMAP.md` or `docs/DECISIONS.md` only when the task needs history or a past decision; search them (grep), don't read them whole.
+Read `docs/NEXT_SESSION.md` › Now and the latest few Live log entries first (sessions can overlap: pull, read the log, add to it at every start, push and stop). QEFTO (called PRISM until 2.0.1, so history docs say PRISM; N-323) is a from-scratch rebuild of an Android media app (download, convert, vault, local hub, broadcast). Open `RECALL.md`, `docs/FUTURE.md`, `docs/ROADMAP.md` or `docs/DECISIONS.md` only when the task needs history or a past decision; search them (grep), don't read them whole.
 
 ## Saving tokens (owner, 2026-12-11)
 - **One session per batch:** finish a batch, push, write the handoff in NEXT_SESSION, then stop and tell the owner to start a new session. Don't run several batches in one conversation.
@@ -21,8 +21,9 @@ Read `docs/NEXT_SESSION.md` › Now and the latest few Live log entries first (s
 - Never log or commit codes, cookies, tokens, passphrases or release keys. `app/debug.keystore` is a deliberate public debug key.
 
 ## Code
-- Package `dev.nostafobic.prism`. No `androidx.compose.material*` imports, ever. Use `design/` components and extend the kit when something is missing.
-- Spacing from `PrismSpace`, radii from `PrismRadius`, colors from `PrismColors`, text from `Prism.type`.
+- Package `dev.nostafobic.qefto`. No `androidx.compose.material*` imports, ever. Use `design/` components and extend the kit when something is missing.
+- Spacing from `QeftoSpace`, radii from `QeftoRadius`, colors from `QeftoColors`, text from `Qefto.type`.
+- The cloud's data labels keep the old name on purpose (`prism-cloud-master-v1`, `prism:op1:`, the `PRSM` file magic and the rest in N-323), as do the legacy "PRISM Cloud" title and marker, PRISM's hub hello and the `PRISM_*` build settings: never rename them, or existing clouds and builds break.
 - Read animated values in layout/draw lambdas; no timer-driven recomposition of whole screens.
 - Long-running work must be cancellable and must destroy its process on cancel.
 - Port logic from `reference/v1.2.0/` only after checking its findings in `docs/reference/v1.2.0-master-audit.md`. Never edit `reference/`. It is kept out of the public repo (`.gitignore`); it is only in the owner's zips.
@@ -31,9 +32,9 @@ Read `docs/NEXT_SESSION.md` › Now and the latest few Live log entries first (s
 ## Skills (owner, 2026-12-12: "use them from now on")
 `.claude/skills/` holds the owner's `personal-app-standards` and seven skills from [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) (v2.15.0, commit `24355cf`, MIT: `.claude/skills/UI-UX-PRO-MAX-LICENSE`; N-269).
 - **Any UI change** (app screens, design kit, web pages): use `ui-ux-pro-max` and `personal-app-standards`. Search one concern at a time, e.g. `python3 .claude/skills/ui-ux-pro-max/scripts/search.py "badge count screen reader" --domain ux`, and `--stack jetpack-compose` for Compose code (the web pages are plain HTML/CSS, no framework). Before handing over app UI, go through `ui-ux-pro-max/references/pro-rules.md` › Pre-Delivery Checklist.
-- **Who wins:** the owner's request › these rules (design kit, no Material, `PrismSpace`/`PrismColors`/`Prism.type`, the decisions in DECISIONS) › `personal-app-standards` › the other skills, whose results are suggestions. Never bring Tailwind, shadcn, GSAP or Material into the app; don't write the skills' `design-system/` output (`--persist`) into the repo unless asked.
+- **Who wins:** the owner's request › these rules (design kit, no Material, `QeftoSpace`/`QeftoColors`/`Qefto.type`, the decisions in DECISIONS) › `personal-app-standards` › the other skills, whose results are suggestions. Never bring Tailwind, shadcn, GSAP or Material into the app; don't write the skills' `design-system/` output (`--persist`) into the repo unless asked.
 - `design-system`, `brand`, `design`, `ui-styling`, `banner-design`, `slides` are for web, brand and marketing work (store graphics, banners, slides); use them only when the task is that.
-- **Privacy:** `design`'s logo, icon and CIP generators send prompts to outside AI services (Gemini, Atlas Cloud, MuAPI, UberLLM) with API keys: ask the owner first, never commit keys or `.env` files. `ui-styling/scripts/shadcn_add.py` runs `npx`: not for PRISM. Keep project details out of search queries.
+- **Privacy:** `design`'s logo, icon and CIP generators send prompts to outside AI services (Gemini, Atlas Cloud, MuAPI, UberLLM) with API keys: ask the owner first, never commit keys or `.env` files. `ui-styling/scripts/shadcn_add.py` runs `npx`: not for QEFTO. Keep project details out of search queries.
 - **Updating them:** clone the repo into the scratchpad, read what changed (SKILL.md files and scripts), copy its `.claude/skills/*` over these, note the new commit here.
 
 ## Build & test
@@ -50,7 +51,7 @@ export ANDROID_HOME=/root/android-sdk     # cloud container; Android Studio sets
 ./gradlew -I tools/cloud/mirror.gradle :app:lintDebug :app:assembleOptimized --console=plain   # before each APK (≈ 5 min)
 ```
 - Unit + screenshot tests write `app/build/screenshots/*.png`; look at them after any UI change, cropped to what changed. Results: sum `tests`/`failures`/`errors` over `app/build/test-results/testDebugUnitTest/*.xml`.
-- APK: `app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`; check it with `$ANDROID_HOME/build-tools/36.0.0/aapt2 dump badging <apk> | head -1`, copy it to the scratchpad as `PRISM-<version>-arm64-v8a-optimized.apk` and send it to the owner.
+- APK: `app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk`; check it with `$ANDROID_HOME/build-tools/36.0.0/aapt2 dump badging <apk> | head -1`, copy it to the scratchpad as `QEFTO-<version>-arm64-v8a-optimized.apk` and send it to the owner.
 - A new release: `versionCode`/`versionName` in `app/build.gradle.kts`, the README's status line and APK table, a CHANGELOG entry with **Test this**, the Now line (next versionCode and decision number).
 - If Maven still answers 429, retry with `--max-workers=1` after a pause.
 - Commit messages: `M<n>: <what changed>`.

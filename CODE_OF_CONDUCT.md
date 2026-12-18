@@ -1,6 +1,6 @@
 # Code of conduct
 
-PRISM is a small, friendly project. Everyone is welcome here, whatever their experience, background or identity.
+QEFTO is a small, friendly project. Everyone is welcome here, whatever their experience, background or identity.
 
 ## Please do
 
@@ -18,7 +18,7 @@ PRISM is a small, friendly project. Everyone is welcome here, whatever their exp
 
 ## If something goes wrong
 
-Tell the maintainer privately, through the repository's [Security tab → Report a vulnerability](https://github.com/nostafobic-dev/PRISM/security) form if it needs to stay private, or in an issue if it doesn't. Reports are kept confidential.
+Tell the maintainer privately, through the repository's [Security tab → Report a vulnerability](https://github.com/nostafobic-dev/QEFTO/security) form if it needs to stay private, or in an issue if it doesn't. Reports are kept confidential.
 
 The maintainer may edit or remove comments, issues and pull requests that break these rules, and may block people who keep breaking them.
 

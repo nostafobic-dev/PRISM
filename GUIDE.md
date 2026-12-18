@@ -1,6 +1,6 @@
-# PRISM user guide
+# QEFTO user guide
 
-Everything PRISM can do, in plain words. New here? Install it first: **[INSTALL.md](INSTALL.md)**.
+Everything QEFTO can do, in plain words. New here? Install it first: **[INSTALL.md](INSTALL.md)**.
 
 - [Finding your way around](#finding-your-way-around)
 - [Media: download and play](#media-download-and-play)
@@ -22,7 +22,7 @@ Everything PRISM can do, in plain words. New here? Install it first: **[INSTALL.
 
 ## Finding your way around
 
-PRISM has four **sides**. The **side button** in the top bar shows which side you're on; tap it to pick another (or **hold the PRISM logo** and slide to one).
+QEFTO has four **sides**. The **side button** in the top bar shows which side you're on; tap it to pick another (or **hold the QEFTO logo** and slide to one).
 
 | Side | Tabs |
 |---|---|
@@ -32,7 +32,7 @@ PRISM has four **sides**. The **side button** in the top bar shows which side yo
 | **Files** | Browse · Search · Clean · Apps · Settings |
 
 - **Swipe** left or right on a page to go to the next or previous tab, or drag along the tab bar.
-- **Your photo** (or the profile button) at the top right opens **You**: themes, app icon, app lock, the troubleshooting log and PRISM's version.
+- **Your photo** (or the profile button) at the top right opens **You**: themes, app icon, app lock, the troubleshooting log and QEFTO's version.
 - **Selecting:** hold a file to select it, then tap more, or keep your finger down and slide to select a whole run.
 - **You → Tour** shows the welcome tour again.
 
@@ -45,12 +45,12 @@ PRISM has four **sides**. The **side button** in the top bar shows which side yo
 3. Pick **Video** or **Audio**, the quality, and subtitles if you want them.
 4. Tap **Queue download**.
 
-**Faster ways:** share a link from another app to **PRISM**, or copy a link and open PRISM; it offers to download it (turn this off in Media → Settings).
+**Faster ways:** share a link from another app to **QEFTO**, or copy a link and open QEFTO; it offers to download it (turn this off in Media → Settings).
 
 **More options**
 - **Playlists and channels:** paste the link, tick the items you want (up to 300), pick one quality, then **Queue N items**.
 - **Subtitles only:** after Analyze, pick subtitle tracks and tap **Save subtitles only**.
-- **Later or on Wi-Fi only:** choose *In 1 hour*, *Tonight* or *Tomorrow morning*, and/or **Wi-Fi only**. PRISM wakes up by itself at that time, even if it's closed.
+- **Later or on Wi-Fi only:** choose *In 1 hour*, *Tonight* or *Tomorrow morning*, and/or **Wi-Fi only**. QEFTO wakes up by itself at that time, even if it's closed.
 - **Song covers:** MP3, M4A, Opus and FLAC files get the video's picture as their cover.
 - **Save folder, cookies, presets:** Media → Settings. Cookies are only needed for sites that ask you to sign in; they stay on your phone.
 
@@ -60,7 +60,7 @@ PRISM has four **sides**. The **side button** in the top bar shows which side yo
 
 ### Library
 
-Everything PRISM downloaded, by kind, with search. **Continue watching** at the top shows videos you didn't finish. **Group series** puts a show's episodes together. Hold items to share or delete them.
+Everything QEFTO downloaded, by kind, with search. **Continue watching** at the top shows videos you didn't finish. **Group series** puts a show's episodes together. Hold items to share or delete them.
 
 ## The player
 
@@ -80,14 +80,14 @@ To clear what the player remembers: **Files → Settings → Forget what you wat
 
 ## Cloud: your Telegram as an encrypted cloud
 
-PRISM can use **your own Telegram account** as cloud storage. Files go into a private channel called **PRISM Cloud** in your account. There's no PRISM server in between. (PRISM isn't made by or affiliated with Telegram.)
+QEFTO can use **your own Telegram account** as cloud storage. Files go into a private channel called **QEFTO Cloud** in your account. There's no QEFTO server in between. (QEFTO isn't made by or affiliated with Telegram.)
 
 ### Set it up (once)
 
-1. **Cloud → Connect Telegram**, read what PRISM will and won't do, and agree.
+1. **Cloud → Connect Telegram**, read what QEFTO will and won't do, and agree.
 2. Sign in with your **phone number** and the **code** Telegram sends to your Telegram app, or tap **Sign in with a QR code** and scan it from Telegram on another device (Settings → Devices → Link Desktop Device). Enter your Telegram password if you use two-step verification.
-3. Choose a **passphrase**. This encrypts your files; PRISM never sees it leave your phone.
-4. PRISM shows a **recovery key once. Save it somewhere safe, away from the phone** (a password manager, or on paper). If you forget the passphrase, the recovery key is the only other way in.
+3. Choose a **passphrase**. This encrypts your files; QEFTO never sees it leave your phone.
+4. QEFTO shows a **recovery key once. Save it somewhere safe, away from the phone** (a password manager, or on paper). If you forget the passphrase, the recovery key is the only other way in.
 
 > ⚠️ Without your passphrase or recovery key, **nobody** can open your encrypted files, not even you or the developer.
 
@@ -98,7 +98,7 @@ PRISM can use **your own Telegram account** as cloud storage. Files go into a pr
 - Hold a file for **Save** (to the phone), **Move**, **Share**, **Delete** and **More** (rename, details, move to the Safe, copy to another account, albums, star).
 - **Search** finds files by name, in this account or all of them.
 - **Backup** shows every upload and download, with **Stop**, **Retry** and **Clear**. Transfers keep going in the background. Files over 2 GB are split automatically.
-- **Another phone:** sign in to the same Telegram account in PRISM and unlock with your passphrase to see the same cloud.
+- **Another phone:** sign in to the same Telegram account in QEFTO and unlock with your passphrase to see the same cloud.
 
 ### Folder backup
 
@@ -110,19 +110,19 @@ PRISM can use **your own Telegram account** as cloud storage. Files go into a pr
 
 **Cloud → Settings → Add account** signs in to another Telegram account (up to 5). Each has its own cloud, passphrase and Safe. Tap the small account photo in a page's title, or swipe on your profile photo, to switch. You can **Move** or **Copy** files between accounts from a selection.
 
-### Keep PRISM connected
+### Keep QEFTO connected
 
-Some phones pause apps in the background to save battery, which stops uploads. **Cloud → Settings → Keep PRISM connected** has **Allow**, which asks Android to let PRISM run, plus your phone maker's own switches.
+Some phones pause apps in the background to save battery, which stops uploads. **Cloud → Settings → Keep QEFTO connected** has **Allow**, which asks Android to let QEFTO run, plus your phone maker's own switches.
 
 ### Signing out and starting over
 
 - **Cloud → Settings → Sign out** removes the session and keys from this phone. Your files stay in Telegram.
 - **Forgot your passphrase?** On the unlock page, **Use my recovery key**.
-- **Lost both?** **Forgot it? → Start over** makes a new, empty cloud. You choose whether the old "PRISM Cloud" channel is deleted or kept as "PRISM Cloud (old)". Encrypted files in the old one can't be opened by anyone.
+- **Lost both?** **Forgot it? → Start over** makes a new, empty cloud. You choose whether the old "QEFTO Cloud" channel is deleted or kept as "QEFTO Cloud (old)". Encrypted files in the old one can't be opened by anyone.
 
 ### Your own Telegram app ID (only if asked)
 
-The official PRISM release has its own Telegram app ID built in, so you can skip this. A copy of PRISM built without one asks for yours: open **my.telegram.org**, sign in, tap **API development tools**, create an app (title *PRISM*, short name *prism*, platform *Android*) and copy **api_id** and **api_hash** into PRISM. It's kept encrypted on the phone.
+The official QEFTO release has its own Telegram app ID built in, so you can skip this. A copy of QEFTO built without one asks for yours: open **my.telegram.org**, sign in, tap **API development tools**, create an app (title *QEFTO*, short name *qefto*, platform *Android*) and copy **api_id** and **api_hash** into QEFTO. It's kept encrypted on the phone.
 
 ## The Safe
 
@@ -131,22 +131,22 @@ A second lock inside the Cloud, for your most private files, with **its own PIN 
 - Switch to it at the top of the Cloud. Unlock with your PIN/password, or your **fingerprint** after you turn that on in Safe settings.
 - **Add here** picks files from your phone. Choose **Move** (the originals leave the phone once they're safely stored) or **Copy**.
 - **Moving between the cloud and the Safe:** hold files → **More → Move to the Safe** (in the Safe, **Move to the cloud**). Each file is downloaded and uploaded again with the other key; the original goes only once the new copy is stored.
-- Photos open inside PRISM, videos and songs in PRISM's player. Other files open in another app only after a warning, because that app gets an unencrypted copy.
-- The Safe **locks** when you leave the Cloud, two minutes after you leave PRISM, or with **Lock now**. Screenshots are blocked while it's open.
+- Photos open inside QEFTO, videos and songs in QEFTO's player. Other files open in another app only after a warning, because that app gets an unencrypted copy.
+- The Safe **locks** when you leave the Cloud, two minutes after you leave QEFTO, or with **Lock now**. Screenshots are blocked while it's open.
 
 ## Files: your phone's storage
 
-PRISM needs **All files access** for this side; it asks the first time.
+QEFTO needs **All files access** for this side; it asks the first time.
 
 - **Browse:** files by kind (Images, Videos, Audio, Documents, Archives, APKs), your places and folders, and how full your storage is. Hold files to **Copy**, **Move**, **ZIP**, share, upload to your Cloud or delete them. Big jobs show their progress in a notification with **Cancel**.
 - **Search:** find files by name anywhere on the phone.
 - **Clean:** **Large files** and **Duplicates** (files with exactly the same content). The oldest copy is kept; nothing is deleted until you tap **Delete** and confirm.
-- **Apps:** back up the install file of any app to `Downloads/PRISM/Apps` or your Cloud. Tap an `.apk`, `.apks` or `.xapk` file to install it; Android asks you to confirm.
+- **Apps:** back up the install file of any app to `Downloads/QEFTO/Apps` or your Cloud. Tap an `.apk`, `.apks` or `.xapk` file to install it; Android asks you to confirm.
 - **Settings:** show hidden files, cleaning options, and **Forget what you watched**.
 
 ## Photo albums
 
-PRISM can sort your photos into albums **on your phone** (nothing is sent anywhere): Selfies & portraits, People, Pets & animals, Food & drinks, Nature & travel, City & places, Home & things, Screenshots, Documents & cards.
+QEFTO can sort your photos into albums **on your phone** (nothing is sent anywhere): Selfies & portraits, People, Pets & animals, Food & drinks, Nature & travel, City & places, Home & things, Screenshots, Documents & cards.
 
 1. Open **Files → Images** (your phone) or **Cloud → Photos** (your cloud), and tap **Albums** next to the title.
 2. Tap **Sort photos**. You can watch the count, **Stop**, and carry on later.
@@ -168,16 +168,16 @@ The hub turns your phone into a small private server for the devices around you:
 
 Browsers on your network use plain `http://`, and the page says so. **Hub → Browser setup** lets them use `https://` instead, once they trust the phone's certificate.
 
-### Connect another phone with PRISM
+### Connect another phone with QEFTO
 
-On the second phone: **Hub → Join a hub**, then scan the first phone's pairing QR code, or type `qefto.local` (or its address) and its pairing code. The code proves both phones to each other without being sent, so a typed name is as safe as the QR code. Both phones need PRISM 2.0.1 or newer. PRISM phones always connect encrypted.
+On the second phone: **Hub → Join a hub**, then scan the first phone's pairing QR code, or type `qefto.local` (or its address) and its pairing code. The code proves both phones to each other without being sent, so a typed name is as safe as the QR code. Both phones need QEFTO 2.0.1 or newer. QEFTO phones always connect encrypted.
 
 ### Share
 
 - **Send:** pick files, folders or apps and the devices to send them to.
 - **Receive:** what's sent to you. Nothing arrives until you tap **Accept**; files are saved in *Received*.
 - **Clipboard:** send a text or link to every paired device, which can **Copy** or **Open** it.
-- **From any app:** Share → **Send with PRISM Hub**.
+- **From any app:** Share → **Send with QEFTO Hub**.
 
 ## Broadcast and screen sharing
 
@@ -186,7 +186,7 @@ Only devices **paired with your hub** can watch; there are no public links.
 ### Stream your files
 
 1. **Hub → Broadcast → Go live**, give it a title, then **Choose files** or **Choose a folder**. For subtitles, add an `.srt` file with the same name as the video.
-2. Viewers open **Broadcast → Watch** in the hub's page (browser) or in PRISM (phone). They get a file browser and a full player.
+2. Viewers open **Broadcast → Watch** in the hub's page (browser) or in QEFTO (phone). They get a file browser and a full player.
 3. **Watch party:** choose a file and tap **Start watch party**. Your phone becomes the remote, and every viewer's player follows yours.
 4. **Remove** takes a viewer out; **Stop broadcast** ends it for everyone. It keeps going if you lock your phone.
 
@@ -195,16 +195,16 @@ Only devices **paired with your hub** can watch; there are no public links.
 1. **Hub → Broadcast → Screen**.
 2. Pick a **quality**: 720p (most Wi-Fi), 1080p (text and slides) or 720p 60 fps (games).
 3. **Share sound** sends what apps play, never your microphone.
-4. Tap **Share my screen** and confirm Android's prompt. Viewers watch in a recent Chrome, Edge, Safari or Firefox, or in PRISM.
+4. Tap **Share my screen** and confirm Android's prompt. Viewers watch in a recent Chrome, Edge, Safari or Firefox, or in QEFTO.
 
 Some apps (banking, most streaming apps) show black, because they block screen capture.
 
 ## Away from home: remote access
 
-PRISM has no relay server of its own. To reach your hub when you're not on the same Wi-Fi, use **Tailscale** (free), or ZeroTier or WireGuard:
+QEFTO has no relay server of its own. To reach your hub when you're not on the same Wi-Fi, use **Tailscale** (free), or ZeroTier or WireGuard:
 
 1. Install Tailscale on the phone and the other device, and sign in to both with the same account.
-2. In PRISM: **Hub → Remote access → Listen on VPN networks**. It shows the hub's Tailscale address.
+2. In QEFTO: **Hub → Remote access → Listen on VPN networks**. It shows the hub's Tailscale address.
 3. Open that address on the other device and pair with the code from the phone.
 
 Only devices in your own Tailscale network can reach the hub. **Never open or forward a router port to the hub.** Privacy VPNs (1.1.1.1, Proton, Nord…) can't be used for this.
@@ -214,11 +214,11 @@ Only devices in your own Tailscale network can reach the hub. **Never open or fo
 Tap your photo (top right).
 
 - **Themes:** one for the day and one for the night, each with its own colours, fonts and texture.
-- **App icon:** pick any theme's icon, or let it change with day and night. (Some launchers need PRISM added to the home screen again afterwards.)
-- **App lock:** asks for your fingerprint, face or screen lock when PRISM opens, right away or after 1–10 minutes away.
+- **App icon:** pick any theme's icon, or let it change with day and night. (Some launchers need QEFTO added to the home screen again afterwards.)
+- **App lock:** asks for your fingerprint, face or screen lock when QEFTO opens, right away or after 1–10 minutes away.
 - **Troubleshooting log:** turn it on or off, clear it, or **Share log** to attach to a bug report.
 - **Last error report:** appears after a crash. **Copy report** to paste it into a bug report.
-- **PRISM:** the version you have, and the licence.
+- **QEFTO:** the version you have, and the licence.
 
 ## Troubleshooting
 
@@ -226,14 +226,14 @@ Tap your photo (top right).
 
 | Problem | Try this |
 |---|---|
-| "Couldn't analyze" or a site stops working | Sites change often. Update PRISM when a new release comes out. For sites that need sign-in, import cookies in Media → Settings |
-| Downloads stop in the background | **Cloud → Settings → Keep PRISM connected** → **Allow**, and your phone maker's battery switches |
+| "Couldn't analyze" or a site stops working | Sites change often. Update QEFTO when a new release comes out. For sites that need sign-in, import cookies in Media → Settings |
+| Downloads stop in the background | **Cloud → Settings → Keep QEFTO connected** → **Allow**, and your phone maker's battery switches |
 
 ### Cloud
 
 | Problem | Try this |
 |---|---|
-| Uploads pause when the screen is off | **Cloud → Settings → Keep PRISM connected** |
+| Uploads pause when the screen is off | **Cloud → Settings → Keep QEFTO connected** |
 | "Signed out" on your profile photo | The session was ended in Telegram (Settings → Devices). Sign in again; your files are still there |
 | Forgot the passphrase | **Use my recovery key** on the unlock page |
 
@@ -248,8 +248,8 @@ Tap your photo (top right).
 
 ## Report a bug or ask for a feature
 
-- **Bug:** open a **[bug report](https://github.com/nostafobic-dev/PRISM/issues/new/choose)**. Attach the file from **You → Troubleshooting log → Share log**, and after a crash paste **You → Last error report → Copy report**. These stay on your phone until you share them; see the [privacy policy](PRIVACY.md#crash-reports-and-the-troubleshooting-log).
-- **Idea:** open a **[feature request](https://github.com/nostafobic-dev/PRISM/issues/new/choose)** and say what you want to achieve.
+- **Bug:** open a **[bug report](https://github.com/nostafobic-dev/QEFTO/issues/new/choose)**. Attach the file from **You → Troubleshooting log → Share log**, and after a crash paste **You → Last error report → Copy report**. These stay on your phone until you share them; see the [privacy policy](PRIVACY.md#crash-reports-and-the-troubleshooting-log).
+- **Idea:** open a **[feature request](https://github.com/nostafobic-dev/QEFTO/issues/new/choose)** and say what you want to achieve.
 - **Security problem:** report it privately, as [SECURITY.md](SECURITY.md) explains.
 
 **Never post** codes, passwords, passphrases, recovery keys or cookies anywhere.
@@ -259,7 +259,7 @@ Tap your photo (top right).
 You need **JDK 21**, the **Android SDK** (platform 36, build-tools 36.0.0) and **Python 3** (it prepares FFmpeg and yt-dlp's Python).
 
 ```sh
-./gradlew :app:assembleDebug        # debug APKs (app/build/outputs/apk/debug/), package dev.nostafobic.prism.debug
+./gradlew :app:assembleDebug        # debug APKs (app/build/outputs/apk/debug/), package dev.nostafobic.qefto.debug
 ./gradlew :app:assembleOptimized    # fast test APKs, same package and public test key as debug
 ./gradlew :app:testDebugUnitTest    # every test; screen previews land in app/build/screenshots/
 ./gradlew :app:lintDebug            # fails if code needs a newer Android than 11 without a check
@@ -269,17 +269,17 @@ Debug and optimized builds use the **public test key** `app/debug.keystore`. Nev
 
 ### Release build
 
-`./gradlew :app:assembleRelease` builds `app/build/outputs/apk/release/app-<cpu>-release.apk` with the package `dev.nostafobic.prism`. Two things come from outside git, either from `local.properties` (which git ignores) or from environment variables:
+`./gradlew :app:assembleRelease` builds `app/build/outputs/apk/release/app-<cpu>-release.apk` with the package `dev.nostafobic.qefto`. Two things come from outside git, either from `local.properties` (which git ignores) or from environment variables:
 
 | What | `local.properties` | Environment variable |
 |---|---|---|
-| Release keystore | `prism.releaseStoreFile=/path/to/release.jks` | `PRISM_RELEASE_STORE_FILE`, or the file as base64 in `PRISM_RELEASE_KEYSTORE_BASE64` |
-| Keystore password | `prism.releaseStorePassword` | `PRISM_RELEASE_STORE_PASSWORD` |
-| Key alias | `prism.releaseKeyAlias` | `PRISM_RELEASE_KEY_ALIAS` |
-| Key password (if different) | `prism.releaseKeyPassword` | `PRISM_RELEASE_KEY_PASSWORD` |
-| Telegram app ID (optional) | `prism.telegramApiId`, `prism.telegramApiHash` | `PRISM_TELEGRAM_API_ID`, `PRISM_TELEGRAM_API_HASH` |
+| Release keystore | `qefto.releaseStoreFile=/path/to/release.jks` | `QEFTO_RELEASE_STORE_FILE`, or the file as base64 in `QEFTO_RELEASE_KEYSTORE_BASE64` |
+| Keystore password | `qefto.releaseStorePassword` | `QEFTO_RELEASE_STORE_PASSWORD` |
+| Key alias | `qefto.releaseKeyAlias` | `QEFTO_RELEASE_KEY_ALIAS` |
+| Key password (if different) | `qefto.releaseKeyPassword` | `QEFTO_RELEASE_KEY_PASSWORD` |
+| Telegram app ID (optional) | `qefto.telegramApiId`, `qefto.telegramApiHash` | `QEFTO_TELEGRAM_API_ID`, `QEFTO_TELEGRAM_API_HASH` |
 
-Without the key, the release APKs come out **unsigned**; without a Telegram app ID, the app asks each user for their own. The build prints a `PRISM:` warning for each. **Never commit a keystore, password or API hash.**
+Without the key, the release APKs come out **unsigned**; without a Telegram app ID, the app asks each user for their own. The build prints a `QEFTO:` warning for each. **Never commit a keystore, password or API hash.**
 
 GitHub Actions can build test APKs and run the tests on demand: Actions → **Android build** → Run workflow.
 
@@ -287,12 +287,12 @@ GitHub Actions can build test APKs and run the tests on demand: Actions → **An
 
 | Word | Meaning |
 |---|---|
-| **Side** | One of PRISM's four parts: Media, Hub, Cloud, Files |
-| **Hub** | Your phone's private server for paired browsers and PRISM phones nearby |
+| **Side** | One of QEFTO's four parts: Media, Hub, Cloud, Files |
+| **Hub** | Your phone's private server for paired browsers and QEFTO phones nearby |
 | **Pairing code** | A short code from your phone that lets a device use your hub for 4 hours |
-| **PRISM Cloud** | The private channel in your Telegram where PRISM keeps your cloud files |
+| **QEFTO Cloud** | The private channel in your Telegram where QEFTO keeps your cloud files |
 | **Passphrase / recovery key** | What encrypts your cloud. Keep the recovery key safe; it's the only way back in if you forget the passphrase |
 | **Safe** | A second, separately locked area inside your cloud |
 | **Broadcast** | Streaming your files or screen to paired devices |
 | **Watch party** | A broadcast where every viewer plays the same thing at the same moment |
-| **APK** | Android's app file, which you install PRISM from |
+| **APK** | Android's app file, which you install QEFTO from |

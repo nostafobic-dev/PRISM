@@ -1,0 +1,943 @@
+package dev.nostafobic.qefto.design
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import android.view.WindowManager
+
+// ---------------------------------------------------------------------------------------------
+// Panels and text
+// ---------------------------------------------------------------------------------------------
+
+/** A glass card holding a column of content. */
+@Composable
+fun GlassPanel(
+    modifier: Modifier = Modifier,
+    spacing: Dp = QeftoSpace.m,
+    contentPadding: PaddingValues = PaddingValues(QeftoSpace.l),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier.entrance().fillMaxWidth().glass(RoundedCornerShape(QeftoRadius.card), Qefto.glass).padding(contentPadding),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        content = content,
+    )
+}
+
+@Composable
+fun SectionTitle(text: String, detail: String? = null, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+        QeftoText(text, style = Qefto.type.headline, modifier = Modifier.semantics { heading() })
+        if (!detail.isNullOrBlank()) QeftoText(detail, style = Qefto.type.callout, color = QeftoColors.Muted)
+    }
+}
+
+/** A secondary line of text; hidden when blank. */
+@Composable
+fun Note(text: String, color: Color = QeftoColors.Muted, modifier: Modifier = Modifier) {
+    if (text.isNotBlank()) QeftoText(text, modifier, style = Qefto.type.callout, color = color)
+}
+
+/** What a [StatusNote] says: something went wrong, or something to watch out for. */
+enum class StatusTone { Error, Warning }
+
+/** An error line: the theme's error colour after a red mark (beta80; rc7: it no longer shakes). Hidden when blank. */
+@Composable
+fun ErrorNote(text: String, modifier: Modifier = Modifier) = StatusNote(text, StatusTone.Error, modifier)
+
+/** A warning line: the theme's caution colour after a warning mark (beta80). Hidden when blank. */
+@Composable
+fun WarningNote(text: String, modifier: Modifier = Modifier) = StatusNote(text, StatusTone.Warning, modifier)
+
+/**
+ * beta80 (owner: the wrong phone number's error "is normal colour… make a custom coloured text for every theme"): a
+ * status line that can't be missed in any theme: a drawn mark (a red circle with "!" for errors, a caution triangle for
+ * warnings) and the text in the theme's error or caution colour, a little bolder than a note.
+ */
+@Composable
+fun StatusNote(text: String, tone: StatusTone, modifier: Modifier = Modifier) {
+    if (text.isBlank()) return
+    val p = Qefto.palette
+    val colour = if (tone == StatusTone.Error) p.fault else p.caution
+    Row(modifier.semantics(mergeDescendants = true) {
+        contentDescription = (if (tone == StatusTone.Error) "Error: " else "Warning: ") + text
+    }, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.Top) {
+        val mark = if (tone == StatusTone.Error) p.critical else p.caution
+        val glyph = if (tone == StatusTone.Error || mark.luminance() < 0.5f) Color.White else Color(0xFF14110A)
+        androidx.compose.foundation.Canvas(Modifier.padding(top = 2.dp).size(17.dp)) {
+            val w = size.width
+            if (tone == StatusTone.Error) drawCircle(mark)
+            else {
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(w / 2f, w * 0.06f); lineTo(w * 0.98f, w * 0.92f); lineTo(w * 0.02f, w * 0.92f); close()
+                }
+                drawPath(path, mark, style = androidx.compose.ui.graphics.drawscope.Fill)
+                drawPath(path, mark, style = androidx.compose.ui.graphics.drawscope.Stroke(w * 0.12f, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
+            val stroke = w * 0.13f
+            val top = if (tone == StatusTone.Error) w * 0.26f else w * 0.36f
+            val bottom = if (tone == StatusTone.Error) w * 0.58f else w * 0.66f
+            drawLine(glyph, androidx.compose.ui.geometry.Offset(w / 2f, top), androidx.compose.ui.geometry.Offset(w / 2f, bottom), stroke,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            drawCircle(glyph, stroke * 0.6f, androidx.compose.ui.geometry.Offset(w / 2f, if (tone == StatusTone.Error) w * 0.76f else w * 0.8f))
+        }
+        QeftoText(text, Modifier.weight(1f, fill = false), style = Qefto.type.callout.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+            color = colour)
+    }
+}
+
+@Composable
+fun GlassDivider(modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(1.dp).background(QeftoColors.Line))
+}
+
+/** Icon + title + description, for empty lists and gated pages. */
+@Composable
+fun EmptyState(@DrawableRes icon: Int, title: String, detail: String, modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null) {
+    Column(modifier.fillMaxWidth().padding(vertical = QeftoSpace.xxl, horizontal = QeftoSpace.l),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+        Box(Modifier.size(88.dp).floating().glass(CircleShape, Qefto.glass), contentAlignment = Alignment.Center) {
+            QeftoIcon(icon, null, size = 34.dp, tint = QeftoColors.White)
+        }
+        QeftoText(title, Modifier.padding(top = QeftoSpace.s), style = Qefto.type.title, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        QeftoText(detail, style = Qefto.type.body, color = QeftoColors.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        if (action != null) Box(Modifier.padding(top = QeftoSpace.m)) { action() }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Buttons
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * What a button does, which decides how it looks (beta80, owner: borders on every button looked "messy … differentiate
+ * them by their action"; chose "by action, few borders" and "marker" links).
+ */
+enum class ButtonKind {
+    /** The main action: filled in the theme's accent; greyed out until it can be used. */
+    Primary,
+    /** Another action (Copy, Sort again, Clear finished…): a soft tint of the theme's text colour, no border. */
+    Secondary,
+    /** Risky (Stop, Delete, Sign out…): the theme's error colour on a faint tint of it. */
+    Danger,
+    /** Leaving or keeping things as they are (Cancel, Close, Not now, Keep): plain text with its icon. */
+    Quiet,
+    /** Reading something or another way in (Read the full policy, Recovery key, Forgot it?): a marker-pen link. */
+    Link,
+    /** Switching how something is done (Phone keyboard, Use PIN instead, Select all): a small chip. */
+    Chip,
+}
+
+/**
+ * Content-sized glass button. [ButtonKind.Primary] is the polished silver call to action; use
+ * `Modifier.fillMaxWidth()` only for the single main action of a screen.
+ */
+@Composable
+fun GlassButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    @DrawableRes icon: Int? = null,
+    kind: ButtonKind = ButtonKind.Secondary,
+    enabled: Boolean = true,
+    fx: QeftoFx? = null,
+) {
+    val source = remember { MutableInteractionSource() }
+    val view = LocalView.current
+    val shape = RoundedCornerShape(QeftoRadius.control)
+    val palette = Qefto.palette
+    val content = when {
+        !enabled -> QeftoColors.Faint
+        kind == ButtonKind.Primary -> QeftoColors.OnAccent
+        kind == ButtonKind.Danger -> QeftoColors.Fault
+        kind == ButtonKind.Chip -> QeftoColors.Silver
+        else -> QeftoColors.White
+    }
+    // beta79 gave every button an edge; beta80 (owner: "putting a border on every icon feels messy") tells them apart by
+    // what they do instead, with no borders: a fill for the main action, a soft tint for others, a red tint for risky
+    // ones, plain text for leaving, a marker stroke for links and a small chip for switches.
+    val surface = when (kind) {
+        ButtonKind.Primary -> Modifier.clip(shape).background(if (enabled) QeftoColors.Accent else QeftoColors.Well, shape)
+        ButtonKind.Secondary -> Modifier.clip(shape).background(palette.ink.copy(alpha = (if (palette.dark) 0.1f else 0.065f) * (if (enabled) 1f else 0.6f)), shape)
+        ButtonKind.Danger -> Modifier.clip(shape).background(QeftoColors.Fault.copy(alpha = if (enabled) 0.14f else 0.05f), shape)
+        ButtonKind.Quiet, ButtonKind.Link -> Modifier.clip(shape)
+        // The chip is drawn 36 dp tall inside the 48 dp it can be tapped in.
+        ButtonKind.Chip -> Modifier.clip(shape).drawBehind {
+            val inset = 6.dp.toPx()
+            drawRoundRect(palette.well, androidx.compose.ui.geometry.Offset(0f, inset), androidx.compose.ui.geometry.Size(size.width, size.height - 2 * inset),
+                androidx.compose.ui.geometry.CornerRadius((size.height - 2 * inset) / 2))
+        }
+    }
+    val small = kind == ButtonKind.Chip || kind == ButtonKind.Link || kind == ButtonKind.Quiet
+    Row(
+        modifier
+            .heightIn(min = MinTouch)
+            .tapPulse(source, shape)
+            .liquidPress(source)
+            .then(surface)
+            .then(if (fx != null) Modifier.qeftoFx(fx, shape) else Modifier)
+            // rc6 (owner's item 10): a light tick on every tap, unless the action buzzes its own way.
+            .clickable(interactionSource = source, indication = PressIndication, enabled = enabled, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
+            .padding(horizontal = if (small) QeftoSpace.m else QeftoSpace.l, vertical = QeftoSpace.s + 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (kind == ButtonKind.Chip) QeftoSpace.xs + 2.dp else QeftoSpace.s, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (kind == ButtonKind.Link) {
+            val marker = markerColour(palette)
+            if (icon != null) QeftoIcon(icon, null, size = 18.dp, tint = if (enabled) marker else QeftoColors.Faint)
+            MarkerText(text, marker, source, enabled)
+        } else {
+            if (icon != null) QeftoIcon(icon, null, size = if (kind == ButtonKind.Chip) 16.dp else 18.dp, tint = content)
+            QeftoText(text, style = if (kind == ButtonKind.Chip) Qefto.type.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                else Qefto.type.label, color = content, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * A link's words over a marker-pen stroke (beta80, owner's idea: "mark it by changing its colour … a marker style
+ * button"): the stroke covers the lower half of the words and fills them while pressed. Read in draw, so a press
+ * doesn't recompose the button.
+ */
+@Composable
+private fun MarkerText(text: String, marker: Color, source: MutableInteractionSource, enabled: Boolean) {
+    val pressed by source.collectIsPressedAsState()
+    val fill = androidx.compose.animation.core.animateFloatAsState(if (pressed) 1f else 0f,
+        androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 900f), label = "Marker")
+    val dark = Qefto.palette.dark
+    QeftoText(text, Modifier.drawBehind {
+        if (!enabled) return@drawBehind
+        val f = fill.value
+        // Like a highlighter drawn across the words' lower half, a little past both ends.
+        val top = size.height * (0.4f - 0.32f * f)
+        val pad = 4.dp.toPx()
+        drawRoundRect(marker.copy(alpha = (if (dark) 0.4f else 0.32f) + 0.12f * f), androidx.compose.ui.geometry.Offset(-pad, top),
+            androidx.compose.ui.geometry.Size(size.width + 2 * pad, size.height * 0.9f - top), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
+    }, style = Qefto.type.label, color = if (enabled) QeftoColors.White else QeftoColors.Faint, maxLines = 1)
+}
+
+/**
+ * rc37 (owner: an Albums option "next to the PHOTOS text"): the wide sibling of [GlassIconButton], the same glass and
+ * press with an icon and a word, for a page's way somewhere else beside its title.
+ */
+@Composable
+fun GlassPillButton(@DrawableRes icon: Int, text: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = QeftoColors.White) {
+    val source = remember { MutableInteractionSource() }
+    val view = LocalView.current
+    val shape = RoundedCornerShape(QeftoRadius.control)
+    Row(
+        modifier.heightIn(min = MinTouch).tapPulse(source, shape).liquidPress(source, 0.94f)
+            .clickable(source, remember { ShapedPressIndication(shape) }, onClickLabel = text, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
+            .clip(shape).glass(shape, Qefto.glass, raised = false)
+            .padding(start = QeftoSpace.m, end = QeftoSpace.l),
+        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        QeftoIcon(icon, null, size = 20.dp, tint = tint, modifier = Modifier.tapPop(source))
+        QeftoText(text, style = Qefto.type.label, color = tint, maxLines = 1)
+    }
+}
+
+/** Round glass icon button with an accessible label. */
+@Composable
+fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean = true, tint: Color = QeftoColors.White) {
+    // beta27: a ring ripples out and the icon pops when it's tapped, so it's clear the tap did something.
+    val source = remember { MutableInteractionSource() }
+    val view = LocalView.current
+    Box(
+        modifier.size(MinTouch).tapPulse(source).liquidPress(source, 0.9f)
+            .clickable(source, remember { ShapedPressIndication(CircleShape) }, enabled = enabled, onClickLabel = label, role = Role.Button) {
+                QeftoHaptics.tapped(view, onClick)
+            }
+            .clip(CircleShape).glass(CircleShape, Qefto.glass, raised = false)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        // rc37: a play triangle sits in the middle of the circle by its own measure (PlayGlyph).
+        val shift = if (icon == dev.nostafobic.qefto.R.drawable.ic_play) Modifier.offset(x = 20.dp * playGlyphShift(LocalIconStyle.current)) else Modifier
+        QeftoIcon(icon, null, size = 20.dp, tint = if (enabled) tint else QeftoColors.Faint, modifier = Modifier.tapPop(source).then(shift))
+    }
+}
+
+/**
+ * The floating round button for a page's main action (beta59: Share › Receive's "+", to send files back while
+ * receiving). 56 dp, the accent colour, a soft shadow, and the same tap ring and pop as the other buttons.
+ */
+@Composable
+fun GlassFab(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val source = remember { MutableInteractionSource() }
+    val view = LocalView.current
+    Box(
+        modifier.size(56.dp).tapPulse(source, CircleShape).liquidPress(source, 0.9f)
+            .shadow(14.dp, CircleShape, clip = false)
+            .clip(CircleShape).background(QeftoColors.Accent, CircleShape)
+            .clickable(source, remember { ShapedPressIndication(CircleShape) }, onClickLabel = label, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { QeftoIcon(icon, null, size = 24.dp, tint = QeftoColors.OnAccent, modifier = Modifier.tapPop(source)) }
+}
+
+/**
+ * An icon button without a circle around it (beta11), for icons inside a field: paste, clear. Same 48 dp touch
+ * target and press shade as [GlassIconButton].
+ */
+@Composable
+fun PlainIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = QeftoColors.Muted,
+    enabled: Boolean = true) {
+    Box(
+        modifier.size(MinTouch).qeftoClickable(enabled, label = label, depth = 0.88f, shape = CircleShape, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) { QeftoIcon(icon, null, size = 20.dp, tint = tint) }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Toggle
+// ---------------------------------------------------------------------------------------------
+
+/** Glass switch. Turning it on plays a refraction bloom and the spectrum lights the track. */
+@Composable
+fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val fx = rememberQeftoFx()
+    val view = LocalView.current
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    // Pressed, the knob stretches like a drop of liquid (iOS 27), towards where it's about to go.
+    val stretch by animateDpAsState(if (pressed && enabled) 6.dp else 0.dp, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "Stretch")
+    val target = if (checked) 22.dp else 2.dp
+    val knob by animateDpAsState(target, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow), label = "Knob")
+    // beta78 (owner: polish the controls): the track's colour flows over instead of flipping, and the knob stretches as
+    // it travels, like a drop pulled along, then overshoots a touch and settles.
+    val track by animateColorAsState(if (checked) QeftoColors.Accent else QeftoColors.Well, spring(stiffness = Spring.StiffnessMediumLow), label = "Track")
+    val knobFill by animateColorAsState(if (checked) QeftoColors.OnAccent else knobColor(), label = "Knob fill")
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier
+            .size(52.dp, 32.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .clip(shape)
+            .background(track, shape)
+            .qeftoFx(fx, shape)
+            .toggleable(checked, enabled = enabled, role = Role.Switch, interactionSource = source, indication = null) {
+                if (it) fx.bloom()
+                QeftoHaptics.toggle(view, it)
+                onChange(it)
+            },
+    ) {
+        val pill = RoundedCornerShape(50)
+        // How much longer the knob is: pressed, and while it travels (up to 9 dp half-way), centred on where it is.
+        fun travel() = 9.dp * (1f - kotlin.math.abs((target - knob).value - 10f) / 10f).coerceIn(0f, 1f)
+        Box(
+            Modifier.offset { IntOffset((knob - (if (checked) stretch else 0.dp) - travel() / 2).roundToPx(), 2.dp.roundToPx()) }
+                .layout { m, _ ->
+                    val w = (28.dp + stretch + travel()).roundToPx()
+                    val h = 28.dp.roundToPx()
+                    val placed = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
+                    layout(w, h) { placed.place(0, 0) }
+                }
+                .shadow(if (checked) 0.dp else 2.dp, pill, clip = false)
+                .background(knobFill, pill),
+        )
+    }
+}
+
+/** A labelled row with a [GlassToggle]; the whole row is the touch target. rc16: [icon] leads it, as in a [SectionCard]. */
+@Composable
+fun ToggleRow(title: String, detail: String?, checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier,
+    @DrawableRes icon: Int? = null) {
+    Row(
+        modifier.fillMaxWidth().heightIn(min = MinTouch),
+        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Beside the title, not halfway down a long detail.
+        if (icon != null) QeftoIcon(icon, null, Modifier.align(if (detail.isNullOrBlank()) Alignment.CenterVertically else Alignment.Top).padding(top = QeftoSpace.xxs),
+            size = 20.dp, tint = QeftoColors.Silver)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+            QeftoText(title, style = Qefto.type.body)
+            if (!detail.isNullOrBlank()) Note(detail)
+        }
+        GlassToggle(checked, onChange)
+    }
+}
+
+/**
+ * rc29 (owner, of the Save location sheet: "a poorly organized button structure", its choices stacked as buttons of
+ * three widths): one choice of a few, as a full-width row: its icon in a round well, its name and a line under it, and
+ * a round mark at its end, filled and ticked for the one in use. [opens]: choosing it goes through another step first
+ * (Android's folder picker, a typed path), shown by a chevron until it's the one in use. Put the rows in a
+ * `Column(Modifier.selectableGroup())` so TalkBack reads them as one set.
+ */
+@Composable
+fun ChoiceRow(@DrawableRes icon: Int, title: String, detail: String?, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
+    opens: Boolean = false) {
+    val shape = RoundedCornerShape(QeftoRadius.control)
+    Row(
+        modifier.fillMaxWidth().heightIn(min = CHOICE_ROW_HEIGHT)
+            .then(if (selected) Modifier.glass(shape, GlassStyle.Tinted, raised = false) else Modifier)
+            .qeftoClickable(role = Role.RadioButton, label = title, depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = QeftoSpace.s, vertical = QeftoSpace.xs),
+        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
+            QeftoIcon(icon, null, size = 20.dp, tint = QeftoColors.White)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+            QeftoText(title, style = Qefto.type.headline)
+            if (!detail.isNullOrBlank()) Note(detail)
+        }
+        when {
+            selected -> Box(Modifier.size(CHOICE_MARK).clip(CircleShape).background(QeftoColors.Accent), contentAlignment = Alignment.Center) {
+                QeftoIcon(dev.nostafobic.qefto.R.drawable.ic_check, null, size = 14.dp, tint = QeftoColors.OnAccent)
+            }
+            opens -> QeftoIcon(dev.nostafobic.qefto.R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
+            else -> Box(Modifier.size(CHOICE_MARK).border(2.dp, QeftoColors.Muted, CircleShape))
+        }
+    }
+}
+
+/** rc29: a [ChoiceRow]'s least height and its round mark. */
+val CHOICE_ROW_HEIGHT = 60.dp
+val CHOICE_MARK = 22.dp
+
+// ---------------------------------------------------------------------------------------------
+// Text field
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+fun GlassField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    placeholder: String = "",
+    @DrawableRes leading: Int? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    singleLine: Boolean = true,
+    isError: Boolean = false,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+    visualTransformation: VisualTransformation = VisualTransformation.None,
+    textStyle: androidx.compose.ui.text.TextStyle = Qefto.type.body,
+) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
+        if (label != null) QeftoText(label, style = Qefto.type.caption, color = QeftoColors.Muted)
+        val shape = if (singleLine) RoundedCornerShape(QeftoRadius.control) else RoundedCornerShape(20.dp)
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            singleLine = singleLine,
+            textStyle = textStyle.copy(color = if (enabled) QeftoColors.White else QeftoColors.Muted),
+            cursorBrush = SolidColor(QeftoColors.Cyan),
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            visualTransformation = visualTransformation,
+            modifier = Modifier.fillMaxWidth().semantics { if (label != null) contentDescription = label },
+            decorationBox = { field ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape)
+                        // rc11: on a pop-up's glass, a film of the ink instead of a solid field.
+                        .background(if (LocalOnGlass.current) QeftoColors.Well else QeftoColors.Surface)
+                        .border(1.dp, if (isError) QeftoColors.Fault else QeftoColors.Line, shape)
+                        .padding(horizontal = QeftoSpace.m),
+                    horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s + 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (leading != null) QeftoIcon(leading, null, size = 19.dp, tint = QeftoColors.Muted)
+                    Box(Modifier.weight(1f).padding(vertical = QeftoSpace.m)) {
+                        if (value.isEmpty()) QeftoText(placeholder, style = textStyle, color = QeftoColors.Faint, maxLines = 1)
+                        field()
+                    }
+                    trailing?.invoke()
+                }
+            },
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Choices
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Where a segmented switch's highlight is, in slots (0 = the first option). Its owner keeps it when the switch is drawn
+ * anew, as SubTabs does for each view, so the highlight keeps sliding. beta78: it can be dragged.
+ */
+@androidx.compose.runtime.Stable
+class SegmentLens internal constructor(start: Float) {
+    internal val at = androidx.compose.animation.core.Animatable(start)
+    /** The finger is on it: the highlight follows the finger and squishes a little. */
+    internal var dragging by mutableStateOf(false)
+    internal val squish = androidx.compose.animation.core.Animatable(0f)
+    val position get() = at.value
+}
+
+/**
+ * How a segmented highlight travels: a quick spring that settles with a hint of give. beta98 (owner: taps should
+ * "follow the moving effects … everywhere"): the Motion style's tab spring (Classic's is about this).
+ */
+private val SegmentSpring get() = QeftoStyle.motion.fineTab()
+
+/** A [SegmentLens] that slides to [index] whenever it changes (and isn't being dragged). */
+@Composable
+fun rememberSegmentLens(index: Int): SegmentLens {
+    val lens = remember { SegmentLens(index.toFloat()) }
+    val reduced = rememberReducedMotion()
+    LaunchedEffect(index) { if (!lens.dragging) lens.at.animateTo(index.toFloat(), if (reduced) androidx.compose.animation.core.snap() else SegmentSpring) }
+    return lens
+}
+
+/**
+ * Segmented glass control for either/or choices (Video/Audio, Send/Receive). Tap an option, or (beta78, owner: "swipe to
+ * switch … in the segmented control bars") drag the highlight along and let go over one: it follows the finger,
+ * squishes a little while held, ticks as it passes each option and springs into place.
+ */
+@Composable
+fun <T> GlassSegmented(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    lens: SegmentLens? = null,
+    // rc8 (owner: "mark receive button too"): options with something new running or waiting, a red dot by the label.
+    dots: Set<T> = emptySet(),
+) {
+    val shape = RoundedCornerShape(QeftoRadius.control)
+    val view = LocalView.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val reduced = rememberReducedMotion()
+    val index = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    val own = rememberSegmentLens(index)
+    val l = lens ?: own
+    val latestSelected = androidx.compose.runtime.rememberUpdatedState(selected)
+    val latestSelect = androidx.compose.runtime.rememberUpdatedState(onSelect)
+    val latestOptions = androidx.compose.runtime.rememberUpdatedState(options)
+    BoxWithConstraints(modifier.height(44.dp).glass(shape, GlassStyle.Tinted).padding(4.dp)) {
+        val slot = maxWidth / options.size.coerceAtLeast(1)
+        // While it travels the lens stretches a little in the direction of travel, then settles (liquid glass); held, it
+        // squishes.
+        Box(Modifier.offset { IntOffset((slot * l.at.value).roundToPx(), 0) }.width(slot).fillMaxHeight()
+            .graphicsLayer {
+                val travel = if (l.dragging) 0f else kotlin.math.abs(index - l.at.value).coerceAtMost(1f)
+                val held = l.squish.value
+                scaleX = 1f + 0.18f * travel + 0.06f * held; scaleY = 1f - 0.08f * travel - 0.1f * held
+            }
+            .shadow(1.dp, RoundedCornerShape(50), clip = false)
+            .background(QeftoColors.Surface, RoundedCornerShape(50)))
+        Row(Modifier.fillMaxSize().selectableGroup().pointerInput(options.size, enabled) {
+            if (!enabled) return@pointerInput
+            val n = latestOptions.value.size
+            if (n < 2) return@pointerInput
+            val slotPx = size.width.toFloat() / n
+            var near = -1
+            fun settle(to: Int) {
+                l.dragging = false
+                scope.launch { l.squish.animateTo(0f, if (reduced) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.5f, stiffness = 600f)) }
+                scope.launch { l.at.animateTo(to.toFloat(), if (reduced) androidx.compose.animation.core.snap() else SegmentSpring) }
+            }
+            detectHorizontalDragGestures(
+                onDragStart = {
+                    l.dragging = true
+                    near = kotlin.math.round(l.at.value).toInt()
+                    scope.launch { l.at.stop(); l.squish.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 700f)) }
+                },
+                onDragEnd = {
+                    val now = latestOptions.value
+                    val to = kotlin.math.round(l.at.value).toInt().coerceIn(0, now.lastIndex)
+                    settle(to)
+                    if (now[to].first != latestSelected.value) { QeftoHaptics.select(view); latestSelect.value(now[to].first) }
+                },
+                onDragCancel = {
+                    settle(latestOptions.value.indexOfFirst { it.first == latestSelected.value }.coerceAtLeast(0))
+                },
+            ) { change, dx ->
+                change.consume()
+                val next = (l.at.value + dx / slotPx).coerceIn(0f, (n - 1).toFloat())
+                scope.launch { l.at.snapTo(next) }
+                val nearest = kotlin.math.round(next).toInt()
+                if (nearest != near) { QeftoHaptics.tick(view); near = nearest }
+            }
+        }) {
+            options.forEachIndexed { i, (key, label) ->
+                val active = key == selected
+                // rc6 (owner's item 10): each option's label squishes under the finger, and a tap on the chosen one
+                // still ticks.
+                val press = remember { MutableInteractionSource() }
+                Box(
+                    Modifier.weight(1f).fillMaxHeight()
+                        .liquidPress(press)
+                        .selectable(active, enabled = enabled, role = Role.Tab, interactionSource = press, indication = null) {
+                            if (!active) QeftoHaptics.select(view) else QeftoHaptics.tap(view)
+                            onSelect(key)
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box {
+                            // beta78: the label lights up as the highlight comes over it (dragged or sliding), read when drawn.
+                            QeftoText(label, style = Qefto.type.label, color = QeftoColors.Muted, maxLines = 1)
+                            QeftoText(label, Modifier.graphicsLayer { alpha = (1f - kotlin.math.abs(l.at.value - i)).coerceIn(0f, 1f) },
+                                style = Qefto.type.label, color = QeftoColors.White, maxLines = 1)
+                        }
+                        if (key in dots) Box(Modifier.padding(start = 5.dp).size(7.dp)
+                            .semantics { contentDescription = "something new" }
+                            .background(QeftoColors.Critical, androidx.compose.foundation.shape.CircleShape))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Content-sized selectable chip for multi-select sets (subtitle tracks, filters). */
+@Composable
+fun GlassChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val shape = RoundedCornerShape(QeftoRadius.chip)
+    val tint by animateColorAsState(if (selected) QeftoColors.OnAccent else QeftoColors.White, label = "Chip")
+    val source = remember { MutableInteractionSource() }
+    val view = LocalView.current
+    Row(
+        modifier
+            .heightIn(min = 36.dp)
+            .liquidPress(source)
+            .alpha(if (enabled) 1f else 0.45f)
+            .clip(shape)
+            // rc11 (owner's example): on a pop-up's glass, an unchosen chip is only an outline; the chosen one keeps the
+            // theme's accent.
+            .then(if (LocalOnGlass.current) {
+                if (selected) Modifier.background(QeftoColors.Accent, shape)
+                else Modifier.border(CHIP_OUTLINE, Qefto.palette.ink.copy(alpha = CHIP_OUTLINE_INK), shape)
+            } else Modifier.background(if (selected) QeftoColors.Accent else QeftoColors.Surface, shape)
+                .then(if (!selected && Qefto.palette.dark) Modifier.border(1.dp, QeftoColors.Line, shape) else Modifier))
+            .selectable(selected, enabled = enabled, role = Role.Checkbox, interactionSource = source, indication = PressIndication) {
+                QeftoHaptics.tick(view); onClick()
+            }
+            .padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.xs + 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        QeftoText(text, style = Qefto.type.label, color = tint, maxLines = 1)
+    }
+}
+
+/** rc11: an unchosen chip's outline on a pop-up's glass (owner's example, measured: about 1.5 dp, the ink at about 35 %). */
+internal val CHIP_OUTLINE = 1.5.dp
+internal const val CHIP_OUTLINE_INK = 0.35f
+
+/** A labelled glass dropdown (replaces Material menus). */
+@Composable
+fun GlassSelect(
+    label: String,
+    value: String,
+    items: List<Pair<String, String>>,
+    onChoice: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    var open by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(QeftoRadius.control)
+    val view = LocalView.current
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
+        QeftoText(label, style = Qefto.type.caption, color = QeftoColors.Muted)
+        Box {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    .qeftoClickable(enabled, Role.DropdownList, "Choose $label", QeftoMotion.PressDepthLarge, shape = shape) { open = true }
+                    .glass(shape, Qefto.glass, raised = false)
+                    .padding(horizontal = QeftoSpace.m),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                QeftoText(items.firstOrNull { it.first == value }?.second ?: value, Modifier.weight(1f),
+                    style = Qefto.type.body, maxLines = 1, color = if (enabled) QeftoColors.White else QeftoColors.Faint)
+                QeftoIcon(dev.nostafobic.qefto.R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted,
+                    modifier = Modifier.graphicsLayer { rotationZ = 90f })
+            }
+            // rc5 (owner's item 7): the choices on the slide-up frosted sheet, titled by the field.
+            if (open) QeftoSheet({ open = false }, label) {
+                Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+                    items.forEach { (key, title) ->
+                        val active = key == value
+                        // rc6 (owner's item 10): a choice squishes under the finger like every other row.
+                        val press = remember { MutableInteractionSource() }
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = MinTouch).liquidPress(press, QeftoMotion.PressDepthLarge).clip(RoundedCornerShape(16.dp))
+                                .then(if (active) Modifier.background(QeftoColors.Well) else Modifier)
+                                .selectable(active, role = Role.RadioButton, interactionSource = press, indication = PressIndication) {
+                                    QeftoHaptics.select(view); open = false; onChoice(key)
+                                }
+                                .padding(horizontal = QeftoSpace.m),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s),
+                        ) {
+                            QeftoText(title, Modifier.weight(1f), style = Qefto.type.body, maxLines = 1)
+                            if (active) QeftoIcon(dev.nostafobic.qefto.R.drawable.ic_check, null, size = 18.dp, tint = QeftoColors.Cyan)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Progress and slider
+// ---------------------------------------------------------------------------------------------
+
+/** Glass progress track. `null` shows a slow shimmer (indeterminate). */
+@Composable
+fun GlassProgress(progress: Float?, modifier: Modifier = Modifier) {
+    val reduced = rememberReducedMotion()
+    val shimmer = remember { androidx.compose.animation.core.Animatable(0f) }
+    if (progress == null && !reduced) LaunchedEffect(Unit) {
+        while (true) {
+            shimmer.snapTo(0f)
+            shimmer.animateTo(1f, androidx.compose.animation.core.tween(1400, easing = androidx.compose.animation.core.LinearEasing))
+        }
+    }
+    // beta89 (owner, from the bucket list): drawn from the real progress, calm and smooth early on and quicker towards
+    // the end (the spring stiffens as it nears 1), never ahead of it: no overshoot, and never past the real value.
+    val target = (progress ?: 0f).coerceIn(0f, 1f)
+    val shown by animateFloatAsState(target, progressSpring(target), label = "Progress")
+    val shape = RoundedCornerShape(50)
+    val accent = QeftoColors.Accent
+    Box(
+        modifier.fillMaxWidth().height(6.dp).clip(shape).background(QeftoColors.Well)
+            .semantics { if (progress != null) progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) }
+            .drawWithCache {
+                val fill = androidx.compose.ui.graphics.SolidColor(accent)
+                onDrawBehind {
+                    if (progress != null) drawRect(fill, size = size.copy(width = size.width * minOf(shown, target)))
+                    else {
+                        val w = size.width * 0.35f
+                        val x = -w + (size.width + w) * shimmer.value
+                        drawRect(fill, topLeft = Offset(x, 0f), size = size.copy(width = w))
+                    }
+                }
+            },
+    )
+}
+
+/**
+ * beta89: how a progress bar follows [target]: critically damped (never overshoots), stiffer near the end. rc30: settles
+ * to FINE_SETTLE, so it doesn't jump the last 1 % of the track when it catches up.
+ */
+internal fun progressSpring(target: Float) = fineSpring(dampingRatio = 1f, stiffness = 140f + 1500f * target * target * target)
+
+/** Glass slider for 0..1 values (glass intensity). */
+@Composable
+fun GlassSlider(value: Float, onChange: (Float) -> Unit, label: String, modifier: Modifier = Modifier,
+    onRelease: (() -> Unit)? = null) {
+    val shape = RoundedCornerShape(50)
+    var touching by remember { mutableStateOf(false) }
+    val grow by animateFloatAsState(if (touching) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "Thumb")
+    val view = LocalView.current
+    BoxWithConstraints(
+        modifier.fillMaxWidth().height(MinTouch)
+            .semantics {
+                contentDescription = label
+                progressBarRangeInfo = ProgressBarRangeInfo(value, 0f..1f, steps = 9)
+                setProgress { onChange(it.coerceIn(0f, 1f)); true }
+            }
+            .pointerInput(Unit) {
+                detectTapGestures(onPress = {
+                    touching = true
+                    onChange((it.x / size.width).coerceIn(0f, 1f))
+                    tryAwaitRelease()
+                    touching = false
+                    onRelease?.invoke()
+                })
+            }
+            .pointerInput(Unit) {
+                var last = -1f
+                detectHorizontalDragGestures(
+                    onDragStart = { touching = true },
+                    onDragEnd = { touching = false; onRelease?.invoke() },
+                    onDragCancel = { touching = false; onRelease?.invoke() },
+                ) { change, _ ->
+                    val v = (change.position.x / size.width).coerceIn(0f, 1f)
+                    // A light tick when the thumb reaches either end.
+                    if ((v == 0f || v == 1f) && v != last) QeftoHaptics.tick(view)
+                    last = v
+                    onChange(v)
+                }
+            },
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        val track = maxWidth
+        Box(Modifier.fillMaxWidth().height(8.dp).graphicsLayer { scaleY = 1f + 0.35f * grow }.clip(shape).background(QeftoColors.Well))
+        Box(Modifier.width(track * value).height(8.dp).graphicsLayer { scaleY = 1f + 0.35f * grow; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
+            .clip(shape).background(QeftoColors.Accent))
+        Box(Modifier.offset(x = (track - 26.dp) * value).size(26.dp)
+            .graphicsLayer { val s = 1f + 0.22f * grow; scaleX = s; scaleY = s; shadowElevation = 6f * grow; this.shape = CircleShape; clip = false }
+            .background(QeftoColors.Surface, CircleShape)
+            .border(1.dp, QeftoColors.Line, CircleShape))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dialog
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * A pop-up with a title, its content and its answers. rc5 (owner's item 7): a slide-up frosted sheet ([QeftoSheet]),
+ * a right side panel in landscape; the app behind is blurred by the system where the phone allows it.
+ */
+@Composable
+fun GlassDialog(
+    onDismiss: () -> Unit,
+    title: String,
+    modifier: Modifier = Modifier,
+    actions: @Composable () -> Unit = {},
+    /** rc16: made of [SectionCard]s (see [QeftoSheet]). */
+    sectioned: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) = QeftoSheet(onDismiss, title, modifier, actions, sectioned, content)
+
+/**
+ * Buttons side by side, sharing the width equally (beta55, owner: rows of buttons of different widths wrapped onto
+ * extra lines and looked untidy). Give each button `Modifier.weight(1f)`; keep labels short so they fit.
+ */
+@Composable
+fun ButtonRow(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically,
+        content = content)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Range slider (trim / cut)
+// ---------------------------------------------------------------------------------------------
+
+/** The toggle knob when off: white on light, a light grey on dark. */
+@Composable
+private fun knobColor() = if (Qefto.palette.dark) QeftoColors.Silver else QeftoColors.Surface
+
+
+// ---------------------------------------------------------------------------------------------
+// Compact menu (beta25)
+// ---------------------------------------------------------------------------------------------
+
+/** One line of a [GlassMenu]. */
+class MenuItem(@DrawableRes val icon: Int, val label: String, val danger: Boolean = false, val onClick: () -> Unit)
+
+/**
+ * A short menu (beta25). rc5 (owner's item 7, "all of them"): the slide-up frosted sheet, one row per item, [title]
+ * over them when given. [alignment] and [bottom] are kept for callers; the sheet sits at the bottom (the right in
+ * landscape).
+ */
+@Composable
+fun GlassMenu(items: List<MenuItem>, onDismiss: () -> Unit, alignment: Alignment = Alignment.BottomEnd, bottom: Dp = 96.dp, title: String? = null) {
+    val view = LocalView.current
+    LaunchedEffect(Unit) { QeftoHaptics.pop(view) }
+    QeftoSheet(onDismiss, title) {
+        Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+            items.forEach { item ->
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(QeftoRadius.control))
+                        .qeftoClickable(label = item.label, depth = QeftoMotion.PressDepthLarge, shape = RoundedCornerShape(QeftoRadius.control)) { onDismiss(); item.onClick() }
+                        .padding(horizontal = QeftoSpace.m),
+                    horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    QeftoIcon(item.icon, null, size = 20.dp, tint = if (item.danger) QeftoColors.Fault else QeftoColors.Silver)
+                    QeftoText(item.label, style = Qefto.type.body, color = if (item.danger) QeftoColors.Fault else QeftoColors.White, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * rc7 (owner: the series' back button was the same big round one that leaves the Videos page, though "they do
+ * different jobs"): stepping back out of a series or set of movies to all videos, as a small chip above its title,
+ * "‹ All videos": the kit's compact chip (36 dp drawn, 48 dp to tap), unlike the page's round back button.
+ */
+@Composable
+fun SeriesBack(label: String = "All videos", onClick: () -> Unit) =
+    GlassButton(label, onClick, icon = dev.nostafobic.qefto.R.drawable.ic_chevron_back, kind = ButtonKind.Chip)

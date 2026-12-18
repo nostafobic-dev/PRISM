@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-rc18 (owner: "add different textures for each theme … make sure it follows prism's current blur effects with a texture
-based bg"; N-284): PRISM's theme textures, drawn from scratch with numpy. No AI service and no outside images: every
+rc18 (owner: "add different textures for each theme … make sure it follows qefto's current blur effects with a texture
+based bg"; N-284): QEFTO's theme textures, drawn from scratch with numpy. No AI service and no outside images: every
 pattern is built here from periodic noise, weaves, cells and veins, so each tile repeats without a seam.
 
 Each texture is a grey relief: mid grey (128) leaves the page colour as it is, lighter grey becomes white light and
@@ -29,7 +29,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 OUT = os.path.join(ROOT, "app", "src", "main", "res", "raw")
-DESIGN = os.path.join(ROOT, "app", "src", "main", "java", "dev", "nostafobic", "prism", "design")
+DESIGN = os.path.join(ROOT, "app", "src", "main", "java", "dev", "nostafobic", "qefto", "design")
 
 
 # ---------------------------------------------------------------------------------------------------------------------

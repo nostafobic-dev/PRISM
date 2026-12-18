@@ -4,7 +4,7 @@ import {followTheme} from "./theme.js";
 
 let current = null, sessionEpoch = 0, pendingRefresh = null, refreshAgain = false;
 // Downloads, the queue, the shared library and the converter were removed in beta10: downloading belongs in the
-// PRISM app, and the library duplicated sending a file.
+// QEFTO app, and the library duplicated sending a file.
 let view = "transfers";
 const api = {request,action,state:()=>current,refresh,view:()=>view,pendingFiles:0};
 // beta91 (owner): texts and a broadcast starting are announced like files. What this page has already seen: the texts
@@ -45,7 +45,7 @@ async function request(path, options = {}) {
   const timer = setTimeout(()=>{timedOut=true; controller.abort();},path === "/api/action" ? 150000 : 60000);
   try {
     const headers = new Headers(options.headers);
-    if (method !== "GET") headers.set("X-PRISM","1");
+    if (method !== "GET") headers.set("X-QEFTO","1");
     const response = await fetch(path,{...options,method,headers,signal:controller.signal,cache:"no-store",credentials:"same-origin",redirect:"error"});
     followTheme(response);
     let data = {};
@@ -138,7 +138,7 @@ by("device-name").value = defaultDevice(); wireCode(by("pair-code"));
  const hide = () => { if (note.hidden || note.classList.contains("gone")) return; note.classList.add("gone"); setTimeout(() => { note.hidden = true; }, 320); };
  by("plain-note-close").addEventListener("click", hide);
  if (!note.hidden) setTimeout(hide, 5000);}
-// A PRISM phone's Receive QR code carries its pairing code (beta11): fill it in, then drop it from the address bar.
+// A QEFTO phone's Receive QR code carries its pairing code (beta11): fill it in, then drop it from the address bar.
 {const m = /(?:^|[#&])pair=([A-Za-z0-9]{8})(?:&|$)/.exec(location.hash);
  if (m) {const input = by("pair-code"); input.value = m[1]; input.dispatchEvent(new Event("input")); history.replaceState(null,"",location.pathname+location.search);}}
 by("pair-form").addEventListener("submit",event=>{
@@ -166,7 +166,7 @@ function renderDevices(state) {
     const tile=row(item.name || "Paired device","Connected","devices");
     tile.controls.append(button("End session",async()=>{
       await action("revoke",{id:item.id});
-      window.prismRevokeViewer(String(item.id)); await refresh(); notify("Session ended.");
+      window.qeftoRevokeViewer(String(item.id)); await refresh(); notify("Session ended.");
     })); return tile.wrap;
   },"No paired devices","Devices appear here after they enter a pairing code.");
 }

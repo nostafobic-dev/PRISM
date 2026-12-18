@@ -1,4 +1,4 @@
-"""Prepare youtubedl-android's FFmpeg and library AARs for PRISM.
+"""Prepare youtubedl-android's FFmpeg and library AARs for QEFTO.
 
 Usage: prepare_engine.py <ffmpeg.aar> <library.aar> <ffmpeg out> <library out> <abi,abi,...>
 
@@ -12,7 +12,7 @@ imports (test modules, lib2to3, curses, readline, venv, xmlrpc, wsgiref, dbm), w
 youtubedl-android runs everything with LD_LIBRARY_PATH = python/usr/lib:ffmpeg/usr/lib, and FFmpeg needs a few
 libraries only Python's folder has (libc++_shared, libcrypto, libexpat, …), so both folders are worked out together;
 the build stops if anything kept would miss a library it needs. youtubedl-android unzips a folder again when its
-zip's size changes, so an update replaces what an older PRISM unzipped.
+zip's size changes, so an update replaces what an older QEFTO unzipped.
 """
 from io import BytesIO
 from pathlib import Path, PurePosixPath
@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from engine_archive import Folder, is_elf, load_closure, needed, write_folder  # noqa: E402
 
 PYTHON_LIB = "usr/lib/python3.12/"
-# Parts of Python and QuickJS nothing PRISM runs needs (checked against yt-dlp's imports, also lazy ones).
+# Parts of Python and QuickJS nothing QEFTO runs needs (checked against yt-dlp's imports, also lazy ones).
 PYTHON_DROP_PREFIXES = [
     "usr/lib/quickjs/libquickjs.a",
     *(PYTHON_LIB + package + "/" for package in

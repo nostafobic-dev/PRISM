@@ -1,5 +1,5 @@
 name: Feature request
-description: Suggest an idea for PRISM
+description: Suggest an idea for QEFTO
 labels: [enhancement]
 body:
   - type: textarea
@@ -17,5 +17,5 @@ body:
   - type: dropdown
     id: side
     attributes:
-      label: Which part of PRISM?
+      label: Which part of QEFTO?
       options: [Media, Player, Cloud, Files, Hub, Everywhere, Not sure]

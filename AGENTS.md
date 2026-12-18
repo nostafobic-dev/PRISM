@@ -1,4 +1,4 @@
-# Working on PRISM with Codex
+# Working on QEFTO with Codex
 
 1. Sync `main` and read [Now](docs/NEXT_SESSION.md#now) and the latest [Live log entries](docs/NEXT_SESSION.md#entries). Check for work in progress and follow the log protocol.
 2. Read and follow [CLAUDE.md](CLAUDE.md). It holds the shared rules for Codex and Claude, including how to challenge the owner's decisions. Its workflow takes precedence over older release checklists.

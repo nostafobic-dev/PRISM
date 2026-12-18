@@ -1,12 +1,12 @@
-# Contributing to PRISM
+# Contributing to QEFTO
 
 Thanks for wanting to help! Bug reports, ideas, translations of the guide and code are all welcome.
 
 ## Reporting a bug
 
-1. Check the [open issues](https://github.com/nostafobic-dev/PRISM/issues) first; someone may have reported it already.
-2. Open a **[new bug report](https://github.com/nostafobic-dev/PRISM/issues/new/choose)** and fill in the form.
-3. A log helps a lot: in PRISM, open **You → Troubleshooting log → Share log**, and attach the file. If PRISM crashed, also paste **You → Last error report → Copy report**.
+1. Check the [open issues](https://github.com/nostafobic-dev/QEFTO/issues) first; someone may have reported it already.
+2. Open a **[new bug report](https://github.com/nostafobic-dev/QEFTO/issues/new/choose)** and fill in the form.
+3. A log helps a lot: in QEFTO, open **You → Troubleshooting log → Share log**, and attach the file. If QEFTO crashed, also paste **You → Last error report → Copy report**.
 
 The log never contains codes, passwords, passphrases, PINs, keys, phone numbers or message text, but it can contain a file name or a web address. Read it before you attach it if you like: it's a plain text file. See the [privacy policy](PRIVACY.md#crash-reports-and-the-troubleshooting-log).
 
@@ -14,7 +14,7 @@ The log never contains codes, passwords, passphrases, PINs, keys, phone numbers 
 
 ## Suggesting a feature
 
-Open a **[feature request](https://github.com/nostafobic-dev/PRISM/issues/new/choose)**. Say what you want to do and why, rather than how it should look; that makes it easier to find the best way.
+Open a **[feature request](https://github.com/nostafobic-dev/QEFTO/issues/new/choose)**. Say what you want to do and why, rather than how it should look; that makes it easier to find the best way.
 
 ## Changing the code
 
@@ -23,8 +23,8 @@ Open a **[feature request](https://github.com/nostafobic-dev/PRISM/issues/new/ch
 You need **JDK 21**, the **Android SDK** (platform 36, build-tools 36.0.0) and **Python 3**. Android Studio (latest stable) gives you the first two.
 
 ```sh
-git clone https://github.com/nostafobic-dev/PRISM.git
-cd PRISM
+git clone https://github.com/nostafobic-dev/QEFTO.git
+cd QEFTO
 ./gradlew :app:assembleDebug          # builds the debug APKs into app/build/outputs/apk/debug/
 ```
 
@@ -36,11 +36,11 @@ Start from **[docs/SKELETON.md](docs/SKELETON.md)**. It lists which files own ea
 
 ### House rules
 
-- Package `dev.nostafobic.prism`, Kotlin and Jetpack Compose.
+- Package `dev.nostafobic.qefto`, Kotlin and Jetpack Compose.
 - **No Material components** (`androidx.compose.material*`). Use the components in `design/` and add to them when something is missing.
-- Spacing, corners, colours and text come from `PrismSpace`, `PrismRadius`, `PrismColors` and `Prism.type`.
+- Spacing, corners, colours and text come from `QeftoSpace`, `QeftoRadius`, `QeftoColors` and `Qefto.type`.
 - Long-running work must be cancellable, and stop its process when cancelled.
-- Anything that changes privacy, security, permissions or what PRISM sends over the network needs the privacy policy ([PRIVACY.md](PRIVACY.md), copied to `app/src/main/assets/privacy.md`) updated in the same change, with `PrivacyPolicy.VERSION` bumped.
+- Anything that changes privacy, security, permissions or what QEFTO sends over the network needs the privacy policy ([PRIVACY.md](PRIVACY.md), copied to `app/src/main/assets/privacy.md`) updated in the same change, with `PrivacyPolicy.VERSION` bumped.
 - Never commit codes, cookies, tokens, keys, keystores or `local.properties`. (`app/debug.keystore` is a deliberately public test key.)
 
 ### Before you open a pull request
@@ -56,7 +56,7 @@ Start from **[docs/SKELETON.md](docs/SKELETON.md)**. It lists which files own ea
 
 ## Licence
 
-PRISM is licensed under the [GNU GPL v3.0](LICENSE). By contributing, you agree that your contribution is licensed under the same terms.
+QEFTO is licensed under the [GNU GPL v3.0](LICENSE). By contributing, you agree that your contribution is licensed under the same terms.
 
 ## Be kind
 

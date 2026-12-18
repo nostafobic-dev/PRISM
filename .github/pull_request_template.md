@@ -12,5 +12,5 @@
 
 - [ ] CHANGELOG.md has an entry with **Test this**
 - [ ] docs/SKELETON.md is updated if files were added, moved or renamed
-- [ ] PRIVACY.md (and `app/src/main/assets/privacy.md`, `PrivacyPolicy.VERSION`) is updated if this changes what PRISM collects, keeps or sends
+- [ ] PRIVACY.md (and `app/src/main/assets/privacy.md`, `PrivacyPolicy.VERSION`) is updated if this changes what QEFTO collects, keeps or sends
 - [ ] No codes, keys, tokens, cookies or keystores are committed

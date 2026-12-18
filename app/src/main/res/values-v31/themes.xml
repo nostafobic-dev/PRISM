@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Android 12+: the quick-download sheet blurs the app it was shared from. -->
-    <style name="Theme.Prism.QuickShare" parent="android:Theme.DeviceDefault.Dialog.NoActionBar">
+    <style name="Theme.Qefto.QuickShare" parent="android:Theme.DeviceDefault.Dialog.NoActionBar">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowDisablePreview">true</item>
         <item name="android:windowIsFloating">true</item>

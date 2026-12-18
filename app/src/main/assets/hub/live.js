@@ -1,4 +1,4 @@
-// PRISM live screen viewer (decision N-28). Reads the host's frame stream from /api/b/<id>/live and decodes it with
+// QEFTO live screen viewer (decision N-28). Reads the host's frame stream from /api/b/<id>/live and decodes it with
 // WebCodecs: H.264 (Annex B) to a canvas, Opus or AAC through Web Audio. Video is held to the sound's clock when
 // sound is playing, so lips and words stay together; without sound each frame is drawn as soon as it's decoded.
 //

@@ -13,13 +13,24 @@ fun localSetting(property: String, environment: String): String? {
     val file = rootProject.file("local.properties")
     val local = if (file.isFile) Properties().apply { file.inputStream().use { load(it) } }.getProperty(property) else null
     return local?.takeIf { it.isNotBlank() } ?: System.getenv(environment)?.takeIf { it.isNotBlank() }
+        ?: oldName(property, environment)?.let { (oldProperty, oldEnvironment) -> localSetting(oldProperty, oldEnvironment) }
 }
 
-// The owner's release keystore (2.0.0): a path in prism.releaseStoreFile / PRISM_RELEASE_STORE_FILE, or the file as
-// base64 in PRISM_RELEASE_KEYSTORE_BASE64 (written under build/, which git ignores). Null when neither is set.
+// 2.0.1 part 6 (the rename to QEFTO): settings still under the app's old name (prism.* in local.properties,
+// PRISM_* in the environment, where the owner's release key and Telegram app ID are kept) keep working.
+fun oldName(property: String, environment: String): Pair<String, String>? =
+    if (property.startsWith("qefto.") && environment.startsWith("QEFTO_"))
+        ("prism." + property.removePrefix("qefto.")) to ("PRISM_" + environment.removePrefix("QEFTO_"))
+    else null
+
+fun environmentSetting(name: String): String? =
+    System.getenv(name)?.takeIf { it.isNotBlank() } ?: System.getenv("PRISM_" + name.removePrefix("QEFTO_"))?.takeIf { it.isNotBlank() }
+
+// The owner's release keystore (2.0.0): a path in qefto.releaseStoreFile / QEFTO_RELEASE_STORE_FILE, or the file as
+// base64 in QEFTO_RELEASE_KEYSTORE_BASE64 (written under build/, which git ignores). Null when neither is set.
 fun releaseKeystore(): File? {
-    localSetting("prism.releaseStoreFile", "PRISM_RELEASE_STORE_FILE")?.let { path -> return rootProject.file(path).takeIf { it.isFile } }
-    val encoded = System.getenv("PRISM_RELEASE_KEYSTORE_BASE64")?.filterNot { it.isWhitespace() }?.takeIf { it.isNotEmpty() } ?: return null
+    localSetting("qefto.releaseStoreFile", "QEFTO_RELEASE_STORE_FILE")?.let { path -> return rootProject.file(path).takeIf { it.isFile } }
+    val encoded = environmentSetting("QEFTO_RELEASE_KEYSTORE_BASE64")?.filterNot { it.isWhitespace() }?.takeIf { it.isNotEmpty() } ?: return null
     val out = layout.buildDirectory.file("signing/release.jks").get().asFile
     out.parentFile.mkdirs()
     out.writeBytes(Base64.getDecoder().decode(encoded))
@@ -31,7 +42,7 @@ val targetAbis = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
 
 // FFmpeg and yt-dlp's Python come from youtubedl-android's AARs. prepare_engine.py keeps the ABIs above, swaps in
 // 16 KB-aligned ARM64 libwebp builds (Android 15+ 16 KB page-size devices) and, since rc36 (N-310), leaves out the
-// files nothing PRISM runs loads or imports. The library AAR is taken without its POM, so its dependencies are
+// files nothing QEFTO runs loads or imports. The library AAR is taken without its POM, so its dependencies are
 // declared by hand in `dependencies` below.
 val upstreamFfmpeg: Configuration by configurations.creating { isTransitive = false }
 val upstreamLibrary: Configuration by configurations.creating { isTransitive = false }
@@ -59,25 +70,25 @@ val prepareEngine = tasks.register<Exec>("prepareEngine") {
 }
 
 android {
-    namespace = "dev.nostafobic.prism"
+    namespace = "dev.nostafobic.qefto"
     compileSdk = 36
 
     defaultConfig {
         // New ID so the rebuild installs next to V1.2.0 (dev.nostafobic.grab). See docs/DECISIONS.md N-1.
-        applicationId = "dev.nostafobic.prism"
+        applicationId = "dev.nostafobic.qefto"
         // Android 11 and newer; built and tuned for Android 16.
         minSdk = 30
         targetSdk = 36
         versionCode = 352
         versionName = "2.0.1-rc1"
-        // PRISM Cloud (N-31): an optional Telegram app ID baked into the build, from local.properties
-        // (prism.telegramApiId / prism.telegramApiHash) or the environment. Never committed. Without one, the app
+        // QEFTO Cloud (N-31): an optional Telegram app ID baked into the build, from local.properties
+        // (qefto.telegramApiId / qefto.telegramApiHash) or the environment. Never committed. Without one, the app
         // asks the user for their own from my.telegram.org.
-        buildConfigField("int", "TELEGRAM_API_ID", (localSetting("prism.telegramApiId", "PRISM_TELEGRAM_API_ID") ?: "0").toIntOrNull()?.toString() ?: "0")
-        // The log (PrismLog): in every build. rc26 (owner: "keep the logging system in stable version"); it was in test
+        buildConfigField("int", "TELEGRAM_API_ID", (localSetting("qefto.telegramApiId", "QEFTO_TELEGRAM_API_ID") ?: "0").toIntOrNull()?.toString() ?: "0")
+        // The log (QeftoLog): in every build. rc26 (owner: "keep the logging system in stable version"); it was in test
         // builds (debug, optimized) only. Still on the phone only, until the user shares it.
         buildConfigField("boolean", "BETA_LOG", "true")
-        buildConfigField("String", "TELEGRAM_API_HASH", "\"" + (localSetting("prism.telegramApiHash", "PRISM_TELEGRAM_API_HASH") ?: "").filter { it.isLetterOrDigit() } + "\"")
+        buildConfigField("String", "TELEGRAM_API_HASH", "\"" + (localSetting("qefto.telegramApiHash", "QEFTO_TELEGRAM_API_HASH") ?: "").filter { it.isLetterOrDigit() } + "\"")
     }
 
     signingConfigs {
@@ -89,12 +100,12 @@ android {
             keyPassword = "android"
         }
         // 2.0.0 (owner, 2026-12-15): the stable release is signed with the owner's own key, which never goes in git.
-        // It comes from local.properties (prism.release*) or the environment (PRISM_RELEASE_*); the keystore itself
+        // It comes from local.properties (qefto.release*) or the environment (QEFTO_RELEASE_*); the keystore itself
         // as a file path, or base64 text for a cloud environment. Without all four, the release APK is left unsigned.
         val releaseStore = releaseKeystore()
-        val releaseStorePassword = localSetting("prism.releaseStorePassword", "PRISM_RELEASE_STORE_PASSWORD")
-        val releaseKeyAlias = localSetting("prism.releaseKeyAlias", "PRISM_RELEASE_KEY_ALIAS")
-        val releaseKeyPassword = localSetting("prism.releaseKeyPassword", "PRISM_RELEASE_KEY_PASSWORD") ?: releaseStorePassword
+        val releaseStorePassword = localSetting("qefto.releaseStorePassword", "QEFTO_RELEASE_STORE_PASSWORD")
+        val releaseKeyAlias = localSetting("qefto.releaseKeyAlias", "QEFTO_RELEASE_KEY_ALIAS")
+        val releaseKeyPassword = localSetting("qefto.releaseKeyPassword", "QEFTO_RELEASE_KEY_PASSWORD") ?: releaseStorePassword
         if (releaseStore != null && releaseStorePassword != null && releaseKeyAlias != null && releaseKeyPassword != null) {
             create("release") {
                 storeFile = releaseStore
@@ -163,7 +174,7 @@ android {
             // processors' worth (2 in the cloud). The tests' servers take free ports, so they don't meet.
             it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
             it.systemProperty("sun.net.http.allowRestrictedHeaders", "true")
-            it.systemProperty("prism.screenshots", layout.buildDirectory.dir("screenshots").get().asFile.path)
+            it.systemProperty("qefto.screenshots", layout.buildDirectory.dir("screenshots").get().asFile.path)
         }
     }
 
@@ -182,7 +193,7 @@ android {
         resources.excludes += listOf(
             "META-INF/versions/**", "META-INF/DEPENDENCIES", "META-INF/LICENSE*",
             "META-INF/NOTICE*", "lib/**/darwin/**", "lib/**/linux/**",
-            // Stable prep: data files PRISM never reads. Bouncy Castle is used only for the hub's certificates and
+            // Stable prep: data files QEFTO never reads. Bouncy Castle is used only for the hub's certificates and
             // Argon2, never its post-quantum Picnic signatures or the certificate-path reviewer's messages; protobuf's
             // .proto sources aren't needed at run time (its classes are compiled in).
             "org/bouncycastle/pqc/**", "org/bouncycastle/**/CertPathReviewerMessages*.properties", "google/protobuf/*.proto",
@@ -222,7 +233,7 @@ dependencies {
     implementation(libs.androidx.appcompat)
     // core-ktx, the library's last one, is already declared above.
     // beta37: NewPipe Extractor reads YouTube links in-process (no Python start); yt-dlp stays for everything else
-    // and as the fallback. GPL-3.0, like PRISM. Its JitPack jars' checksums are pinned below.
+    // and as the fallback. GPL-3.0, like QEFTO. Its JitPack jars' checksums are pinned below.
     implementation(libs.newpipe.extractor)
     add(upstreamFfmpeg.name, "${libs.youtubedl.ffmpeg.get()}@aar")
     implementation(files(ffmpegArchive).builtBy(prepareEngine))
@@ -235,7 +246,7 @@ dependencies {
     implementation(libs.camerax.camera2)
     implementation(libs.camerax.lifecycle)
     implementation(libs.camerax.view)
-    // TDLib (Telegram's client library) for PRISM Cloud. The AAR's checksum is pinned below.
+    // TDLib (Telegram's client library) for QEFTO Cloud. The AAR's checksum is pinned below.
     implementation(libs.tdlib)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
@@ -247,7 +258,7 @@ dependencies {
     testImplementation(libs.compose.ui.test.junit4)
 }
 
-// PRISM Cloud signs in to people's Telegram accounts through TDLib, a prebuilt native library from JitPack
+// QEFTO Cloud signs in to people's Telegram accounts through TDLib, a prebuilt native library from JitPack
 // (com.github.tdlibx:td). Pin its exact bytes so a changed upload can never slip into a build (decision N-31).
 val tdlibSha256 = "0ad84491ddc56aa8d7055371fdbae992e83a552a58738e26ab8d779a3676090a"
 val tdlibArchive: Configuration by configurations.creating { isTransitive = false }
@@ -308,7 +319,7 @@ val verifyLitert = tasks.register("verifyLitert") {
 tasks.named("preBuild") { dependsOn(verifyLitert) }
 
 // rc39 (N-313): youtubedl-android unpacks Python and FFmpeg with Apache Commons Compress, which makes each zip extra
-// field class by reflection. R8 had left them without their no-argument constructors, so Analyze closed PRISM whenever
+// field class by reflection. R8 had left them without their no-argument constructors, so Analyze closed QEFTO whenever
 // an archive had to be unpacked (rc36–38). After R8, each one must still have it (proguard-rules.pro keeps them).
 val engineExtraFields = listOf("AsiExtraField", "X5455_ExtendedTimestamp", "X7875_NewUnix", "JarMarker",
     "UnicodePathExtraField", "UnicodeCommentExtraField", "Zip64ExtendedInformationExtraField", "X000A_NTFS",
@@ -333,7 +344,7 @@ listOf("Optimized", "Release").forEach { variant ->
 // outside git; see GUIDE.md › Build it yourself).
 if (gradle.startParameter.taskNames.any { "Release" in it || it.endsWith("assemble") || it.endsWith("build") }) {
     if (android.signingConfigs.findByName("release") == null)
-        logger.warn("PRISM: no release key (PRISM_RELEASE_*), so the release APKs are unsigned.")
-    if ((localSetting("prism.telegramApiId", "PRISM_TELEGRAM_API_ID") ?: "0").toIntOrNull() in setOf(null, 0))
-        logger.warn("PRISM: no Telegram app ID (PRISM_TELEGRAM_API_ID/HASH), so Cloud will ask users for their own.")
+        logger.warn("QEFTO: no release key (QEFTO_RELEASE_*), so the release APKs are unsigned.")
+    if ((localSetting("qefto.telegramApiId", "QEFTO_TELEGRAM_API_ID") ?: "0").toIntOrNull() in setOf(null, 0))
+        logger.warn("QEFTO: no Telegram app ID (QEFTO_TELEGRAM_API_ID/HASH), so Cloud will ask users for their own.")
 }

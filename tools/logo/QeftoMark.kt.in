@@ -1,0 +1,163 @@
+package dev.nostafobic.qefto.design
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
+
+/**
+ * The QEFTO mark (N-38): four rounded triangles turning around a centre, fitted to the owner's 2D logo as clean geometry (beta66, tools/logo/geometry.py).
+ * Paths sit in a 100 x 100 box. The launcher icon (res/drawable/ic_qefto_launcher.xml), the monochrome icon
+ * and the web brand.png use the same outlines (tools/logo/ regenerates all of them).
+ */
+object QeftoMark {
+    /** The brand tile colour from the owner's artwork. */
+    val Tile = Color(0xFF171A1E)
+
+    /** Top, left, right and bottom piece: the order the opening animation brings them in. */
+    val pieces: List<String> = listOf(
+@@PATHS@@
+    )
+
+    /**
+     * The pieces in clockwise order from the top (top, right, bottom, left), one per side of QEFTO (beta21): Media,
+     * Hub, Cloud and Files. The side you're on is the lit piece.
+     */
+    val clockwise: List<Int> = listOf(0, 2, 3, 1)
+
+    /** Where each piece's weight sits, so motion can push it out from the centre and back. */
+    val centroids: List<Offset> = listOf(@@CENTROIDS@@)
+
+    val paths: List<Path> by lazy { pieces.map { PathParser().parsePathString(it).toPath() } }
+
+    /** The glyph's share of the tile's side, as in the artwork and the launcher icon. */
+    const val GLYPH = 0.58f
+
+    /** Corner radius of the rounded-rectangle tile, as a share of its side. */
+    const val CORNER = 0.23f
+
+    /** Tile and glyph for the current theme: the dark tile on light pages, the inverse on dark ones. */
+    @Composable
+    fun colors(): Pair<Color, Color> {
+        val palette = Qefto.palette
+        return if (palette.dark) palette.ink to Tile else Tile to Color.White
+    }
+}
+
+/** Draws the four pieces scaled to [side] px with the box's top-left corner at [origin]. */
+fun DrawScope.drawQeftoGlyph(color: Color, side: Float, origin: Offset = Offset.Zero) {
+    translate(origin.x, origin.y) {
+        scale(side / 100f, side / 100f, pivot = Offset.Zero) {
+            QeftoMark.paths.forEach { drawPath(it, color) }
+        }
+    }
+}
+
+/** The bare glyph in one colour, centred in the smaller side of [modifier]. */
+@Composable
+fun QeftoGlyph(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val side = size.minDimension
+        drawQeftoGlyph(color, side, Offset((size.width - side) / 2, (size.height - side) / 2))
+    }
+}
+
+/** The app logo: the glyph on a rounded-rectangle tile, following the light and dark themes. */
+@Composable
+fun QeftoMarkTile(modifier: Modifier = Modifier) {
+    val (tile, glyph) = QeftoMark.colors()
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val side = minOf(maxWidth, maxHeight)
+        Box(
+            Modifier.fillMaxSize().clip(RoundedCornerShape(side * QeftoMark.CORNER)).background(tile),
+            contentAlignment = Alignment.Center
+        ) {
+            QeftoGlyph(glyph, Modifier.fillMaxSize(QeftoMark.GLYPH))
+        }
+    }
+}
+
+/**
+ * How lit side [c] (clockwise order) is when the mark stands at [position]: 1 on its own piece, fading to 0 one
+ * piece away. [position] counts sides and keeps growing while the mark turns (5.0 is side 1 again).
+ */
+fun sideLight(position: Float, c: Int): Float {
+    val p = ((position % 4f) + 4f) % 4f
+    var d = kotlin.math.abs(p - c)
+    if (d > 2f) d = 4f - d
+    return (1f - d).coerceIn(0f, 1f)
+}
+
+/**
+ * The glyph with the current side's piece marked (beta21; beta22: the marked piece is grey and the other three are
+ * full ink, as the owner asked). [burst] (0…1) pushes the pieces out from the centre and gives the glyph a little
+ * twist while it turns to another side. [lit] is the marked piece's strength; [spread] parts the pieces; [pop] grows
+ * one.
+ */
+fun DrawScope.drawSideGlyph(color: Color, side: Float, origin: Offset, position: Float, burst: Float, lit: Float = 0.42f,
+    spread: Float = 0f, pop: (Int) -> Float = { 0f }) {
+    val unit = side / 100f
+    translate(origin.x, origin.y) {
+        rotate(burst * 26f, pivot = Offset(side / 2f, side / 2f)) {
+            QeftoMark.clockwise.forEachIndexed { c, piece ->
+                val light = sideLight(position, c)
+                val centroid = QeftoMark.centroids[piece]
+                val away = (centroid - Offset(50f, 50f)) * (burst * 0.2f + light * burst * 0.12f + spread)
+                val grow = 1f + 0.1f * light * burst + pop(c)
+                withTransform({
+                    translate(away.x * unit, away.y * unit)
+                    scale(unit, unit, pivot = Offset.Zero)
+                    scale(grow, grow, pivot = centroid)
+                }) { drawPath(QeftoMark.paths[piece], color, alpha = 1f - (1f - lit) * light) }
+            }
+        }
+    }
+}
+
+/** Where piece [c]'s centre is drawn (clockwise order) by [drawSideGlyph] with no burst, in the same coordinates. */
+fun sidePieceCentre(c: Int, side: Float, origin: Offset, spread: Float): Offset {
+    val centroid = QeftoMark.centroids[QeftoMark.clockwise[c]]
+    val at = centroid + (centroid - Offset(50f, 50f)) * spread
+    return origin + at * (side / 100f)
+}
+
+/**
+ * The top bar's logo (beta22): the bare glyph, black on light pages and white on dark ones, no tile, with the side
+ * you're on in grey ([position] and [burst] are read while drawing).
+ */
+@Composable
+fun QeftoSideGlyph(position: () -> Float, burst: () -> Float, modifier: Modifier = Modifier) {
+    val ink = Qefto.palette.ink
+    Canvas(modifier) {
+        val g = size.minDimension
+        drawSideGlyph(ink, g, Offset((size.width - g) / 2f, (size.height - g) / 2f), position(), burst())
+    }
+}
+
+/** The logo tile with the current side's piece lit ([position] and [burst] are read while drawing). */
+@Composable
+fun QeftoSideMark(position: () -> Float, burst: () -> Float, modifier: Modifier = Modifier) {
+    val (tile, glyph) = QeftoMark.colors()
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val side = minOf(maxWidth, maxHeight)
+        Canvas(Modifier.fillMaxSize().clip(RoundedCornerShape(side * QeftoMark.CORNER)).background(tile)) {
+            val g = size.minDimension * QeftoMark.GLYPH
+            drawSideGlyph(glyph, g, Offset((size.width - g) / 2f, (size.height - g) / 2f), position(), burst())
+        }
+    }
+}

@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#050507" media="(prefers-color-scheme: dark)">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
-  <title>PRISM · Local Hub</title>
+  <title>QEFTO · Local Hub</title>
   <link rel="icon" href="./brand.png">
   <link rel="stylesheet" href="./hub.css">
   <!-- beta91: the phone's day and night themes (served by the phone; empty for plain Light and Dark). -->
@@ -19,18 +19,18 @@
   <a href="#main" class="skip">Skip to content</a>
   <header class="mast">
     <div class="mast-inner">
-      <div class="identity"><span class="mini-mark"><img src="./brand.png" alt=""></span><strong>PRISM</strong><span class="brand-divider"></span><span class="product">Local Hub</span></div>
+      <div class="identity"><span class="mini-mark"><img src="./brand.png" alt=""></span><strong>QEFTO</strong><span class="brand-divider"></span><span class="product">Local Hub</span></div>
       <span id="session-status" class="connection"><i aria-hidden="true"></i><span>Connecting</span></span>
     </div>
   </header>
   <!-- beta71 (N-161): shown on plain http:// (Wi-Fi, hotspot); hub.js decides. rc8: for 5 seconds, or until its ×. -->
-  <p id="plain-note" class="plain-note" role="note" hidden><span><strong>Not encrypted.</strong> Others on this network could see what you send and share. For private files, use the PRISM app on your phone: it always encrypts.</span><button type="button" id="plain-note-close" class="icon-button" aria-label="Dismiss">×</button></p>
+  <p id="plain-note" class="plain-note" role="note" hidden><span><strong>Not encrypted.</strong> Others on this network could see what you send and share. For private files, use the QEFTO app on your phone: it always encrypts.</span><button type="button" id="plain-note-close" class="icon-button" aria-label="Dismiss">×</button></p>
 
   <main id="main" tabindex="-1">
     <section id="gate" class="gate">
       <div class="intro">
         <h1>Your local hub<span>.</span></h1>
-        <p>Pair this browser with PRISM on your Android device to send files, share text and links, and watch broadcasts.</p>
+        <p>Pair this browser with QEFTO on your Android device to send files, share text and links, and watch broadcasts.</p>
         <div class="art" aria-hidden="true"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="orbit orbit-three"></div><div class="light-line"></div><img src="./brand.png" alt=""></div>
       </div>
       <div class="glass pairing">
@@ -41,7 +41,7 @@
           <label for="pair-code">Pairing code</label>
           <div class="otp" id="pair-otp"><input id="pair-code" class="otp-input" type="text" maxlength="24" minlength="8" pattern="[A-Z0-9]{8}" placeholder="8 characters" autocapitalize="characters" spellcheck="false" autocomplete="one-time-code" required><div class="otp-boxes" aria-hidden="true"><span></span><span></span><span></span><span></span><i></i><span></span><span></span><span></span><span></span></div></div>
           <p class="hint">Open Local Hub on the host phone to get a one-time code.</p>
-          <button class="silver wide" type="submit">Connect to PRISM</button>
+          <button class="silver wide" type="submit">Connect to QEFTO</button>
           <p id="pair-message" role="status" class="form-message" hidden></p>
         </form>
       </div>
@@ -104,7 +104,7 @@
         </section>
 
         <section data-pane="devices" class="pane" hidden>
-          <div class="page-head"><h1 tabindex="-1">Connected devices</h1><p>End a session to stop its access to PRISM.</p></div><div id="devices" class="rows"></div>
+          <div class="page-head"><h1 tabindex="-1">Connected devices</h1><p>End a session to stop its access to QEFTO.</p></div><div id="devices" class="rows"></div>
         </section>
       </div>
     </section>

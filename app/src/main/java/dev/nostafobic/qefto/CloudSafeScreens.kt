@@ -1,0 +1,395 @@
+// Cloud › the Safe's screens: set up, locked, forgot, delete, settings, change PIN/password,
+// copy or move into the Safe, move between Cloud and Safe. Part of the Cloud side: see docs/SKELETON.md › 4.
+
+package dev.nostafobic.qefto
+
+import android.text.format.Formatter
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import dev.nostafobic.qefto.cloud.Cloud
+import dev.nostafobic.qefto.cloud.CloudIndex
+import dev.nostafobic.qefto.cloud.CloudSpace
+import dev.nostafobic.qefto.cloud.SafeLock
+import dev.nostafobic.qefto.cloud.SafePhase
+import dev.nostafobic.qefto.cloud.changeSafeSecret
+import dev.nostafobic.qefto.cloud.deleteSafe
+import dev.nostafobic.qefto.cloud.engineFor
+import dev.nostafobic.qefto.cloud.fingerprintOn
+import dev.nostafobic.qefto.cloud.lockSafe
+import dev.nostafobic.qefto.cloud.moveAcross
+import dev.nostafobic.qefto.cloud.openRememberedSafe
+import dev.nostafobic.qefto.cloud.refresh
+import dev.nostafobic.qefto.cloud.safeFingerprint
+import dev.nostafobic.qefto.cloud.safeRemembered
+import dev.nostafobic.qefto.cloud.safeUsesPin
+import dev.nostafobic.qefto.cloud.setFingerprint
+import dev.nostafobic.qefto.cloud.setSafeFingerprint
+import dev.nostafobic.qefto.cloud.setStrict
+import dev.nostafobic.qefto.cloud.setupSafe
+import dev.nostafobic.qefto.cloud.strict
+import dev.nostafobic.qefto.cloud.unlockSafe
+import dev.nostafobic.qefto.cloud.unlockSafeWithFingerprint
+import dev.nostafobic.qefto.cloud.unlockSafeWithRecovery
+import dev.nostafobic.qefto.cloud.safeRecoverySaved
+import dev.nostafobic.qefto.design.ButtonKind
+import dev.nostafobic.qefto.design.GlassButton
+import dev.nostafobic.qefto.design.GlassDialog
+import dev.nostafobic.qefto.design.GlassDivider
+import dev.nostafobic.qefto.design.GlassField
+import dev.nostafobic.qefto.design.PinField
+import dev.nostafobic.qefto.design.SecretEntry
+import dev.nostafobic.qefto.design.SecretSlot
+import dev.nostafobic.qefto.design.GlassSegmented
+import dev.nostafobic.qefto.design.GlassPanel
+import dev.nostafobic.qefto.design.GlassProgress
+import dev.nostafobic.qefto.design.LocalToast
+import dev.nostafobic.qefto.design.Note
+import dev.nostafobic.qefto.design.WarningNote
+import dev.nostafobic.qefto.design.ErrorNote
+import dev.nostafobic.qefto.design.Qefto
+import dev.nostafobic.qefto.design.QeftoColors
+import dev.nostafobic.qefto.design.QeftoIcon
+import dev.nostafobic.qefto.design.QeftoSpace
+import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.SectionTitle
+import dev.nostafobic.qefto.design.ToggleRow
+import dev.nostafobic.qefto.design.qeftoClickable
+import kotlinx.coroutines.flow.first
+
+@Composable
+internal fun SafeGate(cloud: Cloud, phase: SafePhase) {
+    // rc28 (owner: "typing a wrong pin automatically switches to password and says it's a wrong password"): the PIN pad or
+    // the keyboard is chosen here, above the phases, so it outlives "Unlocking…" (which takes the locked page away; the
+    // choice used to live on that page and went back to what this phone remembers, the keyboard until a PIN has opened it).
+    var usePin by rememberSaveable { mutableStateOf(cloud.safeUsesPin) }
+    // 2.0.1 part 5: a Safe that asks to be opened is set up, so its tip has done its job.
+    if (phase is SafePhase.Locked) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.runtime.LaunchedEffect(Unit) { Tips.used(context, "safe") }
+    }
+    when (phase) {
+        SafePhase.Checking -> Working("Looking for your Safe…")
+        is SafePhase.Working -> Working(phase.step + "…")
+        SafePhase.NotSetUp -> SafeSetup(cloud)
+        is SafePhase.Recovery -> RecoveryStep(phase.key, "The Safe's recovery key", "the Safe's passphrase", cloud::safeRecoverySaved)
+        is SafePhase.Locked -> SafeLocked(cloud, phase.error, usePin) { usePin = it }
+        is SafePhase.Failed -> GlassPanel {
+            SectionTitle("The Safe couldn't be set up")
+            ErrorNote(phase.message)
+            GlassButton("Try again", { cloud.lockSafe(); cloud.refresh() })
+        }
+        SafePhase.Open -> Unit
+    }
+}
+
+/**
+ * The pad's key size on the Safe's pages (beta21): everything else on the page ([reserved], not counting Android's
+ * bars) and the pad fit on the screen, so nobody scrolls (and taps a wrong digit) to reach it.
+ */
+@Composable
+private fun safePadKey(reserved: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.height
+    val bars = WindowInsets.systemBars.asPaddingValues()
+    val screen = with(density) { window.toDp() } - bars.calculateTopPadding() - bars.calculateBottomPadding()
+    return dev.nostafobic.qefto.design.padKeyFor(screen, reserved)
+}
+
+/** What the Safe is, behind the (i) next to its title (beta21: it used to fill the setup page). */
+@Composable
+internal fun SafeInfoDialog(close: () -> Unit) {
+    GlassDialog(close, "About the Safe", actions = { GlassButton("Got it", close, kind = ButtonKind.Primary) }) {
+        Feature(R.drawable.ic_key, "Its own PIN or password", "Different from your cloud's. Even someone who knows your cloud passphrase can't open the Safe.")
+        Feature(R.drawable.ic_fingerprint, "Fingerprint on this phone", "After the first unlock, this phone opens the Safe with your fingerprint. The PIN or password always works too.")
+        Feature(R.drawable.ic_lock, "Stays private on the phone", "No screenshots while it's open. Photos open inside QEFTO only, and it locks when you leave.")
+        Note("A PIN is quick but easier to guess than a password for someone who gets into your Telegram. Nobody can reset either: after setting one up you get a recovery key to keep.")
+    }
+}
+
+@Composable
+private fun SafeSetup(cloud: Cloud) {
+    var first by remember { mutableStateOf("") }
+    var second by remember { mutableStateOf("") }
+    // beta11: a 6-digit PIN on the number pad, or a password. Either can be switched later in Safe settings.
+    var usePin by rememberSaveable { mutableStateOf(true) }
+    var confirming by remember { mutableStateOf(false) }
+    var shake by remember { mutableStateOf(0) }
+    val key = safePadKey(452.dp)
+    // beta21: no explanations above the pad (they're behind the (i) by the title), so the pad needs no scrolling.
+    GlassPanel(spacing = QeftoSpace.m) {
+        GlassSegmented(listOf(true to "6-digit PIN", false to "Password"), usePin, { usePin = it; first = ""; second = ""; confirming = false }, Modifier.fillMaxWidth())
+        if (usePin) {
+            QeftoText(if (!confirming) "Choose a 6-digit PIN" else "Type the same PIN again", style = Qefto.type.headline,
+                modifier = Modifier.fillMaxWidth(), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            if (!confirming) PinField(first, { first = it }, onDone = { confirming = true }, keySize = key)
+            else PinField(second, { second = it }, shake = shake, keySize = key, onDone = { again ->
+                if (again == first) { cloud.setupSafe(first.toCharArray(), pin = true); first = ""; second = "" }
+                else { second = ""; shake++ }
+            })
+        } else {
+            // beta20: typed on QEFTO's own keyboard unless the user picks the phone's (with a warning for other companies' keyboards).
+            val ready = first.length >= 8 && first == second
+            SecretEntry(listOf(SecretSlot("Safe password", first, { first = it }), SecretSlot("Type it again", second, { second = it })),
+                "Set up", ready = ready, onDone = { if (ready) { cloud.setupSafe(first.toCharArray()); first = ""; second = "" } })
+            val mismatch = second.length >= first.length && second.isNotEmpty() && second != first
+            Note(when {
+                mismatch -> "The two don't match."
+                first.length < 8 -> "At least 8 characters."
+                else -> "You'll get a recovery key next."
+            }, if (mismatch) QeftoColors.Caution else QeftoColors.Muted)
+        }
+    }
+}
+
+@Composable
+private fun SafeLocked(cloud: Cloud, error: String, usePin: Boolean, choosePin: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    var secret by remember { mutableStateOf("") }
+    var recovery by rememberSaveable { mutableStateOf(false) }
+    var code by remember { mutableStateOf("") }
+    val canFinger = remember { SafeLock.available(context) }
+    // beta21: only a fingerprint (never the phone's screen lock) opens the Safe, or its own PIN or password. In
+    // "ask for both" mode the fingerprint comes after the PIN instead.
+    val finger: (() -> Unit)? = when {
+        !canFinger || cloud.strict -> null
+        cloud.safeRemembered -> ({ cloud.openRememberedSafe(context) })
+        cloud.fingerprintOn -> ({ cloud.unlockSafeWithFingerprint(context) })
+        else -> null
+    }
+    // Ask for the fingerprint straight away, once, like a phone's lock screen.
+    LaunchedEffect(Unit) { if (error.isEmpty() && !recovery) finger?.invoke() }
+    // beta80 (owner: a Safe set up with a 6-digit PIN "asks for password" on another phone, which "keeps hackers in
+    // confusion, but the user gets confused too"): the PIN pad or the keyboard can be chosen here. Which one the Safe uses
+    // isn't stored in the cloud (that would tell anyone it's six digits); what opens it is remembered on this phone.
+    // rc28: chosen in [SafeGate] ([usePin], [choosePin]).
+    val word = if (usePin) "PIN" else "password"
+    // beta22: the fingerprint as on a Pixel's lock screen: thin ridges on the pad, no button around them.
+    val fingerKey: @Composable () -> Unit = {
+        Box(Modifier.size(56.dp).qeftoClickable(label = "Unlock with fingerprint", shape = CircleShape) { finger?.invoke() },
+            contentAlignment = Alignment.Center) { QeftoIcon(R.drawable.ic_fingerprint, null, size = 38.dp, tint = QeftoColors.White) }
+    }
+    GlassPanel(spacing = QeftoSpace.m) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+            QeftoIcon(R.drawable.ic_lock, null, size = 18.dp, tint = QeftoColors.Muted)
+            Column(Modifier.weight(1f)) {
+                QeftoText(if (recovery) "Enter the Safe's recovery key" else "Enter the Safe's $word", style = Qefto.type.headline)
+                if (cloud.strict && cloud.fingerprintOn && !recovery) Note("Then confirm with your fingerprint.")
+            }
+            // With a password, the fingerprint button sits by the heading (with a PIN it's on the pad, left of 0).
+            if (finger != null && (recovery || !usePin)) fingerKey()
+        }
+        if (!recovery && usePin) {
+            PinField(secret, { secret = it }, shake = error.hashCode().takeIf { error.isNotBlank() } ?: 0, keySize = safePadKey(472.dp),
+                corner = if (finger != null) fingerKey else null, onDone = { pin -> cloud.unlockSafe(pin.toCharArray(), context); secret = "" })
+            if (error.isNotBlank()) ErrorNote(error.replace("passphrase", "PIN"))
+        } else if (!recovery) {
+            SecretEntry(listOf(SecretSlot("Safe password", secret, { secret = it })), "Unlock", ready = secret.isNotEmpty(),
+                onDone = { cloud.unlockSafe(secret.toCharArray(), context); secret = "" })
+            if (error.isNotBlank()) ErrorNote(error.replace("passphrase", "password"))
+        } else {
+            SecretEntry(listOf(SecretSlot("Recovery key", code, { code = it }, hidden = false)), "Unlock", ready = code.length >= 32,
+                onDone = { cloud.unlockSafeWithRecovery(code) }, accept = { c -> c.uppercaseChar().takeIf { it in 'A'..'Z' || it in '0'..'9' || it == '-' } },
+                maxLength = 48, upper = true, monospace = true)
+            if (error.isNotBlank()) ErrorNote(error)
+        }
+        if (!recovery) GlassButton(if (usePin) "Use password instead" else "Use PIN instead", { choosePin(!usePin); secret = "" },
+            icon = if (usePin) R.drawable.ic_edit else R.drawable.ic_keypad, kind = ButtonKind.Chip)
+        Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
+            GlassButton(if (recovery) "Use the $word" else "Recovery key", { recovery = !recovery }, icon = if (recovery) null else R.drawable.ic_key, kind = ButtonKind.Link)
+            Box(Modifier.weight(1f))
+            ForgotSafe(cloud, word)
+        }
+    }
+}
+
+/** For a Safe whose PIN or password and recovery key are lost (beta19): the only way out is to delete it. */
+@Composable
+private fun ForgotSafe(cloud: Cloud, word: String) {
+    var asking by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    GlassButton("Forgot it?", { asking = true }, icon = dev.nostafobic.qefto.R.drawable.ic_key, kind = ButtonKind.Link)
+    if (asking) GlassDialog({ asking = false }, "Forgot the $word?", actions = {
+        GlassButton("Cancel", { asking = false }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton("Delete the Safe", { asking = false; deleting = true }, kind = ButtonKind.Danger)
+    }) {
+        Note("The recovery key you got when you set up the Safe opens it too: tap Recovery key.")
+        Note("Lost both? Then nobody can open the Safe, not even QEFTO. You can delete it and set up a new one.")
+    }
+    if (deleting) DeleteSafeDialog(cloud) { deleting = false }
+}
+
+/** Deleting the Safe (beta19): a plain warning, typing DELETE, then the phone's screen lock when it has one. */
+@Composable
+private fun DeleteSafeDialog(cloud: Cloud, close: () -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    var typed by remember { mutableStateOf("") }
+    GlassDialog(onDismiss = close, title = "Delete the Safe?", actions = {
+        GlassButton("Cancel", close, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton("Delete", {
+            SafeLock.confirm(context, "Delete the Safe") { ok, _ ->
+                if (ok) {
+                    close()
+                    cloud.deleteSafe { error -> toast.show(error ?: "The Safe was deleted. You can set up a new one.", error = error != null) }
+                }
+            }
+        }, kind = ButtonKind.Danger, enabled = typed.trim() == "DELETE")
+    }) {
+        ErrorNote("Every file in the Safe is deleted from your Telegram for good. Nobody can bring them back: not with the PIN, the password or the recovery key.")
+        Note("Your main cloud isn't touched. Afterwards you can set up a new Safe.")
+        GlassField(typed, { typed = it.take(12) }, Modifier.fillMaxWidth(), label = "Type DELETE to confirm",
+            keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters, autoCorrectEnabled = false))
+    }
+}
+
+/** The Safe's settings (beta21: behind the gear in the open Safe, no longer in the Cloud side's Settings). */
+@Composable
+internal fun SafeSettingsDialog(cloud: Cloud, close: () -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    var finger by remember { mutableStateOf(cloud.safeFingerprint) }
+    var strict by remember { mutableStateOf(cloud.strict) }
+    val canUse = remember { SafeLock.available(context) }
+    var changing by remember { mutableStateOf<Boolean?>(null) }
+    var deleting by remember { mutableStateOf(false) }
+    val word = if (cloud.safeUsesPin) "PIN" else "password"
+    // rc16: unlocking and the Safe's own actions each their own card (the owner's sectioned layout, N-282).
+    GlassDialog(close, "Safe settings", actions = { GlassButton("Done", close, kind = ButtonKind.Primary) }, sectioned = true) {
+        dev.nostafobic.qefto.design.SectionCard("Unlocking", icon = R.drawable.ic_fingerprint) {
+        if (canUse) {
+            ToggleRow("Unlock with fingerprint", "On this phone only. The $word always works too.", finger, { on ->
+                cloud.setSafeFingerprint(on); finger = cloud.safeFingerprint; strict = cloud.strict
+                toast.show(if (on) "The Safe opens with your fingerprint on this phone" else "The Safe asks for the $word every time")
+            })
+            if (finger) ToggleRow("Ask for both", "The $word and then your fingerprint, every time, for extra caution.", strict, { on ->
+                if (!on) { cloud.setStrict(false); strict = false }
+                else cloud.setFingerprint(context, true) { error ->
+                    if (error != null) toast.show(error, error = true) else { cloud.setStrict(true); strict = true }
+                }
+            })
+            Note("The Safe's key is kept sealed by Android's Keystore and opens only with a fingerprint, never the phone's screen lock. A new phone, or QEFTO after reinstalling, asks for the $word once.")
+        } else Note("Fingerprint unlock needs a fingerprint set up in Android's settings. Until then the Safe asks for its $word.")
+        }
+        dev.nostafobic.qefto.design.SectionCard("The Safe", detail = if (cloud.safeUsesPin) "Opens with a 6-digit PIN" else "Opens with a password",
+            icon = R.drawable.ic_lock_folder) {
+            GlassButton(if (cloud.safeUsesPin) "Switch to a password" else "Switch to a 6-digit PIN", { changing = !cloud.safeUsesPin },
+                Modifier.fillMaxWidth(), icon = R.drawable.ic_key)
+            GlassButton("Lock now", { close(); cloud.lockSafe() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_lock)
+            GlassButton("Delete the Safe", { deleting = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
+        }
+    }
+    changing?.let { toPin -> ChangeSafeSecret(cloud, toPin) { changing = null } }
+    if (deleting) DeleteSafeDialog(cloud) { deleting = false; close() }
+}
+
+// -------------------------------------------------------------------------------------------------
+// The Cloud Explorer (beta34): the Files side's explorer, exploring the cloud
+// -------------------------------------------------------------------------------------------------
+
+/** Copy or Move into the Safe (beta23; beta88 for folders too): Move removes each original once it's stored. */
+@Composable
+internal fun SafeCopyOrMove(what: String, dismiss: () -> Unit, copy: () -> Unit, move: () -> Unit, done: () -> Unit, folders: Boolean = false) {
+    GlassDialog(dismiss, "Add $what to the Safe", actions = {
+        GlassButton("Cancel", dismiss, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton("Copy", { copy(); done() })
+        GlassButton("Move", { move(); done() }, kind = ButtonKind.Primary)
+    }) {
+        Note("Move removes each original from the phone once it's safely stored in the Safe. Copy leaves the originals where they are.")
+        if (folders) Note("Folders keep their folders inside. Hidden files are left out.")
+    }
+}
+
+/**
+ * beta88 (owner: "there is no option to move a folder/file from cloud → private safe in the cloud explorer"; chose Move,
+ * the other way too, "but let the user know what's happening"): [ids] from [from] into a folder of [to]. First the
+ * folder there, then what will happen (each file comes down to this phone and goes up again with the other key; the
+ * original is deleted only after), then it runs as transfers, shown on Backup.
+ */
+@Composable
+internal fun MoveAcross(cloud: Cloud, ids: List<String>, from: CloudSpace, to: CloudSpace, close: () -> Unit, started: () -> Unit = {}) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val fly = dev.nostafobic.qefto.design.LocalFlyFx.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val toSafe = to == CloudSpace.Safe
+    var into by remember { mutableStateOf<String?>(null) }
+    val index = cloud.engineFor(from)?.index
+    // What's moving: every file, in folders too, and how big they are together.
+    val files = remember(ids) {
+        ids.mapNotNull { index?.get(it) }.flatMap { n -> if (n.folder) index?.descendants(n.id).orEmpty().mapNotNull { index?.get(it) } else listOf(n) }.filter { !it.folder }
+    }
+    val label = ids.singleOrNull()?.let { index?.get(it)?.name } ?: "${ids.size} items"
+    val place = if (toSafe) "the Safe" else "your cloud"
+    val target = into
+    if (target == null) {
+        CloudFolderPicker(cloud, to, emptyList(), CloudIndex.ROOT, close, title = if (toSafe) "Move to the Safe" else "Move to the cloud", across = true) { into = it }
+        return
+    }
+    val plain = !toSafe && cloud.engineFor(to)?.index?.encrypts(target) == false
+    GlassDialog(close, "Move $label to $place?", actions = {
+        GlassButton("Back", { into = null }, icon = R.drawable.ic_chevron_back, kind = ButtonKind.Quiet)
+        GlassButton("Move", {
+            close(); started()
+            fly.fly(if (toSafe) R.drawable.ic_lock else R.drawable.ic_cloud_upload, "tab:cloud-backup")
+            toast.show("Moving $label to $place. Backup shows how far it's got.")
+            cloud.moveAcross(ids, from, to, target) { moved, failed ->
+                if (failed == 0) { dev.nostafobic.qefto.design.QeftoHaptics.confirm(view); toast.show("Moved $label to $place") }
+                else toast.show("Moved $moved. $failed couldn't move and stayed where ${if (failed == 1) "it was" else "they were"}; Backup says why.", error = true)
+            }
+        }, kind = ButtonKind.Primary)
+    }) {
+        Note(if (toSafe) "Telegram can't change how a file is locked where it is. So QEFTO downloads each file to this phone, uploads it again encrypted with the Safe's key, and only then deletes it from your cloud."
+            else "QEFTO downloads each file from the Safe to this phone, uploads it again into your cloud, and only then deletes it from the Safe.")
+        if (plain) WarningNote("The folder you picked keeps files as they are: they won't be encrypted in your cloud.")
+        if (files.isNotEmpty()) Note("${if (files.size == 1) "1 file" else "${files.size} files"}, ${Formatter.formatShortFileSize(context, files.sumOf { it.size })}: it takes about as long as downloading and uploading ${if (files.size == 1) "it" else "them"}. It carries on if you leave this screen or QEFTO.")
+        Note("A file that can't move stays where it was. Folders come along with what's inside.")
+    }
+}
+
+/** A new PIN or password for the open Safe (beta11). */
+@Composable
+private fun ChangeSafeSecret(cloud: Cloud, pin: Boolean, dismiss: () -> Unit) {
+    val toast = LocalToast.current
+    var value by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    GlassDialog(dismiss, if (pin) "New 6-digit PIN" else "New password", actions = {
+        GlassButton("Cancel", dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+        if (!pin) GlassButton("Save", {
+            busy = true
+            cloud.changeSafeSecret(value.toCharArray(), false) { error -> busy = false; if (error == null) { toast.show("The Safe now opens with the new password"); dismiss() } else toast.show(error, error = true) }
+        }, kind = ButtonKind.Primary, enabled = value.length >= 8 && !busy)
+    }) {
+        if (pin) PinField(value, { value = it }, onDone = { digits ->
+            busy = true
+            cloud.changeSafeSecret(digits.toCharArray(), true) { error -> busy = false; if (error == null) { toast.show("The Safe now opens with the new PIN"); dismiss() } else toast.show(error, error = true) }
+        })
+        else SecretEntry(listOf(SecretSlot("New password", value, { value = it })), "Save", ready = value.length >= 8 && !busy, onDone = {
+            busy = true
+            cloud.changeSafeSecret(value.toCharArray(), false) { error -> busy = false; if (error == null) { toast.show("The Safe now opens with the new password"); dismiss() } else toast.show(error, error = true) }
+        })
+        if (busy) GlassProgress(null)
+        Note("The Safe's files stay as they are, and your recovery key keeps working.")
+    }
+}

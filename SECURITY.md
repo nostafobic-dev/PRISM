@@ -1,6 +1,6 @@
 # Security policy
 
-PRISM keeps people's files, Telegram sessions and encryption keys, so security problems matter. Thank you for helping keep it safe.
+QEFTO keeps people's files, Telegram sessions and encryption keys, so security problems matter. Thank you for helping keep it safe.
 
 ## Supported versions
 
@@ -14,12 +14,12 @@ PRISM keeps people's files, Telegram sessions and encryption keys, so security p
 
 **Please don't open a public issue for a security problem.** Report it privately instead:
 
-1. Open the repository's **[Security tab](https://github.com/nostafobic-dev/PRISM/security)**.
+1. Open the repository's **[Security tab](https://github.com/nostafobic-dev/QEFTO/security)**.
 2. Click **Report a vulnerability** and fill in the form.
 
 Only the maintainer can see a private report. Please include:
 
-- the PRISM version (You → PRISM) and your Android version,
+- the QEFTO version (You → QEFTO) and your Android version,
 - what an attacker could do, and what they need first (for example: on the same Wi-Fi, with physical access, or a malicious app on the phone),
 - the steps to reproduce it.
 
@@ -33,10 +33,10 @@ Only the maintainer can see a private report. Please include:
 
 ## Scope
 
-In scope: the PRISM app, its local hub (web pages and server), PRISM Cloud's encryption and the Safe, and the release APKs published on this repository.
+In scope: the QEFTO app, its local hub (web pages and server), QEFTO Cloud's encryption and the Safe, and the release APKs published on this repository.
 
-Out of scope: Telegram's own servers and apps, yt-dlp and the websites it downloads from, and copies of PRISM that were not downloaded from this repository's Releases page.
+Out of scope: Telegram's own servers and apps, yt-dlp and the websites it downloads from, and copies of QEFTO that were not downloaded from this repository's Releases page.
 
 ## Checking that your APK is genuine
 
-Only install PRISM from this repository's [Releases page](https://github.com/nostafobic-dev/PRISM/releases). Each release lists the SHA-256 checksum of every APK and the fingerprint of PRISM's signing certificate; [INSTALL.md](INSTALL.md#check-that-the-apk-is-genuine-optional) shows how to compare them.
+Only install QEFTO from this repository's [Releases page](https://github.com/nostafobic-dev/QEFTO/releases). Each release lists the SHA-256 checksum of every APK and the fingerprint of QEFTO's signing certificate; [INSTALL.md](INSTALL.md#check-that-the-apk-is-genuine-optional) shows how to compare them.

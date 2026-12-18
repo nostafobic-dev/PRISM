@@ -1,4 +1,4 @@
-# PRISM release rules. Add keep rules next to the feature that needs them, with a comment.
+# QEFTO release rules. Add keep rules next to the feature that needs them, with a comment.
 
 # NewPipe Extractor (beta37): Rhino runs YouTube's player code and is reflective; time-ago patterns load by name.
 -keep class org.schabi.newpipe.extractor.timeago.patterns.** { *; }
@@ -14,12 +14,12 @@
 -dontwarn org.tensorflow.lite.**
 
 # 2.0.0-rc1 (N-241, owner's item 13): R8 shrinks and optimizes the optimized and release builds. Names stay as they
-# are (-dontobfuscate): PRISM is open source, so renaming hides nothing, crash logs stay readable, and names stored
+# are (-dontobfuscate): QEFTO is open source, so renaming hides nothing, crash logs stay readable, and names stored
 # on the phone (enum values in settings, WorkManager's worker classes) keep matching after an update.
 -dontobfuscate
 -keepattributes SourceFile,LineNumberTable,*Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# TDLib (PRISM Cloud): its native code builds TdApi objects and reads their fields by class and field name.
+# TDLib (QEFTO Cloud): its native code builds TdApi objects and reads their fields by class and field name.
 -keep class org.drinkless.tdlib.** { *; }
 
 # youtubedl-android and its FFmpeg: its Jackson mapping reads its own model classes by reflection; small, so kept whole.
@@ -31,7 +31,7 @@
 -dontwarn com.fasterxml.jackson.**
 # rc39 (N-313): it unpacks Python and FFmpeg with Apache Commons Compress, whose ExtraFieldUtils makes every zip extra
 # field class (AsiExtraField, X5455_ExtendedTimestamp, …) by reflection (Class.newInstance). Without this R8 kept them
-# as empty names with no constructor: "AsiExtraField is not a concrete class", and Analyze closed PRISM whenever an
+# as empty names with no constructor: "AsiExtraField is not a concrete class", and Analyze closed QEFTO whenever an
 # archive had to be unpacked (since rc36's slimmer archives, on every phone). Checked on each optimized build
 # (`checkEngineKeeps` in build.gradle.kts).
 -keep class * implements org.apache.commons.compress.archivers.zip.ZipExtraField { <init>(); }

@@ -1,0 +1,229 @@
+package dev.nostafobic.qefto
+
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.nostafobic.qefto.design.ButtonKind
+import dev.nostafobic.qefto.design.ButtonRow
+import dev.nostafobic.qefto.design.CopyButton
+import dev.nostafobic.qefto.design.GlassButton
+import dev.nostafobic.qefto.design.GlassDivider
+import dev.nostafobic.qefto.design.GrowWindow
+import dev.nostafobic.qefto.design.LocalToast
+import dev.nostafobic.qefto.design.Qefto
+import dev.nostafobic.qefto.design.QeftoColors
+import dev.nostafobic.qefto.design.QeftoRadius
+import dev.nostafobic.qefto.design.QeftoSpace
+import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.anchorBounds
+import dev.nostafobic.qefto.design.chromeTint
+import dev.nostafobic.qefto.design.fineSpring
+import dev.nostafobic.qefto.design.qeftoCombinedClickable
+import dev.nostafobic.qefto.ui.shell.Destination
+import kotlinx.coroutines.delay
+
+/*
+ * The top bar's hub mark (beta59, owner): a small pill with a live dot while this phone's hub runs ("Hub") or while
+ * it's connected to another phone's hub ("Joined"), on every side, so it's never left on unnoticed. A tap opens the
+ * Hub tab.
+ *
+ * 2.0.1 part 2 (owner, item 4: "the Hub mark shows the hub's activity … holding it grows it in place into a compact
+ * window with every hub action and the important data"; "yes, include it"):
+ *  - the pill says what the hub is doing: files going ("Sending 45%", its dot a small filling ring), a broadcast
+ *    ("Live", a red dot), or just that it's on;
+ *  - holding it grows it into [HubWindow]: where the hub is, who's in it, the broadcast, files on their way, and Share,
+ *    Broadcast, Open the Hub, Copy the address, Stop (or Disconnect).
+ */
+
+/** The hub mark's place and its window (one per frame, made in [QeftoApp]). */
+@Stable
+internal class HubMarkUi {
+    var at by mutableStateOf<Rect?>(null)
+    var open by mutableStateOf(false)
+}
+
+/** What the hub mark says. [progress]: files going (null when none are); [live]: a broadcast is on. */
+internal data class HubActivity(val label: String, val live: Boolean, val progress: Float?)
+
+/** The words and state of the mark; null when this phone runs no hub and joined none. */
+internal fun hubActivity(hosting: Boolean, joined: Boolean, live: Boolean, totals: TransferTotals?): HubActivity? = when {
+    !hosting && !joined -> null
+    totals != null -> HubActivity("${if (totals.receiving) "Receiving" else "Sending"} ${(totals.progress * 100).toInt()}%", live, totals.progress)
+    live -> HubActivity("Live", true, null)
+    else -> HubActivity(if (hosting) "Hub" else "Joined", false, null)
+}
+
+/** The broadcast this phone's own hub runs (its title), or null; read every couple of seconds while it hosts. */
+@Composable
+private fun hostBroadcast(hosting: HubRuntime?): String? = produceState<String?>(null, hosting) {
+    if (hosting == null) { value = null; return@produceState }
+    while (true) {
+        value = hosting.broadcast.current?.let { b -> b.title.ifBlank { "Broadcast" } }
+        delay(2_000)
+    }
+}.value
+
+@Composable
+internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, onClick: () -> Unit) {
+    val hosting by HubService.current.collectAsState()
+    val joined by PhoneSend.state.collectAsState()
+    val outgoing by Sharing.outgoing.collectAsState()
+    val incoming by Sharing.incoming.collectAsState()
+    val joinedCast by Sharing.broadcast.collectAsState()
+    val hostCast = hostBroadcast(hosting)
+    val activity = hubActivity(hosting != null, joined is PhoneSend.State.Connected, (if (hosting != null) hostCast else joinedCast?.title) != null,
+        transferTotals(outgoing, incoming))
+    val kept = remember { mutableStateOf(HubActivity("Hub", false, null)) }
+    if (activity != null) kept.value = activity
+    androidx.compose.animation.AnimatedVisibility(activity != null,
+        enter = TopMarkEnter + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.6f),
+        exit = TopMarkExit + androidx.compose.animation.scaleOut(tween(160), targetScale = 0.7f)) {
+        val now = kept.value
+        val pill = RoundedCornerShape(QeftoRadius.control)
+        val said = when {
+            now.progress != null -> "${now.label} of the files"
+            now.live -> "Broadcasting"
+            now.label == "Hub" -> "The hub is on"
+            else -> "Joined a hub"
+        }
+        // While its window is open the mark steps back, so it reads as the window it grew into.
+        val hidden by animateFloatAsState(if (ui.open) 0f else 1f, tween(140), label = "Hub mark under its window")
+        Row(
+            Modifier.padding(end = gap).heightIn(min = 36.dp).anchorBounds { ui.at = it }.graphicsLayer { alpha = hidden }
+                .qeftoCombinedClickable(label = "Open the Hub tab", longLabel = "Show the hub's details", depth = 0.94f, shape = pill,
+                    onLongClick = { ui.open = true }, onClick = onClick)
+                .semantics { contentDescription = said }
+                .chromeTint(pill).animateContentSize(spring(dampingRatio = 1f, stiffness = 420f))
+                .padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.xs),
+            horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (now.progress != null) SmallRing(now.progress, Modifier.size(12.dp))
+            else dev.nostafobic.qefto.design.StateDot(if (now.live) QeftoColors.Critical else QeftoColors.Mint, now.live, Modifier.size(10.dp))
+            QeftoText(now.label, style = Qefto.type.label, color = QeftoColors.White, maxLines = 1)
+        }
+    }
+}
+
+/** A dot-sized ring that fills (the hub mark while files go). */
+@Composable
+private fun SmallRing(progress: Float, modifier: Modifier) {
+    val shown by animateFloatAsState(progress, fineSpring(dampingRatio = 1f, stiffness = 140f), label = "Hub ring")
+    val ring = QeftoColors.Mint
+    val track = QeftoColors.Faint
+    Box(modifier.drawBehind {
+        val s = 2.dp.toPx()
+        val box = Size(size.width - s, size.height - s)
+        drawArc(track, 0f, 360f, false, Offset(s / 2, s / 2), box, style = Stroke(s))
+        drawArc(ring, -90f, 360f * shown, false, Offset(s / 2, s / 2), box, style = Stroke(s, cap = StrokeCap.Round))
+    })
+}
+
+/** One fact in the hub's window: what it is, and its value. */
+@Composable
+private fun Fact(label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.Top) {
+        QeftoText(label, Modifier.widthIn(min = 76.dp), style = Qefto.type.caption, color = QeftoColors.Muted, maxLines = 1)
+        QeftoText(value, Modifier.weight(1f), style = Qefto.type.callout, color = QeftoColors.White, maxLines = 3)
+    }
+}
+
+/** The hub mark's window (hold the mark): the hub's state and data, and what can be done with it. */
+@Composable
+internal fun HubWindow(ui: HubMarkUi, jobs: List<WorkJob>, go: (Destination) -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val hosting by HubService.current.collectAsState()
+    val joined by PhoneSend.state.collectAsState()
+    val devices by Sharing.devices.collectAsState()
+    val joinedCast by Sharing.broadcast.collectAsState()
+    val link = (joined as? PhoneSend.State.Connected)?.link
+    // The hub stopped or this phone left while it was open.
+    androidx.compose.runtime.LaunchedEffect(hosting, link) { if (hosting == null && link == null) ui.open = false }
+    // Read while the window is open: the hub's addresses and its broadcast's viewers.
+    val host = produceState<Triple<List<String>, String?, Int>?>(null, hosting, ui.open) {
+        val hub = hosting ?: return@produceState
+        while (ui.open) {
+            val b = hub.broadcast.current
+            value = Triple(hub.urls, b?.let { it.title.ifBlank { "Broadcast" } }, if (b == null) 0 else hub.broadcast.activeViewers())
+            delay(1_500)
+        }
+    }.value
+    GrowWindow(ui.open, ui.at, { ui.open = false }, "The hub", width = 360.dp) {
+        val hostName = devices.firstOrNull { it.host }?.name?.ifBlank { null }
+        Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).background(QeftoColors.Mint, CircleShape))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+                QeftoText(if (link != null) "Connected to ${hostName ?: "a hub"}" else "Hub is running", style = Qefto.type.headline, color = QeftoColors.White, maxLines = 1)
+                QeftoText(if (link != null) "This phone joined another phone's hub." else "Nearby phones and browsers can connect to this phone.",
+                    style = Qefto.type.caption, color = QeftoColors.Muted, maxLines = 2)
+            }
+        }
+        GlassDivider()
+        val address = link?.hostPort ?: host?.first?.joinToString("\n").orEmpty()
+        Fact("Address", address.ifBlank { if (hosting != null) "Join Wi-Fi or turn on the hotspot" else "…" })
+        val others = devices.filterNot { it.host && link != null }
+        Fact("Devices", when {
+            others.isEmpty() -> "Nobody else yet"
+            others.size <= 3 -> others.joinToString(", ") { it.name.ifBlank { "A device" } }
+            else -> others.take(2).joinToString(", ") { it.name.ifBlank { "A device" } } + " and ${others.size - 2} more"
+        })
+        val cast = if (hosting != null) host?.second else joinedCast?.title?.ifBlank { "Broadcast" }
+        Fact("Broadcast", when {
+            cast == null -> "Off"
+            hosting != null -> "Live · $cast · ${if (host?.third == 1) "1 watching" else "${host?.third ?: 0} watching"}"
+            else -> "Live · $cast"
+        })
+        val moving = jobs.filter { it.kind == JobKind.Send || it.kind == JobKind.Receive }
+        Fact("Files", if (moving.isEmpty()) "Nothing moving" else moving.joinToString("\n") { j -> listOfNotNull(j.title, j.percent?.let { "$it%" }).joinToString(" · ") })
+        GlassDivider()
+        ButtonRow {
+            GlassButton("Share", { ui.open = false; ShareNav.receive.value = false; go(Destination.HubShare) }, Modifier.weight(1f), icon = R.drawable.ic_share, kind = ButtonKind.Secondary)
+            GlassButton("Broadcast", { ui.open = false; go(Destination.HubBroadcast) }, Modifier.weight(1f), icon = R.drawable.ic_cast, kind = ButtonKind.Secondary)
+        }
+        ButtonRow {
+            GlassButton("Open Hub", { ui.open = false; go(Destination.Hub) }, Modifier.weight(1f), icon = R.drawable.ic_hub, kind = ButtonKind.Secondary)
+            address.lineSequence().firstOrNull { it.isNotBlank() && (link != null || it.startsWith("http")) }?.let { first ->
+                CopyButton(first, Modifier.weight(1f), label = "Copy address")
+            }
+        }
+        if (link != null) GlassButton("Disconnect", { ui.open = false; PhoneSend.disconnect(); toast.show("Disconnected from the hub") },
+            Modifier.fillMaxWidth(), icon = R.drawable.ic_close, kind = ButtonKind.Danger)
+        else GlassButton("Stop the hub", { ui.open = false; HubService.stop(context) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
+    }
+}

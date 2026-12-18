@@ -33,7 +33,7 @@ const page = `<!doctype html><meta charset=utf-8><link rel=stylesheet href=/hub.
 import {createTransfers} from "/transfer.js";
 const marks = ${JSON.stringify(marks)};
 const log = window.checkLog = {offerSize: 0, pieces: 0, wrongOffset: null, offsets: [], marks: {}, finish: null, texts: []};
-const hub = {self: {id: "laptop"}, devices: [{id: "host", name: "PRISM phone"}], offers: []};
+const hub = {self: {id: "laptop"}, devices: [{id: "host", name: "QEFTO phone"}], offers: []};
 const api = {
   state: () => hub,
   view: () => "send",
@@ -41,7 +41,7 @@ const api = {
   async action(name, data) {
     if (name === "offer") {
       log.offerSize = data.size;
-      hub.offers.unshift({id: "o1", name: data.name, size: data.size, from: "laptop", to: "host", toName: "PRISM phone", status: "pending", offset: 0, sha256: ""});
+      hub.offers.unshift({id: "o1", name: data.name, size: data.size, from: "laptop", to: "host", toName: "QEFTO phone", status: "pending", offset: 0, sha256: ""});
       setTimeout(() => { hub.offers[0].status = "accepted"; transfers.render(hub); }, 200);
       return {id: "o1"};
     }

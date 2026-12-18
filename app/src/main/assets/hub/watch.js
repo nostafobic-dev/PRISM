@@ -1,4 +1,4 @@
-// PRISM broadcast player: file library, a full media player (audit F-11), the live screen (N-28) and, since beta69, a
+// QEFTO broadcast player: file library, a full media player (audit F-11), the live screen (N-28) and, since beta69, a
 // watch party that plays live. Only browsers paired with the hub can watch (beta69, owner: connect first, then watch).
 import {LiveScreen, liveSupported} from "/live.js";
 import {followTheme} from "/theme.js";
@@ -11,19 +11,19 @@ const local = (() => { try { return window.localStorage; } catch { return null; 
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const touch = matchMedia("(hover: none)").matches;
 
-let state = null, items = [], folder = "", view = local?.getItem("prism-view") || "grid", sortBy = "name", query = "";
+let state = null, items = [], folder = "", view = local?.getItem("qefto-view") || "grid", sortBy = "name", query = "";
 let selecting = false; const selected = new Set();
 let queue = [], index = -1, shuffle = false, loop = false;
 let media = by("video"), wakeLock = null, sleepTimer = null, fadeTimer = null, sleepAtEnd = false, sleepUntil = 0, pollTimer = null;
 let party = null, partyAt = 0;
 let live = null, liveMode = false;
-let volume = Number(local?.getItem("prism-volume") ?? 1), muted = false, speed = 1;
+let volume = Number(local?.getItem("qefto-volume") ?? 1), muted = false, speed = 1;
 
 // ---------- network ----------
 async function api(path, options = {}) {
   const method = options.method || "GET";
   const headers = new Headers(options.headers);
-  if (method !== "GET") { headers.set("X-PRISM", "1"); headers.set("Content-Type", "application/json"); }
+  if (method !== "GET") { headers.set("X-QEFTO", "1"); headers.set("Content-Type", "application/json"); }
   const response = await fetch(base + path, {method, headers, body: options.body, cache: "no-store", credentials: "same-origin", redirect: "error"});
   followTheme(response);
   let data = {};
@@ -86,7 +86,7 @@ function pairFirst(text) {
 
 async function boot() {
   show("loading");
-  if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) return ended("This isn't a PRISM broadcast page.", "Not a broadcast");
+  if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) return ended("This isn't a QEFTO broadcast page.", "Not a broadcast");
   // Joining is the browser's pairing: no code to type. Opening the page again keeps this browser's one place.
   try { enter(await api("/join", {method: "POST", body: "{}"})); } catch (e) {
     if (e.status === 401) return pairFirst();
@@ -294,7 +294,7 @@ by("sort").addEventListener("click", e => openMenu(e.currentTarget, [
   ...[["name", "Name"], ["date", "Date added"], ["size", "Size"], ["length", "Length"], ["type", "Type"]].map(([k, label]) =>
     ({label, checked: sortBy === k, action: () => { sortBy = k; render(); }})),
 ], {below: true}));
-for (const [button, mode] of [["as-grid", "grid"], ["as-list", "list"]]) by(button).addEventListener("click", () => { view = mode; local?.setItem("prism-view", mode); render(); });
+for (const [button, mode] of [["as-grid", "grid"], ["as-list", "list"]]) by(button).addEventListener("click", () => { view = mode; local?.setItem("qefto-view", mode); render(); });
 function setSelecting(on) { selecting = on; selected.clear(); by("select").setAttribute("aria-pressed", on); render(); }
 by("select").addEventListener("click", () => setSelecting(!selecting));
 by("select-clear").addEventListener("click", () => setSelecting(false));
@@ -438,7 +438,7 @@ function renderQueue() {
   list.children[index]?.scrollIntoView({block: "nearest"});
 }
 
-const key = item => "prism-pos:" + id + ":" + item.id;
+const key = item => "qefto-pos:" + id + ":" + item.id;
 function savePosition() {
   const item = queue[index];
   if (!item || !isFinite(media.currentTime) || liveMode) return;
@@ -620,9 +620,9 @@ function applyVolume() {
   setIcon(by("mute"), muted || volume === 0 ? "mute" : volume < .5 ? "volume-low" : "volume");
   by("mute").setAttribute("aria-label", muted ? "Unmute (M)" : "Mute (M)");
 }
-by("volume").addEventListener("input", () => { volume = Number(by("volume").value); muted = volume === 0; local?.setItem("prism-volume", String(volume)); applyVolume(); });
+by("volume").addEventListener("input", () => { volume = Number(by("volume").value); muted = volume === 0; local?.setItem("qefto-volume", String(volume)); applyVolume(); });
 by("mute").addEventListener("click", () => { if (muted && volume === 0) volume = .5; muted = !muted; applyVolume(); });
-function nudgeVolume(d) { volume = Math.max(0, Math.min(1, Math.round((volume + d) * 20) / 20)); muted = volume === 0; local?.setItem("prism-volume", String(volume)); applyVolume(); toast("Volume " + Math.round(volume * 100) + "%", muted ? "mute" : "volume"); }
+function nudgeVolume(d) { volume = Math.max(0, Math.min(1, Math.round((volume + d) * 20) / 20)); muted = volume === 0; local?.setItem("qefto-volume", String(volume)); applyVolume(); toast("Volume " + Math.round(volume * 100) + "%", muted ? "mute" : "volume"); }
 
 // Speed and settings menus.
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -703,7 +703,7 @@ async function readTracks(item) {
 }
 /** Subtitles inside the video: the host phone turns them into WebVTT (a few seconds the first time). */
 function loadInsideSubtitle(t) {
-  if (!t.text) return toast("These subtitles are pictures, which a browser can't show. PRISM's app can.", "cc");
+  if (!t.text) return toast("These subtitles are pictures, which a browser can't show. QEFTO's app can.", "cc");
   const item = queue[index]; if (!item) return;
   const track = document.createElement("track");
   track.kind = "subtitles"; track.label = t.label; track.id = "inside-" + t.n;
@@ -836,9 +836,9 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && (l
 // Media Session: lock screen / notification controls and background audio.
 function sessionMetadata(item) {
   if (!("mediaSession" in navigator)) return;
-  if (party) { navigator.mediaSession.metadata = new MediaMetadata({title: item.name, artist: (state?.title || "PRISM") + " · LIVE"}); return; }
+  if (party) { navigator.mediaSession.metadata = new MediaMetadata({title: item.name, artist: (state?.title || "QEFTO") + " · LIVE"}); return; }
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: item.name, artist: state?.title || "PRISM broadcast", album: item.folder || "PRISM",
+    title: item.name, artist: state?.title || "QEFTO broadcast", album: item.folder || "QEFTO",
     artwork: [{src: thumbUrl(item), sizes: "480x480", type: "image/jpeg"}],
   });
   const handlers = {
@@ -891,7 +891,7 @@ function startLive(data) {
   if (!liveSupported()) {
     // beta71 (N-161): browsers only decode a live screen on an encrypted page; on plain http:// say so and how.
     by("media-error").textContent = !window.isSecureContext
-      ? "Browsers show a live screen only on an encrypted page. Watch it in the PRISM app, or open the hub with https:// (Hub › Browser setup on the phone shows how)."
+      ? "Browsers show a live screen only on an encrypted page. Watch it in the QEFTO app, or open the hub with https:// (Hub › Browser setup on the phone shows how)."
       : "This browser can't show a live screen. Use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).";
     by("media-error").hidden = false; return;
   }

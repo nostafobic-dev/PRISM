@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Window themes only. Everything visible is drawn by PRISM's own Compose design system. -->
+    <!-- Window themes only. Everything visible is drawn by QEFTO's own Compose design system. -->
     <!-- beta08: warm paper on the light theme (values-night keeps it black), so no dark flash before the first frame. -->
-    <color name="prism_window">#F2F1EE</color>
+    <color name="qefto_window">#F2F1EE</color>
     <!-- The tile of the owner's logo, behind the launcher icon's white mark (N-38). -->
-    <color name="prism_icon_tile">#171A1E</color>
-    <style name="Theme.Prism" parent="android:Theme.DeviceDefault.NoActionBar">
-        <item name="android:windowBackground">@color/prism_window</item>
+    <color name="qefto_icon_tile">#171A1E</color>
+    <style name="Theme.Qefto" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/qefto_window</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:windowActionModeOverlay">true</item>
@@ -15,19 +15,19 @@
 
     <!-- beta89 (owner: minimizing "flashes"): the player can be see-through while it shrinks into the floating box or
          grows out of it, so the real page shows behind it; it's opaque the rest of the time (Activity.setTranslucent). -->
-    <style name="Theme.Prism.Player" parent="Theme.Prism">
+    <style name="Theme.Qefto.Player" parent="Theme.Qefto">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
     </style>
 
-    <style name="Theme.Prism.Starting" parent="Theme.SplashScreen">
+    <style name="Theme.Qefto.Starting" parent="Theme.SplashScreen">
         <!-- Same colour as the window and the drawn opening, so launch has no black flash. -->
-        <item name="windowSplashScreenBackground">@color/prism_window</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/prism_splash_blank</item>
-        <item name="postSplashScreenTheme">@style/Theme.Prism</item>
+        <item name="windowSplashScreenBackground">@color/qefto_window</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/qefto_splash_blank</item>
+        <item name="postSplashScreenTheme">@style/Theme.Qefto</item>
     </style>
 
-    <style name="Theme.Prism.QuickShare" parent="android:Theme.DeviceDefault.Dialog.NoActionBar">
+    <style name="Theme.Qefto.QuickShare" parent="android:Theme.DeviceDefault.Dialog.NoActionBar">
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:windowDisablePreview">true</item>
         <item name="android:windowIsFloating">true</item>

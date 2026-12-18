@@ -57,13 +57,13 @@ for (const [key, scheme] of runs) {
         // The broadcast page has the layer too, under its ambient light.
         const watch = await context.newPage();
         await watch.goto(origin + "/b/testroom1234", {waitUntil: "networkidle"});
-        const url = await watch.evaluate(() => { const l = document.querySelector(".prism-texture"); return l && getComputedStyle(l).backgroundImage; });
+        const url = await watch.evaluate(() => { const l = document.querySelector(".qefto-texture"); return l && getComputedStyle(l).backgroundImage; });
         ok(url && url.includes(`/texture/${key}.webp`), `${key} watch page: the texture layer is in`);
         await watch.screenshot({path: path.join(out, `${key}-watch.png`)});
         await watch.close();
       }
       const look = await page.evaluate(async () => {
-        const layer = document.querySelector(".prism-texture");
+        const layer = document.querySelector(".qefto-texture");
         if (!layer) return null;
         const css = getComputedStyle(layer);
         const url = (css.backgroundImage.match(/url\("?([^")]+)"?\)/) || [])[1];
@@ -78,10 +78,10 @@ for (const [key, scheme] of runs) {
       ok(look && look.buttonBottom <= look.height, `${tag}: pairing fits without scrolling (${Math.round(look?.buttonBottom)} of ${look?.height})`);
       await page.screenshot({path: path.join(out, `${key}-${name}${reducedMotion === "reduce" ? "-reduced" : ""}.png`)});
       // Scrolling: make room to scroll, then the layer is where it was, at the top of the window, its tile unmoved.
-      const before = await page.evaluate(() => getComputedStyle(document.querySelector(".prism-texture")).backgroundPosition);
+      const before = await page.evaluate(() => getComputedStyle(document.querySelector(".qefto-texture")).backgroundPosition);
       await page.evaluate(() => { document.body.style.minHeight = "300vh"; scrollTo(0, 400); });
       await page.waitForTimeout(120);
-      const after = await page.evaluate(() => { const l = document.querySelector(".prism-texture");
+      const after = await page.evaluate(() => { const l = document.querySelector(".qefto-texture");
         return {at: getComputedStyle(l).backgroundPosition, top: l.getBoundingClientRect().top, scrolled: scrollY}; });
       ok(after.scrolled > 0 && after.at === before && after.top === 0, `${tag}: still while the page scrolls (${before} → ${after.at}, top ${after.top}, scrolled ${after.scrolled})`);
       await context.close();

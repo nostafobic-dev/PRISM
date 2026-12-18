@@ -4,7 +4,7 @@
   python3 tools/photos/kinds.py app/src/main/assets/photos/kinds.tflite app/src/main/assets/photos/kinds.txt
 
 The first argument is the model (its label list, ImageNet's 1,000 classes, is packed inside it) or a labels.txt. The output
-has one line per label, in the same order, naming its group: animal, food, nature, city, person, document or thing. PRISM adds
+has one line per label, in the same order, naming its group: animal, food, nature, city, person, document or thing. QEFTO adds
 the model's scores per group (PhotoKinds.kt) and picks the album; faces (Android's face finder) decide People and
 Selfies, and folder and file names decide Screenshots and Screen recordings.
 

@@ -52,7 +52,7 @@ jobs:
         run: echo "name=$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts | head -1)" >> "$GITHUB_OUTPUT"
 
       # The same optimized APK Claude sends: shrunk by R8, signed with the project's public debug key, so it installs
-      # over the PRISM already on the phone. The APK comes first, so a failing test never keeps it from you.
+      # over the QEFTO already on the phone. The APK comes first, so a failing test never keeps it from you.
       - name: Build the APK
         if: env.APKS != 'none (tests only)'
         run: ./gradlew :app:assembleOptimized --console=plain
@@ -61,7 +61,7 @@ jobs:
         if: env.APKS == 'arm64 only'
         uses: actions/upload-artifact@v4
         with:
-          name: PRISM-${{ steps.version.outputs.name }}-arm64-v8a
+          name: QEFTO-${{ steps.version.outputs.name }}-arm64-v8a
           path: app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk
           if-no-files-found: error
           retention-days: 7
@@ -72,7 +72,7 @@ jobs:
         if: env.APKS == 'all phone types'
         uses: actions/upload-artifact@v4
         with:
-          name: PRISM-${{ steps.version.outputs.name }}-per-phone-type
+          name: QEFTO-${{ steps.version.outputs.name }}-per-phone-type
           path: |
             app/build/outputs/apk/optimized/app-arm64-v8a-optimized.apk
             app/build/outputs/apk/optimized/app-armeabi-v7a-optimized.apk
@@ -85,7 +85,7 @@ jobs:
         if: env.APKS == 'universal'
         uses: actions/upload-artifact@v4
         with:
-          name: PRISM-${{ steps.version.outputs.name }}-universal
+          name: QEFTO-${{ steps.version.outputs.name }}-universal
           path: app/build/outputs/apk/optimized/app-universal-optimized.apk
           if-no-files-found: error
           retention-days: 7
