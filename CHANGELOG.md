@@ -2,7 +2,9 @@
 
 Newest first.
 
-## 2.0.1-rc3 · not built yet
+## 2.1.0-rc3 · not built yet
+
+**2.0.1 is now 2.1.0** (your call, 2026-12-18: a big update). The 2.0.1-rc1 and rc2 test builds below are its first two builds; the next one is 2.1.0-rc3 (versionCode 354) and it installs over rc2.
 
 After rc2, your ask: the cloud PRISM made gets QEFTO's name too.
 

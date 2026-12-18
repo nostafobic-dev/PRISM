@@ -1,10 +1,10 @@
-# QEFTO 2.0.1 release notes
+# QEFTO 2.1.0 release notes
 
-> **Draft, as of 2.0.1-rc2 (2026-12-18).** 2.0.1 isn't released yet. Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.0.1-rc2 (2026-12-18).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; the next is 2.1.0-rc3). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now QEFTO.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so QEFTO installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: QEFTO opens the "PRISM Cloud" channel with the same passphrase and renames it "QEFTO Cloud". A phone still on PRISM can't join a QEFTO hub (it's told to install QEFTO), and the other way round.
 
-QEFTO 2.0.1 fixes bugs found in PRISM 2.0.0 and adds a few small features.
+QEFTO 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 
 ## New
 
@@ -39,10 +39,10 @@ QEFTO 2.0.1 fixes bugs found in PRISM 2.0.0 and adds a few small features.
 - **Photo viewer:** pulling a photo down leaves an empty spot in the grid behind and the photo lands back in it, as in a gallery app.
 - **Video player:** swiping sideways moves through a video by its length and how fast you swipe (a slow swipe for fine steps, a quick one goes further, never more than 8 minutes a swipe), instead of 90 seconds for every video.
 
-## Coming in the next 2.0.1 test builds
+## Coming in the next test builds
 
-- A new name: **QEFTO**.
+- 2.1.0-rc3: the "PRISM Cloud" channel is renamed "QEFTO Cloud" once QEFTO opens it (a name you gave it yourself stays).
 
 ## Install
 
-Download `QEFTO-2.0.1-…-arm64-v8a.apk` (or the universal APK if you're not sure) and install it. It installs beside PRISM, signed with the same key; once QEFTO has your cloud, you can uninstall PRISM. Android 11 or newer.
+Download `QEFTO-2.1.0-…-arm64-v8a.apk` (or the universal APK if you're not sure) and install it. It installs beside PRISM, signed with the same key; once QEFTO has your cloud, you can uninstall PRISM. Android 11 or newer.

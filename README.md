@@ -54,7 +54,7 @@ The full, plain-language **[privacy policy](PRIVACY.md)** explains every connect
 
 Requires **Android 11 or newer**. Step-by-step help, other APKs and fixes for install problems: **[INSTALL.md](INSTALL.md)**.
 
-> **Coming from PRISM?** QEFTO is PRISM's new name (2.0.1). It's a separate app (`dev.nostafobic.qefto`) that installs next to PRISM, and your cloud opens in it with the same passphrase. [Here's how to move over.](INSTALL.md#coming-from-prism)
+> **Coming from PRISM?** QEFTO is PRISM's new name (2.1.0). It's a separate app (`dev.nostafobic.qefto`) that installs next to PRISM, and your cloud opens in it with the same passphrase. [Here's how to move over.](INSTALL.md#coming-from-prism)
 
 ## Getting started
 
