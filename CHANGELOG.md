@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.0.1-rc2 · not built yet
 
-The second test build of 2.0.1. It's built once parts 2 to 6 of your list are done: one APK at the end, not one per part. Part 2 is in: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address. Part 3 is in: videos open on their own page, like YouTube. Part 4 is in: phones pair by proving the code, the hub's name `qefto.local` and its new port, 31125. Part 5 is in: tips, a photo pulled down lands back in its spot in the grid, the cloud mark on Files' videos and photos, and swiping through a video by its length and your finger's speed.
+The second test build of 2.0.1. It's built once parts 2 to 6 of your list are done: one APK at the end, not one per part. Part 2 is in: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address. Part 3 is in: videos open on their own page, like YouTube. Part 4 is in: phones pair by proving the code, the hub's name `qefto.local` and its new port, 31125. Part 5 is in: tips, a photo pulled down lands back in its spot in the grid, the cloud mark on Files' videos and photos, and swiping through a video by its length and your finger's speed. After it, your tip designs (floating tips, inline cards, spotlights, info/success/warning marks, more tips) and modern fonts for the six serif themes.
 
 **One progress mark for everything that takes time (3)**
 - The receive ring at the top is now the mark for every job you wait on, on every side: files going to or coming from other devices, copying, moving, compressing and deleting phone files, downloads, cloud uploads, downloads and moves, folder backups, and deleting cloud items. Its ring fills with all of them together and its icon shows the newest. A small dot under the icon means several are running.
@@ -50,6 +50,21 @@ The second test build of 2.0.1. It's built once parts 2 to 6 of your list are do
 - A tip never shows for something you already use: backup on, automatic clearing on, two accounts, a theme picked, App lock on, the Safe set up, something downloaded, the player's swipes used, and so on. "Stream from the cloud" waits until a video or song is in your cloud, and "Free up space" until something is backed up.
 - **You → Tips** turns them off (on by default). The list of 21 tips went to you first; their words are easy to change.
 
+**Your tip designs (after part 5)**
+- Every tip now has your sheet's look: a short title, the words, a ✕ in the corner, 24 dp corners, the theme's glass and soft shadow, and it fades in with a slight rise. Its mark says what kind it is: the PRISM mark for something PRISM does, a bulb for a knack (gestures), a blue **i** for good to know, a green **✓** when something worked, an amber **!** for a heads-up.
+- Colours come from the theme you're on: your sheet's blue is Linen's accent; Obsidian's tips are gold, Matcha's green, and so on. Where a theme's colour would be hard to read as words, its text colour is used.
+- **The tip card** (above the tab bar) keeps its rules from part 5. The ✕ is **Later**; **Never show** and **Guide** (or **Got it**) are under the words.
+- **Spotlight (onboarding):** the first time you open each side, PRISM dims the screen but for one spot, rings it in the accent and says what it is: Files (storage, Clean, Search), Cloud (Backup, Search), Hub (Share, Broadcast), Media (Queue, Library). Step dots, **Skip** and **Next**; Back or a tap on the dim ends it. Once per side, ever.
+- **Guide** now rings what it talks about once you're there: Folder backup, Free up space, the PRISM mark (hold it for all sides) and the day/night switch.
+- **Floating tips (contextual):** the first time something new is on screen, a small glass tip points at it: Cloud's Folder backup, Free up space, and the Albums button. **Got it**, the ✕, or it goes by itself after 15 seconds.
+- **Inline cards (persistent):** Clean says nothing is deleted until you pick it and confirm (until you close it). Files' home warns when this phone has under a tenth of its space free, with **Clean** one tap away; closed, it comes back a week later if space is still short.
+- **Moments:** the first time you turn on a folder backup, an **All set!** card says new files go up by themselves.
+- At most one tip on screen at a time, and a launch with a spotlight or a floating tip gets no tip card. All of it follows **You → Tips**.
+- **More tips:** Search on Files, Search on Cloud, the PRISM mark's hold, the day/night switch, You → Style, pull to refresh on Cloud, and Library (29 in all).
+
+**Modern fonts for six themes (after part 5)**
+- The serif title fonts are gone (none was really italic, but they looked old): Matcha now uses Outfit, Murano Sora (and Outfit for its words, which were a serif too), Gallery Space Grotesk, Obsidian Unbounded, Indigo Lexend and Cognac Epilogue. Titles are about as wide as before. The hub's web pages follow.
+
 **A photo pulled down lands back in its spot (21)**
 - Your recordings: pulling a photo down to close it now leaves an empty block where its tile was in the grid behind, and the photo shrinks into that block and fills it as it lands, as in your gallery app. Cloud → Photos, Files → Images and every album.
 - The page shows through sooner as you pull (clear by a third of the screen), the photo follows your finger sideways too and shrinks more, a quick flick down closes it however short, and a pull let go early eases back smoothly.
@@ -92,6 +107,12 @@ The second test build of 2.0.1. It's built once parts 2 to 6 of your list are do
 - In the viewer, swipe a few photos along, then pull down: the grid has scrolled to that photo and it lands in its tile.
 - Files → Videos and Images: backed-up ones show the small green cloud (beside a video's name; bottom left on a photo's tile).
 - Play a long video (an hour or more) in full screen and swipe slowly across: the readout moves a few minutes at most. Swipe quickly: it goes further, but never more than 8 minutes for a full width. Try a 2-minute clip: a full slow swipe moves well under a minute.
+- Open each side for the first time after updating: a spotlight walks you through it (2 or 3 steps). Try **Skip**, **Next**, Back, and a tap on the dim. It doesn't come back for that side.
+- Cloud → Backup, Cloud → Settings and Files → Images: the first time, a small tip points at Folder backup, Free up space and Albums. Check it sits beside the right thing on your phone, with ColorOS's larger text too.
+- On a tip card, tap **Guide** on the backup tip (or wait for the PRISM-mark or day/night tip): once there, the spot it talks about is ringed.
+- Files → Clean: the blue card at the top; close it and it stays closed. Turn on a folder backup for the first time: after the toast, an **All set!** card.
+- Switch through all themes with a tip on screen (or a spotlight): colours follow each theme, words stay readable.
+- Matcha, Murano, Gallery, Obsidian, Indigo and Cognac: page titles in the new fonts, nothing cut short (try Cloud's longer titles), and on the hub's web pages.
 
 ## 2.0.1-rc1 · 2026-12-18 · test build
 

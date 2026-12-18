@@ -185,6 +185,8 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
                     .size(with(density) { slot.toDp() }, BarHeight)
                     .semantics { contentDescription = tab.spoken }
                     .flyTarget(fly, "tab:${tab.key}")
+                    // 2.0.1 part 5b: a tip can point at a tab (TipKit.kt).
+                    .tipAnchor("tab:${tab.key}")
                     .selectable(selected = active, onClick = { if (!active) PrismHaptics.select(view) else PrismHaptics.tap(view); onSelect(tab.key) },
                         role = Role.Tab, interactionSource = source, indication = null),
                 contentAlignment = Alignment.Center,

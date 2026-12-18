@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import dev.nostafobic.prism.design.tipAnchor
 import dev.nostafobic.prism.design.accountRing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -345,10 +346,12 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
     val onScreen = rememberShownCloud()
     var choosing by remember { mutableStateOf<String?>(null) }
     fun toggle(path: String, on: Boolean) {
+        // 2.0.1 part 5b: the first folder turned on gets the "All set!" tip, once (Tips.moments).
+        if (on && !settings.active) Tips.say(context, "backupOn")
         update(if (on) settings.withFolder(path, onScreen.accountId) else settings.withoutFolder(path))
         if (on) { CameraBackup.runNow(context); toast.show("${java.io.File(path).name} will be backed up" + if (accounts.size > 1) " to ${onScreen.named}" else "") }
     }
-    SectionCard("Folder backup", detail = if (settings.folders.isEmpty()) "Off" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}", icon = R.drawable.ic_backup) {
+    SectionCard("Folder backup", Modifier.tipAnchor("cloud.backup"), detail = if (settings.folders.isEmpty()) "Off" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}", icon = R.drawable.ic_backup) {
         Note(if (accounts.size > 1) "Pick folders on this phone and the account each goes to. PRISM keeps each one in that account's cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once, to one account."
             else "Pick folders on this phone. PRISM keeps each one in your cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once.")
         if (settings.folders.isNotEmpty()) {

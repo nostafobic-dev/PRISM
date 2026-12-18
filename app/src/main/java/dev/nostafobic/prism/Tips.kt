@@ -3,38 +3,38 @@ package dev.nostafobic.prism
 import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import dev.nostafobic.prism.design.ButtonKind
-import dev.nostafobic.prism.design.GlassButton
 import dev.nostafobic.prism.design.Prism
-import dev.nostafobic.prism.design.PrismColors
-import dev.nostafobic.prism.design.PrismIcon
 import dev.nostafobic.prism.design.PrismRadius
 import dev.nostafobic.prism.design.PrismSpace
-import dev.nostafobic.prism.design.PrismText
 import dev.nostafobic.prism.design.glass
+import dev.nostafobic.prism.design.TipAction
+import dev.nostafobic.prism.design.TipAnchors
+import dev.nostafobic.prism.design.TipBody
+import dev.nostafobic.prism.design.TipBubble
+import dev.nostafobic.prism.design.TipInline
+import dev.nostafobic.prism.design.TipKind
+import dev.nostafobic.prism.design.TipSpotlight
 import dev.nostafobic.prism.cloud.knownIndex
 import dev.nostafobic.prism.ui.shell.Destination
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,11 +51,21 @@ import kotlin.math.abs
  * the second, then at most one a day ([Tips.GAP_MS]). You → Tips turns them off. The list went to the owner first.
  */
 
-/** Where a tip's Guide takes you: a tab ([to], with Share's Clipboard view when [clipboard]), or You. Null: "Got it". */
+/**
+ * Where a tip's Guide takes you: a tab ([to], with Share's Clipboard view when [clipboard]), You, or nowhere (Here: the
+ * spot is on screen already). Null: "Got it".
+ */
 internal sealed interface TipGuide {
     data class Tab(val to: Destination, val clipboard: Boolean = false) : TipGuide
     data object You : TipGuide
+    data object Here : TipGuide
 }
+
+/** One spotlight step: the spot it rings ([dev.nostafobic.prism.design.tipAnchor]'s name) and what it says. */
+internal data class TipStep(val anchor: String, val title: String, val text: String)
+
+/** A floating tip shown the first time its spot is on screen. */
+internal data class PageTip(val id: String, val step: TipStep, val kind: TipKind = TipKind.Info)
 
 /** What a tip needs to know about the phone and PRISM, read when one is picked ([Tips.facts]). */
 internal data class TipFacts(
@@ -74,9 +84,14 @@ internal data class TipFacts(
 /** One tip: its words, its catch-up words after Later, where Guide goes, when it fits and when it's already done. */
 internal class Tip(
     val id: String,
+    val title: String,
     val text: String,
     val again: String,
     val guide: TipGuide?,
+    /** Its mark and colour (2.0.1 part 5b): the PRISM mark for what PRISM does, a bulb for a knack, i for good to know. */
+    val kind: TipKind = TipKind.Feature,
+    /** Where Guide's spotlight points once there (2.0.1 part 5b); none: Guide only takes you there. */
+    val spot: TipStep? = null,
     val fits: (TipFacts) -> Boolean = { true },
     val done: (TipFacts) -> Boolean = { false },
 )
@@ -98,66 +113,124 @@ internal object Tips {
     /** How long PRISM is open before a tip may come (a quick share or a notification's tap gets none). */
     const val DELAY_MS = 4_000L
 
-    /** The owner's list (2.0.1 part 5, sent for their review first). */
+    /** The owner's list (2.0.1 part 5, sent for their review first; 2.0.1 part 5b: titles, marks, spotlights and more tips). */
     val all: List<Tip> = listOf(
-        Tip(SECOND, "Did you know PRISM can back up your files for you?",
+        Tip(SECOND, "Back up your phone", "Did you know PRISM can back up your files for you?",
             "Still on the fence about backups? PRISM can keep your photos and videos safe in your cloud, all by itself.",
-            TipGuide.Tab(Destination.CloudBackup), done = { it.backupOn }),
-        Tip("storage", "Want PRISM to use less storage? Clear downloaded copies or set automatic deletion.",
+            TipGuide.Tab(Destination.CloudBackup), done = { it.backupOn },
+            spot = TipStep("cloud.backup", "Folder backup", "Turn a folder on here and its new files go to your cloud by themselves.")),
+        Tip("storage", "Use less storage", "Want PRISM to use less storage? Clear downloaded copies or set automatic deletion.",
             "PRISM's copies piling up? One tap clears them, or let them clear themselves.",
-            TipGuide.Tab(Destination.CloudSettings), done = { it.autoClear }),
-        Tip("stream", "PRISM can stream your backed-up videos and audio straight from the cloud.",
+            TipGuide.Tab(Destination.CloudSettings), kind = TipKind.Info, done = { it.autoClear }),
+        Tip("stream", "Play from the cloud", "PRISM can stream your backed-up videos and audio straight from the cloud.",
             "Your backed-up videos and songs play straight from the cloud, no download needed.",
             TipGuide.Tab(Destination.Cloud), fits = { it.cloudMedia }),
-        Tip("freeUp", "Backed up already? Free up space removes the phone's copies. Your cloud keeps them safe.",
+        Tip("freeUp", "Free up space", "Backed up already? Free up space removes the phone's copies. Your cloud keeps them safe.",
             "Still carrying copies your cloud already has? Free up space can let them go.",
-            TipGuide.Tab(Destination.CloudSettings), fits = { it.backedUp }),
-        Tip("safe", "Some things are just for you. The Safe keeps them behind your PIN.",
+            TipGuide.Tab(Destination.CloudSettings), kind = TipKind.Info, fits = { it.backedUp },
+            spot = TipStep("cloud.freeUp", "Free up space", "Deletes phone files that already have an exact copy in your cloud. Bring back returns them.")),
+        Tip("safe", "Just for you", "Some things are just for you. The Safe keeps them behind your PIN.",
             "Got something private? The Safe is still waiting for it.",
             TipGuide.Tab(Destination.Cloud)),
-        Tip("accounts", "One cloud not enough? Add up to five Telegram accounts and swipe the profile photo to switch.",
+        Tip("accounts", "More than one cloud", "One cloud not enough? Add up to five Telegram accounts and swipe the profile photo to switch.",
             "More accounts, same PRISM: add one and swipe between them.",
             TipGuide.You, done = { it.accounts > 1 }),
-        Tip("duplicates", "Twins are cute. Duplicate files, less so. Clean finds them for you.",
+        Tip("duplicates", "Seeing double?", "Twins are cute. Duplicate files, less so. Clean finds them for you.",
             "Those duplicate files are still hiding somewhere. Want to find them?",
             TipGuide.Tab(Destination.FilesClean)),
-        Tip("largeFiles", "Running low on space? Clean lists your biggest files, biggest first.",
+        Tip("largeFiles", "Who's hogging space?", "Running low on space? Clean lists your biggest files, biggest first.",
             "Your biggest files are one tap away, if you want to see who's hogging space.",
-            TipGuide.Tab(Destination.FilesClean)),
-        Tip("albums", "Your photos sort themselves into albums. Tap Albums beside Images.",
+            TipGuide.Tab(Destination.FilesClean), kind = TipKind.Info),
+        Tip("albums", "Albums", "Your photos sort themselves into albums. Tap Albums beside Images.",
             "Your albums are ready whenever you are: Images › Albums.",
             TipGuide.Tab(Destination.Files)),
-        Tip("apps", "Back up your apps before you switch phones: Apps keeps their installers safe.",
+        Tip("apps", "Switching phones?", "Back up your apps before you switch phones: Apps keeps their installers safe.",
             "Your apps' installers can still go to your cloud.",
             TipGuide.Tab(Destination.FilesApps)),
-        Tip("share", "Send files to a phone nearby. No cable, no internet, just a pairing code.",
+        Tip("share", "Share nearby", "Send files to a phone nearby. No cable, no internet, just a pairing code.",
             "A phone nearby is still waiting for your files. Pair with a code.",
             TipGuide.Tab(Destination.HubShare)),
-        Tip("clipboard", "Copy on one device, paste on another. The hub has a shared clipboard.",
+        Tip("clipboard", "One clipboard", "Copy on one device, paste on another. The hub has a shared clipboard.",
             "The shared clipboard is still there for you, across your devices.",
             TipGuide.Tab(Destination.HubShare, clipboard = true)),
-        Tip("broadcast", "Movie night? Go live and friends nearby watch along on their phones or browsers.",
+        Tip("broadcast", "Movie night", "Movie night? Go live and friends nearby watch along on their phones or browsers.",
             "Popcorn ready? Go live and everyone nearby watches together.",
             TipGuide.Tab(Destination.HubBroadcast)),
-        Tip("link", "Copied a video link? Open PRISM and it offers to download it.",
+        Tip("link", "Copy, then download", "Copied a video link? Open PRISM and it offers to download it.",
             "Next time you copy a link, PRISM can grab it for you.",
             TipGuide.Tab(Destination.Download), done = { it.downloaded }),
-        Tip("themes", "Fancy a new look? PRISM has 16 themes, each with its own app icon.",
+        Tip("themes", "A new look", "Fancy a new look? PRISM has 16 themes, each with its own app icon.",
             "Your next favourite theme might be one tap away.",
             TipGuide.You, done = { it.themed }),
-        Tip("appLock", "Lock PRISM with your fingerprint, face or screen lock.",
+        Tip("appLock", "Lock it", "Lock PRISM with your fingerprint, face or screen lock.",
             "Want PRISM locked when you're away? It takes a second.",
-            TipGuide.You, done = { it.appLock }),
-        Tip("zones", "In full screen, slide up or down: left for brightness, right for volume.",
-            "Brightness and volume live on the sides of a full-screen video.", null),
-        Tip("seek", "Swipe sideways on a video to skip through it. Quicker swipes go further.",
-            "Sideways swipes skip through videos, and quicker ones go further.", null),
-        Tip("minimize", "Swipe a video down to keep it playing in a little box while you look around.",
-            "Videos can shrink into a little box and keep playing. Swipe one down.", null),
-        Tip("sleep", "Falling asleep to a show? The player's sleep timer stops it for you.",
-            "The sleep timer is in the player's ⋯ menu whenever you need it.", null),
-        Tip("dragSelect", "Hold a file, then slide your finger to pick a whole run at once.",
-            "Picking lots of files? Hold one and slide.", null),
+            TipGuide.You, kind = TipKind.Info, done = { it.appLock }),
+        Tip("zones", "Brightness and volume", "In full screen, slide up or down: left for brightness, right for volume.",
+            "Brightness and volume live on the sides of a full-screen video.", null, kind = TipKind.Simple),
+        Tip("seek", "Skip through", "Swipe sideways on a video to skip through it. Quicker swipes go further.",
+            "Sideways swipes skip through videos, and quicker ones go further.", null, kind = TipKind.Simple),
+        Tip("minimize", "Keep it playing", "Swipe a video down to keep it playing in a little box while you look around.",
+            "Videos can shrink into a little box and keep playing. Swipe one down.", null, kind = TipKind.Simple),
+        Tip("sleep", "Sleep timer", "Falling asleep to a show? The player's sleep timer stops it for you.",
+            "The sleep timer is in the player's ⋯ menu whenever you need it.", null, kind = TipKind.Simple),
+        Tip("dragSelect", "Pick many at once", "Hold a file, then slide your finger to pick a whole run at once.",
+            "Picking lots of files? Hold one and slide.", null, kind = TipKind.Simple),
+        // 2.0.1 part 5b (owner: "add more tips").
+        Tip("search", "Find it fast", "Know a file's name? Files › Search finds it on this phone.",
+            "Files › Search finds any file on this phone by its name.",
+            TipGuide.Tab(Destination.FilesSearch), kind = TipKind.Simple),
+        Tip("cloudSearch", "Search your cloud", "Cloud › Search finds anything in your cloud by its name.",
+            "Looking for something in your cloud? Search it by name.",
+            TipGuide.Tab(Destination.CloudSearch), fits = { it.accounts > 0 }),
+        Tip("sides", "Four sides, one mark", "Hold the PRISM mark at the top left to see all four sides.",
+            "The PRISM mark at the top left holds all four sides. Give it a hold.",
+            TipGuide.Here, spot = TipStep("top.side", "The PRISM mark", "Hold it to see Media, Hub, Cloud and Files, then pick one.")),
+        Tip("dayNight", "Day and night", "The button at the top switches between day and night themes, or follows your phone.",
+            "Day, night or like your phone: the switch is at the top.",
+            TipGuide.Here, kind = TipKind.Simple,
+            spot = TipStep("top.theme", "Day and night", "Switch between the day and night themes here, or let PRISM follow your phone.")),
+        Tip("style", "Your way", "You › Style changes how PRISM moves, its icons and its tab bar.",
+            "PRISM's motion, icons and tab bar can all change in You › Style.",
+            TipGuide.You),
+        Tip("pull", "Fresh look", "Pull down on a Cloud page to refresh it.",
+            "Cloud pages refresh when you pull them down.",
+            TipGuide.Tab(Destination.Cloud), kind = TipKind.Simple, fits = { it.accounts > 0 }),
+        Tip("library", "Ready to play", "Media › Library has every video and song PRISM downloaded.",
+            "Your downloads wait in Media › Library.",
+            TipGuide.Tab(Destination.Library), fits = { it.downloaded }),
+    )
+
+    /**
+     * 2.0.1 part 5b: tips for a moment, said once when it happens ([say]), not picked at random: all set when a folder
+     * backup first goes on. (Warnings live in their pages, as inline cards: low storage on Files' home.)
+     */
+    val moments: List<Tip> = listOf(
+        Tip("backupOn", "All set!", "New files in the folders you turned on go to your cloud by themselves, each only once.",
+            "", null, kind = TipKind.Success),
+    )
+
+    /** 2.0.1 part 5b: a side's first visit walks through it with a spotlight (skippable; once per side). */
+    val walks: Map<dev.nostafobic.prism.ui.shell.Side, List<TipStep>> = mapOf(
+        dev.nostafobic.prism.ui.shell.Side.Files to listOf(
+            TipStep("files.storage", "Storage at a glance", "How much of this phone is used and free. It updates as your files change."),
+            TipStep("tab:${Destination.FilesClean.route}", "Clean", "Finds exact duplicates and your biggest files, so you can free up space."),
+            TipStep("tab:${Destination.FilesSearch.route}", "Search", "Find any file on this phone by its name.")),
+        dev.nostafobic.prism.ui.shell.Side.Cloud to listOf(
+            TipStep("tab:${Destination.CloudBackup.route}", "Backup", "Pick folders, and their new files go to your cloud by themselves."),
+            TipStep("tab:${Destination.CloudSearch.route}", "Search", "Find anything in your cloud by its name.")),
+        dev.nostafobic.prism.ui.shell.Side.Hub to listOf(
+            TipStep("tab:${Destination.HubShare.route}", "Share", "Send files to a phone nearby with a pairing code. No cable, no internet."),
+            TipStep("tab:${Destination.HubBroadcast.route}", "Broadcast", "Go live, and people nearby watch along on their phones or browsers.")),
+        dev.nostafobic.prism.ui.shell.Side.Media to listOf(
+            TipStep("tab:${Destination.Queue.route}", "Queue", "Downloads on their way and done, with their saved files."),
+            TipStep("tab:${Destination.Library.route}", "Library", "Every video and song PRISM downloaded, ready to play.")),
+    )
+
+    /** 2.0.1 part 5b: a floating tip the first time a spot is on screen (once each). */
+    val pages: List<PageTip> = listOf(
+        PageTip("pageBackup", TipStep("cloud.backup", "Folder backup", "Turn a folder on and its new files go to your cloud by themselves, each only once."), TipKind.Info),
+        PageTip("pageFreeUp", TipStep("cloud.freeUp", "Free up space", "Deletes phone files that already have an exact copy in your cloud. Bring back returns them."), TipKind.Info),
+        PageTip("pageAlbums", TipStep("images.albums", "Albums", "PRISM can sort your photos into albums by what's in them. Have a look."), TipKind.Simple),
     )
 
     fun of(id: String): Tip? = all.firstOrNull { it.id == id }
@@ -208,6 +281,47 @@ internal object Tips {
     /** Something the tip [id] is about was used, so it never shows (safe to call often, from anywhere). */
     fun used(context: Context, id: String) = add(context.applicationContext, "used", id)
 
+    // ---- 2.0.1 part 5b: walks, floating tips, moments and inline cards -------------------------------------------
+
+    private val seenState = MutableStateFlow<Set<String>?>(null)
+
+    /** The walks (by side), floating tips and moments already shown, as state so the frame notices. */
+    fun seen(context: Context): StateFlow<Set<String>?> {
+        if (seenState.value == null) seenState.value = prefs(context).getStringSet("seen", null).orEmpty().toSet()
+        return seenState.asStateFlow()
+    }
+
+    fun markSeen(context: Context, id: String) {
+        val now = seen(context).value.orEmpty()
+        if (id in now) return
+        val next = now + id
+        prefs(context.applicationContext).edit().putStringSet("seen", next).apply()
+        seenState.value = next
+    }
+
+    /** Lets go of what's held in memory (a fresh start: tests; clearing PRISM's data does the rest). */
+    internal fun forget() { seenState.value = null; onState.value = null; saying.value = null }
+
+    /** A moment's tip waiting to be said ([moments]); the frame shows it when it's quiet. */
+    val saying = MutableStateFlow<Tip?>(null)
+
+    /** The moment [id] happened: its tip is said once, ever (not with tips off). */
+    fun say(context: Context, id: String) {
+        val tip = moments.firstOrNull { it.id == id } ?: return
+        if (on(context).value == false || id in seen(context).value.orEmpty()) return
+        saying.value = tip
+    }
+
+    /** An inline card was closed now. */
+    fun closeInline(context: Context, id: String, now: Long = System.currentTimeMillis()) =
+        prefs(context).edit().putLong("inline.$id", now).apply()
+
+    /** Whether the inline card [id] shows: until it's closed; a warning ([days]) comes back that long after. */
+    fun inlineOpen(context: Context, id: String, days: Int? = null, now: Long = System.currentTimeMillis()): Boolean {
+        val at = prefs(context).getLong("inline.$id", 0L)
+        return at == 0L || (days != null && now - at > days * 86_400_000L)
+    }
+
     fun later(context: Context, tip: Tip) = add(context, "later", tip.id)
     fun never(context: Context, tip: Tip) = add(context, "never", tip.id)
 
@@ -253,14 +367,15 @@ internal object Tips {
 }
 
 /**
- * The tip card (2.0.1 part 5): a light bulb, the words, then Later, Never show and Guide (or Got it). It rises above
- * the tab bar like the mini player; a sideways swipe sends it off (as Later).
+ * The tip card (2.0.1 part 5; 2.0.1 part 5b: the owner's design): the tip's mark, its title and words, ✕ (Later) in the
+ * corner, then Never show and Guide (or Got it). A moment's tip ([Tips.moments]) has Got it only. It rises above the tab
+ * bar like the mini player; a sideways swipe sends it off (as Later).
  */
 @Composable
-internal fun TipCard(text: String, guide: Boolean, onLater: () -> Unit, onNever: () -> Unit, onGuide: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(PrismRadius.card)
+internal fun TipCard(tip: Tip, text: String, onLater: () -> Unit, onNever: () -> Unit, onGuide: () -> Unit, modifier: Modifier = Modifier) {
     val slide = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
+    val moment = Tips.moments.any { it.id == tip.id }
     Column(modifier.fillMaxWidth()
         .graphicsLayer { translationX = slide.value; alpha = (1f - abs(slide.value) / (size.width.coerceAtLeast(1f) * 0.8f)).coerceIn(0f, 1f) }
         .pointerInput(Unit) {
@@ -274,19 +389,57 @@ internal fun TipCard(text: String, guide: Boolean, onLater: () -> Unit, onNever:
             ) { change, dx -> change.consume(); scope.launch { slide.snapTo(slide.value + dx) } }
         }
         .semantics { paneTitle = "Tip" }
-        .glass(shape, Prism.glass)
-        .padding(start = PrismSpace.l, end = PrismSpace.s, top = PrismSpace.m, bottom = PrismSpace.xs),
-        verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
-        Row(Modifier.padding(end = PrismSpace.s), horizontalArrangement = Arrangement.spacedBy(PrismSpace.m), verticalAlignment = Alignment.Top) {
-            Box(Modifier.size(32.dp).background(PrismColors.Accent.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
-                PrismIcon(R.drawable.ic_lightbulb, null, size = 18.dp, tint = PrismColors.Accent)
-            }
-            PrismText(text, Modifier.weight(1f).padding(top = 5.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = Prism.type.body, maxLines = 3)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PrismSpace.xxs, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-            GlassButton("Later", onLater, kind = ButtonKind.Quiet)
-            GlassButton("Never show", onNever, kind = ButtonKind.Quiet)
-            GlassButton(if (guide) "Guide" else "Got it", onGuide, kind = ButtonKind.Primary)
+        .glass(RoundedCornerShape(PrismRadius.tile), Prism.glass)
+        .padding(start = PrismSpace.l, end = PrismSpace.xs, top = PrismSpace.m, bottom = PrismSpace.xs)) {
+        TipBody(tip.kind, tip.title, text, onClose = onLater, closeLabel = if (moment) "Close tip" else "Later") {
+            if (!moment) TipAction("Never show", onNever, strong = false)
+            TipAction(if (tip.guide != null && !moment) "Guide" else "Got it", onGuide, kind = tip.kind)
         }
     }
+}
+
+/** An inline tip card ([TipInline]) that stays in its page until closed; a warning's ([days]) returns after that long. */
+@Composable
+internal fun InlineTip(id: String, kind: TipKind, title: String, text: String, modifier: Modifier = Modifier, days: Int? = null,
+    action: String? = null, onAction: (() -> Unit)? = null) {
+    val context = LocalContext.current
+    val on by remember { Tips.on(context) }.collectAsState()
+    var open by remember(id) { mutableStateOf(Tips.inlineOpen(context, id, days)) }
+    if (on == false || !open) return
+    TipInline(kind, title, text, onClose = { Tips.closeInline(context, id); open = false }, modifier, action, onAction)
+}
+
+/** A spotlight walk under way (a side's first visit, or Guide's spot): its steps and which one shows. */
+internal data class TipWalk(val id: String, val steps: List<TipStep>, val at: Int = 0, val patience: Long = 700) {
+    fun next(): TipWalk? = if (at + 1 < steps.size) copy(at = at + 1) else null
+}
+
+/**
+ * The layer over the app for the spotlight and the floating tips (2.0.1 part 5b), at the window's corner so the spots'
+ * places line up. A step whose spot isn't on screen is passed over; a floating tip goes when its spot does.
+ */
+@Composable
+internal fun TipLayer(anchors: TipAnchors, bubble: PageTip?, walk: TipWalk?, onBubbleDone: () -> Unit, onWalk: (TipWalk?) -> Unit) {
+    if (walk != null) {
+        val step = walk.steps[walk.at]
+        val rect = anchors.of(step.anchor)
+        if (rect != null) {
+            androidx.compose.runtime.key(walk.id, walk.at) {
+                TipSpotlight(rect, walk.at, walk.steps.size, step.title, step.text, onNext = { onWalk(walk.next()) }, onSkip = { onWalk(null) })
+            }
+        } else LaunchedEffect(walk) { delay(walk.patience); if (anchors.of(step.anchor) == null) onWalk(walk.next()) }
+        return
+    }
+    if (bubble == null) return
+    val rect = anchors.of(bubble.step.anchor)
+    if (rect == null) {
+        LaunchedEffect(bubble) { delay(300); if (anchors.of(bubble.step.anchor) == null) onBubbleDone() }
+        return
+    }
+    androidx.compose.runtime.key(bubble.id) {
+        TipBubble(rect, keepClear = 96.dp) {
+            TipBody(bubble.kind, bubble.step.title, bubble.step.text, onClose = onBubbleDone) { TipAction("Got it", onBubbleDone, kind = bubble.kind) }
+        }
+    }
+    LaunchedEffect(bubble) { delay(15_000); onBubbleDone() }
 }

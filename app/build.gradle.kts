@@ -159,6 +159,9 @@ android {
             // Robolectric installs Conscrypt as a JVM-wide security provider, which breaks the desktop
             // TLS used by the real-HTTPS tests if they share a JVM. One JVM per test class keeps them apart.
             it.forkEvery = 1
+            // 2.0.1 part 5b (owner: "the full suite takes a lot of time"): those JVMs run side by side, half the
+            // processors' worth (2 in the cloud). The tests' servers take free ports, so they don't meet.
+            it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
             it.systemProperty("sun.net.http.allowRestrictedHeaders", "true")
             it.systemProperty("prism.screenshots", layout.buildDirectory.dir("screenshots").get().asFile.path)
         }

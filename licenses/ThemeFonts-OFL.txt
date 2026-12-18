@@ -41,6 +41,14 @@ Added in rc19 (the night themes Obsidian, Velvet, Tide, Aurora, Indigo, Cognac a
 - overpass: Copyright 2021 The Overpass Project Authors (https://github.com/RedHatOfficial/Overpass)
 - public-sans: Copyright 2015 The Public Sans Project Authors (https://github.com/uswds/public-sans)
 
+Added in 2.0.1 (modern faces for Matcha, Murano, Gallery, Obsidian, Indigo and Cognac; from Fontsource 5.3), with
+outfit, sora, space-grotesk and unbounded (notices above and below) back in the app:
+- lexend: Copyright 2019 The Lexend Project Authors (https://github.com/googlefonts/lexend)
+- epilogue: Copyright 2020 The Epilogue Project Authors (https://github.com/Etcetera-Type-Co/Epilogue)
+
+Kept in removed_features/fonts-2.0.1/ since 2.0.1 (not in the app since then): fraunces, bodoni-moda, newsreader,
+instrument-serif, cinzel, zilla-slab, young-serif (notices above).
+
 Kept in removed_features/themes-rc19/ with the night themes retired in rc19 (not in the app since then): anton,
 big-shoulders-display, space-grotesk, manrope, dm-serif-display, bebas-neue, figtree, outfit (notices above).
 

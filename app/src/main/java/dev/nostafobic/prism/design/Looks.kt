@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
@@ -59,22 +58,15 @@ private fun family(vararg fonts: Pair<Int, FontWeight>) = FontFamily(fonts.map {
 
 private val Archivo = family(R.font.theme_archivo_400 to FontWeight.Normal, R.font.theme_archivo_600 to FontWeight.SemiBold, R.font.theme_archivo_700 to FontWeight.Bold)
 private val ArchivoBlack = family(R.font.theme_archivo_black_400 to FontWeight.Normal)
-private val InstrumentSerif = FontFamily(Font(R.font.theme_instrument_serif_400, FontWeight.Normal),
-    Font(R.font.theme_instrument_serif_400_italic, FontWeight.Normal, FontStyle.Italic))
-private val Fraunces = family(R.font.theme_fraunces_600 to FontWeight.SemiBold, R.font.theme_fraunces_700 to FontWeight.Bold)
 private val DmSans = family(R.font.theme_dm_sans_400 to FontWeight.Normal, R.font.theme_dm_sans_600 to FontWeight.SemiBold, R.font.theme_dm_sans_700 to FontWeight.Bold)
 // rc12: the seven themes from the owner's palette shots (N-276), Google Fonts under the SIL OFL (licenses/ThemeFonts-OFL.txt).
 private val Rubik = family(R.font.theme_rubik_400 to FontWeight.Normal, R.font.theme_rubik_600 to FontWeight.SemiBold, R.font.theme_rubik_700 to FontWeight.Bold,
     R.font.theme_rubik_900 to FontWeight.Black)
-private val BodoniModa = family(R.font.theme_bodoni_moda_400 to FontWeight.Normal)
-private val Newsreader = family(R.font.theme_newsreader_400 to FontWeight.Normal, R.font.theme_newsreader_600 to FontWeight.SemiBold,
-    R.font.theme_newsreader_700 to FontWeight.Bold)
 private val BarlowCondensed = family(R.font.theme_barlow_condensed_800 to FontWeight.ExtraBold)
 private val Barlow = family(R.font.theme_barlow_400 to FontWeight.Normal, R.font.theme_barlow_600 to FontWeight.SemiBold, R.font.theme_barlow_700 to FontWeight.Bold)
 private val Jost = family(R.font.theme_jost_400 to FontWeight.Normal, R.font.theme_jost_600 to FontWeight.SemiBold, R.font.theme_jost_700 to FontWeight.Bold)
 // rc19: the seven night themes (N-287), the owner's picks from two pairs each; Google Fonts under the SIL OFL, from
 // Fontsource (licenses/ThemeFonts-OFL.txt).
-private val Cinzel = family(R.font.theme_cinzel_600 to FontWeight.SemiBold)
 private val HankenGrotesk = family(R.font.theme_hanken_grotesk_400 to FontWeight.Normal, R.font.theme_hanken_grotesk_600 to FontWeight.SemiBold,
     R.font.theme_hanken_grotesk_700 to FontWeight.Bold)
 private val Quicksand = family(R.font.theme_quicksand_700 to FontWeight.Bold)
@@ -82,10 +74,8 @@ private val NunitoSans = family(R.font.theme_nunito_sans_400 to FontWeight.Norma
     R.font.theme_nunito_sans_700 to FontWeight.Bold)
 private val Syne = family(R.font.theme_syne_700 to FontWeight.Bold)
 private val Inter = family(R.font.theme_inter_400 to FontWeight.Normal, R.font.theme_inter_600 to FontWeight.SemiBold, R.font.theme_inter_700 to FontWeight.Bold)
-private val ZillaSlab = family(R.font.theme_zilla_slab_700 to FontWeight.Bold)
 private val WorkSans = family(R.font.theme_work_sans_400 to FontWeight.Normal, R.font.theme_work_sans_600 to FontWeight.SemiBold,
     R.font.theme_work_sans_700 to FontWeight.Bold)
-private val YoungSerif = family(R.font.theme_young_serif_400 to FontWeight.Normal)
 private val Karla = family(R.font.theme_karla_400 to FontWeight.Normal, R.font.theme_karla_600 to FontWeight.SemiBold, R.font.theme_karla_700 to FontWeight.Bold)
 private val Overpass = family(R.font.theme_overpass_800 to FontWeight.ExtraBold)
 // rc30 (owner: Linen's and Velvet's fonts "looks cheap, use bold, modern fonts"): Linen's Instrument Serif + Instrument
@@ -99,6 +89,18 @@ private val Figtree = family(R.font.theme_figtree_400 to FontWeight.Normal, R.fo
     R.font.theme_figtree_700 to FontWeight.Bold)
 private val PublicSans = family(R.font.theme_public_sans_400 to FontWeight.Normal, R.font.theme_public_sans_600 to FontWeight.SemiBold,
     R.font.theme_public_sans_700 to FontWeight.Bold)
+// 2.0.1 part 5b (owner: the serif themes look "old-fashioned, change it to modern fonts"; all six, N-322): Matcha's
+// Fraunces, Murano's Bodoni Moda + Newsreader, Gallery's Instrument Serif, Obsidian's Cinzel, Indigo's Zilla Slab and
+// Cognac's Young Serif give way to modern sans faces, sized so a page title stays as wide as before
+// (removed_features/fonts-2.0.1). Outfit, Sora, Space Grotesk and Unbounded are the retired themes' TTFs; Lexend and
+// Epilogue are new, from Fontsource 5.3 (licenses/ThemeFonts-OFL.txt).
+private val Outfit = family(R.font.theme_outfit_400 to FontWeight.Normal, R.font.theme_outfit_600 to FontWeight.SemiBold,
+    R.font.theme_outfit_700 to FontWeight.Bold)
+private val Sora = family(R.font.theme_sora_600 to FontWeight.SemiBold)
+private val SpaceGrotesk = family(R.font.theme_space_grotesk_700 to FontWeight.Bold)
+private val Unbounded = family(R.font.theme_unbounded_600 to FontWeight.SemiBold)
+private val Lexend = family(R.font.theme_lexend_700 to FontWeight.Bold)
+private val Epilogue = family(R.font.theme_epilogue_800 to FontWeight.ExtraBold)
 
 /**
  * A theme's type: a display face for page titles and dialog titles, a text face for everything else. [caps] sets page
@@ -109,19 +111,19 @@ enum class ThemeType(val display: FontFamily?, val text: FontFamily?, val weight
     Classic(null, null, FontWeight.Bold, false, 34.sp, 22.sp, (-1.4).sp),
     CremaType(ArchivoBlack, Archivo, FontWeight.Normal, true, 32.sp, 21.sp, (-0.8).sp),
     LinenType(BricolageGrotesque, Manrope, FontWeight.ExtraBold, false, 38.sp, 25.sp, (-1.0).sp),
-    MatchaType(Fraunces, DmSans, FontWeight.Bold, false, 36.sp, 23.sp, (-1.0).sp),
+    MatchaType(Outfit, DmSans, FontWeight.Bold, false, 38.sp, 24.sp, (-1.0).sp),
     // rc12 (N-276): from the lettering in the owner's mock-ups.
     ZestType(Rubik, Rubik, FontWeight.Black, true, 44.sp, 24.sp, (-1.0).sp),
-    MuranoType(BodoniModa, Newsreader, FontWeight.Normal, false, 42.sp, 26.sp, (-0.8).sp),
+    MuranoType(Sora, Outfit, FontWeight.SemiBold, false, 36.sp, 23.sp, (-0.8).sp),
     PitlaneType(BarlowCondensed, Barlow, FontWeight.ExtraBold, true, 48.sp, 26.sp, (-0.2).sp),
-    GalleryType(InstrumentSerif, Jost, FontWeight.Normal, true, 48.sp, 27.sp, (-0.6).sp),
+    GalleryType(SpaceGrotesk, Jost, FontWeight.Bold, true, 36.sp, 23.sp, (-0.4).sp),
     // rc19 (N-287): the seven night themes.
-    ObsidianType(Cinzel, HankenGrotesk, FontWeight.SemiBold, true, 34.sp, 22.sp, 1.2.sp),
+    ObsidianType(Unbounded, HankenGrotesk, FontWeight.SemiBold, true, 30.sp, 20.sp, 0.sp),
     VelvetType(PlusJakartaSans, Figtree, FontWeight.ExtraBold, false, 38.sp, 25.sp, (-1.0).sp),
     TideType(Quicksand, NunitoSans, FontWeight.Bold, false, 38.sp, 24.sp, (-0.8).sp),
     AuroraType(Syne, Inter, FontWeight.Bold, false, 36.sp, 23.sp, (-1.0).sp),
-    IndigoType(ZillaSlab, WorkSans, FontWeight.Bold, false, 40.sp, 25.sp, (-0.6).sp),
-    CognacType(YoungSerif, Karla, FontWeight.Normal, false, 38.sp, 24.sp, (-0.8).sp),
+    IndigoType(Lexend, WorkSans, FontWeight.Bold, false, 36.sp, 23.sp, (-0.8).sp),
+    CognacType(Epilogue, Karla, FontWeight.ExtraBold, false, 36.sp, 23.sp, (-1.0).sp),
     SlateType(Overpass, PublicSans, FontWeight.ExtraBold, true, 38.sp, 23.sp, 0.2.sp);
 
     /** The full type set for this theme; Classic is PRISM's Geist set, unchanged. */

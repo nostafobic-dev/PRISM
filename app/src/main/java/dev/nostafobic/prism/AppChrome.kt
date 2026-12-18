@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
@@ -67,6 +68,7 @@ import dev.nostafobic.prism.cloud.CloudProblem
 import dev.nostafobic.prism.cloud.CloudProfile
 import dev.nostafobic.prism.cloud.onForeground
 import dev.nostafobic.prism.cloud.reconnect
+import dev.nostafobic.prism.design.tipAnchor
 import dev.nostafobic.prism.design.ButtonKind
 import dev.nostafobic.prism.design.GlassButton
 import dev.nostafobic.prism.design.GlassDialog
@@ -251,12 +253,22 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     val tipsOn by remember { Tips.on(context) }.collectAsState()
     var tip by remember { mutableStateOf<Tip?>(null) }
     var tipWords by remember { mutableStateOf("") }
+    // 2.0.1 part 5b (the owner's tip designs): the spots tips point at, the spotlight walk (a side's first visit, or
+    // Guide's spot) and the floating tip on screen. One tip of any kind at a time; a launch with a walk or a floating
+    // tip gets no tip card too.
+    val tipAnchors = remember { dev.nostafobic.prism.design.TipAnchors() }
+    var tipWalk by remember { mutableStateOf<TipWalk?>(null) }
+    var pageTip by remember { mutableStateOf<PageTip?>(null) }
+    var autoTipped by remember { mutableStateOf(false) }
+    val tipsSeen by remember { Tips.seen(context) }.collectAsState()
+    fun tipQuiet() = tipsOn == true && !you && !tour && !viewer.open && !playing && prefs.toured && prefs.sideHint
     LaunchedEffect(Unit) {
         if (!Tips.considerOnce()) return@LaunchedEffect
         val launch = Tips.launched(context)
         if (launch < 2) return@LaunchedEffect
         kotlinx.coroutines.delay(Tips.DELAY_MS)
-        androidx.compose.runtime.snapshotFlow { tipsOn == true && !you && !tour && !viewer.open && !playing && prefs.toured && prefs.sideHint }.first { it }
+        androidx.compose.runtime.snapshotFlow { tipQuiet() && tipWalk == null && pageTip == null }.first { it }
+        if (autoTipped) return@LaunchedEffect
         val facts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Tips.facts(context, store) }
         val book = Tips.book(context)
         val chosen = Tips.choose(Tips.all, facts, book, launch, System.currentTimeMillis()) ?: return@LaunchedEffect
@@ -265,14 +277,49 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
         tip = chosen
     }
     // Left alone, a tip goes after a while, as Later (it comes back another day in other words).
-    LaunchedEffect(tip) { tip?.let { t -> kotlinx.coroutines.delay(25_000); Tips.later(context, t); tip = null } }
-    LaunchedEffect(tipsOn) { if (tipsOn == false) tip = null }
+    LaunchedEffect(tip) { tip?.let { t -> kotlinx.coroutines.delay(25_000); if (t !in Tips.moments) Tips.later(context, t); tip = null } }
+    LaunchedEffect(tipsOn) { if (tipsOn == false) { tip = null; tipWalk = null; pageTip = null } }
+    // A side's first visit walks through it; a spot seen for the first time gets its floating tip. Each once, ever, and
+    // only once the page has settled with the spot on screen.
+    LaunchedEffect(side) {
+        androidx.compose.runtime.snapshotFlow {
+            if (!tipQuiet() || tip != null || tipWalk != null || pageTip != null) null else {
+                val seen = tipsSeen.orEmpty()
+                val steps = Tips.walks[side]
+                val walkId = "walk:${side.name}"
+                if (steps != null && walkId !in seen && tipAnchors.of(steps.first().anchor) != null) TipWalk(walkId, steps)
+                else Tips.pages.firstOrNull { it.id !in seen && tipAnchors.of(it.step.anchor) != null }
+            }
+        }.collectLatest { next ->
+            if (next == null) return@collectLatest
+            kotlinx.coroutines.delay(1_200)
+            when (next) {
+                is TipWalk -> if (tipAnchors.of(next.steps.first().anchor) != null) { Tips.markSeen(context, next.id); autoTipped = true; tipWalk = next }
+                is PageTip -> if (tipAnchors.of(next.step.anchor) != null) { Tips.markSeen(context, next.id); autoTipped = true; pageTip = next }
+            }
+        }
+    }
+    // A moment's tip (all set, heads up) once its moment comes, after the toast that usually comes with it.
+    val saying by Tips.saying.collectAsState()
+    LaunchedEffect(saying) {
+        val t = saying ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(3_500)
+        androidx.compose.runtime.snapshotFlow { tipQuiet() && tip == null && tipWalk == null }.first { it }
+        Tips.markSeen(context, t.id)
+        Tips.saying.value = null
+        pageTip = null
+        tipWords = t.text
+        tip = t
+    }
     // Tips about a tab retire once you've been there; the link tip once something downloads.
     LaunchedEffect(page) {
         when (page) {
             Destination.FilesApps -> Tips.used(context, "apps")
             Destination.HubShare -> Tips.used(context, "share")
             Destination.HubBroadcast -> Tips.used(context, "broadcast")
+            Destination.FilesSearch -> Tips.used(context, "search")
+            Destination.CloudSearch -> Tips.used(context, "cloudSearch")
+            Destination.Library -> Tips.used(context, "library")
             else -> Unit
         }
     }
@@ -280,15 +327,23 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     fun tipGuide(t: Tip) {
         Tips.used(context, t.id)
         tip = null
+        if (t in Tips.moments) return
         when (val g = t.guide) {
             is TipGuide.Tab -> { if (g.clipboard) ShareNav.clipboard.value = true; go(g.to) }
             TipGuide.You -> you = true
-            null -> Unit
+            TipGuide.Here, null -> Unit
+        }
+        // 2.0.1 part 5b: once there, a spotlight rings the spot (its floating tip has said its piece then).
+        t.spot?.let { spot ->
+            Tips.pages.filter { it.step.anchor == spot.anchor }.forEach { Tips.markSeen(context, it.id) }
+            pageTip = null
+            tipWalk = TipWalk("guide:${t.id}", listOf(spot), patience = 2_500)
         }
     }
     val shownLook = dev.nostafobic.prism.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)
     PrismTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), look = shownLook) {
-        androidx.compose.runtime.CompositionLocalProvider(LocalImageViewer provides viewer, dev.nostafobic.prism.design.LocalFlyFx provides fly) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalImageViewer provides viewer, dev.nostafobic.prism.design.LocalFlyFx provides fly,
+            dev.nostafobic.prism.design.LocalTipAnchors provides tipAnchors) {
         dev.nostafobic.prism.design.PrismSystemBars()
         // beta87: the app icon's questions, and the icon following Day and Night when that's on.
         androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.prism.design.LocalToast provides toast) {
@@ -314,7 +369,7 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                 // rc8: a red dot on the sides button while a tab on another side has one.
                 topStart = {
                     Box {
-                        SideButton(side, page, sides, quiet)
+                        Box(Modifier.tipAnchor("top.side")) { SideButton(side, page, sides, quiet) }
                         if (lit.any { it.side != side }) Box(Modifier.align(Alignment.TopEnd).size(9.dp)
                             .semantics { contentDescription = "Something new on another side" }
                             .background(PrismColors.Critical, CircleShape))
@@ -331,7 +386,7 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                         // that ring became the mark for every job, all sides; a tap grows it into their window.
                         JobsMark(jobs, jobsUi, gap = PrismSpace.s)
                         // beta25: day, night or follow the phone, right in the top bar.
-                        ThemeSwitch(prefs.theme, Modifier.padding(end = PrismSpace.s)) { value ->
+                        ThemeSwitch(prefs.theme, Modifier.padding(end = PrismSpace.s).tipAnchor("top.theme")) { value ->
                             store.setPreferences { it.copy(theme = value) }
                             // beta87 (owner): the icon is offered for the theme now showing, or (Auto) asked to follow.
                             AppIcons.themeChosen(context, value, prefs.dayLook, prefs.nightLook)
@@ -345,8 +400,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                 // rc11: a side picked in the sides menu arrives under the grown piece, with no prism turn.
                 instantTurn = { sides.instant },
                 tip = tip?.let { t -> { modifier ->
-                    TipCard(tipWords, t.guide != null, modifier = modifier,
-                        onLater = { Tips.later(context, t); tip = null },
+                    TipCard(t, tipWords, modifier = modifier,
+                        onLater = { if (t !in Tips.moments) Tips.later(context, t); tip = null },
                         onNever = { Tips.never(context, t); tip = null; toast.show("That tip won't show again. You › Tips turns them all off.") },
                         onGuide = { tipGuide(t) })
                 } },
@@ -378,6 +433,8 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
             if (!prefs.sideHint && prefs.toured) SideHint { store.setPreferences { it.copy(sideHint = true) } }
             ImageViewer(viewer)
             dev.nostafobic.prism.design.FlyFxHost(fly)
+            // 2.0.1 part 5b: the spotlight and the floating tips, over the frame.
+            TipLayer(tipAnchors, pageTip, tipWalk, onBubbleDone = { pageTip = null }, onWalk = { tipWalk = it })
         }
         if (you) YouSheet(store, prefs, profile, problem, side, { you = false },
             cloudSettings = { you = false; go(Destination.CloudSettings) },
@@ -735,7 +792,7 @@ internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfil
     val tipsContext = androidx.compose.ui.platform.LocalContext.current
     val tipsOn by remember { Tips.on(tipsContext) }.collectAsState()
     SectionCard("Tips", icon = R.drawable.ic_lightbulb) {
-        ToggleRow("Show tips", "Now and then, a short tip about something PRISM can do. One a day at most, never for what you already use.",
+        ToggleRow("Show tips", "A short walk the first time you open each side, a pointer to new things, and a tip card a day at most. Never for what you already use.",
             tipsOn != false, { Tips.setOn(tipsContext, it) }, icon = R.drawable.ic_lightbulb)
     }
     SectionCard("About PRISM", detail = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", icon = R.drawable.ic_info) {

@@ -154,8 +154,9 @@ class Rc19Test {
 
     @Test fun theNightThemesFontsAreBundledWithTheirLicence() {
         val licence = File("../licenses/ThemeFonts-OFL.txt").readText()
+        // 2.0.1 part 5b: Obsidian, Indigo and Cognac moved to Unbounded, Lexend and Epilogue (Part5bTest).
         listOf("cinzel", "hanken-grotesk", "cormorant-garamond", "mulish", "quicksand", "nunito-sans", "syne", "inter",
-            "zilla-slab", "work-sans", "young-serif", "karla", "overpass", "public-sans").forEach { assertTrue(it, licence.contains("- $it:")) }
+            "zilla-slab", "work-sans", "young-serif", "karla", "overpass", "public-sans", "unbounded", "lexend", "epilogue").forEach { assertTrue(it, licence.contains("- $it:")) }
         added.map { PrismLooks.of(it) }.forEach { look ->
             val (display, text) = WebThemes.faces.getValue(look.type)
             (display + text).forEach { face -> context.resources.openRawResource(face.res).use { assertTrue(face.name, it.read() >= 0) } }

@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.nostafobic.prism.design.tipAnchor
 import dev.nostafobic.prism.design.ButtonKind
 import dev.nostafobic.prism.design.GlassButton
 import dev.nostafobic.prism.design.GlassPanel
@@ -121,8 +122,11 @@ internal fun AlbumsTitleButton(title: String, onClick: () -> Unit, chip: (@Compo
             // 2.0.1 part 5: opening the albums retires their tip.
             val context = androidx.compose.ui.platform.LocalContext.current
             val open = { Tips.used(context, "albums"); onClick() }
-            if (fits) dev.nostafobic.prism.design.GlassPillButton(R.drawable.ic_albums, "Albums", open)
-            else dev.nostafobic.prism.design.GlassIconButton(R.drawable.ic_albums, "Albums", open)
+            // 2.0.1 part 5b: the first time it shows, a floating tip points at it (Tips.pages).
+            Box(Modifier.tipAnchor("images.albums")) {
+                if (fits) dev.nostafobic.prism.design.GlassPillButton(R.drawable.ic_albums, "Albums", open)
+                else dev.nostafobic.prism.design.GlassIconButton(R.drawable.ic_albums, "Albums", open)
+            }
             chip?.invoke()
         }
     }

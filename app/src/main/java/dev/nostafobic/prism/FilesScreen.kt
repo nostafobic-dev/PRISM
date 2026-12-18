@@ -49,6 +49,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.nostafobic.prism.design.TipKind
+import dev.nostafobic.prism.design.tipAnchor
 import dev.nostafobic.prism.design.partSlide
 import dev.nostafobic.prism.design.toneCard
 import dev.nostafobic.prism.design.SkeletonRow
@@ -138,9 +140,24 @@ internal fun FilesScreen(store: GrabStore, prefs: Preferences, tab: Destination,
         else -> if (!granted) AccessGate(tab.label) else when (tab) {
             Destination.FilesSearch -> FilesSearchPage(prefs)
             Destination.FilesClean -> CleanPage(prefs)
-            else -> PhoneBrowser(prefs, "Browse", "Everything on this phone, by kind and by folder.")
+            else -> PhoneBrowser(prefs, "Browse", "Everything on this phone, by kind and by folder.",
+                homeExtra = { LowSpaceTip { go(Destination.FilesClean) } })
         }
     }
+}
+
+/**
+ * 2.0.1 part 5b: a warning card on Files' home while this phone has under a tenth of its storage free, with Clean one tap
+ * away. Closed, it comes back a week later if space is still short.
+ */
+@Composable
+private fun LowSpaceTip(onClean: () -> Unit) {
+    val context = LocalContext.current
+    val (used, total) = remember { PhoneFiles.space() }
+    if (total <= 0L || total - used > total / 10) return
+    InlineTip("lowSpace", TipKind.Warning, "Running low on space",
+        "Only ${Formatter.formatShortFileSize(context, total - used)} left on this phone. Clean can find big files and duplicates to remove.",
+        Modifier.padding(bottom = PrismSpace.m), days = 7, action = "Clean", onAction = onClean)
 }
 
 /** Whether PRISM has "All files access", checked again whenever PRISM comes back (from Android's settings). */
@@ -345,7 +362,7 @@ private fun StorageCard(used: Long, total: Long) {
     val p = dev.nostafobic.prism.design.Prism.palette
     // beta79 (owner chose the Cloud card's new look for this one too): the theme's own tones.
     Column(
-        Modifier.entrance().fillMaxWidth().then(Modifier.toneCard(RoundedCornerShape(PrismRadius.card))).padding(PrismSpace.xl),
+        Modifier.entrance().fillMaxWidth().tipAnchor("files.storage").then(Modifier.toneCard(RoundedCornerShape(PrismRadius.card))).padding(PrismSpace.xl),
         verticalArrangement = Arrangement.spacedBy(PrismSpace.s),
     ) {
         PrismText("Phone storage", style = Prism.type.callout, color = p.muted)
@@ -1142,6 +1159,10 @@ private fun LargeFiles(prefs: Preferences) {
     val chosen = files.orEmpty().filter { it.path in selected }
     PrismLazyPage {
         item(key = "title") { LargeTitle("Clean", "Free space: the biggest files, and copies of the same file.") }
+        // 2.0.1 part 5b: an inline tip until it's closed (in either panel).
+        item(key = "tip") {
+            InlineTip("clean", TipKind.Info, "Nothing goes without asking", "Clean only lists files. Nothing is deleted until you pick it and confirm.")
+        }
         item(key = "summary") {
             val list = files
             GlassPanel {
@@ -1209,6 +1230,10 @@ private fun Duplicates() {
     val chosen = groups.orEmpty().flatten().filter { it.path in selected }
     PrismLazyPage {
         item(key = "title") { LargeTitle("Clean", "Free space: the biggest files, and copies of the same file.") }
+        // 2.0.1 part 5b: an inline tip until it's closed (in either panel).
+        item(key = "tip") {
+            InlineTip("clean", TipKind.Info, "Nothing goes without asking", "Clean only lists files. Nothing is deleted until you pick it and confirm.")
+        }
         item(key = "panel") {
             GlassPanel(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f))) {
                 SectionTitle("Duplicate files", groups?.let { list ->

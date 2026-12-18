@@ -31,6 +31,7 @@ import dev.nostafobic.prism.cloud.Cloud
 import dev.nostafobic.prism.cloud.CloudNode
 import dev.nostafobic.prism.cloud.deletePhoneBackups
 import dev.nostafobic.prism.cloud.refresh
+import dev.nostafobic.prism.design.tipAnchor
 import dev.nostafobic.prism.design.ToggleRow
 import dev.nostafobic.prism.cloud.forgetCloudKey
 import dev.nostafobic.prism.cloud.forgetSafeKey
@@ -131,7 +132,7 @@ private fun PhoneSpacePanel(cloud: Cloud) {
                     checking = null
                     if (list.isEmpty()) toast.show(if (many) "Nothing to free: no file on this phone has a copy in your accounts' clouds" else "Nothing to free: no file on this phone has a copy in your cloud") else found = list
                 }
-            }, Modifier.weight(1f), icon = R.drawable.ic_clean, kind = ButtonKind.Primary, enabled = granted && checking == null && (many || cloud.engine != null))
+            }, Modifier.weight(1f).tipAnchor("cloud.freeUp"), icon = R.drawable.ic_clean, kind = ButtonKind.Primary, enabled = granted && checking == null && (many || cloud.engine != null))
             if (freed.isNotEmpty()) GlassButton("Bring back", { bringing = true }, Modifier.weight(1f), icon = R.drawable.ic_download, kind = ButtonKind.Secondary)
         }
         GlassButton(if (looking) "Looking…" else "Delete this phone's backups", {

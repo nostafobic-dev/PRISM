@@ -460,7 +460,7 @@ class Beta91HubTest {
                 assertEquals(200, responseCode); assertTrue(contentType.startsWith("text/css"))
                 assertEquals(css, inputStream.bufferedReader().readText()); disconnect()
             }
-            server.open("/font/theme_fraunces_700.ttf").run {
+            server.open("/font/theme_outfit_700.ttf").run {
                 assertEquals(200, responseCode); assertEquals("font/ttf", contentType); assertTrue(inputStream.readBytes().size > 1000); disconnect()
             }
             assertEquals(404, server.status("/font/hub.css.ttf", null))

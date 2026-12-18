@@ -194,6 +194,8 @@ fun GlassTabBar(
                         // left, its label cut short with "…" if it must be, so an icon is never squeezed.
                         .then(if (active) Modifier.weight(1f, fill = false) else Modifier)
                         .fillMaxHeight()
+                        // 2.0.1 part 5b: a tip can point at a tab (TipKit.kt).
+                        .tipAnchor("tab:${tab.key}")
                         // rc25 (owner: "when I swipe to switch tabs, some buttons got smaller and curved … the broadcast
                         // tab logo in hub"; N-298): on two quick changes the tab left a moment ago is still wide, and the
                         // new lit one, given what was left, squeezed its icon and its pill clipped it round. A tab is never

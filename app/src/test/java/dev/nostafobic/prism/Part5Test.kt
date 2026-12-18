@@ -380,7 +380,7 @@ class Part5Test {
                 dev.nostafobic.prism.ui.shell.PrismScaffold(dev.nostafobic.prism.ui.shell.Side.Files, dev.nostafobic.prism.ui.shell.Destination.Files,
                     listOf(dev.nostafobic.prism.design.GlassTab("files", "Browse", R.drawable.ic_folder), dev.nostafobic.prism.design.GlassTab("files-clean", "Clean", R.drawable.ic_clean)),
                     {}, dev.nostafobic.prism.design.ToastState(), dev.nostafobic.prism.ui.shell.TitleCollapse(), {}, {},
-                    tip = { m -> TipCard("Did you know PRISM can back up your files for you?", true, { said = "later" }, { said = "never" }, { said = "guide" }, m) }) { _ ->
+                    tip = { m -> TipCard(Tips.of("backup")!!, "Did you know PRISM can back up your files for you?", { said = "later" }, { said = "never" }, { said = "guide" }, m) }) { _ ->
                     Box(Modifier.fillMaxSize())
                 }
             }
@@ -390,14 +390,15 @@ class Part5Test {
         save(shot(), "part5-tip-dark")
         compose.onNodeWithText("Guide").performClick(); assertEquals("guide", said)
         compose.onNodeWithText("Never show").performClick(); assertEquals("never", said)
-        compose.onNodeWithText("Later").performClick(); assertEquals("later", said)
+        // 2.0.1 part 5b: Later is the ✕ in the card's corner.
+        compose.onNodeWithContentDescription("Later").performClick(); assertEquals("later", said)
     }
 
     @Test fun aGestureTipSaysGotIt() {
         compose.setContent {
             PrismTheme(dark = false) {
                 Box(Modifier.fillMaxSize().prismField(true).padding(PrismSpace.l)) {
-                    TipCard(Tips.of("seek")!!.text, Tips.of("seek")!!.guide != null, {}, {}, {}, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 120.dp))
+                    TipCard(Tips.of("seek")!!, Tips.of("seek")!!.text, {}, {}, {}, Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = 120.dp))
                 }
             }
         }

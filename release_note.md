@@ -15,7 +15,8 @@ PRISM 2.0.1 fixes bugs found in 2.0.0 and adds a few small features. It installs
 - **Solana** in About, for tips.
 - **Videos open on their own page, like YouTube.** The picture sits at the top, upright, with the video's details, quick buttons and time left below it, then your other videos two per row: from your phone, your cloud or the broadcast, wherever you played it from, with a series first. Swipe up (or the corner button) for full screen; swipe down or Back goes one step at a time: full screen, the page, then the small box.
 - **Phones pair by proving the code.** Typing a hub's address is now as safe as scanning its QR code, with no fingerprint to compare. The hub also has a name on your network, `qefto.local`, and a new default port, 31125.
-- **Tips.** Now and then, a short tip about something PRISM can do, never for what you already use. Later, Never show or Guide; You → Tips turns them off.
+- **Tips.** A short walk the first time you open each side, a small pointer the first time something new is on screen, cards in a few pages, and now and then a tip about something PRISM can do, never for what you already use. Guide takes you there and rings the spot; You → Tips turns them all off.
+- **Modern fonts** for Matcha, Murano, Gallery, Obsidian, Indigo and Cognac (their serif titles looked old).
 - **The cloud mark on videos and photos.** Files › Videos and Images show which ones are already in your cloud, as documents did.
 
 ## Fixed
