@@ -2,9 +2,9 @@
 
 Newest first.
 
-## 2.0.1-rc2 · not built yet
+## 2.0.1-rc2 · 2026-12-18 · test build
 
-The second test build of 2.0.1. It's built once parts 2 to 6 of your list are done: one APK at the end, not one per part. Part 2 is in: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address. Part 3 is in: videos open on their own page, like YouTube. Part 4 is in: phones pair by proving the code, the hub's name `qefto.local` and its new port, 31125. Part 5 is in: tips, a photo pulled down lands back in its spot in the grid, the cloud mark on Files' videos and photos, and swiping through a video by its length and your finger's speed. After it, your tip designs (floating tips, inline cards, spotlights, info/success/warning marks, more tips) and modern fonts for the six serif themes. Part 6 is in: PRISM is now QEFTO, the first build under the new name.
+The second test build of 2.0.1, and the first named **QEFTO**: PRISM's new name, with a new package, so it installs beside PRISM (see "PRISM is now QEFTO" below before you start). Signed with your key, like 2.0.0 and rc1. Not a release: you're still looking for bugs. It holds parts 2 to 6 of your list. Part 2: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address. Part 3: videos open on their own page, like YouTube. Part 4: phones pair by proving the code, the hub's name `qefto.local` and its new port, 31125. Part 5: tips, a photo pulled down lands back in its spot in the grid, the cloud mark on Files' videos and photos, and swiping through a video by its length and your finger's speed. After it, your tip designs (floating tips, inline cards, spotlights, info/success/warning marks, more tips) and modern fonts for the six serif themes. Part 6: PRISM is now QEFTO.
 
 **One progress mark for everything that takes time (3)**
 - The receive ring at the top is now the mark for every job you wait on, on every side: files going to or coming from other devices, copying, moving, compressing and deleting phone files, downloads, cloud uploads, downloads and moves, folder backups, and deleting cloud items. Its ring fills with all of them together and its icon shows the newest. A small dot under the icon means several are running.
