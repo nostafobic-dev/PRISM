@@ -48,6 +48,7 @@ class Part6Test {
             "prism-cloud-master-v1", "prism-safe-master-v1", "prism-cloud-recovery-v1", "prism-cloud-op-v1", "prism-safe-op-v1",
             "prism:op1:", "prism:sop1:", "prism:key1:", "prism:skey1:", "prism-cloud-checkpoint-v1", "prism-safe-checkpoint-v1",
             "prism-safe-index-v1", "PRISM Cloud", "[prism-cloud:v1]", "~PRISM/1\\n", "x-prism",
+            "Private storage for the PRISM app. Encrypted files and PRISM's folder list live here. Please don't post or delete messages here. \$LEGACY_MARKER",
         )
         val literal = Regex("\"((?:[^\"\\\\\\n]|\\\\.)*)\"")
         val found = mutableListOf<String>()
@@ -97,6 +98,26 @@ class Part6Test {
         assertFalse(Cloud.marked("An old PRISM Cloud, replaced on 2026-12-01. PRISM no longer opens it."))
         assertFalse(Cloud.marked(null))
         assertFalse(Cloud.marked("[qefto-cloud:v2]"))
+    }
+
+    /** Owner, after rc2: "rename the old PRISM Cloud channel to QEFTO Cloud too". Only PRISM's own words change. */
+    @Test fun theCloudPrismMadeIsRenamed() {
+        assertEquals("QEFTO Cloud" to Cloud.RENAMED_DESCRIPTION, Cloud.renaming("PRISM Cloud", Cloud.LEGACY_DESCRIPTION))
+        assertEquals("Private storage for the PRISM app. Encrypted files and PRISM's folder list live here. " +
+            "Please don't post or delete messages here. [prism-cloud:v1]", Cloud.LEGACY_DESCRIPTION)
+        // The new words keep PRISM's marker: a phone still on PRISM finds the renamed channel, and so does QEFTO.
+        assertTrue(Cloud.RENAMED_DESCRIPTION.startsWith("Private storage for the QEFTO app."))
+        assertTrue(Cloud.RENAMED_DESCRIPTION.endsWith("[prism-cloud:v1]"))
+        assertTrue(Cloud.marked(Cloud.RENAMED_DESCRIPTION))
+        // Renamed already, or named by the user: left as it is.
+        assertEquals(null to null, Cloud.renaming("QEFTO Cloud", Cloud.RENAMED_DESCRIPTION))
+        assertEquals(null to null, Cloud.renaming("My backups", "My own words [prism-cloud:v1]"))
+        assertEquals(null to Cloud.RENAMED_DESCRIPTION, Cloud.renaming("My backups", Cloud.LEGACY_DESCRIPTION))
+        assertEquals("QEFTO Cloud" to null, Cloud.renaming("PRISM Cloud", "My own words [prism-cloud:v1]"))
+        // A cloud put aside by Start over is never opened, so never renamed; its title wouldn't match anyway.
+        assertEquals(null to null, Cloud.renaming("PRISM Cloud (old)", "An old PRISM Cloud, replaced on 2026-12-01. PRISM no longer opens it."))
+        // QEFTO's own new channels need nothing.
+        assertEquals(null to null, Cloud.renaming(Cloud.CHANNEL_TITLE, null))
     }
 
     @Test fun theHubTakesBothHellos() {

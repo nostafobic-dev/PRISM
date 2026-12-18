@@ -333,6 +333,8 @@ class Cloud private constructor(internal val context: Context, val accountId: St
         internal const val CHANNEL = "channel"
         /** rc42: the channel whose photo this phone has seen to (QEFTO's logo given, or the user's own found). */
         internal const val CHANNEL_PHOTO = "channelPhoto"
+        /** 2.0.1: the channel this phone has seen renamed from PRISM's words to QEFTO's ([Cloud.renaming]), or found its own. */
+        internal const val CHANNEL_NAMED = "channelNamed"
         internal const val MASTER = "master"
         internal const val INDEX = "index"
         internal const val KEYCHAIN_SEEN = "keychain"
@@ -383,6 +385,19 @@ class Cloud private constructor(internal val context: Context, val accountId: St
 
         /** Whether a channel's description marks it as a cloud, made by QEFTO or, before the rename, by PRISM. */
         fun marked(description: String?): Boolean = description.orEmpty().let { MARKER in it || LEGACY_MARKER in it }
+
+        /** The description PRISM gave every channel it made, word for word (it never had another). */
+        const val LEGACY_DESCRIPTION = "Private storage for the PRISM app. Encrypted files and PRISM's folder list live here. Please don't post or delete messages here. $LEGACY_MARKER"
+        /** Its new words. PRISM's marker stays, so a phone still on PRISM finds the renamed channel too. */
+        const val RENAMED_DESCRIPTION = "Private storage for the QEFTO app. Encrypted files and QEFTO's folder list live here. Please don't post or delete messages here. $LEGACY_MARKER"
+
+        /**
+         * 2.0.1 (owner, after rc2: "rename the old PRISM Cloud channel to QEFTO Cloud too"): the new title and the new
+         * description for a channel PRISM made, each null when it stays as it is. Only PRISM's own words change: a name
+         * or description the user gave the channel is theirs.
+         */
+        fun renaming(title: String?, description: String?): Pair<String?, String?> =
+            (if (title == LEGACY_CHANNEL_TITLE) CHANNEL_TITLE else null) to (if (description == LEGACY_DESCRIPTION) RENAMED_DESCRIPTION else null)
 
         @SuppressLint("StaticFieldLeak")
         private val instances = java.util.concurrent.ConcurrentHashMap<String, Cloud>()

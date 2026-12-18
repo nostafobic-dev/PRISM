@@ -50,7 +50,7 @@ When a new version comes out, download its APK the same way and install it **ove
 QEFTO was called **PRISM** until 2.0.1 (package `dev.nostafobic.prism`). The name and the package changed, so Android treats QEFTO as a different app:
 
 - QEFTO installs **next to** PRISM; it doesn't replace it or take its data. It's signed with the same key.
-- In QEFTO, set things up again: your download folder, theme and Telegram sign-in. Then unlock your cloud with your **passphrase** (or **recovery key**): QEFTO opens the "PRISM Cloud" channel PRISM made, and leaves its name as it is. Your cloud files are safe in your Telegram; they don't depend on the app.
+- In QEFTO, set things up again: your download folder, theme and Telegram sign-in. Then unlock your cloud with your **passphrase** (or **recovery key**): QEFTO opens the "PRISM Cloud" channel PRISM made and renames it "QEFTO Cloud". Your cloud files are safe in your Telegram; they don't depend on the app.
 - Pair hub devices again. Both phones need QEFTO: a phone still on PRISM is told to install it.
 - What PRISM downloaded stays in **Download/PRISM**; QEFTO saves to **Download/QEFTO**.
 - Once everything works in QEFTO, **uninstall PRISM**.

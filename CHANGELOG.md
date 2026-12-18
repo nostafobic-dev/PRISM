@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2.0.1-rc3 · not built yet
+
+After rc2, your ask: the cloud PRISM made gets QEFTO's name too.
+
+**Your PRISM Cloud becomes QEFTO Cloud**
+- Once QEFTO has opened your cloud, it renames the "PRISM Cloud" channel to "QEFTO Cloud" in your Telegram, and the channel's description now says QEFTO. Telegram shows a small "channel renamed" notice in it; the cloud ignores it.
+- Only PRISM's own words change: if you named the channel or wrote its description yourself, that stays. It's done once per channel on each phone, so a name you give it later stays too.
+- A phone still on PRISM keeps finding the renamed channel (the hidden mark in its description is unchanged).
+- Privacy policy 2026-12-18.3: says so. It shows once when you open QEFTO.
+
+**Test this**
+- Open QEFTO and unlock your cloud (or just open Cloud if it's unlocked). Within a few seconds, in Telegram, the channel is called **QEFTO Cloud**, its info says "Private storage for the QEFTO app…", and there's a "channel renamed" notice in it. In QEFTO, your folders and files are all there.
+- Close and open QEFTO: nothing changes again. Rename the channel in Telegram to something of your own, open QEFTO: your name stays.
+- With a second account whose cloud PRISM made: it's renamed when you switch to it.
+- If you still have PRISM on a phone: open its Cloud. It still opens the renamed channel.
+
 ## 2.0.1-rc2 · 2026-12-18 · test build
 
 The second test build of 2.0.1, and the first named **QEFTO**: PRISM's new name, with a new package, so it installs beside PRISM (see "PRISM is now QEFTO" below before you start). Signed with your key, like 2.0.0 and rc1. Not a release: you're still looking for bugs. It holds parts 2 to 6 of your list. Part 2: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address. Part 3: videos open on their own page, like YouTube. Part 4: phones pair by proving the code, the hub's name `qefto.local` and its new port, 31125. Part 5: tips, a photo pulled down lands back in its spot in the grid, the cloud mark on Files' videos and photos, and swiping through a video by its length and your finger's speed. After it, your tip designs (floating tips, inline cards, spotlights, info/success/warning marks, more tips) and modern fonts for the six serif themes. Part 6: PRISM is now QEFTO.

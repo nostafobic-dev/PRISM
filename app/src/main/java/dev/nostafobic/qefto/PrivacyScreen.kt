@@ -50,7 +50,7 @@ import dev.nostafobic.qefto.design.rememberReducedMotion
 /** QEFTO's privacy policy (assets/privacy.md, the same text as PRIVACY.md in the repository) and the agreement to it. */
 object PrivacyPolicy {
     /** Bump with the policy's "Version" line; a new version is shown once before QEFTO continues. */
-    const val VERSION = "2026-12-18.2"
+    const val VERSION = "2026-12-18.3"
 
     fun text(context: Context): String = runCatching { context.assets.open("privacy.md").bufferedReader().use { it.readText() } }
         .getOrDefault("The privacy policy couldn't be loaded. It's in PRIVACY.md in QEFTO's source code.")

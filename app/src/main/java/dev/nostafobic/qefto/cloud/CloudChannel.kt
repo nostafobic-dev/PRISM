@@ -21,6 +21,7 @@ import org.drinkless.tdlib.TdApi
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import dev.nostafobic.qefto.cloud.Cloud.Companion.CHANNEL
+import dev.nostafobic.qefto.cloud.Cloud.Companion.CHANNEL_NAMED
 import dev.nostafobic.qefto.cloud.Cloud.Companion.CHANNEL_PHOTO
 import dev.nostafobic.qefto.cloud.Cloud.Companion.MASTER
 import dev.nostafobic.qefto.cloud.Cloud.Companion.KEYCHAIN_SEEN
@@ -240,6 +241,30 @@ private suspend fun Cloud.createChannel(client: Telegram): Long {
 }
 
 /**
+ * 2.0.1 (owner, after rc2: "rename the old PRISM Cloud channel to QEFTO Cloud too"): once the cloud is open (its key
+ * message long posted; the cloud's reader skips the "channel renamed" notice), a channel PRISM made gets QEFTO's name
+ * and words ([Cloud.renaming]). Its marker stays PRISM's, so a phone still on PRISM keeps finding it. Seen to once per
+ * channel on this phone, like the photo: a name the user gives it later stays. Not marked done when Telegram refuses or
+ * is offline, so it's tried next time.
+ */
+private suspend fun Cloud.nameChannel(chat: Long) {
+    if (secrets.plain(CHANNEL_NAMED) == chat.toString()) return
+    val client = telegram ?: return
+    try {
+        val current = client.send(TdApi.GetChat(chat))
+        val supergroup = (current.type as? TdApi.ChatTypeSupergroup)?.supergroupId ?: return
+        val (title, description) = Cloud.renaming(current.title, client.send(TdApi.GetSupergroupFullInfo(supergroup)).description)
+        if (description != null) client.send(TdApi.SetChatDescription(chat, description))
+        if (title != null) client.send(TdApi.SetChatTitle(chat, title))
+        if (title != null || description != null) QeftoLog.i("cloud", "Renamed the channel PRISM made for QEFTO")
+    } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        QeftoLog.w("cloud", "Channel not renamed: ${e.javaClass.simpleName} ${e.message}")
+        return
+    }
+    secrets.putPlain(CHANNEL_NAMED, chat.toString())
+}
+
+/**
  * rc42 (owner: "use QEFTO's default logo as the backup channel's picture"): once the cloud is open (its key message
  * already posted, so the "photo updated" notice never makes a half-made channel look used), a channel with no photo
  * gets QEFTO's default app icon. Seen to once per channel on this phone: a photo the user chose is never replaced, and
@@ -357,7 +382,7 @@ private suspend fun Cloud.open(master: ByteArray) {
         if (safeKeychain == null) runCatching { backend.texts(0).mapNotNull { CloudMessages.readKeychain(it.second, safe = true) }.lastOrNull()?.let(::foundSafe) }
         if (safeKeychain == null) safeState.value = SafePhase.NotSetUp
     }
-    scope.launch { giveChannelPhoto(backend.chatId) }
+    scope.launch { nameChannel(backend.chatId); giveChannelPhoto(backend.chatId) }
     // rc26 (owner's 8.37 GB): once opening has settled, Telegram's cache is trimmed if it's been six hours.
     scope.launch { kotlinx.coroutines.delay(90_000); trimTelegramCache() }
     // Pick up changes made on another phone as they arrive.
