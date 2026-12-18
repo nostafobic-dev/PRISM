@@ -127,6 +127,8 @@ Items 1 and 2: done in beta89 (the ball takes each theme's own colours per tab).
 
 5. **People (face recognition), like Google Photos** (owner, 2026-12-15: "keep people recognition feature in the bucket list along with those 15 questions, it's a big implementation, and it needs time"): a People section in Albums, name a person, see their photos at once. The proposal (on-device BlazeFace + SFace, Apache-2.0, ~+11 MB), the **15 questions still to answer** and the parts are in `docs/NEXT_SESSION.md` › Face recognition plan; decision record N-309 (4). Not before 2.0.0 stable.
 
+6. **PRISM's assistant character, for 2.1.0** (owner, 2026-12-17, with the 2.0.1 list, item 12: "a small interactive character which will manage all the tasks, show every report and suggest tips. It'll replace previous all indicators and progress bars … interactive and friendly … needs so much testing, specially … it won't take much resources (cpu/ram) and works perfectly in every device. Keep it in the bucket list. We'll implement the assistant character in 2.1.0"). 2.0.1 builds the parts it would take over (one progress icon and window, the Hub mark's activity, tips), so the character can later wear them. Plan: `docs/NEXT_SESSION.md` › 2.0.1 plan.
+
 ## Left: limits in what's built
 
 1. **Phone-to-phone sending runs in the app, not a service.** A long transfer continues while PRISM is in the background, but Android may stop it if the phone is short of memory; keep PRISM open for big files.

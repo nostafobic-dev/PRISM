@@ -140,12 +140,30 @@ fun PrismSheet(
         val view = LocalView.current
         // rc11: the app behind blurred by Android, as far as the card has come up.
         val blurred = crossWindowBlur(window)
+        // 2.0.1 (owner's recording: "the blur is gone if an app opens inside prism"): Android drops a window's blur of
+        // what's behind it while PRISM comes back from another app (a folder picker, a browser) and draws it again only
+        // once the move ends, so the page showed sharp for about half a second. Once PRISM has been left with the
+        // pop-up open, PRISM blurs its own page instead ([ownBlur]), set while it's hidden so it's there on return.
+        val radius = remember { intArrayOf(0) }
+        val own = remember { booleanArrayOf(false) }
+        val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+        androidx.compose.runtime.DisposableEffect(lifecycle, window, blurred) {
+            val watch = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && blurred && window != null && !own[0]) {
+                    own[0] = true
+                    ownBlur(host, radius[0]); blurBehind(window, 0)
+                }
+            }
+            lifecycle.addObserver(watch)
+            onDispose { lifecycle.removeObserver(watch); if (own[0]) ownBlur(host, 0) }
+        }
         LaunchedEffect(window, blurred) {
             if (window == null || !blurred || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@LaunchedEffect
             val full = with(view.resources.displayMetrics) { SHEET_BLUR.value * density }
             var last = -1
             snapshotFlow { (full * shown.value.coerceIn(0f, 1f) * (1f - pull / extent.coerceAtLeast(1f)).coerceIn(0f, 1f)).toInt() }.collect { r ->
-                if (kotlin.math.abs(r - last) >= 2 || r == 0) { last = r; blurBehind(window, r) }
+                radius[0] = r
+                if (kotlin.math.abs(r - last) >= 2 || r == 0) { last = r; if (own[0]) ownBlur(host, r) else blurBehind(window, r) }
             }
         }
         LaunchedEffect(Unit) {
@@ -354,6 +372,13 @@ private fun crossWindowBlur(window: Window?): Boolean {
 
 /** Tests: draw the pop-up's glass as if Android blurred the app ([on]), or as if it can't ([off]). */
 internal object SheetBlurForTests { @Volatile var on = false; @Volatile var off = false }
+
+/** 2.0.1: PRISM's own page blurred by [radius] px (0 clears it), standing in for Android's blur behind a pop-up. */
+private fun ownBlur(host: android.view.View, radius: Int) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    host.setRenderEffect(if (radius <= 0) null else
+        android.graphics.RenderEffect.createBlurEffect(radius.toFloat(), radius.toFloat(), android.graphics.Shader.TileMode.CLAMP))
+}
 
 private fun blurBehind(window: Window, radius: Int) {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return

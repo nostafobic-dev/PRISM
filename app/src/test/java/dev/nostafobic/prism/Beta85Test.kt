@@ -121,6 +121,8 @@ class Beta85Test {
 
     @Test fun pickingAThemeOffersItsIconAndOnlyAYesChangesIt() {
         val store = GrabStore.get(context)
+        // 2.0.1: only the theme that shows now is offered; Indigo and Cognac are night themes, so Night is chosen.
+        store.setPreferences { it.copy(theme = "dark") }
         compose.setContent {
             val prefs by store.settings.collectAsState()
             PrismTheme(dark = false) {

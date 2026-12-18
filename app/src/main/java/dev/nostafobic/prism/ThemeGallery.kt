@@ -71,17 +71,20 @@ internal fun ThemeGallery(store: GrabStore, prefs: Preferences) {
     // beta85 (owner): picking a theme offers its app icon too; Keep current leaves the icon as it is.
     var offerIcon by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     offerIcon?.let { key -> AppIconDialog(key) { offerIcon = null } }
+    val phoneDark = androidx.compose.foundation.isSystemInDarkTheme()
     fun pick(look: PrismLook) {
         // beta87: while the icon follows Day and Night by itself, it isn't offered (it follows the theme on screen).
+        // 2.0.1 (owner): nor for the half that isn't on screen (a day theme picked at night, in Auto or in Night).
+        val showsNow = themeShowsNow(prefs.theme, look.dark, phoneDark)
         AppIcons.load(context)
-        if (!AppIcons.following && look.key != AppIcons.current(context)) offerIcon = look.key
+        if (showsNow && !AppIcons.following && look.key != AppIcons.current(context)) offerIcon = look.key
         dev.nostafobic.prism.design.PrismHaptics.select(view)
-        store.setPreferences { p ->
-            val next = if (look.dark) p.copy(nightLook = look.key) else p.copy(dayLook = look.key)
-            // With Day or Night forced at the top, the pick shows at once (the other half switches over to it).
-            when (p.theme) { "light", "dark" -> next.copy(theme = if (look.dark) "dark" else "light"); else -> next }
-        }
-        if (prefs.theme == "system") toast.show("${look.name} is your ${if (look.dark) "night" else "day"} theme. It shows when the phone is in ${if (look.dark) "dark" else "light"} mode.")
+        // 2.0.1 (owner): Day or Night chosen at the top stays; picking the other half's theme no longer switches to it.
+        store.setPreferences { p -> if (look.dark) p.copy(nightLook = look.key) else p.copy(dayLook = look.key) }
+        if (!showsNow) toast.show("${look.name} is your ${if (look.dark) "night" else "day"} theme. It shows " + when (prefs.theme) {
+            "system" -> "when the phone is in ${if (look.dark) "dark" else "light"} mode."
+            else -> "when you pick ${if (look.dark) "Night" else "Day"} at the top right."
+        })
     }
     Column(verticalArrangement = Arrangement.spacedBy(PrismSpace.m)) {
         ThemeGrid("Day theme", R.drawable.ic_sun, PrismLooks.light, prefs.dayLook, ::pick)
@@ -185,3 +188,10 @@ internal fun ThemeChip(look: PrismLook, chosen: Boolean, modifier: Modifier = Mo
 
 /** rc16: a theme preview's corners. */
 internal val THEME_PREVIEW_CORNER = 12.dp
+
+/** 2.0.1: whether a day ([dark] false) or night theme is the one on screen with the top bar's [theme] choice. */
+internal fun themeShowsNow(theme: String, dark: Boolean, phoneDark: Boolean): Boolean = when (theme) {
+    "light" -> !dark
+    "dark" -> dark
+    else -> dark == phoneDark
+}

@@ -5,6 +5,7 @@ package dev.nostafobic.prism.cloud
 
 import dev.nostafobic.prism.PrismLog
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.drinkless.tdlib.TdApi
 import java.io.File
@@ -32,7 +33,10 @@ internal suspend fun Cloud.onAuth(client: Telegram, state: TdApi.AuthorizationSt
             if (typed != null) phone(typed)
         }
         is TdApi.AuthorizationStateWaitCode -> phaseState.value = CloudPhase.Code(state.codeInfo.phoneNumber, describe(state.codeInfo.type))
-        is TdApi.AuthorizationStateWaitPassword -> phaseState.value = CloudPhase.Password(state.passwordHint.orEmpty())
+        // 2.0.1: a "Forgot password?" in progress stays on screen; Telegram is still waiting for the password.
+        is TdApi.AuthorizationStateWaitPassword -> phaseState.value = CloudPhase.Password(state.passwordHint.orEmpty(),
+            recoveryEmail = state.recoveryEmailAddressPattern.orEmpty(), hasRecovery = state.hasRecoveryEmailAddress,
+            forgot = (phaseState.value as? CloudPhase.Password)?.forgot)
         is TdApi.AuthorizationStateWaitEmailAddress -> phaseState.value = CloudPhase.Email()
         is TdApi.AuthorizationStateWaitEmailCode -> phaseState.value = CloudPhase.EmailCode(state.codeInfo.emailAddressPattern)
         // A new link every 30 s or so: only while the QR step is what the user chose (beta28).
@@ -59,6 +63,9 @@ internal fun Cloud.authError(e: Throwable): String {
         "PHONE_CODE_INVALID" in message -> "That code isn't right. Check it and try again."
         "PHONE_CODE_EXPIRED" in message -> "That code expired. Ask for a new one."
         "PASSWORD_HASH_INVALID" in message -> "That password isn't right."
+        "CODE_INVALID" in message || "PASSWORD_RECOVERY_CODE" in message -> "That code isn't right. Check the email and try again."
+        "PASSWORD_RECOVERY_NA" in message -> NO_RECOVERY
+        "PASSWORD_RECOVERY_EXPIRED" in message -> "That code expired. Go back and ask for a new one."
         "PHONE_NUMBER_BANNED" in message -> "Telegram has banned this phone number."
         (e as? TelegramException)?.retryAfter != null -> "Too many tries. Wait ${durationWords(e.retryAfter!!)} and try again."
         message.isNotBlank() -> "Telegram says: ${message.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }}"
@@ -118,6 +125,44 @@ fun Cloud.password(password: String) {
     val current = phaseState.value as? CloudPhase.Password ?: return
     act({ it.send(TdApi.CheckAuthenticationPassword(password)) }) { current.copy(error = it) }
 }
+
+/** 2.0.1 (owner): Back from the password step to the phone number, e.g. to use another account. */
+fun Cloud.backToPhone() = restartSignIn()
+
+/** 2.0.1: "Forgot password?": Telegram mails a code to the account's recovery address. */
+fun Cloud.forgotPassword() {
+    val current = phaseState.value as? CloudPhase.Password ?: return
+    if (!current.hasRecovery) { phaseState.value = current.copy(forgot = PasswordReset(error = NO_RECOVERY)); return }
+    act({ it.send(TdApi.RequestAuthenticationPasswordRecovery()); phaseState.update { p -> (p as? CloudPhase.Password)?.copy(forgot = PasswordReset()) ?: p } }) {
+        current.copy(error = it)
+    }
+}
+
+/** 2.0.1: checks the mailed code; the new password is asked for next. */
+fun Cloud.recoveryCode(code: String) {
+    val current = phaseState.value as? CloudPhase.Password ?: return
+    val forgot = current.forgot ?: return
+    val typed = code.trim()
+    act({
+        it.send(TdApi.CheckAuthenticationPasswordRecoveryCode(typed))
+        phaseState.update { p -> (p as? CloudPhase.Password)?.copy(forgot = PasswordReset(typed, checked = true)) ?: p }
+    }) { current.copy(forgot = forgot.copy(error = it)) }
+}
+
+/** 2.0.1: finishes the sign-in with a new password ([password] empty turns two-step verification off). */
+fun Cloud.resetPassword(password: String, hint: String) {
+    val current = phaseState.value as? CloudPhase.Password ?: return
+    val forgot = current.forgot?.takeIf { it.checked } ?: return
+    act({ it.send(TdApi.RecoverAuthenticationPassword(forgot.code, password, hint.trim())) }) { current.copy(forgot = forgot.copy(error = it)) }
+}
+
+/** 2.0.1: back from "Forgot password?" to the password field. */
+fun Cloud.cancelForgot() {
+    phaseState.update { p -> (p as? CloudPhase.Password)?.copy(forgot = null, error = "") ?: p }
+}
+
+internal const val NO_RECOVERY = "This account has no recovery email. Telegram's own app can reset the password, or go back and sign in with another number."
+
 fun Cloud.email(address: String) = act({ it.send(TdApi.SetAuthenticationEmailAddress(address.trim())) }) { CloudPhase.Email(it) }
 fun Cloud.emailCode(code: String) {
     val current = phaseState.value as? CloudPhase.EmailCode ?: return

@@ -16,6 +16,7 @@ import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
+import kotlinx.coroutines.sync.withLock
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
@@ -280,6 +281,36 @@ object CameraBackup {
         return request.build()
     }
 
+    /**
+     * 2.0.1 (owner: with two accounts, a folder backed up to the account not on screen waited until PRISM was opened):
+     * the accounts that folder backup (or the camera roll's) sends to. They stay awake like the one on screen
+     * ([CloudAccounts.shouldSleep]) and open when PRISM starts ([CloudAccounts.resumeAll]).
+     */
+    fun accountsBackingUp(context: Context): Set<String> {
+        val settings = settings(context)
+        if (!settings.active) return emptySet()
+        val ids = CloudAccounts.all(context)
+        return (settings.folders.mapNotNull { settings.accountOf(it, ids) } + listOfNotNull(CloudAccounts.backupAccount(context).takeIf { settings.on })).toSet()
+    }
+
+    /**
+     * 2.0.1: a pass that found an account still waking (not signed out, not locked: still connecting) checks again in
+     * [RETRY_MINUTES] instead of waiting for the hourly check; at most [MAX_RETRIES] times in a row.
+     */
+    private fun retrySoon(context: Context) {
+        val prefs = prefs(context)
+        val tries = prefs.getInt("retries", 0)
+        if (tries >= MAX_RETRIES) { PrismLog.w("backup", "An account still wasn't ready after $tries tries; the hourly check carries on"); return }
+        prefs.edit().putInt("retries", tries + 1).apply()
+        val request = OneTimeWorkRequestBuilder<CameraBackupWorker>().setConstraints(constraints(settings(context)).build())
+            .setInitialDelay(RETRY_MINUTES, TimeUnit.MINUTES).addTag(TAG).build()
+        runCatching { WorkManager.getInstance(context).enqueueUniqueWork(RETRY, ExistingWorkPolicy.REPLACE, request) }
+    }
+
+    internal const val RETRY_MINUTES = 2L
+    internal const val MAX_RETRIES = 5
+    private const val RETRY = "prism-camera-retry"
+
     /** The stable key an item is remembered by. */
     fun key(name: String, size: Long, taken: Long) = "cam:$name:$size:$taken"
 
@@ -334,7 +365,14 @@ object CameraBackup {
             ?: engine.makeFolder(parent, name, encrypted).id
 
     /** One backup pass. Returns how many items were uploaded. [stopped] is checked between items. */
-    suspend fun run(context: Context, stopped: () -> Boolean, progress: (Pass) -> Unit = {}): Int {
+    suspend fun run(context: Context, stopped: () -> Boolean, progress: (Pass) -> Unit = {}): Int =
+        // 2.0.1: passes take turns (the hourly check, a new file's wake-up, Back up now and a retry could overlap and
+        // send the same file twice); the next one looks again once the last is done.
+        passes.withLock { runPass(context, stopped, progress) }
+
+    private val passes = kotlinx.coroutines.sync.Mutex()
+
+    private suspend fun runPass(context: Context, stopped: () -> Boolean, progress: (Pass) -> Unit): Int {
         val settings = settings(context)
         if (!settings.active) return 0
         if (settings.on && !hasAccess(context)) { report(context, Status(System.currentTimeMillis(), 0, -1, "PRISM needs access to your photos and videos.")); return 0 }
@@ -345,9 +383,27 @@ object CameraBackup {
         val folderAccounts = settings.folders.mapNotNull { path -> settings.accountOf(path, ids)?.let { it to path } }.groupBy({ it.first }, { it.second })
         val targets = (listOfNotNull(first.takeIf { settings.on }) + folderAccounts.keys).distinct()
         if (targets.isEmpty()) return 0
+        val shown = CloudAccounts.shownId(context)
         val ready = kotlinx.coroutines.coroutineScope {
-            targets.map { id -> async { val cloud = Cloud.of(context, id); cloud.resume(); id.takeIf { cloud.awaitReady(90_000) } } }.awaitAll().filterNotNull()
+            targets.map { id -> async {
+                val cloud = Cloud.of(context, id)
+                // 2.0.1: which account a pass waits for, and how long, so a log can tell why a backup didn't start.
+                val woke = android.os.SystemClock.elapsedRealtime()
+                val asleep = cloud.phase.value !is CloudPhase.Ready
+                cloud.resume()
+                val ok = cloud.awaitReady(90_000)
+                val took = (android.os.SystemClock.elapsedRealtime() - woke) / 1000
+                if (!ok) PrismLog.w("backup", "account $id${if (id == shown) " (on screen)" else ""} not ready after $took s: ${cloud.phase.value.javaClass.simpleName}")
+                else if (asleep) PrismLog.i("backup", "account $id${if (id == shown) " (on screen)" else ""} ready for its backup in $took s")
+                id.takeIf { ok }
+            } }.awaitAll().filterNotNull()
         }
+        // 2.0.1: an account that is still connecting (not one that needs the user) is tried again in a few minutes.
+        val stillWaking = targets.filter { it !in ready }.any { id ->
+            val phase = Cloud.of(context, id).phase.value
+            phase !is CloudPhase.Off && phase !is CloudPhase.SignedOut && phase !is CloudPhase.Unlock && phase !is CloudPhase.Phone
+        }
+        if (stillWaking) retrySoon(context) else prefs(context).edit().putInt("retries", 0).apply()
         val waiting = targets.filter { it !in ready }.map { Cloud.of(context, it).named }
         val waitingNote = if (waiting.isEmpty()) null else "Waiting for ${waiting.joinToString(" and ")} to be signed in and unlocked."
         if (ready.isEmpty()) { report(context, statusState.value.copy(message = if (ids.size > 1) waitingNote!! else "Waiting for PRISM Cloud to be signed in and unlocked.", running = false)); return 0 }

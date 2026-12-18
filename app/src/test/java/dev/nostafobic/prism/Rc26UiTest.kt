@@ -173,16 +173,18 @@ class Rc26UiTest {
                     // A 328 dp phone with ColorOS's larger text, and larger still; then this phone as it comes.
                     for (scale in listOf(1.3f, 1.6f)) Box(Modifier.width(296.dp)) {
                         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = scale)) {
-                            HeroCard(128, 6, "2.4 GB", {}, {}, {})
+                            HeroCard(128, 6, "2.4 GB", {}, {})
                         }
                     }
-                    HeroCard(128, 6, "2.4 GB", {}, {}, {})
+                    HeroCard(128, 6, "2.4 GB", {}, {})
                 }
             }
         }
         compose.waitForIdle()
         shoot("rc26-cloud-card-buttons")
-        for (word in listOf("Upload", "Folder", "Sync")) {
+        // 2.0.1 (owner): Folder went; Upload and Sync stay.
+        assertEquals("no Folder button", 0, compose.onAllNodes(hasClickAction() and hasText("Folder")).fetchSemanticsNodes().size)
+        for (word in listOf("Upload", "Sync")) {
             val buttons = compose.onAllNodes(hasClickAction() and hasText(word)).fetchSemanticsNodes()
             assertEquals("three cards with $word", 3, buttons.size)
             for (b in buttons) assertEquals("$word is 48 dp tall", 48f, b.size.height / context.resources.displayMetrics.density, 0.6f)

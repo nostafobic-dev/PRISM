@@ -28,6 +28,9 @@ import org.drinkless.tdlib.TdApi
 import java.io.ByteArrayOutputStream
 import java.io.File
 
+/** 2.0.1: "Forgot password?": the code Telegram mailed, then (once [checked]) an optional new password. */
+data class PasswordReset(val code: String = "", val checked: Boolean = false, val error: String = "")
+
 /** Where the Cloud tab is in its setup, or that it's ready. */
 sealed interface CloudPhase {
     /** Never connected on this phone. */
@@ -36,7 +39,12 @@ sealed interface CloudPhase {
     data object Starting : CloudPhase
     data class Phone(val error: String = "") : CloudPhase
     data class Code(val phone: String, val via: String, val error: String = "") : CloudPhase
-    data class Password(val hint: String, val error: String = "") : CloudPhase
+    /**
+     * 2.0.1: [recoveryEmail] is Telegram's masked recovery address ("" when the account has none); [forgot] is the
+     * "Forgot password?" flow in progress, kept here while Telegram stays in its password state.
+     */
+    data class Password(val hint: String, val error: String = "", val recoveryEmail: String = "", val hasRecovery: Boolean = false,
+                        val forgot: PasswordReset? = null) : CloudPhase
     data class Email(val error: String = "") : CloudPhase
     data class EmailCode(val pattern: String, val error: String = "") : CloudPhase
     data class Qr(val link: String) : CloudPhase
@@ -224,7 +232,7 @@ class Cloud private constructor(internal val context: Context, val accountId: St
                     is CloudPhase.AppId -> p.error
                     is CloudPhase.Phone -> p.error
                     is CloudPhase.Code -> p.error
-                    is CloudPhase.Password -> p.error
+                    is CloudPhase.Password -> p.forgot?.error?.takeIf { it.isNotBlank() } ?: p.error
                     is CloudPhase.Email -> p.error
                     is CloudPhase.EmailCode -> p.error
                     is CloudPhase.NewPassphrase -> p.error

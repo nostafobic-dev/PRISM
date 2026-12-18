@@ -218,6 +218,8 @@ fun Cloud.trimTelegramCache(manual: Boolean = false, done: (Long?) -> Unit = {})
     val prefs = context.getSharedPreferences(place.name("cloud-cache"), android.content.Context.MODE_PRIVATE)
     val now = System.currentTimeMillis()
     if (!manual && now - prefs.getLong("trimmed", 0) < TRIM_EVERY_MS) return
+    // 2.0.1 (owner): with "Clear copies after I leave" on, that clears them; the every-few-hours trim is for when it's off.
+    if (!manual && CopiesAutoClear.enabled(context)) return
     val busy = transferState.value.any { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running } ||
         synchronized(readers) { readers.values.any { it.users.get() > 0 } }
     val tdlib = telegram

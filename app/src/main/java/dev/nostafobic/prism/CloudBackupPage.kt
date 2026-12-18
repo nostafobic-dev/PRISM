@@ -327,15 +327,19 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
     val toast = LocalToast.current
     var settings by remember { mutableStateOf(CameraBackup.settings(context)) }
     val status by CameraBackup.status.collectAsState()
-    LaunchedEffect(Unit) { CameraBackup.loadStatus(context) }
-    val granted = dev.nostafobic.prism.files.PhoneFiles.granted
-    val suggestions = remember { CameraBackup.suggestions() }
+    // 2.0.1 (owner: after allowing All files access it still asked for it until the tab changed): access and the
+    // background check are read again on coming back to PRISM and on each pull to refresh.
+    val round = dev.nostafobic.prism.design.refreshRound()
+    LaunchedEffect(round) { CameraBackup.loadStatus(context); if (round > 0) settings = CameraBackup.settings(context) }
+    var granted by remember { mutableStateOf(PhoneFiles.granted) }
+    val suggestions = remember(round) { CameraBackup.suggestions() }
     // rc13 (owner: folders weren't backed up by themselves): a phone that limits PRISM's battery use pauses the automatic
     // backup in the background, so the panel says so and opens the background guide. Checked again on coming back.
     var unrestricted by remember { mutableStateOf(BackgroundSteps.unrestricted(context)) }
     var guide by remember { mutableStateOf(false) }
-    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+    androidx.lifecycle.compose.LifecycleResumeEffect(round) {
         unrestricted = BackgroundSteps.unrestricted(context)
+        granted = PhoneFiles.granted
         onPauseOrDispose {}
     }
     fun update(next: CameraBackup.Settings) { settings = next; CameraBackup.save(context, next) }

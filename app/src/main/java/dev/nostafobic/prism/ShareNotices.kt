@@ -17,6 +17,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
@@ -97,7 +98,7 @@ internal fun transferTotals(outgoing: List<Sharing.Outgoing>, incoming: List<Sha
  */
 @Composable
 internal fun TransferRing(outgoingFlow: StateFlow<List<Sharing.Outgoing>> = Sharing.outgoing,
-    incomingFlow: StateFlow<List<Sharing.Incoming>> = Sharing.incoming, onOpen: (receiving: Boolean) -> Unit) {
+    incomingFlow: StateFlow<List<Sharing.Incoming>> = Sharing.incoming, gap: androidx.compose.ui.unit.Dp = 0.dp, onOpen: (receiving: Boolean) -> Unit) {
     val outgoing by outgoingFlow.collectAsStateWithLifecycle()
     val incoming by incomingFlow.collectAsStateWithLifecycle()
     val totals = transferTotals(outgoing, incoming)
@@ -105,13 +106,17 @@ internal fun TransferRing(outgoingFlow: StateFlow<List<Sharing.Outgoing>> = Shar
     var finished by remember { mutableStateOf(false) }
     if (totals != null) { last = totals; finished = false }
     LaunchedEffect(totals == null) {
-        if (totals == null && last != null) { finished = true; kotlinx.coroutines.delay(1_400); finished = false; last = null }
+        // 2.0.1 (owner's recording: the hub mark "lags/stutters while repositioning"): [last] stays through the exit, so
+        // the ring fades and its room (gap included) closes smoothly; clearing it emptied the ring at once and the
+        // marks beside it jumped twice.
+        if (totals == null && last != null) { finished = true; kotlinx.coroutines.delay(1_400); finished = false }
     }
     val shown = totals ?: last
     androidx.compose.animation.AnimatedVisibility(totals != null || finished,
-        enter = androidx.compose.animation.scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.5f) + androidx.compose.animation.fadeIn(),
-        exit = androidx.compose.animation.scaleOut(tween(180), targetScale = 0.6f) + androidx.compose.animation.fadeOut(tween(160))) {
+        enter = TopMarkEnter + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.5f),
+        exit = TopMarkExit + androidx.compose.animation.scaleOut(tween(180), targetScale = 0.6f)) {
         val now = shown ?: return@AnimatedVisibility
+        Box(Modifier.padding(end = gap)) {
         val target = if (totals == null) 1f else now.progress
         val progress by animateFloatAsState(target, dev.nostafobic.prism.design.fineSpring(dampingRatio = 1f, stiffness = 120f), label = "Transfer ring")
         val ring = PrismColors.Accent
@@ -139,8 +144,20 @@ internal fun TransferRing(outgoingFlow: StateFlow<List<Sharing.Outgoing>> = Shar
                     modifier = Modifier.graphicsLayer { rotationZ = if (now.receiving) 0f else 180f })
             }
         }
+        }
     }
 }
+
+/**
+ * 2.0.1: how the top bar's optional marks (hub, transfers) come and go: their room opens and closes on a spring that
+ * doesn't overshoot, so the marks beside them glide instead of jumping.
+ */
+internal val TopMarkEnter = androidx.compose.animation.expandHorizontally(
+    spring(dampingRatio = 1f, stiffness = 380f, visibilityThreshold = androidx.compose.ui.unit.IntSize(1, 1)),
+    expandFrom = Alignment.Start, clip = false) + androidx.compose.animation.fadeIn(tween(220, delayMillis = 60))
+internal val TopMarkExit = androidx.compose.animation.shrinkHorizontally(
+    spring(dampingRatio = 1f, stiffness = 380f, visibilityThreshold = androidx.compose.ui.unit.IntSize(1, 1)),
+    shrinkTowards = Alignment.Start, clip = false) + androidx.compose.animation.fadeOut(tween(140))
 
 /** What PRISM announces from the hub besides files (beta91): a text or link, or a broadcast that started. */
 internal object RoomNotices {

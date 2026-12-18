@@ -127,7 +127,7 @@ class Beta79Test {
             PrismTheme(look = PrismLooks.of(key)) {
                 Box(Modifier.fillMaxSize().background(PrismColors.Background)) {
                     CloudHomeContent("ISeeBlueZz", 216, 16, "1.5 GB", mapOf("photos" to (190 to 211_000_000L)), emptyList(),
-                        {}, {}, {}, {}, {})
+                        {}, {}, {}, {})
                 }
             }
         }

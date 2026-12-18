@@ -13,6 +13,8 @@ class PrismApplication : Application() {
         PrismLog.init(this)
         CrashLog.install(this)
         AppLock.install(this)
+        // 2.0.1: before any account opens, copies whose time ran out while PRISM was stopped are cleared (item 6).
+        runCatching { dev.nostafobic.prism.cloud.CopiesAutoClear.install(this) }
         runCatching { dev.nostafobic.prism.cloud.CameraBackup.migrate(this) }
         // rc13: the automatic folder backup is set up again if anything dropped it (N-279).
         runCatching { dev.nostafobic.prism.cloud.CameraBackup.ensureScheduled(this) }

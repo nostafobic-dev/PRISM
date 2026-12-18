@@ -92,9 +92,20 @@ internal data class MiniState(val title: String = "", val playing: Boolean = fal
             return if (stopped && previous.video && !now.video) now.copy(video = true, aspect = previous.aspect, title = previous.title) else now
         }
 
+        /** 2.0.1: the item's own name (or its address's last part) is a video's, by its extension. */
+        internal fun namedVideo(item: androidx.media3.common.MediaItem?): Boolean {
+            item ?: return false
+            val named = (SafeMedia.title(item) ?: item.mediaMetadata.title?.toString())?.takeIf { '.' in it }
+                ?: Uri.parse(item.mediaId).lastPathSegment.orEmpty()
+            return GrabFiles.mimeType(named).startsWith("video/")
+        }
+
         fun of(p: Player): MiniState {
             val size = p.videoSize
-            val video = size.width > 0 || p.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
+            // 2.0.1 (owner's recording: an offline cloud video minimized "like an audio"): until the file's tracks are
+            // read (they never are offline), its name decides, as in the player (PlayerActivity.looksLikeVideo).
+            val video = size.width > 0 || p.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected } ||
+                (p.currentTracks.isEmpty && namedVideo(p.currentMediaItem))
             return MiniState(
                 title = (SafeMedia.title(p.currentMediaItem) ?: p.mediaMetadata.title?.toString()).orEmpty().substringBeforeLast('.'),
                 playing = p.isPlaying, video = video,

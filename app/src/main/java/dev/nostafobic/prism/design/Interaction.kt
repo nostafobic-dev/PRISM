@@ -332,7 +332,11 @@ fun CountUp(value: Long, modifier: Modifier = Modifier, style: androidx.compose.
     color: Color = Color.Unspecified, format: (Long) -> String = { it.toString() }) {
     val reduced = rememberReducedMotion()
     val shown = remember { Animatable(if (reduced) value.toFloat() else 0f) }
-    androidx.compose.runtime.LaunchedEffect(value) {
+    // 2.0.1 (owner: the count replays on a tab change, but a pull to refresh didn't): a refresh counts up again.
+    val round = refreshRound()
+    val counted = remember { intArrayOf(round) }
+    androidx.compose.runtime.LaunchedEffect(value, round) {
+        if (round != counted[0]) { counted[0] = round; if (!reduced) shown.snapTo(0f) }
         if (reduced) shown.snapTo(value.toFloat()) else shown.animateTo(value.toFloat(), tween(900, easing = androidx.compose.animation.core.FastOutSlowInEasing))
     }
     PrismText(format(shown.value.toLong()), modifier, style = style, color = color, maxLines = 1)

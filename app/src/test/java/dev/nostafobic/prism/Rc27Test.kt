@@ -275,7 +275,7 @@ class Rc27Test {
                         CompositionLocalProvider(LocalFrostedField provides field) {
                             // rc37: the albums left the home for a page of Photos (Rc37Test checks that page).
                             CloudHomeContent("IseeBlueZz", 497, 12, "21.8 GB", CLOUD_KINDS.associate { it.first to (stats[it.first] ?: (76 to 11_000_000_000L)) },
-                                emptyList(), {}, {}, {}, {}, {})
+                                emptyList(), {}, {}, {}, {})
                         }
                     }
                 }

@@ -30,6 +30,8 @@ import dev.nostafobic.prism.cloud.CameraBackup
 import dev.nostafobic.prism.cloud.Cloud
 import dev.nostafobic.prism.cloud.CloudNode
 import dev.nostafobic.prism.cloud.deletePhoneBackups
+import dev.nostafobic.prism.cloud.refresh
+import dev.nostafobic.prism.design.ToggleRow
 import dev.nostafobic.prism.cloud.forgetCloudKey
 import dev.nostafobic.prism.cloud.forgetSafeKey
 import dev.nostafobic.prism.cloud.knownIndex
@@ -72,7 +74,11 @@ internal fun CloudSettingsPage(cloud: Cloud, adding: () -> Unit) {
             CameraBackup.save(context, now.withFolder(folder.path, cloud.accountId))
             CameraBackup.runNow(context)
             toast.show("${folder.name.ifBlank { "Internal storage" }} will be backed up")
-        } else CloudSettingsContent(cloud, adding) { choosing = true }
+        } else {
+            // 2.0.1 (owner: pulling down here refreshed nothing): the page refreshes, fades back in, and its panels read
+            // permissions, backup status and space again.
+            dev.nostafobic.prism.design.PullToRefresh({ cloud.refresh() }) { CloudSettingsContent(cloud, adding) { choosing = true } }
+        }
     }
 }
 
@@ -87,12 +93,15 @@ private fun PhoneSpacePanel(cloud: Cloud) {
     val scope = rememberCoroutineScope()
     val view = androidx.compose.ui.platform.LocalView.current
     val fly = dev.nostafobic.prism.design.LocalFlyFx.current
-    val granted = dev.nostafobic.prism.files.PhoneFiles.granted
+    // 2.0.1 (owner: All files access still said "needed" after allowing it): read again on coming back and on a refresh.
+    var granted by remember { mutableStateOf(dev.nostafobic.prism.files.PhoneFiles.granted) }
+    val round = dev.nostafobic.prism.design.refreshRound()
+    androidx.lifecycle.compose.LifecycleResumeEffect(round) { granted = dev.nostafobic.prism.files.PhoneFiles.granted; onPauseOrDispose {} }
     // rc34 (N-308 Part C): Free up space and Bring back look in every account on this phone.
     val accounts = rememberAccounts()
     val many = accounts.size > 1
     fun freedAll() = accounts.flatMap { dev.nostafobic.prism.cloud.PhoneSpace.freed(context, dev.nostafobic.prism.cloud.AccountPlace(it)) }
-    var freed by remember(accounts) { mutableStateOf(freedAll()) }
+    var freed by remember(accounts, round) { mutableStateOf(freedAll()) }
     var checking by remember { mutableStateOf<Pair<Int, Int>?>(null) }
     var found by remember { mutableStateOf<List<Pair<String, dev.nostafobic.prism.cloud.PhoneSpace.Copy>>?>(null) }
     var bringing by remember { mutableStateOf(false) }
@@ -254,6 +263,13 @@ private fun CloudSettingsContent(cloud: Cloud, adding: () -> Unit, addFolder: ()
                         else "Copies of opened cloud files and Telegram's cache were removed from this phone")
                 }
             }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Secondary)
+            // 2.0.1 (owner, item 6): cleared by themselves 10 minutes after leaving PRISM; off, Telegram's cache keeps 512 MB.
+            var autoClear by remember { mutableStateOf(dev.nostafobic.prism.cloud.CopiesAutoClear.enabled(context)) }
+            ToggleRow("Clear copies after I leave",
+                if (autoClear) "Downloaded copies of cloud files (videos you played, files you opened) are cleared 10 minutes after you leave PRISM. Files you saved to this phone stay. If Android stops PRISM before then, they're cleared the next time it starts."
+                else "Off: PRISM keeps up to 512 MB of downloaded copies, so recent videos play again sooner, and trims them every few hours.",
+                autoClear, { on -> autoClear = on; dev.nostafobic.prism.cloud.CopiesAutoClear.setEnabled(context, on)
+                    toast.show(if (on) "Downloaded copies will be cleared 10 minutes after you leave PRISM" else "PRISM keeps up to 512 MB of downloaded copies") })
             GlassButton(if (named != null) "Sign out of $named" else "Sign out of Telegram", { logout = true }, Modifier.fillMaxWidth(), icon = dev.nostafobic.prism.R.drawable.ic_close, kind = ButtonKind.Danger)
             Note(if (named != null) "Signing out forgets this account's Telegram session and keys here, and PRISM shows your other account. Its files stay in Telegram."
                 else "Signing out forgets the Telegram session and the keys here. Your files stay in Telegram.")

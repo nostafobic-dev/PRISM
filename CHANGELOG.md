@@ -2,6 +2,75 @@
 
 Newest first.
 
+## 2.0.1-rc1 · 2026-12-18 · test build
+
+The first test build of 2.0.1, the bug-fix release after 2.0.0. It's not a release: you're still looking for bugs. It's signed with your own key, like 2.0.0, so it installs over your 2.0.0 and keeps everything. You sent 20 items; this build fixes 12 of them. The others are bigger and come in the next test builds, one batch per session: the progress icon and window (3, 4, 11), the YouTube-style player (10), pairing by code that proves the host (PAKE) plus `qefto.local` and port 31125 (18), tips (12), and the rename to QEFTO (14).
+
+**Two-step verification: Back and Forgot password (1)**
+- After a wrong password, **Back** appears beside **Forgot password?**. It goes back to the phone number, so you can switch to another account. Before a wrong try, only Forgot password shows, as you asked.
+- **Forgot password?** asks Telegram to mail a code to the account's recovery email (the screen shows which address, partly hidden). Type the code, then a new password (or none) and an optional hint, and you're in. An account without a recovery email is told so; then the only way is to wait for Telegram's reset or sign in elsewhere.
+
+**Opening Download from a notice no longer hangs (2)**
+- Your recording: on another side, the "Copied link" notice's Download turned to Media, but the old side stayed on screen for about a second. It was faded only down to 10 % until the turn fully settled. It now fades out by 70 % of the turn, so the new side shows at once.
+
+**The blur stays when another app opens over PRISM (5)**
+- Your recording: Save location → Pick a folder opened Android's folder picker; coming back, the page behind the sheet was sharp for half a second. Android drops a window's blur while another app is in front. The sheet now blurs the page itself while PRISM is behind another app, so the blur is there when you come back. This covers every sheet that opens another app (folder and file pickers, Android settings, share).
+
+**Clear downloaded copies 10 minutes after you leave (6)**
+- Cloud → Settings → This phone → **Clear copies after I leave** (off at first). When it's on, the copies of cloud files PRISM downloaded to play or open (videos you streamed, files you opened) are cleared 10 minutes after you leave PRISM. Files you saved to the phone are never touched. Coming back sooner keeps them, and something still uploading or playing keeps its copies until it stops.
+- Android doesn't tell an app it was cleared from recents, so the timer starts when PRISM leaves the screen. If Android stops PRISM before the 10 minutes are up, the copies are cleared the next time PRISM starts, and a notice says so.
+- When it's off, nothing changes: PRISM keeps up to 512 MB of copies and trims them every few hours. The switch says so.
+
+**The hub mark moves smoothly (7)**
+- Your recording: when the receive ring finished, it vanished at once and the Hub mark jumped about 45 px, then shook. The ring now shrinks away as the Hub mark slides over, on one smooth spring, and the space between them goes with it.
+
+**Themes: the icon question and the switch to night (8)**
+- In System mode, changing the theme that isn't on screen (the day theme at night) no longer asks to change the app icon. The icon is offered only for the theme you can see.
+- In Day mode, picking a night theme no longer switches PRISM to night. It's saved for later, and a notice says when it shows ("…when you pick Night at the top right", or "…when the phone is in dark mode" in System).
+
+**The player's lock takes night themes' colour too (9)**
+- The lock's swipe-to-unlock kept a grey colour on night themes, as their accents are light and don't show on white. It now uses a deeper shade of the night theme's own colour, so it matches like the day themes do.
+
+**Pull to refresh shows that it refreshed, and permission notes update by themselves (17)**
+- Every page with pull to refresh now fades while the PRISM mark turns, then comes back in with what's new, even when nothing changed. The Cloud card's file count counts up again.
+- Cloud → Settings can now be pulled to refresh too (it couldn't before).
+- After you allow **All files access** in Android's settings, Folder backup and Free up space notice it as soon as you come back. No tab change needed. The background check (battery) did this already.
+- Lock in recents and autostart can't be read by any app on Android, so the guide still ticks those when you open their settings from it.
+
+**Folder backup with two accounts (16)**
+- From your log: folder backup ran for the account on screen, but a second account was put to sleep after 5 minutes off screen. A backup for it then had no connection, so new files waited until you opened PRISM.
+- An account that backs up folders now stays awake like the one on screen, and is woken when PRISM starts.
+- A backup that finds its account still connecting tries again 2 minutes later (up to 5 times), instead of waiting for the next periodic check.
+- Two accounts' backups take turns, so they no longer cancel each other. The log now says how long each account took to be ready.
+
+**An offline cloud video minimizes as a video (19)**
+- Your recording: offline, a cloud video that hadn't loaded yet minimized into the audio bar. Before any picture has loaded, PRISM now goes by the file's name, so it minimizes into the video box.
+
+**The cloud card loses its Folder button (15)**
+- Upload and Sync share the row. New folders are made in the cloud's explorer.
+
+**About (13)**
+- You → **About**, right below Troubleshooting log: a short paragraph about you, buttons to PRISM's code and your projects on GitHub, your Binance Pay ID and BNB Smart Chain address (each with Copy, and a warning to send only on BEP20), and Telegram, X and email. Every button that leaves PRISM shows ↗.
+- The Solana address isn't in yet: the one you sent (`0xAf72…`) is a BNB Smart Chain address, and Solana addresses look different. Send the Solana one and it goes in.
+
+**Tests**
+- `Release201Test` (10): Back and Forgot password, the side turn's fade, when a theme shows, night accents on white, an account that backs up stays awake, video known by its name, the 10-minute timer (leaving, coming back, a start after PRISM was stopped), and the About page.
+
+**Test this**
+1. Install `PRISM-2.0.1-rc1-arm64-v8a.apk` over 2.0.0. App info says 2.0.1-rc1; you're still signed in and unlocked.
+2. Cloud → Add account → phone number → code → type a **wrong** password: **Back** appears next to Forgot password. Tap Back: you're at the phone number again. (Forgot password: try it only on an account with a recovery email you can read.)
+3. On Files, copy a video link in another app, come back, tap **Download** on the notice: Media opens at once, with no second of the old side.
+4. Media → Settings → Save location → Pick a folder → back out of Android's picker: the page behind the sheet stays blurred.
+5. Cloud → Settings → This phone → turn on **Clear copies after I leave**. Play a cloud video, leave PRISM for 11 minutes (home screen, don't close it), come back: Clear downloaded copies shows a smaller size. Then play one, swipe PRISM out of recents, wait 11 minutes and open it: the copies are gone (if Android stopped PRISM, a notice says it cleared them as it started).
+6. Share → Receive from another phone: when the ring finishes, the Hub mark slides over smoothly.
+7. You → Themes, in **System** at night: change the **day** theme: no icon question, a notice says when it shows. In **Day** mode, change the **night** theme: PRISM stays in day.
+8. On a night theme, lock the video player: the swipe-to-unlock is in the theme's colour.
+9. Pull down on Cloud's home: the page fades, the mark turns, the page comes back and the file count counts up. Pull down on Cloud → Settings too.
+10. With All files access off: Cloud → Settings → Folder backup → Allow all files access → turn it on → Back: the warning is gone at once.
+11. With two accounts, turn on a folder backup for the account that's **not** on screen. Close PRISM, take a photo in that folder, wait a few minutes: it goes up without opening PRISM.
+12. Turn off Wi-Fi and data, play a cloud video, minimize: it becomes the video box, not the audio bar.
+13. You → About: the buttons open GitHub, Telegram, X and your email app; Copy copies the Pay ID and the address.
+
 ## 2.0.0 · 2026-12-15 · stable
 
 **PRISM 2.0.0 is the first stable release.** It's rc42's app, unchanged: you tested rc42 on your phone and found no bugs. You asked: "fix the github repo. Readme.md, installation, guide, screenshots … change the package name and check if the privacy policy needs to change or not for latest rc42 … I would like to keep the logging system, but privacy policy says no crash reporting … clear this type of statements … upload rc42 (with a fresh version code) as stable release."

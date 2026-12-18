@@ -156,7 +156,9 @@ fun PrismScaffold(
                             }
                         }
                         // rc22: how much of this face shows, for its see-through cards' frost (LocalPageShown).
-                        val faceShown = remember { { (1f - abs(position) * 0.9f).coerceIn(0f, 1f) } }
+                        // 2.0.1 (owner's recording: the page left behind "stucks for 1 sec"): the turn ended with the old
+                        // face still at 10 %, held through the spring's long settle; it's gone by 70 % of its travel now.
+                        val faceShown = remember { { (1f - abs(position) * FACE_FADE).coerceIn(0f, 1f) } }
                         Box(Modifier.fillMaxSize().graphicsLayer {
                             val t = position
                             cameraDistance = 22f * density
@@ -297,3 +299,6 @@ private fun BoxScope.Chrome(
         }
     }
 }
+
+/** 2.0.1: a side turning away is fully faded at 1 / [FACE_FADE] of its travel (rc22 left it at 10 % to the end). */
+internal const val FACE_FADE = 1.45f

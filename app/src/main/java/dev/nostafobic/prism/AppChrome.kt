@@ -185,6 +185,15 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     LaunchedEffect(Unit) {
         dev.nostafobic.prism.cloud.CloudAccounts.duplicates.collect { handle -> toast.show("$handle is already on this phone", error = true) }
     }
+    // 2.0.1 (owner, item 6): the copies' 10-minute timer couldn't run in the background, so they were cleared as PRISM started.
+    val clearedCopies by dev.nostafobic.prism.cloud.CopiesAutoClear.notice.collectAsState()
+    LaunchedEffect(clearedCopies) {
+        val freed = clearedCopies ?: return@LaunchedEffect
+        kotlinx.coroutines.delay(1_200)
+        toast.show("PRISM was stopped in the background, so it cleared its downloaded copies as it started again" +
+            if (freed >= 1L shl 20) " · " + android.text.format.Formatter.formatShortFileSize(context, freed) else "")
+        dev.nostafobic.prism.cloud.CopiesAutoClear.noticed(context)
+    }
     val page = Destination.fromRoute(route)
     val side = page.side
     // rc8 (owner): red dots on the tabs where something is running or waits for an answer. What feeds them, and the
@@ -280,13 +289,14 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                 },
                 // The Telegram account belongs to the Cloud side; elsewhere a small round button opens the app's settings.
                 topEnd = {
-                    Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+                    // 2.0.1: the hub and transfer marks carry their own gap, so it closes with them when they go.
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         // beta59 (owner): while the hub is on (or this phone joined one), a small mark on every side.
-                        HubIndicator { go(Destination.Hub) }
+                        HubIndicator(gap = PrismSpace.s) { go(Destination.Hub) }
                         // beta91 (owner): files going between devices, both ways, as a ring that fills; a tap opens Share.
-                        TransferRing { receiving -> ShareNav.receive.value = receiving; go(Destination.HubShare) }
+                        TransferRing(gap = PrismSpace.s) { receiving -> ShareNav.receive.value = receiving; go(Destination.HubShare) }
                         // beta25: day, night or follow the phone, right in the top bar.
-                        ThemeSwitch(prefs.theme) { value ->
+                        ThemeSwitch(prefs.theme, Modifier.padding(end = PrismSpace.s)) { value ->
                             store.setPreferences { it.copy(theme = value) }
                             // beta87 (owner): the icon is offered for the theme now showing, or (Auto) asked to follow.
                             AppIcons.themeChosen(context, value, prefs.dayLook, prefs.nightLook)
@@ -481,7 +491,7 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quie
  * shows the current choice; a tap opens it into all three, the current one marked, and it folds again on its own.
  */
 @Composable
-private fun ThemeSwitch(theme: String, set: (String) -> Unit) {
+private fun ThemeSwitch(theme: String, modifier: Modifier = Modifier, set: (String) -> Unit) {
     val view = androidx.compose.ui.platform.LocalView.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
@@ -490,7 +500,7 @@ private fun ThemeSwitch(theme: String, set: (String) -> Unit) {
     LaunchedEffect(open, theme) { if (open) { kotlinx.coroutines.delay(2_600); open = false } }
     val pill = RoundedCornerShape(50)
     Row(
-        Modifier.height(44.dp).chromeTint(pill)
+        modifier.height(44.dp).chromeTint(pill)
             .animateContentSize(spring(dampingRatio = 0.72f, stiffness = 520f)).padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -568,7 +578,7 @@ private fun SideHint(done: () -> Unit) {
  * connected to another phone's hub ("Joined"), on every side, so it's never left on unnoticed. A tap opens the Hub tab.
  */
 @Composable
-internal fun HubIndicator(onClick: () -> Unit) {
+internal fun HubIndicator(gap: androidx.compose.ui.unit.Dp = 0.dp, onClick: () -> Unit) {
     val hosting by HubService.current.collectAsState()
     val joined by PhoneSend.state.collectAsState()
     val label = when {
@@ -579,11 +589,11 @@ internal fun HubIndicator(onClick: () -> Unit) {
     val kept = remember { mutableStateOf("Hub") }
     if (label != null) kept.value = label
     androidx.compose.animation.AnimatedVisibility(label != null,
-        enter = androidx.compose.animation.scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.6f) + androidx.compose.animation.fadeIn(),
-        exit = androidx.compose.animation.scaleOut(tween(160), targetScale = 0.7f) + androidx.compose.animation.fadeOut(tween(140))) {
+        enter = TopMarkEnter + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.6f),
+        exit = TopMarkExit + androidx.compose.animation.scaleOut(tween(160), targetScale = 0.7f)) {
         val pill = RoundedCornerShape(PrismRadius.control)
         Row(
-            Modifier.heightIn(min = 36.dp).prismClickable(label = "Open the Hub tab", depth = 0.94f, shape = pill, onClick = onClick)
+            Modifier.padding(end = gap).heightIn(min = 36.dp).prismClickable(label = "Open the Hub tab", depth = 0.94f, shape = pill, onClick = onClick)
                 .semantics { contentDescription = if (kept.value == "Hub") "The hub is on" else "Joined a hub" }
                 .chromeTint(pill).padding(horizontal = PrismSpace.m, vertical = PrismSpace.xs),
             horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp),
@@ -679,17 +689,19 @@ internal fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfil
     cloudSettings: () -> Unit, connect: () -> Unit, showTour: () -> Unit) {
     var privacy by remember { mutableStateOf(false) }
     var guide by remember { mutableStateOf(false) }
+    var about by remember { mutableStateOf(false) }
     GlassDialog(dismiss, "You", actions = { GlassButton("Done", dismiss, kind = ButtonKind.Primary) }, sectioned = true) {
-        YouCards(store, prefs, profile, problem, side, cloudSettings, connect, showTour, { privacy = true }) { guide = true }
+        YouCards(store, prefs, profile, problem, side, cloudSettings, connect, showTour, { privacy = true }, background = { guide = true }, showAbout = { about = true })
     }
     if (privacy) PrivacyDialog { privacy = false }
+    if (about) AboutDialog { about = false }
     if (guide) BackgroundGuide { guide = false }
 }
 
 /** rc16: You's cards, in order (apart from the pop-up, so a test can see them all at once). */
 @Composable
 internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfile?, problem: CloudProblem?, side: Side, cloudSettings: () -> Unit,
-    connect: () -> Unit, showTour: () -> Unit, showPrivacy: () -> Unit, background: () -> Unit) {
+    connect: () -> Unit, showTour: () -> Unit, showPrivacy: () -> Unit, background: () -> Unit, showAbout: () -> Unit = {}) {
     AccountCard(profile, problem, side, cloudSettings, connect, background)
     // beta65 (owner): the theme presets.
     SectionCard("Themes", detail = "One for the day, one for the night.", icon = R.drawable.ic_palette) { ThemeGallery(store, prefs) }
@@ -724,6 +736,8 @@ internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfil
         }
     }
     if (PrismLog.available) BetaLogPanel()
+    // 2.0.1 (owner, item 13): right below the troubleshooting log, the way to the About page.
+    SectionCard("About", detail = "Who makes PRISM, its code, tips and how to say hi", icon = R.drawable.ic_person, onClick = showAbout)
 }
 
 /**

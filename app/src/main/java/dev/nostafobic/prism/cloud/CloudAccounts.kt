@@ -244,9 +244,11 @@ object CloudAccounts {
      */
     fun resumeAll(context: Context) {
         val shown = shownId(context)
+        // 2.0.1: and any account that folder backup sends to, so it's ready when a new file appears.
+        val backingUp = runCatching { CameraBackup.accountsBackingUp(context) }.getOrDefault(emptySet())
         all(context).forEach { id ->
             val pending = id != shown && AccountPlace(id).files(context, "cloud-uploads").listFiles().orEmpty().any { it.name.endsWith(".json") }
-            if (id == shown || pending) runCatching { Cloud.of(context, id).resume() }
+            if (id == shown || pending || id in backingUp) runCatching { Cloud.of(context, id).resume() }
         }
     }
 
@@ -255,8 +257,8 @@ object CloudAccounts {
      * (a transfer waiting or running, a song or video playing from it, its cloud being opened), and only once it's
      * been quiet for [SLEEP_AFTER_MS].
      */
-    internal fun shouldSleep(onScreen: Boolean, awake: Boolean, busy: Boolean, quietMs: Long): Boolean =
-        !onScreen && awake && !busy && quietMs >= SLEEP_AFTER_MS
+    internal fun shouldSleep(onScreen: Boolean, awake: Boolean, busy: Boolean, quietMs: Long, backsUp: Boolean = false): Boolean =
+        !onScreen && !backsUp && awake && !busy && quietMs >= SLEEP_AFTER_MS
 
     /** For tests: back to one account on screen, nothing loaded. */
     internal fun resetForTest(context: Context) {
@@ -302,7 +304,10 @@ internal fun Cloud.watchSleep() {
             val onScreen = CloudAccounts.shownId(context) == accountId
             val busy = busyNow()
             if (onScreen || busy) busyAt = now
-            if (CloudAccounts.shouldSleep(onScreen, awake = telegram != null, busy = busy, quietMs = now - busyAt)) sleep()
+            // 2.0.1: an account folder backup sends to stays awake, as the one on screen does (it slept after 5 min and
+            // a new file then waited for PRISM to be opened).
+            val backsUp = runCatching { accountId in CameraBackup.accountsBackingUp(context) }.getOrDefault(false)
+            if (CloudAccounts.shouldSleep(onScreen, awake = telegram != null, busy = busy, quietMs = now - busyAt, backsUp = backsUp)) sleep()
         }
     }
 }

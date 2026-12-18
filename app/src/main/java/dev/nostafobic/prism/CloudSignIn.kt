@@ -69,6 +69,14 @@ import dev.nostafobic.prism.cloud.qr
 import dev.nostafobic.prism.cloud.recoverySaved
 import dev.nostafobic.prism.cloud.retry
 import dev.nostafobic.prism.cloud.usePhoneInstead
+import dev.nostafobic.prism.cloud.backToPhone
+import dev.nostafobic.prism.cloud.forgotPassword
+import dev.nostafobic.prism.cloud.recoveryCode
+import dev.nostafobic.prism.cloud.resetPassword
+import dev.nostafobic.prism.cloud.cancelForgot
+import dev.nostafobic.prism.cloud.NO_RECOVERY
+import dev.nostafobic.prism.cloud.PasswordReset
+import dev.nostafobic.prism.design.ButtonRow
 import dev.nostafobic.prism.design.ButtonKind
 import dev.nostafobic.prism.design.EmptyState
 import dev.nostafobic.prism.design.GlassButton
@@ -389,6 +397,8 @@ private fun CodeStep(cloud: Cloud, phase: CloudPhase.Code) {
 
 @Composable
 internal fun PasswordStep(cloud: Cloud, phase: CloudPhase.Password) {
+    val forgot = phase.forgot
+    if (forgot != null) { ForgotPasswordStep(cloud, phase, forgot); return }
     var password by remember { mutableStateOf("") }
     GlassPanel {
         SectionTitle("Two-step verification")
@@ -401,6 +411,56 @@ internal fun PasswordStep(cloud: Cloud, phase: CloudPhase.Password) {
         val busy by cloud.busy.collectAsState()
         GlassButton(if (busy) "Checking…" else "Continue", { cloud.password(password); password = "" }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
             enabled = !busy && password.isNotEmpty())
+        // 2.0.1 (owner): Back appears once a password was wrong (not at first, so it isn't tapped by mistake); it
+        // drops this half-done sign-in and asks for a phone number again, e.g. to use another account.
+        ButtonRow {
+            GlassButton("Forgot password?", cloud::forgotPassword, Modifier.weight(1f), icon = dev.nostafobic.prism.R.drawable.ic_key,
+                kind = ButtonKind.Link, enabled = !busy)
+            if (phase.error.isNotBlank()) GlassButton("Back", cloud::backToPhone, Modifier.weight(1f),
+                icon = dev.nostafobic.prism.R.drawable.ic_chevron_back, kind = ButtonKind.Link, enabled = !busy)
+        }
+    }
+}
+
+/**
+ * 2.0.1 (owner): "Forgot password?": Telegram mails a code to the account's recovery address; after it, a new password
+ * (or none) finishes the sign-in. Without a recovery address only Telegram's own app can reset it.
+ */
+@Composable
+private fun ForgotPasswordStep(cloud: Cloud, phase: CloudPhase.Password, forgot: PasswordReset) {
+    val busy by cloud.busy.collectAsState()
+    GlassPanel {
+        when {
+            !phase.hasRecovery -> {
+                SectionTitle("Forgot password")
+                Note(NO_RECOVERY)
+            }
+            !forgot.checked -> {
+                var code by rememberSaveable { mutableStateOf("") }
+                SectionTitle("Check your email")
+                Note("Telegram sent a recovery code to ${phase.recoveryEmail.ifBlank { "the account's recovery email" }}.")
+                GlassField(code, { code = it.filter(Char::isLetterOrDigit).take(12) }, Modifier.fillMaxWidth(), placeholder = "Code",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    textStyle = Prism.type.title.copy(letterSpacing = 6.sp))
+                if (forgot.error.isNotBlank()) ErrorNote(forgot.error)
+                GlassButton(if (busy) "Checking…" else "Continue", { cloud.recoveryCode(code) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
+                    enabled = !busy && code.length >= 4)
+            }
+            else -> {
+                var password by remember { mutableStateOf("") }
+                var hint by rememberSaveable { mutableStateOf("") }
+                SectionTitle("New password")
+                Note("Choose a new Telegram password. Leave it empty to turn two-step verification off.")
+                GlassField(password, { password = it }, Modifier.fillMaxWidth(), placeholder = "New password",
+                    visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                GlassField(hint, { hint = it.take(60) }, Modifier.fillMaxWidth(), placeholder = "Hint (optional)")
+                if (forgot.error.isNotBlank()) ErrorNote(forgot.error)
+                GlassButton(if (busy) "Saving…" else if (password.isEmpty()) "Sign in without a password" else "Save and sign in",
+                    { cloud.resetPassword(password, if (password.isEmpty()) "" else hint) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary,
+                    enabled = !busy && (password.isEmpty() || hint.trim() != password))
+            }
+        }
+        GlassButton("Back", cloud::cancelForgot, icon = dev.nostafobic.prism.R.drawable.ic_chevron_back, kind = ButtonKind.Link, enabled = !busy)
     }
 }
 

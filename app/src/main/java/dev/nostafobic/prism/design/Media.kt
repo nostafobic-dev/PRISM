@@ -420,9 +420,34 @@ fun accentOnWhite(): Color {
     return remember(palette) { onWhite(palette) }
 }
 
-internal fun onWhite(palette: PrismPalette): Color =
-    listOf(palette.accent, palette.background, palette.blue, palette.violet, palette.orange, palette.rose, palette.onAccent)
+internal fun onWhite(palette: PrismPalette): Color {
+    // 2.0.1 (owner: "the lock icon's colour changes with the day themes, but not with night themes"): a night theme's
+    // light accent is deepened (its hue kept) until it reads on white, instead of falling back to the page's black.
+    if (Oklab.chroma(palette.accent) >= 0.05) return deepenForWhite(palette.accent)
+    return listOf(palette.accent, palette.background, palette.blue, palette.violet, palette.orange, palette.rose, palette.onAccent)
         .firstOrNull { (1.05f / (it.luminance() + 0.05f)) >= 2.5f } ?: Color(0xFF111111)
+}
+
+/**
+ * 2.0.1: [c] as it is when it reads on white (2.5:1), else made darker step by step in OKLab with its hue kept (the
+ * chroma lowered only as far as sRGB needs) until it reads at 3:1. The reverse of [liftForDark].
+ */
+internal fun deepenForWhite(c: Color): Color {
+    fun onWhite(x: Color) = 1.05f / (x.luminance() + 0.05f)
+    if (onWhite(c) >= 2.5f) return c
+    val (l0, a0, b0) = Oklab.of(c)
+    val chroma = kotlin.math.hypot(a0, b0)
+    val hue = kotlin.math.atan2(b0, a0)
+    var l = l0
+    while (l > 0.0) {
+        l -= 0.005
+        var ch = chroma
+        while (ch > 0.0 && Oklab.toColor(l, ch * kotlin.math.cos(hue), ch * kotlin.math.sin(hue)) == null) ch -= 0.002
+        val out = Oklab.toColor(l, ch.coerceAtLeast(0.0) * kotlin.math.cos(hue), ch.coerceAtLeast(0.0) * kotlin.math.sin(hue)) ?: continue
+        if (onWhite(out) >= 3f) return out
+    }
+    return Color(0xFF111111)
+}
 
 /** One turn of the light round the mark's four pieces. */
 private const val SPIN_MS = 1_200

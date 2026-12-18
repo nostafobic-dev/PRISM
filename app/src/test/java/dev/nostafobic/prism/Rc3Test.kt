@@ -31,7 +31,9 @@ import dev.nostafobic.prism.design.LocalPullInset
 import dev.nostafobic.prism.design.PrismLooks
 import dev.nostafobic.prism.design.PrismTheme
 import dev.nostafobic.prism.design.onWhite
+import dev.nostafobic.prism.design.deepenForWhite
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -152,10 +154,12 @@ class Rc3Test {
             val contrast = 1.05f / (ink.luminance() + 0.05f)
             assertTrue("${look.name}: ${Integer.toHexString(ink.toArgb())} on white ($contrast)", contrast >= 2.5f)
         }
-        // rc19: Voltage, Grove and Fizz went; the night themes whose accent is too light for white use their page instead.
-        assertEquals("Slate: its slate, not the yellow", PrismLooks.Slate.palette.background, onWhite(PrismLooks.Slate.palette))
+        // 2.0.1 (owner): the night themes whose accent is too light for white use it deepened (same hue), not their page.
+        assertEquals("Slate: its yellow, deepened", deepenForWhite(PrismLooks.Slate.palette.accent), onWhite(PrismLooks.Slate.palette))
+        assertNotEquals("Slate: not its page", PrismLooks.Slate.palette.background, onWhite(PrismLooks.Slate.palette))
         assertEquals("Cognac: its cherry", PrismLooks.Cognac.palette.accent, onWhite(PrismLooks.Cognac.palette))
-        assertEquals("Aurora: its night, not the mint", PrismLooks.Aurora.palette.background, onWhite(PrismLooks.Aurora.palette))
+        assertEquals("Aurora: its mint, deepened", deepenForWhite(PrismLooks.Aurora.palette.accent), onWhite(PrismLooks.Aurora.palette))
+        assertNotEquals("Aurora: not its night", PrismLooks.Aurora.palette.background, onWhite(PrismLooks.Aurora.palette))
         assertEquals("Murano: its jade", PrismLooks.Murano.palette.accent, onWhite(PrismLooks.Murano.palette))
     }
 

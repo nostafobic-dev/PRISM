@@ -4,6 +4,8 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateTo
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.OverscrollEffect
 import androidx.compose.foundation.OverscrollFactory
 import androidx.compose.runtime.Composable
@@ -11,6 +13,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -20,8 +23,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -56,8 +61,19 @@ val LocalPullBottomInset = compositionLocalOf<Dp> { 0.dp }
 class PullRefresh internal constructor() {
     var busy by mutableStateOf(false)
         internal set
+    /**
+     * 2.0.1 (owner: "show a refresh animation everytime the user refreshes the page, even if no data is changed"): goes
+     * up by one each time a refresh has finished and the mark has landed, as the page fades back in. Counters replay
+     * their count on it ([CountUp]) and panels read their state again.
+     */
+    var round by mutableIntStateOf(0)
+        internal set
     internal var start: () -> Unit = {}
 }
+
+/** The page's refresh round ([PullRefresh.round]), or 0 on a page that can't refresh. */
+@Composable
+fun refreshRound(): Int = LocalPullRefresh.current?.round ?: 0
 
 val LocalPullRefresh = compositionLocalOf<PullRefresh?> { null }
 
@@ -112,12 +128,20 @@ private const val TOP_RESISTANCE = 1.3f
  */
 internal const val MIN_LOOPS = 2
 
+/**
+ * 2.0.1: how far the page fades while it refreshes, so a pull always shows the page reloading (then it fades back in
+ * with what's new), even when nothing changed.
+ */
+internal const val REFRESH_VEIL = 0.5f
+
 private class PrismOverscroll : OverscrollEffect {
     /** Finger travel past the top (positive) or the bottom (negative), in px; what's shown has resistance. */
     private var pull by mutableFloatStateOf(0f)
     /** The refresh spinner's turn, 0…1, while a refresh runs. */
     private var spin by mutableFloatStateOf(0f)
     private var refreshing by mutableStateOf(false)
+    /** The page's opacity: [REFRESH_VEIL] while it refreshes, back to 1 as the gap closes. */
+    private var veil by mutableFloatStateOf(1f)
     private var limit = 220f
     private var ticked = false
     private val drawNode = PullNode()
@@ -213,25 +237,33 @@ private class PrismOverscroll : OverscrollEffect {
                             last = t
                         }
                     }
+                    val fading = launch { AnimationState(veil).animateTo(REFRESH_VEIL, tween(240)) { veil = value } }
                     delay(50)
                     snapshotFlow { refresh.busy }.first { !it }
                     // At least MIN_LOOPS beats, then finish the one under way: the pieces gathered, the mark upright.
                     val target = maxOf(MIN_LOOPS, loops.intValue + 1)
                     snapshotFlow { loops.intValue }.first { it >= target }
                     spinner.cancel()
+                    fading.cancel()
                     drawNode.land()
                 }
             }
             settling = true
             refreshing = false
             spin = 0f
-            if (pull != 0f) AnimationState(pull).animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 420f)) { pull = value }
+            refresh.round++
+            // The page fades back in, with what's new, as the gap closes.
+            kotlinx.coroutines.coroutineScope {
+                launch { if (veil < 1f) AnimationState(veil).animateTo(1f, tween(420, easing = FastOutSlowInEasing)) { veil = value } }
+                if (pull != 0f) AnimationState(pull).animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 420f)) { pull = value }
+            }
         } finally {
             // Also when the page goes away mid-refresh: never left "refreshing".
             settling = false
             refreshing = false
             pull = 0f
             spin = 0f
+            veil = 1f
         }
     }
 
@@ -262,9 +294,17 @@ private class PrismOverscroll : OverscrollEffect {
         /** The refresh is done and the mark has gathered: one crisp tick (beta22). */
         fun land() { if (isAttached) PrismHaptics.land(currentValueOf(LocalView)) }
 
+        private val veilPaint = Paint()
+
         override fun ContentDrawScope.draw() {
             limit = 84.dp.toPx()
-            drawContent()
+            if (veil < 0.995f) {
+                // The page under the mark, faded while it refreshes (the mark itself stays solid).
+                veilPaint.alpha = veil
+                drawContext.canvas.saveLayer(Rect(Offset.Zero, size), veilPaint)
+                drawContent()
+                drawContext.canvas.restore()
+            } else drawContent()
             val gap = gap()
             if (abs(gap) < 0.5f) return
             // Only full pages show the animation; small scrolling boxes just give a little.
