@@ -21,7 +21,7 @@ import dev.nostafobic.prism.cloud.CloudIndex
 import dev.nostafobic.prism.cloud.CloudNode
 import dev.nostafobic.prism.cloud.CloudSpace
 import dev.nostafobic.prism.cloud.SafePhase
-import dev.nostafobic.prism.cloud.delete
+import dev.nostafobic.prism.cloud.deleteMany
 import dev.nostafobic.prism.cloud.engineFor
 import dev.nostafobic.prism.cloud.fetchToCache
 import dev.nostafobic.prism.cloud.location
@@ -167,10 +167,17 @@ internal fun CloudSelectionTools(
                 album != null -> "They're deleted from your Telegram for good, not only from this album. To keep them, use More → Remove from album."
                 else -> "They're deleted from your Telegram for good. Folders are deleted with everything in them."
             }) {
-            list.forEach { cloud.delete(it.id, space) }
+            // 2.0.1 part 2 (owner, item 3): one job, shown with its progress and Cancel (deleting many is slow on purpose).
+            val ids = list.map { it.id }
+            cloud.deleteMany(ids, space) { gone, stopped ->
+                if (!stopped && gone == ids.size) dev.nostafobic.prism.design.PrismHaptics.confirm(view)
+                toast.show(when {
+                    stopped -> if (gone == 0) "Deleting stopped" else "Deleting stopped · $gone deleted"
+                    gone == ids.size -> "Deleted"
+                    else -> "Deleted $gone of ${ids.size}"
+                }, error = !stopped && gone < ids.size)
+            }
             deleting = emptyList(); stop()
-            dev.nostafobic.prism.design.PrismHaptics.confirm(view)
-            toast.show("Deleted")
         }
     }
     if (more) {

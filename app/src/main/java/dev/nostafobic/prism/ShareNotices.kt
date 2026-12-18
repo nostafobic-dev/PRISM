@@ -12,39 +12,10 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.nostafobic.prism.design.Prism
-import dev.nostafobic.prism.design.PrismColors
-import dev.nostafobic.prism.design.PrismIcon
-import dev.nostafobic.prism.design.PrismText
-import dev.nostafobic.prism.design.glass
-import dev.nostafobic.prism.design.chromeTint
-import dev.nostafobic.prism.design.prismClickable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -90,62 +61,6 @@ internal fun transferTotals(outgoing: List<Sharing.Outgoing>, incoming: List<Sha
     val done = sending.sumOf { (share(it) * it.size.coerceAtLeast(0)).toLong() } +
         receiving.sumOf { if (it.phase == Sharing.InPhase.Saving) it.size.coerceAtLeast(0) else it.done.coerceIn(0, it.size.coerceAtLeast(0)) }
     return TransferTotals(sending.size + receiving.size, done, size, receiving.isNotEmpty())
-}
-
-/**
- * The top bar's transfer ring: round like the theme switch, the ring filling as the files go; an arrow (down while
- * receiving, up while only sending) or, with several, how many. It stays a moment full with a tick when they're done.
- */
-@Composable
-internal fun TransferRing(outgoingFlow: StateFlow<List<Sharing.Outgoing>> = Sharing.outgoing,
-    incomingFlow: StateFlow<List<Sharing.Incoming>> = Sharing.incoming, gap: androidx.compose.ui.unit.Dp = 0.dp, onOpen: (receiving: Boolean) -> Unit) {
-    val outgoing by outgoingFlow.collectAsStateWithLifecycle()
-    val incoming by incomingFlow.collectAsStateWithLifecycle()
-    val totals = transferTotals(outgoing, incoming)
-    var last by remember { mutableStateOf<TransferTotals?>(null) }
-    var finished by remember { mutableStateOf(false) }
-    if (totals != null) { last = totals; finished = false }
-    LaunchedEffect(totals == null) {
-        // 2.0.1 (owner's recording: the hub mark "lags/stutters while repositioning"): [last] stays through the exit, so
-        // the ring fades and its room (gap included) closes smoothly; clearing it emptied the ring at once and the
-        // marks beside it jumped twice.
-        if (totals == null && last != null) { finished = true; kotlinx.coroutines.delay(1_400); finished = false }
-    }
-    val shown = totals ?: last
-    androidx.compose.animation.AnimatedVisibility(totals != null || finished,
-        enter = TopMarkEnter + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.5f),
-        exit = TopMarkExit + androidx.compose.animation.scaleOut(tween(180), targetScale = 0.6f)) {
-        val now = shown ?: return@AnimatedVisibility
-        Box(Modifier.padding(end = gap)) {
-        val target = if (totals == null) 1f else now.progress
-        val progress by animateFloatAsState(target, dev.nostafobic.prism.design.fineSpring(dampingRatio = 1f, stiffness = 120f), label = "Transfer ring")
-        val ring = PrismColors.Accent
-        val track = PrismColors.Faint
-        val what = if (now.receiving) "Receiving" else "Sending"
-        val label = if (totals == null) "Transfers done" else
-            "$what ${if (now.count == 1) "a file" else "${now.count} files"}, ${(now.progress * 100).toInt()} percent. Open Share."
-        Box(
-            Modifier.size(36.dp).prismClickable(label = label, depth = 0.9f, shape = CircleShape) { onOpen(now.receiving) }
-                .semantics { contentDescription = label }
-                .chromeTint(CircleShape)
-                .drawBehind {
-                    val stroke = 3.dp.toPx()
-                    val inset = stroke / 2 + 3.dp.toPx()
-                    val box = Size(size.width - inset * 2, size.height - inset * 2)
-                    drawArc(track, 0f, 360f, false, Offset(inset, inset), box, style = Stroke(stroke))
-                    drawArc(ring, -90f, 360f * progress, false, Offset(inset, inset), box, style = Stroke(stroke, cap = StrokeCap.Round))
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            when {
-                totals == null -> dev.nostafobic.prism.design.DrawnCheck(true, Modifier.size(14.dp), color = PrismColors.Mint, ink = PrismColors.Background, label = "Done")
-                now.count > 1 -> PrismText(if (now.count > 9) "9+" else "${now.count}", style = Prism.type.caption, color = PrismColors.White, maxLines = 1)
-                else -> PrismIcon(R.drawable.ic_download, null, size = 14.dp, tint = PrismColors.White,
-                    modifier = Modifier.graphicsLayer { rotationZ = if (now.receiving) 0f else 180f })
-            }
-        }
-        }
-    }
 }
 
 /**

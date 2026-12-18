@@ -91,6 +91,10 @@ object CameraBackup {
     private val statusState = MutableStateFlow(Status())
     val status: StateFlow<Status> = statusState.asStateFlow()
 
+    /** 2.0.1 part 2: where the pass going now is (null between passes), for the top bar's progress mark. */
+    internal val passState = MutableStateFlow<Pass?>(null)
+    val pass: StateFlow<Pass?> = passState.asStateFlow()
+
     const val FOLDER = "Camera roll"
     /** Where folder backups went before beta43; only looked for to move them out (see [flattenOldFolderBackups]). */
     const val FOLDERS = "Folder backups"
@@ -636,7 +640,8 @@ class CameraBackupWorker(context: Context, params: WorkerParameters) : Coroutine
                         delay(1_000)
                     }
                 }
-                try { CameraBackup.run(applicationContext, { isStopped }) { pass.set(it) } } finally { follow.cancel() }
+                try { CameraBackup.run(applicationContext, { isStopped }) { pass.set(it); CameraBackup.passState.value = it } }
+                finally { follow.cancel(); CameraBackup.passState.value = null }
             }
             CameraBackup.finished(applicationContext, uploaded)
         } catch (e: Exception) {

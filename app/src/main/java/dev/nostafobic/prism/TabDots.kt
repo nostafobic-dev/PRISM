@@ -62,57 +62,34 @@ internal data class DotBook(
     }
 }
 
-/** The places that get dots, and what puts one there. */
+/**
+ * The places that get dots, and what puts one there.
+ *
+ * 2.0.1 part 2 (owner, item 11: a red dot by the side button all through a cloud backup, on every side): a dot is for
+ * what waits for you, files asking to come in and a broadcast to watch. Running work (downloads, cloud transfers,
+ * files moving between devices, copies) shows in the top bar's progress mark instead (JobsMark.kt).
+ */
 internal object DotSources {
     const val SHARE = "hub-share"
-    const val SHARE_SEND = "hub-share/send"
     const val SHARE_RECEIVE = "hub-share/receive"
     const val BROADCAST = "hub-broadcast"
     const val BROADCAST_WATCH = "hub-broadcast/watch"
-    const val QUEUE = "queue"
-    const val BACKUP = "cloud-backup"
-    const val BACKUP_ACTIVE = "cloud-backup/active"
 
-    /** Files coming in: asking to be accepted, or arriving. */
+    /** Files asking to be accepted (once they're coming in, they're running work). */
     fun incoming(list: List<Sharing.Incoming>) {
-        val ids = list.filter { it.phase.active }.map { "in:" + it.id }.toSet()
+        val ids = list.filter { it.phase == Sharing.InPhase.Asking }.map { "in:" + it.id }.toSet()
         TabDots.report(SHARE_RECEIVE, ids)
-        share(receive = ids)
-    }
-
-    /** Files going out. */
-    fun outgoing(list: List<Sharing.Outgoing>) {
-        val ids = list.filter { it.phase.active }.map { "out:" + it.key }.toSet()
-        TabDots.report(SHARE_SEND, ids)
-        share(send = ids)
-    }
-
-    private var sendIds = emptySet<String>()
-    private var receiveIds = emptySet<String>()
-
-    @Synchronized
-    private fun share(send: Set<String> = sendIds, receive: Set<String> = receiveIds) {
-        sendIds = send; receiveIds = receive
-        TabDots.report(SHARE, send + receive)
+        TabDots.report(SHARE, ids)
     }
 
     @Synchronized
-    internal fun reset() { sendIds = emptySet(); receiveIds = emptySet() }
+    internal fun reset() = Unit
 
     /** A broadcast on the hub this phone joined. */
     fun broadcast(live: RoomBroadcast?) {
         val ids = setOfNotNull(live?.let { "cast:" + it.id })
         TabDots.report(BROADCAST, ids)
         TabDots.report(BROADCAST_WATCH, ids)
-    }
-
-    /** Downloads and conversions under way. */
-    fun downloads(ids: Set<String>) = TabDots.report(QUEUE, ids)
-
-    /** Cloud uploads and downloads waiting or running. */
-    fun transfers(ids: Set<String>) {
-        TabDots.report(BACKUP, ids)
-        TabDots.report(BACKUP_ACTIVE, ids)
     }
 }
 

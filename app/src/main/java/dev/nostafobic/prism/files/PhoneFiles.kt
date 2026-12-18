@@ -231,6 +231,25 @@ object PhoneFiles {
         return ok
     }
 
+    /**
+     * 2.0.1 part 2: [delete], a file at a time (deepest first), so a big folder can say how far it is ([moved] gets each
+     * file's bytes) and a cancel stops it between two files. True when all of it went.
+     */
+    suspend fun deleteCounting(context: Context, file: File, moved: (Long) -> Unit = {}): Boolean = withContext(Dispatchers.IO) {
+        if (!file.isDirectory) {
+            val size = file.length()
+            return@withContext delete(context, file).also { if (it) moved(size) }
+        }
+        var ok = true
+        for (item in file.walkBottomUp()) {
+            coroutineContext.ensureActive()
+            if (item == file) break
+            val size = if (item.isFile) item.length() else 0L
+            if (item.delete()) { if (size > 0) moved(size) } else ok = false
+        }
+        delete(context, file) && ok
+    }
+
     /** Renames within the same folder; returns the new file or null. */
     fun rename(context: Context, file: File, name: String): File? {
         val clean = name.trim()

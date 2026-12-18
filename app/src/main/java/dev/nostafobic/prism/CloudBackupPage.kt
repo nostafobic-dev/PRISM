@@ -222,9 +222,6 @@ internal fun BackupPage(cloud: Cloud) {
     // their own lists, with Clear (and Retry all on Failed).
     var viewName by rememberSaveable { mutableStateOf(BackupView.Active.name) }
     val view = BackupView.valueOf(viewName)
-    // rc8: Active gets a red dot while a transfer you haven't seen yet is waiting or running.
-    val book by TabDots.dots.collectAsState()
-    Looking(DotSources.BACKUP_ACTIVE, view == BackupView.Active)
     val running = transfers.filter { it.state == CloudTransfer.State.Running }
     val waiting = transfers.filter { it.state == CloudTransfer.State.Waiting }
     val failed = transfers.filter { it.state == CloudTransfer.State.Failed }.asReversed()
@@ -235,8 +232,8 @@ internal fun BackupPage(cloud: Cloud) {
                 else "${running.size + waiting.size} active · ${done.size} done · ${failed.size} failed", trailing = accountChip())
         }
         item(key = "views") {
-            dev.nostafobic.prism.design.GlassSegmented(BackupView.entries.map { it to it.label }, view, { viewName = it.name }, Modifier.fillMaxWidth(),
-                dots = if (book.dot(DotSources.BACKUP_ACTIVE)) setOf(BackupView.Active) else emptySet())
+            // 2.0.1 part 2 (item 11): no red dot on Active any more; the top bar's progress mark shows transfers.
+            dev.nostafobic.prism.design.GlassSegmented(BackupView.entries.map { it to it.label }, view, { viewName = it.name }, Modifier.fillMaxWidth())
         }
         when (view) {
             BackupView.Active -> {

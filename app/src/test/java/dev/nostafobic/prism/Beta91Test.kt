@@ -186,39 +186,7 @@ class Beta91Test {
         assertEquals((750 + 500 + 100) / 2400f, all.progress, 0.001f)
     }
 
-    @Test fun theRingSitsInTheTopBarAndOpensShare() {
-        val outgoing = MutableStateFlow(listOf(Sharing.Outgoing(1, 1, "Holiday.mp4", 1000, laptop, Sharing.Phase.Sending, done = 300)))
-        val incoming = MutableStateFlow(emptyList<Sharing.Incoming>())
-        var opened: Boolean? = null
-        compose.mainClock.autoAdvance = false
-        compose.setContent {
-            PrismTheme(dark = true) {
-                Box(Modifier.fillMaxSize().background(PrismColors.Background)) {
-                    Row(Modifier.align(Alignment.TopEnd).padding(PrismSpace.l), horizontalArrangement = Arrangement.spacedBy(PrismSpace.s),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        TransferRing(outgoing, incoming) { opened = it }
-                    }
-                }
-            }
-        }
-        compose.mainClock.advanceTimeBy(1_500)
-        assertTrue(compose.onAllNodesWithText("2").fetchSemanticsNodes().isEmpty())
-        save(frame(), "beta91-ring-one")
-        incoming.value = listOf(Sharing.Incoming("x", "b.jpg", "image/jpeg", 1000, "host", "PRISM phone", Sharing.InPhase.Receiving, done = 700))
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        compose.mainClock.advanceTimeBy(1_500)
-        assertTrue("two files: the number shows", compose.onAllNodesWithText("2").fetchSemanticsNodes().isNotEmpty())
-        save(frame(), "beta91-ring-two")
-        compose.onNodeWithContentDescription("Receiving 2 files", substring = true).performClick()
-        assertEquals(true, opened)
-        // Done: it shows a tick for a moment, then goes.
-        outgoing.value = emptyList(); incoming.value = emptyList()
-        androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
-        compose.mainClock.advanceTimeBy(400)
-        assertTrue(compose.onAllNodesWithContentDescriptionText("Transfers done").isNotEmpty())
-        compose.mainClock.advanceTimeBy(2_000)
-        assertTrue(compose.onAllNodesWithContentDescriptionText("Transfers done").isEmpty())
-    }
+    // 2.0.1 part 2: the ring became the mark for every job (JobsMark.kt); its test is Part2Test.theMarkFillsWithEveryJob…
 
     private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithContentDescriptionText(text: String) =
         onAllNodes(androidx.compose.ui.test.hasContentDescription(text, substring = true)).fetchSemanticsNodes()

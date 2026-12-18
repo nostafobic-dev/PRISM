@@ -39,6 +39,8 @@ internal object About {
     const val BINANCE_PAY_ID = "1289241273"
     /** BNB Smart Chain (BEP20): USDT and the chain's other tokens. */
     const val BSC_ADDRESS = "0xAf727A394a4CDBe2a2F6eCAEd9cf632774208Dd7"
+    /** 2.0.1 part 2 (owner): Solana, for SOL and every token on that network. */
+    const val SOLANA_ADDRESS = "GECA1ShrzLwoSjfYLgaRhfy4b8V1Lu9Uxmwj24exEv9t"
 
     const val BIO = "Farhan Anjum, aka ISeeBlueZz, 19 years old. I love technology and the way things work. " +
         "I'm always hunting for something new and interesting to learn. Part-time vibe coder, full-time tech enthusiast: " +
@@ -79,6 +81,9 @@ internal fun AboutCards() {
         GlassDivider()
         Address("BNB Smart Chain (BEP20) · USDT and other tokens", About.BSC_ADDRESS)
         WarningNote("Send only on BNB Smart Chain (BEP20). Coins sent on another network can be lost.")
+        GlassDivider()
+        Address("Solana · SOL and other tokens", About.SOLANA_ADDRESS)
+        WarningNote("Send only on Solana. Coins sent on another network can be lost.")
     }
     SectionCard("Say hi", detail = "Ideas, bugs or just hello", icon = R.drawable.ic_people) {
         ButtonRow {

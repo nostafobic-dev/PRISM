@@ -103,14 +103,11 @@ internal fun ShareTab(go: (Destination) -> Unit, clipboard: @Composable () -> Un
     val asked by ShareNav.receive.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(asked) { asked?.let { shown = if (it) ShareView.Receive else ShareView.Send; ShareNav.receive.value = null } }
     if (room == null) { ConnectFirst(go); return }
-    // rc8 (owner: "mark receive button too"): Send and Receive get a red dot while something new moves or waits there.
+    // rc8 (owner: "mark receive button too"): Receive gets a red dot while new files ask to come in (2.0.1 part 2: files
+    // on their way show in the top bar's progress mark, not as dots).
     val book by TabDots.dots.collectAsStateWithLifecycle()
-    Looking(DotSources.SHARE_SEND, shown == ShareView.Send)
     Looking(DotSources.SHARE_RECEIVE, shown == ShareView.Receive)
-    val dots = buildSet {
-        if (book.dot(DotSources.SHARE_SEND)) add(ShareView.Send)
-        if (book.dot(DotSources.SHARE_RECEIVE)) add(ShareView.Receive)
-    }
+    val dots = if (book.dot(DotSources.SHARE_RECEIVE)) setOf(ShareView.Receive) else emptySet()
     SubTabs(listOf(ShareView.Send to "Send", ShareView.Receive to "Receive", ShareView.Clipboard to "Clipboard"), shown, { shown = it }, dots) { view ->
         when (view) {
             ShareView.Send -> SendPage(null)

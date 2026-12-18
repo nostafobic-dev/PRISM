@@ -1,6 +1,6 @@
 # PRISM 2.0.1 release notes
 
-> **Draft, as of 2.0.1-rc1 (2026-12-18).** 2.0.1 isn't released yet. Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.0.1-rc1 and part 2 of rc2 (2026-12-18).** 2.0.1 isn't released yet. Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
 PRISM 2.0.1 fixes bugs found in 2.0.0 and adds a few small features. It installs over 2.0.0 and keeps your accounts, files and settings.
 
@@ -10,6 +10,9 @@ PRISM 2.0.1 fixes bugs found in 2.0.0 and adds a few small features. It installs
 - **Forgot your Telegram password?** The two-step verification step can now reset it with a code from Telegram, sent to your recovery email.
 - **About** (You → About): who makes PRISM, its source code, how to support it and how to get in touch.
 - **Pull to refresh on Cloud → Settings.**
+- **One progress mark for everything that takes time.** Copies, moves, deletes, downloads, uploads, backups and files between devices all show in one round mark at the top. Tap it for a window with every task, how far it is and Cancel (or Cancel all). A task you start first shows a small pop-up with its progress, Hide and Cancel.
+- **The Hub mark shows the hub's activity** (sending, receiving, live), and holding it opens a window with the hub's address, devices and broadcast, and its main buttons.
+- **Solana** in About, for tips.
 
 ## Fixed
 
@@ -23,10 +26,11 @@ PRISM 2.0.1 fixes bugs found in 2.0.0 and adds a few small features. It installs
 - **Smoother moves:** opening Download from the "Copied link" notice no longer leaves the old side on screen for a second, and the Hub mark slides smoothly when the receive ring finishes.
 - **Blur:** a sheet's blurred background stays blurred after Android's folder picker (or another app) opens over PRISM.
 - **Cloud card:** the Folder button is gone (make folders in the cloud's explorer). Upload and Sync have more room.
+- **No more red dot for work that's running:** a backup or download no longer leaves a red dot by the PRISM logo on every side. Red dots only mark what waits for you.
+- **Deleting shows its progress:** deleting a big folder on the phone, or many items in the cloud, shows how far it is and can be cancelled. Cloud deletes are slow on purpose (Telegram's limits); before, nothing showed them.
 
 ## Coming in the next 2.0.1 test builds
 
-- One progress icon at the top for everything that takes time (deletes, copies, moves, downloads, backups), with a window that lists each task with Cancel, and the Hub mark showing the hub's own activity.
 - A YouTube-style video player: upright first, other videos below, full screen by a swipe.
 - Typing a hub's address becomes as safe as scanning its QR code (the code proves the host), plus a `qefto.local` address and a new default port.
 - Friendly tips for features you haven't found yet, which you can turn off.

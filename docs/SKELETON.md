@@ -51,7 +51,7 @@ dispatch is the `when (current)` in `PrismApp` (`AppChrome.kt`).
 | File | What it owns |
 |---|---|
 | `PrismActivity.kt` | The one real activity (launcher aliases point here). Intro, privacy agreement, app lock, welcome tour, then `PrismApp`. `Incoming` (what opened it: shared link, queue, hub, copied link). |
-| `AppChrome.kt` | `PrismApp`: top bar (side button, `HubIndicator`, `TransferRing`, `ThemeSwitch`, profile/You button; rc33: the account on screen's, a swipe on the profile button switches accounts, You's `AccountCard` lists the others), tab → screen dispatch, `YouSheet` (You: themes, style, app icon, app lock, vibration, beta log, tour, privacy; rc16: section cards in `YouCards`: `AccountCard`, Themes, App icon, Style, `LockCard`, About, error report, beta log), `LastPlace` (reopen on last tab), `BetaLogPanel`. Largest fan-out in the app: touch it only for frame-level bugs. |
+| `AppChrome.kt` | `PrismApp`: top bar (side button, `HubIndicator` (HubMark.kt), `JobsMark` (JobsMark.kt; 2.0.1 part 2: it took `TransferRing`'s place), `ThemeSwitch`, profile/You button; rc33: the account on screen's, a swipe on the profile button switches accounts, You's `AccountCard` lists the others), tab → screen dispatch, `YouSheet` (You: themes, style, app icon, app lock, vibration, beta log, tour, privacy; rc16: section cards in `YouCards`: `AccountCard`, Themes, App icon, Style, `LockCard`, About, error report, beta log), `LastPlace` (reopen on last tab), `BetaLogPanel`. Largest fan-out in the app: touch it only for frame-level bugs. |
 | `ui/shell/Destination.kt` | `Side` and `Destination` enums: every side and tab, their order, icons, routes. |
 | `ui/shell/PrismShell.kt` | `PrismShell`: side turn (rc11: `PrismScaffold(instantTurn)` swaps a side at once under the sides menu's grown piece), `SideFace` tab paging/swipes, tab bar (Glass or Meniscus), mini player slot, `ShellBars` (a page's own top/bottom bars while selecting). |
 | `ui/shell/Page.kt` | `PrismPage`, `PrismLazyPage`, `PrismLazyGridPage` (page scaffolds with padding; the first two make room for the keyboard with `imePadding`, which needs the manifest's `adjustResize`, rc42), `SubTabs` (views inside a tab, e.g. Go live / Watch), `LargeTitle`. |
@@ -66,17 +66,20 @@ dispatch is the `when (current)` in `PrismApp` (`AppChrome.kt`).
 | `Models.kt` | `Preferences` (every setting) and `GrabStore` (SharedPreferences `grab` + the download queue flow), `DownloadJob`, formatting helpers. Adding a setting = field + read + write here. |
 | `Storage.kt` | `GrabFiles`: save locations (Downloads/PRISM, picked folder), `publish` into shared storage (rc2: `inside` sub-folders, cleaned by `insideParts`), rc17: `begin` → `PendingSave` (a file written at its offsets straight into its folder, then `finish`ed or `abandon`ed), `freeSpace` (bytes free where a destination saves), Uri helpers (`fromUri`, `uriFor`, `open`, `mimeType`); `sanitizeName`. |
 | `CrashLog.kt` | `PrismApplication` (app class: crash report, beta log, vibration setting; 2.0.1: `CopiesAutoClear.install`). |
-| `AboutDialog.kt` | 2.0.1 (owner, item 13): You → About (`YouCards`' last card opens `AboutDialog`): `About` (the owner's links, Binance Pay ID, BNB Smart Chain address, bio), `AboutCards`. `Release201Test`. |
+| `AboutDialog.kt` | 2.0.1 (owner, item 13): You → About (`YouCards`' last card opens `AboutDialog`): `About` (the owner's links, Binance Pay ID, BNB Smart Chain and (part 2) Solana addresses, bio), `AboutCards`. `Release201Test`, `Part2Test`. |
 | `PrismLog.kt` | The beta log, shown as You → Troubleshooting log (every build since rc26, N-299). Never log codes, passwords, keys, names, message text (N-51). |
 | `SystemCheck.kt`, `FrameStats.kt` | Phone check during the opening (into the beta log); JankStats per tab. |
 | `BackgroundGuide.kt`, `PhoneMaker.kt` | "Let PRISM run in the background" guide per phone maker, Reconnect, one-tap battery Allow. |
 | `OpeningProgress.kt` | Despite the name, shared: progress ring/bar of a cloud file being opened (`OpeningRing`, `OpeningBar`). |
-| `TabDots.kt` | rc8: red dots on tabs and their sections (`TabDots` book of what runs or waits per place, `DotSources` fed in `PrismApp` from `Sharing`, `GrabStore.downloads` and `Cloud.transfers`, `Looking(place)` marks a place seen; drawn by `GlassTab.dot`, `GlassSegmented(dots = …)` / `SubTabs(dots = …)` and the side button). |
+| `TabDots.kt` | rc8: red dots on tabs and their sections (`TabDots` book per place, `Looking(place)` marks a place seen; drawn by `GlassTab.dot`, `SubTabs(dots = …)` and the side button). 2.0.1 part 2 (item 11): only what waits for you lights one (`DotSources`: files asking to come in, a live broadcast); running work shows in the jobs mark instead. |
+| `Jobs.kt` | 2.0.1 part 2 (owner, item 3): every job someone waits on, all sides, as one list (`Jobs.all`, `WorkJob`, `JobKind`, `JobStop`): `hubJobs` (`Sharing`), `fileJob` (`files/FileJobs`), `downloadJob` (`GrabStore.downloads`), `cloudJobs` (`Cloud.ownedTransfers`, `CameraBackup.pass`), and `Jobs.track` for work no list holds (`Cloud.deleteMany`). `JobRuns` counts "3 / 12" over a run; `Jobs.stop` cancels (what's done stays done). |
+| `JobsMark.kt` | The top bar's jobs mark (`JobsMark`: ring of all jobs, the newest's icon, a dot when several), its window (`JobsWindow`: each job, Cancel, Cancel all; grows out of the mark) and the pop-up for a job the user starts (`JobPopup`: "3 / 12" circle, Hide into the mark, Cancel), drawn by `JobsLayer` above the app; `JobsUi` (anchor, open, which job pops up: `look`). |
+| `HubMark.kt` | The top bar's hub mark (`HubIndicator`, moved from AppChrome.kt; 2.0.1 part 2, item 4: `hubActivity` says Sending/Receiving %, Live or Hub/Joined) and, on a hold, `HubWindow` (address, devices, broadcast, files; Share, Broadcast, Open Hub, Copy address, Stop/Disconnect). |
 | `IncomingFiles.kt`, `ShareNotices.kt` | Hub notices shown on every side (see Hub); rc4: drawn in the frame's chrome above the toasts (`PrismScaffold(notices = …)`), above the picture viewer while it's open. |
 | `TransferNotices.kt` | rc4: the notification helpers every transfer shares (`LiveUpdate.promote`, `shortBytes`, `bytesLine`, `paceLine`) and the hub's sending/receiving notifications (`HubTransferNotices`, started by `Sharing.attach` and `HubService`). |
 
 **Links out:** every side's screen; `cloud/Cloud` (profile photo, problem mark), `MiniPlayer` (player), `HubService`
-(hub indicator). **Tests:** `ScreenshotTest`, `SidesScreenshotTest`, `Android11ScreensTest`, `DestinationTest`,
+(hub indicator); the jobs mark (2.0.1 part 2) reads `Sharing`, `files/FileJobs`, `GrabStore.downloads`, `cloud/Cloud.ownedTransfers` and `CameraBackup.pass`, and cancels through each (`Jobs.stop`). **Tests:** `ScreenshotTest`, `SidesScreenshotTest`, `Android11ScreensTest`, `DestinationTest`,
 `Beta60Test`, `Beta63Test`, `Beta65Test`, `Beta66Test`, `Beta70Test`, `Beta73Test`, `Beta76Test` (every tab, random
 walk), `Beta78Test`, `Beta85Test`, `Beta86Test`, `Beta87Test`, `PrismIntroTest`, `BrandScreenshotTest`, `PrivacyTest`,
 `BetaLogTest`, `ManifestPermissionsTest`, `Rc42Test` (PrismActivity and BroadcastActivity resize for the keyboard), `Rc3Test` (App icon grid), `Rc4Test` (toast and notice cards), `Rc5Test` (sheets), `Rc16Test` (app lock timing, theme previews, icon row, You's cards), `Rc18Test` + `Rc18TextureTest` (textures: strengths against each theme's words, parallax, strips lined up, the hub's texture, pictures `rc18-<theme>-{page,popup}.png`), `Rc21Test` (the texture still while a page scrolls, frosted see-through cards, cards turned in the 3D turn left out, the soft tile seamless, `rc21-frost-<theme>.png`), `Rc22Test` (no frosted patches from a page not shown yet, the pull mark's colour, the scroll edge blur at rest and scrolled, `rc22-edge-<theme>-*.png`), `Rc19Test` (the night themes: eight each, retired ones open as Dark and their icon moves, palettes, fonts and kinds apart, openings end on their icons, `rc19-intro-<theme>.png`, `rc19-gallery.png`), `Rc25Test` (the theme's colour on video: the buffering mark and the Continue watching bar, `rc25-spinner-*.png`, `rc25-continue-watching.png`; no buzz and a still picture while the app is composed behind every opening; the glass bar's icons never smaller or turned and no tab squeezed on quick changes, `rc25-tab-quick-changes.png`; Matcha, Zest, Murano and Pitlane against `docs/redesign/theme-roles.json`).
@@ -154,7 +157,7 @@ Check pages with `python3 -m http.server` in that folder + Playwright (Chromium 
 `node tools/hub/theme-check.mjs` checks the textures on the pages at three sizes (rc18; run `*Rc18TextureTest*` first).
 
 **Links out:** Files (Send's explorer uses `Explorer.kt` + `files/PhoneFiles.kt`), Media (`MediaEngine` FFmpeg for
-broadcast tracks; `PlayerActivity`/`PlaybackService` inside `WatchActivity`), frame (`HubIndicator`, `TransferRing`,
+broadcast tracks; `PlayerActivity`/`PlaybackService` inside `WatchActivity`), frame (`HubIndicator`/`HubWindow` in `HubMark.kt`, its transfers in the jobs mark (`Jobs.kt`),
 notices on every side via `IncomingFiles`/`ShareNotices`; rc4: send/receive notifications via `TransferNotices.kt`).
 **Tests:** `LocalHubTest`, `TestHub` (helper), `PlainHttpTest`, `PrivateCodeTest`, `HubAddressTest`,
 `HubLifecycleTest`, `HubTrustTest`, `RemoteAccessTest`, `BroadcastTest`, `BoardPartyTest`, `ScreenFeedTest`,
@@ -217,7 +220,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  ├─ CloudAccount.kt     profile, logout, session ended, start over; tidying the log (tidyLog, loadTidy)
  ├─ CloudSafe.kt        the Safe: set up, unlock (passphrase, PIN, recovery, fingerprint), settings, reset, lock
  ├─ CloudFolders.kt     makeFolder, rename (rc26: a taken name refused, `takenNote`, one at a time on `folderOps`),
- │                      move, delete, moveAcross (cloud ↔ Safe), ensureFolder, search, location
+ │                      move, delete, deleteMany (2.0.1 part 2: one job on the jobs mark, `Jobs.track`), moveAcross (cloud ↔ Safe), ensureFolder, search, location
  ├─ CloudUploads.kt     upload, uploadFiles, uploadFolder(Into), uploadSources (rc34: `elsewhere`, other accounts'
  │                      content), previews sent after
  ├─ CloudDownloads.kt   fetchToCache (rc26: its own `downloadGate`, beside the upload `queue`), streams (streamReader,
@@ -237,7 +240,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  ├─ DeviceSecrets.kt Keystore-wrapped small secrets (app ID, TDLib key, master key, cached index)
  ├─ SafeLock.kt, SafeLockTypes.kt  fingerprint unlock for the Safe; PIN vs password per keychain
  ├─ CameraBackup.kt  folder backup (WorkManager: hourly check + new-file wake-up, `ensureScheduled` at start, rc13), skip already-uploaded files, the "Backup complete" notice;
- │                   rc20: the running pass's notification (`backupNotice`, `Pass`: bar, bytes, speed, Stop = `CameraBackupStopReceiver`);
+ │                   rc20: the running pass's notification (`backupNotice`, `Pass`: bar, bytes, speed, Stop = `CameraBackupStopReceiver`); 2.0.1 part 2: `pass` (the jobs mark);
  │                   rc34: each folder's account (`Settings.accounts`, `accountOf`, `withFolder`, `forgetAccount`), every account checked first
  ├─ PhoneSpace.kt    Free up space (exact copies), Bring back list, this phone's backups (beta96)
  ├─ CloudStars.kt    starred cloud folders (ids, this phone; beta97); rc32: one per account (`cloud.stars`)
@@ -272,7 +275,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
 | Search | `FilesSearchPage` (rc38: hold to select, `PhoneSelectionTools`) | `PhoneFiles` |
 | Clean | `CleanPage`, `LargeFiles`, `Duplicates` | `PhoneFiles` (checksums) |
 | Apps | `AppsPage`, `AppRow` (back up APKs) | `files/ApkInstaller.kt` (install .apk/.apks/.xapk, `InstallReceiver`) |
-| Copy · Move · ZIP (from `BrowseList` and Search) | `FilesScreen.kt` (`PhoneSelectionTools`: asks, then says how it went) | `files/FileJobs.kt` (rc20: `FileJobs` runs them on PRISM's own scope, one at a time; `FileJobService` + `fileJobNotice`: the notification with bar, bytes, speed, Cancel), `files/PhoneFiles.kt` (`copyInto`, `moveInto`, `zip` count their bytes) |
+| Copy · Move · ZIP · Delete (from `BrowseList`, Search and Clean) | `FilesScreen.kt` (`PhoneSelectionTools`: asks, then says how it went) | `files/FileJobs.kt` (rc20: `FileJobs` runs them on PRISM's own scope, one at a time; `FileJobService` + `fileJobNotice`: the notification with bar, bytes, speed, Cancel; 2.0.1 part 2: `delete`, `Running.finished` for the jobs mark), `files/PhoneFiles.kt` (`copyInto`, `moveInto`, `zip`, `deleteCounting` count their bytes) |
 | Settings | `FilesSettingsPage` (hidden files, Player memory › Forget what you watched, cleaning) | `Models.kt` (`showHidden`, `fileSort`, `largeMb`), `PlaybackMemory.kt` |
 
 Photo albums (used by Files and Cloud): `photos/Albums.kt` (rules, books), `photos/PhotoAlbums.kt` (sorting runner,
@@ -338,6 +341,7 @@ Rules: no `androidx.compose.material*`, ever; spacing `PrismSpace`, radii `Prism
 | `ScrollEdge.kt` | rc22 (N-290): `scrollEdgeBlur`, on the shell's pages: a page scrolled up under the top bar blurs (four copies, 2–28 dp, mixed by height) and dims the higher it goes, after the owner's ColorOS recordings; live blur only (the shell keeps its solid top strips otherwise); `EDGE_*` |
 | `GlassTabBar.kt`, `MeniscusTabBar.kt`, `PageMotion.kt`, `PrismOverscroll.kt` | Tab bars (rc11: frosted, `chromeGlass`; the Meniscus bar's dark wash `MENISCUS_WASH`), page switch/glide/swipe (rc6: `HeaderPin` keeps several marks, so a view's own pages can pin their band under the view switch's; `rememberPartSlide`/`partSlide` glide a part of a list that changes in place, a series among the videos), pull mark (beta98: the pill's edges, zoom and pops take the Motion style's springs, `PillEdges.lead/trail(style)`; segmented switches in `Controls.kt` use `motion.tab()`); rc22: `PageFrame` provides its page's fade (`LocalPageShown`) for the frost, `pullMarkColor` (the pull mark and end dots in the theme's colour); 2.0.1: a refresh fades the page to `REFRESH_VEIL` and back, `PullRefresh.round`/`refreshRound()` (`CountUp` counts again, panels read their state again) |
 | `Toast.kt`, `Banner.kt`, `Alerts.kt` | rc7: one ColorOS 17 card for toasts and notices, the same in every theme (`NoticeBody`, `NoticeColors` `NoticeLight`/`NoticeDark` by the phone's dark mode, `NoticeType`, round call buttons for accept/decline, the only frost left; rc8: sideways-only `dragToDismiss`; rc9: measured from the owner's ColorOS 16/17 screenshots: `noticeGlass` (blur `NOTICE_BLUR` with colours boosted `NOTICE_VIVID` via `rememberFrost(blur, saturation)`, an even `NoticeColors.glass` wash, a hairline of light top and bottom, grey shadow), the `NOTICE_*` sizes, `NoticeTime` (time + arrow, opens cut-short words), `CallBody` (ColorOS's red/green call buttons), grey pills as wide as their words, `noticeEnter`/`noticeExit`/`noticeSwap` (no bounce); rc10: the motion from the owner's ColorOS recording (`noticeEnter` spring, `dragToDismiss` with velocity, `NOTICE_FLING`/`NOTICE_FAR`), `pressGlow` on the pills and call buttons; `NOTICE_SIDE`/`NOTICE_UNDER_BAR` in `Banner.kt` for the margins); Toasts (rc4: one at a time, the newest morphing into the card showing; `ToastGlyph`, `toastParts` title/line, `FloatingCard` shared with notices, `GlyphTile`, `NoticePill`, `glyphInk`; the host sits at the top in `PrismShell` and `BroadcastActivity`), top notices (`TopBanner(actions = BannerAction…, framed)` on the same card: the compact ask used by `IncomingFiles`), error/warning marks and notes |
+| `GrowWindow.kt` | 2.0.1 part 2: `GrowWindow` (a compact card that grows out of a top-bar mark and back, `anchorBounds`), `PopCard` (a centred pop-up that leaves into a mark or fades); moves read in placement (`placeWithLayer`) |
 | `Media.kt`, `Skeleton.kt`, `TransferRate.kt` | Player controls (rc32: `playGlyphShift`; rc37: `PlayGlyph`, the play triangle centred in any round button), loading skeletons, speed/time left |
 | `AccountChip.kt` | rc33 (N-307): `AccountChip` (32 dp account photo in its colour ring, a swap mark, 48 dp touch), `accountRing`, the swipe that switches accounts on a photo (`swipeToSwitch`, `swipeShown`, `SwipeSwitch`); the colours are `PrismColors.account` in `Tokens.kt` |
 | `ClockDial.kt` | A 12-hour clock face with one draggable hand (beta97: Pick a time…) |
@@ -365,8 +369,11 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | `cloud/CloudStreams.kt` | Cloud, Player | cloud playback |
 | `CloudAccountsUi.kt` (`rememberShownCloud`, `AccountRow`), `design/AccountChip.kt` | Cloud, frame (top bar, You), Files (backed-up marks), Open with (share sheet's `ShareAccount`) | which account a screen shows, switching |
 | `cloud/CloudAcross.kt` (`knownIndex`, `backedUpAnywhere`), `cloud/PhoneSpace.kt` (`copiesIn`) | Cloud (folder backup, Free up space), Files (`BackupMarks`: every account's files) | what any account on the phone already has |
-| `IncomingFiles.kt`, `ShareNotices.kt` | Hub, frame (all sides) | notices and the transfer ring |
-| `TabDots.kt` | frame ← Hub (`Sharing`), Media (downloads), Cloud (transfers); Share, Broadcast, Backup sections | red dots |
+| `IncomingFiles.kt`, `ShareNotices.kt` | Hub, frame (all sides) | notices, `transferTotals` |
+| `TabDots.kt` | frame ← Hub (`Sharing`: files asking, broadcast); Share, Broadcast sections | red dots |
+| `Jobs.kt`, `JobsMark.kt` | frame ← Hub (`Sharing`), Files (`FileJobs`), Media (downloads), Cloud (transfers, backup pass, `deleteMany`) | the jobs mark, its window, the pop-up |
+| `HubMark.kt` | frame ← Hub (`HubService`, `PhoneSend`, `Sharing`) | the hub mark and its window |
+| `design/GrowWindow.kt` | frame (jobs mark, hub mark) | `GrowWindow` (a card grown out of a mark), `PopCard` (centred, leaves into a mark) |
 | `Models.kt` (`Preferences`, `GrabStore`) | everything | settings, queue |
 | `Storage.kt` | Media, Hub, Cloud, Files | where files are saved |
 | `StorageTidy.kt` | frame (start), Cloud (`pruneOpened`, `SHARED`) | rc26: PRISM's own storage: share-sheet copies and upload scratch left behind removed at start, opened copies capped, the beta log's "PRISM's storage" line |
@@ -381,7 +388,9 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Taps ignored after pull to refresh, the pull mark, the bottom dots (or their colour), the page's fade while it refreshes | `design/PrismOverscroll.kt` (`PrismOverscroll`, `PullToRefresh`, `pullMarkColor`, `REFRESH_VEIL`, `refreshRound`) |
 | Pages under the top bar: blurred at rest, too sharp or too dim when scrolled, a band behind the bar | `design/ScrollEdge.kt` (`scrollEdgeBlur`, `EDGE_*`), `ui/shell/PrismShell.kt` (where it's put, `TitleCollapse`, the strips kept without live blur); `Rc22Test` |
 | Crash when switching sides/tabs, wrong tab after swipe | `ui/shell/PrismShell.kt`, `design/PageMotion.kt`, the tab bar in use (`design/GlassTabBar.kt` / `design/MeniscusTabBar.kt`), `AppChrome.kt` (dispatch) |
-| A red dot that won't go, or is missing | `TabDots.kt` (rules, sources), `AppChrome.kt` (feeds it, tab seen), the section's screen (`ShareScreen.kt`, `HubScreen.kt` Broadcast, `CloudBackupPage.kt`) |
+| A red dot that won't go, or is missing | `TabDots.kt` (rules, sources), `AppChrome.kt` (feeds it, tab seen), the section's screen (`ShareScreen.kt`, `HubScreen.kt` Broadcast) |
+| Top bar progress mark: a job missing or wrong, "3 / 12" off, Cancel does nothing, the pop-up shows (or not) | `Jobs.kt` (each side's `…Job(s)`, `JobRuns`, `Jobs.stop`), `JobsMark.kt` (`JobsUi.look`: which job pops up), `design/GrowWindow.kt` (grow and shrink) |
+| Hub mark's words, or its hold window | `HubMark.kt` (`hubActivity`, `HubWindow`) |
 | Top bar, You sheet, hub mark, theme switch | `AppChrome.kt` (+ `ThemeGallery.kt`, `StylePicker.kt`, `AppIcons.kt`) |
 | Opening / splash / launcher icon | `PrismActivity.kt`, `PrismIntro.kt`, `IntroScenes.kt`, `SplashLooks.kt`, `AppIcons.kt`, manifest aliases |
 | The keyboard leaves a blank band above it, or pushes the top under the status bar | `AndroidManifest.xml` (`windowSoftInputMode="adjustResize"` on `PrismActivity`, `BroadcastActivity`; rc42), `ui/shell/Page.kt` (`imePadding`), `design/Sheet.kt` (sheets: their own window) |
@@ -408,7 +417,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Phone ↔ phone send/receive, join a hub | `Sharing.kt`, `PhoneSend.kt`, `HubLibrary.kt`, `IncomingFiles.kt`, `ShareScreen.kt` |
 | Browser → phone upload slow or stuck | `assets/hub/transfer.js`, `digest.js`, `HubLibrary.kt` (`chunk`, `finish`) |
 | "Not enough free space" from the hub, a big file refused, a half-written file in Received | `HubLibrary.kt` (`capacity`, `noRoomMessage`, `accept`/`cancel` with the sink), `HubReceived.kt`, `Storage.kt` (`GrabFiles.begin`, `PendingSave`, `freeSpace`), `HubRuntime.kt` (`autoSave`) |
-| Transfer ring / received notice / Retry | `ShareNotices.kt`, `Sharing.kt` |
+| Received notice / Retry | `ShareNotices.kt`, `Sharing.kt` |
 | Send/receive notification, Live Update chip, "18 MB / 2.98 GB" in any transfer notification | `TransferNotices.kt` (`HubTransferNotices`, `LiveUpdate`), `ShareNotices.kt` (`ReceivedNotice`, `ShareActionReceiver`), `DownloadService.kt`, `DownloadProgress.kt`, `cloud/CloudService.kt` (`cloudNotice`) |
 | Share sheet "Send with PRISM Hub" | `HubSendActivity.kt` |
 | Broadcast studio / files / tracks | `BroadcastActivity.kt`, `BroadcastSession.kt`, `BroadcastMedia.kt`, `BroadcastTracks.kt` |

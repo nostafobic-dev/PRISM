@@ -2,6 +2,40 @@
 
 Newest first.
 
+## 2.0.1-rc2 · not built yet
+
+The second test build of 2.0.1. It's built once parts 2 to 6 of your list are done: one APK at the end, not one per part. Part 2 is in: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address.
+
+**One progress mark for everything that takes time (3)**
+- The receive ring at the top is now the mark for every job you wait on, on every side: files going to or coming from other devices, copying, moving, compressing and deleting phone files, downloads, cloud uploads, downloads and moves, folder backups, and deleting cloud items. Its ring fills with all of them together and its icon shows the newest. A small dot under the icon means several are running.
+- Tap it and it grows in place into a small window. Each job shows what it's on, "3 / 12" and the percent, and a red ✕ to cancel it. **Cancel all** is at the bottom. Cancelling keeps what's done: files already copied or deleted stay that way, the rest stops. Tap a job to open its page (Queue, Share, Backup or Files).
+- A job you start shows a pop-up in the middle first: a circle with "3 / 12" (or the percent) in it, what it's doing, **Hide** (the box shrinks into the mark) and **Cancel**. Tapping outside it or Back also hides it. If the job ends while it's open, the circle closes with a tick and the box goes into the mark.
+- No pop-up for a job that's over in under a second (its toast says how it went), files coming in from another device, folder backups, or a job whose own page is on screen (a download on Queue, a send on Share, an upload on Backup). Opening a cloud file keeps its own ring.
+- Deleting phone files (Browse, and Clean's large files and duplicates) is now a job like copy and move: one file at a time, with the notification, so a big folder shows how far it is and can be cancelled.
+- Deleting cloud items now runs one after another as one job with Cancel. It's slow on purpose (Telegram limits how fast messages can be deleted), and now you can see it. Before, it said "Deleted" at once while the work went on unseen.
+- The "Copying…", "Moving…" and "Compressing…" toasts are gone: the pop-up says it.
+
+**The Hub mark shows what the hub is doing (4)**
+- Its words follow the hub: "Sending 45%" or "Receiving 30%" with a small filling ring in place of the dot, "Live" with a red dot while a broadcast runs, otherwise "Hub" or "Joined".
+- Hold it and it grows into the hub's window: the address (or the hub you joined), the devices in it, the broadcast (with how many are watching, on your own hub), files on their way, and **Share**, **Broadcast**, **Open Hub**, **Copy address** and **Stop the hub** (**Disconnect** when you joined one). A tap still opens the Hub tab.
+
+**No red dot for running work (11)**
+- Your screenshots: a red dot sat by the PRISM logo on every side through a whole cloud backup. Red dots now only mark what waits for you: files asking to be accepted, and a broadcast to watch. Downloads, transfers and backups show in the progress mark instead. The dots on Queue, Backup › Active and Share › Send are gone with it.
+
+**About: Solana (13)**
+- You → About → Support PRISM has a third address: Solana (SOL and other tokens), with Copy and a "Send only on Solana" warning.
+
+**Test this**
+- Files: copy a big folder. After a moment the pop-up shows "x / y" and the percent. Tap **Hide**: it shrinks into the round mark at the top. Tap the mark: it grows into the window, with the copy and its ✕.
+- Start a second copy and a cloud upload, then tap the mark: three rows, and a small dot under the mark's icon. Tap ✕ on one, then **Cancel all**: what was copied stays, the rest stops.
+- Delete a big folder in Files, and 30 or more items in the Cloud: both show the pop-up and their progress. **Cancel** halfway leaves the rest in place, and the toast says it stopped.
+- Start a download: PRISM goes to Queue and no pop-up shows. Change sides: the mark shows the download.
+- Turn the hub on and send a file to another device: the Hub mark says "Sending x%" with a small ring. Start a broadcast: "Live" with a red dot. Hold the mark: its window opens with the address, devices, broadcast and the buttons. Copy address and Broadcast work, and Stop the hub stops it.
+- Run a folder backup and change sides: no red dot by the PRISM logo, and the mark shows "Backing up …".
+- Have another device send you a file: Share and Receive still get a red dot while it asks to be accepted.
+- You → About: the Solana address copies.
+- With ColorOS's larger text, and with the phone on its side: both windows fit, and scroll when they're taller than the screen.
+
 ## 2.0.1-rc1 · 2026-12-18 · test build
 
 The first test build of 2.0.1, the bug-fix release after 2.0.0. It's not a release: you're still looking for bugs. It's signed with your own key, like 2.0.0, so it installs over your 2.0.0 and keeps everything. You sent 20 items; this build fixes 12 of them. The others are bigger and come in the next test builds, one batch per session: the progress icon and window (3, 4, 11), the YouTube-style player (10), pairing by code that proves the host (PAKE) plus `qefto.local` and port 31125 (18), tips (12), and the rename to QEFTO (14).

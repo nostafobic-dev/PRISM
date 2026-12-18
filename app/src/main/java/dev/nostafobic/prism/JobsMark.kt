@@ -1,0 +1,283 @@
+package dev.nostafobic.prism
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import dev.nostafobic.prism.design.ButtonKind
+import dev.nostafobic.prism.design.ButtonRow
+import dev.nostafobic.prism.design.DrawnCheck
+import dev.nostafobic.prism.design.GlassButton
+import dev.nostafobic.prism.design.GrowWindow
+import dev.nostafobic.prism.design.PlainIconButton
+import dev.nostafobic.prism.design.PopCard
+import dev.nostafobic.prism.design.Prism
+import dev.nostafobic.prism.design.PrismColors
+import dev.nostafobic.prism.design.PrismIcon
+import dev.nostafobic.prism.design.PrismRadius
+import dev.nostafobic.prism.design.PrismSpace
+import dev.nostafobic.prism.design.PrismText
+import dev.nostafobic.prism.design.anchorBounds
+import dev.nostafobic.prism.design.chromeTint
+import dev.nostafobic.prism.design.fineSpring
+import dev.nostafobic.prism.design.prismClickable
+import dev.nostafobic.prism.ui.shell.Destination
+import kotlinx.coroutines.delay
+
+/*
+ * 2.0.1 part 2 (owner, item 3; the plan in docs/NEXT_SESSION.md › 2.0.1 plan › Part 2):
+ *  - [JobsMark]: the top bar's round mark for every job you wait on (it took the hub transfer ring's place): the ring
+ *    fills with all of them together, the icon says the newest, and a dot inside it says several are running.
+ *  - [JobsWindow]: a tap grows the mark in place into a compact window: each job with how far it is and Cancel (what's
+ *    done stays done), and Cancel all. A tap on a job opens its page.
+ *  - [JobPopup]: a job the user starts (not one coming in) first shows a pop-up in the middle: a circle with "3 / 12"
+ *    in it, Hide (it shrinks into the mark) and Cancel. None for a job over in a moment, or whose own page is on screen.
+ * [JobsLayer] draws the window and the pop-up above the app; [JobsUi] is what they share with the mark.
+ */
+
+/** Where the mark is and what's open over it (one per frame, made in [PrismApp]). */
+@Stable
+internal class JobsUi {
+    /** The mark's bounds (root coordinates), for the window to grow from and the pop-up to shrink into. */
+    var markAt by mutableStateOf<Rect?>(null)
+    var open by mutableStateOf(false)
+    /** The job the pop-up shows, by key. */
+    var popup by mutableStateOf<String?>(null)
+    /** True when the pop-up left by Hide (into the mark), false by Cancel (where it is). */
+    var hidden by mutableStateOf(true)
+    /** A job just started, waiting [JobPopup.SHOW_AFTER_MS] before its pop-up. */
+    internal var candidate by mutableStateOf<String?>(null)
+    /** The keys seen in the last look; null before the first (what runs as PRISM opens isn't new). */
+    internal var known: Set<String>? = null
+
+    /** A new list of jobs: a new job someone started (and whose page isn't on screen) becomes the pop-up's candidate. */
+    fun look(jobs: List<WorkJob>, page: Destination) {
+        val before = known
+        known = jobs.map { it.key }.toSet()
+        if (before == null || popup != null || candidate != null || open) return
+        candidate = jobs.firstOrNull { it.announce && it.key !in before && !(it.listed && it.home == page) }?.key
+    }
+}
+
+/** The label the mark is read out with. */
+internal fun jobsLabel(jobs: List<WorkJob>): String {
+    if (jobs.isEmpty()) return "All done"
+    val percent = (overallProgress(jobs) * 100).toInt()
+    val what = jobs.singleOrNull()?.title ?: "${jobs.size} jobs running"
+    return "$what, $percent percent. Show what's running."
+}
+
+/** The top bar's mark (beside the hub mark): shown while any job runs, then a moment with a tick. */
+@Composable
+internal fun JobsMark(jobs: List<WorkJob>, ui: JobsUi, gap: Dp = 0.dp) {
+    var last by remember { mutableStateOf<List<WorkJob>>(emptyList()) }
+    var finished by remember { mutableStateOf(false) }
+    if (jobs.isNotEmpty()) { last = jobs; finished = false }
+    LaunchedEffect(jobs.isEmpty()) {
+        // beta91's ring: [last] stays through the exit, so it fades and its room closes smoothly.
+        if (jobs.isEmpty() && last.isNotEmpty()) { finished = true; delay(1_400); finished = false }
+    }
+    val shown = jobs.ifEmpty { last }
+    androidx.compose.animation.AnimatedVisibility(jobs.isNotEmpty() || finished,
+        enter = TopMarkEnter + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.5f),
+        exit = TopMarkExit + androidx.compose.animation.scaleOut(tween(180), targetScale = 0.6f)) {
+        Box(Modifier.padding(end = gap)) {
+            val target = if (jobs.isEmpty()) 1f else overallProgress(shown)
+            val progress by animateFloatAsState(target, fineSpring(dampingRatio = 1f, stiffness = 120f), label = "Jobs ring")
+            val label = jobsLabel(jobs)
+            val ring = PrismColors.Accent
+            val track = PrismColors.Faint
+            // While its window is open the mark steps back, so it reads as the window it grew into.
+            val hidden by animateFloatAsState(if (ui.open) 0f else 1f, tween(140), label = "Jobs mark under its window")
+            Box(
+                Modifier.size(36.dp).anchorBounds { ui.markAt = it }.graphicsLayer { alpha = hidden }
+                    .prismClickable(label = "Show what's running", depth = 0.9f, shape = CircleShape) { if (jobs.isNotEmpty()) ui.open = true }
+                    .semantics { contentDescription = label }
+                    .chromeTint(CircleShape)
+                    .drawBehind {
+                        val stroke = 3.dp.toPx()
+                        val inset = stroke / 2 + 3.dp.toPx()
+                        val box = Size(size.width - inset * 2, size.height - inset * 2)
+                        drawArc(track, 0f, 360f, false, Offset(inset, inset), box, style = Stroke(stroke))
+                        drawArc(ring, -90f, 360f * progress, false, Offset(inset, inset), box, style = Stroke(stroke, cap = StrokeCap.Round))
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (jobs.isEmpty()) DrawnCheck(true, Modifier.size(14.dp), color = PrismColors.Mint, ink = PrismColors.Background, label = "Done")
+                else if (shown.size == 1) PrismIcon(shown.single().kind.icon, null, size = 14.dp, tint = PrismColors.White)
+                else {
+                    // The owner: "a dot inside it when several run": under the newest one's icon.
+                    PrismIcon(shown.last().kind.icon, null, size = 12.dp, tint = PrismColors.White, modifier = Modifier.offset(y = (-2).dp))
+                    Box(Modifier.align(Alignment.Center).offset(y = 8.dp).size(4.dp).background(PrismColors.White, CircleShape))
+                }
+            }
+        }
+    }
+}
+
+/** A job's round progress: the ring, and in it the kind's icon (or a tick when it's done). */
+@Composable
+private fun JobRing(progress: Float?, icon: Int, size: Dp, stroke: Dp = 3.dp, done: Boolean = false, center: (@Composable () -> Unit)? = null) {
+    val shown by animateFloatAsState(if (done) 1f else progress ?: 0f, fineSpring(dampingRatio = 1f, stiffness = 140f), label = "Job ring")
+    val ring = if (done) PrismColors.Mint else PrismColors.Accent
+    val track = PrismColors.Faint
+    Box(Modifier.size(size).drawBehind {
+        val s = stroke.toPx()
+        val inset = s / 2
+        val box = Size(this.size.width - s, this.size.height - s)
+        drawArc(track, 0f, 360f, false, Offset(inset, inset), box, style = Stroke(s))
+        drawArc(ring, -90f, 360f * shown, false, Offset(inset, inset), box, style = Stroke(s, cap = StrokeCap.Round))
+    }, contentAlignment = Alignment.Center) {
+        when {
+            done -> DrawnCheck(true, Modifier.size(size * 0.42f), color = PrismColors.Mint, ink = PrismColors.Background, label = "Done")
+            center != null -> center()
+            else -> PrismIcon(icon, null, size = size * 0.4f, tint = PrismColors.White)
+        }
+    }
+}
+
+/** "3 / 12 · 45%", or the percent alone for one item. */
+private fun WorkJob.howFar(): String? = listOfNotNull(count, percent?.let { "$it%" }).joinToString(" · ").ifBlank { null }
+
+/** One job in the window: its ring, what it is, how far, and Cancel. */
+@Composable
+private fun JobRow(job: WorkJob, open: (() -> Unit)?, cancel: (() -> Unit)?) {
+    val shape = RoundedCornerShape(PrismRadius.tile)
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp)
+            .then(if (open != null) Modifier.prismClickable(label = "Open ${job.title}", shape = shape, onClick = open) else Modifier)
+            .padding(start = PrismSpace.xs, top = PrismSpace.xs, bottom = PrismSpace.xs),
+        horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        JobRing(job.progress, job.kind.icon, 40.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+            PrismText(job.title, style = Prism.type.label, color = PrismColors.White, maxLines = 2)
+            if (job.detail.isNotBlank()) PrismText(job.detail, style = Prism.type.caption, color = PrismColors.Muted, maxLines = 1)
+            job.howFar()?.let { PrismText(it, style = Prism.type.caption, color = PrismColors.Muted, maxLines = 1) }
+        }
+        if (cancel != null) PlainIconButton(R.drawable.ic_close, "Cancel ${job.title}", cancel, tint = PrismColors.Fault)
+    }
+}
+
+/** The mark's window: every job with Cancel, and Cancel all; "All done" for a moment when the last one ends. */
+@Composable
+internal fun JobsWindow(jobs: List<WorkJob>, ui: JobsUi, go: (Destination) -> Unit) {
+    val context = LocalContext.current
+    LaunchedEffect(ui.open, jobs.isEmpty()) { if (ui.open && jobs.isEmpty()) { delay(1_200); ui.open = false } }
+    GrowWindow(ui.open, ui.markAt, { ui.open = false }, "Running now") {
+        Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
+            PrismText("Running now", Modifier.weight(1f), style = Prism.type.headline, color = PrismColors.White, maxLines = 1)
+            if (jobs.isNotEmpty()) PrismText(if (jobs.size == 1) "1 job" else "${jobs.size} jobs", style = Prism.type.caption, color = PrismColors.Muted)
+        }
+        if (jobs.isEmpty()) {
+            Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(PrismSpace.m),
+                verticalAlignment = Alignment.CenterVertically) {
+                DrawnCheck(true, Modifier.size(24.dp), color = PrismColors.Mint, ink = PrismColors.Background, label = null)
+                PrismText("All done", style = Prism.type.body, color = PrismColors.White)
+            }
+        } else {
+            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
+                jobs.forEach { job ->
+                    androidx.compose.runtime.key(job.key) {
+                        JobRow(job, job.home?.let { home -> { ui.open = false; go(home) } }, job.stop?.let { { Jobs.stop(context, job) } })
+                    }
+                }
+            }
+            if (jobs.any { it.stop != null }) GlassButton(if (jobs.size == 1) "Cancel" else "Cancel all", { Jobs.stopAll(context, jobs); ui.open = false },
+                Modifier.fillMaxWidth(), icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
+        }
+    }
+}
+
+/** How long a job runs before its pop-up shows: one over in a moment says so with its toast alone. */
+internal object JobPopup { const val SHOW_AFTER_MS = 700L }
+
+/** The pop-up for a job the user just started: its circle with "3 / 12", what it is, Hide and Cancel. */
+@Composable
+internal fun JobPopup(jobs: List<WorkJob>, ui: JobsUi) {
+    val context = LocalContext.current
+    val current by rememberUpdatedState(jobs)
+    // A job just started waits a moment, so a quick one never flashes a pop-up.
+    LaunchedEffect(ui.candidate) {
+        val key = ui.candidate ?: return@LaunchedEffect
+        delay(JobPopup.SHOW_AFTER_MS)
+        if (current.any { it.key == key } && ui.popup == null && !ui.open) { ui.hidden = true; ui.popup = key }
+        ui.candidate = null
+    }
+    var lastJob by remember { mutableStateOf<WorkJob?>(null) }
+    val key = ui.popup
+    val job = jobs.firstOrNull { it.key == key }
+    if (job != null) lastJob = job
+    val done = key != null && job == null
+    // Over while it's open: the circle closes with a tick, then it goes into the mark.
+    LaunchedEffect(done) { if (done) { delay(900); ui.hidden = true; ui.popup = null } }
+    val shown = job ?: lastJob
+    PopCard(key != null, if (ui.hidden) ui.markAt else null, { ui.hidden = true; ui.popup = null }, shown?.title ?: "Job") {
+        shown ?: return@PopCard
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            JobRing(shown.progress, shown.kind.icon, 104.dp, stroke = 6.dp, done = done) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    PrismText(shown.count ?: shown.percent?.let { "$it%" } ?: "…", style = Prism.type.title, color = PrismColors.White, maxLines = 1)
+                    if (shown.count != null) shown.percent?.let { PrismText("$it%", style = Prism.type.caption, color = PrismColors.Muted, maxLines = 1) }
+                }
+            }
+        }
+        Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PrismSpace.xxs)) {
+            PrismText(if (done) "Done" else shown.title, style = Prism.type.headline, color = PrismColors.White, textAlign = TextAlign.Center, maxLines = 2)
+            if (!done && shown.detail.isNotBlank()) PrismText(shown.detail, style = Prism.type.caption, color = PrismColors.Muted, textAlign = TextAlign.Center, maxLines = 1)
+        }
+        ButtonRow {
+            GlassButton("Hide", { ui.hidden = true; ui.popup = null }, Modifier.weight(1f), kind = ButtonKind.Secondary)
+            GlassButton("Cancel", { job?.let { Jobs.stop(context, it) }; ui.hidden = false; ui.popup = null }, Modifier.weight(1f),
+                kind = ButtonKind.Danger, enabled = job?.stop != null)
+        }
+    }
+}
+
+/** The window and the pop-up, above the whole app (the frame's root, after the scaffold). */
+@Composable
+internal fun JobsLayer(jobs: List<WorkJob>, ui: JobsUi, page: Destination, go: (Destination) -> Unit) {
+    LaunchedEffect(jobs) { ui.look(jobs, page) }
+    JobPopup(jobs, ui)
+    JobsWindow(jobs, ui, go)
+}

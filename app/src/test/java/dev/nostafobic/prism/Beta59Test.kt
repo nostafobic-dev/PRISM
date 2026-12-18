@@ -329,7 +329,9 @@ class Beta59Test {
         compose.onNodeWithText("sends a file", substring = true).performTouchInput { swipe(center, androidx.compose.ui.geometry.Offset(centerX + 600f, centerY), 250) }
         settle(800)
         compose.onNodeWithText("sends a file", substring = true).assertDoesNotExist()
-        compose.onNodeWithContentDescription("The hub is on", useUnmergedTree = true).performClick()
+        // 2.0.1 part 2: the Hub mark says what the hub is doing; here Song.mp3 is still coming in.
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Receiving", substring = true) and
+            androidx.compose.ui.test.hasContentDescription("of the files", substring = true), useUnmergedTree = true).performClick()
         settle(1_000)
         compose.onNodeWithText("Hub is running").assertExists()
     }

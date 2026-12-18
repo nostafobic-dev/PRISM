@@ -710,11 +710,17 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
             else "They're removed from the phone for good. Folders are deleted with everything in them.") {
         val targets = deleting
         deleting = emptyList()
-        scope.launch {
-            val removed = withContext(Dispatchers.IO) { targets.count { PhoneFiles.delete(context, File(it)) } }
-            stop(); changed()
+        stop()
+        // 2.0.1 part 2 (owner, item 3): a job of its own, so a big folder shows how far it is and can be cancelled.
+        dev.nostafobic.prism.files.FileJobs.delete(context, targets.map(::File)) { outcome ->
+            val removed = outcome.ok
+            changed()
             if (removed == targets.size) dev.nostafobic.prism.design.PrismHaptics.confirm(view)
-            toast.show(if (removed == targets.size) "Deleted" else "Deleted $removed of ${targets.size}", error = removed < targets.size)
+            toast.show(when {
+                outcome.stopped -> "Deleting stopped"
+                removed == targets.size -> "Deleted"
+                else -> "Deleted $removed of ${targets.size}"
+            }, error = !outcome.stopped && removed < targets.size)
         }
     }
     if (more) {
@@ -794,8 +800,8 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
             picking = null
             val list = chosen()
             stop()
-            toast.show(if (moving) "Moving ${list.size} item${if (list.size == 1) "" else "s"}…" else "Copying ${list.size} item${if (list.size == 1) "" else "s"}…")
             // rc20: on PRISM's own scope with its progress in a notification, so leaving this screen doesn't stop it.
+            // 2.0.1 part 2: the progress pop-up (JobsMark.kt) says it's going, in place of a "Copying…" toast.
             dev.nostafobic.prism.files.FileJobs.copy(context, list, target, moving) { outcome ->
                 val done = outcome.ok
                 changed()
@@ -813,7 +819,6 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
             zipping = false
             val into = folder ?: list.firstOrNull()?.parentFile ?: PhoneFiles.root
             stop()
-            toast.show("Compressing…")
             dev.nostafobic.prism.files.FileJobs.zip(context, list, into, name.trim()) { outcome ->
                 val zip = outcome.zip
                 changed()
@@ -1153,10 +1158,11 @@ private fun LargeFiles(prefs: Preferences) {
     if (confirm) ConfirmDelete(chosen.size, { confirm = false }) {
         confirm = false
         val targets = chosen.map { it.file }
-        scope.launch {
-            val removed = withContext(Dispatchers.IO) { targets.count { PhoneFiles.delete(context, it) } }
+        val picked = chosen
+        dev.nostafobic.prism.files.FileJobs.delete(context, targets) { outcome ->
             selected.clear(); reload++
-            toast.show("Freed ${Formatter.formatShortFileSize(context, chosen.filter { !it.file.exists() }.sumOf { it.size })}", error = removed < targets.size)
+            toast.show("Freed ${Formatter.formatShortFileSize(context, picked.filter { !it.file.exists() }.sumOf { it.size })}",
+                error = !outcome.stopped && outcome.ok < targets.size)
         }
     }
 }
@@ -1241,11 +1247,11 @@ private fun Duplicates() {
     if (confirm) ConfirmDelete(chosen.size, { confirm = false }) {
         confirm = false
         val targets = chosen
-        scope.launch {
-            val removed = withContext(Dispatchers.IO) { targets.count { PhoneFiles.delete(context, it.file) } }
+        dev.nostafobic.prism.files.FileJobs.delete(context, targets.map { it.file }) { outcome ->
+            val removed = outcome.ok
             groups = groups?.map { g -> g.filter { it.file.exists() } }?.filter { it.size > 1 }
             selected.clear()
-            toast.show("Removed $removed extra cop${if (removed == 1) "y" else "ies"}", error = removed < targets.size)
+            toast.show("Removed $removed extra cop${if (removed == 1) "y" else "ies"}", error = !outcome.stopped && removed < targets.size)
         }
     }
 }

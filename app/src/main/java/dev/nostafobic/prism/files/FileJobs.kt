@@ -43,10 +43,18 @@ import java.io.File
  * the speed, the bar, Cancel) while it takes more than a moment.
  */
 object FileJobs {
-    enum class Kind(val going: String, val gone: String) { Copy("Copying", "Copied"), Move("Moving", "Moved"), Zip("Compressing", "Compressed") }
+    enum class Kind(val going: String, val gone: String) {
+        Copy("Copying", "Copied"), Move("Moving", "Moved"), Zip("Compressing", "Compressed"),
+        /** 2.0.1 part 2 (owner, item 3: copy, move and delete show their progress): a big folder takes a while. */
+        Delete("Deleting", "Deleted"),
+    }
 
-    /** The job going now: [count] items into [into] (a folder's name, or the archive's), [done] of [bytes] so far. */
-    data class Running(val kind: Kind, val count: Int, val into: String, val name: String, val done: Long, val bytes: Long, val waiting: Int)
+    /**
+     * The job going now: [count] items into [into] (a folder's name, or the archive's), [done] of [bytes] so far,
+     * [finished] of the items done (2.0.1 part 2: the pop-up's "3 / 12").
+     */
+    data class Running(val kind: Kind, val count: Int, val into: String, val name: String, val done: Long, val bytes: Long, val waiting: Int,
+        val finished: Int = 0)
 
     /** How a job ended: [ok] of [count] items, the archive for a ZIP, or [stopped] by Cancel. */
     data class Outcome(val kind: Kind, val count: Int, val ok: Int, val into: String, val zip: File? = null, val stopped: Boolean = false)
@@ -66,8 +74,26 @@ object FileJobs {
             for (file in files) {
                 state.update { it?.copy(name = file.name) }
                 if ((if (moving) PhoneFiles.moveInto(context, file, target, moved) else PhoneFiles.copyInto(context, file, target, moved)) != null) ok++
+                state.update { it?.copy(finished = it.finished + 1) }
             }
             Outcome(kind, files.size, ok, into)
+        }
+    }
+
+    /**
+     * 2.0.1 part 2: deletes [files] (folders with everything in them) one file at a time, so it shows how far it is and
+     * Cancel stops it between two files (what's gone stays gone); [done] hears how it went, on the main thread.
+     */
+    fun delete(context: Context, files: List<File>, done: (Outcome) -> Unit) {
+        val into = files.firstOrNull()?.parentFile?.name?.ifBlank { null } ?: "Internal storage"
+        run(context.applicationContext, Kind.Delete, files, into, done) { moved ->
+            var ok = 0
+            for (file in files) {
+                state.update { it?.copy(name = file.name) }
+                if (PhoneFiles.deleteCounting(context, file, moved)) ok++
+                state.update { it?.copy(finished = it.finished + 1) }
+            }
+            Outcome(Kind.Delete, files.size, ok, into)
         }
     }
 
@@ -129,6 +155,7 @@ internal fun fileJobNotice(job: FileJobs.Running, rate: Float?): FileJobNotice {
     val items = if (job.count == 1) "an item" else "${job.count} items"
     val title = when (job.kind) {
         FileJobs.Kind.Zip -> "Compressing $items into ${job.into}"
+        FileJobs.Kind.Delete -> "Deleting $items"
         else -> "${job.kind.going} $items to ${job.into}"
     }
     val text = listOfNotNull(job.name.ifBlank { null }, bytesLine(job.done, job.bytes), if (job.waiting > 0) "${job.waiting} more waiting" else null)

@@ -62,8 +62,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import dev.nostafobic.prism.cloud.Cloud
-import dev.nostafobic.prism.cloud.CloudTransfer
 import dev.nostafobic.prism.cloud.CloudProblem
 import dev.nostafobic.prism.cloud.CloudProfile
 import dev.nostafobic.prism.cloud.onForeground
@@ -196,26 +194,19 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     }
     val page = Destination.fromRoute(route)
     val side = page.side
-    // rc8 (owner): red dots on the tabs where something is running or waits for an answer. What feeds them, and the
-    // tab on screen counting as seen (TabDots.kt).
+    // rc8 (owner): red dots on the tabs where something waits for an answer. What feeds them, and the tab on screen
+    // counting as seen (TabDots.kt). 2.0.1 part 2 (item 11): running work no longer lights them; the progress mark does.
     LaunchedEffect(store) {
         launch { Sharing.incoming.collect(DotSources::incoming) }
-        launch { Sharing.outgoing.collect(DotSources::outgoing) }
         launch { Sharing.broadcast.collect(DotSources::broadcast) }
-        launch {
-            store.downloads.map { jobs -> jobs.filter { it.state.active }.map { it.id }.toSet() }.distinctUntilChanged()
-                .collect(DotSources::downloads)
-        }
-        // rc33: every account's transfers (an account not on screen keeps uploading).
-        launch {
-            Cloud.allTransfers().map { all ->
-                all.filter { it.state == CloudTransfer.State.Running || it.state == CloudTransfer.State.Waiting }.map { it.id }.toSet()
-            }.distinctUntilChanged().collect(DotSources::transfers)
-        }
     }
     Looking(page.route)
     val lit by remember { TabDots.dots.map { book -> Destination.entries.filter { book.dot(it.route) }.toSet() }.distinctUntilChanged() }
         .collectAsState(emptySet())
+    // 2.0.1 part 2 (owner, item 3): every job someone waits on, on every side, in one mark (JobsMark.kt).
+    val jobs by remember(store) { Jobs.all(context, store.downloads) }.collectAsState(emptyList())
+    val jobsUi = remember { JobsUi() }
+    val hubUi = remember { HubMarkUi() }
     fun go(to: Destination) {
         if (to == page) return
         memory = memorize(memory, to)
@@ -292,9 +283,11 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                     // 2.0.1: the hub and transfer marks carry their own gap, so it closes with them when they go.
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         // beta59 (owner): while the hub is on (or this phone joined one), a small mark on every side.
-                        HubIndicator(gap = PrismSpace.s) { go(Destination.Hub) }
-                        // beta91 (owner): files going between devices, both ways, as a ring that fills; a tap opens Share.
-                        TransferRing(gap = PrismSpace.s) { receiving -> ShareNav.receive.value = receiving; go(Destination.HubShare) }
+                        // 2.0.1 part 2 (item 4): it says what the hub is doing; holding it grows it into its window (HubMark.kt).
+                        HubIndicator(hubUi, gap = PrismSpace.s) { go(Destination.Hub) }
+                        // beta91 (owner): files going between devices, both ways, as a ring that fills. 2.0.1 part 2 (item 3):
+                        // that ring became the mark for every job, all sides; a tap grows it into their window.
+                        JobsMark(jobs, jobsUi, gap = PrismSpace.s)
                         // beta25: day, night or follow the phone, right in the top bar.
                         ThemeSwitch(prefs.theme, Modifier.padding(end = PrismSpace.s)) { value ->
                             store.setPreferences { it.copy(theme = value) }
@@ -327,6 +320,11 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                 }
             }
             }
+            JobsLayer(jobs, jobsUi, page) { to ->
+                if (to == Destination.HubShare) ShareNav.receive.value = jobs.any { it.kind == JobKind.Receive } && jobs.none { it.kind == JobKind.Send }
+                go(to)
+            }
+            HubWindow(hubUi, jobs, ::go)
             SidesMenu(sides, side) { quiet.set(true); turn(it) }
             // First run: show once how turning sides works.
             if (!prefs.sideHint && prefs.toured) SideHint { store.setPreferences { it.copy(sideHint = true) } }
@@ -569,38 +567,6 @@ private fun SideHint(done: () -> Unit) {
             PrismText("Turn PRISM's sides", style = Prism.type.headline)
             Note("Hold the PRISM logo to see all four sides: Media, Hub, Cloud and Files. Keep your finger down, slide onto one and let go. A tap only reminds you to hold.")
             GlassButton("Got it", done, kind = ButtonKind.Primary)
-        }
-    }
-}
-
-/**
- * The top bar's hub mark (beta59, owner): a small pill with a live dot while this phone's hub runs ("Hub") or while it's
- * connected to another phone's hub ("Joined"), on every side, so it's never left on unnoticed. A tap opens the Hub tab.
- */
-@Composable
-internal fun HubIndicator(gap: androidx.compose.ui.unit.Dp = 0.dp, onClick: () -> Unit) {
-    val hosting by HubService.current.collectAsState()
-    val joined by PhoneSend.state.collectAsState()
-    val label = when {
-        hosting != null -> "Hub"
-        joined is PhoneSend.State.Connected -> "Joined"
-        else -> null
-    }
-    val kept = remember { mutableStateOf("Hub") }
-    if (label != null) kept.value = label
-    androidx.compose.animation.AnimatedVisibility(label != null,
-        enter = TopMarkEnter + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.6f),
-        exit = TopMarkExit + androidx.compose.animation.scaleOut(tween(160), targetScale = 0.7f)) {
-        val pill = RoundedCornerShape(PrismRadius.control)
-        Row(
-            Modifier.padding(end = gap).heightIn(min = 36.dp).prismClickable(label = "Open the Hub tab", depth = 0.94f, shape = pill, onClick = onClick)
-                .semantics { contentDescription = if (kept.value == "Hub") "The hub is on" else "Joined a hub" }
-                .chromeTint(pill).padding(horizontal = PrismSpace.m, vertical = PrismSpace.xs),
-            horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs + 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            dev.nostafobic.prism.design.StateDot(PrismColors.Mint, kept.value, Modifier.size(10.dp))
-            PrismText(kept.value, style = Prism.type.label, color = PrismColors.White, maxLines = 1)
         }
     }
 }

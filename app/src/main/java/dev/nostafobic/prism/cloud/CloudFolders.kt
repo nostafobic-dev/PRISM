@@ -59,6 +59,43 @@ fun Cloud.move(id: String, parent: String, space: CloudSpace = CloudSpace.Cloud)
 fun Cloud.delete(id: String, space: CloudSpace = CloudSpace.Cloud) { val e = engineFor(space) ?: return; scope.launch { runCatching { e.delete(id) }; changed(space) } }
 
 /**
+ * 2.0.1 part 2 (owner, item 3: deleting many cloud items is slow on purpose, Telegram limits how fast messages go, and
+ * nothing showed it): deletes [ids] one after another as one job, which the top bar's progress mark and its pop-up show
+ * with Cancel (what's deleted stays deleted, the rest stays). [done] gets how many went and whether it was stopped,
+ * on the main thread.
+ */
+fun Cloud.deleteMany(ids: List<String>, space: CloudSpace = CloudSpace.Cloud, done: (deleted: Int, stopped: Boolean) -> Unit = { _, _ -> }) {
+    val e = engineFor(space) ?: return
+    if (ids.isEmpty()) return
+    val where = if (space == CloudSpace.Safe) "the Safe" else "the cloud"
+    val running = arrayOfNulls<kotlinx.coroutines.Job>(1)
+    val tracker = dev.nostafobic.prism.Jobs.track(dev.nostafobic.prism.JobKind.Delete,
+        "Deleting ${if (ids.size == 1) "an item" else "${ids.size} items"} from $where", ids.size) { running[0]?.cancel() }
+    running[0] = scope.launch {
+        var gone = 0
+        var stopped = false
+        try {
+            for ((i, id) in ids.withIndex()) {
+                ensureActive()
+                val name = e.index.get(id)?.name.orEmpty()
+                tracker.step(i, name)
+                runCatching { e.delete(id) }.onSuccess { gone++ }.onFailure { if (it is CancellationException) throw it }
+                tracker.step(i + 1, name)
+                changed(space)
+            }
+        } catch (c: CancellationException) {
+            stopped = true
+        } finally {
+            tracker.end()
+            withContext(kotlinx.coroutines.NonCancellable) {
+                changed(space)
+                withContext(Dispatchers.Main) { done(gone, stopped) }
+            }
+        }
+    }
+}
+
+/**
  * beta88 (owner: "there is no option to move a folder/file from cloud → private safe in the cloud explorer"; chose
  * Move, and the other way too; "let the user know what's happening"): moves [ids] (files and folders) from [from]
  * into the folder [parent] of [to]. Telegram can't change how a file is encrypted where it is, so each file is

@@ -102,20 +102,19 @@ class Rc8Test {
         val book = TabDots.dots.value
         assertTrue(book.dot(DotSources.SHARE))
         assertTrue(book.dot(DotSources.SHARE_RECEIVE))
-        assertFalse(book.dot(DotSources.SHARE_SEND))
         // Going to the Share tab clears its dot, but Receive keeps its own until it's opened.
         TabDots.look(DotSources.SHARE)
         assertFalse(TabDots.dots.value.dot(DotSources.SHARE))
         assertTrue(TabDots.dots.value.dot(DotSources.SHARE_RECEIVE))
         TabDots.look(DotSources.SHARE_RECEIVE)
         assertFalse(TabDots.dots.value.dot(DotSources.SHARE_RECEIVE))
-        // A file you send doesn't take back what's seen of the files coming in.
-        TabDots.leave(DotSources.SHARE)
-        DotSources.outgoing(listOf(Sharing.Outgoing(7, 1, "a.mp4", 10, ShareDevice("hub", "Hub", host = true, app = false))))
-        assertTrue(TabDots.dots.value.dot(DotSources.SHARE))
-        assertTrue(TabDots.dots.value.dot(DotSources.SHARE_SEND))
+        TabDots.leave(DotSources.SHARE); TabDots.leave(DotSources.SHARE_RECEIVE)
+        // 2.0.1 part 2 (item 11): a file on its way is running work: the progress mark shows it, no dot.
+        DotSources.incoming(listOf(file("3", Sharing.InPhase.Receiving)))
+        assertFalse(TabDots.dots.value.dot(DotSources.SHARE))
+        assertFalse(TabDots.dots.value.dot(DotSources.SHARE_RECEIVE))
         // Everything done: no dots.
-        DotSources.outgoing(emptyList()); DotSources.incoming(emptyList())
+        DotSources.incoming(emptyList())
         assertFalse(TabDots.dots.value.dot(DotSources.SHARE))
     }
 
