@@ -96,3 +96,64 @@ internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro
         }
     }
 }
+
+/**
+ * The sideways swipe's seek (2.0.1 part 5; beta43 had one fixed 90 s per screen width, owner: "I need to swipe edge to
+ * edge and get only 1 min seek"). How much video one screen width moves through depends on two things:
+ * - **the video's length** ([span]): a share of it that shrinks as videos get longer, 36 s × √minutes (a 1-minute clip
+ *   36 s, 10 minutes 1:54, 25 minutes 3:00, 2 hours 6:34), never more than the video;
+ * - **the finger's speed** ([gain]): a slow, careful swipe moves at half that, for fine steps; a quick one up to 1.8×.
+ *   Faster than [FAST_DP_S] adds nothing more (the speed limit).
+ * Whatever the speed, one screen width never moves more than [MAX_SPAN_MS] or the whole video (the sensitivity limit),
+ * so one swipe can't race through a film.
+ */
+internal object SwipeSeek {
+    /** A normal swipe across the whole width moves this much video per √minute of its length. */
+    const val BASE_MS = 36_000.0
+    /** The most one screen width can move, at any speed (owner: never 15 minutes in one swipe). */
+    const val MAX_SPAN_MS = 8 * 60_000L
+    /** Finger speeds, in dp per second: at or under [SLOW_DP_S] the finest steps, [NORMAL_DP_S] the length's own span, at or over [FAST_DP_S] the most. */
+    const val SLOW_DP_S = 150f
+    const val NORMAL_DP_S = 600f
+    const val FAST_DP_S = 2000f
+    /** The gain at the slowest and fastest speeds. */
+    const val FINE = 0.5f
+    const val QUICK = 1.8f
+
+    /** Milliseconds of video for one screen width at a normal swipe, for a video [durationMs] long. */
+    fun span(durationMs: Long): Double {
+        if (durationMs <= 0) return 0.0
+        val minutes = durationMs / 60_000.0
+        return minOf(BASE_MS * kotlin.math.sqrt(minutes), durationMs.toDouble())
+    }
+
+    /** How much more or less than [span] a finger moving at [dpPerSecond] gets (eased on a log scale between the speeds). */
+    fun gain(dpPerSecond: Float): Float {
+        val v = dpPerSecond.coerceIn(SLOW_DP_S, FAST_DP_S)
+        fun along(a: Float, b: Float) = (kotlin.math.ln(v / a) / kotlin.math.ln(b / a)).coerceIn(0f, 1f)
+        return if (v <= NORMAL_DP_S) FINE + (1f - FINE) * smooth(along(SLOW_DP_S, NORMAL_DP_S))
+        else 1f + (QUICK - 1f) * smooth(along(NORMAL_DP_S, FAST_DP_S))
+    }
+
+    /** Milliseconds of video for one screen width at [dpPerSecond]: [span] × [gain], within the limits. */
+    fun width(durationMs: Long, dpPerSecond: Float): Double =
+        minOf(span(durationMs) * gain(dpPerSecond), MAX_SPAN_MS.toDouble(), durationMs.toDouble().coerceAtLeast(0.0))
+
+    private fun smooth(t: Float) = t * t * (3f - 2f * t)
+}
+
+/**
+ * The finger's speed during a swipe, in dp per second, smoothed so one uneven touch event doesn't jump the gain
+ * ([SwipeSeek.gain]). [start] at the drag's start, then [step] with each move.
+ */
+internal class SwipePace {
+    private var pace = -1f
+    fun start() { pace = -1f }
+    /** Takes a move of [dp] over [ms] and returns the smoothed speed. */
+    fun step(dp: Float, ms: Long): Float {
+        if (ms <= 0) return if (pace < 0f) SwipeSeek.NORMAL_DP_S else pace
+        val now = kotlin.math.abs(dp) * 1000f / ms
+        pace = if (pace < 0f) now else pace + (now - pace) * 0.35f
+        return pace
+    }
+}

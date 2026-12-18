@@ -443,6 +443,8 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     // beta50 (owner): videos two to a row, like the Library's.
     val grid = place == "cat:Images" || album != null
     val videos = place == "cat:Videos"
+    // 2.0.1 part 5: the cloud mark on photo tiles and video cards too, as on rows.
+    val backedUp = LocalBackedUp.current
     // beta91 (owner: "the group series option … should be across the app"; chose the Videos views): series and sets of
     // movies as one card, as in the Library, with the same switch (kept for Files) and a page per group.
     val groupPrefs = remember { context.getSharedPreferences("prism.files", android.content.Context.MODE_PRIVATE) }
@@ -480,6 +482,8 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val touch = remember { MediaGridTouch(gridState, scope) }
     gridTouch = touch
+    // 2.0.1 part 5 (item 21): the picture on show stays in view behind the viewer.
+    ViewerFollow(touch)
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
         if (touch.opened != null) scope.launch { touch.landing.snapTo(1.08f); touch.landing.animateTo(1f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.5f, stiffness = 320f)) }
         onPauseOrDispose { }
@@ -518,7 +522,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                     else EmptyState(R.drawable.ic_photo, "Nothing here", "Photos on this phone appear here.")
                 }
                 else -> mediaTiles(
-                    list.map { f -> GridTile(f.path, f.modified, f.kind == FileKind.Video, f.name) { PhoneFiles.thumbnail(context, f) } },
+                    list.map { f -> GridTile(f.path, f.modified, f.kind == FileKind.Video, f.name, cloud = backedUp(f)) { PhoneFiles.thumbnail(context, f) } },
                     grouped = sort.by == "date", selecting = selecting, selected = selected, touch = touch,
                     tap = { tile -> list.firstOrNull { it.path == tile.key }?.let { tap(it) } },
                     hold = { tile -> if (!selecting) { selecting = true; selected.add(tile.key) } },
@@ -575,7 +579,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                     }
                 }
                 videoRows(group.items, { it.path }) { file, modifier, index ->
-                    VideoCard(file.asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, file.path), number = index + 1, selected = if (selecting) file.path in selected else null, longLabel = "Select",
+                    VideoCard(file.asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, file.path), number = index + 1, selected = if (selecting) file.path in selected else null, longLabel = "Select", backedUp = backedUp(file),
                         onClick = {
                             if (selecting) toggle(file)
                             else PlayerActivity.open(context, group.items.map { GrabFiles.uriFor(context, it.file) }, group.items.map { it.name }, index)
@@ -585,14 +589,14 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
             }
             videos -> videoRows(groupEntries, { e -> when (e) { is VideoGroups.Entry.Single -> e.item.path; is VideoGroups.Entry.Group -> "group:" + e.title } }) { e, modifier, _ ->
                 when (e) {
-                    is VideoGroups.Entry.Single -> VideoCard(e.item.asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, e.item.path), selected = if (selecting) e.item.path in selected else null, longLabel = "Select",
+                    is VideoGroups.Entry.Single -> VideoCard(e.item.asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, e.item.path), selected = if (selecting) e.item.path in selected else null, longLabel = "Select", backedUp = backedUp(e.item),
                         onClick = { tap(e.item) },
                         onHold = { if (!selecting) { selecting = true; selected.add(e.item.path) } else toggle(e.item) })
                     is VideoGroups.Entry.Group -> {
                         val paths = e.items.map { it.path }
                         VideoCard(e.items.first().asLibraryItem(), modifier.partSlide(slide).dragSelectable(drag, "group:" + e.title),
                             group = VideoGroups.Entry.Group(e.title, e.items.map { it.asLibraryItem() }),
-                            selected = if (selecting) paths.all { it in selected } else null, longLabel = "Select",
+                            selected = if (selecting) paths.all { it in selected } else null, longLabel = "Select", backedUp = e.items.all(backedUp),
                             onClick = { if (selecting) toggleGroup(paths) else openGroup = e.title },
                             onHold = { if (!selecting) { selecting = true; selected.addAll(paths.filter { it !in selected }) } else toggleGroup(paths) })
                     }
@@ -1115,10 +1119,13 @@ private fun FilesSearchPage(prefs: Preferences) {
 
 @Composable
 private fun CleanPage(prefs: Preferences) {
+    val context = LocalContext.current
     var view by rememberSaveable { mutableStateOf("large") }
     // beta79 (owner: look-alikes "detects similar ones, but not the exact duplicate one"): Large files and Duplicates.
     SubTabs(listOf("large" to "Large files", "duplicates" to "Duplicates"), view, { view = it }) { current ->
         if (current == "large") LargeFiles(prefs) else Duplicates()
+        // 2.0.1 part 5: a panel seen retires its tip.
+        LaunchedEffect(current) { Tips.used(context, if (current == "large") "largeFiles" else "duplicates") }
     }
 }
 

@@ -53,7 +53,7 @@ dispatch is the `when (current)` in `PrismApp` (`AppChrome.kt`).
 | `PrismActivity.kt` | The one real activity (launcher aliases point here). Intro, privacy agreement, app lock, welcome tour, then `PrismApp`. `Incoming` (what opened it: shared link, queue, hub, copied link). |
 | `AppChrome.kt` | `PrismApp`: top bar (side button, `HubIndicator` (HubMark.kt), `JobsMark` (JobsMark.kt; 2.0.1 part 2: it took `TransferRing`'s place), `ThemeSwitch`, profile/You button; rc33: the account on screen's, a swipe on the profile button switches accounts, You's `AccountCard` lists the others), tab → screen dispatch, `YouSheet` (You: themes, style, app icon, app lock, vibration, beta log, tour, privacy; rc16: section cards in `YouCards`: `AccountCard`, Themes, App icon, Style, `LockCard`, About, error report, beta log), `LastPlace` (reopen on last tab), `BetaLogPanel`. Largest fan-out in the app: touch it only for frame-level bugs. |
 | `ui/shell/Destination.kt` | `Side` and `Destination` enums: every side and tab, their order, icons, routes. |
-| `ui/shell/PrismShell.kt` | `PrismShell`: side turn (rc11: `PrismScaffold(instantTurn)` swaps a side at once under the sides menu's grown piece), `SideFace` tab paging/swipes, tab bar (Glass or Meniscus), mini player slot, `ShellBars` (a page's own top/bottom bars while selecting). |
+| `ui/shell/PrismShell.kt` | `PrismShell`: side turn (rc11: `PrismScaffold(instantTurn)` swaps a side at once under the sides menu's grown piece), `SideFace` tab paging/swipes, tab bar (Glass or Meniscus), mini player slot, the tip slot above it (2.0.1 part 5), `ShellBars` (a page's own top/bottom bars while selecting). |
 | `ui/shell/Page.kt` | `PrismPage`, `PrismLazyPage`, `PrismLazyGridPage` (page scaffolds with padding; the first two make room for the keyboard with `imePadding`, which needs the manifest's `adjustResize`, rc42), `SubTabs` (views inside a tab, e.g. Go live / Watch), `LargeTitle`. |
 | `SidesMenu.kt` | Hold the logo → the sides menu (live logo you slide to pick a side). rc11: frosted pieces (`glassPiece`, `SIDES_*`), the grow into the picked side (`SIDES_GROW_MS`, `SIDES_REVEAL_MS`, `SidesMenuState.instant`); rc12: `sidesFrame` (on the frame in `AppChrome.kt`) blurs it (`SidesMenuState.blur`) and records it (`SidesMenuState.frame`): the grow keeps a picture of the side being left, blurred round the growing piece, while the new side's page shows live inside it. |
 | `WelcomeTour.kt` | One-time tour of the four sides (also You → Tour). |
@@ -75,6 +75,7 @@ dispatch is the `when (current)` in `PrismApp` (`AppChrome.kt`).
 | `Jobs.kt` | 2.0.1 part 2 (owner, item 3): every job someone waits on, all sides, as one list (`Jobs.all`, `WorkJob`, `JobKind`, `JobStop`): `hubJobs` (`Sharing`), `fileJob` (`files/FileJobs`), `downloadJob` (`GrabStore.downloads`), `cloudJobs` (`Cloud.ownedTransfers`, `CameraBackup.pass`), and `Jobs.track` for work no list holds (`Cloud.deleteMany`). `JobRuns` counts "3 / 12" over a run; `Jobs.stop` cancels (what's done stays done). |
 | `JobsMark.kt` | The top bar's jobs mark (`JobsMark`: ring of all jobs, the newest's icon, a dot when several), its window (`JobsWindow`: each job, Cancel, Cancel all; grows out of the mark) and the pop-up for a job the user starts (`JobPopup`: "3 / 12" circle, Hide into the mark, Cancel), drawn by `JobsLayer` above the app; `JobsUi` (anchor, open, which job pops up: `look`). |
 | `HubMark.kt` | The top bar's hub mark (`HubIndicator`, moved from AppChrome.kt; 2.0.1 part 2, item 4: `hubActivity` says Sending/Receiving %, Live or Hub/Joined) and, on a hold, `HubWindow` (address, devices, broadcast, files; Share, Broadcast, Open Hub, Copy address, Stop/Disconnect). |
+| `Tips.kt` | 2.0.1 part 5 (item 12, N-321): the tip list (`Tips.all`: words, catch-up words after Later, `TipGuide`, `fits`/`done` on `TipFacts`), the rules (`Tips.choose`: none on launch 1, the backup tip on launch 2, then one per `GAP_MS` at random), what was said and done (`TipBook`, prefs `prism.tips`; `Tips.used` from the features), the switch (`Tips.on`, You → Tips) and `TipCard`. `PrismApp` picks one and shows it in `PrismScaffold(tip)`. |
 | `IncomingFiles.kt`, `ShareNotices.kt` | Hub notices shown on every side (see Hub); rc4: drawn in the frame's chrome above the toasts (`PrismScaffold(notices = …)`), above the picture viewer while it's open. |
 | `TransferNotices.kt` | rc4: the notification helpers every transfer shares (`LiveUpdate.promote`, `shortBytes`, `bytesLine`, `paceLine`) and the hub's sending/receiving notifications (`HubTransferNotices`, started by `Sharing.attach` and `HubService`). |
 
@@ -289,7 +290,7 @@ background `AlbumSortWorker`, phone/cloud items), `photos/PhotoModel.kt` (LiteRT
 
 **Links out:** Cloud ("Upload to Cloud", "To the Safe", backed-up marks via `cloud/Cloud` + `CloudIndex`), Player
 (videos and songs open in `PlayerActivity`), Hub (`Explorer.kt` is also Share's Send explorer).
-**Tests:** `FilesTest`, `FileSelectionTest`, `Rc20Test` (copy/move/ZIP jobs and their notification), `ImageViewerTest`, `PhotoAlbumsTest`, `Beta34Test`, `Beta56Test`,
+**Tests:** `FilesTest`, `FileSelectionTest`, `Rc20Test` (copy/move/ZIP jobs and their notification), `ImageViewerTest`, `Part5Test` (2.0.1 part 5: the cloud mark on video cards and photo tiles, item 21's empty tile and landing, the grid following the viewer), `PhotoAlbumsTest`, `Beta34Test`, `Beta56Test`,
 `Beta77Test`, `Beta79Test`, `Beta89Test` (explorer parts), `Rc38Test` (hold to select in Search).
 
 ---
@@ -318,7 +319,7 @@ MiniPlayer.kt (mini bar for songs: rc3 swipe down closes; FloatingVideo/MiniBox 
 ```
 
 Media side also has `MediaIndex.kt` (Fix for unjumpable videos). Pictures use `ImageViewer.kt`, not the player.
-**Tests:** `PlayerScreenshotTest`, `Beta38Test`, `Beta39Test`, `Beta41Test`, `Beta43Test`, `Beta44Test`,
+**Tests:** `PlayerScreenshotTest`, `Part5Test` (2.0.1 part 5: swipe-to-seek by length and speed, `SwipeSeek`), `Beta38Test`, `Beta39Test`, `Beta41Test`, `Beta43Test`, `Beta44Test`,
 `Beta45Test`, `Beta46Test`, `Beta47Test`, `Beta48Test`, `Beta51Test`, `Beta52Test`, `Beta57Test`, `Beta79Test`,
 `Beta80Test`, `Beta88Test`, `Beta89Test`, `Beta90Test`, `Rc3Test` (minimize swipe, unlock knob), `Rc23Test` (edge swipes, zoom to
 fill, ambient mode), `Rc24Test` (ambient mode in full screen, mirrored copies, the menu), `Rc31Test` (N-304: no spin after a turn, minimizing
@@ -386,6 +387,8 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | `TabDots.kt` | frame ← Hub (`Sharing`: files asking, broadcast); Share, Broadcast sections | red dots |
 | `Jobs.kt`, `JobsMark.kt` | frame ← Hub (`Sharing`), Files (`FileJobs`), Media (downloads), Cloud (transfers, backup pass, `deleteMany`) | the jobs mark, its window, the pop-up |
 | `HubMark.kt` | frame ← Hub (`HubService`, `PhoneSend`, `Sharing`) | the hub mark and its window |
+| `Tips.kt` (`Tips.used`) | frame; called from Player (`PlayerUi.kt`), Cloud (`CloudBrowse`, `CloudSettingsPage`, `CloudSafeScreens`), Files (`FilesScreen` Clean, `AlbumsUi`), Hub (`ShareScreen` Clipboard), `DragSelect.kt`; reads Cloud (`CameraBackup`, `CopiesAutoClear`, the accounts' indexes) and `AppLock` | tips: what's already used, where Guide goes (`ShareNav.clipboard`) |
+| `ImageViewerState.showing` (`ImageViewer.kt`) → `MediaTile`, `ViewerFollow`/`MediaGridTouch.reveal` (`MediaGrid.kt`) | Files, Cloud (photo grids and albums) | item 21: the tile left empty while its picture is open, the grid kept on it |
 | `design/GrowWindow.kt` | frame (jobs mark, hub mark) | `GrowWindow` (a card grown out of a mark), `PopCard` (centred, leaves into a mark) |
 | `Models.kt` (`Preferences`, `GrabStore`) | everything | settings, queue |
 | `Storage.kt` | Media, Hub, Cloud, Files | where files are saved |
@@ -404,6 +407,9 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | A red dot that won't go, or is missing | `TabDots.kt` (rules, sources), `AppChrome.kt` (feeds it, tab seen), the section's screen (`ShareScreen.kt`, `HubScreen.kt` Broadcast) |
 | Top bar progress mark: a job missing or wrong, "3 / 12" off, Cancel does nothing, the pop-up shows (or not) | `Jobs.kt` (each side's `…Job(s)`, `JobRuns`, `Jobs.stop`), `JobsMark.kt` (`JobsUi.look`: which job pops up), `design/GrowWindow.kt` (grow and shrink) |
 | Hub mark's words, or its hold window | `HubMark.kt` (`hubActivity`, `HubWindow`) |
+| A tip shows too often, for something already used, or not at all; its words; Guide goes to the wrong place | `Tips.kt` (`Tips.all`, `choose`, `facts`, `used` callers in §8), `AppChrome.kt` (when one is picked, `tipGuide`), `ui/shell/PrismShell.kt` (the slot); `Part5Test` |
+| A photo closing: no empty spot in the grid, it doesn't land in its tile, the grid doesn't follow | `ImageViewer.kt` (`showing`, `PULL_*`, the drop's offset), `MediaGrid.kt` (`MediaTile`'s alpha, `ViewerFollow`, `reveal`), the grid's `boundsOf` in `FilesScreen.kt`/`CloudBrowse.kt`; `Part5Test`, `ImageViewerTest` |
+| Sideways swipe on a video moves too little or too much | `SwipeZones.kt` (`SwipeSeek`, `SwipePace`), `PlayerUi.kt` (the horizontal drag in `VideoStage`); `Part5Test` |
 | Top bar, You sheet, hub mark, theme switch | `AppChrome.kt` (+ `ThemeGallery.kt`, `StylePicker.kt`, `AppIcons.kt`) |
 | Opening / splash / launcher icon | `PrismActivity.kt`, `PrismIntro.kt`, `IntroScenes.kt`, `SplashLooks.kt`, `AppIcons.kt`, manifest aliases |
 | The keyboard leaves a blank band above it, or pushes the top under the status bar | `AndroidManifest.xml` (`windowSoftInputMode="adjustResize"` on `PrismActivity`, `BroadcastActivity`; rc42), `ui/shell/Page.kt` (`imePadding`), `design/Sheet.kt` (sheets: their own window) |

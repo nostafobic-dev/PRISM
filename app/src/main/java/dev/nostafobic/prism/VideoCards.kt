@@ -80,7 +80,7 @@ internal fun <T> LazyListScope.videoRows(items: List<T>, key: (T) -> String, car
 @Composable
 internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifier: Modifier, resolution: String? = null, corner: String? = null,
     number: Int = 0, stacked: Boolean = false, selected: Boolean? = null, label: String = "Play $title", longLabel: String = "Share",
-    watched: Float = 0f, onClick: () -> Unit, onHold: (() -> Unit)?) {
+    watched: Float = 0f, backedUp: Boolean = false, onClick: () -> Unit, onHold: (() -> Unit)?) {
     val shape = RoundedCornerShape(PrismRadius.media)
     val pick by animateFloatAsState(if (selected == true) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 520f), label = "Pick")
     val ring by animateFloatAsState(if (selected != null) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "Ring")
@@ -124,7 +124,12 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
                 }
             }
         }
-        PrismText(title, style = Prism.type.label, maxLines = 1)
+        // 2.0.1 part 5 (owner: Documents, APKs and Archives show "a little cloud sign", Videos didn't): the rows' cloud
+        // mark beside the title when the video is already in the cloud.
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PrismSpace.xs)) {
+            PrismText(title, Modifier.weight(1f, fill = false), style = Prism.type.label, maxLines = 1)
+            if (backedUp) PrismIcon(R.drawable.ic_cloud, "Backed up", size = 14.dp, tint = PrismColors.Success)
+        }
         Note(note)
     }
 }

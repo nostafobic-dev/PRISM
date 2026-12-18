@@ -82,7 +82,7 @@ class Beta70Test {
     }
 
     @Test fun everyMappedIconHasAllFiveStyles() {
-        assertEquals(106, PhosphorIcons.count) // rc16: palette, vibrate, brush; rc33: swap
+        assertEquals(107, PhosphorIcons.count) // rc16: palette, vibrate, brush; rc33: swap; 2.0.1 part 5: lightbulb
         assertEquals(R.drawable.ic_folder, PhosphorIcons.of(R.drawable.ic_folder, IconStyle.Prism))
         IconStyle.entries.filter { it != IconStyle.Prism }.forEach { style ->
             assertNotEquals(R.drawable.ic_folder, PhosphorIcons.of(R.drawable.ic_folder, style))

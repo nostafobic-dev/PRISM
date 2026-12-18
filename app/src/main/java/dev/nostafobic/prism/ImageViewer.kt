@@ -129,6 +129,13 @@ internal class ImageViewerState {
     /** Runs after a picture was deleted here, so the page behind can refresh. */
     var deleted: (String) -> Unit = {}
         private set
+    /**
+     * 2.0.1 part 5 (item 21, owner: "make PRISM's animation exactly like" the gallery's): the picture on screen, from
+     * the moment it's drawn until it has landed back in its tile. The grid leaves that tile empty meanwhile (an empty
+     * block in the page's background) and keeps it in view ([ViewerFollow] in MediaGrid.kt).
+     */
+    var showing by mutableStateOf<String?>(null)
+        internal set
 
     fun show(items: List<ViewerItem>, start: Int, boundsOf: (String) -> Rect?, deleted: (String) -> Unit = {}) {
         if (items.isEmpty()) return
@@ -197,12 +204,13 @@ internal fun ImageViewer(state: ImageViewerState) {
             appear.animateTo(1f, if (reduced) tween(0) else dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.86f, stiffness = 280f))
         } else {
             appear.animateTo(0f, if (reduced) tween(0) else dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.92f, stiffness = 340f))
+            // Landed: the tile takes the picture's place in the same frame.
+            state.showing = null
             drop.snapTo(0f)
         }
     }
     val visible by remember { derivedStateOf { state.open || appear.value > 0.001f } }
     if (!visible) return
-    BackHandler(state.open) { state.open = false }
     val items = state.items
     val pager = rememberPagerState(initialPage = state.start) { items.size }
     LaunchedEffect(state.session) { pager.scrollToPage(state.start) }
@@ -226,10 +234,18 @@ internal fun ImageViewer(state: ImageViewerState) {
         closingTo = item?.let { state.boundsOf(it.key) }
         state.open = false
     }
+    // item 21: Back lands the picture in its tile too (it only faded before).
+    BackHandler(state.open) { close() }
     val current = items.getOrNull(pager.currentPage)
+    // item 21: the tile behind empties once this picture is drawn (not before, so a slow picture leaves no hole).
+    LaunchedEffect(state.session) {
+        androidx.compose.runtime.snapshotFlow { state.items.getOrNull(pager.currentPage)?.key?.takeIf { state.open && loaded[it] == true } }
+            .collect { key -> if (key != null) state.showing = key }
+    }
 
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (appear.value * (1f - drop.value * 0.85f)).coerceIn(0f, 1f) }.background(Color.Black))
+        // item 21: pulling down lets the page show through sooner (fully by a third of the screen), as the gallery does.
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (appear.value * (1f - (drop.value * PULL_CLEAR).coerceAtMost(1f))).coerceIn(0f, 1f) }.background(Color.Black))
         HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, userScrollEnabled = zoomedPage != pager.currentPage,
             key = { items.getOrNull(it)?.key ?: it }) { page ->
             val item = items.getOrNull(page) ?: return@HorizontalPager
@@ -322,6 +338,8 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
     val scope = rememberCoroutineScope()
     var box by remember { mutableStateOf(Size.Zero) }
     var dragY by remember { mutableFloatStateOf(0f) }
+    // item 21: a pull follows the finger sideways too.
+    var dragX by remember { mutableFloatStateOf(0f) }
     val corner = with(density) { 12.dp.toPx() }
     fun fit(): Rect {
         val image = picture ?: return Rect.Zero
@@ -364,8 +382,9 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
                     val down = awaitFirstDown(requireUnconsumed = false)
                     var mode = 0 // 0 undecided, 1 zoom/pan, 2 pull down, 3 the pager's
                     var total = Offset.Zero
-                    dragY = 0f
+                    dragY = 0f; dragX = 0f
                     val slop = viewConfiguration.touchSlop
+                    val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
                     do {
                         val event = awaitPointerEvent()
                         val pressed = event.changes.filter { it.pressed }
@@ -393,14 +412,16 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
                             when (mode) {
                                 1 -> { scope.launch { pan.snapTo(clampPan(pan.value + delta, zoom.value)) }; change.consume() }
                                 2 -> {
-                                    dragY += delta.y
+                                    dragY += delta.y; dragX += delta.x
+                                    speed.addPosition(change.uptimeMillis, change.position)
                                     onDrop((dragY / size.height).coerceIn(0f, 1f) * if (dragY > 0) 1f else 0.3f)
                                     change.consume()
                                 }
                             }
                         }
                     } while (event.changes.any { it.pressed })
-                    if (mode == 2) onDropEnd(dragY > size.height * 0.12f)
+                    // A pull past an eighth of the screen closes, and so does a quick flick down.
+                    if (mode == 2) onDropEnd(dragY > size.height * 0.12f || (dragY > 0f && speed.calculateVelocity().y > PULL_FLICK.toPx()))
                     if (zoom.value < 1f) scope.launch {
                         launch { pan.animateTo(Offset.Zero, spring(dampingRatio = 0.8f, stiffness = 400f)) }
                         zoom.animateTo(1f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.8f, stiffness = 400f)); onZoom(false)
@@ -413,11 +434,13 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
             val z = zoom.value
             val centre = Offset(size.width / 2f, size.height / 2f)
             var target = Rect(centre + (f.topLeft - centre) * z + pan.value, Size(f.width * z, f.height * z))
-            // Pulling down: it follows the finger and shrinks a little.
+            // Pulling down: it follows the finger, both ways, and shrinks. item 21: the offset is read from the drop, so a
+            // pull let go too early eases back with it (it stayed put and jumped home at the end before).
             val d = drop()
             if (d > 0f) {
-                val s = 1f - 0.3f * d
-                val c = target.center + Offset(0f, dragY.coerceAtLeast(0f) * 0.9f)
+                val s = 1f - PULL_SHRINK * d.coerceAtMost(1f)
+                val held = (dragY / size.height).coerceAtLeast(0.0001f)
+                val c = target.center + Offset(dragX * (d / held).coerceIn(0f, 1f), d * size.height)
                 target = Rect(c.x - target.width * s / 2f, c.y - target.height * s / 2f, c.x + target.width * s / 2f, c.y + target.height * s / 2f)
             }
             val t = appear()
@@ -446,6 +469,13 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
         if (picture == null) PrismSpinner(Modifier.align(Alignment.Center), size = 40.dp)
     }
 }
+
+/** item 21: how fast the black clears as a picture is pulled down (clear at 1 / this of the screen's height). */
+private const val PULL_CLEAR = 3f
+/** item 21: how much a pulled picture shrinks (at a full screen's pull). */
+private const val PULL_SHRINK = 0.5f
+/** item 21: a flick down this fast closes the picture, however short. */
+private val PULL_FLICK = 900.dp
 
 /** Opens [files] (phone pictures) in the viewer at [start]; [boundsOf] finds a picture's tile, [changed] refreshes the page. */
 internal fun ImageViewerState.showPhone(context: android.content.Context, files: List<File>, start: Int, boundsOf: (String) -> Rect?, changed: () -> Unit) {

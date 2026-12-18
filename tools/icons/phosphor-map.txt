@@ -104,3 +104,4 @@ keypad dots-nine
 palette palette
 vibrate vibrate
 brush paint-brush
+lightbulb lightbulb

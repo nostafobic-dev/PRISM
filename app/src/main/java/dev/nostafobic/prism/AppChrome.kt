@@ -36,6 +36,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -244,6 +245,47 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
     val viewer = remember { ImageViewerState() }
     // beta27: icons that fly to where an action's result went.
     val fly = remember { dev.nostafobic.prism.design.FlyFx() }
+    // 2.0.1 part 5 (the owner's item 12): tips (Tips.kt). One is considered per run of PRISM: none on the first launch,
+    // the backup tip on the second, then at most one a day, once PRISM has been open a few seconds and nothing else is
+    // asking for attention (You, the tour, the side hint, the picture viewer, something playing).
+    val tipsOn by remember { Tips.on(context) }.collectAsState()
+    var tip by remember { mutableStateOf<Tip?>(null) }
+    var tipWords by remember { mutableStateOf("") }
+    LaunchedEffect(Unit) {
+        if (!Tips.considerOnce()) return@LaunchedEffect
+        val launch = Tips.launched(context)
+        if (launch < 2) return@LaunchedEffect
+        kotlinx.coroutines.delay(Tips.DELAY_MS)
+        androidx.compose.runtime.snapshotFlow { tipsOn == true && !you && !tour && !viewer.open && !playing && prefs.toured && prefs.sideHint }.first { it }
+        val facts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Tips.facts(context, store) }
+        val book = Tips.book(context)
+        val chosen = Tips.choose(Tips.all, facts, book, launch, System.currentTimeMillis()) ?: return@LaunchedEffect
+        Tips.shown(context, chosen)
+        tipWords = Tips.words(chosen, book)
+        tip = chosen
+    }
+    // Left alone, a tip goes after a while, as Later (it comes back another day in other words).
+    LaunchedEffect(tip) { tip?.let { t -> kotlinx.coroutines.delay(25_000); Tips.later(context, t); tip = null } }
+    LaunchedEffect(tipsOn) { if (tipsOn == false) tip = null }
+    // Tips about a tab retire once you've been there; the link tip once something downloads.
+    LaunchedEffect(page) {
+        when (page) {
+            Destination.FilesApps -> Tips.used(context, "apps")
+            Destination.HubShare -> Tips.used(context, "share")
+            Destination.HubBroadcast -> Tips.used(context, "broadcast")
+            else -> Unit
+        }
+    }
+    LaunchedEffect(active) { if (active > 0) Tips.used(context, "link") }
+    fun tipGuide(t: Tip) {
+        Tips.used(context, t.id)
+        tip = null
+        when (val g = t.guide) {
+            is TipGuide.Tab -> { if (g.clipboard) ShareNav.clipboard.value = true; go(g.to) }
+            TipGuide.You -> you = true
+            null -> Unit
+        }
+    }
     val shownLook = dev.nostafobic.prism.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)
     PrismTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), look = shownLook) {
         androidx.compose.runtime.CompositionLocalProvider(LocalImageViewer provides viewer, dev.nostafobic.prism.design.LocalFlyFx provides fly) {
@@ -302,6 +344,12 @@ internal fun PrismApp(store: GrabStore, incoming: Incoming, requestNotifications
                 mini = if (playing && !safePlaying) ({ modifier -> MiniPlayer(modifier) }) else null,
                 // rc11: a side picked in the sides menu arrives under the grown piece, with no prism turn.
                 instantTurn = { sides.instant },
+                tip = tip?.let { t -> { modifier ->
+                    TipCard(tipWords, t.guide != null, modifier = modifier,
+                        onLater = { Tips.later(context, t); tip = null },
+                        onNever = { Tips.never(context, t); tip = null; toast.show("That tip won't show again. You › Tips turns them all off.") },
+                        onGuide = { tipGuide(t) })
+                } },
             ) { current ->
                 when (current) {
                     Destination.Download -> DownloadScreen(link, { link = it }, prefs, requestNotifications) { go(Destination.Queue) }
@@ -683,6 +731,13 @@ internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfil
             { on -> dev.nostafobic.prism.design.PrismHaptics.set(vibrationContext, on); vibration = on }, icon = R.drawable.ic_vibrate)
     }
     LockCard()
+    // 2.0.1 part 5 (the owner's item 12): tips on or off.
+    val tipsContext = androidx.compose.ui.platform.LocalContext.current
+    val tipsOn by remember { Tips.on(tipsContext) }.collectAsState()
+    SectionCard("Tips", icon = R.drawable.ic_lightbulb) {
+        ToggleRow("Show tips", "Now and then, a short tip about something PRISM can do. One a day at most, never for what you already use.",
+            tipsOn != false, { Tips.setOn(tipsContext, it) }, icon = R.drawable.ic_lightbulb)
+    }
     SectionCard("About PRISM", detail = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", icon = R.drawable.ic_info) {
         dev.nostafobic.prism.design.ButtonRow {
             GlassButton("Tour", showTour, Modifier.weight(1f), icon = R.drawable.ic_sides)

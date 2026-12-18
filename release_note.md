@@ -1,6 +1,6 @@
 # PRISM 2.0.1 release notes
 
-> **Draft, as of 2.0.1-rc1 and parts 2–3 of rc2 (2026-12-18).** 2.0.1 isn't released yet. Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.0.1-rc1 and parts 2–5 of rc2 (2026-12-18).** 2.0.1 isn't released yet. Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
 PRISM 2.0.1 fixes bugs found in 2.0.0 and adds a few small features. It installs over 2.0.0 and keeps your accounts, files and settings.
 
@@ -14,6 +14,9 @@ PRISM 2.0.1 fixes bugs found in 2.0.0 and adds a few small features. It installs
 - **The Hub mark shows the hub's activity** (sending, receiving, live), and holding it opens a window with the hub's address, devices and broadcast, and its main buttons.
 - **Solana** in About, for tips.
 - **Videos open on their own page, like YouTube.** The picture sits at the top, upright, with the video's details, quick buttons and time left below it, then your other videos two per row: from your phone, your cloud or the broadcast, wherever you played it from, with a series first. Swipe up (or the corner button) for full screen; swipe down or Back goes one step at a time: full screen, the page, then the small box.
+- **Phones pair by proving the code.** Typing a hub's address is now as safe as scanning its QR code, with no fingerprint to compare. The hub also has a name on your network, `qefto.local`, and a new default port, 31125.
+- **Tips.** Now and then, a short tip about something PRISM can do, never for what you already use. Later, Never show or Guide; You → Tips turns them off.
+- **The cloud mark on videos and photos.** Files › Videos and Images show which ones are already in your cloud, as documents did.
 
 ## Fixed
 
@@ -30,11 +33,11 @@ PRISM 2.0.1 fixes bugs found in 2.0.0 and adds a few small features. It installs
 - **No more red dot for work that's running:** a backup or download no longer leaves a red dot by the PRISM logo on every side. Red dots only mark what waits for you.
 - **Video player:** seeking by swipe or double tap shows only the loading mark, without the controls flashing, and taps after a double tap keep skipping.
 - **Deleting shows its progress:** deleting a big folder on the phone, or many items in the cloud, shows how far it is and can be cancelled. Cloud deletes are slow on purpose (Telegram's limits); before, nothing showed them.
+- **Photo viewer:** pulling a photo down leaves an empty spot in the grid behind and the photo lands back in it, as in a gallery app.
+- **Video player:** swiping sideways moves through a video by its length and how fast you swipe (a slow swipe for fine steps, a quick one goes further, never more than 8 minutes a swipe), instead of 90 seconds for every video.
 
 ## Coming in the next 2.0.1 test builds
 
-- Typing a hub's address becomes as safe as scanning its QR code (the code proves the host), plus a `qefto.local` address and a new default port.
-- Friendly tips for features you haven't found yet, which you can turn off.
 - A new name: **QEFTO**.
 
 ## Install

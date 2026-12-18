@@ -35,6 +35,8 @@ import kotlinx.coroutines.flow.update
 /** Which view Share should open on when something outside it (the top ring) asks: true for Receive. */
 internal object ShareNav {
     val receive = MutableStateFlow<Boolean?>(null)
+    /** 2.0.1 part 5: a tip's Guide asks for the Clipboard view. */
+    val clipboard = MutableStateFlow(false)
 }
 
 /** Files moving between devices right now, as one total. */

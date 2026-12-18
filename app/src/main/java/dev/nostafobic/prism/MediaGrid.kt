@@ -26,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,7 +69,7 @@ import java.util.Locale
 /** A photo or video in a [MediaGrid]: its key, when it was taken or saved, and how to get its picture. */
 @Immutable
 internal class GridTile(val key: String, val date: Long, val video: Boolean, val label: String, val badge: String = "",
-    val picture: suspend () -> Bitmap?)
+    val cloud: Boolean = false, val picture: suspend () -> Bitmap?)
 
 /** Day headers like Google Photos: Today, Yesterday, "Thu, Dec 4", and the year for older days. */
 internal fun dayTitle(time: Long, now: Long = System.currentTimeMillis()): String {
@@ -108,6 +109,39 @@ internal class MediaGridTouch(val state: LazyGridState, val scope: CoroutineScop
         val item = state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return null
         val y = origin.y + item.offset.y + top
         return Rect(origin.x + item.offset.x, y, origin.x + item.offset.x + item.size.width, y + item.size.height)
+    }
+
+    /**
+     * 2.0.1 part 5 (item 21): scrolls the grid until tile [key] is fully in view, so a picture swiped to in the viewer
+     * has its spot to land in. Tiles out of view are reached through the nearest one showing; the grid's headers can
+     * put that a row or two off, so it looks again (three times at most).
+     */
+    suspend fun reveal(key: String, nudge: Boolean = true) {
+        val at = tiles.indexOfFirst { it.key == key }
+        if (at < 0) return
+        repeat(3) {
+            val info = state.layoutInfo
+            // Offsets count from below the top padding (the top bar's room), so in view is 0 down to the bottom padding.
+            val top = 0
+            val bottom = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding
+            val item = info.visibleItemsInfo.firstOrNull { it.key == key }
+            if (item != null) {
+                // The picture just opened grows out of its tile: the grid holds still under it unless it's out of view.
+                if (!nudge) return
+                val shift = when {
+                    item.offset.y < top -> item.offset.y - top
+                    item.offset.y + item.size.height > bottom -> item.offset.y + item.size.height - bottom
+                    else -> 0
+                }
+                if (shift != 0) state.scrollBy(shift.toFloat())
+                return
+            }
+            val order = tiles.withIndex().associate { it.value.key to it.index }
+            val near = info.visibleItemsInfo.mapNotNull { v -> order[v.key]?.let { it to v.index } }.minByOrNull { abs(it.first - at) } ?: return
+            state.scrollToItem((near.second + (at - near.first)).coerceAtLeast(0))
+            // Into the middle of the screen rather than its top edge.
+            state.scrollBy(-(bottom / 3f))
+        }
     }
 
     /** The tile under [at] (grid coordinates), and its bounds on screen. */
@@ -265,9 +299,13 @@ private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, tou
     val pick by animateFloatAsState(if (selecting && selected) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 520f), label = "Pick")
     val press by animateFloatAsState(if (touch.pressed == tile.key) 1f else 0f, spring(dampingRatio = 1f, stiffness = 900f), label = "Press")
     val ring by animateFloatAsState(if (selecting) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "Ring")
+    // 2.0.1 part 5 (item 21): while the viewer shows this picture, its tile is an empty block in the page's background,
+    // the spot the picture shrinks back into (read in the layer, so only this tile redraws).
+    val viewer = LocalImageViewer.current
     Box(Modifier.aspectRatio(1f)
+        .graphicsLayer { alpha = if (viewer != null && viewer.showing == tile.key) 0f else 1f }
         .semantics {
-            contentDescription = tile.label + if (selecting) (if (selected) ", selected" else ", not selected") else ""
+            contentDescription = tile.label + (if (tile.cloud) ", backed up" else "") + if (selecting) (if (selected) ", selected" else ", not selected") else ""
             // TalkBack: the grid's own touch layer handles fingers; these are its double-tap and hold.
             onClick { tap(); true }
             onLongClick { hold(); true }
@@ -288,6 +326,12 @@ private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, tou
                 PrismIcon(R.drawable.ic_play, null, size = 10.dp, tint = Color.White)
                 if (tile.badge.isNotBlank()) PrismText(tile.badge, style = Prism.type.caption, color = Color.White, maxLines = 1)
             }
+            // 2.0.1 part 5 (owner: Documents, APKs and Archives show "a little cloud sign", Images didn't): the rows'
+            // cloud mark on a phone photo or video already in the cloud, bottom left on the badges' dark pill.
+            if (tile.cloud) Box(Modifier.align(Alignment.BottomStart).padding(5.dp).size(20.dp).background(Color.Black.copy(alpha = 0.5f), CircleShape),
+                contentAlignment = Alignment.Center) {
+                PrismIcon(R.drawable.ic_cloud, null, size = 12.dp, tint = PrismColors.Success)
+            }
         }
         // The circle and tick, top left.
         if (ring > 0.01f) Box(Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp).graphicsLayer { alpha = ring; scaleX = 0.6f + 0.4f * ring; scaleY = 0.6f + 0.4f * ring }
@@ -295,6 +339,20 @@ private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, tou
         if (pick > 0.01f) Box(Modifier.align(Alignment.TopStart).padding(6.dp).size(22.dp).graphicsLayer { scaleX = pick; scaleY = pick }
             .background(PrismColors.Accent, CircleShape).border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
             PrismIcon(R.drawable.ic_check, null, size = 13.dp, tint = PrismColors.OnAccent)
+        }
+    }
+}
+
+/**
+ * 2.0.1 part 5 (item 21): keeps the picture the viewer shows in view in this grid ([MediaGridTouch.reveal]), as a
+ * gallery does, so swiping to another picture and pulling it down still lands it in its tile.
+ */
+@Composable
+internal fun ViewerFollow(touch: MediaGridTouch) {
+    val viewer = LocalImageViewer.current ?: return
+    androidx.compose.runtime.LaunchedEffect(viewer, touch) {
+        androidx.compose.runtime.snapshotFlow { viewer.showing.takeIf { viewer.open } }.collect { key ->
+            if (key != null) touch.reveal(key, nudge = key != viewer.items.getOrNull(viewer.start)?.key)
         }
     }
 }

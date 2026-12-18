@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.0.1-rc2 · not built yet
 
-The second test build of 2.0.1. It's built once parts 2 to 6 of your list are done: one APK at the end, not one per part. Part 2 is in: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address. Part 3 is in: videos open on their own page, like YouTube. Part 4 is in: phones pair by proving the code, the hub's name `qefto.local` and its new port, 31125.
+The second test build of 2.0.1. It's built once parts 2 to 6 of your list are done: one APK at the end, not one per part. Part 2 is in: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address. Part 3 is in: videos open on their own page, like YouTube. Part 4 is in: phones pair by proving the code, the hub's name `qefto.local` and its new port, 31125. Part 5 is in: tips, a photo pulled down lands back in its spot in the grid, the cloud mark on Files' videos and photos, and swiping through a video by its length and your finger's speed.
 
 **One progress mark for everything that takes time (3)**
 - The receive ring at the top is now the mark for every job you wait on, on every side: files going to or coming from other devices, copying, moving, compressing and deleting phone files, downloads, cloud uploads, downloads and moves, folder backups, and deleting cloud items. Its ring fills with all of them together and its icon shows the newest. A small dot under the icon means several are running.
@@ -44,6 +44,25 @@ The second test build of 2.0.1. It's built once parts 2 to 6 of your list are do
 - PRISM finds the name itself, so joining by name works on Android 11 too. Where a network blocks names (some routers do), the address with numbers below it always works. A second hub on the same network becomes qefto-2.local.
 - The name needs one new permission, given at install with no question: "change Wi-Fi multicast state". It lets the phone hear other devices asking for the name while the hub runs, the screen off too, and is let go when the hub stops. The privacy policy says so and shows itself once again.
 
+**Tips (12)**
+- Now and then a small card rises above the tab bar with something PRISM can do, like "Did you know PRISM can back up your files for you?". Three buttons: **Later** (it goes, and when that tip comes back another day it says it in other words), **Never show** (that tip alone, for good) and **Guide** (takes you there). Tips about the player's gestures have nowhere to take you, so they say **Got it**. A sideways swipe sends the card away, like Later; left alone, it goes by itself after 25 seconds.
+- None on the first launch. The second launch shows the backup tip; after that at most one a day, picked at random from those that fit, and only once PRISM has been open a few seconds with nothing else going on (no video playing, no picture open, no sheet).
+- A tip never shows for something you already use: backup on, automatic clearing on, two accounts, a theme picked, App lock on, the Safe set up, something downloaded, the player's swipes used, and so on. "Stream from the cloud" waits until a video or song is in your cloud, and "Free up space" until something is backed up.
+- **You → Tips** turns them off (on by default). The list of 21 tips went to you first; their words are easy to change.
+
+**A photo pulled down lands back in its spot (21)**
+- Your recordings: pulling a photo down to close it now leaves an empty block where its tile was in the grid behind, and the photo shrinks into that block and fills it as it lands, as in your gallery app. Cloud → Photos, Files → Images and every album.
+- The page shows through sooner as you pull (clear by a third of the screen), the photo follows your finger sideways too and shrinks more, a quick flick down closes it however short, and a pull let go early eases back smoothly.
+- Swipe to another photo in the viewer and the grid behind keeps that photo in view, so it still has its spot to land in. The grid holds still under the photo you opened.
+- Back closes the photo the same way: it shrinks into its spot (it only faded before).
+
+**The cloud mark on videos and photos (your list, 1)**
+- Files › Videos and Images (and the albums) now show the small cloud mark for what's already in your cloud, as Documents, APKs and Archives did: beside a video's name, and in the corner of a photo's tile. Audio rows already had it: if a song you backed up shows none, its name or size differs in the cloud (tell me which).
+
+**Swiping through a video follows its length and your speed (your list, 2)**
+- A swipe across the whole screen used to move 90 seconds, whatever the video. Now it moves a share of the video that grows with its length: about 36 s on a 1-minute clip, 1:54 on 10 minutes, 3:00 on 25 minutes, 6:34 on 2 hours (never more than the video).
+- How fast you swipe changes it: a slow, careful swipe moves half that, for fine steps; a quick one up to 1.8 times. Beyond a quick flick it goes no further (the speed limit), and one screen's width never moves more than 8 minutes (the sensitivity limit), so no swipe races through a film. A 25-minute episode: 1:30 slow, 3:00 normal, 5:24 quick for a full width.
+
 **Test this**
 - Files: copy a big folder. After a moment the pop-up shows "x / y" and the percent. Tap **Hide**: it shrinks into the round mark at the top. Tap the mark: it grows into the window, with the copy and its ✕.
 - Start a second copy and a cloud upload, then tap the mark: three rows, and a small dot under the mark's icon. Tap ✕ on one, then **Cancel all**: what was copied stays, the rest stops.
@@ -66,6 +85,13 @@ The second test build of 2.0.1. It's built once parts 2 to 6 of your list are do
 - On a computer on the same Wi-Fi, open http://qefto.local:31125 and pair with the code. If the name doesn't open there, say which computer and router: the address with numbers still works.
 - Join from a phone still on 2.0.0 (if you have one): it says "Update PRISM on this phone", and the hub's pairing window says "Update PRISM on the other phone".
 - Turn on the hotspot on the hub phone and join from a phone on that hotspot by name: it finds the hotspot's address.
+- Open PRISM a second time (close it from recents first): after a few seconds the backup tip rises above the tab bar (if backup is off). **Guide** opens Cloud › Backup. Close and open PRISM again: no tip the same day.
+- Over the next days (one tip a day at most): tap **Later** on one; when it comes back, it says other words. **Never show**: that one stops, and a toast says You › Tips turns them all off. You → Tips off: none show.
+- Swipe a tip card sideways: it slides away. Play something: no tip appears while the mini player shows.
+- Cloud → Photos (and Files → Images): open a photo, pull it down slowly. The grid shows through with an empty block where its tile is; the photo follows your finger, left and right too. Let go: it shrinks into the block and the tile is back. A short pull let go eases back; a quick flick down closes it.
+- In the viewer, swipe a few photos along, then pull down: the grid has scrolled to that photo and it lands in its tile.
+- Files → Videos and Images: backed-up ones show the small green cloud (beside a video's name; bottom left on a photo's tile).
+- Play a long video (an hour or more) in full screen and swipe slowly across: the readout moves a few minutes at most. Swipe quickly: it goes further, but never more than 8 minutes for a full width. Try a 2-minute clip: a full slow swipe moves well under a minute.
 
 ## 2.0.1-rc1 · 2026-12-18 · test build
 

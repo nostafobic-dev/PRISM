@@ -119,6 +119,8 @@ private fun PhoneSpacePanel(cloud: Cloud) {
         dev.nostafobic.prism.design.ButtonRow {
             GlassButton("Free up space", {
                 if (!many && cloud.engine == null) return@GlassButton
+                // 2.0.1 part 5: its tip has done its job.
+                Tips.used(context, "freeUp")
                 scope.launch {
                     checking = 0 to 0
                     // Each account's list: the open one, or the one saved here while it sleeps.

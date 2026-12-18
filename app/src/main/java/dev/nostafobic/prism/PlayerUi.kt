@@ -1097,6 +1097,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     LaunchedEffect(locked, unlockShown, poke) { if (locked && unlockShown) { delay(5_000); unlockShown = false } }
     androidx.activity.compose.BackHandler(enabled = locked) { unlockShown = true; poke++ }
     var seeking by remember { mutableStateOf(false) }
+    // 2.0.1 part 5: the player's gestures tell the tips they're known.
+    val tipContext = androidx.compose.ui.platform.LocalContext.current
     val seekFrom = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     val seekTo = remember { androidx.compose.runtime.mutableLongStateOf(0L) }
     // Part 3 (owner: a seek by swipe or double tap "shows only the loading mark, never the whole controls flashing"):
@@ -1239,6 +1241,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         rise = 0f
                         speed.resetTracking()
                         if (zone != null && zone != VideoZone.Minimize) {
+                            // 2.0.1 part 5: the zones' tip is for those who haven't used them.
+                            Tips.used(tipContext, "zones")
                             val kind = if (zone == VideoZone.Brightness) Level.Brightness else Level.Volume
                             levelValue.floatValue = if (kind == Level.Brightness) actions.brightness() else actions.volume()
                             level = kind
@@ -1247,7 +1251,11 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     onDragEnd = { level = null; activeZone = null; if (zone == VideoZone.Minimize) speed.calculateVelocity().y.let { v ->
                         val up = onSwipeUp
                         if (up != null && swipeUpFullScreen(rise, swipe.travel, v, density)) { minimizer?.cancel(); up() }
-                        else minimizer?.end(swipe.minimizes(v), (v / (size.height * 0.6f)).coerceAtLeast(0f)) } },
+                        else {
+                            val goes = swipe.minimizes(v)
+                            if (goes) Tips.used(tipContext, "minimize")
+                            minimizer?.end(goes, (v / (size.height * 0.6f)).coerceAtLeast(0f))
+                        } } },
                     onDragCancel = { level = null; activeZone = null; if (zone == VideoZone.Minimize) minimizer?.cancel() },
                 ) { change, dy ->
                     if (zone == null) return@detectVerticalDragGestures
@@ -1268,24 +1276,29 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 }
             })
             .pointerInput(Unit) {
-                // beta43 (owner): a sideways swipe moves through the video like VLC and MX Player: the whole width is
-                // 90 seconds (or the whole video when it's shorter); the time shows while dragging and the player
-                // jumps there when the finger lifts (one jump, which also suits videos streamed from the cloud).
+                // beta43 (owner): a sideways swipe moves through the video like VLC and MX Player; the time shows while
+                // dragging and the player jumps there when the finger lifts (one jump, which also suits videos
+                // streamed from the cloud). 2.0.1 part 5 (owner): how far a width goes follows the video's length and
+                // the finger's speed, within limits (SwipeSeek in SwipeZones.kt).
+                val pace = SwipePace()
+                var exact = 0.0
                 detectHorizontalDragGestures(
                     onDragStart = {
                         // rc23: nor does a sideways one from those edges (a shade pulled down at a slant).
                         val system = systemSwipe(size.height)
                         seekFrom.longValue = clock.position; seekTo.longValue = clock.position
+                        exact = clock.position.toDouble(); pace.start()
                         seeking = !system && clock.duration > 0 && !view.unseekable
-                        if (seeking) PrismHaptics.tick(haptics) else if (!system && view.unseekable) { chrome = true; poke++ }
+                        if (seeking) { PrismHaptics.tick(haptics); Tips.used(tipContext, "seek") } else if (!system && view.unseekable) { chrome = true; poke++ }
                     },
                     onDragEnd = { if (seeking) { actions.seekTo(seekTo.longValue); poke++ }; seeking = false },
                     onDragCancel = { seeking = false },
                 ) { change, dx ->
                     if (!seeking) return@detectHorizontalDragGestures
                     change.consume()
-                    val span = minOf(clock.duration, SWIPE_SEEK_SPAN_MS).toFloat()
-                    seekTo.longValue = (seekTo.longValue + dx / size.width * span).toLong().coerceIn(0L, clock.duration)
+                    val speed = pace.step(dx / density, change.uptimeMillis - change.previousUptimeMillis)
+                    exact = (exact + dx / size.width * SwipeSeek.width(clock.duration, speed)).coerceIn(0.0, clock.duration.toDouble())
+                    seekTo.longValue = exact.toLong()
                 }
             }),
         contentAlignment = Alignment.Center,
@@ -1520,9 +1533,6 @@ private fun SeekNotice(view: PlayerView, fix: (() -> Unit)?, modifier: Modifier)
     }
 }
 
-/** The whole screen's width of sideways swipe, in milliseconds of video (beta43). */
-private const val SWIPE_SEEK_SPAN_MS = 90_000L
-
 /** The sideways seek's readout (beta43): "+0:32" and where that lands. Reads its numbers here, so only this redraws. */
 @Composable
 private fun SeekReadout(delta: () -> Long, target: () -> Long, duration: Long, modifier: Modifier) {
@@ -1569,6 +1579,11 @@ private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, dismiss: (
                 // beta94 (owner's recording: picking a time dimmed Off but marked nothing): the time chosen is marked.
                 listOf(15, 30, 45, 60).forEach { m -> GlassChoiceChip("$m min", sleep.until > 0 && sleep.minutes == m, { actions.setSleep(m) }) }
                 GlassChoiceChip("End of item", sleep.endOfItem, { actions.setSleep(-1) })
+            }
+            if (view.sleep.active) {
+                // 2.0.1 part 5: a sleep timer set retires its tip.
+                val tipContext = androidx.compose.ui.platform.LocalContext.current
+                LaunchedEffect(Unit) { Tips.used(tipContext, "sleep") }
             }
             if (view.sleep.until > 0) Note("Stops at ${java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(view.sleep.until)}, fading out over the last 10 seconds.")
         }

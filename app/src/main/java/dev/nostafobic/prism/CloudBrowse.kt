@@ -230,6 +230,8 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
             node.kind == CloudNode.Kind.Audio || node.kind == CloudNode.Kind.Video -> {
                 val queue = entries.filter { !it.folder && it.kind == node.kind }.ifEmpty { listOf(node) }
                 val start = queue.indexOfFirst { it.id == node.id }.coerceAtLeast(0)
+                // 2.0.1 part 5: streaming from the cloud retires its tip.
+                Tips.used(context, "stream")
                 PlayerActivity.open(context, queue.map { dev.nostafobic.prism.cloud.CloudStreams.uri(space, it, cloud.accountId) }, queue.map { it.name }, start, secure = safe)
             }
             safe -> external = node
@@ -248,6 +250,8 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val touch = remember { MediaGridTouch(gridState, scope) }
     gridTouch = touch
+    // 2.0.1 part 5 (item 21): the picture on show stays in view behind the viewer.
+    ViewerFollow(touch)
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
         if (touch.opened != null) scope.launch { touch.landing.snapTo(1.08f); touch.landing.animateTo(1f, dev.nostafobic.prism.design.fineSpring(dampingRatio = 0.5f, stiffness = 320f)) }
         onPauseOrDispose { }

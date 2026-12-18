@@ -84,6 +84,11 @@ internal fun SafeGate(cloud: Cloud, phase: SafePhase) {
     // the keyboard is chosen here, above the phases, so it outlives "Unlocking…" (which takes the locked page away; the
     // choice used to live on that page and went back to what this phone remembers, the keyboard until a PIN has opened it).
     var usePin by rememberSaveable { mutableStateOf(cloud.safeUsesPin) }
+    // 2.0.1 part 5: a Safe that asks to be opened is set up, so its tip has done its job.
+    if (phase is SafePhase.Locked) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.runtime.LaunchedEffect(Unit) { Tips.used(context, "safe") }
+    }
     when (phase) {
         SafePhase.Checking -> Working("Looking for your Safe…")
         is SafePhase.Working -> Working(phase.step + "…")

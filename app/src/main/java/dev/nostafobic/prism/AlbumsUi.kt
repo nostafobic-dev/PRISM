@@ -118,8 +118,11 @@ internal fun AlbumsTitleButton(title: String, onClick: () -> Unit, chip: (@Compo
         val gap = with(density) { PrismSpace.m.roundToPx() }
         val fits = titleWidth + gap + pill + besides <= constraints.maxWidth
         Row(horizontalArrangement = Arrangement.spacedBy(PrismSpace.s), verticalAlignment = Alignment.CenterVertically) {
-            if (fits) dev.nostafobic.prism.design.GlassPillButton(R.drawable.ic_albums, "Albums", onClick)
-            else dev.nostafobic.prism.design.GlassIconButton(R.drawable.ic_albums, "Albums", onClick)
+            // 2.0.1 part 5: opening the albums retires their tip.
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val open = { Tips.used(context, "albums"); onClick() }
+            if (fits) dev.nostafobic.prism.design.GlassPillButton(R.drawable.ic_albums, "Albums", open)
+            else dev.nostafobic.prism.design.GlassIconButton(R.drawable.ic_albums, "Albums", open)
             chip?.invoke()
         }
     }

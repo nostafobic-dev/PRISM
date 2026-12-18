@@ -114,6 +114,7 @@ internal object PhosphorIcons {
         R.drawable.ic_palette to intArrayOf(R.drawable.ph_light_palette, R.drawable.ph_regular_palette, R.drawable.ph_bold_palette, R.drawable.ph_fill_palette, R.drawable.ph_duotone_palette),
         R.drawable.ic_vibrate to intArrayOf(R.drawable.ph_light_vibrate, R.drawable.ph_regular_vibrate, R.drawable.ph_bold_vibrate, R.drawable.ph_fill_vibrate, R.drawable.ph_duotone_vibrate),
         R.drawable.ic_brush to intArrayOf(R.drawable.ph_light_brush, R.drawable.ph_regular_brush, R.drawable.ph_bold_brush, R.drawable.ph_fill_brush, R.drawable.ph_duotone_brush),
+        R.drawable.ic_lightbulb to intArrayOf(R.drawable.ph_light_lightbulb, R.drawable.ph_regular_lightbulb, R.drawable.ph_bold_lightbulb, R.drawable.ph_fill_lightbulb, R.drawable.ph_duotone_lightbulb),
     )
 
     /** [icon] drawn in [style]; PRISM's own icon for its own style and for icons Phosphor has no match for. */

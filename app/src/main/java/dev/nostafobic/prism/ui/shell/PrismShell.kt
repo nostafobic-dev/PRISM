@@ -110,6 +110,8 @@ fun PrismScaffold(
     notices: @Composable () -> Unit = {},
     /** rc11: true while a side change should swap at once instead of turning (the sides menu's grown piece hides it). */
     instantTurn: () -> Boolean = { false },
+    /** 2.0.1 part 5 (item 12): a tip, rising above the tab bar (and the mini player) while the page has no bars of its own. */
+    tip: (@Composable (Modifier) -> Unit)? = null,
     content: @Composable (Destination) -> Unit,
 ) {
     val bottom = dev.nostafobic.prism.design.steadyNavigationBars.asPaddingValues().calculateBottomPadding()
@@ -183,7 +185,7 @@ fun PrismScaffold(
                     }
                 } }
             },
-            chrome = { Chrome(tabs, selected.route, onSelect, toast, topStart, topEnd, mini, bars, notices) },
+            chrome = { Chrome(tabs, selected.route, onSelect, toast, topStart, topEnd, mini, bars, notices, tip) },
         )
     }
 }
@@ -219,7 +221,7 @@ private fun SideFace(page: Destination, reduced: Boolean, swipe: dev.nostafobic.
 private fun BoxScope.Chrome(
     tabs: List<GlassTab>, selected: String, onSelect: (String) -> Unit, toast: ToastState,
     topStart: @Composable () -> Unit, topEnd: @Composable () -> Unit, mini: (@Composable (Modifier) -> Unit)?, bars: ShellBars,
-    notices: @Composable () -> Unit,
+    notices: @Composable () -> Unit, tip: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val background = PrismColors.Background
     // rc10 (owner's shot: the top bar showed sharp through the notice card): the strips and the top bar are recorded as
@@ -279,6 +281,16 @@ private fun BoxScope.Chrome(
             else androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { it } + androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.slideOutVertically(spring(dampingRatio = 1f, stiffness = 500f)) { it } + androidx.compose.animation.fadeOut(),
     ) { shown.value?.invoke(Modifier) }
+    // 2.0.1 part 5 (item 12): a tip rises out of the tab bar the same way, above the mini player when one shows, and
+    // steps aside while the page has bars of its own (selecting).
+    val tipShown = remember { androidx.compose.runtime.mutableStateOf<(@Composable (Modifier) -> Unit)?>(null) }
+    if (tip != null) tipShown.value = tip
+    androidx.compose.animation.AnimatedVisibility(tip != null && bars.bottom == null,
+        Modifier.align(Alignment.BottomCenter).windowInsetsPadding(dev.nostafobic.prism.design.steadyNavigationBars)
+            .padding(start = PrismSpace.l, end = PrismSpace.l, bottom = TabBarClearance - PrismSpace.s + if (mini != null) MiniRoom else 0.dp).widthIn(max = 560.dp),
+        enter = androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.8f, stiffness = 380f)) { it / 2 } + androidx.compose.animation.fadeIn(),
+        exit = androidx.compose.animation.slideOutVertically(spring(dampingRatio = 1f, stiffness = 500f)) { it / 2 } + androidx.compose.animation.fadeOut(),
+    ) { tipShown.value?.invoke(Modifier) }
     // A page's own bottom bar (beta22) rises in place of the tab bar.
     AnimatedContent(
         targetState = bars.bottom,

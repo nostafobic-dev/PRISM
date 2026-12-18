@@ -162,7 +162,10 @@ internal class DragSelect(val scope: CoroutineScope, val selected: SnapshotState
         sweep.forEach { e -> e.ids.forEach { id -> if (id in next && now.add(id)) selected.add(id) } }
         val t = android.os.SystemClock.uptimeMillis()
         if (t - ticked >= TICK_MS) { ticked = t; view?.let { PrismHaptics.tick(it) } }
+        // 2.0.1 part 5: the drag-select tip is for those who haven't swept yet.
+        if (!swept) { swept = true; view?.context?.let { Tips.used(it, "dragSelect") } }
     }
+    private var swept = false
 
     fun end() { anchor = -1; last = -1; sweep = emptyList(); index = emptyMap(); before = emptySet() }
 }

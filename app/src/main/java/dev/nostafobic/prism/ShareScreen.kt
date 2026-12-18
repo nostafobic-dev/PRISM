@@ -102,6 +102,11 @@ internal fun ShareTab(go: (Destination) -> Unit, clipboard: @Composable () -> Un
     // beta91: the top bar's transfer ring opens Share on the view that has the files moving.
     val asked by ShareNav.receive.collectAsStateWithLifecycle()
     androidx.compose.runtime.LaunchedEffect(asked) { asked?.let { shown = if (it) ShareView.Receive else ShareView.Send; ShareNav.receive.value = null } }
+    // 2.0.1 part 5: the clipboard tip's Guide opens that view; seeing it retires the tip.
+    val toClipboard by ShareNav.clipboard.collectAsStateWithLifecycle()
+    androidx.compose.runtime.LaunchedEffect(toClipboard) { if (toClipboard) { shown = ShareView.Clipboard; ShareNav.clipboard.value = false } }
+    val tipContext = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(shown) { if (shown == ShareView.Clipboard) Tips.used(tipContext, "clipboard") }
     if (room == null) { ConnectFirst(go); return }
     // rc8 (owner: "mark receive button too"): Receive gets a red dot while new files ask to come in (2.0.1 part 2: files
     // on their way show in the top bar's progress mark, not as dots).

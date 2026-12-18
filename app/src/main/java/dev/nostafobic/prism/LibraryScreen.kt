@@ -509,7 +509,7 @@ internal fun resolutionLabel(width: Int, height: Int): String? {
  */
 @Composable
 internal fun VideoCard(item: LibraryItem, modifier: Modifier, group: VideoGroups.Entry.Group<LibraryItem>? = null, onClick: () -> Unit,
-    onHold: (() -> Unit)?, number: Int = 0, selected: Boolean? = null, longLabel: String = "Share") {
+    onHold: (() -> Unit)?, number: Int = 0, selected: Boolean? = null, longLabel: String = "Share", backedUp: Boolean = false) {
     val context = LocalContext.current
     var thumb by remember(item.uri, item.modified) { mutableStateOf(Thumbnails.peek(item, CARD_PX)) }
     if (thumb == null && !Thumbnails.known(item, CARD_PX)) LaunchedEffect(item.uri, item.modified) { thumb = Thumbnails.load(context, item, CARD_PX) }
@@ -531,7 +531,7 @@ internal fun VideoCard(item: LibraryItem, modifier: Modifier, group: VideoGroups
             (info?.durationMs ?: 0) > 0 -> mediaClock(info!!.durationMs)
             else -> null
         },
-        number = number, stacked = group != null, selected = selected,
+        number = number, stacked = group != null, selected = selected, backedUp = backedUp,
         label = if (onHold != null && group == null) "Play $title" else "Open $title", longLabel = longLabel, onClick = onClick, onHold = onHold)
 }
 

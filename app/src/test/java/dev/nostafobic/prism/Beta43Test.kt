@@ -79,13 +79,15 @@ class Beta43Test {
             repeat(10) { moveBy(Offset(width * 0.05f, 0f)) }
         }
         compose.mainClock.advanceTimeBy(100)
-        // Half the width is 45 seconds (less the little the finger moves before it counts as a swipe).
-        compose.onNodeWithText("+0:4", substring = true).assertExists()
+        // The time it would jump by shows while dragging. 2.0.1 part 5: how far a width goes follows the video's length
+        // and the finger's speed (Part5Test checks the amounts); beta43's half width was 45 s on any video.
+        compose.onNodeWithText("+", substring = true).assertExists()
         assertTrue("no jump until the finger lifts: $calls", calls.none { it.startsWith("seekTo") })
         compose.onRoot().performTouchInput { up() }
         compose.mainClock.advanceTimeBy(100)
         val seek = calls.single { it.startsWith("seekTo") }.removePrefix("seekTo ").toLong()
-        assertTrue("jumped to $seek", seek in 83_000 + 40_000..83_000 + 45_000)
+        // A brisk half width on this 51-minute lecture: well past 45 s, and under half of the 8-minute cap.
+        assertTrue("jumped to $seek", seek in 83_000 + 90_000..83_000 + SwipeSeek.MAX_SPAN_MS / 2)
         assertTrue("a swipe no longer changes videos: $calls", calls.none { it == "next" || it == "previousItem" })
     }
 
