@@ -4,6 +4,7 @@ The plan to make PRISM look and feel premium. Written 2026-12-14 at `2.0.0-rc24`
 
 | File | What it is | Read it when |
 |---|---|---|
+| [UNSLOP-2.1.0.md](UNSLOP-2.1.0.md) | **2026-12-18, with the unslop skill (N-325):** the direction, a rated review of today's UI, why the night themes look cheap and a proposal for them (`img/night-2.1.0.jpg`, `night-2.1.0.json`, `tools/night_palettes.py` + `tools/night_sheet.py`), and the owner's decisions N1–N9. **Newest: wins where it differs from REVIEW.md** (D3 is dropped: the sides stay). | First. |
 | [REVIEW.md](REVIEW.md) | The review of the audit: plain-language summary with before/after pictures (§1), checks and corrections (§2), screens newly rendered (§3), additions (§4), decisions (§5), **session-by-session plan with a prompt to paste (§6)**, ten phone checks (§7). **Wins where it differs from AUDIT.md.** | First. |
 | [AUDIT.md](AUDIT.md) | The full audit and redesign plan (the owner's uploaded document, five corrections marked *Corrected*): design system, every screen, change register (§14), phases (§15), test checklist (§17). | For the session you're in: grep it for the IDs and sections REVIEW §6 names; don't read it whole. |
 | [theme-roles.json](theme-roles.json) | Every theme's generated colour roles and contrast, today and after (REVIEW §4.1). | Session 2 (themes). |
