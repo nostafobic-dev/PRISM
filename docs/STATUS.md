@@ -129,6 +129,8 @@ Items 1 and 2: done in beta89 (the ball takes each theme's own colours per tab).
 
 6. **PRISM's assistant character, for 2.1.0** (owner, 2026-12-17, with the 2.0.1 list, item 12: "a small interactive character which will manage all the tasks, show every report and suggest tips. It'll replace previous all indicators and progress bars … interactive and friendly … needs so much testing, specially … it won't take much resources (cpu/ram) and works perfectly in every device. Keep it in the bucket list. We'll implement the assistant character in 2.1.0"). 2.0.1 builds the parts it would take over (one progress icon and window, the Hub mark's activity, tips), so the character can later wear them. Plan: `docs/NEXT_SESSION.md` › 2.0.1 plan.
 
+7. **Remove the bubble effect from buttons and notifications** (owner, 2026-12-19, with the answers to the rc3 bug list: "need to remove the bubble effect from buttons and notifications, actually, need to remove it entirely. Expect a prompt from me in the next sessions before building the final apk, keep it on the bucket list."): wait for the owner's prompt; it comes before the final 2.1.0 APK (N-332).
+
 ## Left: limits in what's built
 
 1. **Phone-to-phone sending runs in the app, not a service.** A long transfer continues while PRISM is in the background, but Android may stop it if the phone is short of memory; keep PRISM open for big files.
