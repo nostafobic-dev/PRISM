@@ -1,0 +1,4 @@
+// Cut from Glass.kt in 2.1.0 (N-338): Crema's and Gallery's lines, as they were.
+
+/** rc28: Gallery's muted grey needs 86 % of its linen card under it to keep 4.5:1 (`Rc28Test`); every other theme reads at Dark's share. */
+internal val BUTTON_FILL_FLOOR = mapOf("gallery" to 0.87f)

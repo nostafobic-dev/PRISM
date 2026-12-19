@@ -877,8 +877,10 @@ fun GlassDialog(
     actions: @Composable () -> Unit = {},
     /** rc16: made of [SectionCard]s (see [QeftoSheet]). */
     sectioned: Boolean = false,
+    /** 2.1.0 rc3 list part 6: see [QeftoSheet]. */
+    scroll: androidx.compose.foundation.ScrollState? = null,
     content: @Composable ColumnScope.() -> Unit,
-) = QeftoSheet(onDismiss, title, modifier, actions, sectioned, content)
+) = QeftoSheet(onDismiss, title, modifier, actions, sectioned, scroll, content)
 
 /**
  * Buttons side by side, sharing the width equally (beta55, owner: rows of buttons of different widths wrapped onto

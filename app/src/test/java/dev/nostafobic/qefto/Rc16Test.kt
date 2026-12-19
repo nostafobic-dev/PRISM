@@ -202,10 +202,10 @@ class Rc16Test {
         fun icons() = compose.onAllNodes(hasContentDescription(" icon", substring = true)).fetchSemanticsNodes()
             .filter { node -> node.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].none { it.startsWith("Show ") } }
         assertEquals("five, and the cell that opens the rest", 5, icons().size)
-        compose.onNodeWithContentDescription("Show all 16 icons").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithContentDescription("Show all 14 icons").performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
         val all = icons()
-        assertEquals(16, all.size)
+        assertEquals(14, all.size)  // 2.1.0 (N-338): Crema and Gallery went
         val widths = all.map { it.boundsInRoot.width }
         val density = context.resources.displayMetrics.density
         assertTrue("every cell the same, at least 48 dp: $widths", widths.max() - widths.min() < 1.5f && widths.min() >= 48 * density - 1)

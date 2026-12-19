@@ -215,12 +215,12 @@ class Rc3Test {
         }
         compose.mainClock.advanceTimeBy(800)
         // rc16: the row opens to every icon.
-        compose.onNodeWithContentDescription("Show all 16 icons").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithContentDescription("Show all 14 icons").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.mainClock.advanceTimeBy(800)
         save(frame(), "rc3-icons-and-unlock")
         val icons = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription(" icon", substring = true)).fetchSemanticsNodes()
             .filter { node -> node.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].none { it.startsWith("Show ") } }
-        assertEquals("all sixteen icons", 16, icons.size)
+        assertEquals("all fourteen icons", 14, icons.size)
         val widths = icons.map { it.boundsInRoot.width }
         assertTrue("every icon slot is the same size (none squeezed): $widths", widths.max() - widths.min() < 1.5f)
     }

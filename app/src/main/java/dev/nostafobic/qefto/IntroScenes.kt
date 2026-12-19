@@ -60,6 +60,9 @@ import kotlin.math.sqrt
  *
  * rc19 (N-287): Kiln, Voltage, Modena, Grove and Fizz retired (their openings are in removed_features/themes-rc19/);
  * the seven night themes, each ending on its app icon:
+ *
+ * 2.1.0 (N-338, the owner): Crema and Gallery retired (their openings are in removed_features/themes-2.1.0/).
+ *
  *  Obsidian    ripples spread over black glass, the smoked tile forms, molten gold rises through the mark.
  *  Velvet      two deep drapes part, the plum tile glows up behind them, champagne pieces float up.
  *  Tide        water rises in the tile with a rolling wave, the cyan mark bobs up on it, caustic rings drift.
@@ -72,8 +75,8 @@ import kotlin.math.sqrt
 /** Which opening plays, with the size and spacing of its name. */
 internal enum class IntroStyle(val wordSize: TextUnit, val tracking: TextUnit) {
     Light(30.sp, 0.45.sp), Dark(30.sp, 0.45.sp),
-    Crema(36.sp, 0.sp), Linen(46.sp, 6.sp), Matcha(40.sp, 0.4.sp),
-    Zest(44.sp, (-0.6).sp), Murano(40.sp, 2.sp), Pitlane(52.sp, 0.5.sp), Gallery(48.sp, 1.sp),
+    Linen(46.sp, 6.sp), Matcha(40.sp, 0.4.sp),
+    Zest(44.sp, (-0.6).sp), Murano(40.sp, 2.sp), Pitlane(52.sp, 0.5.sp),
     Obsidian(34.sp, 6.sp), Velvet(50.sp, 0.sp), Tide(42.sp, 1.sp), Aurora(40.sp, 3.sp), Indigo(46.sp, 1.sp),
     Cognac(44.sp, 0.5.sp), Slate(44.sp, 2.sp);
 
@@ -130,13 +133,11 @@ internal fun DrawScope.drawIntro(k: IntroKit, t: Float) {
     when (k.style) {
         IntroStyle.Light -> light(k, s, t)
         IntroStyle.Dark -> dark(k, s, t)
-        IntroStyle.Crema -> crema(k, s, t)
         IntroStyle.Linen -> linen(k, s, t)
         IntroStyle.Matcha -> matcha(k, s, t)
         IntroStyle.Zest -> zest(k, s, t)
         IntroStyle.Murano -> murano(k, s, t)
         IntroStyle.Pitlane -> pitlane(k, s, t)
-        IntroStyle.Gallery -> gallery(k, s, t)
         IntroStyle.Obsidian -> obsidian(k, s, t)
         IntroStyle.Velvet -> velvet(k, s, t)
         IntroStyle.Tide -> tide(k, s, t)
@@ -274,62 +275,6 @@ private fun DrawScope.classic(k: IntroKit, s: Stage, t: Float, tileC: Color, gly
 
 /** Dark: the classic opening in the dark theme's colours (beta79, the owner; beta66 to beta78 had its own). */
 private fun DrawScope.dark(k: IntroKit, s: Stage, t: Float) = classic(k, s, t, tileC = k.palette.ink, glyphC = QeftoMark.Tile)
-
-/** Crema: a cobalt drop fills the cup with espresso. */
-private fun DrawScope.crema(k: IntroKit, s: Stage, t: Float) {
-    val p = k.palette
-    val espresso = p.title
-    val g = s.tile * QeftoMark.GLYPH
-    val left = s.center.x - s.tile / 2f
-    val top = s.center.y - s.tile / 2f
-    // The empty cup's outline, then the drop.
-    tile(s.center, s.tile, espresso, alpha = span(t, 60f, 220f) * (1f - span(t, 1000f, 200f)), stroke = 2.5f * s.dp)
-    val fall = span(t, 120f, 360f)
-    if (fall > 0f && fall < 1f) {
-        val y = lerp(-20f * s.dp, s.center.y + s.tile * 0.2f, inCubic(fall))
-        withTransform({ scale(1f, 1f + 0.5f * fall, Offset(s.center.x, y)) }) { drawCircle(p.accent, 9f * s.dp, Offset(s.center.x, y)) }
-    }
-    val splash = span(t, 480f, 520f)
-    if (splash > 0f && splash < 1f) drawCircle(p.accent, s.tile * (0.12f + 0.55f * outCubic(splash)), s.center,
-        alpha = 1f - splash, style = Stroke(3f * s.dp))
-    // Espresso rises with a moving wave; the mark (in butter) rises with it.
-    val level = outCubic(span(t, 480f, 640f))
-    if (level > 0f) {
-        if (t > 1180f) {
-            tile(s.center, s.tile, espresso)
-            for (i in 0 until 4) piece(i, s.center, g, p.background)
-        } else {
-            val amp = 6f * s.dp * (1f - level * 0.8f)
-            val surface = top + s.tile - level * (s.tile + amp * 2f) + amp
-            val wave = Path().apply {
-                moveTo(left, top + s.tile + 2f)
-                for (n in 0..24) {
-                    val x = left + s.tile * n / 24f
-                    lineTo(x, surface + amp * sin(n / 24f * 2f * PI.toFloat() * 1.5f + t * 0.012f))
-                }
-                lineTo(left + s.tile, top + s.tile + 2f)
-                close()
-            }
-            clipPath(tilePath(s.center, s.tile)) {
-                clipPath(wave) {
-                    drawRect(espresso)
-                    for (i in 0 until 4) piece(i, s.center, g, p.background)
-                }
-            }
-        }
-    }
-    clipRect(0f, s.wordTop - 4f * s.dp, size.width, s.wordTop + k.height) {
-        k.letters.indices.forEach { i ->
-            val x = outCubic(span(t, 980f + i * 45f, 440f))
-            letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * k.height, espresso)
-        }
-    }
-    val line = outCubic(span(t, 1260f, 420f))
-    if (line > 0f) {
-        val w = k.width * line
-        drawRoundRect(p.accent, Offset(s.center.x - w / 2f, s.wordTop + k.height + 6f * s.dp), Size(w, 5f * s.dp), CornerRadius(2.5f * s.dp))
-    }
-}
 
 /** Linen: drawn in fine lines, then inked; one blue line. */
 private fun DrawScope.linen(k: IntroKit, s: Stage, t: Float) {
@@ -490,41 +435,6 @@ private fun DrawScope.pitlane(k: IntroKit, s: Stage, t: Float) {
     k.letters.indices.forEach { i ->
         val x = outExpo(span(t, 880f + i * 45f, 420f))
         letter(k, i, s.wordLeft + k.offsets[i] + (1f - x) * 70f * s.dp, s.wordTop, p.ink, alpha = x * 1.6f, turn = -7f * (1f - x))
-    }
-}
-
-/** Gallery: the crimson tile is painted in three brush strokes, the linen mark is cut out of it, the name comes up softly. */
-private fun DrawScope.gallery(k: IntroKit, s: Stage, t: Float) {
-    val p = k.palette
-    val g = s.tile * QeftoMark.GLYPH
-    val left = s.center.x - s.tile / 2f
-    val top = s.center.y - s.tile / 2f
-    val row = s.tile / 3f
-    if (t > 900f) tile(s.center, s.tile, p.accent)
-    else clipPath(tilePath(s.center, s.tile)) {
-        for (r in 0 until 3) {
-            val x = inOutCubic(span(t, 100f + r * 200f, 360f))
-            if (x <= 0f) continue
-            val reach = (s.tile + row) * x
-            val from = if (r % 2 == 0) left - row / 2f else left + s.tile + row / 2f - reach
-            val y = top + r * row - row * 0.1f
-            drawRoundRect(p.accent, Offset(from, y), Size(reach, row * 1.25f), CornerRadius(row * 0.6f))
-            // Dry bristles run ahead of the stroke's head.
-            if (x < 1f) for (b in 0 until 5) {
-                val by = y + row * (0.15f + 0.24f * b)
-                val head = if (r % 2 == 0) from + reach else from
-                val ahead = (8f + 6f * ((b * 3) % 4)) * s.dp * (if (r % 2 == 0) 1f else -1f)
-                drawLine(p.accent, Offset(head, by), Offset(head + ahead, by), 2f * s.dp, StrokeCap.Round, alpha = 0.55f)
-            }
-        }
-    }
-    for (i in 0 until 4) {
-        val x = outCubic(span(t, 820f + i * 80f, 420f))
-        piece(i, s.center, g, p.background, alpha = x, scaleX = 0.92f + 0.08f * x)
-    }
-    k.letters.indices.forEach { i ->
-        val x = outCubic(span(t, 960f + i * 50f, 540f)) // rc25: lands by 1.7 s (was 1.74)
-        letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * 10f * s.dp, p.ink, alpha = x)
     }
 }
 

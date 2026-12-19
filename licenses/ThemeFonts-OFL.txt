@@ -58,6 +58,9 @@ replaced): archivo, barlow, dm-sans, figtree, hanken-grotesk, inter, jost, karla
 Kept in removed_features/fonts-2.0.1/ since 2.0.1 (not in the app since then): fraunces, bodoni-moda, newsreader,
 instrument-serif, cinzel, zilla-slab, young-serif (notices above).
 
+Kept in removed_features/themes-2.1.0/ since 2.1.0 (not in the app since then; the titles of Crema and Gallery, the day
+themes the owner removed, N-338): archivo-black, space-grotesk (notices above).
+
 Kept in removed_features/themes-rc19/ with the night themes retired in rc19 (not in the app since then): anton,
 big-shoulders-display, space-grotesk, manrope, dm-serif-display, bebas-neue, figtree, outfit (notices above).
 

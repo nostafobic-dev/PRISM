@@ -106,10 +106,9 @@ internal object AppIcons {
     /** Each icon's tile colour and its mark (the adaptive icon's two layers), for drawing it inside QEFTO. */
     val tiles = mapOf(
         "light" to R.color.qefto_icon_tile, "dark" to R.color.qefto_icon_tile_dark,
-        "crema" to R.color.qefto_icon_tile_crema, "linen" to R.color.qefto_icon_tile_linen, "matcha" to R.color.qefto_icon_tile_matcha,
+        "linen" to R.color.qefto_icon_tile_linen, "matcha" to R.color.qefto_icon_tile_matcha,
         // rc12 (N-276)
         "zest" to R.color.qefto_icon_tile_zest, "murano" to R.color.qefto_icon_tile_murano, "pitlane" to R.color.qefto_icon_tile_pitlane,
-        "gallery" to R.color.qefto_icon_tile_gallery,
         // rc19 (N-287)
         "obsidian" to R.color.qefto_icon_tile_obsidian, "velvet" to R.color.qefto_icon_tile_velvet, "tide" to R.color.qefto_icon_tile_tide,
         "aurora" to R.color.qefto_icon_tile_aurora, "indigo" to R.color.qefto_icon_tile_indigo, "cognac" to R.color.qefto_icon_tile_cognac,
@@ -117,9 +116,8 @@ internal object AppIcons {
     )
     val marks = mapOf(
         "light" to R.drawable.ic_qefto_launcher, "dark" to R.drawable.ic_qefto_launcher_dark,
-        "crema" to R.drawable.ic_qefto_launcher_crema, "linen" to R.drawable.ic_qefto_launcher_linen, "matcha" to R.drawable.ic_qefto_launcher_matcha,
+        "linen" to R.drawable.ic_qefto_launcher_linen, "matcha" to R.drawable.ic_qefto_launcher_matcha,
         "zest" to R.drawable.ic_qefto_launcher_zest, "murano" to R.drawable.ic_qefto_launcher_murano, "pitlane" to R.drawable.ic_qefto_launcher_pitlane,
-        "gallery" to R.drawable.ic_qefto_launcher_gallery,
         "obsidian" to R.drawable.ic_qefto_launcher_obsidian, "velvet" to R.drawable.ic_qefto_launcher_velvet, "tide" to R.drawable.ic_qefto_launcher_tide,
         "aurora" to R.drawable.ic_qefto_launcher_aurora, "indigo" to R.drawable.ic_qefto_launcher_indigo, "cognac" to R.drawable.ic_qefto_launcher_cognac,
         "slate" to R.drawable.ic_qefto_launcher_slate,
@@ -150,7 +148,7 @@ internal object AppIcons {
 
     /**
      * rc12: the icons of themes removed since (Sorbet, Polar, Afterhours, Signal; rc19: Kiln, Voltage, Modena, Grove,
-     * Fizz; [QeftoLooks.retired]). Their launcher
+     * Fizz; 2.1.0: Crema, Gallery; [QeftoLooks.retired]). Their launcher
      * aliases stay in the manifest, off, showing the icon of the theme that replaces each one, so a phone that used one
      * never loses QEFTO from its launcher; at the next start QEFTO turns on that theme's icon and the old alias off.
      */

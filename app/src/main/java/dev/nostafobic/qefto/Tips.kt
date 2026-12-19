@@ -302,6 +302,23 @@ internal object Tips {
         seenState.value = next
     }
 
+    /** Whether any side has walked yet (You → Tips offers to show the walks again). */
+    fun walked(seen: Set<String>?): Boolean = seen.orEmpty().any { it.startsWith(WALK) }
+
+    /**
+     * 2.1.0 rc3 list part 6 (owner: "yes, add Show the walks again"): forgets which sides have walked, so each side's
+     * first-visit walk comes again on its next visit (the side on screen as soon as You closes). Floating tips and
+     * moments stay seen.
+     */
+    fun walkAgain(context: Context) {
+        val next = seen(context).value.orEmpty().filterNot { it.startsWith(WALK) }.toSet()
+        prefs(context.applicationContext).edit().putStringSet("seen", next).apply()
+        seenState.value = next
+    }
+
+    /** A walk's id in [seen]: this, then the side's name (AppChrome). */
+    const val WALK = "walk:"
+
     /** Lets go of what's held in memory (a fresh start: tests; clearing QEFTO's data does the rest). */
     internal fun forget() { seenState.value = null; onState.value = null; saying.value = null }
 

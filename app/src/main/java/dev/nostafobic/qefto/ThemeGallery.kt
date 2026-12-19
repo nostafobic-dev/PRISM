@@ -27,6 +27,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,31 +75,50 @@ internal fun ThemeGallery(store: GrabStore, prefs: Preferences) {
     var offerIcon by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     offerIcon?.let { key -> AppIconDialog(key) { offerIcon = null } }
     val phoneDark = androidx.compose.foundation.isSystemInDarkTheme()
+    // 2.1.0 rc3 list part 6 (item 13, N-338): a theme that shows now grows out of its card (ThemeGrow.kt); You comes
+    // back after, and the icon is offered then.
+    val grow = LocalThemeGrow.current
+    val closeYou = dev.nostafobic.qefto.design.LocalSheetClose.current
+    val reduced = dev.nostafobic.qefto.design.rememberReducedMotion()
+    val faces = remember { mutableMapOf<String, androidx.compose.ui.geometry.Rect>() }
+    LaunchedEffect(grow) { grow?.takeIconOffer()?.let { offerIcon = it } }
     fun pick(look: QeftoLook) {
         // beta87: while the icon follows Day and Night by itself, it isn't offered (it follows the theme on screen).
         // 2.0.1 (owner): nor for the half that isn't on screen (a day theme picked at night, in Auto or in Night).
         val showsNow = themeShowsNow(prefs.theme, look.dark, phoneDark)
+        val shown = if (look.dark) prefs.nightLook else prefs.dayLook
+        val face = faces[look.key]
+        val grows = grow != null && closeYou != null && face != null && showsNow && !reduced && look.key != shown && !grow.running
         AppIcons.load(context)
-        if (showsNow && !AppIcons.following && look.key != AppIcons.current(context)) offerIcon = look.key
+        val offer = if (showsNow && !AppIcons.following && look.key != AppIcons.current(context)) look.key else null
+        if (!grows && offer != null) offerIcon = offer
         dev.nostafobic.qefto.design.QeftoHaptics.select(view)
         // 2.0.1 (owner): Day or Night chosen at the top stays; picking the other half's theme no longer switches to it.
-        store.setPreferences { p -> if (look.dark) p.copy(nightLook = look.key) else p.copy(dayLook = look.key) }
+        val apply = { store.setPreferences { p -> if (look.dark) p.copy(nightLook = look.key) else p.copy(dayLook = look.key) } }
+        if (grows) grow!!.start(look, face!!, apply, closeYou!!, offer) else apply()
         if (!showsNow) toast.show("${look.name} is your ${if (look.dark) "night" else "day"} theme. It shows " + when (prefs.theme) {
             "system" -> "when the phone is in ${if (look.dark) "dark" else "light"} mode."
             else -> "when you pick ${if (look.dark) "Night" else "Day"} at the top right."
         })
     }
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-        ThemeGrid("Day theme", R.drawable.ic_sun, QeftoLooks.light, prefs.dayLook, ::pick)
+        // Each preview's place on screen (this window's top-left added), for the grow's card.
+        val origin = remember { IntArray(2) }
+        val placed: (QeftoLook, androidx.compose.ui.layout.LayoutCoordinates) -> Unit = { look, c ->
+            view.getLocationOnScreen(origin)
+            faces[look.key] = c.boundsInWindow().translate(origin[0].toFloat(), origin[1].toFloat())
+        }
+        ThemeGrid("Day theme", R.drawable.ic_sun, QeftoLooks.light, prefs.dayLook, placed, ::pick)
         GlassDivider()
-        ThemeGrid("Night theme", R.drawable.ic_moon, QeftoLooks.dark, prefs.nightLook, ::pick)
+        ThemeGrid("Night theme", R.drawable.ic_moon, QeftoLooks.dark, prefs.nightLook, placed, ::pick)
         Note("Day, Night or Auto: the switch at the top right. Video always plays on black.")
     }
 }
 
 /** rc16: one half of the picker: its label with the chosen theme's name, then the previews, [themeColumns] to a row. */
 @Composable
-private fun ThemeGrid(label: String, icon: Int, looks: List<QeftoLook>, chosen: String, pick: (QeftoLook) -> Unit) {
+private fun ThemeGrid(label: String, icon: Int, looks: List<QeftoLook>, chosen: String,
+    placed: (QeftoLook, androidx.compose.ui.layout.LayoutCoordinates) -> Unit, pick: (QeftoLook) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
         SectionLabel(label, looks.firstOrNull { it.key == chosen }?.name ?: "", icon)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -105,7 +127,7 @@ private fun ThemeGrid(label: String, icon: Int, looks: List<QeftoLook>, chosen: 
             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                 looks.chunked(columns).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                        row.forEach { look -> ThemeChip(look, look.key == chosen, Modifier.weight(1f)) { pick(look) } }
+                        row.forEach { look -> ThemeChip(look, look.key == chosen, Modifier.weight(1f), onFace = { placed(look, it) }) { pick(look) } }
                         // A short last row keeps the same widths.
                         repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
                     }
@@ -128,9 +150,9 @@ internal const val THEME_PREVIEW_RATIO = 1.4f
  * a check in its corner (in the theme's own accent, so it reads on the preview).
  */
 @Composable
-internal fun ThemeChip(look: QeftoLook, chosen: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun ThemeChip(look: QeftoLook, chosen: Boolean, modifier: Modifier = Modifier,
+    onFace: ((androidx.compose.ui.layout.LayoutCoordinates) -> Unit)? = null, onClick: () -> Unit) {
     val p = look.palette
-    val type = remember(look.type) { look.type.typography() }
     val ring by animateFloatAsState(if (chosen) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 600f), label = "Chosen")
     val outer = RoundedCornerShape(THEME_PREVIEW_CORNER + 3.dp)
     val inner = RoundedCornerShape(THEME_PREVIEW_CORNER)
@@ -149,30 +171,15 @@ internal fun ThemeChip(look: QeftoLook, chosen: Boolean, modifier: Modifier = Mo
             }
             .padding(3.dp)
             .graphicsLayer { val s = 0.96f + 0.04f * ring; scaleX = s; scaleY = s }
+            // 2.1.0 rc3 list part 6: where the preview itself is on screen, for the theme grow's card.
+            .then(if (onFace != null) Modifier.onGloballyPositioned(onFace) else Modifier)
             .clip(inner)
             .background(p.background)
             .border(1.dp, line.copy(alpha = 0.6f), inner),
     ) {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val h = maxHeight
-            val w = maxWidth
-            val density = androidx.compose.ui.platform.LocalDensity.current
-            // In dp, not sp: the phone's text size mustn't grow it past the preview.
-            val glyph = with(density) { (h * 0.3f).toSp() }
-            QeftoText("Aa", style = type.largeTitle.copy(fontSize = glyph, lineHeight = glyph, letterSpacing = 0.sp),
-                color = p.ink, maxLines = 1, modifier = Modifier.align(Alignment.TopStart).padding(start = w * 0.1f, top = h * 0.12f))
-            // A little tab bar: the card colour, the accent's pill, two quiet tabs.
-            val bar = h * 0.28f
-            Row(
-                Modifier.align(Alignment.BottomCenter).padding(start = w * 0.09f, end = w * 0.09f, bottom = h * 0.12f).fillMaxWidth().height(bar)
-                    .clip(CircleShape).background(p.surface).border(0.5.dp, p.ink.copy(alpha = 0.12f), CircleShape).padding(bar * 0.2f),
-                horizontalArrangement = Arrangement.spacedBy(bar * 0.3f), verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(Modifier.width(w * 0.3f).fillMaxHeight().clip(CircleShape).background(p.accent)
-                    .border(0.5.dp, p.ink.copy(alpha = if (p.accent.luminance() > 0.85f) 0.25f else 0f), CircleShape))
-                Spacer(Modifier.weight(1f))
-                repeat(2) { Box(Modifier.size(bar * 0.26f).clip(CircleShape).background(p.ink.copy(alpha = 0.45f))) }
-            }
+            ThemeFaceMarks(look, maxWidth, h)
             // The chosen one's check, inside the corner so the corner can't cut it.
             if (ring > 0.01f) {
                 val badge = (h * 0.3f).coerceIn(14.dp, 20.dp)
@@ -183,6 +190,34 @@ internal fun ThemeChip(look: QeftoLook, chosen: Boolean, modifier: Modifier = Mo
                 }
             }
         }
+    }
+}
+
+/**
+ * What's on a theme's preview ([ThemeChip]; 2.1.0 rc3 list part 6: the theme grow's card too): "Aa" in its display face
+ * and title colour, and a little tab bar in its card colour with its accent, all sized from the preview's [w] and [h].
+ * Put it in a box of the theme's page colour.
+ */
+@Composable
+internal fun androidx.compose.foundation.layout.BoxScope.ThemeFaceMarks(look: QeftoLook, w: Dp, h: Dp) {
+    val p = look.palette
+    val type = remember(look.type) { look.type.typography() }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    // In dp, not sp: the phone's text size mustn't grow it past the preview.
+    val glyph = with(density) { (h * 0.3f).toSp() }
+    QeftoText("Aa", style = type.largeTitle.copy(fontSize = glyph, lineHeight = glyph, letterSpacing = 0.sp),
+        color = p.ink, maxLines = 1, modifier = Modifier.align(Alignment.TopStart).padding(start = w * 0.1f, top = h * 0.12f))
+    // A little tab bar: the card colour, the accent's pill, two quiet tabs.
+    val bar = h * 0.28f
+    Row(
+        Modifier.align(Alignment.BottomCenter).padding(start = w * 0.09f, end = w * 0.09f, bottom = h * 0.12f).fillMaxWidth().height(bar)
+            .clip(CircleShape).background(p.surface).border(0.5.dp, p.ink.copy(alpha = 0.12f), CircleShape).padding(bar * 0.2f),
+        horizontalArrangement = Arrangement.spacedBy(bar * 0.3f), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(w * 0.3f).fillMaxHeight().clip(CircleShape).background(p.accent)
+            .border(0.5.dp, p.ink.copy(alpha = if (p.accent.luminance() > 0.85f) 0.25f else 0f), CircleShape))
+        Spacer(Modifier.weight(1f))
+        repeat(2) { Box(Modifier.size(bar * 0.26f).clip(CircleShape).background(p.ink.copy(alpha = 0.45f))) }
     }
 }
 

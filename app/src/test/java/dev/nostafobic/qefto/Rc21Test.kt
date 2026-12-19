@@ -202,12 +202,12 @@ class Rc21Test {
     private fun settle() { repeat(2) { compose.waitForIdle(); compose.mainClock.advanceTimeByFrame(); shoot() } }
 
     @Test fun cardsInAThemeWithSolidCardsOrTurnedAreLeftOut() {
-        Textures.load(context.applicationContext, "gallery")
-        compose.runOnIdle { look = "gallery" }
+        Textures.load(context.applicationContext, "zest")
+        compose.runOnIdle { look = "zest" }
         card()
         settle()
-        assertEquals("Gallery's cards are solid: nothing to frost", 0, field.count)
-        assertNull("and its texture has no frosted copy", Textures.cached("gallery")?.soft)
+        assertEquals("Zest's cards are solid: nothing to frost", 0, field.count)
+        assertNull("and its texture has no frosted copy", Textures.cached("zest")?.soft)
         Textures.load(context.applicationContext, "matcha")
         compose.runOnIdle { look = "matcha" }
         settle()

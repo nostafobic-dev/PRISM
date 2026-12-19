@@ -96,13 +96,11 @@ object Textures {
      */
     val all: Map<String, ThemeTexture> = mapOf(
         "light" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.355f, shade = 0.055f),
-        "crema" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.32f, shade = 0.05f),
         "linen" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.35f, shade = 0.055f),
         "matcha" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.335f, shade = 0.055f),
         "zest" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.31f, shade = 0.045f),
         "murano" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.22f, shade = 0.035f),
         "pitlane" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.25f, shade = 0.035f),
-        "gallery" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.275f, shade = 0.045f),
     )
 
     fun of(key: String): ThemeTexture? = all[key]

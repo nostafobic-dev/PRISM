@@ -18,15 +18,14 @@ paths = re.findall(r'android:pathData="([^"]+)"', base)
 # background as the tile; [extra] is a dot at the mark's centre (Polar had one, removed in rc12).
 themes = {
     "dark":       ("#F4F4F7", "#171A1E", None),
-    "crema":      ("#2B1A12", "#FDE152", None),
     "linen":      ("#F5EFE3", "#222222", None),
     "matcha":     ("#1E3B2F", "#F4EAD5", None),
     # rc12 (N-276): Sorbet, Polar, Afterhours and Signal are gone (removed_features/themes-rc11/); the seven new themes,
     # each in the colours its intro ends on.
+    # 2.1.0 (N-338): Crema and Gallery are gone too (removed_features/themes-2.1.0/).
     "zest":       ("#954BF6", "#FCDA25", None),
     "murano":     ("#5C1310", "#23B781", None),
     "pitlane":    ("#7C23EB", "#E2E2EA", None),
-    "gallery":    ("#BE1838", "#E0D1BF", None),
     # rc19 (N-287): Kiln, Voltage, Modena, Grove and Fizz are gone (removed_features/themes-rc19/); the seven night
     # themes, each in the colours its intro ends on. 2.1.0 part 1 (N-327): their new 60/30/10 colours (card or
     # accent as the tile; accent, page or text as the mark).

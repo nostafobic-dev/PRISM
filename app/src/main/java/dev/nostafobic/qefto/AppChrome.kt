@@ -166,6 +166,8 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
     // A side picked in the sides menu: the menu already showed the light travelling, so the top bar's logo just takes it.
     val quiet = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     var you by rememberSaveable { mutableStateOf(false) }
+    // 2.1.0 rc3 list part 6 (item 13): a theme picked in You grows out of its card (ThemeGrow.kt).
+    val themeGrow = remember { ThemeGrow() }
     var tour by rememberSaveable { mutableStateOf(false) }
     val toast = remember { ToastState() }
     val collapse = remember { TitleCollapse() }
@@ -288,7 +290,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
             if (!tipQuiet() || tip != null || tipWalk != null || pageTip != null) null else {
                 val seen = tipsSeen.orEmpty()
                 val steps = Tips.walks[side]
-                val walkId = "walk:${side.name}"
+                val walkId = "${Tips.WALK}${side.name}"
                 if (steps != null && walkId !in seen && tipAnchors.of(steps.first().anchor) != null) TipWalk(walkId, steps)
                 else Tips.pages.firstOrNull { it.id !in seen && tipAnchors.of(it.step.anchor) != null }
             }
@@ -356,7 +358,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
         }
         Box(Modifier.fillMaxSize().watchTouches(fly)) {
             // rc11: the app blurs behind the sides menu (SidesMenu.kt).
-            Box(Modifier.fillMaxSize().sidesFrame(sides, Qefto.glass.quality == dev.nostafobic.qefto.design.GlassQuality.Backdrop)) {
+            Box(Modifier.fillMaxSize().sidesFrame(sides, Qefto.glass.quality == dev.nostafobic.qefto.design.GlassQuality.Backdrop).themeGrowFrame(themeGrow)) {
             QeftoScaffold(
                 side = side,
                 selected = page,
@@ -438,10 +440,14 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
             // 2.0.1 part 5b: the spotlight and the floating tips, over the frame.
             TipLayer(tipAnchors, pageTip, tipWalk, onBubbleDone = { pageTip = null }, onWalk = { tipWalk = it })
         }
-        if (you) YouSheet(store, prefs, profile, problem, side, { you = false },
-            cloudSettings = { you = false; go(Destination.CloudSettings) },
-            connect = { you = false; go(Destination.Cloud) },
-            showTour = { you = false; tour = true })
+        androidx.compose.runtime.CompositionLocalProvider(LocalThemeGrow provides themeGrow) {
+            if (you) YouSheet(store, prefs, profile, problem, side, { you = false },
+                cloudSettings = { you = false; go(Destination.CloudSettings) },
+                connect = { you = false; go(Destination.Cloud) },
+                showTour = { you = false; tour = true })
+        }
+        // The theme grow's window over everything; You comes back after it.
+        if (themeGrow.running) ThemeGrowWindow(themeGrow) { you = true }
         if (tour) WelcomeTour { tour = false }
         // Over the picture viewer, the notice comes above it instead.
         if (viewer.open) androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.qefto.design.LocalToast provides toast) { IncomingFiles() }
@@ -763,11 +769,18 @@ internal fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfil
     var privacy by remember { mutableStateOf(false) }
     var guide by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
+    // 2.1.0 rc3 list part 6: back from a theme grow, You opens where it was scrolled to.
+    val grow = LocalThemeGrow.current
+    val scroll = androidx.compose.foundation.rememberScrollState(remember { grow?.takeScroll() ?: 0 })
+    androidx.compose.runtime.DisposableEffect(grow, scroll) {
+        grow?.youScroll = scroll
+        onDispose { if (grow?.youScroll === scroll) grow.youScroll = null }
+    }
     // 2.1.0 part 3 (N5, N-330): one filled button on screen: the account card's own (Connect Telegram, Log in again,
     // Reconnect) when it shows one, otherwise Done.
     GlassDialog(dismiss, "You", actions = {
         GlassButton("Done", dismiss, kind = if (accountAsks(profile, problem, side)) ButtonKind.Secondary else ButtonKind.Primary)
-    }, sectioned = true) {
+    }, sectioned = true, scroll = scroll) {
         YouCards(store, prefs, profile, problem, side, cloudSettings, connect, showTour, { privacy = true }, background = { guide = true }, showAbout = { about = true })
     }
     if (privacy) PrivacyDialog { privacy = false }
@@ -800,6 +813,14 @@ internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfil
     SectionCard("Tips", icon = R.drawable.ic_lightbulb) {
         ToggleRow("Show tips", "A short walk the first time you open each side, a pointer to new things, and a tip card a day at most. Never for what you already use.",
             tipsOn != false, { Tips.setOn(tipsContext, it) }, icon = R.drawable.ic_lightbulb)
+        // 2.1.0 rc3 list part 6 (owner): the first-visit walks again, so a side's walk can be seen once more. Walks need
+        // tips on, so this turns them on too; once tapped (or before any walk) it says what will happen instead.
+        val tipsSeen by remember { Tips.seen(tipsContext) }.collectAsState()
+        val walked = Tips.walked(tipsSeen)
+        GlassDivider()
+        GlassButton(if (walked) "Show the walks again" else "Walks show again on each side",
+            { Tips.walkAgain(tipsContext); Tips.setOn(tipsContext, true) }, Modifier.fillMaxWidth(),
+            icon = if (walked) null else R.drawable.ic_check, enabled = walked)
     }
     SectionCard("About QEFTO", detail = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", icon = R.drawable.ic_info) {
         dev.nostafobic.qefto.design.ButtonRow {

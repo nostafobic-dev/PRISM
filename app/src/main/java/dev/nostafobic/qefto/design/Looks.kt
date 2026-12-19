@@ -36,7 +36,7 @@ import dev.nostafobic.qefto.R
 enum class SurfaceKind {
     /** Light and Dark: white or charcoal cards, as before. */
     Classic,
-    /** Solid colour blocks, crisp and bold (Crema, Zest, Pitlane, Gallery, Indigo, Cognac, Slate). */
+    /** Solid colour blocks, crisp and bold (Zest, Pitlane, Indigo, Cognac, Slate). */
     Flat,
     /**
      * Tinted glass: the backdrop's colour glows through, with a thin light edge (Linen, Matcha, Murano, Obsidian, Velvet,
@@ -56,7 +56,6 @@ private fun family(vararg fonts: Pair<Int, FontWeight>) = FontFamily(fonts.map {
 // Each theme's display face for its page and dialog titles, Google Fonts under the SIL OFL (licenses/ThemeFonts-OFL.txt).
 // 2.1.0 part 4 (N9, N-331): their text faces gave way to Host Grotesk (Type.kt), the one text face of every theme; the
 // files only they used are in removed_features/fonts-2.1.0/ (README there: what, why, how to restore).
-private val ArchivoBlack = family(R.font.theme_archivo_black_400 to FontWeight.Normal)
 // rc12: from the owner's palette shots (N-276).
 private val Rubik = family(R.font.theme_rubik_900 to FontWeight.Black)
 private val BarlowCondensed = family(R.font.theme_barlow_condensed_800 to FontWeight.ExtraBold)
@@ -71,7 +70,6 @@ private val PlusJakartaSans = family(R.font.theme_plus_jakarta_sans_800 to FontW
 // stays as wide as before.
 private val Outfit = family(R.font.theme_outfit_700 to FontWeight.Bold)
 private val Sora = family(R.font.theme_sora_600 to FontWeight.SemiBold)
-private val SpaceGrotesk = family(R.font.theme_space_grotesk_700 to FontWeight.Bold)
 private val Unbounded = family(R.font.theme_unbounded_600 to FontWeight.SemiBold)
 private val Lexend = family(R.font.theme_lexend_700 to FontWeight.Bold)
 private val Epilogue = family(R.font.theme_epilogue_800 to FontWeight.ExtraBold)
@@ -85,14 +83,12 @@ private val Epilogue = family(R.font.theme_epilogue_800 to FontWeight.ExtraBold)
 enum class ThemeType(val display: FontFamily?, val weight: FontWeight,
     val large: TextUnit, val title: TextUnit, val tracking: TextUnit) {
     Classic(null, FontWeight.SemiBold, 34.sp, 22.sp, (-1.0).sp),
-    CremaType(ArchivoBlack, FontWeight.Normal, 32.sp, 21.sp, (-0.8).sp),
     LinenType(BricolageGrotesque, FontWeight.ExtraBold, 38.sp, 25.sp, (-1.0).sp),
     MatchaType(Outfit, FontWeight.Bold, 38.sp, 24.sp, (-1.0).sp),
     // rc12 (N-276): from the lettering in the owner's mock-ups.
     ZestType(Rubik, FontWeight.Black, 44.sp, 24.sp, (-1.0).sp),
     MuranoType(Sora, FontWeight.SemiBold, 36.sp, 23.sp, (-0.8).sp),
     PitlaneType(BarlowCondensed, FontWeight.ExtraBold, 48.sp, 26.sp, (-0.2).sp),
-    GalleryType(SpaceGrotesk, FontWeight.Bold, 36.sp, 23.sp, (-0.4).sp),
     // rc19 (N-287): the seven night themes.
     ObsidianType(Unbounded, FontWeight.SemiBold, 30.sp, 20.sp, 0.sp),
     VelvetType(PlusJakartaSans, FontWeight.ExtraBold, 38.sp, 25.sp, (-1.0).sp),
@@ -151,22 +147,6 @@ object QeftoLooks {
         swatches = listOf("Paper" to LightPalette.background, "Ink" to LightPalette.ink, "White" to LightPalette.surface))
     val Dark = QeftoLook("dark", "Dark", "Near black, charcoal cards, white", DarkPalette,
         swatches = listOf("Near black" to DarkPalette.background, "White" to DarkPalette.ink, "Charcoal" to DarkPalette.surface))
-
-    val Crema = QeftoLook(
-        key = "crema", name = "Crema", mood = "Butter, espresso and cobalt", surface = SurfaceKind.Flat,
-        motion = MotionKind.Playful, bar = BarKind.Meniscus, type = ThemeType.CremaType,
-        palette = QeftoPalette(
-            dark = false,
-            background = Color(0xFFFDE152), surface = Color(0xFFFEEE9B), well = Color(0xFFEDDD90), line = Color(0xFFE3D289),
-            ink = Color(0xFF2B1A12), secondary = Color(0xFF513E1E), muted = Color(0xFF6E5A26), faint = Color(0xFF947E32),
-            accent = Color(0xFF2340FF), onAccent = Color(0xFFFFFFFF),
-            hero = Color(0xFF2B1A12), heroRaised = Color(0xFF44352E), onHero = Color(0xFFFFFFFF),
-            success = Color(0xFF04780C), fault = Color(0xFFD00317), caution = Color(0xFF8F5C00),
-            blue = Color(0xFF2340FF), violet = Color(0xFF2B1A12), green = Color(0xFF0F5130), orange = Color(0xFF393E99), rose = Color(0xFF2340FF),
-            title = Color(0xFF2B1A12),
-        ),
-        swatches = listOf("Butter yellow" to Color(0xFFFDE152), "Espresso brown" to Color(0xFF2B1A12), "Cobalt blue" to Color(0xFF2340FF)),
-    )
 
     val Linen = QeftoLook(
         key = "linen", name = "Linen", mood = "Warm cream, charcoal, one blue line", surface = SurfaceKind.Glass,
@@ -257,22 +237,6 @@ object QeftoLooks {
             title = Color(0xFF7C23EB),
         ),
         swatches = listOf("Dove grey" to Color(0xFFC6C6D2), "Carbon black" to Color(0xFF121216), "Electric violet" to Color(0xFF7C23EB)),
-    )
-
-    val Gallery = QeftoLook(
-        key = "gallery", name = "Gallery", mood = "Raw linen, bottle green and crimson", surface = SurfaceKind.Flat,
-        motion = MotionKind.Calm, bar = BarKind.Glass, type = ThemeType.GalleryType,
-        palette = QeftoPalette(
-            dark = false,
-            background = Color(0xFFE0D1BF), surface = Color(0xFFEFE5D8), well = Color(0xFFE5D8C8), line = Color(0xFFD3C2AE),
-            ink = Color(0xFF01321A), secondary = Color(0xFF2C523C), muted = Color(0xFF4D6B57), faint = Color(0xFF637B68),
-            accent = Color(0xFFBE1838), onAccent = Color(0xFFFFFFFF),
-            hero = Color(0xFF01321A), heroRaised = Color(0xFF164531), onHero = Color(0xFFEFE5D8),
-            success = Color(0xFF0A5C2B), fault = Color(0xFFA3330A), caution = Color(0xFF6E4700),
-            blue = Color(0xFFBE1838), violet = Color(0xFF01321A), green = Color(0xFF0A5C2B), orange = Color(0xFFA84A14), rose = Color(0xFFBE1838),
-            title = Color(0xFF01321A),
-        ),
-        swatches = listOf("Raw linen" to Color(0xFFE0D1BF), "Bottle green" to Color(0xFF01321A), "Crimson" to Color(0xFFBE1838)),
     )
 
     /*
@@ -402,7 +366,7 @@ object QeftoLooks {
     )
 
     /** Every theme, light ones first. */
-    val all: List<QeftoLook> = listOf(Light, Crema, Linen, Matcha, Zest, Murano, Pitlane, Gallery,
+    val all: List<QeftoLook> = listOf(Light, Linen, Matcha, Zest, Murano, Pitlane,
         Dark, Obsidian, Velvet, Tide, Aurora, Indigo, Cognac, Slate)
     val light: List<QeftoLook> get() = all.filter { !it.dark }
     val dark: List<QeftoLook> get() = all.filter { it.dark }
@@ -411,10 +375,12 @@ object QeftoLooks {
 
     /**
      * Themes removed, and what a phone that had one shows instead: rc12's (removed_features/themes-rc11/) Sorbet's light
-     * page becomes Light, the three dark ones Dark; rc19's five night themes (removed_features/themes-rc19/) become Dark.
+     * page becomes Light, the three dark ones Dark; rc19's five night themes (removed_features/themes-rc19/) become Dark;
+     * 2.1.0's day themes Crema and Gallery (removed_features/themes-2.1.0/, N-338) become Light.
      */
     val retired: Map<String, String> = mapOf("sorbet" to "light", "polar" to "dark", "afterhours" to "dark", "signal" to "dark",
-        "kiln" to "dark", "voltage" to "dark", "modena" to "dark", "grove" to "dark", "fizz" to "dark")
+        "kiln" to "dark", "voltage" to "dark", "modena" to "dark", "grove" to "dark", "fizz" to "dark",
+        "crema" to "light", "gallery" to "light")
 
     /** A saved theme [key] that still exists, or what replaces a removed one ([retired]), else [fallback]. */
     fun kept(key: String, fallback: String): String = if (all.any { it.key == key }) key else retired[key] ?: fallback

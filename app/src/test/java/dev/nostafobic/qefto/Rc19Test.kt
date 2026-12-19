@@ -70,8 +70,8 @@ class Rc19Test {
     private fun distance(a: Color, b: Color) =
         kotlin.math.sqrt((a.red - b.red) * (a.red - b.red) + (a.green - b.green) * (a.green - b.green) + (a.blue - b.blue) * (a.blue - b.blue))
 
-    @Test fun dayAndNightHaveEightEach() {
-        assertEquals(8, QeftoLooks.light.size)
+    @Test fun dayHasSixAndNightEight() {
+        assertEquals(6, QeftoLooks.light.size)  // 2.1.0 (N-338): Crema and Gallery went
         assertEquals(8, QeftoLooks.dark.size)
         assertEquals(listOf("dark") + added, QeftoLooks.dark.map { it.key })
         added.forEach { key ->

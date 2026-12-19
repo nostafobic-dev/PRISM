@@ -56,7 +56,7 @@ class Design3Test {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     /** The themes that set titles in capitals until part 3. */
-    private val capitals = listOf("crema", "zest", "pitlane", "gallery", "obsidian", "slate")
+    private val capitals = listOf("zest", "pitlane", "obsidian", "slate")
     private val explanation = "Paste a link, choose the quality and QEFTO saves it on this phone."
 
     @After fun reset() { GrabStore.get(compose.activity).setPreferences { it.copy(theme = "system", dayLook = "light", nightLook = "dark") } }
@@ -88,7 +88,7 @@ class Design3Test {
         compose.setContent {
             key(name) { QeftoTheme(look = QeftoLooks.of(name)) { QeftoPage { LargeTitle("Download") } } }
         }
-        for (k in listOf("pitlane", "matcha", "murano", "gallery", "tide")) {
+        for (k in listOf("pitlane", "matcha", "murano", "tide")) {
             compose.runOnIdle { name = k }
             val b = shot("design3-title-$k")
             val p = QeftoLooks.of(k).palette

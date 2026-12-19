@@ -155,7 +155,7 @@ class Rc27Test {
             checked++
         }
         // 2.1.0 part 2 (N3): no texture at night, so only the day themes' cards lie over one.
-        assertEquals("Light and the four bold day themes", 5, checked)
+        assertEquals("Light and the two bold day themes (Crema and Gallery went in 2.1.0, N-338)", 3, checked)
     }
 
     /** How much the picture changes from one pixel to the next across [dp] (left, top, right, bottom): the weave. */
@@ -284,7 +284,7 @@ class Rc27Test {
                 }
             }
         }
-        for (theme in listOf("dark", "light", "obsidian", "linen", "cognac", "gallery", "zest", "aurora", "crema")) {
+        for (theme in listOf("dark", "light", "obsidian", "linen", "cognac", "zest", "aurora")) {
             Textures.load(context.applicationContext, theme)
             compose.runOnIdle { look.value = theme }
             compose.mainClock.advanceTimeBy(2_000)

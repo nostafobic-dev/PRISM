@@ -76,7 +76,7 @@ class Beta85Test {
     }
 
     @Test fun everyThemeHasALauncherIconAndOneIsOnAtATime() {
-        assertEquals(16, AppIcons.keys.size)
+        assertEquals(14, AppIcons.keys.size)  // 2.1.0 (N-338): Crema and Gallery went
         assertEquals(QeftoLooks.all.map { it.key }.toSet(), AppIcons.keys.toSet())
         // Each icon is a launcher entry in the manifest (the default keeps the old .MainActivity name).
         for (key in AppIcons.keys) {
@@ -108,7 +108,8 @@ class Beta85Test {
         AppIcons.keys.forEachIndexed { i, key ->
             val id = context.resources.getIdentifier("ic_qefto" + if (key == AppIcons.DEFAULT) "" else "_$key", "mipmap", context.packageName)
             val icon = context.getDrawable(id)!!
-            val x = (i % 8) * side; val y = (i / 8) * side  // rc19: day's eight, then night's
+            val days = QeftoLooks.light.size  // 2.1.0: day's six on the first row, night's eight on the second
+            val x = (if (i < days) i else i - days) * side; val y = (if (i < days) 0 else 1) * side
             icon.setBounds(x + 12, y + 12, x + side - 12, y + side - 12)
             icon.draw(canvas)
             // The tile is the theme's colour from its intro.

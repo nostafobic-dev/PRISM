@@ -55,7 +55,7 @@ import kotlin.math.abs
 class Design2Test {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val night = listOf("dark", "obsidian", "velvet", "tide", "aurora", "indigo", "cognac", "slate")
-    private val day = listOf("light", "crema", "linen", "matcha", "zest", "murano", "pitlane", "gallery")
+    private val day = listOf("light", "linen", "matcha", "zest", "murano", "pitlane")
 
     private fun shot(name: String): Bitmap {
         // A theme set just before: let its change reach the recomposer before the clock moves, or the frame shows the old one.
@@ -134,7 +134,7 @@ class Design2Test {
                 }
             }
         }
-        for (k in listOf("tide", "cognac", "dark", "velvet", "light", "crema", "matcha")) {
+        for (k in listOf("tide", "cognac", "dark", "velvet", "light", "zest", "matcha")) {
             compose.runOnIdle { name = k }
             val b = shot("design2-homecard-$k")
             val box = compose.onNodeWithTag("card").fetchSemanticsNode().boundsInRoot
@@ -206,8 +206,8 @@ class Design2Test {
     @Test fun noTextureAtNightAFinerFainterOneByDay() {
         night.forEach { assertNull("$it has no texture", Textures.of(it)) }
         // rc22's strengths (N-290), halved.
-        val rc22 = mapOf("light" to (0.71f to 0.11f), "crema" to (0.64f to 0.10f), "linen" to (0.70f to 0.11f), "matcha" to (0.67f to 0.11f),
-            "zest" to (0.62f to 0.09f), "murano" to (0.44f to 0.07f), "pitlane" to (0.50f to 0.07f), "gallery" to (0.55f to 0.09f))
+        val rc22 = mapOf("light" to (0.71f to 0.11f), "linen" to (0.70f to 0.11f), "matcha" to (0.67f to 0.11f),
+            "zest" to (0.62f to 0.09f), "murano" to (0.44f to 0.07f), "pitlane" to (0.50f to 0.07f))
         assertEquals(day.toSet(), rc22.keys)
         day.forEach { k ->
             val t = assertNotNullAnd(Textures.of(k), k)
@@ -239,7 +239,7 @@ class Design2Test {
         assertTrue(rules.contains("body:before,.field{background:none}"))
         assertFalse("no colour glows behind the page", Regex("body:before,\\.field\\{background:\\s*radial-gradient").containsMatchIn(rules))
         assertFalse(WebThemes.css(QeftoLooks.of("cognac"), rules).contains("--texture:"))
-        assertTrue(WebThemes.css(QeftoLooks.of("crema"), rules).contains("--texture:url(\"/texture/crema.webp\")"))
+        assertTrue(WebThemes.css(QeftoLooks.of("zest"), rules).contains("--texture:url(\"/texture/zest.webp\")"))
     }
 
     /** Before/after pictures: the Cloud home in every night theme and three day ones, as the app draws it. */
@@ -256,7 +256,7 @@ class Design2Test {
                 }
             }
         }
-        for (k in night + listOf("light", "crema", "matcha")) {
+        for (k in night + listOf("light", "zest", "matcha")) {
             Textures.load(RuntimeEnvironment.getApplication(), k)
             compose.runOnIdle { name = k }
             compose.waitForIdle()

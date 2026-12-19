@@ -25,13 +25,11 @@ internal object SplashLooks {
 
     private fun single(key: String): Int = when (key) {
         "light" -> R.style.Theme_Qefto_Starting_Light
-        "crema" -> R.style.Theme_Qefto_Starting_Crema
         "linen" -> R.style.Theme_Qefto_Starting_Linen
         "matcha" -> R.style.Theme_Qefto_Starting_Matcha
         "zest" -> R.style.Theme_Qefto_Starting_Zest
         "murano" -> R.style.Theme_Qefto_Starting_Murano
         "pitlane" -> R.style.Theme_Qefto_Starting_Pitlane
-        "gallery" -> R.style.Theme_Qefto_Starting_Gallery
         "dark" -> R.style.Theme_Qefto_Starting_Dark
         "obsidian" -> R.style.Theme_Qefto_Starting_Obsidian
         "velvet" -> R.style.Theme_Qefto_Starting_Velvet
@@ -51,14 +49,6 @@ internal object SplashLooks {
         "light/indigo" -> R.style.Theme_Qefto_Starting_LightIndigo
         "light/cognac" -> R.style.Theme_Qefto_Starting_LightCognac
         "light/slate" -> R.style.Theme_Qefto_Starting_LightSlate
-        "crema/dark" -> R.style.Theme_Qefto_Starting_CremaDark
-        "crema/obsidian" -> R.style.Theme_Qefto_Starting_CremaObsidian
-        "crema/velvet" -> R.style.Theme_Qefto_Starting_CremaVelvet
-        "crema/tide" -> R.style.Theme_Qefto_Starting_CremaTide
-        "crema/aurora" -> R.style.Theme_Qefto_Starting_CremaAurora
-        "crema/indigo" -> R.style.Theme_Qefto_Starting_CremaIndigo
-        "crema/cognac" -> R.style.Theme_Qefto_Starting_CremaCognac
-        "crema/slate" -> R.style.Theme_Qefto_Starting_CremaSlate
         "linen/dark" -> R.style.Theme_Qefto_Starting_LinenDark
         "linen/obsidian" -> R.style.Theme_Qefto_Starting_LinenObsidian
         "linen/velvet" -> R.style.Theme_Qefto_Starting_LinenVelvet
@@ -99,14 +89,6 @@ internal object SplashLooks {
         "pitlane/indigo" -> R.style.Theme_Qefto_Starting_PitlaneIndigo
         "pitlane/cognac" -> R.style.Theme_Qefto_Starting_PitlaneCognac
         "pitlane/slate" -> R.style.Theme_Qefto_Starting_PitlaneSlate
-        "gallery/dark" -> R.style.Theme_Qefto_Starting_GalleryDark
-        "gallery/obsidian" -> R.style.Theme_Qefto_Starting_GalleryObsidian
-        "gallery/velvet" -> R.style.Theme_Qefto_Starting_GalleryVelvet
-        "gallery/tide" -> R.style.Theme_Qefto_Starting_GalleryTide
-        "gallery/aurora" -> R.style.Theme_Qefto_Starting_GalleryAurora
-        "gallery/indigo" -> R.style.Theme_Qefto_Starting_GalleryIndigo
-        "gallery/cognac" -> R.style.Theme_Qefto_Starting_GalleryCognac
-        "gallery/slate" -> R.style.Theme_Qefto_Starting_GallerySlate
         else -> R.style.Theme_Qefto_Starting
     }
 }

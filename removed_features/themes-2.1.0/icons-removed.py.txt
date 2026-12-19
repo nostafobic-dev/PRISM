@@ -1,0 +1,5 @@
+// Cut from icons.py in 2.1.0 (N-338): Crema's and Gallery's lines, as they were.
+
+    "crema":      ("#2B1A12", "#FDE152", None),
+
+    "gallery":    ("#BE1838", "#E0D1BF", None),

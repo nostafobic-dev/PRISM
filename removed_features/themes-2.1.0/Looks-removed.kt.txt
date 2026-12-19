@@ -1,0 +1,43 @@
+// Cut from Looks.kt in 2.1.0 (N-338): Crema's and Gallery's lines, as they were.
+
+private val ArchivoBlack = family(R.font.theme_archivo_black_400 to FontWeight.Normal)
+
+private val SpaceGrotesk = family(R.font.theme_space_grotesk_700 to FontWeight.Bold)
+
+    CremaType(ArchivoBlack, FontWeight.Normal, 32.sp, 21.sp, (-0.8).sp),
+
+    GalleryType(SpaceGrotesk, FontWeight.Bold, 36.sp, 23.sp, (-0.4).sp),
+
+    val Crema = QeftoLook(
+        key = "crema", name = "Crema", mood = "Butter, espresso and cobalt", surface = SurfaceKind.Flat,
+        motion = MotionKind.Playful, bar = BarKind.Meniscus, type = ThemeType.CremaType,
+        palette = QeftoPalette(
+            dark = false,
+            background = Color(0xFFFDE152), surface = Color(0xFFFEEE9B), well = Color(0xFFEDDD90), line = Color(0xFFE3D289),
+            ink = Color(0xFF2B1A12), secondary = Color(0xFF513E1E), muted = Color(0xFF6E5A26), faint = Color(0xFF947E32),
+            accent = Color(0xFF2340FF), onAccent = Color(0xFFFFFFFF),
+            hero = Color(0xFF2B1A12), heroRaised = Color(0xFF44352E), onHero = Color(0xFFFFFFFF),
+            success = Color(0xFF04780C), fault = Color(0xFFD00317), caution = Color(0xFF8F5C00),
+            blue = Color(0xFF2340FF), violet = Color(0xFF2B1A12), green = Color(0xFF0F5130), orange = Color(0xFF393E99), rose = Color(0xFF2340FF),
+            title = Color(0xFF2B1A12),
+        ),
+        swatches = listOf("Butter yellow" to Color(0xFFFDE152), "Espresso brown" to Color(0xFF2B1A12), "Cobalt blue" to Color(0xFF2340FF)),
+    )
+
+
+    val Gallery = QeftoLook(
+        key = "gallery", name = "Gallery", mood = "Raw linen, bottle green and crimson", surface = SurfaceKind.Flat,
+        motion = MotionKind.Calm, bar = BarKind.Glass, type = ThemeType.GalleryType,
+        palette = QeftoPalette(
+            dark = false,
+            background = Color(0xFFE0D1BF), surface = Color(0xFFEFE5D8), well = Color(0xFFE5D8C8), line = Color(0xFFD3C2AE),
+            ink = Color(0xFF01321A), secondary = Color(0xFF2C523C), muted = Color(0xFF4D6B57), faint = Color(0xFF637B68),
+            accent = Color(0xFFBE1838), onAccent = Color(0xFFFFFFFF),
+            hero = Color(0xFF01321A), heroRaised = Color(0xFF164531), onHero = Color(0xFFEFE5D8),
+            success = Color(0xFF0A5C2B), fault = Color(0xFFA3330A), caution = Color(0xFF6E4700),
+            blue = Color(0xFFBE1838), violet = Color(0xFF01321A), green = Color(0xFF0A5C2B), orange = Color(0xFFA84A14), rose = Color(0xFFBE1838),
+            title = Color(0xFF01321A),
+        ),
+        swatches = listOf("Raw linen" to Color(0xFFE0D1BF), "Bottle green" to Color(0xFF01321A), "Crimson" to Color(0xFFBE1838)),
+    )
+

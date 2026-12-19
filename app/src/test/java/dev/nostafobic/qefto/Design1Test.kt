@@ -179,7 +179,7 @@ class Design1Test {
                 }
             }
         }
-        for (key in listOf("light", "dark", "crema", "tide", "cognac", "aurora")) {
+        for (key in listOf("light", "dark", "zest", "tide", "cognac", "aurora")) {
             compose.runOnIdle { name = key }
             compose.waitForIdle()
             val bitmap = shot("design1-safe-$key")

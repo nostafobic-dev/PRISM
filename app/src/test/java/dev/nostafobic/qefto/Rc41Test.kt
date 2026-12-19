@@ -75,9 +75,9 @@ class Rc41Test {
             // The bug: the word kept beside a title it squeezed. Where the icon alone still leaves too little room (a
             // narrow phone, two accounts and a wide face: Zest, Obsidian, Slate at 360 dp), that's the title's own limit.
             if (lines > 1 && word) broken += case
-            if (lines > 1 && l.key in listOf("crema", "pitlane", "gallery", "aurora")) owners += case
+            if (lines > 1 && l.key in listOf("pitlane", "aurora")) owners += case
         }
         assertTrue("the Albums word stayed beside a title on two lines in: $broken", broken.isEmpty())
-        assertTrue("the owner's four themes keep PHOTOS on one line: $owners", owners.isEmpty())
+        assertTrue("the owner's themes keep PHOTOS on one line (Crema and Gallery went in 2.1.0): $owners", owners.isEmpty())
     }
 }

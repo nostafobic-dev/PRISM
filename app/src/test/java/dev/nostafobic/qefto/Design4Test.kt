@@ -146,7 +146,7 @@ class Design4Test {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(0.dp)) {
-                listOf(QeftoLooks.Light, QeftoLooks.Dark, QeftoLooks.Crema, QeftoLooks.Tide).forEach { look ->
+                listOf(QeftoLooks.Light, QeftoLooks.Dark, QeftoLooks.Zest, QeftoLooks.Tide).forEach { look ->
                     QeftoTheme(look = look) {
                         Column(Modifier.fillMaxWidth().background(QeftoColors.Background).padding(QeftoSpace.m),
                             verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
@@ -263,7 +263,7 @@ class Design4Test {
         var key by androidx.compose.runtime.mutableStateOf("light")
         compose.mainClock.autoAdvance = false
         compose.setContent { androidx.compose.runtime.key(key) { QeftoApp(store, Incoming(), {}, dev.nostafobic.qefto.ui.shell.Destination.Download) } }
-        listOf("light", "crema", "pitlane", "dark", "tide", "cognac").forEach { look ->
+        listOf("light", "zest", "pitlane", "dark", "tide", "cognac").forEach { look ->
             val night = look == "dark" || QeftoLooks.of(look).dark
             compose.runOnIdle {
                 store.setPreferences { it.copy(theme = if (night) "dark" else "light", dayLook = if (night) "light" else look, nightLook = if (night) look else "dark") }
@@ -279,7 +279,7 @@ class Design4Test {
     /** A page as the kit draws it: a title, its explanation, a card with a headline, a line, a caption and two buttons. */
     @Test fun pages() {
         QeftoStyle.set(Styles(MotionStyle.Classic, IconStyle.Qefto, BarStyle.Glass))
-        val looks = listOf(QeftoLooks.Light, QeftoLooks.Crema, QeftoLooks.Pitlane, QeftoLooks.Dark, QeftoLooks.Tide, QeftoLooks.Cognac)
+        val looks = listOf(QeftoLooks.Light, QeftoLooks.Zest, QeftoLooks.Pitlane, QeftoLooks.Dark, QeftoLooks.Tide, QeftoLooks.Cognac)
         compose.mainClock.autoAdvance = false
         compose.setContent {
             Column(Modifier.fillMaxSize()) {

@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.1.0-rc5 · not built yet
 
-Your rc3 bug list (2026-12-19), parts 4–6, then one APK after your bubble-effect prompt. **Part 4:** the blur behind pop-ups (item 2) and soft edges where content scrolls (item 4). **Part 5:** the spotlight's ring (item 3), the ring round a tab (item 15) and the jobs mark's motion (item 14).
+Your rc3 bug list (2026-12-19), parts 4–7, then one APK after your bubble-effect prompt. **Part 4:** the blur behind pop-ups (item 2) and soft edges where content scrolls (item 4). **Part 5:** the spotlight's ring (item 3), the ring round a tab (item 15) and the jobs mark's motion (item 14). **Part 6:** Crema and Gallery removed, the theme change's grow (item 13) and Show the walks again. The new night themes (the rest of item 13) come in part 7.
 
 **The blur behind pop-ups (item 2)**
 - QEFTO now blurs what's behind a pop-up itself, the whole time it's open, instead of asking Android to. Leave QEFTO with You open (home, recents) and come back: the page behind is still blurred. Open another app over QEFTO from a pop-up (Save location → Pick a folder) and come back: no flash.
@@ -25,7 +25,19 @@ Your rc3 bug list (2026-12-19), parts 4–6, then one APK after your bubble-effe
 - When everything is done, after its tick, it shrinks and fades away where it stands, over about 0.4 s. It used to vanish in under a tenth of a second.
 - With Remove animations on, it comes and goes at once.
 
+**Themes (item 13, your Q8 and Q9)**
+- Crema and Gallery are gone, with their app icons. Day has Light, Linen, Matcha, Zest, Murano and Pitlane. If one of them was your day theme, QEFTO opens in Light; if your app icon was one of theirs, it changes to Light's at the next start, and QEFTO stays on your home screen.
+- Picking a theme in You → Themes that shows now: its card lifts out of You and springs to the middle of the screen, a little past and back, while You slides away. Then the card opens over the whole screen into the new theme, the new theme showing live inside it and the old one outside until it's gone, on the same curve and time as the side change's grow (0.44 s). Then You comes back, scrolled to where you were, and the theme's app icon is offered then, as before.
+- A theme for the other half (a night theme picked by day) still just becomes your night theme, with the note saying when it shows. With Remove animations on, the theme changes at once and You stays open.
+
+**Show the walks again (your word after part 5)**
+- You → Tips has a **Show the walks again** button under Show tips. It brings back the short walk each side gives on your first visit, so you can see the new ring: close You and the side you're on walks again; each other side walks the next time you open it. It turns tips on too (the walks need them). Once tapped it reads "Walks show again on each side" until a side has walked. Floating tips and the tip cards you've seen don't come back.
+
 **Test this**
+- You → Tips → Show the walks again, then close You: the side you're on walks you through, with the new white ring glowing in your theme's colour. Open the other sides: each walks once. The button reads "Walks show again on each side" until then.
+- You → Themes: pick another day theme (by day). The card lifts to the middle, bounces a little, and opens over the screen into the new theme; You comes back where you were, and the app icon question comes up. Check that nothing flashes between the old theme and the new one, and that the status bar's icons are readable at the end.
+- Pick the theme already on: nothing grows. Pick a night theme by day: no grow, the note says when it shows.
+- If your day theme was Crema or Gallery: after updating QEFTO opens in Light, and You → Themes no longer lists them. If your app icon was Crema's or Gallery's, it's Light's after the first start.
 - The ring: a side's walk shows only the first time you open that side, so after updating you'll only see it where you haven't been yet (or after QEFTO's data is cleared); Guide on a tip card rings its spot the same way. Check that the line is white, the glow is your theme's colour (white in Light and Dark), and that the Clean, Search, Backup, Share, Broadcast, Queue and Library tabs get a small circle, not a pill.
 - Start a copy or a download: the jobs mark grows in beside the day/night button without crossing it, its ring filling as it comes. Let it finish: the tick shows, then the mark shrinks away where it is.
 - Open You and leave QEFTO (home button), then come back: the page behind You is still blurred ("41 GB used" not readable). Do the same from Recents.

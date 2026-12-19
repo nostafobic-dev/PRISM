@@ -1,0 +1,9 @@
+// Cut from WebThemes.kt in 2.1.0 (N-338): Crema's and Gallery's lines, as they were.
+
+    private val archivoBlack = listOf(f("theme_archivo_black_400", R.font.theme_archivo_black_400, 400))
+
+    private val spaceGrotesk = listOf(f("theme_space_grotesk_700", R.font.theme_space_grotesk_700, 700))
+
+        ThemeType.CremaType to (archivoBlack to hostGrotesk),
+
+        ThemeType.GalleryType to (spaceGrotesk to hostGrotesk),

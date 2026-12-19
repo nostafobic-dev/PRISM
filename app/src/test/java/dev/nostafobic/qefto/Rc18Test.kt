@@ -78,7 +78,7 @@ class Rc18Test {
     @Test fun everyThemeThatStaysHasATextureAndTheLeavingOnesNone() {
         // rc19 (N-287): the seven night themes brought theirs, so every theme had one. 2.1.0 part 2 (N3, N-326: "the
         // texture off at night"): only the day themes keep one; Dark and the seven named night themes have none.
-        val staying = listOf("light", "crema", "linen", "matcha", "zest", "murano", "pitlane", "gallery")
+        val staying = listOf("light", "linen", "matcha", "zest", "murano", "pitlane")
         assertEquals(staying.toSet(), Textures.all.keys)
         assertEquals(QeftoLooks.all.filter { !it.dark }.map { it.key }.toSet(), Textures.all.keys)
         QeftoLooks.all.filter { it.dark }.forEach { assertNull("${it.key} has no texture at night", Textures.of(it.key)) }

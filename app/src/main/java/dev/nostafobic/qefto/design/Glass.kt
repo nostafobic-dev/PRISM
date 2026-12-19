@@ -124,8 +124,9 @@ private fun Modifier.raisedCard(shape: Shape, p: QeftoPalette, fill: Float): Mod
 internal fun buttonFill(p: QeftoPalette, look: String = ""): Float =
     maxOf(if (p.dark) CARD_FILL_DARK else CARD_FILL_LIGHT, BUTTON_FILL_FLOOR[look] ?: 0f)
 
-/** rc28: Gallery's muted grey needs 86 % of its linen card under it to keep 4.5:1 (`Rc28Test`); every other theme reads at Dark's share. */
-internal val BUTTON_FILL_FLOOR = mapOf("gallery" to 0.87f)
+/** rc28: a theme whose muted grey needs more of its card under a button tile to keep 4.5:1 (`Rc28Test`); Gallery's
+ * linen needed 87 % until 2.1.0 removed it (N-338). Every theme now reads at Dark's share. */
+internal val BUTTON_FILL_FLOOR = emptyMap<String, Float>()
 
 /** rc27: the top of a raised card, catching the light. */
 internal fun cardSheen(p: QeftoPalette): Color = if (p.dark) p.ink.copy(alpha = 0.045f) else Color.White.copy(alpha = 0.35f)

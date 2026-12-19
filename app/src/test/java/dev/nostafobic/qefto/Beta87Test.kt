@@ -180,7 +180,7 @@ class Beta87Test {
         assertTrue(shows("Change with day and night"))
         shot("beta87-settings")
         // Pick Cognac's icon by hand: following would change it straight back, so it stops. (rc16: the row opens to every icon first.)
-        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Show all 16 icons"))).performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Show all 14 icons"))).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
         compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Cognac icon"))).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5_000) { shows("Use the Cognac icon too?") }

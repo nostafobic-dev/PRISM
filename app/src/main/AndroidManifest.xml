@@ -104,12 +104,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- 2.1.0: the Crema theme was removed (removed_features/themes-2.1.0/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps QEFTO in its launcher until AppIcons.moveOffRetired moves it. -->
         <activity-alias
             android:name=".IconCrema"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_qefto_crema"
-            android:roundIcon="@mipmap/ic_qefto_crema"
+            android:icon="@mipmap/ic_qefto"
+            android:roundIcon="@mipmap/ic_qefto"
             android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -242,12 +243,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <!-- 2.1.0: the Gallery theme was removed (removed_features/themes-2.1.0/). Its alias stays, off, with the icon of the theme that replaces it, so a phone that used it keeps QEFTO in its launcher until AppIcons.moveOffRetired moves it. -->
         <activity-alias
             android:name=".IconGallery"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_qefto_gallery"
-            android:roundIcon="@mipmap/ic_qefto_gallery"
+            android:icon="@mipmap/ic_qefto"
+            android:roundIcon="@mipmap/ic_qefto"
             android:targetActivity=".QeftoActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

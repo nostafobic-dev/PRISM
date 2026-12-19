@@ -37,11 +37,12 @@ class Beta65ThemesTest {
         val (x, y) = listOf(lum(a), lum(b)).sortedDescending(); return (x + 0.05) / (y + 0.05)
     }
 
-    @Test fun sixteenThemesWithLightAndDarkUnchanged() {
+    @Test fun fourteenThemesWithLightAndDarkUnchanged() {
         // rc12 (N-276): Sorbet, Polar, Afterhours and Signal retired; Zest, Murano, Pitlane, Gallery, Modena, Grove, Fizz came.
         // rc19 (N-287): Kiln, Voltage, Modena, Grove and Fizz retired; seven night themes came, eight by day and eight by night.
-        assertEquals(16, QeftoLooks.all.size)
-        assertEquals(listOf("light", "crema", "linen", "matcha", "zest", "murano", "pitlane", "gallery"), QeftoLooks.light.map { it.key })
+        // 2.1.0 (N-338): Crema and Gallery retired; six by day, eight by night.
+        assertEquals(14, QeftoLooks.all.size)
+        assertEquals(listOf("light", "linen", "matcha", "zest", "murano", "pitlane"), QeftoLooks.light.map { it.key })
         assertEquals(listOf("dark", "obsidian", "velvet", "tide", "aurora", "indigo", "cognac", "slate"), QeftoLooks.dark.map { it.key })
         // The defaults are exactly the palettes QEFTO had.
         assertEquals(dev.nostafobic.qefto.design.LightPalette, QeftoLooks.Light.palette)
@@ -52,11 +53,11 @@ class Beta65ThemesTest {
     @Test fun theOwnersExactColours() {
         // Main = page, second = titles, accent = buttons, as read from the reference videos.
         val exact = mapOf(
-            "crema" to Triple(0xFFFDE152, 0xFF2B1A12, 0xFF2340FF), "linen" to Triple(0xFFF5EFE3, 0xFF222222, 0xFF2346FF),
+            "linen" to Triple(0xFFF5EFE3, 0xFF222222, 0xFF2346FF),
             "matcha" to Triple(0xFFF4EAD5, 0xFF1E3B2F, 0xFFFF3EA5),
             // rc12: from the owner's palette shots.
             "zest" to Triple(0xFFFCDA25, 0xFF2A272C, 0xFF954BF6), "murano" to Triple(0xFFDCA997, 0xFF5C1310, 0xFF23B781),
-            "pitlane" to Triple(0xFFC6C6D2, 0xFF121216, 0xFF7C23EB), "gallery" to Triple(0xFFE0D1BF, 0xFF01321A, 0xFFBE1838),
+            "pitlane" to Triple(0xFFC6C6D2, 0xFF121216, 0xFF7C23EB),
             // rc19 (N-284, N-287): the night themes as planned with the owner. 2.1.0 part 1 (N-326, N-327): the same
             // three, rebuilt by the owner's 60/30/10 rule (docs/redesign/tools/night_palettes.py; Design1Test).
             "obsidian" to Triple(0xFF0C0A07, 0xFFF7F1E9, 0xFFFBBE21), "velvet" to Triple(0xFF130A11, 0xFFF7EFF5, 0xFFFFBA7D),

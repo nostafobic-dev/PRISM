@@ -149,7 +149,7 @@ class Rc11Test {
         for (bar in listOf(BarStyle.Glass, BarStyle.Meniscus)) {
             QeftoStyle.set(Styles(bar = bar))
             compose.waitForIdle()
-            for (key in listOf("light", "dark", "indigo", "matcha", "slate", "crema")) {
+            for (key in listOf("light", "dark", "indigo", "matcha", "slate", "zest")) {
                 compose.runOnIdle { look = key }
                 compose.waitForIdle()
                 compose.mainClock.advanceTimeBy(600)

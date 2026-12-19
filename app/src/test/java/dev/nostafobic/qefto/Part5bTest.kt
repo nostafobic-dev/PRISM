@@ -86,7 +86,7 @@ class Part5bTest {
     // ---- Fonts ----------------------------------------------------------------------------------------------------
 
     private val modern = mapOf(
-        ThemeType.MatchaType to "theme_outfit_700", ThemeType.MuranoType to "theme_sora_600", ThemeType.GalleryType to "theme_space_grotesk_700",
+        ThemeType.MatchaType to "theme_outfit_700", ThemeType.MuranoType to "theme_sora_600",
         ThemeType.ObsidianType to "theme_unbounded_600", ThemeType.IndigoType to "theme_lexend_700", ThemeType.CognacType to "theme_epilogue_800")
 
     @Test fun theSerifThemesHaveModernFaces() {
@@ -111,8 +111,8 @@ class Part5bTest {
         listOf("outfit", "sora", "space-grotesk", "unbounded", "lexend", "epilogue").forEach { assertTrue(it, licence.contains("- $it:")) }
     }
 
-    @Test fun theSixThemesTitles() {
-        val looks = listOf(QeftoLooks.of("matcha"), QeftoLooks.of("murano"), QeftoLooks.of("gallery"), QeftoLooks.of("obsidian"),
+    @Test fun theFiveThemesTitles() {  // 2.1.0: Gallery went (N-338)
+        val looks = listOf(QeftoLooks.of("matcha"), QeftoLooks.of("murano"), QeftoLooks.of("obsidian"),
             QeftoLooks.of("indigo"), QeftoLooks.of("cognac"))
         assertEquals(modern.keys.toList(), looks.map { it.type })
         compose.setContent {

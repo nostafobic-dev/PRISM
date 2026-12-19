@@ -120,6 +120,8 @@ fun QeftoSheet(
     modifier: Modifier = Modifier,
     actions: (@Composable () -> Unit)? = null,
     sectioned: Boolean = false,
+    /** 2.1.0 rc3 list part 6: where its content is scrolled, for a pop-up that comes back where it was (You after a theme grow). */
+    scroll: androidx.compose.foundation.ScrollState? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val dismiss by rememberUpdatedState(onDismiss)
@@ -269,8 +271,9 @@ fun QeftoSheet(
                 // beta53: the scroll area reaches into the gaps above and below it, so a tap's ring on its first or last
                 // control isn't cut off. rc3: the page's insets for the pull mark don't apply in a sheet. Part 4 (item 4):
                 // it goes soft at its top and bottom while there's more to scroll, instead of being cut by a line.
-                CompositionLocalProvider(LocalPullInset provides 0.dp, LocalPullBottomInset provides 0.dp) {
-                    val scroll = rememberScrollState()
+                // 2.1.0 rc3 list part 6: what's in it can close it with its own move ([LocalSheetClose]).
+                CompositionLocalProvider(LocalPullInset provides 0.dp, LocalPullBottomInset provides 0.dp, LocalSheetClose provides { close() }) {
+                    val scroll = scroll ?: rememberScrollState()
                     Column(
                         Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).softEdges(scroll).verticalScroll(scroll).padding(vertical = PulseRoom),
                         verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
@@ -284,6 +287,12 @@ fun QeftoSheet(
         }
     }
 }
+
+/**
+ * 2.1.0 rc3 list part 6: closes the [QeftoSheet] this is read in with its own move (it slides away and hands the page
+ * back sharp, as a pull down does), then calls its onDismiss. Null outside a pop-up.
+ */
+val LocalSheetClose = staticCompositionLocalOf<(() -> Unit)?> { null }
 
 /** rc11: true on a pop-up's glass card, where chips, fields, wells and cards are see-through ([glass], [GlassChoiceChip]). */
 val LocalOnGlass = staticCompositionLocalOf { false }

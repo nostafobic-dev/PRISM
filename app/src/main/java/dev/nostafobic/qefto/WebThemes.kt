@@ -22,7 +22,6 @@ internal object WebThemes {
     private fun f(name: String, res: Int, weight: Int, italic: Boolean = false) = Face(name, res, weight, italic)
 
     // Each theme's display face, as in the app (Looks.kt): rc12 (N-276), rc19 (N-287), rc30 (N-303), 2.0.1 part 5b (N-322).
-    private val archivoBlack = listOf(f("theme_archivo_black_400", R.font.theme_archivo_black_400, 400))
     private val rubik = listOf(f("theme_rubik_900", R.font.theme_rubik_900, 900))
     private val barlowCondensed = listOf(f("theme_barlow_condensed_800", R.font.theme_barlow_condensed_800, 800))
     private val quicksand = listOf(f("theme_quicksand_700", R.font.theme_quicksand_700, 700))
@@ -32,7 +31,6 @@ internal object WebThemes {
     private val jakarta = listOf(f("theme_plus_jakarta_sans_800", R.font.theme_plus_jakarta_sans_800, 800))
     private val outfitBold = listOf(f("theme_outfit_700", R.font.theme_outfit_700, 700))
     private val sora = listOf(f("theme_sora_600", R.font.theme_sora_600, 600))
-    private val spaceGrotesk = listOf(f("theme_space_grotesk_700", R.font.theme_space_grotesk_700, 700))
     private val unbounded = listOf(f("theme_unbounded_600", R.font.theme_unbounded_600, 600))
     private val lexend = listOf(f("theme_lexend_700", R.font.theme_lexend_700, 700))
     private val epilogue = listOf(f("theme_epilogue_800", R.font.theme_epilogue_800, 800))
@@ -42,13 +40,11 @@ internal object WebThemes {
 
     /** Each theme's display face (page titles) and text face (everything else: Host Grotesk), as in the app (Looks.kt). */
     val faces: Map<ThemeType, Pair<List<Face>, List<Face>>> = mapOf(
-        ThemeType.CremaType to (archivoBlack to hostGrotesk),
         ThemeType.LinenType to (bricolage to hostGrotesk),
         ThemeType.MatchaType to (outfitBold to hostGrotesk),
         ThemeType.ZestType to (rubik to hostGrotesk),
         ThemeType.MuranoType to (sora to hostGrotesk),
         ThemeType.PitlaneType to (barlowCondensed to hostGrotesk),
-        ThemeType.GalleryType to (spaceGrotesk to hostGrotesk),
         ThemeType.ObsidianType to (unbounded to hostGrotesk),
         ThemeType.VelvetType to (jakarta to hostGrotesk),
         ThemeType.TideType to (quicksand to hostGrotesk),

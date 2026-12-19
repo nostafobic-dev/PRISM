@@ -622,7 +622,8 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.glassPiece(path: an
 }
 
 /** rc11: the grow's pace: it gathers speed, then slows as it covers the screen. */
-private val SidesGrowEasing = androidx.compose.animation.core.CubicBezierEasing(0.45f, 0f, 0.2f, 1f)
+/** rc11: the grow's curve (2.1.0 rc3 list part 6: the theme grow's too, ThemeGrow.kt). */
+internal val SidesGrowEasing = androidx.compose.animation.core.CubicBezierEasing(0.45f, 0f, 0.2f, 1f)
 
 /** rc11, measured on the owner's example: the pieces' glass (light grey over the darkened blur), the current side's darker. */
 internal const val SIDES_PIECE = 0.56f
