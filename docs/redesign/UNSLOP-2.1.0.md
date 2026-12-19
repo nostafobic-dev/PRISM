@@ -105,3 +105,59 @@ D1 (a theme is colours only) and D2 (fewer themes): not needed now; the proposal
 **D3 (sides in a bottom bar): dropped; the side changing is the owner's core idea.** D4 (Day/Night/Auto in Settings):
 still open, low priority. D5 (texture) = N3. D6 (icons) = N8. D7 (one motion set) and D8 (one tab bar): still open, not
 part of the night fix. D10 (shorter opening): still open. D11 (accent fill for primary buttons in named themes) = N5.
+
+## The owner's answers (2026-12-19, N-326)
+
+The owner didn't like the proposal's colours: "use 60% dark, 30 light dark, and 10% bold colour rule … I am not an
+expert, so review with unslop and make decision." Asked to choose between readings, the owner picked:
+
+- **The night rule, 60 / 30 / 10.** **60 % dark:** the page, near-black with at most a hint of the theme's hue.
+  **30 % "light dark":** cards, wells, bars, sheets and the hero, a lighter dark **in the theme's own colour** (deep teal
+  in Tide, deep plum in Velvet, deep navy in Indigo, dark leather in Cognac …). **10 % bold colour:** the accent, **as
+  bold as the day themes' accents** (cobalt, hot pink: full, saturated), made light enough to read on dark, never a glow.
+  This is `personal-app-standards` §3's 60/30/10 rule; it wins over unslop's "surfaces stay neutral" (the owner's
+  request comes first), and unslop's other colour rules still hold (one accent, three text roles, hairlines, no
+  gradients or glows, toned status colours).
+- **N1** yes, by that rule; the session decides the values with unslop. **N2** remove the glows and the sheen. **N3** the
+  texture off at night (finer and fainter by day, as proposed). **N4**, **N5**, **N6**, **N8** yes. **N7** yes ("I don't
+  understand this one, but … do it"; it means: the grey two-line explanation under a page's big title, e.g. "Paste a
+  link, choose the quality and QEFTO saves it on this phone.", shows until the page has been opened once, then only the
+  title is left). **N9** yes, but the one shared font must be "modern, rich and premium … be picky … it must be unique",
+  and the owner sees **three candidates first**, on QEFTO's own screens, and picks.
+- **Four parts, one per session, then 2.1.0-rc3** (CLAUDE.md › Long lists).
+
+## The plan: four parts, then 2.1.0-rc3
+
+Every part: pull, Live log, unslop first (CLAUDE.md › Skills), focused tests while working, screenshots cropped and
+looked at, the full suite at the end, lines in CHANGELOG's `2.1.0-rc3 · not built yet` entry (with **Test this**), push
+`main`, handoff, stop. Each part shows the owner before/after pictures of what it changed.
+
+1. **Night colours, the Safe card, status colours (N1, N6).** Re-derive the seven named night palettes in
+   `design/Looks.kt` by the 60/30/10 rule with `docs/redesign/tools/night_palettes.py` (change its `SPEC`: the 30 % tier
+   carries the theme's hue at about OKLCH L 0.24–0.30, chroma 0.03–0.06; the accent at day-theme strength, chroma
+   0.15–0.25 where sRGB allows; the page L 0.14–0.17, chroma ≤ 0.02) and render `tools/night_sheet.py` for the owner.
+   Contrast as `Rc19Test` and `Beta67Test` ask (text 4.5:1 on cards and wells, the accent's words 4.5:1, titles 3:1);
+   night `title` becomes the text colour (N4's colour half; the CAPS go in part 3). One toned set of status colours on
+   night (`success`, `caution`, `fault`; Cognac's error leans orange, away from its cherry). Dark keeps its neutral look
+   (it pairs with Light), status colours only. The Safe card (`SafeCard` in `CloudHomePage.kt`, `safeColours` in
+   `design/Tones.kt`): a plain card with a hairline and the accent on its icon, in every theme. **Also in this part:** the
+   three font candidates for N9 (see part 4) rendered on mock QEFTO screens and sent to the owner, so the pick is ready
+   by part 4.
+2. **No glows, no night texture (N2, N3).** `design/Silk.kt` (`paintSilk`: the two glows and the sheen go, in every
+   theme; the page is still) and `QeftoLook.silk`; the texture (`design/Textures.kt`, `Backdrop.kt`): none on night
+   looks, finer and fainter on day looks; keep the frost on cards and the scroll edge working (rc21/rc22 screenshot
+   tests).
+3. **Titles, one filled button, page explanations (N4, N5, N7).** `ThemeType`: no CAPS in any theme; page titles in the
+   text colour in every theme (Pitlane's violet title goes). One filled (accent) button per card, every side: Hub's
+   "Hub is off" card keeps Start filled, Scan QR code becomes the quiet one; look for every other card with two filled
+   buttons. `LargeTitle(title, summary)` (`ui/shell/Page.kt`, 19 pages pass a summary): the summary shows until that
+   page has been left once, then never again (remember per page, like `TabDots`/`Tips`); the tour and empty states keep
+   their words.
+4. **One icon family, one shared font, then 2.1.0-rc3 (N8, N9).** Icons: one family at one weight for every theme
+   (`IconKind`, `design/PhosphorIcons.kt`), filled only for the selected tab. Font: the owner's pick from part 1's three
+   candidates becomes the text face of every theme and of Light and Dark; each named theme keeps its display face for
+   page titles; the wordmark stays Inlay. Candidates must be SIL OFL (bundled as TTF in `res/font`, listed in
+   `licenses/ThemeFonts-OFL.txt`), not already in QEFTO, with real 400/500/600 weights, tabular figures and good
+   Latin coverage; start the shortlist from Mona Sans, Host Grotesk, Funnel Sans, Schibsted Grotesk, Wix Madefor Text,
+   Onest and Rethink Sans, check each one's licence and look before showing three. Then bump to **2.1.0-rc3**
+   (versionCode 354), lint, build, sign with the owner's key, send.

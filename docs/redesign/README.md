@@ -17,20 +17,21 @@ The plan to make PRISM look and feel premium. Written 2026-12-14 at `2.0.0-rc24`
 |---|---|---|---|---|
 | D1 | What is a theme? | Colours only | | |
 | D2 | Which themes stay? | 4 day + 4 night (or all 16 regenerated) | | |
-| D3 | How are the four sides reached? | Bottom bar | | |
+| D3 | How are the four sides reached? | Bottom bar | Dropped: the sides and changing side are the owner's core idea (2026-12-18) | N-325 |
 | D4 | Where does Day/Night/Auto go? | Settings › Appearance + avatar long-press | | |
-| D5 | The texture | Keep, refined (page only, fine grain) | | |
-| D6 | Icon style choice | One family | | |
+| D5 | The texture | Keep, refined (page only, fine grain) | Off at night, finer and fainter by day (N3) | N-326 |
+| D6 | Icon style choice | One family | One family (N8) | N-326 |
 | D7 | Motion style choice | One set | | |
 | D8 | Tab bar choice | One bar | | |
 | D9 | When to redesign | After 2.0.0 stable, as 2.1.0 | Stable 2.0.0 first, then the redesign as 2.1.0 (2026-12-14) | N-293 |
 | D10 | The opening | Full once a day, short otherwise, tap to skip | | |
-| D11 | Primary button in named themes | Accent fill (ink in Light/Dark) | | |
+| D11 | Primary button in named themes | Accent fill (ink in Light/Dark) | One accent-filled button per card (N5) | N-326 |
 
 ## Progress
 
 | # | Session (REVIEW §6) | Status | Version |
 |---|---|---|---|
+| 2.1.0 | UNSLOP-2.1.0.md's four parts (night colours; glows and texture; titles, buttons, explanations; icons and font), then 2.1.0-rc3 | answers recorded (N-326), part 1 next | 2.1.0-rc3 |
 | 0 | Decisions | not started | |
 | 1 | Tokens | not started | |
 | 2 | Themes | not started | |
