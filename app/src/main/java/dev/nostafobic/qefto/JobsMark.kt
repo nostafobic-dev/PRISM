@@ -1,8 +1,19 @@
 package dev.nostafobic.qefto
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +71,7 @@ import dev.nostafobic.qefto.design.anchorBounds
 import dev.nostafobic.qefto.design.chromeTint
 import dev.nostafobic.qefto.design.fineSpring
 import dev.nostafobic.qefto.design.qeftoClickable
+import dev.nostafobic.qefto.design.rememberReducedMotion
 import dev.nostafobic.qefto.ui.shell.Destination
 import kotlinx.coroutines.delay
 
@@ -106,23 +118,51 @@ internal fun jobsLabel(jobs: List<WorkJob>): String {
     return "$what, $percent percent. Show what's running."
 }
 
+/**
+ * 2.1.0 rc3 list, item 14 (owner: the jobs mark "appears/disappears with no motion"): measured frame by frame, it came in
+ * over about 150 ms while sliding over the day/night button next to it (its room opened from its left edge), and went in
+ * about 90 ms (a 140 ms fade). Now it grows and fades in place on unslop's one ease-out curve while its room opens from
+ * its right edge, so it never crosses its neighbour; its ring draws itself in from empty; and it shrinks and fades in
+ * place, fading out evenly, as its room closes. None of it with Remove animations.
+ */
+internal val JobsMarkEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
+internal const val JOBS_MARK_IN_MS = 400
+internal const val JOBS_MARK_OUT_MS = 360
+/** How long the tick stays once every job is over, before the mark goes. */
+internal const val JOBS_MARK_DONE_MS = 1_400L
+
+private val JobsMarkEnter: EnterTransition =
+    expandHorizontally(tween(JOBS_MARK_IN_MS, easing = JobsMarkEase), expandFrom = Alignment.End, clip = false) +
+        fadeIn(tween(JOBS_MARK_IN_MS, easing = JobsMarkEase)) +
+        scaleIn(tween(JOBS_MARK_IN_MS, easing = JobsMarkEase), initialScale = 0.6f)
+private val JobsMarkExit: ExitTransition =
+    shrinkHorizontally(tween(JOBS_MARK_OUT_MS, easing = JobsMarkEase), shrinkTowards = Alignment.End, clip = false) +
+        // A straight fade, so the mark stays in sight while it shrinks (on the ease-out curve it was mostly gone in a
+        // third of the time, which read as the old instant exit).
+        fadeOut(tween(JOBS_MARK_OUT_MS, easing = LinearEasing)) +
+        scaleOut(tween(JOBS_MARK_OUT_MS, easing = JobsMarkEase), targetScale = 0.6f)
+
 /** The top bar's mark (beside the hub mark): shown while any job runs, then a moment with a tick. */
 @Composable
 internal fun JobsMark(jobs: List<WorkJob>, ui: JobsUi, gap: Dp = 0.dp) {
     var last by remember { mutableStateOf<List<WorkJob>>(emptyList()) }
-    var finished by remember { mutableStateOf(false) }
-    if (jobs.isNotEmpty()) { last = jobs; finished = false }
+    // Up from the first job until the tick's moment is over, so the mark never blinks off as the last job ends.
+    var held by remember { mutableStateOf(false) }
+    if (jobs.isNotEmpty()) { last = jobs; held = true }
     LaunchedEffect(jobs.isEmpty()) {
         // beta91's ring: [last] stays through the exit, so it fades and its room closes smoothly.
-        if (jobs.isEmpty() && last.isNotEmpty()) { finished = true; delay(1_400); finished = false }
+        if (jobs.isEmpty() && held) { delay(JOBS_MARK_DONE_MS); held = false }
     }
     val shown = jobs.ifEmpty { last }
-    androidx.compose.animation.AnimatedVisibility(jobs.isNotEmpty() || finished,
-        enter = TopMarkEnter + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.5f),
-        exit = TopMarkExit + androidx.compose.animation.scaleOut(tween(180), targetScale = 0.6f)) {
+    val reduced = rememberReducedMotion()
+    androidx.compose.animation.AnimatedVisibility(jobs.isNotEmpty() || held,
+        enter = if (reduced) EnterTransition.None else JobsMarkEnter,
+        exit = if (reduced) ExitTransition.None else JobsMarkExit) {
         Box(Modifier.padding(end = gap)) {
             val target = if (jobs.isEmpty()) 1f else overallProgress(shown)
-            val progress by animateFloatAsState(target, fineSpring(dampingRatio = 1f, stiffness = 120f), label = "Jobs ring")
+            // Item 14: the ring fills from empty as the mark comes in, then follows the jobs.
+            val fill = remember { Animatable(if (reduced) target else 0f) }
+            LaunchedEffect(target) { fill.animateTo(target, if (reduced) snap() else fineSpring(dampingRatio = 1f, stiffness = 120f)) }
             val label = jobsLabel(jobs)
             val ring = QeftoColors.Accent
             val track = QeftoColors.Faint
@@ -138,7 +178,7 @@ internal fun JobsMark(jobs: List<WorkJob>, ui: JobsUi, gap: Dp = 0.dp) {
                         val inset = stroke / 2 + 3.dp.toPx()
                         val box = Size(size.width - inset * 2, size.height - inset * 2)
                         drawArc(track, 0f, 360f, false, Offset(inset, inset), box, style = Stroke(stroke))
-                        drawArc(ring, -90f, 360f * progress, false, Offset(inset, inset), box, style = Stroke(stroke, cap = StrokeCap.Round))
+                        drawArc(ring, -90f, 360f * fill.value, false, Offset(inset, inset), box, style = Stroke(stroke, cap = StrokeCap.Round))
                     },
                 contentAlignment = Alignment.Center,
             ) {

@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.1.0-rc5 · not built yet
 
-Your rc3 bug list (2026-12-19), parts 4–6, then one APK after your bubble-effect prompt. **Part 4:** the blur behind pop-ups (item 2) and soft edges where content scrolls (item 4).
+Your rc3 bug list (2026-12-19), parts 4–6, then one APK after your bubble-effect prompt. **Part 4:** the blur behind pop-ups (item 2) and soft edges where content scrolls (item 4). **Part 5:** the spotlight's ring (item 3), the ring round a tab (item 15) and the jobs mark's motion (item 14).
 
 **The blur behind pop-ups (item 2)**
 - QEFTO now blurs what's behind a pop-up itself, the whole time it's open, instead of asking Android to. Leave QEFTO with You open (home, recents) and come back: the page behind is still blurred. Open another app over QEFTO from a pop-up (Save location → Pick a folder) and come back: no flash.
@@ -16,7 +16,18 @@ Your rc3 bug list (2026-12-19), parts 4–6, then one APK after your bubble-effe
 - Where content scrolls inside a box, it goes soft at the box's top and bottom like the pages do under the top bar: it blurs and fades out toward the edge instead of being cut by a line. An edge only goes soft while there's more to scroll that way.
 - In every pop-up (You's cards under the "You" title and above Done), on the player's page (under the picture, and at the bottom of the screen), in the hub's and the jobs' windows, in the folder lists of Move and Copy, the country list, the upload list, the privacy page and the broadcast page.
 
+**The spotlight (items 3 and 15)**
+- The walk through a side (and Guide on a tip) rings its spot as in your sheet: a white line with soft edges, glowing outward in your theme's bold colour and fading out over about 20 dp. The screen around it is darker (70 % black, was 58 %). Light's bold colour is its black ink, which wouldn't show on the dark screen, so Light glows white, as Dark does.
+- Round a tab, the ring is a true circle, 56 dp wide, round the tab's icon. It was a pill round the tab's whole slot, 76 dp tall.
+
+**The jobs mark (item 14)**
+- It grows and fades in where it stands, over about 0.4 s, and its ring fills from empty to how far the jobs are. It no longer slides over the day/night button beside it as it comes.
+- When everything is done, after its tick, it shrinks and fades away where it stands, over about 0.4 s. It used to vanish in under a tenth of a second.
+- With Remove animations on, it comes and goes at once.
+
 **Test this**
+- The ring: a side's walk shows only the first time you open that side, so after updating you'll only see it where you haven't been yet (or after QEFTO's data is cleared); Guide on a tip card rings its spot the same way. Check that the line is white, the glow is your theme's colour (white in Light and Dark), and that the Clean, Search, Backup, Share, Broadcast, Queue and Library tabs get a small circle, not a pill.
+- Start a copy or a download: the jobs mark grows in beside the day/night button without crossing it, its ring filling as it comes. Let it finish: the tick shows, then the mark shrinks away where it is.
 - Open You and leave QEFTO (home button), then come back: the page behind You is still blurred ("41 GB used" not readable). Do the same from Recents.
 - Media → Settings → Save location → Pick a folder, then come back: the blur behind the pop-up doesn't flash off and on.
 - You → About QEFTO: You is blurred behind About. Pull About down slowly: You sharpens as you pull, and stays when About is gone. Open About again and tap its button to close it: You sharpens quickly but smoothly.

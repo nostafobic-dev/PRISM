@@ -61,6 +61,9 @@ internal sealed interface TipGuide {
     data object Here : TipGuide
 }
 
+/** How the tab bars name their tabs for tips ([dev.nostafobic.qefto.design.tipAnchor]: "tab:" + the route). */
+internal const val TAB_SPOT = "tab:"
+
 /** One spotlight step: the spot it rings ([dev.nostafobic.qefto.design.tipAnchor]'s name) and what it says. */
 internal data class TipStep(val anchor: String, val title: String, val text: String)
 
@@ -425,7 +428,9 @@ internal fun TipLayer(anchors: TipAnchors, bubble: PageTip?, walk: TipWalk?, onB
         val rect = anchors.of(step.anchor)
         if (rect != null) {
             androidx.compose.runtime.key(walk.id, walk.at) {
-                TipSpotlight(rect, walk.at, walk.steps.size, step.title, step.text, onNext = { onWalk(walk.next()) }, onSkip = { onWalk(null) })
+                // 2.1.0 rc3 list, item 15: a tab is ringed with a circle round its icon, not a pill round its whole slot.
+                TipSpotlight(rect, walk.at, walk.steps.size, step.title, step.text, onNext = { onWalk(walk.next()) }, onSkip = { onWalk(null) },
+                    round = step.anchor.startsWith(TAB_SPOT))
             }
         } else LaunchedEffect(walk) { delay(walk.patience); if (anchors.of(step.anchor) == null) onWalk(walk.next()) }
         return
