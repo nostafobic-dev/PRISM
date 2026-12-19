@@ -1,7 +1,10 @@
-"""Renders today's night themes and the proposal as Cloud-home mock-ups (same layout, the themes' own fonts)."""
+"""Renders today's night themes and the 60/30/10 ones (2.1.0 part 1) as Cloud-home mock-ups (same layout, the themes'
+own fonts). Run: python3 night_sheet.py <palettes.json from night_palettes.py> <out.html> <app/src/main/res/font>."""
 import json, sys
 
 FONT_DIR = sys.argv[3]
+GLASS = {'Obsidian', 'Velvet', 'Tide', 'Aurora'}
+MENISCUS = {'Velvet', 'Tide', 'Indigo', 'Cognac'}
 pal = json.load(open(sys.argv[1]))
 
 TYPE = {  # display face, text face, caps titles (from ThemeType)
@@ -26,10 +29,10 @@ def rgba(h, a):
 def phone(name, p, now):
     disp, text, caps = TYPE[name]
     title = 'CLOUD' if caps else 'Cloud'
+    titlecol = p['accent'] if now and name in ('Obsidian', 'Velvet', 'Tide') else p['ink']
     if now:
         # The app today: the silk (title-colour glow left, a lighter glow lower right, a faint sheen), glass cards,
         # the Safe card washed in the accent, Upload and Sync alike.
-        titlecol = p['accent'] if name in ('Obsidian', 'Velvet', 'Tide') else p['ink']
         bg = (f"radial-gradient(circle at 8% 46%, {rgba(titlecol, .18)}, transparent 72%),"
               f"radial-gradient(circle at 92% 86%, {rgba(p['surface'], .55)}, transparent 68%),"
               f"linear-gradient(115deg, transparent 40%, rgba(255,255,255,.035) 50%, transparent 60%), {p['background']}")
@@ -42,18 +45,21 @@ def phone(name, p, now):
         tab_active = p['accent']
         big_icon_bg, big_icon = p['accent'], p['onAccent']
     else:
+        # 2.1.0 part 1: the page still (no glows), glass cards at 62 % over it, the Safe card a plain card with the
+        # accent on its icon, one filled button (Upload), the tab bar in the 30 % tier (Meniscus: the hero colour).
         bg = p['background']
-        card = p['surface']
-        safe = p['surface']
+        card = rgba(p['surface'], .62) if name in GLASS else p['surface']
+        safe = card
         safe_ink, safe_icon_bg, safe_icon = p['ink'], p['well'], p['accent']
         up_bg, up_ink = p['accent'], p['onAccent']
         num_col = p['ink']
         border = rgba(p['ink'], .08)
         tab_active = p['accent']
         big_icon_bg, big_icon = p['well'], p['accent']
+    bar = p.get('hero') if (not now and name in MENISCUS) else rgba(p['surface'], .92)
     return f"""
 <div class=phone style="background:{bg};font-family:'{text}';color:{p['ink']}">
-  <div class=title style="font-family:'{disp}'">{title}</div>
+  <div class=title style="font-family:'{disp}';color:{titlecol}">{title}</div>
   <div class=sub style="color:{p['muted']}">Your account</div>
   <div class=card style="background:{card};border-color:{border}">
     <div class=row><span class=dot style="background:{big_icon_bg};color:{big_icon}">☁</span><b style="font-family:'geist_semibold'">Telegram Cloud</b><span style="margin-left:auto;color:{p['muted']}">🔒︎</span></div>
@@ -75,7 +81,7 @@ def phone(name, p, now):
     <div style="color:{p['caution']}">● Paused until Wi-Fi</div>
     <div style="color:{p['fault']}">● Couldn't reach Telegram</div>
   </div>
-  <div class=tabs style="background:{rgba(p['surface'], .92)};border-color:{border}">
+  <div class=tabs style="background:{bar};border-color:{border}">
     <span style="color:{tab_active}">●<br>Home</span><span style="color:{p['muted']}">○<br>Explorer</span><span style="color:{p['muted']}">○<br>Backup</span><span style="color:{p['muted']}">○<br>Safe</span>
   </div>
 </div>"""
@@ -89,7 +95,7 @@ for name, d in pal.items():
     cols.append(f"""<div class=col>
   <h2>{name}</h2>
   <div class=tag>Today</div>{phone(name, cur, True)}<div class=sw>{swatches(cur)}</div>
-  <div class=tag>Proposed · accent: {new['accentName']}</div>{phone(name, new, False)}<div class=sw>{swatches(new)}</div>
+  <div class=tag>2.1.0 · accent: {new['accentName']}</div>{phone(name, new, False)}<div class=sw>{swatches(new)}</div>
   <div class=hex>page {cur['background']} → {new['background']}<br>card {cur['surface']} → {new['surface']}<br>accent {cur['accent']} → {new['accent']}</div>
 </div>""")
 
@@ -117,7 +123,7 @@ h2{{font:600 16px 'geist_semibold';margin:0 0 6px}} .tag{{font-size:11px;color:#
 .sw{{display:flex;margin-top:6px}} .sw i{{flex:1;height:14px}}
 .hex{{font:10px/1.5 monospace;color:#444;margin-top:6px}}
 </style></head><body>
-<h1>Night themes · today and proposed</h1>
-<p class=lead>Colours only: same layout and each theme's own fonts. Today includes the moving glows (silk) as the app draws them; the paper texture is left out of both. Swatches: page, card, well, text, secondary, muted, accent, success, caution, error.</p>
+<h1>Night themes · today and 2.1.0 (60 % dark · 30 % the theme's colour · 10 % bold accent)</h1>
+<p class=lead>Colours only: same layout and each theme's own fonts (CAPS titles and the font change come in parts 3 and 4). Today includes the moving glows (silk) as the app draws them; 2.1.0 has none (part 2). The paper texture is left out of both. Swatches: page, card, well, text, secondary, muted, accent, success, caution, error.</p>
 <div class=cols>{''.join(cols)}</div></body></html>"""
 open(sys.argv[2], 'w').write(html)

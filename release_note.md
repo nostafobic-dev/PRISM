@@ -20,6 +20,7 @@ QEFTO 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Tips.** A short walk the first time you open each side, a small pointer the first time something new is on screen, cards in a few pages, and now and then a tip about something QEFTO can do, never for what you already use. Guide takes you there and rings the spot; You → Tips turns them all off.
 - **Modern fonts** for Matcha, Murano, Gallery, Obsidian, Indigo and Cognac (their serif titles looked old).
 - **The cloud mark on videos and photos.** Files › Videos and Images show which ones are already in your cloud, as documents did.
+- **New night themes' colours.** Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate: a near-black page, cards in the theme's own colour and one bold accent, titles in the text colour, and calmer status colours. The Safe card is a plain card with a coloured lock in every theme.
 
 ## Fixed
 

@@ -57,11 +57,12 @@ class Beta65ThemesTest {
             // rc12: from the owner's palette shots.
             "zest" to Triple(0xFFFCDA25, 0xFF2A272C, 0xFF954BF6), "murano" to Triple(0xFFDCA997, 0xFF5C1310, 0xFF23B781),
             "pitlane" to Triple(0xFFC6C6D2, 0xFF121216, 0xFF7C23EB), "gallery" to Triple(0xFFE0D1BF, 0xFF01321A, 0xFFBE1838),
-            // rc19 (N-284, N-287): the night themes as planned with the owner (Cognac's cherry a shade deeper, so white reads on it).
-            "obsidian" to Triple(0xFF0B0B0D, 0xFFEDE8DF, 0xFFE8B84A), "velvet" to Triple(0xFF1C0F1E, 0xFFF6E7EC, 0xFFF2C9A0),
-            "tide" to Triple(0xFF06191C, 0xFFE2F2EE, 0xFF3BE8E0), "aurora" to Triple(0xFF0A0D1A, 0xFFECEFFA, 0xFF7CF5C4),
-            "indigo" to Triple(0xFF0E1430, 0xFFF1ECE0, 0xFFF4B23C), "cognac" to Triple(0xFF1A110C, 0xFFF3E6D3, 0xFFD8304A),
-            "slate" to Triple(0xFF14181D, 0xFFECEEF0, 0xFFFFD23F))
+            // rc19 (N-284, N-287): the night themes as planned with the owner. 2.1.0 part 1 (N-326, N-327): the same
+            // three, rebuilt by the owner's 60/30/10 rule (docs/redesign/tools/night_palettes.py; Design1Test).
+            "obsidian" to Triple(0xFF0C0A07, 0xFFF7F1E9, 0xFFFBBE21), "velvet" to Triple(0xFF130A11, 0xFFF7EFF5, 0xFFFFBA7D),
+            "tide" to Triple(0xFF031011, 0xFFE9F4F6, 0xFF05E3E5), "aurora" to Triple(0xFF0A0A13, 0xFFF1F1FA, 0xFF4FF3A4),
+            "indigo" to Triple(0xFF090D16, 0xFFEEF2FA, 0xFFFFA844), "cognac" to Triple(0xFF130B07, 0xFFF9F0EB, 0xFFF44657),
+            "slate" to Triple(0xFF0B1014, 0xFFEBF3F9, 0xFFF8E532))
         // rc25 (N-295): Matcha, Zest, Murano and Pitlane take their page and accent from docs/redesign/theme-roles.json
         // (checked in Rc25Test); their three named colours stay these, the roles' seeds.
         val generated = setOf("matcha", "zest", "murano", "pitlane")

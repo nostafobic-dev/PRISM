@@ -31,7 +31,7 @@ The plan to make PRISM look and feel premium. Written 2026-12-14 at `2.0.0-rc24`
 
 | # | Session (REVIEW §6) | Status | Version |
 |---|---|---|---|
-| 2.1.0 | UNSLOP-2.1.0.md's four parts (night colours; glows and texture; titles, buttons, explanations; icons and font), then 2.1.0-rc3 | answers recorded (N-326), part 1 next | 2.1.0-rc3 |
+| 2.1.0 | UNSLOP-2.1.0.md's four parts (night colours; glows and texture; titles, buttons, explanations; icons and font), then 2.1.0-rc3 | part 1 done (N-327), part 2 next | 2.1.0-rc3 |
 | 0 | Decisions | not started | |
 | 1 | Tokens | not started | |
 | 2 | Themes | not started | |

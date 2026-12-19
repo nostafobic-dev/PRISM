@@ -28,14 +28,15 @@ themes = {
     "pitlane":    ("#7C23EB", "#E2E2EA", None),
     "gallery":    ("#BE1838", "#E0D1BF", None),
     # rc19 (N-287): Kiln, Voltage, Modena, Grove and Fizz are gone (removed_features/themes-rc19/); the seven night
-    # themes, each in the colours its intro ends on.
-    "obsidian":   ("#1A1A1F", "#E8B84A", None),
-    "velvet":     ("#2C1A2F", "#F2C9A0", None),
-    "tide":       ("#0F2A2E", "#3BE8E0", None),
-    "aurora":     ("#161A2E", "#7CF5C4", None),
-    "indigo":     ("#F4B23C", "#0E1430", None),
-    "cognac":     ("#D8304A", "#F3E6D3", None),
-    "slate":      ("#FFD23F", "#14181D", None),
+    # themes, each in the colours its intro ends on. 2.1.0 part 1 (N-327): their new 60/30/10 colours (card or
+    # accent as the tile; accent, page or text as the mark).
+    "obsidian":   ("#31281E", "#FBBE21", None),
+    "velvet":     ("#41203A", "#FFBA7D", None),
+    "tide":       ("#02353A", "#05E3E5", None),
+    "aurora":     ("#2A274B", "#4FF3A4", None),
+    "indigo":     ("#FFA844", "#090D16", None),
+    "cognac":     ("#F44657", "#F9F0EB", None),
+    "slate":      ("#F8E532", "#0B1014", None),
 }
 
 colors = ['<?xml version="1.0" encoding="utf-8"?>',

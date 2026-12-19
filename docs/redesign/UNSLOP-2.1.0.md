@@ -161,3 +161,54 @@ looked at, the full suite at the end, lines in CHANGELOG's `2.1.0-rc3 · not bui
    Latin coverage; start the shortlist from Mona Sans, Host Grotesk, Funnel Sans, Schibsted Grotesk, Wix Madefor Text,
    Onest and Rethink Sans, check each one's licence and look before showing three. Then bump to **2.1.0-rc3**
    (versionCode 354), lint, build, sign with the owner's key, send.
+
+## Part 1, done (2026-12-19, N-327)
+
+Pictures: `img/night-2.1.0-part1.jpg` (a mock: today and the 60/30/10 target, glows and texture left out) and
+`img/before-after-part1.jpg` (the app's Cloud home before and after, from `Design1Test`: the glows, the texture and the
+home card's accent glow are still on until part 2, so the page doesn't read as near-black yet); values with every check:
+`night-2.1.0-part1.json`; generator: `tools/night_palettes.py` (its `SPEC`, `STATUS` and `LEAN`), sheet: `tools/night_sheet.py`.
+
+| Theme (accent) | page 60 % | card 30 % | well | text | accent 10 % | success | caution | error |
+|---|---|---|---|---|---|---|---|---|
+| Dark (unchanged) | `#0B0B0D` | `#17171A` | `#242428` | `#F4F4F7` | `#F4F4F7` | `#65D68A` | `#FAAF58` | `#F9736F` |
+| Obsidian (molten gold) | `#0C0A07` | `#31281E` | `#3D3429` | `#F7F1E9` | `#FBBE21` | `#65D68A` | `#FE955C` | `#F9736F` |
+| Velvet (champagne) | `#130A11` | `#41203A` | `#4D2C46` | `#F7EFF5` | `#FFBA7D` | `#65D68A` | `#E4D65F` | `#F9736F` |
+| Tide (glowing cyan) | `#031011` | `#02353A` | `#0B4147` | `#E9F4F6` | `#05E3E5` | `#65D68A` | `#FAAF58` | `#F9736F` |
+| Aurora (mint glow) | `#0A0A13` | `#2A274B` | `#353358` | `#F1F1FA` | `#4FF3A4` | `#97DB55` | `#FAAF58` | `#F9736F` |
+| Indigo (saffron) | `#090D16` | `#18274B` | `#233258` | `#EEF2FA` | `#FFA844` | `#65D68A` | `#E4D65F` | `#F9736F` |
+| Cognac (cherry) | `#130B07` | `#392113` | `#452C1D` | `#F9F0EB` | `#F44657` | `#65D68A` | `#E4D65F` | `#FE955C` |
+| Slate (signal yellow) | `#0B1014` | `#20303B` | `#2B3C47` | `#EBF3F9` | `#F8E532` | `#65D68A` | `#FE955C` | `#F9736F` |
+
+- **60 %**, the page: OKLCH L 0.145–0.17, chroma ≤ 0.02 in the theme's hue. **30 %**, cards, wells, lines, the hero
+  (the Meniscus bar and the hub's toasts) and sheets: L 0.275–0.30, chroma 0.03–0.07 in the same hue (Obsidian 0.022, below) (smoked bronze,
+  plum, deep teal, violet night, navy, leather, blue slate). **10 %**, the accent: chroma 0.14–0.21 at L 0.65–0.91 (Velvet 0.11, below),
+  its words the page's black (5.4:1 on Cognac's cherry, 10–15:1 elsewhere). Titles are the text colour.
+- **Choices the rule left open (unslop):** the glass themes (Obsidian, Velvet, Tide, Aurora) draw cards at 62 % over the
+  page, so their tier sits at the top of the range and lands near L 0.24 on screen; Obsidian keeps the faintest hue
+  (chroma 0.022, smoked glass), or its gold on brown would read as Cognac; Velvet's champagne is as bold as sRGB allows
+  at a lightness that reads (chroma 0.11), a richer champagne rather than a change of colour; Indigo's saffron leans
+  orange (hue 66) to stay apart from Obsidian's gold (84) and Slate's yellow (103).
+- **Status colours:** one toned family of six, lighter than unslop's #4cc38a/#e5484d so they read 4.5:1 on the lighter
+  cards, chroma ≤ 0.18 (rc19's were up to 0.25): green `#65D68A`, lime `#97DB55`, amber `#FAAF58`, orange `#FE955C`,
+  yellow `#E4D65F`, red `#F9736F`. Each theme takes three: green, amber and red where its accent leaves them free; a
+  status whose hue the accent takes uses its neighbour (caution orange beside Obsidian's gold and Slate's yellow, yellow
+  beside Velvet's champagne and Indigo's saffron; Cognac's error orange beside its cherry, its caution yellow; Aurora's
+  success lime beside its mint).
+- **Dark** keeps its neutral look (it pairs with Light): only its status colours are the new set.
+- **The Safe card** (N6), every theme: the theme's own raised card, the lock in `safeKey` (the accent, or violet where
+  Light's and Dark's accent is black or white), the words in the text colours.
+- **Also following the colours:** the seven night themes' app icons (`tools/logo/icons.py`: each opening ends on its icon,
+  beta85) and launch screens (`tools/logo/splash.py`).
+- **Not in part 1:** the glows and the sheen still move and the texture still shows (part 2); the home card's soft
+  accent glow behind its number (`toneCard`) is the same kind of glow and goes with them in part 2; CAPS titles stay
+  until part 3.
+
+### N9: the three font candidates (picture `img/fonts-2.1.0.jpg`, generator `tools/font_candidates.py`)
+
+From the plan's shortlist, all SIL OFL (Google Fonts), none in QEFTO: **Mona Sans** (GitHub with Degarism, 2024; width and
+weight axes; single-storey a; the most distinctive), **Host Grotesk** (Element Type, 2024; spacious Swiss grotesk, figures
+tabular by default; the calmest), **Schibsted Grotesk** (Bakken & Bæck, 2022; compact editorial grotesk; the most words per
+line). Each has real 400/500/600, tabular figures (`tnum` or tabular by default) and Latin Extended. Left out: Wix Madefor
+Text (no tabular figures), Funnel Sans (the thinnest Latin coverage, 370 glyphs), Onest (its y reads as Cyrillic у),
+Rethink Sans (too close to DM Sans and Manrope, already in QEFTO). The owner picks before part 4.

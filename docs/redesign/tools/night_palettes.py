@@ -1,4 +1,7 @@
-"""Night theme proposal: current palettes vs calmer ones built in OKLCH (unslop: tinted neutral ramp, one accent)."""
+"""Night themes, 2.1.0 part 1: today's palettes and the ones built in OKLCH by the owner's 60/30/10 rule.
+
+Run: python3 night_palettes.py <out.json>. (The first proposal of 2026-12-18, a neutral ramp with a calm accent, is in
+UNSLOP-2.1.0.md › The proposal; the owner chose the 60/30/10 rule instead.)"""
 import json, math, sys
 
 def srgb_to_lin(c):
@@ -63,49 +66,84 @@ CURRENT = {
     'Slate':    dict(background='#14181D', surface='#222830', well='#2B323B', line='#353D47', ink='#ECEEF0', secondary='#C4C6CA', muted='#A3A7AB', faint='#878B90', accent='#FFD23F', onAccent='#161300', hero='#2B323B', onHero='#ECEEF0', success='#6FE08F', fault='#FF6B6B', caution='#FF9A3C'),
 }
 
-# Proposal. Each theme: the hue its neutrals lean to, how much (chroma), and its accent (L, C, H in OKLCH).
-# Accents keep the theme's hue but leave neon: chroma at most ~0.13, lightness so it reads on the card.
+# 2.1.0 part 1 (the owner's night rule, 2026-12-19, N-326/N-327): 60 % dark, 30 % "light dark", 10 % bold colour.
+#   60 %  the page: near-black, OKLCH L 0.14-0.17, at most a hint (chroma <= 0.02) of the theme's hue.
+#   30 %  cards, wells, bars, sheets and the hero: a lighter dark in the theme's own colour, L 0.24-0.30, chroma
+#         0.03-0.06 (deep teal in Tide, plum in Velvet, navy in Indigo, leather in Cognac ...). The glass themes'
+#         cards are drawn at 62 % over the page, so their tier is set at the top of the range (it lands near 0.24);
+#         Obsidian, volcanic glass, keeps the faintest hue (smoked glass, not leather: that's Cognac).
+#   10 %  the accent: as bold as the day themes' (cobalt, hot pink), chroma 0.15-0.25 where sRGB allows, light enough
+#         to read on the 30 % tier and to carry the page's black as its words. Never a glow.
+# unslop's other colour rules hold: one accent, three text roles (+ the control outline), hairlines, no gradients or
+# glows, toned status colours. Dark keeps its neutral look (it pairs with Light): only its status colours change.
 SPEC = {
-    #            page L, tint hue, tint chroma, accent (L, C, H),  what the accent is called
-    'Dark':     (0.155, 285, 0.004, None,                 'Off-white'),
-    'Obsidian': (0.145, 70,  0.010, (0.80, 0.115, 80),    'Brass'),
-    'Velvet':   (0.165, 340, 0.022, (0.83, 0.060, 55),    'Champagne'),
-    'Tide':     (0.165, 205, 0.022, (0.80, 0.085, 185),   'Sea glass'),
-    'Aurora':   (0.160, 268, 0.024, (0.84, 0.100, 165),   'Mint'),
-    'Indigo':   (0.175, 268, 0.036, (0.80, 0.120, 75),    'Saffron'),
-    'Cognac':   (0.165, 50,  0.020, (0.63, 0.170, 22),    'Cherry'),
-    'Slate':    (0.205, 245, 0.014, (0.87, 0.130, 95),    'Signal yellow'),
+    #            page (L, C), hue, 30 % tier (L, C), accent (L, C, H),  accent's name
+    'Dark':     ((0.130, 0.004), 285, None,           None,                  'Off-white'),
+    'Obsidian': ((0.145, 0.008), 70,  (0.285, 0.022), (0.835, 0.165, 84),    'Molten gold'),
+    'Velvet':   ((0.160, 0.020), 335, (0.300, 0.064), (0.840, 0.115, 62),    'Champagne'),
+    'Tide':     ((0.160, 0.020), 205, (0.300, 0.054), (0.830, 0.145, 196),   'Glowing cyan'),
+    'Aurora':   ((0.150, 0.020), 285, (0.295, 0.064), (0.860, 0.175, 158),   'Mint glow'),
+    'Indigo':   ((0.160, 0.020), 266, (0.280, 0.070), (0.800, 0.165, 66),    'Saffron'),
+    'Cognac':   ((0.160, 0.016), 50,  (0.275, 0.045), (0.650, 0.210, 20),    'Cherry'),
+    'Slate':    ((0.170, 0.012), 240, (0.300, 0.030), (0.910, 0.180, 103),   'Signal yellow'),
+}
+
+# One toned set of status colours for every night theme (OKLCH): lighter than unslop's #4cc38a/#e5484d so they read
+# 4.5:1 on the lighter 30 % tier, chroma well under neon. Six tones; each theme takes three. Green, amber and red where
+# the accent leaves them free; where a theme's accent sits on a status hue, that status takes its neighbour: caution
+# orange beside gold and yellow, yellow beside champagne and saffron; Cognac's error orange beside its cherry (its
+# caution then yellow); Aurora's success lime beside its mint.
+TONES = dict(green=(0.790, 0.150, 152), lime=(0.820, 0.180, 132), amber=(0.810, 0.135, 68), orange=(0.770, 0.150, 48),
+             yellow=(0.865, 0.140, 103), red=(0.715, 0.165, 24))
+STATUS = dict(success='green', caution='amber', fault='red')
+LEAN = {
+    'Obsidian': dict(caution='orange'),
+    'Velvet':   dict(caution='yellow'),
+    'Aurora':   dict(success='lime'),
+    'Indigo':   dict(caution='yellow'),
+    'Cognac':   dict(fault='orange', caution='yellow'),
+    'Slate':    dict(caution='orange'),
 }
 
 def propose(name):
-    L0, h, c, acc, accname = SPEC[name]
-    lift = max(0.0, L0 - 0.165)  # a lighter page lifts the helper text with it
-    p = dict(
-        background=oklch(L0, c, h),
-        surface=oklch(L0 + 0.045, c * 1.05, h),
-        well=oklch(L0 + 0.085, c * 1.05, h),
-        line=oklch(L0 + 0.13, c, h),
-        ink=oklch(0.955, min(c, 0.010), h),
-        secondary=oklch(0.80 + lift * 0.5, min(c, 0.012), h),
-        muted=oklch(0.68 + lift, min(c, 0.014), h),
-        faint=oklch(0.575 + lift, min(c, 0.014), h),
-        success='#4CC38A', fault='#EC5D5E', caution='#E8A13A',
-    )
-    if acc is None:
-        p['accent'] = p['ink']
+    (L0, c0), h, tier, acc, accname = SPEC[name]
+    if tier is None:  # Dark: today's neutral palette, the toned status colours only
+        p = dict(CURRENT[name])
     else:
-        p['accent'] = oklch(*acc)
-    # Text on the accent: the page's black when the accent is light, white otherwise.
-    p['onAccent'] = p['background'] if cr(p['accent'], p['background']) >= cr(p['accent'], '#FFFFFF') else '#FFFFFF'
-    if name == 'Cognac':  # its accent is red already, so its error leans orange (as today)
-        p['fault'] = '#EB7A4E'
-    p['hero'] = oklch(L0 + 0.065, c * 1.1, h)
-    p['onHero'] = p['ink']
+        Lt, ct = tier
+        p = dict(
+            background=oklch(L0, c0, h),
+            surface=oklch(Lt, ct, h),
+            well=oklch(Lt + 0.045, ct, h),
+            line=oklch(Lt + 0.085, ct * 0.9, h),
+            hero=oklch(Lt - 0.015, ct * 1.15, h),
+            heroRaised=oklch(Lt + 0.045, ct * 1.15, h),
+            ink=oklch(0.960, min(ct, 0.012), h),
+            secondary=oklch(0.840, min(ct, 0.016), h),
+            muted=oklch(0.730, min(ct, 0.020), h),
+            faint=oklch(0.615, min(ct, 0.020), h),
+            accent=oklch(*acc),
+        )
+        p['onAccent'] = p['background'] if cr(p['accent'], p['background']) >= cr(p['accent'], '#FFFFFF') else '#FFFFFF'
+        p['onHero'] = p['ink']
+    status = dict(STATUS, **LEAN.get(name, {}))
+    for role, tone in status.items():
+        p[role] = oklch(*TONES[tone])
+        p[role + 'Tone'] = tone
     p['accentName'] = accname
     return p
 
-def checks(p):
+def dist(a, b):
+    return math.dist([x / 255 for x in hex_to_rgb(a)], [x / 255 for x in hex_to_rgb(b)])
+
+def over(top, alpha, under):
+    t, u = hex_to_rgb(top), hex_to_rgb(under)
+    return '#%02X%02X%02X' % tuple(round(alpha * x + (1 - alpha) * y) for x, y in zip(t, u))
+
+def checks(p, glass=False):
+    card = over(p['surface'], 0.62, p['background']) if glass else p['surface']
     return {
+        'glass card': card,
         'ink/card': cr(p['ink'], p['surface']),
         'secondary/card': cr(p['secondary'], p['surface']),
         'muted/well': cr(p['muted'], p['well']),
@@ -115,19 +153,38 @@ def checks(p):
         'success/card': cr(p['success'], p['surface']),
         'fault/card': cr(p['fault'], p['surface']),
         'caution/card': cr(p['caution'], p['surface']),
+        'muted/card': cr(p['muted'], p['surface']),
+        'faint/well': cr(p['faint'], p['well']),
+        'ink/page': cr(p['ink'], p['background']),
+        'accent/page': cr(p['accent'], p['background']),
+        'onHero/hero': cr(p['onHero'], p['hero']),
+        'success/page': cr(p['success'], p['background']),
+        'caution/page': cr(p['caution'], p['background']),
+        'fault/page': cr(p['fault'], p['background']),
+        'muted/glass card': cr(p['muted'], card),
         'card-page step': cr(p['surface'], p['background']),
+        'apart: success-accent': dist(p['success'], p['accent']),
+        'apart: caution-accent': dist(p['caution'], p['accent']),
+        'apart: fault-accent': dist(p['fault'], p['accent']),
+        'apart: success-fault': dist(p['success'], p['fault']),
+        'apart: success-caution': dist(p['success'], p['caution']),
+        'apart: caution-fault': dist(p['caution'], p['fault']),
     }
+
+GLASS = {'Obsidian', 'Velvet', 'Tide', 'Aurora'}  # SurfaceKind.Glass: cards at 62 % over the page
+
+def fmt(checks):
+    return ' '.join(f"{k}={v:.2f}" if isinstance(v, float) else f"{k}={v}" for k, v in checks.items())
 
 if __name__ == '__main__':
     out = {}
     for n in CURRENT:
         cur, new = CURRENT[n], propose(n)
-        out[n] = dict(current=cur, proposed=new, current_checks=checks(cur), proposed_checks=checks(new),
-                      current_page_oklch=[round(x, 3) for x in to_oklch(cur['background'])],
-                      proposed_page_oklch=[round(x, 3) for x in to_oklch(new['background'])])
+        g = n in GLASS
+        out[n] = dict(current=cur, proposed=new, current_checks=checks(cur, g), proposed_checks=checks(new, g),
+                      oklch={k: [round(x, 3) for x in to_oklch(new[k])] for k in ('background', 'surface', 'well', 'hero', 'accent', 'success', 'caution', 'fault') if k in new})
     json.dump(out, open(sys.argv[1], 'w'), indent=1)
     for n, d in out.items():
         print(f"{n:9} page {d['current']['background']}→{d['proposed']['background']}  card {d['current']['surface']}→{d['proposed']['surface']}  accent {d['current']['accent']}→{d['proposed']['accent']}  ink {d['proposed']['ink']}")
-        print('          now ', ' '.join(f"{k}={v:.1f}" for k, v in d['current_checks'].items()))
-        print('          new ', ' '.join(f"{k}={v:.1f}" for k, v in d['proposed_checks'].items()))
-        print('          page OKLCH', d['current_page_oklch'], '→', d['proposed_page_oklch'])
+        print('          new ', fmt(d['proposed_checks']))
+        print('          OKLCH', d['oklch'])

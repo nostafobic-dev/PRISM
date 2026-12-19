@@ -20,6 +20,22 @@ After rc2, your ask: the cloud PRISM made gets QEFTO's name too.
 - With a second account whose cloud PRISM made: it's renamed when you switch to it.
 - If you still have PRISM on a phone: open its Cloud. It still opens the renamed channel.
 
+**The night themes, by your 60 / 30 / 10 rule** (2.1.0 design, part 1 of 4)
+- Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate are rebuilt. **60 %:** the page is near-black with only a hint of the theme's colour. **30 %:** cards, wells, sheets and the tab bar are a lighter dark in the theme's own colour (smoked bronze, plum, deep teal, violet night, navy, leather, blue slate). **10 %:** the accent is as bold as the day themes': molten gold, champagne, cyan, mint, saffron, cherry, signal yellow, with near-black words on it.
+- Page titles are the text colour at night (Obsidian, Velvet and Tide painted them in the accent). The CAPS titles stay until part 3.
+- Status colours (done, paused, error) are one toned set instead of neon: green, amber and red, and where a theme's accent already is that colour, its neighbour (Cognac's errors are orange beside its cherry; "paused" is orange or yellow beside gold, champagne, saffron and yellow; Aurora's "done" is lime beside its mint). Dark uses the same set; the rest of Dark is unchanged.
+- **The Safe card** is a plain card like the others on the page, in every theme; the colour is only on its lock (violet in Light and Dark).
+- The seven night themes' app icons and launch screens take their new colours.
+- Still to come: the moving glows, the sheen and the texture go in part 2 (so the pages are still darker and calmer after it); titles, buttons and page explanations in part 3; icons and the font in part 4.
+- **Your pick:** three fonts for QEFTO's one text face (N9) are in `docs/redesign/img/fonts-2.1.0.jpg` (also sent in chat): Mona Sans, Host Grotesk, Schibsted Grotesk. Tell me which one (or none) before part 4.
+
+**Test this** (night themes)
+- You → Style, by night: pick each of the seven night themes. Cloud: a near-black page, cards in the theme's colour, one bold Upload button, the title in white (not gold, champagne or cyan). Download, Hub and Files: the same.
+- Cloud → the Safe card: a plain card with a coloured lock, in every theme you try (Light and Dark: a violet lock).
+- Something that shows a status, e.g. Cloud → Backup paused until Wi-Fi, a finished download, a failed one: green, amber/orange/yellow and red read clearly and don't look like buttons.
+- You → Style → App icon, pick a night theme's icon: the home-screen icon is in the new colours. Close QEFTO and open it again: the launch screen is the new near-black, and the opening ends on that icon.
+- Light and the day themes look exactly as before (only the Safe card changed).
+
 ## 2.0.1-rc2 · 2026-12-18 · test build
 
 The second test build of 2.0.1, and the first named **QEFTO**: PRISM's new name, with a new package, so it installs beside PRISM (see "PRISM is now QEFTO" below before you start). Signed with your key, like 2.0.0 and rc1. Not a release: you're still looking for bugs. It holds parts 2 to 6 of your list. Part 2: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address. Part 3: videos open on their own page, like YouTube. Part 4: phones pair by proving the code, the hub's name `qefto.local` and its new port, 31125. Part 5: tips, a photo pulled down lands back in its spot in the grid, the cloud mark on Files' videos and photos, and swiping through a video by its length and your finger's speed. After it, your tip designs (floating tips, inline cards, spotlights, info/success/warning marks, more tips) and modern fonts for the six serif themes. Part 6: PRISM is now QEFTO.

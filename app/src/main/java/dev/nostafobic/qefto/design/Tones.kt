@@ -44,16 +44,10 @@ fun Modifier.toneCard(shape: Shape): Modifier = composed {
 }
 
 /**
- * The Safe card's gradient: deep tones of the theme's accent, dark enough for white text. rc27 (owner's shot: Dark's
- * Safe was a dull grey slab): violet where the accent has no colour of its own (black, white or grey: Light and Dark),
- * as links take it ([markerColour]); it was violet only for a near-black accent, so Dark's white one gave greys.
+ * The Safe card's lock: the theme's accent, or its violet where the accent is black, white or grey (Light and Dark), as
+ * links take it ([markerColour]). rc27 (owner's shot: Dark's Safe was a dull grey slab) gave the card a gradient of
+ * this colour; 2.1.0 part 1 (N6, N-327) made the card plain, so the colour is on the lock only.
  */
-internal fun safeColours(p: QeftoPalette): List<Color> {
-    val key = safeKey(p)
-    return listOf(lerp(key, Color.Black, 0.82f), lerp(key, Color.Black, 0.62f), lerp(key, Color.Black, 0.5f))
-}
-
-/** What the Safe card's lock sits in: the theme's accent, or its violet where the accent is black, white or grey. */
 internal fun safeKey(p: QeftoPalette): Color = markerColour(p)
 
 /**

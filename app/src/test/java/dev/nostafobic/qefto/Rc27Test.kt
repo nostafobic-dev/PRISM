@@ -49,7 +49,6 @@ import dev.nostafobic.qefto.design.SurfaceKind
 import dev.nostafobic.qefto.design.Textures
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoBackdrop
-import dev.nostafobic.qefto.design.safeColours
 import dev.nostafobic.qefto.design.safeKey
 import dev.nostafobic.qefto.photos.PhotoAlbums
 import org.junit.Assert.assertEquals
@@ -196,12 +195,15 @@ class Rc27Test {
         assertTrue("a solid control shows none of it ($chip)", chip < 0.05 * page)
     }
 
-    /** Dark's accent is white: its Safe card was a grey gradient. Like Light's, it now takes the theme's violet. */
+    /**
+     * Dark's accent is white: its Safe card was a grey gradient. Like Light's, it now takes the theme's violet. 2.1.0
+     * part 1 (N-327): the card is plain, the colour is on its lock only (Design1Test).
+     */
     @Test fun darksSafeCardIsVioletNotGrey() {
         assertEquals(DarkPalette.violet, safeKey(DarkPalette))
         assertEquals(LightPalette.violet, safeKey(LightPalette))
-        // Greys have the same red, green and blue; each stop is now a deep violet (blue well above the rest).
-        safeColours(DarkPalette).forEach { c -> assertTrue("a colour, not a grey ($c)", c.blue > 1.5f * maxOf(c.red, c.green)) }
+        // Greys have the same red, green and blue; Dark's violet has blue well above the rest.
+        safeKey(DarkPalette).let { c -> assertTrue("a colour, not a grey ($c)", c.blue > 1.2f * maxOf(c.red, c.green)) }
         // A theme with a colour of its own keeps it.
         val cognac = QeftoLooks.of("cognac").palette
         assertEquals(cognac.accent, safeKey(cognac))

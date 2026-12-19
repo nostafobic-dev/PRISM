@@ -7,14 +7,7 @@ import android.text.format.Formatter
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import dev.nostafobic.qefto.design.CARD_SHADOW_BLUR
-import dev.nostafobic.qefto.design.CARD_SHADOW_DARK
-import dev.nostafobic.qefto.design.CARD_SHADOW_DROP
-import dev.nostafobic.qefto.design.CARD_SHADOW_LIGHT
-import dev.nostafobic.qefto.design.glassShadow
 import dev.nostafobic.qefto.design.entrance
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +31,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import dev.nostafobic.qefto.design.toneCard
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,6 +41,8 @@ import dev.nostafobic.qefto.cloud.CloudNode
 import dev.nostafobic.qefto.cloud.refresh
 import dev.nostafobic.qefto.cloud.thumbnail
 import dev.nostafobic.qefto.design.GlassPanel
+import dev.nostafobic.qefto.design.QeftoColors
+import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoIcon
@@ -290,6 +284,8 @@ private fun HeroAction(@DrawableRes icon: Int, label: String, modifier: Modifier
 /**
  * The card that opens the Safe: beta79, a deep gradient of the theme's own accent (it was the same violet in every theme).
  * rc27 (owner: compact box-shaped buttons): closer edges and a smaller lock, with the raised cards' lit edge and shadow.
+ * 2.1.0 part 1 (N6, N-326/N-327): a plain card like the others on the page (the theme's card, raised, its hairline),
+ * the colour only on the lock ([safeKey]: the accent, or violet where Light's and Dark's accent is black or white).
  */
 @Composable
 internal fun SafeCard(open: () -> Unit) {
@@ -297,20 +293,18 @@ internal fun SafeCard(open: () -> Unit) {
     val shape = RoundedCornerShape(QeftoRadius.card)
     Row(
         Modifier.entrance().fillMaxWidth().qeftoClickable(label = "Open the Safe", shape = shape, lift = true, onClick = open)
-            .glassShadow(shape, CARD_SHADOW_BLUR, CARD_SHADOW_DROP, if (p.dark) CARD_SHADOW_DARK else CARD_SHADOW_LIGHT)
-            .clip(shape).background(Brush.linearGradient(dev.nostafobic.qefto.design.safeColours(p)), shape)
-            .border(1.dp, Brush.verticalGradient(0f to Color.White.copy(alpha = 0.22f), 0.5f to Color.White.copy(alpha = 0.06f), 1f to Color.White.copy(alpha = 0.02f)), shape)
+            .glass(shape)
             .padding(horizontal = QeftoSpace.l, vertical = QeftoSpace.l),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m + QeftoSpace.xxs), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).background(Color(0x33FFFFFF), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(44.dp).background(QeftoColors.Well, RoundedCornerShape(QeftoRadius.tile - 10.dp)), contentAlignment = Alignment.Center) {
             QeftoIcon(R.drawable.ic_lock, null, size = 22.dp, tint = dev.nostafobic.qefto.design.safeKey(p))
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-            QeftoText("Safe", style = Qefto.type.title, color = Color.White)
-            QeftoText("Its own passphrase and fingerprint. Only you can open it.", style = Qefto.type.callout, color = Color.White.copy(alpha = 0.8f))
+            QeftoText("Safe", style = Qefto.type.title)
+            QeftoText("Its own passphrase and fingerprint. Only you can open it.", style = Qefto.type.callout, color = QeftoColors.Silver)
         }
-        QeftoIcon(R.drawable.ic_chevron, null, size = 20.dp, tint = Color.White)
+        QeftoIcon(R.drawable.ic_chevron, null, size = 20.dp, tint = QeftoColors.Muted)
     }
 }
 

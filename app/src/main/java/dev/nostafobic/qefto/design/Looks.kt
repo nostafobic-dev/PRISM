@@ -303,21 +303,28 @@ object QeftoLooks {
      * (removed_features/themes-rc19/); seven night themes came, each with its own fonts (the owner's picks), surface,
      * motion, icons and bar, kept apart from each other and from the day themes. Text on cards 4.5:1 or better, button
      * words 4.5:1, titles 3:1, status colours as Beta67Test asks (Rc19Test checks each).
+     * 2.1.0 part 1 (owner: the night themes "look cheap"; their rule: "60% dark, 30 light dark, and 10% bold colour";
+     * N-326, N-327): every colour is docs/redesign/tools/night_palettes.py's, in OKLCH. 60 %: the page, near-black with
+     * a hint of the theme's hue. 30 %: cards, wells, lines and the hero (the Meniscus bar) a lighter dark in the theme's
+     * own colour. 10 %: the accent as bold as the day themes', with the page's black as its words. Titles are the text
+     * colour; one toned set of status colours (six tones, three per theme: a status whose hue the accent takes uses its
+     * neighbour, e.g. Cognac's error is orange beside its cherry). The decoration colours follow the accent, text and
+     * status colours.
      */
     val Obsidian = QeftoLook(
         key = "obsidian", name = "Obsidian", mood = "Volcanic black, smoked glass and molten gold", surface = SurfaceKind.Glass,
         motion = MotionKind.Calm, icons = IconKind.Light, bar = BarKind.Glass, type = ThemeType.ObsidianType,
         palette = QeftoPalette(
             dark = true,
-            background = Color(0xFF0B0B0D), surface = Color(0xFF1A1A1F), well = Color(0xFF24242A), line = Color(0xFF2E2E35),
-            ink = Color(0xFFEDE8DF), secondary = Color(0xFFC3BFB9), muted = Color(0xFFA19E9A), faint = Color(0xFF84817F),
-            accent = Color(0xFFE8B84A), onAccent = Color(0xFF1A1405),
-            hero = Color(0xFFE8B84A), heroRaised = Color(0xFFD3A53E), onHero = Color(0xFF1A1405),
-            success = Color(0xFF5EDB8C), fault = Color(0xFFFF6359), caution = Color(0xFFFF8040),
-            blue = Color(0xFFE8B84A), violet = Color(0xFFEDE8DF), green = Color(0xFF5EDB8C), orange = Color(0xFFFF8040), rose = Color(0xFFE8B84A),
-            title = Color(0xFFE8B84A),
+            background = Color(0xFF0C0A07), surface = Color(0xFF31281E), well = Color(0xFF3D3429), line = Color(0xFF473E35),
+            ink = Color(0xFFF7F1E9), secondary = Color(0xFFD1C9C0), muted = Color(0xFFB0A69B), faint = Color(0xFF8D8378),
+            accent = Color(0xFFFBBE21), onAccent = Color(0xFF0C0A07),
+            hero = Color(0xFF2F2419), heroRaised = Color(0xFF3E3327), onHero = Color(0xFFF7F1E9),
+            success = Color(0xFF65D68A), fault = Color(0xFFF9736F), caution = Color(0xFFFE955C),
+            blue = Color(0xFFFBBE21), violet = Color(0xFFF7F1E9), green = Color(0xFF65D68A), orange = Color(0xFFFE955C), rose = Color(0xFFFBBE21),
+            title = Color(0xFFF7F1E9),
         ),
-        swatches = listOf("Volcanic black" to Color(0xFF0B0B0D), "Warm white" to Color(0xFFEDE8DF), "Molten gold" to Color(0xFFE8B84A)),
+        swatches = listOf("Volcanic black" to Color(0xFF0C0A07), "Warm white" to Color(0xFFF7F1E9), "Molten gold" to Color(0xFFFBBE21)),
     )
 
     val Velvet = QeftoLook(
@@ -325,15 +332,15 @@ object QeftoLooks {
         motion = MotionKind.Calm, icons = IconKind.Duotone, bar = BarKind.Meniscus, type = ThemeType.VelvetType,
         palette = QeftoPalette(
             dark = true,
-            background = Color(0xFF1C0F1E), surface = Color(0xFF2C1A2F), well = Color(0xFF382339), line = Color(0xFF452D46),
-            ink = Color(0xFFF6E7EC), secondary = Color(0xFFCEBEC6), muted = Color(0xFFAD9DA8), faint = Color(0xFF91808E),
-            accent = Color(0xFFF2C9A0), onAccent = Color(0xFF2A1508),
-            hero = Color(0xFF3A2340), heroRaised = Color(0xFF472C4D), onHero = Color(0xFFF6E7EC),
-            success = Color(0xFF7BE3A4), fault = Color(0xFFFF6B86), caution = Color(0xFFFFB347),
-            blue = Color(0xFFF2C9A0), violet = Color(0xFFF6E7EC), green = Color(0xFF7BE3A4), orange = Color(0xFFFFB347), rose = Color(0xFFF2C9A0),
-            title = Color(0xFFF2C9A0),
+            background = Color(0xFF130A11), surface = Color(0xFF41203A), well = Color(0xFF4D2C46), line = Color(0xFF573850),
+            ink = Color(0xFFF7EFF5), secondary = Color(0xFFD2C7CF), muted = Color(0xFFB0A3AD), faint = Color(0xFF8D8089),
+            accent = Color(0xFFFFBA7D), onAccent = Color(0xFF130A11),
+            hero = Color(0xFF3F1A38), heroRaised = Color(0xFF502948), onHero = Color(0xFFF7EFF5),
+            success = Color(0xFF65D68A), fault = Color(0xFFF9736F), caution = Color(0xFFE4D65F),
+            blue = Color(0xFFFFBA7D), violet = Color(0xFFF7EFF5), green = Color(0xFF65D68A), orange = Color(0xFFE4D65F), rose = Color(0xFFFFBA7D),
+            title = Color(0xFFF7EFF5),
         ),
-        swatches = listOf("Aubergine" to Color(0xFF1C0F1E), "Blush white" to Color(0xFFF6E7EC), "Champagne" to Color(0xFFF2C9A0)),
+        swatches = listOf("Aubergine" to Color(0xFF130A11), "Blush white" to Color(0xFFF7EFF5), "Champagne" to Color(0xFFFFBA7D)),
     )
 
     val Tide = QeftoLook(
@@ -341,15 +348,15 @@ object QeftoLooks {
         motion = MotionKind.Playful, icons = IconKind.Regular, bar = BarKind.Meniscus, type = ThemeType.TideType,
         palette = QeftoPalette(
             dark = true,
-            background = Color(0xFF06191C), surface = Color(0xFF0F2A2E), well = Color(0xFF163539), line = Color(0xFF1E4045),
-            ink = Color(0xFFE2F2EE), secondary = Color(0xFFB8CAC8), muted = Color(0xFF96AAA9), faint = Color(0xFF788E8E),
-            accent = Color(0xFF3BE8E0), onAccent = Color(0xFF03201F),
-            hero = Color(0xFF123A3F), heroRaised = Color(0xFF1A474C), onHero = Color(0xFFE2F2EE),
-            success = Color(0xFF8CF08A), fault = Color(0xFFFF7A6B), caution = Color(0xFFFFC857),
-            blue = Color(0xFF3BE8E0), violet = Color(0xFFE2F2EE), green = Color(0xFF8CF08A), orange = Color(0xFFFFC857), rose = Color(0xFF3BE8E0),
-            title = Color(0xFF3BE8E0),
+            background = Color(0xFF031011), surface = Color(0xFF02353A), well = Color(0xFF0B4147), line = Color(0xFF204B50),
+            ink = Color(0xFFE9F4F6), secondary = Color(0xFFBFCECF), muted = Color(0xFF9AACAE), faint = Color(0xFF77888A),
+            accent = Color(0xFF05E3E5), onAccent = Color(0xFF031011),
+            hero = Color(0xFF013135), heroRaised = Color(0xFF024248), onHero = Color(0xFFE9F4F6),
+            success = Color(0xFF65D68A), fault = Color(0xFFF9736F), caution = Color(0xFFFAAF58),
+            blue = Color(0xFF05E3E5), violet = Color(0xFFE9F4F6), green = Color(0xFF65D68A), orange = Color(0xFFFAAF58), rose = Color(0xFF05E3E5),
+            title = Color(0xFFE9F4F6),
         ),
-        swatches = listOf("Deep teal" to Color(0xFF06191C), "Sea-foam white" to Color(0xFFE2F2EE), "Glowing cyan" to Color(0xFF3BE8E0)),
+        swatches = listOf("Deep teal" to Color(0xFF031011), "Sea-foam white" to Color(0xFFE9F4F6), "Glowing cyan" to Color(0xFF05E3E5)),
     )
 
     val Aurora = QeftoLook(
@@ -357,15 +364,15 @@ object QeftoLooks {
         motion = MotionKind.Electric, icons = IconKind.Fill, bar = BarKind.Glass, type = ThemeType.AuroraType,
         palette = QeftoPalette(
             dark = true,
-            background = Color(0xFF0A0D1A), surface = Color(0xFF161A2E), well = Color(0xFF1F2440), line = Color(0xFF282E4D),
-            ink = Color(0xFFECEFFA), secondary = Color(0xFFC1C4D1), muted = Color(0xFF9FA2B1), faint = Color(0xFF818494),
-            accent = Color(0xFF7CF5C4), onAccent = Color(0xFF04221A),
-            hero = Color(0xFF1E2342), heroRaised = Color(0xFF282E55), onHero = Color(0xFFECEFFA),
-            success = Color(0xFFB5F26B), fault = Color(0xFFFF6E8A), caution = Color(0xFFFFC266),
-            blue = Color(0xFF7CF5C4), violet = Color(0xFFECEFFA), green = Color(0xFFB5F26B), orange = Color(0xFFFFC266), rose = Color(0xFF7CF5C4),
-            title = Color(0xFFECEFFA),
+            background = Color(0xFF0A0A13), surface = Color(0xFF2A274B), well = Color(0xFF353358), line = Color(0xFF3F3E60),
+            ink = Color(0xFFF1F1FA), secondary = Color(0xFFC9C9D5), muted = Color(0xFFA6A6B4), faint = Color(0xFF838391),
+            accent = Color(0xFF4FF3A4), onAccent = Color(0xFF0A0A13),
+            hero = Color(0xFF26224B), heroRaised = Color(0xFF34315C), onHero = Color(0xFFF1F1FA),
+            success = Color(0xFF97DB55), fault = Color(0xFFF9736F), caution = Color(0xFFFAAF58),
+            blue = Color(0xFF4FF3A4), violet = Color(0xFFF1F1FA), green = Color(0xFF97DB55), orange = Color(0xFFFAAF58), rose = Color(0xFF4FF3A4),
+            title = Color(0xFFF1F1FA),
         ),
-        swatches = listOf("Night sky" to Color(0xFF0A0D1A), "Star white" to Color(0xFFECEFFA), "Mint glow" to Color(0xFF7CF5C4)),
+        swatches = listOf("Night sky" to Color(0xFF0A0A13), "Star white" to Color(0xFFF1F1FA), "Mint glow" to Color(0xFF4FF3A4)),
     )
 
     val Indigo = QeftoLook(
@@ -373,15 +380,15 @@ object QeftoLooks {
         motion = MotionKind.Classic, icons = IconKind.Regular, bar = BarKind.Meniscus, type = ThemeType.IndigoType,
         palette = QeftoPalette(
             dark = true,
-            background = Color(0xFF0E1430), surface = Color(0xFF1B2348), well = Color(0xFF232C55), line = Color(0xFF2D3762),
-            ink = Color(0xFFF1ECE0), secondary = Color(0xFFC6C4C2), muted = Color(0xFFA4A4A9), faint = Color(0xFF868894),
-            accent = Color(0xFFF4B23C), onAccent = Color(0xFF1E1300),
-            hero = Color(0xFFF1ECE0), heroRaised = Color(0xFFDCD6C9), onHero = Color(0xFF0E1430),
-            success = Color(0xFF7DE3A0), fault = Color(0xFFFF7A85), caution = Color(0xFFFFE45C),
-            blue = Color(0xFFF4B23C), violet = Color(0xFFF1ECE0), green = Color(0xFF7DE3A0), orange = Color(0xFFF4B23C), rose = Color(0xFFF4B23C),
-            title = Color(0xFFF1ECE0),
+            background = Color(0xFF090D16), surface = Color(0xFF18274B), well = Color(0xFF233258), line = Color(0xFF2F3D60),
+            ink = Color(0xFFEEF2FA), secondary = Color(0xFFC6CBD5), muted = Color(0xFFA2A8B5), faint = Color(0xFF7F8591),
+            accent = Color(0xFFFFA844), onAccent = Color(0xFF090D16),
+            hero = Color(0xFF12224C), heroRaised = Color(0xFF20315D), onHero = Color(0xFFEEF2FA),
+            success = Color(0xFF65D68A), fault = Color(0xFFF9736F), caution = Color(0xFFE4D65F),
+            blue = Color(0xFFFFA844), violet = Color(0xFFEEF2FA), green = Color(0xFF65D68A), orange = Color(0xFFE4D65F), rose = Color(0xFFFFA844),
+            title = Color(0xFFEEF2FA),
         ),
-        swatches = listOf("Indigo dye" to Color(0xFF0E1430), "Raw cotton" to Color(0xFFF1ECE0), "Saffron" to Color(0xFFF4B23C)),
+        swatches = listOf("Indigo dye" to Color(0xFF090D16), "Raw cotton" to Color(0xFFEEF2FA), "Saffron" to Color(0xFFFFA844)),
     )
 
     val Cognac = QeftoLook(
@@ -389,15 +396,15 @@ object QeftoLooks {
         motion = MotionKind.Calm, icons = IconKind.Regular, bar = BarKind.Meniscus, type = ThemeType.CognacType,
         palette = QeftoPalette(
             dark = true,
-            background = Color(0xFF1A110C), surface = Color(0xFF2B1D15), well = Color(0xFF36261C), line = Color(0xFF433024),
-            ink = Color(0xFFF3E6D3), secondary = Color(0xFFCBBEAD), muted = Color(0xFFAB9E8F), faint = Color(0xFF8F8274),
-            accent = Color(0xFFD8304A), onAccent = Color(0xFFFFFFFF),
-            hero = Color(0xFFF3E6D3), heroRaised = Color(0xFFDED0BC), onHero = Color(0xFF1A110C),
-            success = Color(0xFF8FD9A0), fault = Color(0xFFFF7348), caution = Color(0xFFFFCB5C),
-            blue = Color(0xFFFF7A8C), violet = Color(0xFFF3E6D3), green = Color(0xFF8FD9A0), orange = Color(0xFFFFB067), rose = Color(0xFFFF7A8C),
-            title = Color(0xFFF3E6D3),
+            background = Color(0xFF130B07), surface = Color(0xFF392113), well = Color(0xFF452C1D), line = Color(0xFF4F372A),
+            ink = Color(0xFFF9F0EB), secondary = Color(0xFFD4C8C1), muted = Color(0xFFB3A49D), faint = Color(0xFF8F817A),
+            accent = Color(0xFFF44657), onAccent = Color(0xFF130B07),
+            hero = Color(0xFF381C0B), heroRaised = Color(0xFF482B1A), onHero = Color(0xFFF9F0EB),
+            success = Color(0xFF65D68A), fault = Color(0xFFFE955C), caution = Color(0xFFE4D65F),
+            blue = Color(0xFFF44657), violet = Color(0xFFF9F0EB), green = Color(0xFF65D68A), orange = Color(0xFFE4D65F), rose = Color(0xFFF44657),
+            title = Color(0xFFF9F0EB),
         ),
-        swatches = listOf("Dark leather" to Color(0xFF1A110C), "Cream" to Color(0xFFF3E6D3), "Cherry" to Color(0xFFD8304A)),
+        swatches = listOf("Dark leather" to Color(0xFF130B07), "Cream" to Color(0xFFF9F0EB), "Cherry" to Color(0xFFF44657)),
     )
 
     val Slate = QeftoLook(
@@ -405,15 +412,15 @@ object QeftoLooks {
         motion = MotionKind.Crisp, icons = IconKind.Bold, bar = BarKind.Glass, type = ThemeType.SlateType,
         palette = QeftoPalette(
             dark = true,
-            background = Color(0xFF14181D), surface = Color(0xFF222830), well = Color(0xFF2B323B), line = Color(0xFF353D47),
-            ink = Color(0xFFECEEF0), secondary = Color(0xFFC4C6CA), muted = Color(0xFFA3A7AB), faint = Color(0xFF878B90),
-            accent = Color(0xFFFFD23F), onAccent = Color(0xFF161300),
-            hero = Color(0xFF2B323B), heroRaised = Color(0xFF353D47), onHero = Color(0xFFECEEF0),
-            success = Color(0xFF6FE08F), fault = Color(0xFFFF6B6B), caution = Color(0xFFFF9A3C),
-            blue = Color(0xFFFFD23F), violet = Color(0xFFECEEF0), green = Color(0xFF6FE08F), orange = Color(0xFFFF9A3C), rose = Color(0xFFFFD23F),
-            title = Color(0xFFECEEF0),
+            background = Color(0xFF0B1014), surface = Color(0xFF20303B), well = Color(0xFF2B3C47), line = Color(0xFF374651),
+            ink = Color(0xFFEBF3F9), secondary = Color(0xFFC2CCD4), muted = Color(0xFF9DAAB3), faint = Color(0xFF7A8790),
+            accent = Color(0xFFF8E532), onAccent = Color(0xFF0B1014),
+            hero = Color(0xFF1A2C3A), heroRaised = Color(0xFF293C4A), onHero = Color(0xFFEBF3F9),
+            success = Color(0xFF65D68A), fault = Color(0xFFF9736F), caution = Color(0xFFFE955C),
+            blue = Color(0xFFF8E532), violet = Color(0xFFEBF3F9), green = Color(0xFF65D68A), orange = Color(0xFFFE955C), rose = Color(0xFFF8E532),
+            title = Color(0xFFEBF3F9),
         ),
-        swatches = listOf("Wet slate" to Color(0xFF14181D), "Chalk" to Color(0xFFECEEF0), "Signal yellow" to Color(0xFFFFD23F)),
+        swatches = listOf("Wet slate" to Color(0xFF0B1014), "Chalk" to Color(0xFFEBF3F9), "Signal yellow" to Color(0xFFF8E532)),
     )
 
     /** Every theme, light ones first. */

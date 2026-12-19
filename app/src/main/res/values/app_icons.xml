@@ -9,11 +9,11 @@
     <color name="qefto_icon_tile_murano">#5C1310</color>
     <color name="qefto_icon_tile_pitlane">#7C23EB</color>
     <color name="qefto_icon_tile_gallery">#BE1838</color>
-    <color name="qefto_icon_tile_obsidian">#1A1A1F</color>
-    <color name="qefto_icon_tile_velvet">#2C1A2F</color>
-    <color name="qefto_icon_tile_tide">#0F2A2E</color>
-    <color name="qefto_icon_tile_aurora">#161A2E</color>
-    <color name="qefto_icon_tile_indigo">#F4B23C</color>
-    <color name="qefto_icon_tile_cognac">#D8304A</color>
-    <color name="qefto_icon_tile_slate">#FFD23F</color>
+    <color name="qefto_icon_tile_obsidian">#31281E</color>
+    <color name="qefto_icon_tile_velvet">#41203A</color>
+    <color name="qefto_icon_tile_tide">#02353A</color>
+    <color name="qefto_icon_tile_aurora">#2A274B</color>
+    <color name="qefto_icon_tile_indigo">#FFA844</color>
+    <color name="qefto_icon_tile_cognac">#F44657</color>
+    <color name="qefto_icon_tile_slate">#F8E532</color>
 </resources>
