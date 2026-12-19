@@ -154,7 +154,7 @@ looked at, the full suite at the end, lines in CHANGELOG's `2.1.0-rc3 · not bui
    page has been left once, then never again (remember per page, like `TabDots`/`Tips`); the tour and empty states keep
    their words.
 4. **One icon family, one shared font, then 2.1.0-rc3 (N8, N9).** Icons: one family at one weight for every theme
-   (`IconKind`, `design/PhosphorIcons.kt`), filled only for the selected tab. Font: the owner's pick from part 1's three
+   (`IconKind`, `design/PhosphorIcons.kt`), filled only for the selected tab. Font: **Host Grotesk** (the owner's pick, N-329) from part 1's three
    candidates becomes the text face of every theme and of Light and Dark; each named theme keeps its display face for
    page titles; the wordmark stays Inlay. Candidates must be SIL OFL (bundled as TTF in `res/font`, listed in
    `licenses/ThemeFonts-OFL.txt`), not already in QEFTO, with real 400/500/600 weights, tabular figures and good
@@ -212,6 +212,9 @@ tabular by default; the calmest), **Schibsted Grotesk** (Bakken & Bæck, 2022; c
 line). Each has real 400/500/600, tabular figures (`tnum` or tabular by default) and Latin Extended. Left out: Wix Madefor
 Text (no tabular figures), Funnel Sans (the thinnest Latin coverage, 370 glyphs), Onest (its y reads as Cyrillic у),
 Rethink Sans (too close to DM Sans and Manrope, already in QEFTO). The owner picks before part 4.
+
+**The owner's pick (2026-12-19, N-329): Host Grotesk.** Part 4 makes it the text face everywhere (each named theme keeps
+its display face for titles; the wordmark stays Inlay).
 
 ## Part 2, done (2026-12-19, N-328)
 

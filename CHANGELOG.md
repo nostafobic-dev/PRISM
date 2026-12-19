@@ -27,7 +27,7 @@ After rc2, your ask: the cloud PRISM made gets QEFTO's name too.
 - **The Safe card** is a plain card like the others on the page, in every theme; the colour is only on its lock (violet in Light and Dark).
 - The seven night themes' app icons and launch screens take their new colours.
 - Still to come: titles, buttons and page explanations in part 3; icons and the font in part 4. (The glows and the texture went in part 2, below.)
-- **Your pick:** three fonts for QEFTO's one text face (N9) are in `docs/redesign/img/fonts-2.1.0.jpg` (also sent in chat): Mona Sans, Host Grotesk, Schibsted Grotesk. Tell me which one (or none) before part 4.
+- **Your pick:** Host Grotesk (from Mona Sans, Host Grotesk and Schibsted Grotesk, `docs/redesign/img/fonts-2.1.0.jpg`) becomes QEFTO's one text face in part 4; each theme keeps its display face for titles.
 
 **Test this** (night themes)
 - You → Style, by night: pick each of the seven night themes. Cloud: a near-black page, cards in the theme's colour, one bold Upload button, the title in white (not gold, champagne or cyan). Download, Hub and Files: the same.
