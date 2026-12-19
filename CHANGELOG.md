@@ -2,9 +2,9 @@
 
 Newest first.
 
-## 2.1.0-rc3 · not built yet
+## 2.1.0-rc3 · 2026-12-19 · test build
 
-**2.0.1 is now 2.1.0** (your call, 2026-12-18: a big update). The 2.0.1-rc1 and rc2 test builds below are its first two builds; the next one is 2.1.0-rc3 (versionCode 354) and it installs over rc2.
+**2.0.1 is now 2.1.0** (your call, 2026-12-18: a big update). The 2.0.1-rc1 and rc2 test builds below are its first two builds; this is the third, 2.1.0-rc3 (versionCode 354). Signed with your key like rc2, so it installs over it. Not a release: you're still looking for bugs. It holds the cloud's new name and all four parts of the 2.1.0 design.
 
 After rc2, your ask: the cloud PRISM made gets QEFTO's name too.
 
@@ -26,8 +26,8 @@ After rc2, your ask: the cloud PRISM made gets QEFTO's name too.
 - Status colours (done, paused, error) are one toned set instead of neon: green, amber and red, and where a theme's accent already is that colour, its neighbour (Cognac's errors are orange beside its cherry; "paused" is orange or yellow beside gold, champagne, saffron and yellow; Aurora's "done" is lime beside its mint). Dark uses the same set; the rest of Dark is unchanged.
 - **The Safe card** is a plain card like the others on the page, in every theme; the colour is only on its lock (violet in Light and Dark).
 - The seven night themes' app icons and launch screens take their new colours.
-- Still to come: icons and the font in part 4. (The glows and the texture went in part 2; titles, buttons and page explanations in part 3, below.)
-- **Your pick:** Host Grotesk (from Mona Sans, Host Grotesk and Schibsted Grotesk, `docs/redesign/img/fonts-2.1.0.jpg`) becomes QEFTO's one text face in part 4; each theme keeps its display face for titles.
+- (The glows and the texture went in part 2; titles, buttons and page explanations in part 3; the font and the tabs' icons in part 4, below.)
+- **Your pick:** Host Grotesk (from Mona Sans, Host Grotesk and Schibsted Grotesk, `docs/redesign/img/fonts-2.1.0.jpg`) became QEFTO's one text face in part 4; each theme keeps its display face for titles.
 
 **Test this** (night themes)
 - You → Style, by night: pick each of the seven night themes. Cloud: a near-black page, cards in the theme's colour, one bold Upload button, the title in white (not gold, champagne or cyan). Download, Hub and Files: the same.
@@ -52,7 +52,7 @@ After rc2, your ask: the cloud PRISM made gets QEFTO's name too.
 - Open the hub in a browser while QEFTO is in a night theme: a plain dark page, no texture, no glows. In a day theme: the faint weave.
 
 **Calmer titles, one filled button, explanations once** (2.1.0 design, part 3 of 4)
-- **Titles as they're spelled:** Crema, Zest, Pitlane, Gallery, Obsidian and Slate no longer shout page titles in capitals ("Download", not "DOWNLOAD"), in the app and on the hub's pages in a browser. Each theme keeps its own title font until part 4.
+- **Titles as they're spelled:** Crema, Zest, Pitlane, Gallery, Obsidian and Slate no longer shout page titles in capitals ("Download", not "DOWNLOAD"), in the app and on the hub's pages in a browser. Each theme keeps its own title font.
 - **Titles in the text colour in every theme:** Pitlane's titles are carbon instead of violet; Matcha's and Murano's are their text colour (a touch darker). The colour is left for what you can tap.
 - **One filled button per card.** Hub, when the hub is off: **Start** is the filled one; **Scan QR code** is now a soft button like Screenshot beside it. Once you've typed an address and a code to join another hub, **Connect** becomes the filled one and Start steps back.
 - The same rule in two windows: "Keep QEFTO connected" fills **Allow** while Android may still pause QEFTO, and **Done** only after that; **You** fills Connect Telegram, Log in again or Reconnect when the account card shows one, and Done otherwise.

@@ -1,6 +1,6 @@
 # QEFTO 2.1.0 release notes
 
-> **Draft, as of 2.0.1-rc2 (2026-12-18).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; the next is 2.1.0-rc3). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.1.0-rc3 (2026-12-19).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc3). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now QEFTO.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so QEFTO installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: QEFTO opens the "PRISM Cloud" channel with the same passphrase and renames it "QEFTO Cloud". A phone still on PRISM can't join a QEFTO hub (it's told to install QEFTO), and the other way round.
 
@@ -20,7 +20,17 @@ QEFTO 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Tips.** A short walk the first time you open each side, a small pointer the first time something new is on screen, cards in a few pages, and now and then a tip about something QEFTO can do, never for what you already use. Guide takes you there and rings the spot; You → Tips turns them all off.
 - **Modern fonts** for Matcha, Murano, Gallery, Obsidian, Indigo and Cognac (their serif titles looked old).
 - **The cloud mark on videos and photos.** Files › Videos and Images show which ones are already in your cloud, as documents did.
+- **Your cloud is called QEFTO Cloud.** Once QEFTO opens it, the "PRISM Cloud" channel is renamed "QEFTO Cloud" and its description says QEFTO. A name or description you gave it yourself stays, and PRISM still finds the renamed channel.
+
+### A calmer, more consistent look
+
 - **New night themes' colours.** Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate: a near-black page, cards in the theme's own colour and one bold accent, titles in the text colour, and calmer status colours. The Safe card is a plain card with a coloured lock in every theme.
+- **Still pages.** No more moving glows or sheen behind the pages, in any theme. Night themes have no paper texture; by day it's finer and fainter.
+- **Titles as they're spelled,** in the text colour: no more capitals in Crema, Zest, Pitlane, Gallery, Obsidian and Slate.
+- **One filled button per card,** so the main action is clear (on the Hub card: Start, or Connect once you've typed an address and code).
+- **Page explanations once.** The grey line under a page's title shows on your first visit, then only the title is left. Counts, paths and other live lines always show.
+- **One text face, Host Grotesk,** in every theme and on the hub's pages in a browser. Each theme keeps its own face for titles. Numbers line up in columns, and Latin accents (ą, ł, ő, ş, ř…) match the rest of the text.
+- **Filled selected tab.** With a Phosphor icon style (You → Style → Icons), the selected tab's icon is filled and the others stay outlined.
 
 ## Fixed
 
@@ -39,10 +49,6 @@ QEFTO 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Deleting shows its progress:** deleting a big folder on the phone, or many items in the cloud, shows how far it is and can be cancelled. Cloud deletes are slow on purpose (Telegram's limits); before, nothing showed them.
 - **Photo viewer:** pulling a photo down leaves an empty spot in the grid behind and the photo lands back in it, as in a gallery app.
 - **Video player:** swiping sideways moves through a video by its length and how fast you swipe (a slow swipe for fine steps, a quick one goes further, never more than 8 minutes a swipe), instead of 90 seconds for every video.
-
-## Coming in the next test builds
-
-- 2.1.0-rc3: the "PRISM Cloud" channel is renamed "QEFTO Cloud" once QEFTO opens it (a name you gave it yourself stays).
 
 ## Install
 
