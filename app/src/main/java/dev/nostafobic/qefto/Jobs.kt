@@ -143,6 +143,13 @@ internal fun hubJobs(outgoing: List<Sharing.Outgoing>, incoming: List<Sharing.In
     return out
 }
 
+/**
+ * 2.1.0 rc3 list, item 17 (owner: hub sends and receives show on the hub mark only; Q11: no pop-up for them): what the
+ * jobs mark, its window and its pop-up show: every job but files going between devices, which the hub mark already
+ * shows ("Sending 45%") and its window lists ([HubWindow]).
+ */
+internal fun markedJobs(all: List<WorkJob>): List<WorkJob> = all.filterNot { it.kind == JobKind.Send || it.kind == JobKind.Receive }
+
 /** The phone-file job going now (copy, move, ZIP or delete), with how many wait behind it. */
 internal fun fileJob(running: FileJobs.Running?): WorkJob? {
     running ?: return null

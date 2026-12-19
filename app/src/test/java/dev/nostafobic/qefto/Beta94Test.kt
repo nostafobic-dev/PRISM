@@ -55,15 +55,23 @@ class Beta94Test {
     @get:Rule val temp = TemporaryFolder()
     private val context get() = compose.activity
 
-    @Test fun aRowCanBeTappedWhileThePageRefreshes() {
+    /**
+     * beta94 let a tap through while the mark turned; 2.1.0 rc3 list, item 6 (owner: "the page greys but still takes
+     * taps"; Q10) locks the page instead, the bar above it still usable, and the page answers once the mark has landed.
+     */
+    @Test fun thePageIsLockedWhileItRefreshesAndTheBarAboveItIsNot() {
         var taps = 0
+        var barTaps = 0
         var refreshes = 0
         compose.setContent {
             QeftoTheme {
-                PullToRefresh({ refreshes++; delay(6_000) }) {
-                    LazyColumn(Modifier.fillMaxSize().testTag("list")) {
-                        items(40) { i ->
-                            Box(Modifier.fillMaxWidth().height(64.dp).semantics { contentDescription = "row $i" }.clickable { if (i == 3) taps++ })
+                androidx.compose.foundation.layout.Column {
+                    Box(Modifier.fillMaxWidth().height(56.dp).semantics { contentDescription = "bar" }.clickable { barTaps++ })
+                    PullToRefresh({ refreshes++; delay(3_000) }) {
+                        LazyColumn(Modifier.fillMaxSize().testTag("list")) {
+                            items(40) { i ->
+                                Box(Modifier.fillMaxWidth().height(64.dp).semantics { contentDescription = "row $i" }.clickable { if (i == 3) taps++ })
+                            }
                         }
                     }
                 }
@@ -73,10 +81,17 @@ class Beta94Test {
         compose.onNodeWithTag("list").performTouchInput { swipeDown(startY = top + 20f, endY = top + 1_100f, durationMillis = 500) }
         compose.mainClock.advanceTimeBy(1_500)
         assertEquals("the pull started a refresh", 1, refreshes)
-        // The owner's recording: taps did nothing until the refresh had run its course.
         compose.onNodeWithContentDescription("row 3").performClick()
         compose.mainClock.advanceTimeBy(300)
-        assertEquals("a tap while the mark turns reaches its row", 1, taps)
+        assertEquals("a tap on the greyed page does nothing", 0, taps)
+        compose.onNodeWithContentDescription("bar").performClick()
+        compose.mainClock.advanceTimeBy(300)
+        assertEquals("the bar above the page still answers", 1, barTaps)
+        // The refresh ends and the mark lands: the page answers again.
+        compose.mainClock.advanceTimeBy(6_000)
+        compose.onNodeWithContentDescription("row 3").performClick()
+        compose.mainClock.advanceTimeBy(300)
+        assertEquals("after the refresh the row answers", 1, taps)
         assertEquals("the mark turns twice (it was three times)", 2, MIN_LOOPS)
     }
 

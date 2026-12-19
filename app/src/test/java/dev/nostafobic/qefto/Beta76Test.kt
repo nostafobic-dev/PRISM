@@ -56,7 +56,7 @@ class Beta76Test {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val store get() = GrabStore.get(compose.activity)
 
-    @After fun reset() { store.setPreferences { it.copy(motion = "classic", icons = "qefto", bar = "glass") } }
+    @After fun reset() { store.setPreferences { it.copy(motion = "classic", bar = "glass") } }
 
     private val media = listOf(GlassTab("download", "Download", R.drawable.ic_download), GlassTab("queue", "Queue", R.drawable.ic_queue),
         GlassTab("library", "Library", R.drawable.ic_library), GlassTab("media-settings", "Settings", R.drawable.ic_settings))

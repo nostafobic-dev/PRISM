@@ -441,4 +441,6 @@ button.silver,button.neutral,a.neutral{min-height:2.55rem}
 .plain-note.gone{opacity:0;transform:translate(-50%,.6rem)}
 .plain-note>span{flex:1;min-width:0}
 .plain-note .icon-button{width:2.2rem;min-height:2.2rem;border-radius:50%;font-size:1.2rem}
-@media (prefers-color-scheme: light){.plain-note{box-shadow:0 .6rem 1.8rem #0002}}
+/* 2.1.0 rc3 list (owner, 2026-12-19): the floating band above is dark brown; by day it kept that band under Light's
+   brown words (1.9:1). Light's own cream band again: its words 7.4:1, the bold ones 10.3:1. */
+@media (prefers-color-scheme: light){.plain-note{background:#fbf0e3;box-shadow:0 .6rem 1.8rem #0002}}

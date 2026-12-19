@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -36,13 +35,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.nostafobic.qefto.design.BarStyle
-import dev.nostafobic.qefto.design.IconStyle
-import dev.nostafobic.qefto.design.LocalIconStyle
 import dev.nostafobic.qefto.design.MotionStyle
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoHaptics
-import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.meniscus
@@ -53,15 +49,15 @@ import kotlinx.coroutines.launch
 
 /*
  * You → Style (beta70, owner: "make options for motion animation, icons, tab bars like themes"): chips like the theme
- * picker's. Motion shows its character on a little track as you pick it; icons show three of QEFTO's icons in that
- * style; tab bars show a small drawing of each bar. QEFTO's own motion, icons and Glass bar stay the defaults.
+ * picker's. Motion shows its character on a little track as you pick it; tab bars show a small drawing of each bar.
+ * QEFTO's own motion and the Glass bar stay the defaults. 2.1.0 rc3 list, item 7 (owner, N-332): the Icons choice is
+ * gone; every icon is Phosphor Light.
  */
 
 @Composable
 internal fun StylePicker(store: GrabStore, prefs: Preferences) {
     val view = androidx.compose.ui.platform.LocalView.current
     val motion = MotionStyle.of(prefs.motion)
-    val icons = IconStyle.of(prefs.icons)
     val bar = BarStyle.of(prefs.bar)
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
         // Motion
@@ -76,17 +72,6 @@ internal fun StylePicker(store: GrabStore, prefs: Preferences) {
             }
             MotionPreview(motion)
             QeftoText(motion.mood, style = Qefto.type.caption, color = QeftoColors.Muted)
-        }
-        // Icons
-        Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
-            Header("Icons", icons.label)
-            IconStyle.entries.chunked(3).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
-                    row.forEach { style ->
-                        IconChip(style, style == icons, Modifier.weight(1f)) { QeftoHaptics.select(view); store.setPreferences { it.copy(icons = style.key) } }
-                    }
-                }
-            }
         }
         // Tab bar
         Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
@@ -155,21 +140,6 @@ private fun MotionPreview(motion: MotionStyle) {
             val cx = r + 8.dp.toPx() + (size.width - (r + 8.dp.toPx()) * 2) * x.value
             val s = squash.value
             drawOval(accent, Offset(cx - r / s, size.height / 2 - r * s), Size(r * 2 / s, r * 2 * s))
-        }
-    }
-}
-
-/** Three of QEFTO's icons in [style], with its name. */
-@Composable
-private fun IconChip(style: IconStyle, chosen: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Frame(chosen, modifier.height(64.dp), "${style.label} icons", onClick) {
-        CompositionLocalProvider(LocalIconStyle provides style) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(R.drawable.ic_folder, R.drawable.ic_cloud, R.drawable.ic_settings).forEach { QeftoIcon(it, null, size = 18.dp) }
-                }
-                QeftoText(style.label, style = Qefto.type.caption.copy(fontSize = 11.sp), maxLines = 1)
-            }
         }
     }
 }

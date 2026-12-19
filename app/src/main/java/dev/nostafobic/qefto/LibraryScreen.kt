@@ -458,10 +458,7 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                     }
                 }
             }
-            if (media != null) item(key = "count", contentType = "count") {
-                val videos = media.count { it.kind == LibraryKind.Video }
-                Note("$videos video${if (videos == 1) "" else "s"} and ${media.size - videos} song${if (media.size - videos == 1) "" else "s"}. Other files are in Files.")
-            }
+            // 2.1.0 rc3 list, item 5 (owner): no "0 videos and 0 songs. Other files are in Files." line at the end any more.
         }
     }
 }

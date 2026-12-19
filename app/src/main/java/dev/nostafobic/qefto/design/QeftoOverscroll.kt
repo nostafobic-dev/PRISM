@@ -31,6 +31,10 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.node.PointerInputModifierNode
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
@@ -161,6 +165,8 @@ private class QeftoOverscroll : OverscrollEffect {
      * beta94 (owner's recording: after a pull to refresh, taps did nothing for a while): a list whose edge effect is in
      * progress takes every touch as "stop scrolling" and keeps it from the rows. Only the finger's own pull (and the
      * short settle after it) counts; the refresh that follows runs on its own, so the page answers taps at once.
+     * 2.1.0 rc3 list, item 6: while that refresh runs the page is locked instead ([PullNode.onPointerEvent]); it answers
+     * again as soon as the mark has landed.
      */
     override val isInProgress: Boolean get() = pull != 0f && !refreshing && !settling
 
@@ -277,7 +283,20 @@ private class QeftoOverscroll : OverscrollEffect {
      * Moves the content by the pull and draws the mark (top) or the dots (bottom) in the space it opens. beta94: the
      * content moves in a layer, so a tap lands on the row where it's drawn (drawing it moved left touches where it was).
      */
-    private inner class PullNode : Modifier.Node(), LayoutModifierNode, DrawModifierNode, CompositionLocalConsumerModifierNode {
+    private inner class PullNode : Modifier.Node(), LayoutModifierNode, DrawModifierNode, CompositionLocalConsumerModifierNode,
+        PointerInputModifierNode {
+        /**
+         * 2.1.0 rc3 list, item 6 (owner: "the page greys but still takes taps"; Q10, N-332): while it refreshes the page
+         * is locked: every touch on it is taken here, before its rows and its scrolling see it, until the mark has landed
+         * and the page fades back in. Only the page: the top bar and the tab bar are outside it and stay usable. (beta94
+         * let taps through on purpose; the greyed page now says it's busy, and a tap on it waits for the refresh.)
+         */
+        override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
+            if (refreshing && pass == PointerEventPass.Initial) pointerEvent.changes.forEach { it.consume() }
+        }
+
+        override fun onCancelPointerInput() {}
+
         override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
             limit = 84.dp.toPx()
             val placeable = measurable.measure(constraints)

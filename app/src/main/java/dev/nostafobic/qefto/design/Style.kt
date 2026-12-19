@@ -92,7 +92,12 @@ const val FINE_SETTLE = 0.0002f
 fun fineSpring(dampingRatio: Float = 1f, stiffness: Float = androidx.compose.animation.core.Spring.StiffnessMedium): SpringSpec<Float> =
     spring(dampingRatio = dampingRatio, stiffness = stiffness, visibilityThreshold = FINE_SETTLE)
 
-/** Which icons QEFTO draws: its own, or Phosphor's in one of five weights (licenses/Phosphor-MIT.txt). */
+/**
+ * Which icons QEFTO draws: its own, or Phosphor's in one of five weights (licenses/Phosphor-MIT.txt). 2.1.0 rc3 list,
+ * item 7 (owner, N-332): no choice any more; the app draws Phosphor [Light] everywhere ([Fill] for the selected tab).
+ * QEFTO's own stay for the notices ([LocalNotice]) and for icons Phosphor has no match for; the other weights are
+ * here for the tests that compare them.
+ */
 enum class IconStyle(val key: String, val label: String) {
     Qefto("qefto", "QEFTO"), Light("light", "Light"), Regular("regular", "Regular"), Bold("bold", "Bold"),
     Fill("fill", "Fill"), Duotone("duotone", "Duotone");
@@ -108,7 +113,7 @@ enum class BarStyle(val key: String, val label: String, val mood: String) {
     companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Glass }
 }
 
-data class Styles(val motion: MotionStyle = MotionStyle.Classic, val icons: IconStyle = IconStyle.Qefto, val bar: BarStyle = BarStyle.Glass)
+data class Styles(val motion: MotionStyle = MotionStyle.Classic, val icons: IconStyle = IconStyle.Light, val bar: BarStyle = BarStyle.Glass)
 
 /**
  * The chosen styles for the whole app. The app's settings set them (GrabStore); [QeftoTheme] hands them to the screens,
@@ -119,14 +124,15 @@ object QeftoStyle {
     val current: StateFlow<Styles> = state.asStateFlow()
     val motion: MotionStyle get() = state.value.motion
 
-    fun set(motion: String, icons: String, bar: String) {
-        state.value = Styles(MotionStyle.of(motion), IconStyle.of(icons), BarStyle.of(bar))
+    /** 2.1.0 rc3 list, item 7: the icons are always Phosphor Light; motion and the tab bar are You → Style's. */
+    fun set(motion: String, bar: String) {
+        state.value = Styles(MotionStyle.of(motion), IconStyle.Light, BarStyle.of(bar))
     }
 
     /** For previews and tests. */
     fun set(styles: Styles) { state.value = styles }
 }
 
-val LocalIconStyle = staticCompositionLocalOf { IconStyle.Qefto }
+val LocalIconStyle = staticCompositionLocalOf { IconStyle.Light }
 val LocalBarStyle = staticCompositionLocalOf { BarStyle.Glass }
 val LocalMotionStyle = staticCompositionLocalOf { MotionStyle.Classic }

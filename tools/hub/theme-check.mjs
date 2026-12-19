@@ -6,7 +6,8 @@
 // "remove the texture move when scrolling"; rc18 moved it at a quarter of the page's speed). 2.1.0 part 2 (N2, N3): the
 // night themes have no texture and the named themes' pages no glows. 2.1.0 part 3 (N4): titles in sentence case and the
 // text colour in every theme. 2.1.0 part 4 (N9): every page's text is Host Grotesk, loaded (the plain pages' own
-// host-grotesk.woff2, a theme's /font/theme_host_grotesk_*.ttf). Pictures go to the out folder.
+// host-grotesk.woff2, a theme's /font/theme_host_grotesk_*.ttf). 2.1.0 rc3 list: the "Not encrypted" note's words on its
+// band, 4.5:1 in every look. Pictures go to the out folder.
 //
 //   ./gradlew … :app:testDebugUnitTest --tests '*Rc18TextureTest*'   (once, to write the themes)
 //   node tools/hub/theme-check.mjs [out-dir]
@@ -114,6 +115,26 @@ for (const [key, scheme] of runs) {
         `${tag}: the text is Host Grotesk (${first}; loaded ${[...new Set(look?.text.loaded)].join(", ")})`);
       ok(look && look.buttonBottom <= look.height, `${tag}: pairing fits without scrolling (${Math.round(look?.buttonBottom)} of ${look?.height})`);
       await page.screenshot({path: path.join(out, `${key}-${name}${reducedMotion === "reduce" ? "-reduced" : ""}.png`)});
+      // 2.1.0 rc3 list (owner, 2026-12-19): the floating "Not encrypted" note's words at 4.5:1 on its band (by day it kept
+      // the night's dark band under Light's brown words). Shown for the check, whatever its 5 seconds did.
+      if (reducedMotion === "no-preference") {
+        const note = await page.evaluate(() => {
+          const el = document.getElementById("plain-note"); el.hidden = false; el.classList.remove("gone");
+          const rgba = (c) => { const n = (c.match(/[\d.]+/g) || []).map(Number);
+            return c.startsWith("color(") ? [n[0] * 255, n[1] * 255, n[2] * 255, n.length > 3 ? n[3] : 1] : [n[0], n[1], n[2], n.length > 3 ? n[3] : 1]; };
+          const over = (top, under) => top.map((v, i) => i < 3 ? v * top[3] + under[i] * (1 - top[3]) : 1);
+          const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
+            .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+          const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+          const page = rgba(getComputedStyle(document.body).backgroundColor);
+          const band = over(rgba(getComputedStyle(el).backgroundColor), page[3] ? page : [255, 255, 255, 1]);
+          const words = over(rgba(getComputedStyle(el.querySelector("span")).color), band);
+          const bold = over(rgba(getComputedStyle(el.querySelector("strong")).color), band);
+          return {band: band.slice(0, 3).map(Math.round).join(","), words: ratio(words, band), bold: ratio(bold, band)};
+        });
+        ok(note.words >= 4.5 && note.bold >= 4.5, `${tag}: the Not encrypted note reads on its band (${note.words.toFixed(2)}:1, bold ${note.bold.toFixed(2)}:1 on ${note.band})`);
+        await page.screenshot({path: path.join(out, `${key}-${name}-note.png`)});
+      }
       // Scrolling: make room to scroll, then the layer is where it was, at the top of the window, its tile unmoved.
       const before = await page.evaluate(() => getComputedStyle(document.querySelector(".qefto-texture")).backgroundPosition);
       await page.evaluate(() => { document.body.style.minHeight = "300vh"; scrollTo(0, 400); });

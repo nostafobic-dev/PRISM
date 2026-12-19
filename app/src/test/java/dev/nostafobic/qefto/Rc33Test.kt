@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -227,6 +228,12 @@ class Rc33Test {
         compose.onNodeWithText("Sign out of @ada").assertExists()
         compose.onNodeWithText("Forget @ada's key on this phone").assertExists()
         save(frame(), "rc33-settings-card")
+        // 2.1.0 rc3 list, item 19 (owner): Sign out is out of This phone, last on the page below Add account, with no
+        // sentence under it.
+        val add = compose.onNodeWithText("Add account").getUnclippedBoundsInRoot()
+        val out = compose.onNodeWithText("Sign out of @ada").getUnclippedBoundsInRoot()
+        assertTrue("Sign out ${out.top} below Add account ${add.bottom}", out.top >= add.bottom)
+        compose.onNodeWithText("Signing out forgets", substring = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("Switch account").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Bea Ross").assertExists()

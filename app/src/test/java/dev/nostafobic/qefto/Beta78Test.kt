@@ -47,7 +47,7 @@ class Beta78Test {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val store get() = GrabStore.get(compose.activity)
 
-    @After fun reset() { store.setPreferences { it.copy(motion = "classic", icons = "qefto", bar = "glass") } }
+    @After fun reset() { store.setPreferences { it.copy(motion = "classic", bar = "glass") } }
 
     private fun app(start: Destination, bar: String = "glass") {
         store.setPreferences { it.copy(bar = bar, motion = "classic") }
@@ -299,8 +299,11 @@ class Beta78Test {
         // Mid-way the ball is a drop: stretched, with its tail behind, longer than the round ball.
         assertTrue("drop $longest vs ball $restRun", longest > restRun * 1.25f)
         val end = frames.last()
-        val endRun = ballRun(end, rowY)
-        assertTrue("it landed round again: $endRun vs $restRun", kotlin.math.abs(endRun - restRun) <= restRun * 0.08f + 2)
+        // 2.1.0 rc3 list, item 7: the ball's icon is Phosphor's filled one now (QEFTO's own outline before), which splits
+        // the ball's colour along the row; its width from edge to edge doesn't care what's inside.
+        val endWidth = ballExtent(end, rowY)
+        val restWidth = ballExtent(rest, rowY)
+        assertTrue("it landed round again: $endWidth vs $restWidth", kotlin.math.abs(endWidth - restWidth) <= restWidth * 0.08f + 2)
         assertTrue(shows("Where downloads go"))
     }
 

@@ -135,9 +135,8 @@ data class Preferences(
     /** beta65: the theme used by day and by night (the top bar's Day/Night/Auto picks between them). */
     val dayLook: String = "light",
     val nightLook: String = "dark",
-    /** beta70: how QEFTO moves, which icons it draws and which tab bar it shows (You → Style). */
+    /** beta70: how QEFTO moves and which tab bar it shows (You → Style). 2.1.0 rc3 list, item 7: no icon choice. */
     val motion: String = "classic",
-    val icons: String = "qefto",
     val bar: String = "glass",
     /** beta82 (N-189): browsers may use https:// on the hub (Browser setup › Encrypted in a browser); off, they get http://. */
     val browserTls: Boolean = false,
@@ -173,13 +172,15 @@ class GrabStore private constructor(context: Context) {
         // rc12: a theme removed since it was saved opens as Light (Sorbet) or Dark (Polar, Afterhours, Signal).
         dev.nostafobic.qefto.design.QeftoLooks.kept(prefs.getString("dayLook", "light") ?: "light", "light"),
         dev.nostafobic.qefto.design.QeftoLooks.kept(prefs.getString("nightLook", "dark") ?: "dark", "dark"),
-        prefs.getString("motion", "classic") ?: "classic", prefs.getString("icons", "qefto") ?: "qefto", prefs.getString("bar", "glass") ?: "glass",
+        prefs.getString("motion", "classic") ?: "classic", prefs.getString("bar", "glass") ?: "glass",
         prefs.getBoolean("browserTls", false),
     ))
     val settings = config.asStateFlow()
 
     init {
-        config.value.let { dev.nostafobic.qefto.design.QeftoStyle.set(it.motion, it.icons, it.bar) }
+        config.value.let { dev.nostafobic.qefto.design.QeftoStyle.set(it.motion, it.bar) }
+        // 2.1.0 rc3 list, item 7: the icon style is no longer chosen; drop what was saved.
+        if (prefs.contains("icons")) prefs.edit().remove("icons").apply()
         // MP4Vault was removed in beta07; drop what it kept.
         if (prefs.contains("vaultHistoryRecords") || prefs.contains("vaultHistory")) prefs.edit().remove("vaultHistoryRecords").remove("vaultHistory").apply()
     }
@@ -195,10 +196,10 @@ class GrabStore private constructor(context: Context) {
             .putInt("hubPort", next.hubPort).putBoolean("showHidden", next.showHidden).putString("fileOrder", next.fileSort)
             .putInt("largeMb", next.largeMb).putBoolean("toured", next.toured).putBoolean("sideHoldHint", next.sideHint)
             .putString("dayLook", next.dayLook).putString("nightLook", next.nightLook)
-            .putString("motion", next.motion).putString("icons", next.icons).putString("bar", next.bar)
+            .putString("motion", next.motion).putString("bar", next.bar).remove("icons")
             .putBoolean("browserTls", next.browserTls).apply()
         config.value = next
-        dev.nostafobic.qefto.design.QeftoStyle.set(next.motion, next.icons, next.bar)
+        dev.nostafobic.qefto.design.QeftoStyle.set(next.motion, next.bar)
     }
 
     @Synchronized fun enqueue(plan: DownloadPlan): DownloadJob {

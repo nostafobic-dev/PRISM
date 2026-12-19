@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -93,11 +94,12 @@ class Beta70Test {
 
     @Test fun theChoicesAreKept() {
         val store = GrabStore.get(compose.activity)
-        store.setPreferences { it.copy(motion = "playful", icons = "duotone", bar = "meniscus") }
-        assertEquals(Styles(MotionStyle.Playful, IconStyle.Duotone, BarStyle.Meniscus), QeftoStyle.current.value)
+        store.setPreferences { it.copy(motion = "playful", bar = "meniscus") }
+        // 2.1.0 rc3 list, item 7: no icon choice; Phosphor Light whatever else is picked.
+        assertEquals(Styles(MotionStyle.Playful, IconStyle.Light, BarStyle.Meniscus), QeftoStyle.current.value)
         val saved = store.settings.value
-        assertEquals(listOf("playful", "duotone", "meniscus"), listOf(saved.motion, saved.icons, saved.bar))
-        store.setPreferences { it.copy(motion = "classic", icons = "qefto", bar = "glass") }
+        assertEquals(listOf("playful", "meniscus"), listOf(saved.motion, saved.bar))
+        store.setPreferences { it.copy(motion = "classic", bar = "glass") }
     }
 
     @Test fun allIconsInEveryStyle() {
@@ -133,7 +135,7 @@ class Beta70Test {
 
     @Test fun thePicker() {
         val store = GrabStore.get(compose.activity)
-        store.setPreferences { it.copy(motion = "classic", icons = "qefto", bar = "glass") }
+        store.setPreferences { it.copy(motion = "classic", bar = "glass") }
         compose.mainClock.autoAdvance = false
         compose.setContent {
             val prefs by store.settings.collectAsState()
@@ -143,13 +145,15 @@ class Beta70Test {
         }
         compose.mainClock.advanceTimeBy(1_500)
         shoot("beta70-style-picker")
-        compose.onNodeWithContentDescription("Bold icons").performClick()
+        // 2.1.0 rc3 list, item 7: the Icons row is gone.
+        compose.onNodeWithText("Icons").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Bold icons").assertDoesNotExist()
         compose.onNodeWithContentDescription("Meniscus tab bar", substring = true).performClick()
         compose.onNodeWithContentDescription("Playful motion", substring = true).performClick()
         compose.mainClock.advanceTimeBy(1_500)
-        assertEquals(Styles(MotionStyle.Playful, IconStyle.Bold, BarStyle.Meniscus), QeftoStyle.current.value)
+        assertEquals(Styles(MotionStyle.Playful, IconStyle.Light, BarStyle.Meniscus), QeftoStyle.current.value)
         shoot("beta70-style-picker-chosen")
-        store.setPreferences { it.copy(motion = "classic", icons = "qefto", bar = "glass") }
+        store.setPreferences { it.copy(motion = "classic", bar = "glass") }
     }
 
     @Test fun theMeniscusBarRollsToATappedOrDraggedTab() {
@@ -175,14 +179,14 @@ class Beta70Test {
         assertEquals("settings", selected)
     }
 
-    @Test fun theAppWithTheMeniscusBarAndBoldIcons() {
+    @Test fun theAppWithTheMeniscusBar() {
         val store = GrabStore.get(compose.activity)
-        store.setPreferences { it.copy(theme = "light", dayLook = "light", motion = "crisp", icons = "bold", bar = "meniscus") }
+        store.setPreferences { it.copy(theme = "light", dayLook = "light", motion = "crisp", bar = "meniscus") }
         compose.mainClock.autoAdvance = false
         compose.setContent { QeftoApp(store, Incoming(), {}, Destination.Download) }
         compose.mainClock.advanceTimeBy(2_000)
         shoot("beta70-app-meniscus")
-        store.setPreferences { it.copy(motion = "classic", icons = "qefto", bar = "glass") }
+        store.setPreferences { it.copy(motion = "classic", bar = "glass") }
     }
 
     private fun shoot(name: String) {

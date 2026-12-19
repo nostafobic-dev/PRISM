@@ -208,6 +208,8 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
         .collectAsState(emptySet())
     // 2.0.1 part 2 (owner, item 3): every job someone waits on, on every side, in one mark (JobsMark.kt).
     val jobs by remember(store) { Jobs.all(context, store.downloads) }.collectAsState(emptyList())
+    // 2.1.0 rc3 list, item 17: the hub's transfers are on the hub mark only (Jobs.kt markedJobs).
+    val marked = remember(jobs) { markedJobs(jobs) }
     val jobsUi = remember { JobsUi() }
     val hubUi = remember { HubMarkUi() }
     fun go(to: Destination) {
@@ -384,7 +386,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                         HubIndicator(hubUi, gap = QeftoSpace.s) { go(Destination.Hub) }
                         // beta91 (owner): files going between devices, both ways, as a ring that fills. 2.0.1 part 2 (item 3):
                         // that ring became the mark for every job, all sides; a tap grows it into their window.
-                        JobsMark(jobs, jobsUi, gap = QeftoSpace.s)
+                        JobsMark(marked, jobsUi, gap = QeftoSpace.s)
                         // beta25: day, night or follow the phone, right in the top bar.
                         ThemeSwitch(prefs.theme, Modifier.padding(end = QeftoSpace.s).tipAnchor("top.theme")) { value ->
                             store.setPreferences { it.copy(theme = value) }
@@ -423,10 +425,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                 }
             }
             }
-            JobsLayer(jobs, jobsUi, page) { to ->
-                if (to == Destination.HubShare) ShareNav.receive.value = jobs.any { it.kind == JobKind.Receive } && jobs.none { it.kind == JobKind.Send }
-                go(to)
-            }
+            JobsLayer(marked, jobsUi, page, ::go)
             HubWindow(hubUi, jobs, ::go)
             SidesMenu(sides, side) { quiet.set(true); turn(it) }
             // First run: show once how turning sides works.

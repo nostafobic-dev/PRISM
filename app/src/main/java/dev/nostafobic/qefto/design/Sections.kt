@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -43,7 +44,8 @@ import kotlin.math.roundToInt
 /**
  * One section as its own card ([sectionSurface]): the header, then [content] spaced by [spacing]. [icon] leads the
  * header (decorative: the title says it), [value] stands at its end, and [onClick] makes the whole header a row you
- * tap, ending in a chevron, e.g. to open a page.
+ * tap, ending in a chevron, e.g. to open a page. [picture] takes the icon's place with a picture in its own colours
+ * (2.1.0 rc3 list, item 1: the owner's logo on About's first card), as tall as the title and its detail together.
  */
 @Composable
 fun SectionCard(
@@ -54,6 +56,7 @@ fun SectionCard(
     value: String? = null,
     onClick: (() -> Unit)? = null,
     spacing: androidx.compose.ui.unit.Dp = QeftoSpace.m,
+    @DrawableRes picture: Int? = null,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
     val shape = sectionShape()
@@ -61,14 +64,15 @@ fun SectionCard(
         modifier.then(if (LocalOnGlass.current) Modifier else Modifier.entrance()).fillMaxWidth().sectionSurface(shape).padding(QeftoSpace.l),
         verticalArrangement = Arrangement.spacedBy(spacing),
     ) {
-        SectionHeader(title, detail, icon, value, onClick)
+        SectionHeader(title, detail, icon, value, onClick, picture)
         content()
     }
 }
 
 /** [SectionCard]'s header on its own, for a card whose top is laid out by the caller. */
 @Composable
-fun SectionHeader(title: String, detail: String? = null, @DrawableRes icon: Int? = null, value: String? = null, onClick: (() -> Unit)? = null) {
+fun SectionHeader(title: String, detail: String? = null, @DrawableRes icon: Int? = null, value: String? = null, onClick: (() -> Unit)? = null,
+                  @DrawableRes picture: Int? = null) {
     val tap = if (onClick == null) Modifier else Modifier
         .clip(RoundedCornerShape(QeftoRadius.control / 4))
         .qeftoClickable(label = title, shape = RoundedCornerShape(QeftoRadius.control / 4), onClick = onClick)
@@ -80,6 +84,8 @@ fun SectionHeader(title: String, detail: String? = null, @DrawableRes icon: Int?
         // The icon stands beside the title, not halfway down a long detail.
         if (icon != null) QeftoIcon(icon, null, Modifier.align(if (detail.isNullOrBlank()) Alignment.CenterVertically else Alignment.Top).padding(top = QeftoSpace.xxs),
             size = SECTION_ICON, tint = QeftoColors.White)
+        // Untinted and uncut: drawn whole in its square, beside both lines.
+        if (picture != null) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(picture), null, Modifier.size(SECTION_PICTURE))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
             QeftoText(title, style = Qefto.type.headline, modifier = Modifier.semantics { heading() })
             if (!detail.isNullOrBlank()) QeftoText(detail, style = Qefto.type.callout, color = QeftoColors.Muted)
@@ -142,5 +148,7 @@ fun Modifier.sectionSurface(shape: Shape): Modifier = composed {
 
 /** rc16: a section header's icon, and how much lighter a section is than a pop-up's glass in dark and light themes. */
 internal val SECTION_ICON = 22.dp
+/** 2.1.0 rc3 list, item 1: a header's [SectionHeader] picture, about the height of a headline and a callout line. */
+internal val SECTION_PICTURE = 44.dp
 internal const val SECTION_FILM_DARK = 0.06f
 internal const val SECTION_FILM_LIGHT = 0.5f

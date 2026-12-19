@@ -274,15 +274,15 @@ private fun CloudSettingsContent(cloud: Cloud, adding: () -> Unit, addFolder: ()
                 else "Off: QEFTO keeps up to 512 MB of downloaded copies, so recent videos play again sooner, and trims them every few hours.",
                 autoClear, { on -> autoClear = on; dev.nostafobic.qefto.cloud.CopiesAutoClear.setEnabled(context, on)
                     toast.show(if (on) "Downloaded copies will be cleared 10 minutes after you leave QEFTO" else "QEFTO keeps up to 512 MB of downloaded copies") })
-            GlassButton(if (named != null) "Sign out of $named" else "Sign out of Telegram", { logout = true }, Modifier.fillMaxWidth(), icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Danger)
-            Note(if (named != null) "Signing out forgets this account's Telegram session and keys here, and QEFTO shows your other account. Its files stay in Telegram."
-                else "Signing out forgets the Telegram session and the keys here. Your files stay in Telegram.")
         }
         // rc33 (owner: "add a add account button in the bottom of the setting"): another Telegram account, with its
         // own cloud, Safe and passphrase; the accounts here stay signed in.
         if (accounts.size < dev.nostafobic.qefto.cloud.CloudAccounts.MAX)
             GlassButton("Add account", ::add, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, kind = ButtonKind.Secondary)
         else Note("QEFTO keeps up to ${dev.nostafobic.qefto.cloud.CloudAccounts.MAX} accounts. Sign out of one to add another.")
+        // 2.1.0 rc3 list, item 19 (owner): Sign out is no part of This phone: it stands last, below Add account, with no
+        // sentence under it (its confirmation says what signing out does).
+        GlassButton(if (named != null) "Sign out of $named" else "Sign out of Telegram", { logout = true }, Modifier.fillMaxWidth(), icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Danger)
     }
     if (switching) AccountsSheet(dismiss = { switching = false }, add = ::add)
     if (guide) BackgroundGuide { guide = false }

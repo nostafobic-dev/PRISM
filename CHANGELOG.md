@@ -2,6 +2,43 @@
 
 Newest first.
 
+## 2.1.0-rc4 · not built yet
+
+Your rc3 bug list (2026-12-19), in parts; one test APK after part 3 (your Q12). **Part 1:** items 1, 5, 6, 7, 17, 19 and the hub's "Not encrypted" note.
+
+**About (item 1)**
+- Your logo, the folded kingfisher, stands in About's first card in place of the person icon (from your SVG, whole, in its six blues).
+- The paragraph starts "I'm currently 19." (your name and AKA are just above it); the line under the title says "AKA ISeeBlueZz · I made QEFTO".
+- "QEFTO's code ↗" and "My projects ↗" are one under the other, so neither is cut to "QEFTO's code…" any more.
+
+**Library (item 5)**
+- No "0 videos and 0 songs. Other files are in Files." line at the end of the page.
+
+**Pull to refresh (item 6, your Q10)**
+- While a page refreshes (the mark turning, the page greyed) it takes no taps and doesn't scroll; it answers again as soon as the mark lands. The top bar and the tab bar stay usable the whole time. (Since beta94 a tap went through during the refresh.)
+
+**Icons (item 7)**
+- You → Style has no Icons choice any more: every icon is Phosphor Light, for everyone (the selected tab's icon stays filled). If you had picked another style, QEFTO forgets it. Notices keep QEFTO's own icons, as before.
+- The "Your way" tip says Style changes motion and the tab bar.
+
+**The jobs mark (item 17, your Q11)**
+- Files going to or coming from other devices show on the hub mark only ("Sending 45%", and in its window). The jobs mark, its window and its pop-up leave them out.
+
+**Cloud Settings (item 19)**
+- "Sign out of Telegram" (or "Sign out of @name") is out of This phone: it's the last button on the page, below Add account, with no sentence under it (its confirmation still says what signing out does).
+
+**The hub's "Not encrypted" note**
+- On the hub's plain Light page in a browser, the floating note had brown words on a dark brown band (1.9:1). It's Light's cream band again (words 7.4:1); Dark and the themes' pages are as they were (all checked at 4.5:1 or more).
+
+**Test this**
+- You → About: your logo beside "Hi, I'm Farhan", nothing cut at its corner; "AKA ISeeBlueZz · I made QEFTO"; the paragraph starts "I'm currently 19."; both GitHub buttons show their whole names, also with large text.
+- Media → Library: no count line at the bottom.
+- Pull down a Cloud, Files, Library or Hub page to refresh it: while the mark turns, taps on the page do nothing and it won't scroll; the QEFTO mark, the theme switch, You and the tab bar still work. When the mark lands, the page answers at once.
+- You → Style: Motion and Tab bar only. The icons everywhere are thin (Phosphor Light); the tab you're on has its icon filled.
+- Send files from the Hub to another device: the hub mark says "Sending …"; no jobs ring appears and no pop-up. A download or a file copy still shows in the jobs mark as before.
+- Cloud → Settings: scroll to the end: Add account, then Sign out under it; no sentence under Sign out. Signing out still asks first.
+- Open the hub in a browser on a phone or computer set to light mode over Wi-Fi (http://): the "Not encrypted" note at the bottom is a cream band with brown words, easy to read; in dark mode it's the dark band with light words.
+
 ## 2.1.0-rc3 · 2026-12-19 · test build
 
 **2.0.1 is now 2.1.0** (your call, 2026-12-18: a big update). The 2.0.1-rc1 and rc2 test builds below are its first two builds; this is the third, 2.1.0-rc3 (versionCode 354). Signed with your key like rc2, so it installs over it. Not a release: you're still looking for bugs. It holds the cloud's new name and all four parts of the 2.1.0 design.
