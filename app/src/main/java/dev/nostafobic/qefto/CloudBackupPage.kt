@@ -69,6 +69,7 @@ import dev.nostafobic.qefto.design.SectionCard
 import dev.nostafobic.qefto.design.ToggleRow
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
@@ -229,8 +230,8 @@ internal fun BackupPage(cloud: Cloud) {
     val done = transfers.filter { it.state == CloudTransfer.State.Done }.asReversed()
     QeftoLazyPage {
         item(key = "title") {
-            LargeTitle("Backup", if (transfers.isEmpty()) "What's uploading and downloading right now."
-                else "${running.size + waiting.size} active · ${done.size} done · ${failed.size} failed", trailing = accountChip())
+            LargeTitle("Backup", if (transfers.isEmpty()) null else "${running.size + waiting.size} active · ${done.size} done · ${failed.size} failed",
+                trailing = accountChip(), intro = if (transfers.isEmpty()) PageIntro("cloud.backup", "What's uploading and downloading right now.") else null)
         }
         item(key = "views") {
             // 2.0.1 part 2 (item 11): no red dot on Active any more; the top bar's progress mark shows transfers.

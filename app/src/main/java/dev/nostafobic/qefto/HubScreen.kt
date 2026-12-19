@@ -102,6 +102,7 @@ import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoFx
 import dev.nostafobic.qefto.design.rememberQeftoFx
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoPage
 import dev.nostafobic.qefto.ui.shell.SubTabs
 import dev.nostafobic.qefto.ui.shell.Destination
@@ -161,7 +162,7 @@ private fun HubSettingsPage(store: GrabStore, prefs: Preferences, snapshot: HubS
     val number = port.toIntOrNull()
     val valid = number != null && number in 1024..65535
     QeftoPage {
-        LargeTitle("Settings", "How the hub listens and shares.")
+        LargeTitle("Settings", intro = PageIntro("hub.settings", "How the hub listens and shares."))
         SectionCard("Port", detail = "Browsers open http://this-phone:${prefs.hubPort}", icon = R.drawable.ic_wifi) {
             Note("Change it if another app already uses ${Preferences.HUB_PORT}, or your network blocks it. Any number from 1024 to 65535.")
             Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
@@ -219,11 +220,13 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
     var qr by remember { mutableStateOf("") }
     var pairing by remember { mutableStateOf(false) }
     var ending by remember { mutableStateOf<HubPeer?>(null) }
+    // Whether the join form has its address and code (2.1.0 part 3, N5: then Connect is the card's filled button).
+    var joinReady by remember { mutableStateOf(false) }
     val wifi = rememberOnWifi()
     // Pull down to look for the phone's addresses again (Wi-Fi changed, hotspot on, VPN up).
     dev.nostafobic.qefto.design.PullToRefresh({ kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { HubService.current.value?.refresh() } } }) {
     QeftoPage {
-        LargeTitle("Hub", "One phone runs the hub. Nearby phones and browsers connect to it once, then share with each other.")
+        LargeTitle("Hub", intro = PageIntro("hub", "One phone runs the hub. Nearby phones and browsers connect to it once, then share with each other."))
         GlassPanel(Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.card))) {
             // beta53: the state's dot changes colour and rings once when it changes, the words roll over, and the
             // buttons trade places.
@@ -266,7 +269,10 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                         (scaleOut(tween(140), targetScale = 0.85f) + fadeOut(tween(120))) using androidx.compose.animation.SizeTransform(clip = false)
                 }, label = "Hub switch") { off ->
                     when {
-                        off -> GlassButton("Start", { startHub(context); notifications(); fx.start() }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
+                        // 2.1.0 part 3 (N5, N-330): one filled button in the card. Start is it, until the join form below is filled in:
+                        // then Connect is.
+                        off -> GlassButton("Start", { startHub(context); notifications(); fx.start() }, icon = R.drawable.ic_hub,
+                            kind = if (joinReady) ButtonKind.Secondary else ButtonKind.Primary)
                         link != null -> GlassButton("Disconnect", { PhoneSend.disconnect(); toast.show("Disconnected from the hub") }, kind = ButtonKind.Danger)
                         else -> GlassButton("Stop", { HubService.stop(context) }, icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
                     }
@@ -296,7 +302,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                                 GlassButton("Pairing code", { pairing = true }, Modifier.weight(1f), icon = R.drawable.ic_shield, kind = ButtonKind.Primary, enabled = snapshot.ready)
                                 GlassButton("Browser setup", { open(HubInner.Browsers) }, Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Link)
                             }
-                        } else JoinForm()
+                        } else JoinForm { joinReady = it }
                     }
                 }
             }
@@ -407,7 +413,7 @@ internal fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
  * stops at a fingerprint to compare.
  */
 @Composable
-private fun JoinForm() {
+private fun JoinForm(onReady: (Boolean) -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val state by PhoneSend.state.collectAsStateWithLifecycle()
@@ -428,8 +434,11 @@ private fun JoinForm() {
         SectionTitle("Join a hub", "Connect once to the phone that runs the hub: same Wi-Fi, its hotspot, or a VPN.")
         val s = state
         val connecting = s is PhoneSend.State.Connecting
+        val filled = link != null && code.length == 8
+        LaunchedEffect(filled) { onReady(filled) }
         dev.nostafobic.qefto.design.ButtonRow {
-            GlassButton("Scan QR code", scanner.camera, Modifier.weight(1f), icon = R.drawable.ic_scan, kind = ButtonKind.Primary, enabled = !connecting)
+            // 2.1.0 part 3 (N5): not filled; the card's one filled button is Start, or Connect once the form is ready.
+            GlassButton("Scan QR code", scanner.camera, Modifier.weight(1f), icon = R.drawable.ic_scan, enabled = !connecting)
             GlassButton("Screenshot", scanner.picture, Modifier.weight(1f), icon = R.drawable.ic_image, enabled = !connecting)
         }
         GlassField(address, { address = it.trim().take(120); scannedCa = null }, Modifier.fillMaxWidth(), label = "Name or address", placeholder = "${HubName.NAME} or 192.168.1.5",
@@ -457,7 +466,7 @@ private fun WatchPage(go: (Destination) -> Unit) {
     val room by Sharing.room.collectAsStateWithLifecycle()
     val live by Sharing.broadcast.collectAsStateWithLifecycle()
     QeftoPage {
-        LargeTitle("Broadcast", "Watch the hub's videos or live screen, here in QEFTO.")
+        LargeTitle("Broadcast", intro = PageIntro("hub.watch", "Watch the hub's videos or live screen, here in QEFTO."))
         val shown = live
         when {
             room == null -> EmptyState(R.drawable.ic_hub, "Connect to a hub first",
@@ -570,7 +579,7 @@ internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: 
     val platform = HubTrust.Platform.valueOf(platformName)
     val toast = LocalToast.current
     QeftoPage {
-        LargeTitle("Browser setup", "Connect a computer or any browser on the same network.", onBack = back)
+        LargeTitle("Browser setup", onBack = back, intro = PageIntro("hub.browsers", "Connect a computer or any browser on the same network."))
         var pairing by remember { mutableStateOf(false) }
         if (pairing) PairSheet(snapshot) { pairing = false }
         // beta71 (owner, N-161): browsers on Wi-Fi, the hotspot or a VPN use plain http://, so trusting the certificate
@@ -663,7 +672,7 @@ private fun ClipboardPage(snapshot: HubSnapshot, model: HubViewModel, back: (() 
     val toast = LocalToast.current
     var text by rememberSaveable { mutableStateOf("") }
     QeftoPage {
-        LargeTitle(title, "Send text and links between this phone and paired browsers. Cleared when the hub stops.", onBack = back)
+        LargeTitle(title, onBack = back, intro = PageIntro("hub.clipboard", "Send text and links between this phone and paired browsers. Cleared when the hub stops."))
         GlassPanel {
             GlassField(text, { text = it.take(HubBoard.MAX_CHARS) }, label = "Text or link", placeholder = "Type or paste here", singleLine = false)
             dev.nostafobic.qefto.design.ButtonRow {
@@ -780,7 +789,7 @@ internal fun RemotePage(snapshot: HubSnapshot, back: (() -> Unit)?, findVpns: ((
     val usable = links.filter { it.name != WARP_NAME }
     val vpnUrls = usable.map { "http://${it.address}:$port" }.filter { it in snapshot.urls }
     QeftoPage {
-        LargeTitle("Remote access", "Reach this hub away from home. Every device still needs the pairing code from this phone.", onBack = back)
+        LargeTitle("Remote access", onBack = back, intro = PageIntro("hub.remote", "Reach this hub away from home. Every device still needs the pairing code from this phone."))
         GlassPanel {
             SectionTitle("Tailscale", "Your own devices, anywhere")
             Note("Install Tailscale on this phone and on the device you'll use, sign in to both with the same account, then turn this on. Only devices in your own Tailscale network can reach the hub, and Tailscale encrypts everything between them, so browsers use its plain http:// address. ZeroTier and WireGuard work the same way.")

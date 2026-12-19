@@ -63,6 +63,7 @@ import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoFx
 import dev.nostafobic.qefto.design.rememberQeftoFx
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -157,7 +158,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
     }
 
     QeftoPage {
-        LargeTitle("Download", "Paste a link, choose the quality and QEFTO saves it on this phone.")
+        LargeTitle("Download", intro = PageIntro("download", "Paste a link, choose the quality and QEFTO saves it on this phone."))
         GlassPanel(Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.card))) {
             GlassSegmented(MediaTab.entries.map { it to it.label }, tab, { tabName = it.name; info = null; list = null },
                 Modifier.fillMaxWidth(), enabled = !inspecting)

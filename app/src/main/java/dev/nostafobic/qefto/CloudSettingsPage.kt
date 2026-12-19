@@ -52,6 +52,7 @@ import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.SectionTitle
 import dev.nostafobic.qefto.design.SectionCard
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoPage
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
@@ -212,7 +213,7 @@ private fun CloudSettingsContent(cloud: Cloud, adding: () -> Unit, addFolder: ()
     val named = accountNamed(cloud)
     fun add() { if (addAccount(context, toast) != null) adding() }
     QeftoPage {
-        LargeTitle("Settings", "Your account, keys and this phone. The Safe's settings are in the Safe.")
+        LargeTitle("Settings", intro = PageIntro("cloud.settings", "Your account, keys and this phone. The Safe's settings are in the Safe."))
         GlassPanel {
             Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(profile, 60.dp, ring = if (accounts.size > 1) accountColour(cloud.accountId) else null)

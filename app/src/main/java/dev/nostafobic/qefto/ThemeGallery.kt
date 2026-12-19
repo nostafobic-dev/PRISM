@@ -159,8 +159,8 @@ internal fun ThemeChip(look: QeftoLook, chosen: Boolean, modifier: Modifier = Mo
             val density = androidx.compose.ui.platform.LocalDensity.current
             // In dp, not sp: the phone's text size mustn't grow it past the preview.
             val glyph = with(density) { (h * 0.3f).toSp() }
-            QeftoText(if (look.type.caps) "AA" else "Aa", style = type.largeTitle.copy(fontSize = glyph, lineHeight = glyph, letterSpacing = 0.sp),
-                color = p.title, maxLines = 1, modifier = Modifier.align(Alignment.TopStart).padding(start = w * 0.1f, top = h * 0.12f))
+            QeftoText("Aa", style = type.largeTitle.copy(fontSize = glyph, lineHeight = glyph, letterSpacing = 0.sp),
+                color = p.ink, maxLines = 1, modifier = Modifier.align(Alignment.TopStart).padding(start = w * 0.1f, top = h * 0.12f))
             // A little tab bar: the card colour, the accent's pill, two quiet tabs.
             val bar = h * 0.28f
             Row(

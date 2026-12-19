@@ -75,6 +75,7 @@ import dev.nostafobic.qefto.files.PhoneFile
 import dev.nostafobic.qefto.files.PhoneFiles
 import dev.nostafobic.qefto.ui.shell.Destination
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.LocalPageHeader
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
 import dev.nostafobic.qefto.ui.shell.QeftoPage
@@ -126,7 +127,7 @@ internal fun ShareTab(go: (Destination) -> Unit, clipboard: @Composable () -> Un
 @Composable
 private fun ConnectFirst(go: (Destination) -> Unit) {
     QeftoPage {
-        LargeTitle("Share", "Send files to anyone connected to the hub, and get theirs.")
+        LargeTitle("Share", intro = PageIntro("share", "Send files to anyone connected to the hub, and get theirs."))
         EmptyState(R.drawable.ic_link, "Connect first",
             "Start this phone's hub, or join the hub on another phone, in the Hub tab. You pair once; after that, sending needs no code.") {
             GlassButton("Go to Hub", { go(Destination.Hub) }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
@@ -240,8 +241,9 @@ private fun SendPage(onBack: (() -> Unit)?) {
         CompositionLocalProvider(dev.nostafobic.qefto.design.LocalHeaderPin provides outer) {
             QeftoLazyPage {
                 item(key = "title") {
-                    LargeTitle(if (onBack != null) "Send files" else "Share", if (onBack != null) "Pick files to send back while you receive." else
-                        "Pick files, folders or apps, choose who gets them, and send.", onBack = onBack)
+                    LargeTitle(if (onBack != null) "Send files" else "Share", onBack = onBack,
+                        intro = if (onBack != null) PageIntro("share.sendBack", "Pick files to send back while you receive.")
+                        else PageIntro("share.send", "Pick files, folders or apps, choose who gets them, and send."))
                 }
                 item(key = "to") {
                     Column(Modifier.onGloballyPositioned { still?.header = it }, verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
@@ -455,7 +457,7 @@ private fun ReceivedList(onAdd: () -> Unit) {
     fun size(bytes: Long) = Formatter.formatShortFileSize(context, bytes.coerceAtLeast(0))
     Box(Modifier.fillMaxSize()) {
         QeftoPage {
-            LargeTitle("Share", "Files sent to this phone. You're asked first; accepted files are saved in Received.")
+            LargeTitle("Share", intro = PageIntro("share.receive", "Files sent to this phone. You're asked first; accepted files are saved in Received."))
             if (incoming.isEmpty()) EmptyState(R.drawable.ic_download, "Nothing received yet", "Files sent to this phone show here. Tap + to send files back.")
             // rc10 (owner: the incoming card "occupies too much horizontal space"): narrower than the page, centred.
             else GlassPanel(Modifier.padding(horizontal = incomingInset())) {

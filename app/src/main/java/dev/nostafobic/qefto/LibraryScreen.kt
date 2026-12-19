@@ -70,6 +70,7 @@ import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.entrance
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -409,7 +410,7 @@ internal fun LibraryScreen(prefs: Preferences, onPlay: (List<LibraryItem>, Int) 
                 return@QeftoLazyPage
             }
             item(key = "title", contentType = "title") {
-                LargeTitle("Library", "Videos and songs QEFTO downloaded to ${prefs.destination.label}. Tap to play.")
+                LargeTitle("Library", intro = PageIntro("media.library", "Videos and songs QEFTO downloaded to ${prefs.destination.label}. Tap to play."))
             }
             item(key = "kind", contentType = "kind") {
                 GlassSegmented(listOf(LibraryKind.Video to "Videos", LibraryKind.Audio to "Audio"), kind, { kindName = it.name }, Modifier.fillMaxWidth())

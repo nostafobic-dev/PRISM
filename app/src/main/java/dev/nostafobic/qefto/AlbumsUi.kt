@@ -63,6 +63,7 @@ import dev.nostafobic.qefto.photos.Album
 import dev.nostafobic.qefto.photos.AlbumSet
 import dev.nostafobic.qefto.photos.PhotoAlbums
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoPage
 
 /*
@@ -102,8 +103,8 @@ internal fun itemsLabel(n: Int) = if (n == 1) "1 item" else "$n items"
  */
 @Composable
 internal fun AlbumsTitleButton(title: String, onClick: () -> Unit, chip: (@Composable () -> Unit)? = null) {
-    val look = dev.nostafobic.qefto.design.LocalLook.current
-    val shown = if (look.type.caps) title.uppercase() else title
+    // 2.1.0 part 3 (N4): the title as LargeTitle shows it, in sentence case in every theme.
+    val shown = title
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val titleStyle = Qefto.type.largeTitle
     val wordStyle = Qefto.type.label
@@ -249,7 +250,7 @@ internal fun AlbumsEditPage(counts: Map<String, Int>, onBack: () -> Unit, side: 
     var removing by remember { mutableStateOf<String?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
     QeftoPage {
-        LargeTitle("Edit albums", "Names, which albums show, and your own. The Files and Cloud sides share them.", onBack = onBack)
+        LargeTitle("Edit albums", onBack = onBack, intro = PageIntro("albums.edit", "Names, which albums show, and your own. The Files and Cloud sides share them."))
         GlassPanel(spacing = QeftoSpace.xs, contentPadding = androidx.compose.foundation.layout.PaddingValues(QeftoSpace.s)) {
             set.all().forEach { key ->
                 // beta79: an album of your own shows the folders that fill it on this side.

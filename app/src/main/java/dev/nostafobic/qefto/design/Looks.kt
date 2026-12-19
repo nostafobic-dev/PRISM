@@ -103,28 +103,29 @@ private val Lexend = family(R.font.theme_lexend_700 to FontWeight.Bold)
 private val Epilogue = family(R.font.theme_epilogue_800 to FontWeight.ExtraBold)
 
 /**
- * A theme's type: a display face for page titles and dialog titles, a text face for everything else. [caps] sets page
- * titles in capitals, as the condensed display faces in the references are ("RUN LOUDER", "STRONG OPINIONS").
+ * A theme's type: a display face for page titles and dialog titles, a text face for everything else. 2.1.0 part 3 (N4,
+ * N-330): titles are in sentence case in every theme; the capitals Crema, Zest, Pitlane, Gallery, Obsidian and Slate set
+ * (from the references' "RUN LOUDER") are gone.
  */
-enum class ThemeType(val display: FontFamily?, val text: FontFamily?, val weight: FontWeight, val caps: Boolean,
+enum class ThemeType(val display: FontFamily?, val text: FontFamily?, val weight: FontWeight,
     val large: TextUnit, val title: TextUnit, val tracking: TextUnit) {
-    Classic(null, null, FontWeight.Bold, false, 34.sp, 22.sp, (-1.4).sp),
-    CremaType(ArchivoBlack, Archivo, FontWeight.Normal, true, 32.sp, 21.sp, (-0.8).sp),
-    LinenType(BricolageGrotesque, Manrope, FontWeight.ExtraBold, false, 38.sp, 25.sp, (-1.0).sp),
-    MatchaType(Outfit, DmSans, FontWeight.Bold, false, 38.sp, 24.sp, (-1.0).sp),
+    Classic(null, null, FontWeight.Bold, 34.sp, 22.sp, (-1.4).sp),
+    CremaType(ArchivoBlack, Archivo, FontWeight.Normal, 32.sp, 21.sp, (-0.8).sp),
+    LinenType(BricolageGrotesque, Manrope, FontWeight.ExtraBold, 38.sp, 25.sp, (-1.0).sp),
+    MatchaType(Outfit, DmSans, FontWeight.Bold, 38.sp, 24.sp, (-1.0).sp),
     // rc12 (N-276): from the lettering in the owner's mock-ups.
-    ZestType(Rubik, Rubik, FontWeight.Black, true, 44.sp, 24.sp, (-1.0).sp),
-    MuranoType(Sora, Outfit, FontWeight.SemiBold, false, 36.sp, 23.sp, (-0.8).sp),
-    PitlaneType(BarlowCondensed, Barlow, FontWeight.ExtraBold, true, 48.sp, 26.sp, (-0.2).sp),
-    GalleryType(SpaceGrotesk, Jost, FontWeight.Bold, true, 36.sp, 23.sp, (-0.4).sp),
+    ZestType(Rubik, Rubik, FontWeight.Black, 44.sp, 24.sp, (-1.0).sp),
+    MuranoType(Sora, Outfit, FontWeight.SemiBold, 36.sp, 23.sp, (-0.8).sp),
+    PitlaneType(BarlowCondensed, Barlow, FontWeight.ExtraBold, 48.sp, 26.sp, (-0.2).sp),
+    GalleryType(SpaceGrotesk, Jost, FontWeight.Bold, 36.sp, 23.sp, (-0.4).sp),
     // rc19 (N-287): the seven night themes.
-    ObsidianType(Unbounded, HankenGrotesk, FontWeight.SemiBold, true, 30.sp, 20.sp, 0.sp),
-    VelvetType(PlusJakartaSans, Figtree, FontWeight.ExtraBold, false, 38.sp, 25.sp, (-1.0).sp),
-    TideType(Quicksand, NunitoSans, FontWeight.Bold, false, 38.sp, 24.sp, (-0.8).sp),
-    AuroraType(Syne, Inter, FontWeight.Bold, false, 36.sp, 23.sp, (-1.0).sp),
-    IndigoType(Lexend, WorkSans, FontWeight.Bold, false, 36.sp, 23.sp, (-0.8).sp),
-    CognacType(Epilogue, Karla, FontWeight.ExtraBold, false, 36.sp, 23.sp, (-1.0).sp),
-    SlateType(Overpass, PublicSans, FontWeight.ExtraBold, true, 38.sp, 23.sp, 0.2.sp);
+    ObsidianType(Unbounded, HankenGrotesk, FontWeight.SemiBold, 30.sp, 20.sp, 0.sp),
+    VelvetType(PlusJakartaSans, Figtree, FontWeight.ExtraBold, 38.sp, 25.sp, (-1.0).sp),
+    TideType(Quicksand, NunitoSans, FontWeight.Bold, 38.sp, 24.sp, (-0.8).sp),
+    AuroraType(Syne, Inter, FontWeight.Bold, 36.sp, 23.sp, (-1.0).sp),
+    IndigoType(Lexend, WorkSans, FontWeight.Bold, 36.sp, 23.sp, (-0.8).sp),
+    CognacType(Epilogue, Karla, FontWeight.ExtraBold, 36.sp, 23.sp, (-1.0).sp),
+    SlateType(Overpass, PublicSans, FontWeight.ExtraBold, 38.sp, 23.sp, 0.2.sp);
 
     /** The full type set for this theme; Classic is QEFTO's Geist set, unchanged. */
     fun typography(): QeftoTypography {

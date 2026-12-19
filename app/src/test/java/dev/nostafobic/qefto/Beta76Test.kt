@@ -165,9 +165,10 @@ class Beta76Test {
 
     private fun shows(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
 
-    private val downloadPage = "Paste a link, choose the quality"
-    private val queuePage = "Track progress and open saved files"
-    private val settingsPage = "Where downloads go"
+    // 2.1.0 part 3 (N7): words each page shows on every visit (its explanation under the title goes once it's been left).
+    private val downloadPage = "Media link"
+    private val queuePage = "Analyze a link in Download to add your first item"
+    private val settingsPage = "Download presets"
 
     @Test fun swipingMovesBetweenTabsAndStopsAtTheEnds() {
         app(Destination.Download)
@@ -204,7 +205,7 @@ class Beta76Test {
         swipeSideways(left = true)
         assertTrue("the next tab, Clipboard", !shows("Go live") && !shows("Connect to a hub first"))
         swipeSideways(left = false)
-        assertTrue("back on Broadcast, on its first view", shows("Go live") && shows("Stream your videos"))
+        assertTrue("back on Broadcast, on its first view", shows("Go live") && shows("Broadcasting runs on this phone's hub"))
         shot("beta76-views-swipe")
     }
 

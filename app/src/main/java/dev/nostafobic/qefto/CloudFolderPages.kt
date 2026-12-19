@@ -30,6 +30,7 @@ import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
 import kotlinx.coroutines.flow.first
 
@@ -42,7 +43,7 @@ import kotlinx.coroutines.flow.first
 internal fun BackupFolderPage(close: () -> Unit, pick: (java.io.File) -> Unit) {
     val context = LocalContext.current
     val chosen = remember { CameraBackup.settings(context).folders.toSet() }
-    PhoneFolderPage("Choose a folder", "Pick the folder to keep in your cloud, with its subfolders.", chosen, "Backed up", "This folder is already backed up.",
+    PhoneFolderPage("Choose a folder", PageIntro("cloud.backup.folder", "Pick the folder to keep in your cloud, with its subfolders."), chosen, "Backed up", "This folder is already backed up.",
         { folder, top -> if (top) "Back up all of Internal storage" else "Back up ${folder.name}" }, R.drawable.ic_cloud_upload, close, pick)
 }
 
@@ -52,7 +53,7 @@ internal fun BackupFolderPage(close: () -> Unit, pick: (java.io.File) -> Unit) {
  * Folders in [chosen] show [chosenLabel] with a tick; there the button is off unless [toggles] (it then takes it away).
  */
 @Composable
-internal fun PhoneFolderPage(title: String, intro: String, chosen: Set<String>, chosenLabel: String, chosenNote: String,
+internal fun PhoneFolderPage(title: String, intro: PageIntro, chosen: Set<String>, chosenLabel: String, chosenNote: String,
     action: (java.io.File, Boolean) -> String, @DrawableRes icon: Int, close: () -> Unit, pick: (java.io.File) -> Unit, toggles: Boolean = false,
     removeAction: (java.io.File) -> String = { "Stop using ${it.name}" }) {
     val root = dev.nostafobic.qefto.files.PhoneFiles.root
@@ -71,8 +72,8 @@ internal fun PhoneFolderPage(title: String, intro: String, chosen: Set<String>, 
         val isChosen = path in chosen
         dev.nostafobic.qefto.ui.shell.QeftoLazyPage {
             item(key = "title") {
-                LargeTitle(if (top) title else current.name, if (top) intro else path.removePrefix(root.path).trimStart('/').replace("/", " / "),
-                    onBack = { if (top) close() else up() })
+                LargeTitle(if (top) title else current.name, if (top) null else path.removePrefix(root.path).trimStart('/').replace("/", " / "),
+                    onBack = { if (top) close() else up() }, intro = intro.takeIf { top })
             }
             item(key = "pick") {
                 if (isChosen && toggles) GlassButton(removeAction(current), { pick(current) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_close, kind = ButtonKind.Danger)
@@ -102,7 +103,7 @@ internal fun PhoneFolderPage(title: String, intro: String, chosen: Set<String>, 
  * their path of names ("Holiday/Day 1"); the Safe's aren't here.
  */
 @Composable
-internal fun CloudFolderPage(cloud: Cloud, title: String, intro: String, chosen: Set<String>, close: () -> Unit, pick: (String) -> Unit) {
+internal fun CloudFolderPage(cloud: Cloud, title: String, intro: PageIntro, chosen: Set<String>, close: () -> Unit, pick: (String) -> Unit) {
     val index = cloud.engine?.index
     var at by rememberSaveable { mutableStateOf(CloudIndex.ROOT) }
     fun pathOf(id: String) = index?.path(id).orEmpty().joinToString("/") { it.name }
@@ -116,7 +117,8 @@ internal fun CloudFolderPage(cloud: Cloud, title: String, intro: String, chosen:
         val isChosen = path in chosen
         dev.nostafobic.qefto.ui.shell.QeftoLazyPage {
             item(key = "title") {
-                LargeTitle(if (top) title else index?.get(id)?.name.orEmpty(), if (top) intro else path.replace("/", " / "), onBack = { if (top) close() else up() })
+                LargeTitle(if (top) title else index?.get(id)?.name.orEmpty(), if (top) null else path.replace("/", " / "), onBack = { if (top) close() else up() },
+                    intro = intro.takeIf { top })
             }
             if (!top) item(key = "pick") {
                 if (isChosen) GlassButton("Stop using ${index?.get(id)?.name.orEmpty()}", { pick(path) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_close, kind = ButtonKind.Danger)

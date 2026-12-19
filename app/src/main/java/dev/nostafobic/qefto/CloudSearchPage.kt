@@ -41,6 +41,7 @@ import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.MenuItem
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
 import kotlinx.coroutines.launch
 
@@ -121,8 +122,8 @@ internal fun CloudSearchPage(cloud: Cloud, prefs: Preferences, openFolder: (acco
 
     QeftoLazyPage(Modifier.dragSelect(drag, listState), state = listState) {
         item(key = "title") {
-            LargeTitle("Search", if (all) "Find anything in all your accounts' clouds by its name. The Safes aren't searched."
-                else "Find anything in your cloud by its name. The Safe isn't searched.", trailing = accountChip())
+            LargeTitle("Search", trailing = accountChip(), intro = PageIntro("cloud.search", if (all) "Find anything in all your accounts' clouds by its name. The Safes aren't searched."
+                else "Find anything in your cloud by its name. The Safe isn't searched."))
         }
         item(key = "field") {
             GlassField(text, { text = it.take(80) }, Modifier.fillMaxWidth(), placeholder = "File or folder name", leading = R.drawable.ic_search,

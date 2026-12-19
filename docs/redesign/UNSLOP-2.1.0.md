@@ -239,3 +239,33 @@ part 2's below, from `Design2Test`) and `img/texture-day-part2.jpg` (the day wea
   alone would drop it ("do not swap one trend for another like … grain").
 - **Not in part 2:** the hub's plain Light and Dark pages (`hub.css`, their own older look with soft grey glows and
   metal gradients) are left as they are; CAPS titles, one filled button and page explanations are part 3.
+
+## Part 3, done (2026-12-19, N-330)
+
+Picture: `img/before-after-part3.jpg` (the Hub page with the hub off, in the six themes that set titles in capitals and in
+Matcha and Murano, whose titles had their own colour: before above, after below, from `Beta65Test`; in the after row only
+Crema, the first visit, still shows the Hub's explanation). `Design3Test` writes `design3-*.png`.
+
+- **N4, titles.** No capitals in any theme (`ThemeType.caps` is gone; the hub's `--caps` too): Crema, Zest, Pitlane,
+  Gallery, Obsidian and Slate write "Download", not "DOWNLOAD". Page titles are drawn in the text colour (`ink`) in
+  every theme, in the app and on the hub's pages: Pitlane's violet, Matcha's forest and Murano's oxblood went (the night
+  themes' were their text colour since part 1). `palette.title` keeps the second colour for the opening, which ends on
+  the app icon (its tile is that colour). The display faces, their weights
+  and tracking stay; the fonts are part 4. unslop pass 5: "Sentence case everywhere"; pass 2: the accent for what you can
+  act on.
+- **N5, one filled button per card.** A sweep of every `ButtonKind.Primary` in the app found three places with two
+  filled at once: the Hub card with the hub off (Start, Scan QR code, then Connect), the "Keep QEFTO connected" window
+  (Done and Allow) and You (Done and the account card's Connect Telegram, Log in again or Reconnect). Now Start is the Hub
+  card's fill, Scan QR code a `Secondary` like Screenshot beside it, and once the join form has an address and a code,
+  Connect is filled and Start steps back; Done is filled only when its window has nothing else to do. The plan said Scan
+  QR code becomes "the quiet one": in QEFTO's own button kinds (beta80, the owner's "by action") `Quiet` is for leaving
+  (Cancel, Not now), so it's a `Secondary`, the soft tint. unslop pass 6: "One primary action and at most one secondary".
+- **N7, page explanations.** `LargeTitle(intro = PageIntro(key, text))` on 30 pages, every side; `summary` stays for live
+  lines (counts, a folder's path, the account, "To Docs."), which always show. An explanation shows for the whole first
+  visit and is marked read when the page is left (`ui/shell/PageIntros.kt`: the page scaffolds give each page a
+  `PageVisit`, so a list dropping the title's row off screen isn't leaving, and a rotation isn't either). Queue and Backup
+  explain only while empty. Going into a folder counts as leaving a folder picker's top page.
+- **Seen, left as they are:** the broadcast page's small uppercase "eyebrow" with gradient letters and the menu titles in
+  `watch.css` (the hub's own Watch page in a browser, not a page title), and the weights 700–900 of several display faces
+  (unslop: 400–600), which go with the fonts in part 4 if at all. No way to bring the explanations back except clearing
+  QEFTO's data (not asked).

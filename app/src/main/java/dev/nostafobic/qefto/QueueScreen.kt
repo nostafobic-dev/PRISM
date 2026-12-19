@@ -51,6 +51,7 @@ import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.StatusDot
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
 import kotlinx.coroutines.delay
 
@@ -107,7 +108,8 @@ internal fun QueueScreen(jobs: List<DownloadJob>, store: GrabStore, requestNotif
 
     QeftoLazyPage(state = list) {
         item(key = "title", contentType = "title") {
-            LargeTitle("Queue", if (jobs.isEmpty()) "Track progress and open saved files." else "$count active · $completed done · $failed failed")
+            LargeTitle("Queue", if (jobs.isEmpty()) null else "$count active · $completed done · $failed failed",
+                intro = if (jobs.isEmpty()) PageIntro("download.queue", "Track progress and open saved files.") else null)
         }
         item(key = "filter", contentType = "filter") {
             GlassSegmented(QueueFilter.entries.map { it to it.label }, filter, { filterName = it.name }, Modifier.fillMaxWidth())

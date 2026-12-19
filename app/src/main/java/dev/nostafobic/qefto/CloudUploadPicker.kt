@@ -133,9 +133,9 @@ internal fun CloudUploadPicker(cloud: Cloud, prefs: Preferences, target: String,
     dev.nostafobic.qefto.design.PageSwitch(installed, label = "Upload installed apps", forward = { _, to -> to }) { apps ->
     if (apps) dev.nostafobic.qefto.CloudAppsPicker(target, space, where) { installed = false }
     else if (!granted) dev.nostafobic.qefto.AccessGate(title, onBack = close, extra = fromApps)
-    else dev.nostafobic.qefto.PhoneBrowser(prefs, title,
-        if (safe) "To $where. Tap files to pick them, or hold a folder to add all of it, with its folders inside."
-        else "To $where. Tap files to pick them, or hold a folder to send all of it.",
+    else dev.nostafobic.qefto.PhoneBrowser(prefs, title, "To $where.",
+        intro = if (safe) dev.nostafobic.qefto.ui.shell.PageIntro("safe.add", "Tap files to pick them, or hold a folder to add all of it, with its folders inside.")
+        else dev.nostafobic.qefto.ui.shell.PageIntro("cloud.upload", "Tap files to pick them, or hold a folder to send all of it."),
         upload = { files, folders ->
             if (safe) pickedFiles = files to folders
             else if (folders.isEmpty()) { if (files.isNotEmpty()) cloud.uploadFiles(files, target); close() }

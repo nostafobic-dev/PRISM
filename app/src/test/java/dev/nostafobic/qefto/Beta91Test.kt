@@ -357,7 +357,7 @@ class Beta91Test {
         val night = WebThemes.css(QeftoLooks.Cognac, rules)
         assertFalse(day.contains("prefers-color-scheme")); assertFalse(night.contains("prefers-color-scheme"))
         // rc25 (N-295): Zest's page is the generated #F8F4DF (docs/redesign/theme-roles.json), no longer its lemon yellow.
-        assertTrue(day.contains("--accent:#954bf6")); assertTrue(day.contains("--ground:#f8f4df")); assertTrue(day.contains("--caps:uppercase"))
+        assertTrue(day.contains("--accent:#954bf6")); assertTrue(day.contains("--ground:#f8f4df")); assertFalse(day.contains("--caps")) // 2.1.0 part 3 (N4): no capitals
         // 2.1.0 part 1 (N-327): Cognac's 60/30/10 colours (Design1Test).
         assertTrue(night.contains("--accent:#f44657")); assertTrue(night.contains("--ground:#130b07")); assertTrue(night.contains("color-scheme:dark"))
         assertTrue(day.contains("font-family:\"QEFTO Day Display\";src:url(\"/font/theme_rubik_900.ttf\")"))

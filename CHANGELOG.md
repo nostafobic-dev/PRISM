@@ -22,11 +22,11 @@ After rc2, your ask: the cloud PRISM made gets QEFTO's name too.
 
 **The night themes, by your 60 / 30 / 10 rule** (2.1.0 design, part 1 of 4)
 - Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate are rebuilt. **60 %:** the page is near-black with only a hint of the theme's colour. **30 %:** cards, wells, sheets and the tab bar are a lighter dark in the theme's own colour (smoked bronze, plum, deep teal, violet night, navy, leather, blue slate). **10 %:** the accent is as bold as the day themes': molten gold, champagne, cyan, mint, saffron, cherry, signal yellow, with near-black words on it.
-- Page titles are the text colour at night (Obsidian, Velvet and Tide painted them in the accent). The CAPS titles stay until part 3.
+- Page titles are the text colour at night (Obsidian, Velvet and Tide painted them in the accent). (The CAPS went in part 3, below.)
 - Status colours (done, paused, error) are one toned set instead of neon: green, amber and red, and where a theme's accent already is that colour, its neighbour (Cognac's errors are orange beside its cherry; "paused" is orange or yellow beside gold, champagne, saffron and yellow; Aurora's "done" is lime beside its mint). Dark uses the same set; the rest of Dark is unchanged.
 - **The Safe card** is a plain card like the others on the page, in every theme; the colour is only on its lock (violet in Light and Dark).
 - The seven night themes' app icons and launch screens take their new colours.
-- Still to come: titles, buttons and page explanations in part 3; icons and the font in part 4. (The glows and the texture went in part 2, below.)
+- Still to come: icons and the font in part 4. (The glows and the texture went in part 2; titles, buttons and page explanations in part 3, below.)
 - **Your pick:** Host Grotesk (from Mona Sans, Host Grotesk and Schibsted Grotesk, `docs/redesign/img/fonts-2.1.0.jpg`) becomes QEFTO's one text face in part 4; each theme keeps its display face for titles.
 
 **Test this** (night themes)
@@ -50,6 +50,24 @@ After rc2, your ask: the cloud PRISM made gets QEFTO's name too.
 - Close QEFTO and open it: the opening plays on the plain page.
 - Play a song without a cover (a voice note or a plain MP3): a plain card with a note, no colourful gradient, no violet light. A song with a cover lights up as before.
 - Open the hub in a browser while QEFTO is in a night theme: a plain dark page, no texture, no glows. In a day theme: the faint weave.
+
+**Calmer titles, one filled button, explanations once** (2.1.0 design, part 3 of 4)
+- **Titles as they're spelled:** Crema, Zest, Pitlane, Gallery, Obsidian and Slate no longer shout page titles in capitals ("Download", not "DOWNLOAD"), in the app and on the hub's pages in a browser. Each theme keeps its own title font until part 4.
+- **Titles in the text colour in every theme:** Pitlane's titles are carbon instead of violet; Matcha's and Murano's are their text colour (a touch darker). The colour is left for what you can tap.
+- **One filled button per card.** Hub, when the hub is off: **Start** is the filled one; **Scan QR code** is now a soft button like Screenshot beside it. Once you've typed an address and a code to join another hub, **Connect** becomes the filled one and Start steps back.
+- The same rule in two windows: "Keep QEFTO connected" fills **Allow** while Android may still pause QEFTO, and **Done** only after that; **You** fills Connect Telegram, Log in again or Reconnect when the account card shows one, and Done otherwise.
+- **Page explanations once:** the grey line under a page's big title ("Paste a link, choose the quality and QEFTO saves it on this phone.") shows the first time you open that page. Once you leave the page, it's gone for good and only the title is left. 30 pages work this way, on every side.
+- Lines that tell you something live stay on every visit: Queue's and Backup's counts, a folder's path, the number of items or albums, your account's name, "To Docs." on the Upload picker.
+- Scrolling down a long page and back doesn't count as leaving it, and neither does turning the phone; going into a folder of a folder picker does.
+
+**Test this** (titles, buttons, explanations)
+- You → Style: pick Crema, then Pitlane, then (by night) Obsidian or Slate. Page titles read "Download", "Hub", "Cloud"… in normal letters, in the text colour (Pitlane's aren't violet any more). Open the hub in a browser on a computer: its titles aren't in capitals either.
+- Hub, with the hub off: only Start is filled. Type an address (e.g. 192.168.1.5) and an 8-character code under Join a hub: Connect fills and Start goes soft. Clear the code: Start fills again.
+- You (tap your photo) without Telegram connected: Connect Telegram is filled, Done isn't. With the cloud connected and fine: Done is filled.
+- Keep QEFTO connected (Cloud's Set up, or Background beside Reconnect): while Allow shows, Done is soft; once battery optimization is off for QEFTO, Done is filled.
+- After installing, open Download: the grey line under the title is there. Go to Queue and back: it's gone, and it doesn't come back after closing QEFTO. Do the same on a few pages of each side (Hub, Remote access, Files → Clean, Cloud → Settings).
+- Queue and Backup: with nothing in them, the line explains the page the first time; with jobs, they always show "2 active · 1 done · 0 failed".
+- On a long page with an explanation (Files → Apps, Cloud → Search), scroll down and back up: the line is still there until you leave the page. Turn the phone sideways on Download during the first visit: it stays.
 
 ## 2.0.1-rc2 · 2026-12-18 · test build
 

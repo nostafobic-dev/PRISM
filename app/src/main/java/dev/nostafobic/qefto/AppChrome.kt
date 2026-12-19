@@ -761,7 +761,11 @@ internal fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfil
     var privacy by remember { mutableStateOf(false) }
     var guide by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
-    GlassDialog(dismiss, "You", actions = { GlassButton("Done", dismiss, kind = ButtonKind.Primary) }, sectioned = true) {
+    // 2.1.0 part 3 (N5, N-330): one filled button on screen: the account card's own (Connect Telegram, Log in again,
+    // Reconnect) when it shows one, otherwise Done.
+    GlassDialog(dismiss, "You", actions = {
+        GlassButton("Done", dismiss, kind = if (accountAsks(profile, problem, side)) ButtonKind.Secondary else ButtonKind.Primary)
+    }, sectioned = true) {
         YouCards(store, prefs, profile, problem, side, cloudSettings, connect, showTour, { privacy = true }, background = { guide = true }, showAbout = { about = true })
     }
     if (privacy) PrivacyDialog { privacy = false }
@@ -825,6 +829,10 @@ internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfil
  * beside it), and the whole top row is the link to the settings (beta26: not on the Cloud side, whose Settings tab is
  * that page), with its chevron, instead of a caption that looks like a link.
  */
+/** Whether You's account card shows a filled button: Reconnect, Connect Telegram or Log in again. */
+private fun accountAsks(profile: CloudProfile?, problem: CloudProblem?, side: Side): Boolean =
+    (profile != null && problem?.reconnectable() == true) || (side != Side.Cloud && (profile == null || problem == CloudProblem.SignedOut))
+
 @Composable
 private fun AccountCard(profile: CloudProfile?, problem: CloudProblem?, side: Side, cloudSettings: () -> Unit, connect: () -> Unit, background: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current

@@ -144,7 +144,10 @@ internal fun BackgroundGuide(dismiss: () -> Unit) {
         unrestricted = BackgroundSteps.unrestricted(context)
         onPauseOrDispose {}
     }
-    GlassDialog(dismiss, "Keep QEFTO connected", actions = { GlassButton("Done", dismiss, kind = ButtonKind.Primary) }) {
+    // 2.1.0 part 3 (N5, N-330): one filled button: Allow while Android may still pause QEFTO, then Done.
+    GlassDialog(dismiss, "Keep QEFTO connected", actions = {
+        GlassButton("Done", dismiss, kind = if (unrestricted) ButtonKind.Primary else ButtonKind.Secondary)
+    }) {
         GuideSteps(maker, steps, done, unrestricted,
             open = { step ->
                 // The last screen is QEFTO's App info, which every phone has.

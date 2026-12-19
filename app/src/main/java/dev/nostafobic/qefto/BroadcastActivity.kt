@@ -80,6 +80,7 @@ import dev.nostafobic.qefto.design.qeftoFx
 import dev.nostafobic.qefto.design.rememberGlassQuality
 import dev.nostafobic.qefto.design.rememberQeftoFx
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.LocalPagePadding
 import dev.nostafobic.qefto.ui.shell.QeftoPage
 import kotlinx.coroutines.Dispatchers
@@ -219,7 +220,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
     }
 
     QeftoPage {
-        LargeTitle("Broadcast", "Stream your videos or screen to the devices connected to this hub.", onBack = onClose)
+        LargeTitle("Broadcast", onBack = onClose, intro = PageIntro("hub.broadcast", "Stream your videos or screen to the devices connected to this hub."))
         // beta53 (owner: the Hub felt static): the studio moves between its states (hub off, new broadcast, on air)
         // instead of swapping, and the panel that leaves keeps what it showed while it goes.
         val stage = when { hub == null -> 0; broadcast == null -> 1; else -> 2 }

@@ -139,7 +139,6 @@ internal object WebThemes {
             "--mark-filter" to if (look.dark) "invert(1)" else "none",
             "--font-display" to "\"QEFTO $name Display\"", "--font-text" to "\"QEFTO $name Text\"",
             "--display-weight" to type.weight.weight.toString(),
-            "--caps" to if (type.caps) "uppercase" else "none",
             "--tracking" to "%.3fem".format(java.util.Locale.ROOT, type.tracking.value / type.large.value),
         ).joinToString(";") { (k, v) -> "$k:$v" }
     }

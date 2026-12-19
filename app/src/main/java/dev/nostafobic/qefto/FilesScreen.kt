@@ -112,6 +112,7 @@ import dev.nostafobic.qefto.files.installedApks
 import dev.nostafobic.qefto.files.Starred
 import dev.nostafobic.qefto.ui.shell.Destination
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
 import dev.nostafobic.qefto.ui.shell.QeftoPage
 import dev.nostafobic.qefto.ui.shell.SubTabs
@@ -140,7 +141,7 @@ internal fun FilesScreen(store: GrabStore, prefs: Preferences, tab: Destination,
         else -> if (!granted) AccessGate(tab.label) else when (tab) {
             Destination.FilesSearch -> FilesSearchPage(prefs)
             Destination.FilesClean -> CleanPage(prefs)
-            else -> PhoneBrowser(prefs, "Browse", "Everything on this phone, by kind and by folder.",
+            else -> PhoneBrowser(prefs, "Browse", null, intro = PageIntro("files.browse", "Everything on this phone, by kind and by folder."),
                 homeExtra = { LowSpaceTip { go(Destination.FilesClean) } })
         }
     }
@@ -251,11 +252,11 @@ private fun depth(place: String) = when {
 @Composable
 internal fun PhoneBrowser(prefs: Preferences, title: String, summary: String?, upload: ((List<File>, List<File>) -> Unit)? = null,
     uploadLabel: String = "Upload to cloud", onBack: (() -> Unit)? = null, homeExtra: @Composable () -> Unit = {},
-    installedApps: (@Composable (back: () -> Unit) -> Unit)? = null) =
-    BackupMarks { PhoneBrowserContent(prefs, title, summary, upload, uploadLabel, onBack, homeExtra, installedApps) }
+    installedApps: (@Composable (back: () -> Unit) -> Unit)? = null, intro: PageIntro? = null) =
+    BackupMarks { PhoneBrowserContent(prefs, title, summary, intro, upload, uploadLabel, onBack, homeExtra, installedApps) }
 
 @Composable
-private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: String?, upload: ((List<File>, List<File>) -> Unit)?, uploadLabel: String,
+private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: String?, intro: PageIntro?, upload: ((List<File>, List<File>) -> Unit)?, uploadLabel: String,
     onBack: (() -> Unit)?, homeExtra: @Composable () -> Unit, installedApps: (@Composable (back: () -> Unit) -> Unit)?) {
     var place by rememberSaveable { mutableStateOf("home") }
     // rc29: Back returns where a page was opened from (Places → Download back to this home, not Internal storage).
@@ -273,7 +274,7 @@ private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: Stri
     // beta64: into a folder the page comes in from the right; back, from the left (QEFTO's page motion).
     dev.nostafobic.qefto.design.PageSwitch(place, label = "Files place", forward = { from, to -> depth(to) >= depth(from) }) { current ->
         when {
-            current == "home" -> BrowseHome(title, summary, onBack, homeExtra, albums = upload == null, hidden = prefs.showHidden) { open(current, it) }
+            current == "home" -> BrowseHome(title, summary, intro, onBack, homeExtra, albums = upload == null, hidden = prefs.showHidden) { open(current, it) }
             // beta77: Edit albums, from the Albums section (rc37: the Albums page).
             current == ALBUMS_EDIT -> PhoneAlbumsEdit(prefs) { back() }
             // rc37 (owner: albums inside Photos): the Albums page, from the button beside Images' title.
@@ -299,7 +300,7 @@ private fun PhoneBrowserContent(prefs: Preferences, title: String, summary: Stri
 internal enum class ApkView(val label: String) { Files("Not installed"), Installed("Installed") }
 
 @Composable
-private fun BrowseHome(title: String, summary: String?, onBack: (() -> Unit)? = null, extra: @Composable () -> Unit = {}, albums: Boolean = false,
+private fun BrowseHome(title: String, summary: String?, intro: PageIntro?, onBack: (() -> Unit)? = null, extra: @Composable () -> Unit = {}, albums: Boolean = false,
     hidden: Boolean = false, open: (String) -> Unit) {
     val context = LocalContext.current
     val starred by Starred.paths.collectAsState()
@@ -309,7 +310,7 @@ private fun BrowseHome(title: String, summary: String?, onBack: (() -> Unit)? = 
     val space = remember(reload) { PhoneFiles.space() }
     dev.nostafobic.qefto.design.PullToRefresh({ reload++ }) {
     QeftoPage {
-        LargeTitle(title, summary, onBack = onBack)
+        LargeTitle(title, summary, onBack = onBack, intro = intro)
         extra()
         StorageCard(space.first, space.second)
         GroupLabel("Kinds")
@@ -1088,7 +1089,7 @@ private fun FilesSearchPage(prefs: Preferences) {
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val drag = rememberDragSelect(selected, { selecting }) { results.orEmpty().map { SweepEntry(it.path, listOf(it.path)) } }
     QeftoLazyPage(Modifier.dragSelect(drag, listState), state = listState) {
-        item(key = "title") { LargeTitle("Search", "Find any file on this phone by its name.") }
+        item(key = "title") { LargeTitle("Search", intro = PageIntro("files.search", "Find any file on this phone by its name.")) }
         item(key = "field") {
             GlassField(text, { text = it.take(80) }, Modifier.fillMaxWidth(), placeholder = "File name", leading = R.drawable.ic_search,
                 trailing = if (text.isNotEmpty()) ({ dev.nostafobic.qefto.design.PlainIconButton(R.drawable.ic_close, "Clear", { text = "" }) }) else null)
@@ -1158,7 +1159,7 @@ private fun LargeFiles(prefs: Preferences) {
     PruneSelection(selected, files?.map { it.path })
     val chosen = files.orEmpty().filter { it.path in selected }
     QeftoLazyPage {
-        item(key = "title") { LargeTitle("Clean", "Free space: the biggest files, and copies of the same file.") }
+        item(key = "title") { LargeTitle("Clean", intro = PageIntro("files.clean", "Free space: the biggest files, and copies of the same file.")) }
         // 2.0.1 part 5b: an inline tip until it's closed (in either panel).
         item(key = "tip") {
             InlineTip("clean", TipKind.Info, "Nothing goes without asking", "Clean only lists files. Nothing is deleted until you pick it and confirm.")
@@ -1229,7 +1230,7 @@ private fun Duplicates() {
     PruneSelection(selected, groups?.flatten()?.map { it.path })
     val chosen = groups.orEmpty().flatten().filter { it.path in selected }
     QeftoLazyPage {
-        item(key = "title") { LargeTitle("Clean", "Free space: the biggest files, and copies of the same file.") }
+        item(key = "title") { LargeTitle("Clean", intro = PageIntro("files.clean", "Free space: the biggest files, and copies of the same file.")) }
         // 2.0.1 part 5b: an inline tip until it's closed (in either panel).
         item(key = "tip") {
             InlineTip("clean", TipKind.Info, "Nothing goes without asking", "Clean only lists files. Nothing is deleted until you pick it and confirm.")
@@ -1351,7 +1352,7 @@ private fun PhoneAlbumsEdit(prefs: Preferences, onBack: () -> Unit) {
                 albums.sortAgain(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Phone) { albums.phoneItems(context, prefs.showHidden) }
                 toast.show("Sorting your photos again")
             })
-        else PhoneFolderPage("Fill ${set.label(key)}", "Photos in the folders you choose, now and later, go into this album.",
+        else PhoneFolderPage("Fill ${set.label(key)}", PageIntro("albums.fill", "Photos in the folders you choose, now and later, go into this album."),
             set.folders[key].orEmpty().filter { it.startsWith("phone:") }.map { it.removePrefix("phone:") }.toSet(), "Fills this album",
             "This folder fills the album.", { folder, top -> if (top) "Use all of Internal storage" else "Use ${folder.name}" }, R.drawable.ic_albums,
             close = { folderFor = null }, toggles = true, pick = { folder ->
@@ -1403,7 +1404,7 @@ private fun AppsPage(prefs: Preferences) {
     }
 
     QeftoLazyPage {
-        item(key = "title") { LargeTitle("Apps", "Back up your apps' install files to the phone or to QEFTO Cloud.") }
+        item(key = "title") { LargeTitle("Apps", intro = PageIntro("files.apps", "Back up your apps' install files to the phone or to QEFTO Cloud.")) }
         item(key = "tools") {
             GlassPanel {
                 GlassField(text, { text = it.take(60) }, Modifier.fillMaxWidth(), placeholder = "Find an app", leading = R.drawable.ic_search)
@@ -1464,7 +1465,7 @@ internal fun CloudAppsPicker(target: String, space: dev.nostafobic.qefto.cloud.C
         }
     }
     QeftoLazyPage {
-        item(key = "title") { LargeTitle(title, "Their install files go to $where. Tap apps to pick them.", onBack = close) }
+        item(key = "title") { LargeTitle(title, "Their install files go to $where.", onBack = close, intro = PageIntro("files.apps.pick", "Tap apps to pick them.")) }
         item(key = "tools") {
             GlassPanel {
                 GlassField(text, { text = it.take(60) }, Modifier.fillMaxWidth(), placeholder = "Find an app", leading = R.drawable.ic_search)
@@ -1523,7 +1524,7 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
     val context = LocalContext.current
     val toast = LocalToast.current
     QeftoPage {
-        LargeTitle("Settings", "How the Files side shows and cleans your phone.")
+        LargeTitle("Settings", intro = PageIntro("files.settings", "How the Files side shows and cleans your phone."))
         SectionCard("Access", detail = if (granted) "All files access is on" else "All files access is off", icon = R.drawable.ic_shield) {
             Note("Files needs Android's \"All files access\" to see every file. It's the same permission QEFTO uses for custom download folders. Nothing leaves the phone unless you upload it.")
             GlassButton(if (granted) "Review in Android settings" else "Allow in Android settings", {

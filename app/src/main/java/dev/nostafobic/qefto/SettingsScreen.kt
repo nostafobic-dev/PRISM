@@ -49,6 +49,7 @@ import dev.nostafobic.qefto.design.SectionCard
 import dev.nostafobic.qefto.design.ToggleRow
 import dev.nostafobic.qefto.design.liveBlurSupported
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoPage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -83,7 +84,7 @@ fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
     }
 
     QeftoPage {
-        LargeTitle("Settings", "Where downloads go, formats and sign-ins for sites.")
+        LargeTitle("Settings", intro = PageIntro("download.settings", "Where downloads go, formats and sign-ins for sites."))
         SectionCard("Storage", detail = prefs.destination.label, icon = R.drawable.ic_storage) {
             Note("Video downloads go in Video, audio in Audio, received files in Received.")
             GlassButton("Change folder", { chooseFolder = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder)

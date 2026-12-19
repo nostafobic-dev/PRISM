@@ -51,6 +51,7 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoPage
 import kotlinx.coroutines.flow.first
 
@@ -198,7 +199,7 @@ internal fun CloudAlbumsEdit(cloud: Cloud, onBack: () -> Unit) {
             onSortAgain = {
                 if (albums.cloudOpen(cloud)) { albums.sortAgain(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Cloud) { albums.cloudItems(cloud) }; toast.show("Sorting your cloud's photos again") }
             })
-        else CloudFolderPage(cloud, "Fill ${set.label(key)}", "Photos in the folders you choose, now and later, go into this album.",
+        else CloudFolderPage(cloud, "Fill ${set.label(key)}", PageIntro("albums.fill", "Photos in the folders you choose, now and later, go into this album."),
             set.folders[key].orEmpty().filter { it.startsWith("cloud:") }.map { it.removePrefix("cloud:") }.toSet(), close = { folderFor = null }) { path ->
             albums.edit(context) { it.toggleFolder(key, "cloud:$path") }
             folderFor = null

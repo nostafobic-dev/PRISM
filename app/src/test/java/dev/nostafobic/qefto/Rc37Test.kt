@@ -200,21 +200,23 @@ class Rc37Test {
         save(frame(), "rc37-photos-title")
         // A pill with the word, on the title's line, at its end.
         val pill = compose.onAllNodes(hasClickAction() and hasText("Albums")).fetchSemanticsNodes().single().boundsInRoot
-        val title = compose.onAllNodesWithText("PHOTOS").fetchSemanticsNodes().single().boundsInRoot
+        // 2.1.0 part 3 (N4): Pitlane's title is "Photos", no longer in capitals.
+        val title = compose.onAllNodesWithText("Photos").fetchSemanticsNodes().single().boundsInRoot
         assertEquals("the pill is 48 dp to touch", 48f, pill.height / density, 0.6f)
         assertEquals("…centred on the title's line", title.center.y, pill.center.y, 6 * density)
         assertTrue("…after the title", pill.left > title.left)
         compose.onNodeWithText("Albums").performClick()
         assertEquals(1, opened)
-        // Large text and the account chip: the icon alone, so the title isn't squeezed.
-        compose.runOnIdle { scale = 1.6f; chip = true }
+        // Large text and the account chip: the icon alone, so the title isn't squeezed. 2.1.0 part 3 (N4): "Photos" in
+        // sentence case is narrower than "PHOTOS" was, so at 160 % the word still fits; at 200 % it doesn't.
+        compose.runOnIdle { scale = 2f; chip = true }
         compose.mainClock.advanceTimeBy(1_000)
         save(frame(), "rc37-photos-title-large")
         assertTrue("no word when it can't fit", compose.onAllNodesWithText("Albums").fetchSemanticsNodes().isEmpty())
         compose.onNodeWithContentDescription("Albums").assertExistsAndClick()
         assertEquals(2, opened)
-        val big = compose.onAllNodesWithText("PHOTOS").fetchSemanticsNodes().single().boundsInRoot
-        assertTrue("the title keeps one line (${big.height} px, ${title.height} px at 100 %)", big.height < title.height * 2f)
+        val big = compose.onAllNodesWithText("Photos").fetchSemanticsNodes().single().boundsInRoot
+        assertTrue("the title keeps one line (${big.height} px, ${title.height} px at 100 %)", big.height < title.height * 2f * 1.5f)
 
         // The Cloud keeps the Albums page when the account on screen changes, as it does the kinds.
         assertEquals(ALBUMS, samePlace(ALBUMS, null, null, "home"))

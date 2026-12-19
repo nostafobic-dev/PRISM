@@ -97,6 +97,7 @@ import dev.nostafobic.qefto.design.SectionTitle
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoPage
 import kotlinx.coroutines.flow.first
 
@@ -136,7 +137,7 @@ internal fun CloudSetup(cloud: Cloud, phase: CloudPhase) {
     var consent by remember { mutableStateOf(false) }
     QeftoPage {
         // rc33 (N-305 Part B): the account chip (another account while this one starts or signs in), and Cancel while adding one.
-        LargeTitle("Cloud", "Back up and organise files in your own Telegram, encrypted on this phone.", trailing = accountChip())
+        LargeTitle("Cloud", trailing = accountChip(), intro = PageIntro("cloud.signin", "Back up and organise files in your own Telegram, encrypted on this phone."))
         AddingPanel(cloud)
         // Steps slide in from the side they come from; errors on the same step update in place.
         AnimatedContent(

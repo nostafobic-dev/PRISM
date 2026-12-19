@@ -4,7 +4,8 @@
 // (328×600 at DPR 3.9, as ColorOS's larger text does) and a desktop size it checks that the texture layer is in and
 // drawn, that pairing still fits without scrolling and that the texture holds still when the page scrolls (rc21, owner:
 // "remove the texture move when scrolling"; rc18 moved it at a quarter of the page's speed). 2.1.0 part 2 (N2, N3): the
-// night themes have no texture and the named themes' pages no glows. Pictures go to the out folder.
+// night themes have no texture and the named themes' pages no glows. 2.1.0 part 3 (N4): titles in sentence case and the
+// text colour in every theme. Pictures go to the out folder.
 //
 //   ./gradlew … :app:testDebugUnitTest --tests '*Rc18TextureTest*'   (once, to write the themes)
 //   node tools/hub/theme-check.mjs [out-dir]
@@ -41,7 +42,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 
 const sizes = {phone: {width: 411, height: 891, deviceScaleFactor: 1}, zoomed: {width: 328, height: 600, deviceScaleFactor: 3.9}, desktop: {width: 1280, height: 800, deviceScaleFactor: 1}};
 const runs = [["light", "light"], ["zest", "light"], ["murano", "light"], ["pitlane", "light"], ["dark", "dark"],
-  // rc19 (N-287): night themes, Velvet (rc30, N-303: a bold sans now, no longer italic) and one in capitals (Slate).
+  // rc19 (N-287): night themes, Velvet (rc30, N-303: a bold sans now, no longer italic) and Slate (in capitals until 2.1.0 part 3).
   ["obsidian", "dark"], ["velvet", "dark"], ["slate", "dark"]];
 const browser = await chromium.launch();
 let failed = 0;
@@ -75,7 +76,12 @@ for (const [key, scheme] of runs) {
         const button = document.querySelector("#pair-form button[type=submit]").getBoundingClientRect();
         return {url, loaded, size: css.backgroundSize, z: css.zIndex, fixed: css.position, buttonBottom: button.bottom, height: innerHeight,
           scrollable: document.documentElement.scrollHeight > innerHeight + 4, image: css.backgroundImage,
-          glow: getComputedStyle(document.body, "::before").backgroundImage};
+          glow: getComputedStyle(document.body, "::before").backgroundImage,
+          title: (() => { const h = getComputedStyle(document.querySelector("h1"));
+            const ink = getComputedStyle(document.documentElement).getPropertyValue("--ink").trim();
+            const probe = document.createElement("i"); probe.style.color = ink; document.body.append(probe);
+            const inkRgb = getComputedStyle(probe).color; probe.remove();
+            return {transform: h.textTransform, color: h.color, ink: inkRgb}; })()};
       });
       const tag = `${key} ${name}${reducedMotion === "reduce" ? " reduced" : ""}`;
       if (textured) {
@@ -84,6 +90,9 @@ for (const [key, scheme] of runs) {
       } else ok(look && look.image === "none", `${tag}: no texture at night (${look?.image})`);
       // 2.1.0 part 2 (N2): a theme's page has no glows of its colours behind it.
       if (named) ok(look && look.glow === "none", `${tag}: no glows behind the page (${look?.glow?.slice(0, 60)})`);
+      // 2.1.0 part 3 (N4): the title as it's spelled, in the text colour.
+      if (named) ok(look && look.title.transform === "none" && look.title.color === look.title.ink,
+        `${tag}: the title in sentence case and the text colour (${look?.title.transform}, ${look?.title.color} vs ${look?.title.ink})`);
       ok(look && look.buttonBottom <= look.height, `${tag}: pairing fits without scrolling (${Math.round(look?.buttonBottom)} of ${look?.height})`);
       await page.screenshot({path: path.join(out, `${key}-${name}${reducedMotion === "reduce" ? "-reduced" : ""}.png`)});
       // Scrolling: make room to scroll, then the layer is where it was, at the top of the window, its tile unmoved.

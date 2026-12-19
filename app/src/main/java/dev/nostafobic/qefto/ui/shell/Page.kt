@@ -49,11 +49,13 @@ val LocalPageHeader = compositionLocalOf<(@Composable () -> Unit)?> { null }
 fun QeftoPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val scroll = rememberScrollState()
     ReportCollapse(scroll)
-    Column(
-        modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(LocalPagePadding.current),
-        verticalArrangement = Arrangement.spacedBy(QeftoSpace.l),
-        content = content,
-    )
+    CompositionLocalProvider(LocalPageVisit provides rememberPageVisit()) {
+        Column(
+            modifier.fillMaxSize().imePadding().verticalScroll(scroll).padding(LocalPagePadding.current),
+            verticalArrangement = Arrangement.spacedBy(QeftoSpace.l),
+            content = content,
+        )
+    }
 }
 
 /**
@@ -63,13 +65,16 @@ fun QeftoPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.()
 @Composable
 fun QeftoLazyPage(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), content: LazyListScope.() -> Unit) {
     ReportCollapse(state)
-    LazyColumn(
-        modifier.fillMaxSize().imePadding(),
-        state = state,
-        contentPadding = LocalPagePadding.current,
-        verticalArrangement = Arrangement.spacedBy(QeftoSpace.l),
-        content = content,
-    )
+    // 2.1.0 part 3 (N7): the visit belongs to the page, not to the title's row, which a list lets go of off screen.
+    CompositionLocalProvider(LocalPageVisit provides rememberPageVisit()) {
+        LazyColumn(
+            modifier.fillMaxSize().imePadding(),
+            state = state,
+            contentPadding = LocalPagePadding.current,
+            verticalArrangement = Arrangement.spacedBy(QeftoSpace.l),
+            content = content,
+        )
+    }
 }
 
 /** How far a page scrolls before its title counts as gone (beta21: a little further, so small scrolls don't swap names). */
@@ -88,15 +93,17 @@ fun QeftoLazyGridPage(modifier: Modifier = Modifier, state: androidx.compose.fou
         snapshotFlow { if (state.firstVisibleItemIndex > 0) 1f else (state.firstVisibleItemScrollOffset / span).coerceIn(0f, 1f) }
             .collect { collapse.progress = it }
     }
-    androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-        columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(columns),
-        modifier = modifier.fillMaxSize(),
-        state = state,
-        contentPadding = LocalPagePadding.current,
-        horizontalArrangement = Arrangement.spacedBy(spacing),
-        verticalArrangement = Arrangement.spacedBy(spacing),
-        content = content,
-    )
+    CompositionLocalProvider(LocalPageVisit provides rememberPageVisit()) {
+        androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
+            columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(columns),
+            modifier = modifier.fillMaxSize(),
+            state = state,
+            contentPadding = LocalPagePadding.current,
+            horizontalArrangement = Arrangement.spacedBy(spacing),
+            verticalArrangement = Arrangement.spacedBy(spacing),
+            content = content,
+        )
+    }
 }
 
 @Composable
@@ -118,9 +125,15 @@ private fun ReportCollapse(state: LazyListState) {
     }
 }
 
-/** Large title at the top of a page, with an optional back button for nested pages and the tab's header below it. */
+/**
+ * Large title at the top of a page, with an optional back button for nested pages and the tab's header below it.
+ * [summary] is live information about the page (counts, a folder's path, the account) and always shows; [intro] is the
+ * page's explanation, shown until the page has been left once (2.1.0 part 3, N7: [PageIntros]). With both, the
+ * explanation follows the summary on the same line.
+ */
 @Composable
-fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
+fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null,
+    intro: PageIntro? = null) {
     // beta64: in a tab with views, the title and the switch stay still while the view moves (the page motion's pin).
     // beta78 (owner's recordings, chose "control under title"): the switch comes right under the title, so the two are
     // one still band in the same place on every view; each view's own line comes under the switch and moves with it.
@@ -129,15 +142,17 @@ fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = n
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) GlassIconButton(R.drawable.ic_chevron_back, "Back", onBack)
-            // beta65: the theme's title colour, and capitals where its display face is set that way.
-            val look = dev.nostafobic.qefto.design.LocalLook.current
-            QeftoText(if (look.type.caps) title.uppercase() else title, style = Qefto.type.largeTitle, color = Qefto.palette.title,
+            // 2.1.0 part 3 (N4, N-330): sentence case and the text colour in every theme (beta65 set some in capitals and
+            // in the theme's second colour, `palette.title`, which the opening still uses).
+            QeftoText(title, style = Qefto.type.largeTitle, color = Qefto.palette.ink,
                 modifier = Modifier.weight(1f).semantics { heading() })
             trailing?.invoke()
         }
         if (header != null) Column(Modifier.padding(top = QeftoSpace.s, bottom = QeftoSpace.xs)
             .then(if (pin == null) Modifier else Modifier.onGloballyPositioned { pin.header = it })) { header() }
-        if (!summary.isNullOrBlank()) QeftoText(summary, style = Qefto.type.callout, color = QeftoColors.Muted)
+        val explains = intro != null && (LocalPageVisit.current ?: rememberPageVisit()).shows(intro.key)
+        val line = listOfNotNull(summary?.takeIf { it.isNotBlank() }, intro?.text?.takeIf { explains }).joinToString(" ")
+        if (line.isNotEmpty()) QeftoText(line, style = Qefto.type.callout, color = QeftoColors.Muted)
     }
 }
 
