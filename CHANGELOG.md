@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2.1.0-rc4 · not built yet
+## 2.1.0-rc4 · 2026-12-19 · test build
 
 Your rc3 bug list (2026-12-19), in parts; one test APK after part 3 (your Q12). **Part 1:** items 1, 5, 6, 7, 17, 19 and the hub's "Not encrypted" note. **Part 2:** the player's page and controls (items 8, 9, 12, 18) and the unused icon weights. **Part 3:** the player's swipes and moves (items 8, 9, 11, 16, 20, 21, 22), matched to your YouTube recordings.
 
