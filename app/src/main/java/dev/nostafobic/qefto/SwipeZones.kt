@@ -45,7 +45,7 @@ internal fun takeZoneIntro(context: Context): Boolean {
 
 /**
  * The full-screen video's three swipe zones (beta51, owner): brightness on the left, minimize in the middle, volume on
- * the right. The first time full screen opens ([ZONE_INTRO_TIMES]) they show for a moment, and the zone a swipe is in
+ * the right (2.1.0 rc3 list, part 3: a quarter each side, the middle half). The first time full screen opens ([ZONE_INTRO_TIMES]) they show for a moment, and the zone a swipe is in
  * ([active]) lights up while they do. beta52 (owner): after that nothing shows; the zones still work. Draws only;
  * touches pass through. [intro] forces the introduction on or off (screenshot tests).
  */
@@ -63,7 +63,8 @@ internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro
     Row(modifier) {
         VideoZone.entries.forEachIndexed { i, zone ->
             val lit = animateFloatAsState(if (active == zone) 1f else 0f, tween(if (active == zone) 140 else 380), label = "Zone lit")
-            Box(Modifier.weight(1f).fillMaxHeight().drawBehind {
+            // 2.1.0 rc3 list, part 3 (owner's item 16): brightness and volume take the outer quarters, the middle half.
+            Box(Modifier.weight(if (zone == VideoZone.Minimize) 2f else 1f).fillMaxHeight().drawBehind {
                 // beta52: a zone only lights while the introduction shows.
                 val glow = (lit.value * 0.16f + 0.07f) * shown.value
                 if (glow > 0.001f) drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = glow * 0.4f), Color.White.copy(alpha = glow), Color.White.copy(alpha = glow * 0.4f))))

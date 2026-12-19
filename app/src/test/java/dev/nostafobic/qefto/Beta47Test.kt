@@ -117,8 +117,10 @@ class Beta47Test {
         MiniBox.start = false
         val r = MiniBox.rect(1233f, 2673f, 72f, 16f / 9, d)
         assertEquals(1233f - 16 * 3f, r.right, 1f)
-        assertEquals(2673f - 72f - 82 * 3f, r.bottom, 1f)
-        assertEquals(189f * 3, r.width, 2f)
+        assertEquals(2673f - 72f - MiniBox.Lift.value * 3f, r.bottom, 1f)
+        // 2.1.0 rc3 list, part 3: sized from the shell's slot (the screen less 16 dp each side), as the box itself is,
+        // so the picture lands exactly on it (it was sized from the whole width, 15 dp off).
+        assertEquals(MiniBox.size(411.dp - 32.dp, 16f / 9).width.value * 3, r.width, 2f)
     }
 
     @Test fun theVideoGrowsOutOfTheMiniBox() {

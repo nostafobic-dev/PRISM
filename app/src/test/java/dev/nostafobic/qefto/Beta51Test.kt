@@ -112,11 +112,14 @@ class Beta51Test {
         assertEquals(listOf("battery"), BackgroundSteps.of(PhoneMaker.Other, context).map { it.key })
     }
 
-    @Test fun fullScreenSwipeZonesAreThirds() {
+    @Test fun fullScreenSwipeZonesAreQuarters() {
+        // 2.1.0 rc3 list, part 3 (owner's item 16): brightness and volume take the outer quarters (they were thirds).
         assertEquals(VideoZone.Brightness, videoZone(10f, 900f))
-        assertEquals(VideoZone.Brightness, videoZone(299f, 900f))
+        assertEquals(VideoZone.Brightness, videoZone(224f, 900f))
+        assertEquals(VideoZone.Minimize, videoZone(226f, 900f))
         assertEquals(VideoZone.Minimize, videoZone(450f, 900f))
-        assertEquals(VideoZone.Volume, videoZone(601f, 900f))
+        assertEquals(VideoZone.Minimize, videoZone(674f, 900f))
+        assertEquals(VideoZone.Volume, videoZone(676f, 900f))
         assertEquals(VideoZone.Volume, videoZone(890f, 900f))
     }
 

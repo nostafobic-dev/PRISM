@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -261,8 +262,13 @@ internal const val MiniBarDismiss = 0.6f
  */
 internal object MiniBox {
     val Margin = 16.dp
-    /** From the bottom of the screen, above the navigation bar: the shell's tab bar clearance less a small gap. */
-    val Lift = 82.dp
+    /**
+     * From the bottom of the screen, above the navigation bar: the shell's tab bar clearance less a small gap. 2.1.0 rc3
+     * list, part 3: the shell sets it as it places the box (the Meniscus bar stands 22 dp higher than the glass one).
+     */
+    @Volatile var Lift = 82.dp
+    /** Part 3: the box's picture, so the player can take its latest frame as it takes over ([PlayerMorph]). */
+    @Volatile var view: java.lang.ref.WeakReference<android.view.View>? = null
     val shape get() = RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.media)
     /** The left corner instead of the right, after it was dragged there. */
     @Volatile var start = false
@@ -308,7 +314,8 @@ internal object MiniBox {
     /** The box's place in window pixels, on a [width]×[height] px window with [bottomInset] px of navigation bar. */
     fun rect(width: Float, height: Float, bottomInset: Float, aspect: Float, density: androidx.compose.ui.unit.Density): androidx.compose.ui.geometry.Rect =
         with(density) {
-            val size = size(width.toDp(), aspect)
+            // Part 3: the shell's slot is the screen less [Margin] each side, and the box is sized from that.
+            val size = size(width.toDp() - Margin * 2, aspect)
             val w = size.width.toPx()
             val h = size.height.toPx()
             val left = if (start) Margin.toPx() else width - Margin.toPx() - w
@@ -320,11 +327,18 @@ internal object MiniBox {
 /**
  * beta47 (owner, like YouTube's): the video floating in a rounded box of its own shape. Tap or swipe up: the player
  * grows out of it. Drag it sideways: it moves to the other corner. Drag it down: it closes. Pause and close sit on it.
+ *
+ * 2.1.0 rc3 list, part 3 (owner's item 11: "the box's way back is jumpy", "reopening jumps"; N-335): opening follows
+ * the same path as minimizing ([PlayerMorph]), drawn here at once, the app going dark under it, while the player starts;
+ * the player then takes over from wherever the box has got to, at the same pace, and hides it. A swipe up moves the
+ * box along that path under the finger, its top with the finger.
  */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, modifier: Modifier) {
     val context = LocalContext.current
     val haptics = LocalView.current
+    val density = androidx.compose.ui.platform.LocalDensity.current
     val scope = rememberCoroutineScope()
     var start by remember { mutableStateOf(MiniBox.start) }
     val drag = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
@@ -347,34 +361,63 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
     var bounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     var picture by remember { mutableStateOf<android.view.View?>(null) }
     val screen = androidx.compose.ui.platform.LocalWindowInfo.current.containerSize
-    /**
-     * beta89 (owner: drag the box up to open the player, "the video growing under your finger"): how far a drag up has
-     * grown the box, 0 to 1 (1: as wide as the screen, about half way up).
-     */
-    fun rise(at: Offset): Float = if (at.y < 0f && -at.y > kotlin.math.abs(at.x)) (-at.y / (screen.height * 0.45f).coerceAtLeast(1f)).coerceIn(0f, 1f) else 0f
-    fun grownScale(r: Float) = 1f + ((screen.width - 32f * haptics.resources.displayMetrics.density) / bounds.width.coerceAtLeast(1f) - 1f).coerceAtLeast(0f) * r
-    /** Where the box is on the screen now, grown and moved by a drag (bottom-centre is where it grows from). */
-    fun shownRect(at: Offset): androidx.compose.ui.geometry.Rect {
-        val r = rise(at)
-        if (r <= 0f) return bounds
-        val s = grownScale(r)
-        val cx = bounds.center.x + (screen.width / 2f - bounds.center.x) * r
-        val bottom = bounds.bottom + at.y
-        return androidx.compose.ui.geometry.Rect(cx - bounds.width * s / 2f, bottom - bounds.height * s, cx + bounds.width * s / 2f, bottom)
+    val statusTop = androidx.compose.foundation.layout.WindowInsets.statusBarsIgnoringVisibility.getTop(density).toFloat()
+    // Part 3: where the box is on its way to the player's page (1: in its corner; 0: the picture's place on the page).
+    val morph = remember { Animatable(1f) }
+    val pageRect = { PlayerMorph.pageRect(screen.width.toFloat(), screen.height.toFloat(), statusTop, state.aspect, density) }
+    var opening by remember { mutableStateOf(false) }
+    // The player has taken over (it hides the box) or is shrinking into it: the box rests in its corner, unseen.
+    val hidden = MiniBox.incoming
+    LaunchedEffect(hidden) {
+        if (hidden) { opening = false; morph.snapTo(1f); PlayerMorph.rest() }
     }
-    // The box's last frame goes with it (VideoHandoff), so the player's picture never starts black.
-    val expand = { from: androidx.compose.ui.geometry.Rect ->
-        QeftoHaptics.select(haptics)
-        val view = picture
-        if (view != null) VideoHandoff.capture(view, 640) { still -> VideoHandoff.keep(still); PlayerActivity.expand(context, from, state.aspect) }
-        else PlayerActivity.expand(context, from, state.aspect)
-        // Covered by the player by then: back in its corner for when the video comes back to it.
-        scope.launch { delay(700); drag.snapTo(Offset.Zero) }
+    // The box's own marks come in once the player has handed over to it (they're not on the player's picture).
+    val marks = remember { Animatable(if (hidden) 0f else 1f) }
+    LaunchedEffect(hidden) { if (hidden) marks.snapTo(0f) else marks.animateTo(1f, tween(220)) }
+    DisposableEffect(Unit) { onDispose { PlayerMorph.rest() } }
+    /** The path's black over the app and the page's colour under the picture, for the shell to draw under the box. */
+    fun shade(q: Float) {
+        val rect = PlayerMorph.rect(q, pageRect(), bounds)
+        PlayerMorph.scrimShown = if (q < 1f) PlayerMorph.scrim(q) else 0f
+        PlayerMorph.panelTop = rect.bottom
+        PlayerMorph.panelShown = if (q < 1f) PlayerMorph.page(q) else 0f
+    }
+    /**
+     * Opens the player, the box carrying on along the path from where it is ([velocity]: q a second, negative towards
+     * the page) until the player takes over. The box's last frame goes with it (VideoHandoff), so the player's picture
+     * never starts black.
+     */
+    val open = { velocity: Float ->
+        if (!opening) {
+            opening = true
+            QeftoHaptics.select(haptics)
+            val rest = bounds
+            val view = picture
+            if (view != null) VideoHandoff.capture(view, 640) { still -> VideoHandoff.keep(still); PlayerActivity.expand(context, rest, state.aspect) }
+            else PlayerActivity.expand(context, rest, state.aspect)
+            scope.launch {
+                drag.snapTo(Offset.Zero)
+                PlayerMorph.write(morph.value, velocity)
+                morph.animateTo(0f, PlayerMorph.openSpring(), initialVelocity = velocity) { PlayerMorph.write(value, this.velocity); shade(value) }
+                // At the page's place: wait for the player there; if it never comes, back into the corner.
+                delay(2_500)
+                if (opening && !MiniBox.incoming) {
+                    opening = false
+                    morph.animateTo(1f, MiniBox.LandSpring) { shade(value) }
+                    PlayerMorph.rest()
+                }
+            }
+        }
     }
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth()) {
         val box = MiniBox.size(maxWidth, state.aspect)
-        val travel = with(androidx.compose.ui.platform.LocalDensity.current) { (maxWidth - box.width).toPx() }
+        val travel = with(density) { (maxWidth - box.width).toPx() }
         val shape = MiniBox.shape
+        /** How far up the path a drag of [y] px (negative: up) has taken the box, as q. */
+        fun along(y: Float): Float {
+            val reach = (bounds.top - pageRect().top).coerceAtLeast(1f)
+            return (1f + y / reach).coerceIn(0f, 1f)
+        }
         Box(Modifier.align(if (start) Alignment.BottomStart else Alignment.BottomEnd).size(box.width, box.height)
             .onGloballyPositioned { bounds = it.boundsInWindow() }
             .graphicsLayer {
@@ -393,23 +436,24 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
                     shadowElevation = 14.dp.toPx() * t
                     return@graphicsLayer
                 }
-                val r = rise(drag.value)
-                if (r > 0f) {
-                    // Growing up out of its bottom edge towards the middle, under the finger.
-                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 1f)
-                    translationX = (screen.width / 2f - bounds.center.x) * r
-                    translationY = drag.value.y
-                    val g = grownScale(r)
-                    scaleX = g; scaleY = g
-                    this.shape = shape; clip = true
-                    shadowElevation = 14.dp.toPx()
+                val q = morph.value
+                if (q < 1f && bounds.width > 0f && bounds.height > 0f) {
+                    // Part 3: on the path to the player's page, the corners squaring as it grows.
+                    val r = PlayerMorph.rect(q, pageRect(), bounds)
+                    transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
+                    scaleX = r.width / bounds.width
+                    scaleY = r.height / bounds.height
+                    translationX = r.left - bounds.left
+                    translationY = r.top - bounds.top
+                    this.shape = RoundedCornerShape(PlayerMorph.radius(q, this) / scaleX.coerceAtLeast(0.01f)); clip = true
+                    shadowElevation = 14.dp.toPx() * q
+                    alpha = if (hidden) 0f else 1f
                     return@graphicsLayer
                 }
                 translationX = drag.value.x
                 translationY = drag.value.y + gone.value * box.height.toPx()
                 val s = 0.82f + 0.18f * appear.value
                 scaleX = s; scaleY = s
-                val hidden = MiniBox.incoming
                 alpha = if (hidden) 0f else appear.value * (1f - gone.value)
                 shadowElevation = if (hidden) 0f else 14.dp.toPx() * (1f - gone.value)
                 this.shape = shape; clip = true
@@ -417,19 +461,29 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
             .background(Color.Black)
             .pointerInput(c) {
                 var armed = false
+                // Whether this drag moves the box up its path (it went up first) rather than sideways or down, and how far.
+                var up = false
+                var upBy = 0f
+                val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
                 detectDragGestures(
+                    onDragStart = { up = false; upBy = 0f; speed.resetTracking() },
                     onDragEnd = {
                         val (x, y) = drag.value
+                        val v = speed.calculateVelocity().y
                         scope.launch {
                             when {
+                                up -> {
+                                    // Up a fifth of the way, or flicked up: the player opens from here; else back down.
+                                    val reach = (bounds.top - pageRect().top).coerceAtLeast(1f)
+                                    val flick = v <= -PlayerMorph.FLICK_DP_S * density.density && morph.value < 0.98f
+                                    if (v < PlayerMorph.FLICK_DP_S * density.density && (morph.value <= 1f - PlayerMorph.SHARE || flick)) open((v / reach).coerceAtMost(0f))
+                                    else { morph.animateTo(1f, spring(dampingRatio = 0.85f, stiffness = 420f)) { shade(value) }; PlayerMorph.rest() }
+                                }
                                 // Down: away it goes, and playback stops.
                                 y > box.height.toPx() * 0.55f -> {
                                     gone.animateTo(1f, tween(180))
                                     c.stop(); c.clearMediaItems()
                                 }
-                                // Up far enough: the player opens from where the box has grown to; else it settles back.
-                                rise(drag.value) > 0.33f -> expand(shownRect(drag.value))
-                                y < 0f && -y > kotlin.math.abs(x) -> drag.animateTo(Offset.Zero, spring(dampingRatio = 0.8f, stiffness = 420f))
                                 // Past the middle: the other corner.
                                 kotlin.math.abs(x) > travel / 2 -> {
                                     val toStart = x < 0 && !start
@@ -445,23 +499,39 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
                             armed = false
                         }
                     },
-                    onDragCancel = { scope.launch { drag.animateTo(Offset.Zero) } },
+                    onDragCancel = { scope.launch { drag.animateTo(Offset.Zero) }; scope.launch { if (!opening) { morph.animateTo(1f) { shade(value) }; PlayerMorph.rest() } } },
                 ) { change, delta ->
                     change.consume()
+                    if (opening) return@detectDragGestures
+                    speed.addPosition(change.uptimeMillis, change.position)
                     val next = drag.value + delta
-                    val over = next.y > box.height.toPx() * 0.55f || rise(next) > 0.33f || (kotlin.math.abs(next.x) > travel / 2 && rise(next) == 0f)
+                    if (!up && drag.value == Offset.Zero && delta.y < 0f && -delta.y > kotlin.math.abs(delta.x)) up = true
+                    if (up) {
+                        // The box goes up its path, its top with the finger.
+                        upBy = (upBy + delta.y).coerceAtMost(0f)
+                        val q = along(upBy)
+                        val over = q <= 1f - PlayerMorph.SHARE
+                        if (over != armed) { armed = over; QeftoHaptics.threshold(haptics, over) }
+                        scope.launch { morph.snapTo(q); shade(q) }
+                        return@detectDragGestures
+                    }
+                    val over = next.y > box.height.toPx() * 0.55f || kotlin.math.abs(next.x) > travel / 2
                     if (over != armed) { armed = over; QeftoHaptics.threshold(haptics, over) }
                     scope.launch { drag.snapTo(next) }
                 }
             }
-            .pointerInput(c) { detectTapGestures(onTap = { expand(bounds) }) }
+            .pointerInput(c) { detectTapGestures(onTap = { open(0f) }) }
             .semantics { contentDescription = "Open the player: ${state.title}" }) {
             // beta39: only while this screen is in front; beta47: a TextureView, so the rounded corners hold.
-            VideoSurface(c, Modifier.fillMaxSize(), MINI, androidx.lifecycle.Lifecycle.State.RESUMED, texture = true, onView = { picture = it })
+            VideoSurface(c, Modifier.fillMaxSize(), MINI, androidx.lifecycle.Lifecycle.State.RESUMED, texture = true,
+                onView = { picture = it; MiniBox.view = java.lang.ref.WeakReference(it) })
             // beta89: the player's last frame, until the box has its own (no black moment after minimizing).
             HandoffStill(Modifier.fillMaxSize())
-            // rc37: the box's own marks come in over the last part of the glide (they'd be drawn grown before).
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = ((land.value - 0.6f) / 0.4f).coerceIn(0f, 1f) }) {
+            // rc37: the box's own marks come in over the last part of the glide (they'd be drawn grown before). Part 3:
+            // they go as it opens and come in once the player has handed over to it.
+            Box(Modifier.fillMaxSize().graphicsLayer {
+                alpha = ((land.value - 0.6f) / 0.4f).coerceIn(0f, 1f) * ((morph.value - 0.8f) / 0.2f).coerceIn(0f, 1f) * marks.value
+            }) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent, Color(0x55000000)))))
             Box(Modifier.align(Alignment.Center).size(40.dp).background(Color(0x66000000), CircleShape)
                 .qeftoClickable(label = if (state.playing) "Pause" else "Play", shape = CircleShape) {

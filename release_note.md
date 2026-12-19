@@ -1,6 +1,6 @@
 # QEFTO 2.1.0 release notes
 
-> **Draft, as of 2.1.0-rc3 (2026-12-19).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc3). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.1.0-rc4 (2026-12-19).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc4). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now QEFTO.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so QEFTO installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: QEFTO opens the "PRISM Cloud" channel with the same passphrase and renames it "QEFTO Cloud". A phone still on PRISM can't join a QEFTO hub (it's told to install QEFTO), and the other way round.
 
@@ -15,7 +15,9 @@ QEFTO 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **One progress mark for everything that takes time.** Copies, moves, deletes, downloads, uploads, backups and files between devices all show in one round mark at the top. Tap it for a window with every task, how far it is and Cancel (or Cancel all). A task you start first shows a small pop-up with its progress, Hide and Cancel.
 - **The Hub mark shows the hub's activity** (sending, receiving, live), and holding it opens a window with the hub's address, devices and broadcast, and its main buttons.
 - **Solana** in About, for tips.
-- **Videos open on their own page, like YouTube.** The picture sits at the top, upright, with the video's details, quick buttons and time left below it, then your other videos two per row: from your phone, your cloud or the broadcast, wherever you played it from, with a series first. Swipe up (or the corner button) for full screen; swipe down or Back goes one step at a time: full screen, the page, then the small box.
+- **Videos open on their own page, like YouTube.** The picture sits at the top, upright, its colours glowing softly into the page, with its title, one line of details and Audio & subtitles below it (speed, sleep, repeat and the video's details are in ⋯), then your other videos two per row: from your phone, your cloud or the broadcast, wherever you played it from, with a series first; from the Library, your Library's videos first, then the phone's, and they play in that order. Swipe up (or the corner button) for full screen; swipe down or Back goes one step at a time: full screen, the page, then the small box.
+- **The player moves like YouTube's.** Swipe the picture down and it follows your finger into the box in the bottom corner, getting smaller and rounder in one move as the app comes out of the dark; tap or swipe up the box and it grows straight back. Pull the page down by its title for full screen upright. A wide video's page goes dark before the screen turns, so there's no white flash. A fifth of the way is enough for each swipe; changing your mind half-way takes you back.
+- **Previous and Next** sit beside play/pause (a double tap still skips 10 seconds), and "Resumed at … · Start over" sits on the time's row.
 - **Phones pair by proving the code.** Typing a hub's address is now as safe as scanning its QR code, with no fingerprint to compare. The hub also has a name on your network, `qefto.local`, and a new default port, 31125.
 - **Tips.** A short walk the first time you open each side, a small pointer the first time something new is on screen, cards in a few pages, and now and then a tip about something QEFTO can do, never for what you already use. Guide takes you there and rings the spot; You → Tips turns them all off.
 - **Modern fonts** for Matcha, Murano, Gallery, Obsidian, Indigo and Cognac (their serif titles looked old).
@@ -30,7 +32,8 @@ QEFTO 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **One filled button per card,** so the main action is clear (on the Hub card: Start, or Connect once you've typed an address and code).
 - **Page explanations once.** The grey line under a page's title shows on your first visit, then only the title is left. Counts, paths and other live lines always show.
 - **One text face, Host Grotesk,** in every theme and on the hub's pages in a browser. Each theme keeps its own face for titles. Numbers line up in columns, and Latin accents (ą, ł, ő, ş, ř…) match the rest of the text.
-- **Filled selected tab.** With a Phosphor icon style (You → Style → Icons), the selected tab's icon is filled and the others stay outlined.
+- **One icon style, Phosphor Light,** for everyone; the selected tab's icon is filled and the others stay outlined.
+- **Your logo in About.**
 
 ## Fixed
 
@@ -46,6 +49,10 @@ QEFTO 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Cloud card:** the Folder button is gone (make folders in the cloud's explorer). Upload and Sync have more room.
 - **No more red dot for work that's running:** a backup or download no longer leaves a red dot by the QEFTO logo on every side. Red dots only mark what waits for you.
 - **Video player:** seeking by swipe or double tap shows only the loading mark, without the controls flashing, and taps after a double tap keep skipping.
+- **Video player:** an upright video's box no longer flies to the top and vanishes when you minimize it; the box's way back to the page doesn't pause or jump; the picture's edge doesn't shimmer when you pull it down in full screen; paused, a tap hides the controls; on the page, swipes never change brightness or volume, and in full screen those are the outer quarter each side.
+- **Pull to refresh:** the page takes no taps while it refreshes; the bars still work.
+- **Files to and from other devices** show on the Hub mark only, not in the progress mark too.
+- **The hub's "Not encrypted" note** is easy to read on a light page in a browser.
 - **Deleting shows its progress:** deleting a big folder on the phone, or many items in the cloud, shows how far it is and can be cancelled. Cloud deletes are slow on purpose (Telegram's limits); before, nothing showed them.
 - **Photo viewer:** pulling a photo down leaves an empty spot in the grid behind and the photo lands back in it, as in a gallery app.
 - **Video player:** swiping sideways moves through a video by its length and how fast you swipe (a slow swipe for fine steps, a quick one goes further, never more than 8 minutes a swipe), instead of 90 seconds for every video.

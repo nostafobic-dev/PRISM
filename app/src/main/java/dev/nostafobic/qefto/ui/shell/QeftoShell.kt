@@ -12,6 +12,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -270,6 +271,20 @@ private fun BoxScope.Chrome(
         notices()
         GlassToastHost(toast)
     }
+    // 2.1.0 rc3 list, part 3 (N-335): while the floating box opens on its way to the player's page, the app goes dark
+    // under it and the page's colour comes in under the picture ([PlayerMorph]), drawn here, under the box, read in draw.
+    if (mini != null) {
+        val page = QeftoColors.Background
+        Box(Modifier.fillMaxSize().drawBehind {
+            val dark = dev.nostafobic.qefto.PlayerMorph.scrimShown
+            if (dark > 0f) drawRect(androidx.compose.ui.graphics.Color.Black, alpha = dark.coerceIn(0f, 1f))
+            val shown = dev.nostafobic.qefto.PlayerMorph.panelShown
+            if (shown > 0f) drawRect(page, topLeft = androidx.compose.ui.geometry.Offset(0f, dev.nostafobic.qefto.PlayerMorph.panelTop),
+                alpha = shown.coerceIn(0f, 1f))
+        })
+    }
+    // Part 3: the box sits this high above the navigation bar; the player shrinks onto that place (MiniBox.rect).
+    dev.nostafobic.qefto.MiniBox.Lift = TabBarClearance - QeftoSpace.s
     // beta22: the mini player rises out of the tab bar and sinks back into it.
     val shown = remember { androidx.compose.runtime.mutableStateOf<(@Composable (Modifier) -> Unit)?>(null) }
     if (mini != null) shown.value = mini

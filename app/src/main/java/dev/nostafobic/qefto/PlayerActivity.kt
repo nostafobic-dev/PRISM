@@ -102,6 +102,11 @@ class PlayerActivity : ComponentActivity() {
      * (a wide one turns sideways instead). Off: the upright page, the picture at its top.
      */
     private var uprightFull by mutableStateOf(false)
+    /**
+     * 2.1.0 rc3 list, part 3 (owner's item 21): bumped each time the phone is turned sideways while a video is upright
+     * (Android's auto-rotate on): the player then goes full screen itself, the page dark first, so the turn is over black.
+     */
+    private var tilt by androidx.compose.runtime.mutableIntStateOf(0)
     /** Part 3: the page's other videos for the playing one (null while they load). */
     private var shelf by mutableStateOf<Shelf?>(null)
     private var shelfJob: kotlinx.coroutines.Job? = null
@@ -184,6 +189,8 @@ class PlayerActivity : ComponentActivity() {
             // Part 3: upright, a video is on its page unless it was put in full screen there.
             val page = view.video && !landscape && !uprightFull
             LaunchedEffect(fullscreen || (view.video && uprightFull && !landscape)) { immersive(fullscreen || (view.video && uprightFull)) }
+            // Part 3 (owner's item 21): a video's upright screens stay upright; a turn sideways is the player's to make.
+            LaunchedEffect(view.video, landscape, pip) { if (view.video && !landscape && !pip) lockOrientation(false) }
             LaunchedEffect(view.queue.getOrNull(view.index)?.uri, view.index, view.video) { if (view.video) loadShelf() }
             LaunchedEffect(view.queue.getOrNull(view.index)?.uri, view.video) { loadArt() }
             // The player follows the app's theme; the video itself and the controls over it stay dark.
@@ -196,8 +203,13 @@ class PlayerActivity : ComponentActivity() {
                     c == null -> Box(Modifier.fillMaxSize().then(if (growing) Modifier else Modifier.background(Color.Black)))
                     // beta39: the full player's picture wins over the mini player's while this screen is started (PiP too).
                     pip -> VideoSurface(c, Modifier.fillMaxSize().background(Color.Black), FULL, androidx.lifecycle.Lifecycle.State.STARTED)
-                    else -> PlayerUi(view, clock, actions, art, tint, fullscreen, ::thumbnail, fromMini = fromMini, page = page, shelf = shelf, onPick = ::pick) { modifier ->
-                        VideoSurface(c, modifier, FULL, androidx.lifecycle.Lifecycle.State.STARTED)
+                    // 2.1.0 rc3 list, part 3 (owner's items 22 and 11, Q7; N-335): a TextureView, drawn with the rest of
+                    // the screen, so the picture's moves, fades and rounded corners keep in step with its box (a
+                    // SurfaceView is placed apart from the frame and ignores rounded clips: its corner showed past the
+                    // box while pulled, and over the see-through window on the way to the box). PiP keeps a SurfaceView.
+                    else -> PlayerUi(view, clock, actions, art, tint, fullscreen, ::thumbnail, fromMini = fromMini, page = page, shelf = shelf, onPick = ::pick,
+                        tilt = tilt) { modifier ->
+                        VideoSurface(c, modifier, FULL, androidx.lifecycle.Lifecycle.State.STARTED, texture = true)
                     }
                 }
             }
@@ -434,8 +446,11 @@ class PlayerActivity : ComponentActivity() {
                 VideoHandoff.keep(still)
                 MiniBox.handoff = android.os.SystemClock.uptimeMillis()
                 MiniBox.incoming = false
-                finish()
-                leave(0)
+                // 2.1.0 rc3 list, part 3 (owner's item 11: the box vanished): the box shows under the picture, in the same
+                // place, for two frames before this window goes, so there's never a frame with neither.
+                val frames = android.view.Choreographer.getInstance()
+                frames.postFrameCallback { frames.postFrameCallback { if (!isFinishing) { finish(); leave(0) } } }
+                QeftoLog.i("player", "Minimized into the box (shape ${"%.2f".format(java.util.Locale.ROOT, view.aspect)}, frame ${if (still != null) "kept" else "not read"})")
             }
         }
         override fun stop() {
@@ -459,6 +474,7 @@ class PlayerActivity : ComponentActivity() {
                 else -> { uprightFull = false; if (sideways) lockOrientation(false) }
             }
         }
+        override fun uprightFull() { uprightFull = true }
         override fun see(through: Boolean) { runCatching { setTranslucent(through) } }
         override fun frame(maxWidth: Int, done: (android.graphics.Bitmap?) -> Unit) {
             // rc23: ambient mode's copy of the frame showing (PixelCopy; null for a protected video or no picture yet).
@@ -732,6 +748,9 @@ class PlayerActivity : ComponentActivity() {
         // turns between its two sides, being sensor landscape).
         if (!PlayerRotation.followsPhone(rotationLocked)) return
         var sideways = false
+        // Part 3: the phone has been held upright since this started (a video turned sideways only counts after that).
+        var upright = false
+        val video = view.video
         orientationWatch = object : OrientationEventListener(this) {
             override fun onOrientationChanged(angle: Int) {
                 if (angle == ORIENTATION_UNKNOWN) return
@@ -740,6 +759,11 @@ class PlayerActivity : ComponentActivity() {
                 if (fullscreen) {
                     if (landscape) sideways = true
                     if (sideways && portrait && autoRotate()) lockOrientation(false)
+                } else if (video) {
+                    // 2.1.0 rc3 list, part 3 (owner's item 21): a video's page stays upright, as YouTube's, and turned
+                    // sideways the player goes full screen itself: Android turning the light page showed white around it.
+                    if (portrait) upright = true
+                    if (landscape && upright && autoRotate()) { upright = false; tilt++ }
                 } else if (portrait) {
                     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                     disable()

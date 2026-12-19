@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.1.0-rc4 · not built yet
 
-Your rc3 bug list (2026-12-19), in parts; one test APK after part 3 (your Q12). **Part 1:** items 1, 5, 6, 7, 17, 19 and the hub's "Not encrypted" note. **Part 2:** the player's page and controls (items 8, 9, 12, 18) and the unused icon weights.
+Your rc3 bug list (2026-12-19), in parts; one test APK after part 3 (your Q12). **Part 1:** items 1, 5, 6, 7, 17, 19 and the hub's "Not encrypted" note. **Part 2:** the player's page and controls (items 8, 9, 12, 18) and the unused icon weights. **Part 3:** the player's swipes and moves (items 8, 9, 11, 16, 20, 21, 22), matched to your YouTube recordings.
 
 **About (item 1)**
 - Your logo, the folded kingfisher, stands in About's first card in place of the person icon (from your SVG, whole, in its six blues).
@@ -47,6 +47,30 @@ Your rc3 bug list (2026-12-19), in parts; one test APK after part 3 (your Q12). 
 **Icons**
 - The Regular, Bold and Duotone Phosphor icons, unused since part 1, are out of the app (321 files); Light and Fill stay.
 
+**Minimizing into the box (items 8, 11, 20, your Q7; YouTube's 13-34-25)**
+- Swipe the picture down: it comes with your finger, its top under it, staying large at first; the page under it goes down with it and fades to black, then the app behind comes out of the dark. Let go and it carries on, at your finger's speed, getting smaller on its way down to the bottom corner, its corners rounding the whole way in one move; the app is fully lit as it lands, then the box's pause and close come in.
+- A fifth of the way is enough now (it was a third), or a light flick (about half as fast as before).
+- An upright video's box goes to the bottom corner too, at the right size (it flew to the right edge near the top, by the "Videos" header, and then vanished), and every box lands exactly where it stays: the box's place was worked out inside the picture's own area, not the screen, and was 15 dp off in size.
+- The picture is drawn with the rest of the screen now (a TextureView), so it moves, fades and rounds its corners in the same frame as everything around it.
+
+**Opening the box (item 11)**
+- Tap the box: it starts growing up towards the page at once, the app going dark under it, while the player opens; the player then carries on from wherever the box got to, at the same speed, so there's no pause and no jump. Swipe the box up: it moves up the same way under your finger; let go a fifth of the way up (or flick) and it opens, short of that it goes back down.
+
+**Changing your mind (item 16)**
+- Swipe down towards the box and back up in the same move: the video goes back to its page (it used to go full screen). Let go while moving up and it never minimizes.
+
+**Full screen (items 8, 9, 21, 22; YouTube's 13-25-37)**
+- Pull the page down by its title (from the top of the page): the picture goes down with your finger to the middle of the screen, the page fading to black; let go and it's full screen upright, the video in the middle of black. Swipe the picture up and the page comes back.
+- Swipe up on the picture: it follows your finger towards full screen. A tall video fills the screen upright; for a wide one the page goes black and the picture moves to the middle first, then the screen turns, so the turn is over black (there was white round the turning picture: Android's turn takes its background from the screen's edges, and the light page was there). The full-screen button and turning the phone sideways do the same; the page itself stays upright, as YouTube's.
+- A wide video in full screen upright: its full-screen button turns it sideways.
+- Full screen upright (a tall video): a swipe up gives you the page back too, not only a swipe down.
+- Pulling down in sideways full screen: the picture goes down with your finger, square, a little smaller, on black; its edge no longer shimmers (the picture and its rounded frame used to move on different frames, and the picture's corner poked out).
+
+**The picture's swipes (items 8, 9, 16)**
+- On the page there are no brightness or volume swipes any more: anywhere on the picture, down goes to the box and up to full screen.
+- In full screen, brightness and volume are the outer quarter on each side (they were thirds); the middle half is for leaving.
+- Paused, a tap on the picture hides the controls too (they stayed up as long as it was paused); pausing still brings them up.
+
 **The hub's "Not encrypted" note**
 - On the hub's plain Light page in a browser, the floating note had brown words on a dark brown band (1.9:1). It's Light's cream band again (words 7.4:1); Dark and the themes' pages are as they were (all checked at 4.5:1 or more).
 
@@ -62,6 +86,14 @@ Your rc3 bug list (2026-12-19), in parts; one test APK after part 3 (your Q12). 
 - Play a colourful video upright, by night and by day: its colours glow softly into the page under the picture and fade out; the title and the grey line stay easy to read. ⋯ → Ambient mode off: the page is plain.
 - Media → Library → a video: the page shows "Library · Plays first", then "On this phone · Plays after your Library". Let it run to the end of the Library's last video: the next one is the phone's first. Tap a phone video on the page, then press Next: the one after it in the list plays.
 - On the page and in full screen: Previous, play/pause, Next in the middle; no −10/+10 and no 1×. Double tap the right side: "10 seconds" stands where Next is. Tap to hide the controls, tap again: the round buttons come and go without their tops cut.
+- Open a video from Files and swipe the picture down slowly: it follows your finger, large at first, the page going dark, then the app shows through. Let go a fifth of the way down: it flies to the bottom right corner, getting smaller and rounder in one move, and the box stays there with its pause and close. Do it with an upright (tall) video from the Cloud too: same corner, and the box stays.
+- Swipe down a little and let go: it goes back to the page. Swipe down far and back up, then let go: back to the page, not full screen.
+- Tap the box: it grows up to the page at once, no pause. Swipe it up slowly: it comes up under your finger; short of a fifth it goes back down, past it the player opens from there.
+- On the page, pull down from the title: the picture goes to the middle of a black screen. Swipe it up: the page is back.
+- A wide video on the page in Light: swipe up on the picture (or tap full screen, or turn the phone): the page goes black first, then the screen turns, with no white round it. A tall video: swipe up fills the screen upright; swipe up again gives the page back.
+- In sideways full screen, pull the picture down slowly: square, on black, no shimmering edge; let go and you're back on the page.
+- On the page, swipe up and down near the left or right edge of the picture: no brightness or volume. In full screen, brightness and volume work only near the edges (a quarter each side).
+- Pause, then tap the picture: the controls hide; tap again: they're back.
 - Open a video you stopped part-way: "Resumed at … · Start over" shows at the bottom, in the middle of the time's row, for about 5 seconds; Start over goes back to the beginning.
 
 ## 2.1.0-rc3 · 2026-12-19 · test build

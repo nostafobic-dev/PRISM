@@ -84,6 +84,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -227,6 +228,8 @@ internal interface PlayerActions {
     fun pip()
     fun close()
     fun fullscreen(on: Boolean)
+    /** 2.1.0 rc3 list, part 3: full screen upright whatever the video's shape (the page pulled down by its title, as YouTube's). */
+    fun uprightFull() = fullscreen(true)
     /** The item before this one, even late in it (a swipe means the other song, not "start again"). */
     fun previousItem() = previous()
     /** Shrinks the player to the mini player above the tab bar, still playing (beta21). */
@@ -298,6 +301,8 @@ internal fun PlayerUi(
     shelf: Shelf? = null,
     /** A video tapped on the page, and the section it was in. */
     onPick: (ShelfSection, ShelfItem) -> Unit = { _, _ -> },
+    /** 2.1.0 rc3 list, part 3: bumped when the phone is turned sideways on an upright screen (full screen, over black). */
+    tilt: Int = 0,
     surface: @Composable (Modifier) -> Unit,
 ) {
     var options by remember { mutableStateOf(false) }
@@ -337,9 +342,19 @@ internal fun PlayerUi(
     // beta47: a video shrinks onto the floating mini player (1 = there); it starts there when opened from it.
     // beta89 (owner: "the screen flashes between switches"): the page behind shows through while it shrinks or grows
     // (the window is see-through then), instead of a blank page in the theme's colour.
-    val shrink = remember { Animatable(if (fromMini != null) 1f else 0f) }
+    // 2.1.0 rc3 list, part 3 (owner's item 11; N-335): opened from the box, the player starts where the box has got to
+    // on its way up (PlayerMorph: the box starts opening on its own while this window comes up) and carries on at its pace.
+    val opened = remember { if (fromMini != null) PlayerMorph.start() else 0f to 0f }
+    val shrink = remember { Animatable(opened.first) }
     LaunchedEffect(Unit) {
-        if (shrink.value > 0f) shrink.animateTo(0f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.86f, stiffness = 260f))
+        if (fromMini != null) {
+            // Drawn over the box: the box hides, and its window's dark layer goes (this one's own takes over).
+            androidx.compose.runtime.withFrameNanos { }
+            MiniBox.incoming = true
+            PlayerMorph.rest()
+        }
+        if (shrink.value > 0f) shrink.animateTo(0f, PlayerMorph.openSpring(), initialVelocity = opened.second)
+        if (fromMini != null) MiniBox.incoming = false
         actions.settled()
     }
     // beta89: full screen, a swipe down pulls the picture down and in under the finger.
@@ -370,20 +385,24 @@ internal fun PlayerUi(
             if (!latestPage && pull.value != 0f) pull.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f))
         }
     }
-    // The page shrinks into the floating box. [speed] is the pull's speed as the finger let go (unused: the shrink has its own pace).
-    val minimizeVideo: (Float) -> Unit = { _ ->
+    // The page shrinks into the floating box. Part 3 (owner's items 8 and 11, YouTube's 13-34-25; N-335): along the
+    // path the finger started it on (PlayerMorph), from where it was let go, at its speed ([speed]: of the way a second).
+    val minimizeVideo: (Float) -> Unit = { speed ->
         if (!leaving) {
             leaving = true
             QeftoHaptics.select(haptics)
             scope.launch {
                 MiniBox.incoming = true
                 actions.see(true)
-                shrink.animateTo(1f, tween(((1f - shrink.value) * 380).toInt().coerceAtLeast(160), easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                shrink.animateTo(1f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 340f), initialVelocity = speed.coerceIn(0f, 8f))
                 MiniBox.handoff = android.os.SystemClock.uptimeMillis()
                 actions.minimize()
             }
         }
     }
+    // Whether the window was made see-through for a swipe towards the box (and so has to cover the app again after it).
+    val seeing = remember { booleanArrayOf(false) }
+    val covered = { if (!leaving && seeing[0]) { seeing[0] = false; actions.see(false); MiniBox.incoming = false } }
     /** Back, the ⌄ button and the swipe down: one step at a time, full screen → page → box. */
     val leave: (Float) -> Unit = { speed -> if (latestPage) minimizeVideo(speed) else leaveFull(speed) }
     // beta51: the same swipe down is the whole screen upright and the middle third in full screen (VideoStage).
@@ -397,9 +416,9 @@ internal fun PlayerUi(
                         if (over != armed[0]) { armed[0] = over; QeftoHaptics.threshold(haptics, over) }
                         scope.launch { pull.snapTo(progress) }
                     }
-                } else if (progress > 0f || shrink.value > 0f) {
+                } else if (!leaving && (progress > 0f || shrink.value > 0f)) {
                     change.consume()
-                    if (shrink.value == 0f) { MiniBox.incoming = true; actions.see(true) }
+                    if (!seeing[0]) { seeing[0] = true; MiniBox.incoming = true; actions.see(true) }
                     if (over != armed[0]) { armed[0] = over; QeftoHaptics.threshold(haptics, over) }
                     scope.launch { shrink.snapTo(progress) }
                 }
@@ -410,27 +429,100 @@ internal fun PlayerUi(
                     !latestPage && minimize -> leaveFull(speed)
                     !latestPage -> scope.launch { pull.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) }
                     minimize -> minimizeVideo(speed)
-                    // Let go early: it settles back and the window covers the page again.
-                    else -> scope.launch { shrink.animateTo(0f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.8f, stiffness = 500f)); if (!leaving) { actions.see(false); MiniBox.incoming = false } }
+                    // Let go early, or moving back up (item 16): it settles back onto the page and the window covers the app again.
+                    else -> scope.launch { shrink.animateTo(0f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.9f, stiffness = 420f)); covered() }
                 }
             },
-            cancel = { scope.launch { pull.animateTo(0f); shrink.animateTo(0f); if (!leaving) { actions.see(false); MiniBox.incoming = false } } },
+            cancel = { scope.launch { pull.animateTo(0f); shrink.animateTo(0f); covered() } },
         )
     }
+    // 2.1.0 rc3 list, part 3 (N-335): the page (0) to full screen upright (1), moved by a spring or by the finger, and
+    // how far the picture's middle goes between them (px; set by the layout below).
+    val filling = remember { Filling(if (page) 0f else 1f, scope) }
+    val fillReach = remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    val latestWide by androidx.compose.runtime.rememberUpdatedState(view.wide)
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    // Part 3 (owner's items 8 and 21): full screen from the page. A wide video's screen turns sideways; Android's turn
+    // takes its backdrop's colour from the screen's edges, so the light page turned over white. The page goes dark and
+    // the picture to the screen's middle first (as YouTube's dark page does), and the screen turns over black.
+    val goFull: () -> Unit = {
+        QeftoHaptics.select(haptics)
+        scope.launch {
+            if (latestWide && !latestFullscreen) {
+                filling.to(1f).join()
+                actions.fullscreen(true)
+                // The turn didn't come (the phone kept the player upright): the page comes back.
+                delay(1_500)
+                if (latestPage && !latestFullscreen) filling.to(0f)
+            } else actions.fullscreen(true)
+        }
+    }
+    // Part 3: a swipe up the page's picture opens full screen under the finger (item 8)…
+    val toFull = remember {
+        VideoLift(step = { rise -> filling.snap((rise / fillReach.floatValue).coerceIn(0f, 1f)) },
+            end = { go -> if (go) goFull() else filling.to(0f) })
+    }
+    // …and full screen upright gives the page back the same way (item 9: a swipe up too, not only down).
+    val toPage = remember {
+        VideoLift(step = { rise -> filling.snap(1f - (rise / fillReach.floatValue).coerceIn(0f, 1f)) },
+            end = { go -> if (go) { QeftoHaptics.select(haptics); actions.fullscreen(false) } else filling.to(1f) })
+    }
+    // Part 3 (owner's item 8, YouTube's 13-25-37): pulling the page down from its top (the title) takes the picture down
+    // to the screen's middle, the page fading to black, and lets go into full screen upright; back up, it gives way.
+    val titlePull = remember {
+        object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+            var pulled = 0f
+            fun mine(source: androidx.compose.ui.input.nestedscroll.NestedScrollSource) =
+                source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput && latestPage && !leaving
+            override fun onPreScroll(available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+                if (pulled <= 0f || available.y >= 0f || !mine(source)) return Offset.Zero
+                val take = maxOf(available.y, -pulled)
+                pulled += take
+                filling.snap((pulled / fillReach.floatValue).coerceIn(0f, 0.98f))
+                return Offset(0f, take)
+            }
+            override fun onPostScroll(consumed: Offset, available: Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): Offset {
+                if (available.y <= 0f || !mine(source)) return Offset.Zero
+                val over = pulled + available.y >= fillReach.floatValue * PlayerMorph.SHARE
+                if (over != armed[0]) { armed[0] = over; QeftoHaptics.threshold(haptics, over) }
+                pulled += available.y
+                // Short of the end: the page (and the list being pulled) stays composed until the finger lifts.
+                filling.snap((pulled / fillReach.floatValue).coerceIn(0f, 0.98f))
+                return Offset(0f, available.y)
+            }
+            override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+                if (pulled <= 0f) return androidx.compose.ui.unit.Velocity.Zero
+                val flick = PlayerMorph.FLICK_DP_S * density
+                val go = available.y > -flick && (pulled >= fillReach.floatValue * PlayerMorph.SHARE || available.y >= flick)
+                pulled = 0f
+                armed[0] = false
+                if (go) { QeftoHaptics.select(haptics); actions.uprightFull() } else filling.to(0f)
+                return available
+            }
+        }
+    }
+    // Part 3 (item 21): the phone turned sideways with a wide video upright: full screen the same way as the button (a
+    // tall one stays upright).
+    val tilted = remember { intArrayOf(tilt) }
+    LaunchedEffect(tilt) { if (tilt != tilted[0]) { tilted[0] = tilt; if (view.video && view.wide && !fullscreen && !leaving && shrink.value == 0f) goFull() } }
     androidx.activity.compose.BackHandler(enabled = view.video && !leaving) { leave(0f) }
     val openTracks = { tracks = true }
     androidx.compose.runtime.CompositionLocalProvider(LocalOpenTracks provides openTracks) {
     // beta89: a video's black backdrop is drawn by its stage, fading as it shrinks, so the page can show behind it.
-    Box(Modifier.fillMaxSize().then(if (view.video) Modifier else Modifier.background(QeftoColors.Background))) {
+    // Part 3 (owner's item 22; N-335): and black under everything else too, so nothing see-through is left where the
+    // picture was (the full-screen pull showed the picture's corner there); it lifts along the way to the box.
+    Box(Modifier.fillMaxSize().then(if (view.video) Modifier.drawBehind { drawRect(Color.Black, alpha = PlayerMorph.scrim(shrink.value)) }
+        else Modifier.background(QeftoColors.Background))) {
         Box(Modifier.fillMaxSize().graphicsLayer {
             if (view.video) {
                 // beta89: full screen, the swipe down's pull: down and in, rounding at the corners.
+                // Part 3 (owner's item 22: its border shimmered, the picture's corner poking past the rounded box): square,
+                // as YouTube's, the picture going down with the finger and only a little smaller, over black.
                 val p = pull.value
                 if (p > 0f) {
                     translationY = size.height * 0.32f * p
-                    val s = 1f - 0.22f * p
+                    val s = 1f - 0.12f * p
                     scaleX = s; scaleY = s
-                    shape = RoundedCornerShape(24.dp * (p / 0.3f).coerceAtMost(1f)); clip = true
                 }
                 return@graphicsLayer
             }
@@ -451,39 +543,56 @@ internal fun PlayerUi(
                 // 0: the page; 1: the picture fills the screen. Between the page and full screen upright the picture grows
                 // or shrinks into place; a turn of the screen is a cut (N-304), so it's simply there.
                 val target = if (page) 0f else 1f
-                val filled = remember { androidx.compose.runtime.mutableFloatStateOf(target) }
                 val turnedAt = remember { booleanArrayOf(fullscreen) }
-                if (turnedAt[0] != fullscreen) { turnedAt[0] = fullscreen; filled.floatValue = target }
+                if (turnedAt[0] != fullscreen) { turnedAt[0] = fullscreen; filling.snap(target) }
                 val reduced = rememberReducedMotion()
                 LaunchedEffect(target) {
-                    if (reduced) filled.floatValue = target
-                    else if (filled.floatValue != target) androidx.compose.animation.core.animate(filled.floatValue, target,
-                        animationSpec = spring(dampingRatio = 0.9f, stiffness = 420f)) { v, _ -> filled.floatValue = v }
+                    if (reduced) filling.snap(target) else if (filling.value != target) filling.to(target)
                 }
-                val f = filled.floatValue
+                val f = filling.value
+                // Part 3: how far the picture's middle goes from the page's place to the screen's (the pull down on the
+                // title and the swipe up the picture follow the finger by it).
+                val toMiddle = with(density) { (maxHeight / 2 - statusTop - pageHeight / 2).toPx() }.coerceAtLeast(1f)
+                fillReach.floatValue = toMiddle
+                // Part 3 (owner's item 11): where the box is, in the window (it was worked out inside the picture's own
+                // box, which sent an upright video's box up to the top right, by the header).
+                val windowW = constraints.maxWidth.toFloat()
+                val windowH = constraints.maxHeight.toFloat()
+                val navBottom = dev.nostafobic.qefto.design.steadyNavigationBars.getBottom(density).toFloat()
+                val miniTarget = remember(windowW, windowH, navBottom, view.aspect, fromMini) {
+                    fromMini ?: MiniBox.rect(windowW, windowH, navBottom, view.aspect, density)
+                }
+                val boxDrop = { (miniTarget.top - PlayerMorph.pageRect(windowW, windowH, with(density) { statusTop.toPx() }, view.aspect, density).top) * shrink.value }
                 if (f < 1f) {
                     // The page under the picture, in the app's theme; it fades as the picture fills the screen or shrinks away.
+                    // Part 3: it goes down with the picture, to the screen's middle or towards the box, as YouTube's.
                     Box(Modifier.fillMaxSize().padding(top = statusTop + pageHeight)
-                        .graphicsLayer { alpha = ((1f - f) * (1f - shrink.value * 2.2f)).coerceIn(0f, 1f) }
+                        .graphicsLayer {
+                            alpha = ((1f - filling.value) * PlayerMorph.page(shrink.value)).coerceIn(0f, 1f)
+                            translationY = toMiddle * filling.value + boxDrop()
+                        }
                         .background(QeftoColors.Background)) {
                         // Part 2 (owner's item 8, Q5): the picture's colours glow down into the page, as YouTube's.
                         PageGlow(light, view.ambient, Qefto.palette.dark, QeftoColors.Background, QeftoColors.White, QeftoColors.Muted,
                             titleY = with(density) { QeftoSpace.l.toPx() }, noteY = with(density) { (QeftoSpace.l + 48.dp).toPx() },
                             modifier = Modifier.fillMaxWidth().height(pageHeight * PAGE_GLOW_REACH))
                         PlayerPage(view, clock, shelf, pageList, openTracks = openTracks, onPick = onPick,
-                            thumbnail = thumbnail, modifier = Modifier.fillMaxSize())
+                            thumbnail = thumbnail, modifier = Modifier.fillMaxSize().nestedScroll(titlePull))
                     }
                     // Black under the status bar, above the picture, as YouTube's.
-                    Box(Modifier.fillMaxWidth().height(statusTop).graphicsLayer { alpha = (1f - shrink.value).coerceIn(0f, 1f) }.background(Color.Black))
+                    Box(Modifier.fillMaxWidth().height(statusTop).graphicsLayer { alpha = PlayerMorph.page(shrink.value) }.background(Color.Black))
                 }
                 val onPage = f < 0.5f
                 VideoStage(view, clock, actions, surface, light, fullscreen = fullscreen, openOptions = { options = true },
                     minimizer = minimizer,
                     modifier = Modifier.padding(top = statusTop * (1f - f)).fillMaxWidth().height(pageHeight + (maxHeight - pageHeight) * f)
                         .then(if (onPage) Modifier.consumeWindowInsets(WindowInsets.safeDrawing) else Modifier),
-                    shrink = { shrink.value }, fromMini = fromMini, onMinimize = { leave(0f) },
-                    fill = fill, zoomable = zoomable, onFill = { fill = it }, page = onPage,
-                    onSwipeUp = if (page) ({ QeftoHaptics.select(haptics); actions.fullscreen(true) }) else null)
+                    shrink = { shrink.value }, miniTarget = miniTarget, onMinimize = { leave(0f) },
+                    fill = fill, zoomable = zoomable, onFill = { fill = it }, page = page,
+                    // Part 3: on the page a swipe up the picture opens full screen under the finger (items 8, 21); in
+                    // full screen upright, it gives the page back (item 9).
+                    lift = if (page) toFull else if (!fullscreen) toPage else null,
+                    onFullScreen = { goFull() })
             }
             else {
                 Ambient(art, tint, false)
@@ -965,30 +1074,45 @@ private class VideoMinimizer(
 /**
  * rc3 (owner: "the sensitivity of middle screen swipe to minimize the video is too high. A small swipe sometimes
  * minimizes the video by accident"; chose "a third, or a hard flick"): one swipe down the middle of a video, in px.
- * The picture only follows after [DEAD_DP] of travel; letting go minimizes past a third of the screen's [height], or on
- * a firm flick down (at least [FLICK_DP_S]) once it has moved an eighth. It used to go at about an eighth, slowly too.
+ * The picture only follows after [DEAD_DP] of travel.
+ *
+ * 2.1.0 rc3 list, part 3 (owner's item 20: "needs less effort"; item 16; N-335): letting go goes on past a fifth of
+ * [reach] (the picture's way to the box on the page; the screen's height in full screen), or on a flick down
+ * ([PlayerMorph.FLICK_DP_S]) once it has moved [PlayerMorph.FLICK_MIN_DP]; never when it's let go moving back up. It
+ * follows where the finger is now ([travel]: below where it started; [rise]: above it), and [deepest] remembers how far
+ * down it went, so a swipe down and back up is never taken for a swipe up.
  */
-internal class MinimizeSwipe(private val height: Float, private val density: Float) {
-    var travel = 0f
+internal class MinimizeSwipe(val reach: Float, private val density: Float) {
+    private var net = 0f
+    /** How far below its start the finger is, px (0 above it). */
+    val travel: Float get() = net.coerceAtLeast(0f)
+    /** How far above its start the finger is, px (0 below it). */
+    val rise: Float get() = (-net).coerceAtLeast(0f)
+    /** The furthest below its start it has been. */
+    var deepest = 0f
         private set
 
-    fun add(dy: Float) { travel = (travel + dy).coerceAtLeast(0f) }
+    fun add(dy: Float) { net += dy; deepest = maxOf(deepest, travel) }
 
     /** Travel past the dead zone: what the picture follows. */
     val moved: Float get() = (travel - DEAD_DP * density).coerceAtLeast(0f)
 
-    /** Past the line where letting go, even slowly, minimizes. */
-    val over: Boolean get() = moved >= height / 3f
+    /** Past the line where letting go, even slowly, goes on. */
+    val over: Boolean get() = moved >= reach * PlayerMorph.SHARE
 
-    /** Whether letting go with this downward speed (px/s) minimizes. */
-    fun minimizes(velocityY: Float): Boolean = over || (moved >= height / 8f && velocityY >= FLICK_DP_S * density)
+    /** Whether letting go with this downward speed (px/s) goes on. */
+    fun minimizes(velocityY: Float): Boolean = when {
+        velocityY <= -PlayerMorph.FLICK_DP_S * density -> false
+        else -> over || (moved >= PlayerMorph.FLICK_MIN_DP * density && velocityY >= PlayerMorph.FLICK_DP_S * density)
+    }
 
-    /** The picture's pull for [reach] px of travel to the box, 0…1. */
+    /** The picture's pull for [reach] px of travel, 0…1. */
     fun progress(reach: Float): Float = (moved / reach.coerceAtLeast(1f)).coerceIn(0f, 1f)
 
     companion object {
-        const val DEAD_DP = 24f
-        const val FLICK_DP_S = 1_600f
+        /** Part 3: 12 dp (it was 24): the picture follows the finger almost at once, as YouTube's. */
+        const val DEAD_DP = 12f
+        const val FLICK_DP_S = PlayerMorph.FLICK_DP_S
     }
 }
 
@@ -999,8 +1123,10 @@ internal class MinimizeSwipe(private val height: Float, private val density: Flo
 internal enum class VideoZone { Brightness, Minimize, Volume }
 
 internal fun videoZone(x: Float, width: Float): VideoZone = when {
-    x < width / 3f -> VideoZone.Brightness
-    x > width * 2f / 3f -> VideoZone.Volume
+    // 2.1.0 rc3 list, part 3 (owner's item 16: "smaller brightness/volume areas"): the outer quarters, the middle half
+    // for leaving (it was the outer thirds). The double tap keeps its thirds.
+    x < width / 4f -> VideoZone.Brightness
+    x > width * 3f / 4f -> VideoZone.Volume
     else -> VideoZone.Minimize
 }
 
@@ -1111,6 +1237,32 @@ internal class EaseToRest(private val start: Float) : androidx.compose.animation
     override fun hashCode() = start.hashCode()
 }
 
+/**
+ * 2.1.0 rc3 list, part 3 (N-335): the player between its page (0) and full screen upright (1), moved by a spring
+ * ([to]) or by the finger ([snap]); a new move stops the one before.
+ */
+@Stable
+internal class Filling(start: Float, private val scope: kotlinx.coroutines.CoroutineScope) {
+    private val state = androidx.compose.runtime.mutableFloatStateOf(start)
+    val value: Float get() = state.floatValue
+    private var job: kotlinx.coroutines.Job? = null
+
+    fun snap(to: Float) { job?.cancel(); state.floatValue = to }
+
+    fun to(target: Float, velocity: Float = 0f): kotlinx.coroutines.Job {
+        job?.cancel()
+        return scope.launch {
+            androidx.compose.animation.core.animate(state.floatValue, target, velocity, spring(dampingRatio = 0.9f, stiffness = 420f)) { v, _ -> state.floatValue = v }
+        }.also { job = it }
+    }
+}
+
+/**
+ * Part 3: a swipe up the picture that moves it between the page and full screen under the finger: each move with how
+ * far up it has gone ([step], px), and the finger lifting ([end]: whether it goes on, [swipeUpFullScreen]).
+ */
+internal class VideoLift(val step: (rise: Float) -> Unit, val end: (go: Boolean) -> Unit)
+
 /** rc23: "Zoomed to fill" or "Original", over the video for a moment (and read out by screen readers). */
 @Composable
 private fun ZoomNote(text: String, modifier: Modifier) {
@@ -1130,12 +1282,17 @@ private fun ZoomNote(text: String, modifier: Modifier) {
 @Composable
 private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActions, surface: @Composable (Modifier) -> Unit,
     light: AmbientLight, fullscreen: Boolean, openOptions: () -> Unit, modifier: Modifier, minimizer: VideoMinimizer? = null,
-    shrink: () -> Float = { 0f }, fromMini: androidx.compose.ui.geometry.Rect? = null, onMinimize: () -> Unit = actions::minimize,
+    shrink: () -> Float = { 0f },
+    /** 2.1.0 rc3 list, part 3: where the floating box is, in the window (the picture shrinks onto it). */
+    miniTarget: androidx.compose.ui.geometry.Rect = androidx.compose.ui.geometry.Rect.Zero,
+    onMinimize: () -> Unit = actions::minimize,
     fill: Boolean = false, zoomable: Boolean = false, onFill: (Boolean) -> Unit = {},
     /** 2.0.1 part 3: the picture at the top of the upright page (smaller controls, the title on the page below). */
     page: Boolean = false,
-    /** Part 3: a swipe up the middle third (the page's way into full screen); null: none. */
-    onSwipeUp: (() -> Unit)? = null) {
+    /** Part 3 (rc3 list): a swipe up the middle, under the finger (the page's way into full screen, and back); null: none. */
+    lift: VideoLift? = null,
+    /** Part 3: the full-screen button (the page, or a wide video upright: the screen turns over black first). */
+    onFullScreen: () -> Unit = { actions.fullscreen(true) }) {
     var chrome by remember { mutableStateOf(true) }
     var poke by remember { mutableIntStateOf(0) }
     var scrubbing by remember { mutableStateOf(false) }
@@ -1149,7 +1306,12 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     LaunchedEffect(chrome, view.playing, poke, scrubbing, resume >= 0) {
         if (chrome && view.playing && !scrubbing && resume < 0) { delay(3_200); chrome = false }
     }
+    // 2.1.0 rc3 list, part 3 (owner's item 8: "a tap on the picture hides the controls when paused too"): a pause brings
+    // them up, and a tap then hides them; they used to stay up as long as it was paused.
+    LaunchedEffect(view.playing, view.buffering) { if (!view.playing && !view.buffering) chrome = true }
     val wash = remember { SeekWash() }
+    // Where the picture is on the page (window px, before it moves), for its way to the box.
+    var videoBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     // beta79: where the subtitles and the seek bar are, so the subtitles clear the seek bar and no more.
     val cueLift = remember { CueLift() }
     val scope = rememberCoroutineScope()
@@ -1172,7 +1334,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     // Part 3 (owner: a seek by swipe or double tap "shows only the loading mark, never the whole controls flashing"):
     // the player isn't playing while it loads after a jump, which used to bring every control up for a moment; only a
     // pause by the user does now. The loading mark shows on its own (below).
-    val showChrome = (chrome || (!view.playing && !view.buffering) || scrubbing) && !locked
+    val showChrome = (chrome || scrubbing) && !locked
     val reduced = rememberReducedMotion()
     // rc23: where each touch went down, and the bands at the screen's edges where the system's own swipes start.
     val downY = remember { FloatArray(1) }
@@ -1205,7 +1367,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
 
     BoxWithConstraints(
         // beta89: black over the page, fading as the picture shrinks so the real page shows (the window is see-through then).
-        modifier.drawBehind { drawRect(Color.Black, alpha = (1f - shrink()).coerceIn(0f, 1f)) }
+        // Part 3: it goes with the page, by the middle of the way, so the app shows round the picture as it shrinks.
+        modifier.drawBehind { drawRect(Color.Black, alpha = PlayerMorph.page(shrink())) }
             .then(if (locked) Modifier.pointerInput("locked") {
                 // beta43: locked, a tap only brings up the unlock button.
                 // beta47: a tap shows or hides the overlay; a swipe only shows it; the slider's own touches are its own.
@@ -1292,17 +1455,27 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 // rc23 (owner: "when I try to pull down the control center or notification panel, the volume/brightness
                 // changes"): a swipe that starts at the top or bottom edge is the system's, and does nothing here (no zone).
                 var zone: VideoZone? = VideoZone.Volume
-                var swipe = MinimizeSwipe(size.height.toFloat(), density)
-                // Part 3: how far the middle third's swipe has gone up (the page's swipe into full screen).
+                // 2.1.0 rc3 list, part 3: on the page the swipe down's length is the picture's way to the box (its top
+                // follows the finger); in full screen, the screen's height (a fifth of it leaves, item 20).
+                fun reach() = if (page) (miniTarget.top - videoBounds.top).coerceAtLeast(size.height.toFloat()) else size.height.toFloat()
+                var swipe = MinimizeSwipe(reach(), density)
+                // Part 3: how far the middle's swipe has gone up (the page's swipe into full screen, and back).
                 var rise = 0f
+                var first = true
                 val speed = androidx.compose.ui.input.pointer.util.VelocityTracker()
                 detectVerticalDragGestures(
                     onDragStart = { o ->
-                        zone = if (systemSwipe(size.height)) null
-                            else videoZone(o.x, size.width.toFloat()).let { if (it == VideoZone.Minimize && minimizer == null) VideoZone.Volume else it }
-                        activeZone = zone
-                        swipe = MinimizeSwipe(size.height.toFloat(), density)
+                        // Part 3 (owner's item 9): on the page, no brightness or volume: only the swipes to the box and to
+                        // full screen.
+                        zone = when {
+                            systemSwipe(size.height) -> null
+                            page && minimizer != null -> VideoZone.Minimize
+                            else -> videoZone(o.x, size.width.toFloat()).let { if (it == VideoZone.Minimize && minimizer == null) VideoZone.Volume else it }
+                        }
+                        activeZone = zone.takeUnless { page }
+                        swipe = MinimizeSwipe(reach(), density)
                         rise = 0f
+                        first = true
                         speed.resetTracking()
                         if (zone != null && zone != VideoZone.Minimize) {
                             // 2.0.1 part 5: the zones' tip is for those who haven't used them.
@@ -1313,24 +1486,34 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         }
                     },
                     onDragEnd = { level = null; activeZone = null; if (zone == VideoZone.Minimize) speed.calculateVelocity().y.let { v ->
-                        val up = onSwipeUp
-                        if (up != null && swipeUpFullScreen(rise, swipe.travel, v, density)) { minimizer?.cancel(); up() }
-                        else {
+                        val up = lift
+                        // Part 3 (owner's item 16): a swipe that went down first never counts as one up (down to the box
+                        // and back up mid-way went to full screen); it settles back on the page instead.
+                        if (up != null && rise > 0f && swipe.deepest <= MinimizeSwipe.DEAD_DP * density) {
+                            minimizer?.cancel()
+                            up.end(swipeUpFullScreen(rise, swipe.deepest, v, density))
+                        } else {
                             val goes = swipe.minimizes(v)
                             if (goes) Tips.used(tipContext, "minimize")
-                            minimizer?.end(goes, (v / (size.height * 0.6f)).coerceAtLeast(0f))
+                            // The pull's speed, as a share of its way a second (the box's path on the page).
+                            minimizer?.end(goes, (v / (if (page) swipe.reach else size.height * 0.6f)).coerceAtLeast(0f))
                         } } },
-                    onDragCancel = { level = null; activeZone = null; if (zone == VideoZone.Minimize) minimizer?.cancel() },
+                    onDragCancel = { level = null; activeZone = null; if (zone == VideoZone.Minimize) { minimizer?.cancel(); if (rise > 0f) lift?.end(false) } },
                 ) { change, dy ->
                     if (zone == null) return@detectVerticalDragGestures
                     if (zone == VideoZone.Minimize) {
-                        swipe.add(dy)
-                        rise = (rise - dy).coerceAtLeast(0f)
-                        if (onSwipeUp != null && rise > 0f) change.consume()
+                        // Part 3: from where the finger went down (the touch slop's few dp counted too), so the picture's
+                        // top stays with the finger.
+                        if (first) { first = false; swipe.add(change.position.y - downY[0]) } else swipe.add(dy)
                         speed.addPosition(change.uptimeMillis, change.position)
+                        val up = lift
+                        if (up != null && swipe.deepest <= MinimizeSwipe.DEAD_DP * density) {
+                            // Up the picture: it follows the finger towards full screen (or back to the page).
+                            if (swipe.rise > 0f || rise > 0f) { change.consume(); rise = swipe.rise; up.step(rise) }
+                        } else if (rise > 0f) { rise = 0f; up?.step(0f) }
                         // Inside the dead zone the finger's move is still kept from the other gestures.
                         if (swipe.travel > 0f) change.consume()
-                        minimizer?.step(change, swipe.progress(size.height * 0.6f), swipe.over)
+                        minimizer?.step(change, if (page) swipe.progress(swipe.reach) else swipe.progress(size.height * 0.6f), swipe.over)
                         return@detectVerticalDragGestures
                     }
                     change.consume()
@@ -1369,15 +1552,9 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     ) {
         val wide = maxWidth / maxHeight > view.aspect
         // beta47 (owner, like YouTube): minimizing shrinks the picture onto the floating mini player's place; opening
-        // from it grows the picture out of it. Coming from the mini player, its own place is used at first.
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        // rc35: the shell's mini player slot keeps the navigation bar's room shown or not (design/SteadyBars.kt).
-        val navBottom = dev.nostafobic.qefto.design.steadyNavigationBars.getBottom(density).toFloat()
+        // from it grows the picture out of it. Part 3: [miniTarget] is worked out over the whole window by PlayerUi.
         val stageW = constraints.maxWidth.toFloat()
         val stageH = constraints.maxHeight.toFloat()
-        val miniTarget = remember(stageW, stageH, navBottom, view.aspect, fullscreen, fromMini) {
-            if (fromMini != null && !fullscreen) fromMini else MiniBox.rect(stageW, stageH, navBottom, view.aspect, density)
-        }
         val zoomTo = if (fill && zoomable) fillScale(stageW, stageH, view.aspect) else 1f
         LaunchedEffect(zoomTo, pinching) {
             if (!pinching) { if (reduced) zoom.snapTo(zoomTo) else zoom.animateTo(zoomTo, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.9f, stiffness = 380f)) }
@@ -1385,18 +1562,20 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         // While the picture shrinks toward the floating box, it unzooms in the first quarter of the way.
         val zoomed = { zoom.value + (1f - zoom.value) * (shrink() * 4f).coerceIn(0f, 1f) }
         // It fades while the picture shrinks away.
-        if (view.ambient) AmbientGlow(light, view.aspect, { (1f - shrink()).coerceIn(0f, 1f) }, Modifier.fillMaxSize())
-        var videoBounds by remember { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
+        if (view.ambient) AmbientGlow(light, view.aspect, { PlayerMorph.page(shrink()) }, Modifier.fillMaxSize())
         Box(Modifier.onGloballyPositioned { videoBounds = it.boundsInRoot() }.graphicsLayer {
             val p = shrink().coerceIn(0f, 1f)
             val from = videoBounds
             if (p > 0f && from.width > 0f && from.height > 0f) {
+                // Part 3 (owner's items 8 and 11, Q7; N-335): along the shared path to the box, its top with the finger,
+                // shrinking on its way down and its corners rounding all the way (PlayerMorph).
+                val to = PlayerMorph.rect(p, from, miniTarget)
                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
-                scaleX = 1f + (miniTarget.width / from.width - 1f) * p
-                scaleY = 1f + (miniTarget.height / from.height - 1f) * p
-                translationX = (miniTarget.left - from.left) * p
-                translationY = (miniTarget.top - from.top) * p
-                shape = RoundedCornerShape((QeftoRadius.media.value * p / scaleX.coerceAtLeast(0.1f)).dp); clip = true
+                scaleX = to.width / from.width
+                scaleY = to.height / from.height
+                translationX = to.left - from.left
+                translationY = to.top - from.top
+                shape = RoundedCornerShape(PlayerMorph.radius(p, this) / scaleX.coerceAtLeast(0.01f)); clip = true
             }
         }) {
         // rc31 (owner: "the screen should stay static without showing any transition effect"; N-304): after the screen
@@ -1425,7 +1604,8 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         }
 
         // beta47: everything over the picture fades as it shrinks away (and in as it grows).
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - shrink() * 2.2f).coerceIn(0f, 1f) }) {
+        // Part 3: they go as soon as the picture moves, as YouTube's.
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = (1f - shrink() * 6f).coerceIn(0f, 1f) }) {
         // Double tap: a small badge on that side, three arrows running and the seconds (YouTube-like, beta11; no wash).
         // beta41 (owner): on the upright screen the badge takes the place of its skip button, which steps aside while
         // the badge shows and comes back after (taps on that spot still skip and add up). Full screen keeps the badge
@@ -1546,8 +1726,10 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         // Part 3 (owner: "full screen by the button at the video's corner or swipe up"): every video has it
                         // now (an upright one fills the screen upright), so it no longer comes and goes with the shape (beta60).
                         // Full screen, it leads back to the page.
-                        MediaButton(if (page) R.drawable.ic_fullscreen else R.drawable.ic_fullscreen_exit,
-                            if (page) "Full screen" else "Upright", { if (page) actions.fullscreen(true) else onMinimize() }, aside, iconSize = 22.dp,
+                        // Part 3 (rc3 list): a wide video pulled into full screen upright turns sideways from here.
+                        val opens = page || (view.wide && !fullscreen)
+                        MediaButton(if (opens) R.drawable.ic_fullscreen else R.drawable.ic_fullscreen_exit,
+                            if (opens) "Full screen" else "Upright", { if (opens) onFullScreen() else onMinimize() }, aside, iconSize = 22.dp,
                             enabled = step < 2, tint = Color.White, disabledTint = Color.White)
                     }
                     ResumeNote(resume, { actions.startOver(); resume = -1L; poke++ },

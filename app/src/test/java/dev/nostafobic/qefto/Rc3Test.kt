@@ -167,18 +167,27 @@ class Rc3Test {
         val density = 3f
         val height = 891f * density
         fun swipe(dp: Float) = MinimizeSwipe(height, density).apply { add(dp * density) }
-        // The dead zone: the picture doesn't follow yet.
-        assertEquals(0f, swipe(20f).progress(height * 0.6f))
+        // The dead zone (12 dp since the rc3 list's part 3): the picture doesn't follow yet.
+        assertEquals(0f, swipe(10f).progress(height * 0.6f))
         assertTrue(swipe(60f).progress(height * 0.6f) > 0f)
-        // An eighth of the screen, slowly: it used to minimize; now it settles back.
-        assertFalse(swipe(891f / 8 + 30f).minimizes(velocityY = 300f * density))
-        // A third: minimizes.
-        assertTrue(swipe(891f / 3 + 30f).minimizes(velocityY = 0f))
-        // A firm flick past an eighth: minimizes; a flick that barely moved doesn't.
-        assertTrue(swipe(891f / 8 + 30f).minimizes(velocityY = 2_000f * density))
-        assertFalse(swipe(60f).minimizes(velocityY = 3_000f * density))
-        // Moving back up undoes it.
-        assertFalse(swipe(891f / 3 + 30f).apply { add(-200f * density) }.over)
+        // An eighth of the way, slowly: it settles back.
+        assertFalse(swipe(891f / 8 + 12f).minimizes(velocityY = 300f * density))
+        // 2.1.0 rc3 list, part 3 (owner's item 20: "needs less effort"): a fifth goes (it was a third)…
+        assertTrue(swipe(891f / 5 + 13f).minimizes(velocityY = 0f))
+        // …and so does a lighter flick (900 dp/s once it has moved 16 dp; it was 1,600 dp/s past an eighth); a flick
+        // that barely moved doesn't.
+        assertTrue(swipe(12f + 20f).minimizes(velocityY = 1_000f * density))
+        assertFalse(swipe(12f + 10f).minimizes(velocityY = 3_000f * density))
+        // Item 16: let go moving back up, it never goes, however far down it was.
+        assertFalse(swipe(891f / 3).minimizes(velocityY = -1_000f * density))
+        // Moving back up undoes it, and the swipe remembers it went down (so it's never taken for a swipe up).
+        val back = swipe(891f / 3 + 30f).apply { add(-200f * density) }
+        assertFalse(back.over)
+        assertEquals((891f / 3 + 30f) * density, back.deepest, 0.5f)
+        // Where the finger is counts, not the way it went: up 50 dp, then down 40 dp is still above the start.
+        val upDown = swipe(-50f).apply { add(40f * density) }
+        assertEquals(0f, upDown.travel)
+        assertEquals(10f * density, upDown.rise, 0.5f)
     }
 
     @Test fun backupHasActiveDoneAndFailedLikeTheQueue() {
