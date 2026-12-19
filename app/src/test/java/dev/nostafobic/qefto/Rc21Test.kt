@@ -106,12 +106,13 @@ class Rc21Test {
     }
 
     @Test fun theTextureHoldsStillWhileAPageScrolls() {
-        // Dark: a still field under its texture, so any change between the two pictures is the texture moving.
-        Textures.load(context.applicationContext, "dark")
+        // Light: a still field under its texture, so any change between the two pictures is the texture moving. (Dark's
+        // until 2.1.0 part 2, which took the night themes' texture away, N3.)
+        Textures.load(context.applicationContext, "light")
         val scroll = mutableStateOf<androidx.compose.foundation.ScrollState?>(null)
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            QeftoTheme(look = QeftoLooks.of("dark"), glass = GlassStyle(quality = GlassQuality.Backdrop)) {
+            QeftoTheme(look = QeftoLooks.of("light"), glass = GlassStyle(quality = GlassQuality.Backdrop)) {
                 QeftoScaffold(Side.Cloud, Destination.Cloud, Side.Cloud.tabs.map { GlassTab(it.route, it.label, it.icon) }, {}, ToastState(), TitleCollapse(),
                     topStart = { QeftoText("Cloud", style = Qefto.type.headline) }, topEnd = {}, mini = null,
                 ) { _ ->
@@ -124,7 +125,7 @@ class Rc21Test {
         val before = shoot()
         compose.onNodeWithTag("page").performTouchInput { swipeUp() }
         compose.mainClock.advanceTimeBy(2_000)
-        val after = shoot("rc21-still-dark")
+        val after = shoot("rc21-still-light")
         assertTrue("the page scrolled (${scroll.value?.value})", (scroll.value?.value ?: 0) > 200)
         // The middle of the screen: only the field there (the page is empty), away from the bars.
         var changed = 0
@@ -133,7 +134,7 @@ class Rc21Test {
         assertEquals("the texture behind didn't move", 0, changed)
     }
 
-    private var look by mutableStateOf("aurora")
+    private var look by mutableStateOf("matcha")
     private var frosted by mutableStateOf(true)
     private var turned by mutableStateOf(false)
     private val field = FrostedField()
@@ -164,14 +165,20 @@ class Rc21Test {
     @Test fun aSeeThroughCardShowsTheTextureBehindItFrosted() {
         val glassy = QeftoLooks.all.filter { it.surface == SurfaceKind.Glass }.map { it.key }
         assertEquals("the themes with see-through cards", listOf("linen", "matcha", "murano", "obsidian", "velvet", "tide", "aurora"), glassy)
+        // 2.1.0 part 2 (N3): the night ones have no texture, so nothing behind their cards to frost.
+        glassy.filter { QeftoLooks.of(it).dark }.forEach { assertNull("$it has no texture at night", Textures.of(it)) }
         card()
-        for (key in glassy) {
+        for (key in glassy.filter { !QeftoLooks.of(it).dark }) {
             Textures.load(context.applicationContext, key)
             assertNotNull("$key has a frosted texture", Textures.cached(key)?.soft)
+            // Each change reaches the recomposer before the clock moves (2.1.0 part 2: without it each picture showed the
+            // state before, which the stronger night textures happened to pass).
             compose.runOnIdle { look = key; frosted = false }
+            compose.waitForIdle()
             compose.mainClock.advanceTimeBy(1_500)
             val sharp = shoot("rc21-frost-$key-before")
             compose.runOnIdle { frosted = true }
+            compose.waitForIdle()
             compose.mainClock.advanceTimeBy(1_500)
             val soft = shoot("rc21-frost-$key")
             assertEquals("$key: the field knows of the card", 1, field.count)
@@ -187,32 +194,37 @@ class Rc21Test {
         }
     }
 
+    /**
+     * Lets a change reach the field. 2.1.0 part 2: the night themes' moving silk asked for a frame every 50 ms, so every
+     * change here landed at once; on a still page a change that only turns a layer (no recomposition) is drawn on one
+     * pass and its card says where it is on the next, so two drawing passes run (as the side turn's own frames do).
+     */
+    private fun settle() { repeat(2) { compose.waitForIdle(); compose.mainClock.advanceTimeByFrame(); shoot() } }
+
     @Test fun cardsInAThemeWithSolidCardsOrTurnedAreLeftOut() {
-        Textures.load(context.applicationContext, "slate")
-        compose.runOnIdle { look = "slate" }
+        Textures.load(context.applicationContext, "gallery")
+        compose.runOnIdle { look = "gallery" }
         card()
-        assertEquals("Slate's cards are solid: nothing to frost", 0, field.count)
-        assertNull("and its texture has no frosted copy", Textures.cached("slate")?.soft)
-        Textures.load(context.applicationContext, "aurora")
-        compose.runOnIdle { look = "aurora" }
-        compose.mainClock.advanceTimeBy(1_500)
-        compose.waitForIdle()
+        settle()
+        assertEquals("Gallery's cards are solid: nothing to frost", 0, field.count)
+        assertNull("and its texture has no frosted copy", Textures.cached("gallery")?.soft)
+        Textures.load(context.applicationContext, "matcha")
+        compose.runOnIdle { look = "matcha" }
+        settle()
         assertEquals("a card that turns see-through says where it is at once", 1, field.count)
         compose.runOnIdle { turned = true }
-        compose.mainClock.advanceTimeBy(500)
-        compose.waitForIdle()
+        settle()
         assertEquals("turned in the sides' 3D turn: left out until it's square again", 0, field.count)
         compose.runOnIdle { turned = false }
-        compose.mainClock.advanceTimeBy(500)
-        compose.waitForIdle()
+        settle()
         assertEquals(1, field.count)
     }
 
     @Test fun theFrostFollowsACardAsThePageScrolls() {
-        Textures.load(context.applicationContext, "aurora")
+        Textures.load(context.applicationContext, "matcha")
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            QeftoTheme(look = QeftoLooks.of("aurora"), glass = GlassStyle(quality = GlassQuality.Backdrop)) {
+            QeftoTheme(look = QeftoLooks.of("matcha"), glass = GlassStyle(quality = GlassQuality.Backdrop)) {
                 Box(Modifier.fillMaxSize().qeftoBackdrop(field)) {
                     CompositionLocalProvider(LocalFrostedField provides field) {
                         Column(Modifier.fillMaxSize().testTag("page").verticalScroll(rememberScrollState())) {
@@ -240,7 +252,7 @@ class Rc21Test {
 
     @Test fun theFrostedTileIsSeamlessAndSofterThanTheSharpOne() {
         val app = context.applicationContext
-        for (key in listOf("aurora", "tide", "murano")) {
+        for (key in listOf("matcha", "linen", "murano")) {
             val soft = Textures.softBitmap(app, key)!!
             val sharp = Textures.overlayBitmap(app, key)!!
             fun alpha(b: Bitmap, x: Int, y: Int) = (b.getPixel(x, y) ushr 24).toDouble()

@@ -3,7 +3,8 @@
 // Rc18TextureTest.theHubMakesEachTexturesImage into app/build/hub-themes). For a few themes at a phone, a zoomed phone
 // (328×600 at DPR 3.9, as ColorOS's larger text does) and a desktop size it checks that the texture layer is in and
 // drawn, that pairing still fits without scrolling and that the texture holds still when the page scrolls (rc21, owner:
-// "remove the texture move when scrolling"; rc18 moved it at a quarter of the page's speed). Pictures go to the out folder.
+// "remove the texture move when scrolling"; rc18 moved it at a quarter of the page's speed). 2.1.0 part 2 (N2, N3): the
+// night themes have no texture and the named themes' pages no glows. Pictures go to the out folder.
 //
 //   ./gradlew … :app:testDebugUnitTest --tests '*Rc18TextureTest*'   (once, to write the themes)
 //   node tools/hub/theme-check.mjs [out-dir]
@@ -47,6 +48,9 @@ let failed = 0;
 const ok = (good, what) => { console.log((good ? "ok   " : "FAIL ") + what); if (!good) failed++; };
 for (const [key, scheme] of runs) {
   theme = key;
+  // 2.1.0 part 2 (N3, N-326): the night themes have no texture; Rc18TextureTest writes only the day themes' pictures.
+  const textured = fs.existsSync(path.join(themes, `texture-${key}.webp`));
+  const named = key !== "light" && key !== "dark";
   for (const [name, size] of Object.entries(sizes)) {
     for (const reducedMotion of name === "phone" ? ["no-preference", "reduce"] : ["no-preference"]) {
       const context = await browser.newContext({viewport: {width: size.width, height: size.height}, deviceScaleFactor: size.deviceScaleFactor,
@@ -58,7 +62,7 @@ for (const [key, scheme] of runs) {
         const watch = await context.newPage();
         await watch.goto(origin + "/b/testroom1234", {waitUntil: "networkidle"});
         const url = await watch.evaluate(() => { const l = document.querySelector(".qefto-texture"); return l && getComputedStyle(l).backgroundImage; });
-        ok(url && url.includes(`/texture/${key}.webp`), `${key} watch page: the texture layer is in`);
+        ok(textured ? url && url.includes(`/texture/${key}.webp`) : url === "none", `${key} watch page: ${textured ? "the texture layer is in" : "no texture at night"} (${url})`);
         await watch.screenshot({path: path.join(out, `${key}-watch.png`)});
         await watch.close();
       }
@@ -70,11 +74,16 @@ for (const [key, scheme] of runs) {
         const loaded = url ? await new Promise((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = url; }) : 0;
         const button = document.querySelector("#pair-form button[type=submit]").getBoundingClientRect();
         return {url, loaded, size: css.backgroundSize, z: css.zIndex, fixed: css.position, buttonBottom: button.bottom, height: innerHeight,
-          scrollable: document.documentElement.scrollHeight > innerHeight + 4};
+          scrollable: document.documentElement.scrollHeight > innerHeight + 4, image: css.backgroundImage,
+          glow: getComputedStyle(document.body, "::before").backgroundImage};
       });
       const tag = `${key} ${name}${reducedMotion === "reduce" ? " reduced" : ""}`;
-      ok(look && look.url && look.url.endsWith(`/texture/${key}.webp`), `${tag}: the texture layer is in (${look?.url})`);
-      ok(look && look.loaded === 1024 && look.fixed === "fixed" && look.z === "-2", `${tag}: drawn behind the page (${look?.loaded} px, ${look?.size})`);
+      if (textured) {
+        ok(look && look.url && look.url.endsWith(`/texture/${key}.webp`), `${tag}: the texture layer is in (${look?.url})`);
+        ok(look && look.loaded === 1024 && look.fixed === "fixed" && look.z === "-2", `${tag}: drawn behind the page (${look?.loaded} px, ${look?.size})`);
+      } else ok(look && look.image === "none", `${tag}: no texture at night (${look?.image})`);
+      // 2.1.0 part 2 (N2): a theme's page has no glows of its colours behind it.
+      if (named) ok(look && look.glow === "none", `${tag}: no glows behind the page (${look?.glow?.slice(0, 60)})`);
       ok(look && look.buttonBottom <= look.height, `${tag}: pairing fits without scrolling (${Math.round(look?.buttonBottom)} of ${look?.height})`);
       await page.screenshot({path: path.join(out, `${key}-${name}${reducedMotion === "reduce" ? "-reduced" : ""}.png`)});
       // Scrolling: make room to scroll, then the layer is where it was, at the top of the window, its tile unmoved.

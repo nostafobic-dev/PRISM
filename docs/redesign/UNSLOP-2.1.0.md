@@ -212,3 +212,27 @@ tabular by default; the calmest), **Schibsted Grotesk** (Bakken & Bæck, 2022; c
 line). Each has real 400/500/600, tabular figures (`tnum` or tabular by default) and Latin Extended. Left out: Wix Madefor
 Text (no tabular figures), Funnel Sans (the thinnest Latin coverage, 370 glyphs), Onest (its y reads as Cyrillic у),
 Rethink Sans (too close to DM Sans and Manrope, already in QEFTO). The owner picks before part 4.
+
+## Part 2, done (2026-12-19, N-328)
+
+Pictures: `img/before-after-part2.jpg` (the Cloud home in Dark and the seven named night themes: part 1's result above,
+part 2's below, from `Design2Test`) and `img/texture-day-part2.jpg` (the day weave at phone size, before and after).
+
+- **N2, no glows and no sheen, in every theme.** The silk (`Silk.kt`: `paintSilk`, `QeftoLook.silk` and the 20 fps
+  timer) is gone: every page is its own colour and holds still, the opening too. Dark's two faint spectrum glows
+  (`qeftoField`) went with it, as did the home card's accent glow (`toneCard`) and the three glows behind a theme's hub
+  page (`themed.css`). Kept as light from real content: the player's light from a cover (none without one: it was a fixed
+  violet) and the watch page's ambient; kept as allowed tone shifts and feedback: the cards' top sheen and a held
+  button's glow.
+- **The player's no-cover art:** the theme's card with the note in its muted colour, where a pink, violet, blue and
+  green gradient was (unslop: no hue gradients on surfaces).
+- **N3, no texture at night.** Dark and the seven named night themes have none (`Textures.all` holds the day themes
+  only); the hub's pages follow (`WebThemes`, `theme-check.mjs`).
+- **Finer and fainter by day.** One tile still (N-290): 168 threads a tile (was 112; a thread every 2.1 dp, was 3.2) and
+  half the slow mottling, at the same 360 dp so the repeat isn't seen; half rc22's strengths in every day theme. WebP
+  quality 75 keeps it at 370 KB (Rc18Test's 400 KB).
+- **unslop:** pass 2 (colour) and pass 9 (motion): "remove colored glows, radial color washes and blobs behind content"
+  and "remove motion that loops for no reason". The texture stays by day only because the owner chose it (N3); unslop
+  alone would drop it ("do not swap one trend for another like … grain").
+- **Not in part 2:** the hub's plain Light and Dark pages (`hub.css`, their own older look with soft grey glows and
+  metal gradients) are left as they are; CAPS titles, one filled button and page explanations are part 3.

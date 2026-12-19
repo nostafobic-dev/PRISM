@@ -70,7 +70,8 @@ import kotlin.math.abs
  * rc19: the seven night themes have theirs (N-287); the five night themes that left never had one. rc22 (owner: "no more
  * different texture. Make every theme's texture like linen", N-290): every theme draws Linen's woven tile, at the same
  * size, with strengths that make it read about as strongly on each theme's page as on Linen's (the same mean change
- * in lightness, a little more on the night themes' dark pages, as Cognac's had).
+ * in lightness, a little more on the night themes' dark pages, as Cognac's had). 2.1.0 part 2 (N3, N-326; the owner:
+ * "the texture off at night"): the night themes have none, and the day themes' is finer and half as strong.
  */
 
 /** One theme's texture: its tile, the size a tile is drawn at, and how strong its light and shade are (0–1). */
@@ -88,25 +89,20 @@ class LoadedTexture(val key: String, val image: ImageBitmap, val tileDp: Int, va
 }
 
 object Textures {
-    /** tools/textures/textures.py reads this table for its previews: keep each line in this form. */
+    /**
+     * tools/textures/textures.py reads this table for its previews: keep each line in this form. 2.1.0 part 2 (N3,
+     * N-326): only the day themes have a texture, at half rc22's strengths, over a finer tile; the night themes (Dark and
+     * the seven named ones) have none, so their pages are their own colour, still ([rememberTexture] gives null).
+     */
     val all: Map<String, ThemeTexture> = mapOf(
-        "light" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.71f, shade = 0.11f),
-        "crema" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.64f, shade = 0.10f),
-        "linen" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.70f, shade = 0.11f),
-        "matcha" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.67f, shade = 0.11f),
-        "zest" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.62f, shade = 0.09f),
-        "murano" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.44f, shade = 0.07f),
-        "pitlane" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.50f, shade = 0.07f),
-        "gallery" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.55f, shade = 0.09f),
-        "dark" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.21f, shade = 0.63f),
-        // rc19 (N-287): the seven night themes.
-        "obsidian" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.21f, shade = 0.63f),
-        "velvet" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.16f, shade = 0.48f),
-        "tide" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.15f, shade = 0.44f),
-        "aurora" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.19f, shade = 0.58f),
-        "indigo" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.15f, shade = 0.45f),
-        "cognac" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.16f, shade = 0.49f),
-        "slate" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.14f, shade = 0.43f),
+        "light" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.355f, shade = 0.055f),
+        "crema" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.32f, shade = 0.05f),
+        "linen" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.35f, shade = 0.055f),
+        "matcha" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.335f, shade = 0.055f),
+        "zest" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.31f, shade = 0.045f),
+        "murano" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.22f, shade = 0.035f),
+        "pitlane" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.25f, shade = 0.035f),
+        "gallery" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.275f, shade = 0.045f),
     )
 
     fun of(key: String): ThemeTexture? = all[key]

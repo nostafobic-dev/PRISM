@@ -108,7 +108,7 @@ class Rc26UiTest {
         val lift = mutableStateOf(true)
         val source = MutableInteractionSource()
         val shape = RoundedCornerShape(QeftoRadius.tile)
-        // Battery saver, so the aurora's light holds still and any change is the press's own.
+        // Battery saver, so nothing but the press changes (it held the aurora's moving light still until 2.1.0 part 2).
         shadowOf(context.getSystemService(android.os.PowerManager::class.java)).setIsPowerSaveMode(true)
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -138,7 +138,7 @@ class Rc26UiTest {
             compose.mainClock.advanceTimeBy(1_000)
             return picture
         }
-        for (theme in listOf("aurora", "linen")) {
+        for (theme in listOf("aurora", "linen", "matcha")) {
             Textures.load(context.applicationContext, theme)
             // The lift is set before the card is made, as in the app (it never changes on a card).
             compose.runOnIdle { lift.value = true; look.value = theme }
@@ -151,9 +151,12 @@ class Rc26UiTest {
             // Inside: the card's middle, well within it even once it has sunk. The lift mustn't darken it.
             val inside = area(flat, 360, 480, 80, 331) - area(lifted, 360, 480, 80, 331)
             assertTrue("$theme: nothing darker shows inside the held card (${"%.2f".format(inside)})", abs(inside) < 1.0)
-            // Outside, just below it: the shadow is there.
+            // Outside, just below it: the shadow is there. A shadow is black over the page: on a night theme's near-black
+            // page (2.1.0 part 2: no glows lighten it any more) it can only take a few levels off, so there it must take
+            // at least 4 % of the page's brightness; by day 1.5 levels, as before.
             val below = area(flat, 542, 556) - area(lifted, 542, 556)
-            assertTrue("$theme: the held card casts its shadow below it (${"%.2f".format(below)})", below > 1.5)
+            val need = if (QeftoLooks.of(theme).dark) 0.04 * area(flat, 542, 556) else 1.5
+            assertTrue("$theme: the held card casts its shadow below it (${"%.2f".format(below)}, needs ${"%.2f".format(need)})", below > need)
             // Let go, it's gone.
             val back = area(letGo, 542, 556) - area(resting, 542, 556)
             assertTrue("$theme: let go, the shadow is gone (${"%.2f".format(back)})", abs(back) < 0.5)

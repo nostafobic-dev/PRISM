@@ -638,19 +638,24 @@ private fun CueImages(images: List<CueImage>, lift: CueLift, rise: () -> Float) 
 // Backdrop
 // -------------------------------------------------------------------------------------------------
 
-/** Light from the cover: the cover itself, blurred (Android 12+), over two soft glows of its colour. */
+/**
+ * Light from the cover: the cover itself, blurred (Android 12+), over two soft glows of its colour. 2.1.0 part 2 (N2):
+ * with no cover there is no light to take, so the page stays the theme's own colour (it was a fixed violet glow).
+ */
 @Composable
 private fun Ambient(art: ImageBitmap?, tint: Color?, video: Boolean) {
-    val color by animateColorAsState(tint ?: Color(0xFF6D5BF6), tween(900), label = "Ambient")
+    val background = QeftoColors.Background
+    val color by animateColorAsState(tint ?: background, tween(900), label = "Ambient")
+    val lit by animateFloatAsState(if (tint != null) 1f else 0f, tween(900), label = "AmbientLit")
     // Same light on both themes: on paper it's a soft wash of the cover's colour, on dark a deeper glow.
     val dark = Qefto.palette.dark
-    val background = QeftoColors.Background
     val strength = if (dark) 1f else 0.55f
     Box(Modifier.fillMaxSize().drawBehind {
         drawRect(background)
-        drawRect(Brush.radialGradient(listOf(color.copy(alpha = (if (video) 0.30f else 0.62f) * strength), Color.Transparent),
+        if (lit <= 0f) return@drawBehind
+        drawRect(Brush.radialGradient(listOf(color.copy(alpha = (if (video) 0.30f else 0.62f) * strength * lit), Color.Transparent),
             center = Offset(size.width * 0.28f, size.height * 0.16f), radius = size.maxDimension * 0.72f))
-        drawRect(Brush.radialGradient(listOf(color.copy(alpha = (if (video) 0.14f else 0.30f) * strength), Color.Transparent),
+        drawRect(Brush.radialGradient(listOf(color.copy(alpha = (if (video) 0.14f else 0.30f) * strength * lit), Color.Transparent),
             center = Offset(size.width * 0.9f, size.height * 0.78f), radius = size.maxDimension * 0.6f))
     })
     if (art != null && !video && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Image(
@@ -778,7 +783,11 @@ private fun TopBar(title: String, close: () -> Unit, more: () -> Unit) {
     }
 }
 
-/** The cover: large, rounded and lit; it settles back a little while paused. */
+/**
+ * The cover: large, rounded and lit; it settles back a little while paused. 2.1.0 part 2 (N2, unslop: no hue gradients
+ * on surfaces): a song without a cover shows the theme's own card with the note in its muted colour, where a pink,
+ * violet, blue and green gradient was.
+ */
 @Composable
 private fun ArtCard(art: ImageBitmap?, playing: Boolean, size: androidx.compose.ui.unit.Dp) {
     val reduced = rememberReducedMotion()
@@ -787,14 +796,14 @@ private fun ArtCard(art: ImageBitmap?, playing: Boolean, size: androidx.compose.
     Box(
         Modifier.size(size)
             .graphicsLayer { scaleX = scale; scaleY = scale; shadowElevation = 40.dp.toPx() * scale; this.shape = shape; clip = true }
-            .background(Brush.linearGradient(listOf(Color(0x66FF80AB), Color(0x66C294FB), Color(0x6682E0FF), Color(0x55A7E9AC)))),
+            .background(Qefto.palette.surface),
         contentAlignment = Alignment.Center,
     ) {
         // beta47: a new cover crossfades in instead of switching at once.
         androidx.compose.animation.Crossfade(art, Modifier.fillMaxSize(), animationSpec = tween(420), label = "Cover") { shown ->
             if (shown != null) Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            else Box(Modifier.fillMaxSize().background(Color(0x59000000)), contentAlignment = Alignment.Center) {
-                QeftoIcon(R.drawable.ic_music, null, size = size * 0.26f, tint = Color.White.copy(alpha = 0.9f))
+            else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                QeftoIcon(R.drawable.ic_music, null, size = size * 0.26f, tint = QeftoColors.Muted)
             }
         }
         // A thin bright rim, like the edge of glass.

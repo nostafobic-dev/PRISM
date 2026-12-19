@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.sp
 import dev.nostafobic.qefto.design.QeftoLook
 import dev.nostafobic.qefto.design.QeftoMark
 import dev.nostafobic.qefto.design.QeftoPalette
-import dev.nostafobic.qefto.design.paintSilk
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -84,11 +83,10 @@ internal enum class IntroStyle(val wordSize: TextUnit, val tracking: TextUnit) {
     }
 }
 
-/** What an opening draws with: the theme's colours, its backdrop glows, the name's letters measured in its face. */
+/** What an opening draws with: the theme's colours and the name's letters measured in its face. */
 internal class IntroKit(
     val style: IntroStyle,
     val palette: QeftoPalette,
-    val silk: List<Color>,
     val letters: List<TextLayoutResult>,
     val tracking: Float,
 ) {
@@ -126,7 +124,8 @@ private fun DrawScope.stage(k: IntroKit): Stage {
 
 /** One frame of the opening at [t] milliseconds. */
 internal fun DrawScope.drawIntro(k: IntroKit, t: Float) {
-    if (k.silk.isNotEmpty()) paintSilk(0f, k.palette.background, k.silk, k.palette.dark) else drawRect(k.palette.background)
+    // 2.1.0 part 2 (N2): the page under the opening is the theme's own colour, still, as the app's pages are.
+    drawRect(k.palette.background)
     val s = stage(k)
     when (k.style) {
         IntroStyle.Light -> light(k, s, t)

@@ -103,11 +103,13 @@ internal object WebThemes {
         return ";--texture:url(\"/texture/$key.webp\");--texture-size:${"%.4f".format(java.util.Locale.ROOT, t.tileDp / 16f).trimEnd('0').trimEnd('.')}rem"
     }
 
-    /** rc18: plain Light and Dark keep their pages (which follow the browser's mode), with the matching texture. */
+    /**
+     * rc18: plain Light and Dark keep their pages (which follow the browser's mode), with the matching texture. 2.1.0
+     * part 2 (N3): Dark has none, so only the browser's light mode gets Light's.
+     */
     private fun plainTextures(): String =
-        "/* QEFTO: Light's and Dark's textures, by the browser's mode (rc18). */\n" +
-            "@media (prefers-color-scheme: light){:root{${texture("light").removePrefix(";")}}}\n" +
-            "@media (prefers-color-scheme: dark){:root{${texture("dark").removePrefix(";")}}}\n" + TEXTURE_LAYER
+        "/* QEFTO: Light's texture, in the browser's light mode (rc18; none at night since 2.1.0). */\n" +
+            "@media (prefers-color-scheme: light){:root{${texture("light").removePrefix(";")}}}\n" + TEXTURE_LAYER
 
     /** The layer theme.js adds: fixed under the page's glows and content, the tile repeating from the top left. */
     private const val TEXTURE_LAYER = ".qefto-texture{position:fixed;inset:0;z-index:-2;pointer-events:none;" +

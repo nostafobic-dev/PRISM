@@ -5,9 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
@@ -21,15 +18,15 @@ import androidx.compose.ui.unit.dp
  */
 
 /**
- * A home's main card in the theme's own tones: the same family as the other cards, a step deeper, with a soft glow of
- * the accent behind its big number, and a hairline edge. Text on it uses the theme's ink and muted colours. rc27: made
- * like the other cards ([glass]'s raised card): in Light and Dark the page's weave shows through it, and its edge is
- * lit from above ([litEdge]) with a soft shadow outside it, where a hairline of one grey went all round.
+ * A home's main card in the theme's own tones: the same family as the other cards, a step deeper, and a hairline edge.
+ * Text on it uses the theme's ink and muted colours. rc27: made like the other cards ([glass]'s raised card): in Light
+ * the page's weave shows through it, and its edge is lit from above ([litEdge]) with a soft shadow outside it, where a
+ * hairline of one grey went all round. 2.1.0 part 2 (N2, N-326): the soft glow of the accent behind its big number is
+ * gone, as the page's glows are; the card is one tone and the number carries it.
  */
 fun Modifier.toneCard(shape: Shape): Modifier = composed {
     val p = Qefto.palette
     val base = if (p.dark) lerp(p.surface, p.background, 0.35f) else lerp(p.surface, p.well, 0.45f)
-    val glow = p.accent.copy(alpha = if (p.dark) 0.26f else 0.2f)
     val fill = when (LocalLook.current.surface) {
         SurfaceKind.Classic -> if (p.dark) CARD_FILL_DARK else CARD_FILL_LIGHT
         SurfaceKind.Flat -> CARD_FILL_FLAT
@@ -37,9 +34,6 @@ fun Modifier.toneCard(shape: Shape): Modifier = composed {
     }
     glassShadow(shape, CARD_SHADOW_BLUR, CARD_SHADOW_DROP, if (p.dark) CARD_SHADOW_DARK else CARD_SHADOW_LIGHT)
         .clip(shape).background(base.copy(alpha = fill), shape)
-        .drawBehind {
-            drawRect(Brush.radialGradient(listOf(glow, Color.Transparent), Offset(size.width * 0.22f, size.height * 0.42f), size.width * 0.75f))
-        }
         .border(1.dp, litEdge(p), shape)
 }
 

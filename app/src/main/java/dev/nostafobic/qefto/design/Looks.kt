@@ -161,11 +161,8 @@ data class QeftoLook(
     val swatches: List<Pair<String, Color>> = emptyList(),
 ) {
     val dark get() = palette.dark
-    /** A new theme (not Light or Dark): it has a silk backdrop and its own fonts. */
+    /** A new theme (not Light or Dark): it has its own fonts. (Its moving silk went in 2.1.0 part 2, N2.) */
     val themed get() = type != ThemeType.Classic
-    /** The glows that drift over the page (beta65, owner: "slowly moving"): accent, second and a deeper main. */
-    val silk: List<Color> get() = if (!themed) emptyList() else listOf(palette.accent, palette.title,
-        if (palette.dark) palette.surface else palette.well)
 }
 
 object QeftoLooks {

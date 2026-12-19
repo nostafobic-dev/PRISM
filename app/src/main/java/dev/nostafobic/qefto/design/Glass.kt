@@ -18,8 +18,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -28,15 +28,8 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.unit.IntSize
-import kotlin.math.max
-import kotlin.math.roundToInt
 
 /**
  * How a glass surface is rendered.
@@ -253,40 +246,12 @@ fun StatusDot(color: Color, modifier: Modifier = Modifier) {
 }
 
 /**
- * Ambient light field drawn behind every screen. It gives the glass something to refract and
- * carries the spectrum identity without coloring controls.
- *
- * The glows are soft, so they are painted once into a bitmap at 1/[FIELD_SCALE] of the screen size and stretched
- * with filtering. That looks the same as drawing them full size, but each frame costs one texture draw instead of
- * four full-screen gradient passes. This matters because the live blur behind the bars samples this layer too.
+ * The page behind every screen: the palette's page colour, flat. It used to be an ambient light field, two faint
+ * spectrum glows on Dark (blue at the left, rose lower right) painted into a small bitmap; 2.1.0 part 2 (N2, N-326:
+ * "remove the glows") took them out, so Light, Dark and the named themes all lie on a still page of one colour and
+ * [spectrum] no longer changes it (kept so callers stay as they are).
  */
-fun Modifier.qeftoField(spectrum: Boolean): Modifier = composed {
+fun Modifier.qeftoField(@Suppress("UNUSED_PARAMETER") spectrum: Boolean): Modifier = composed {
     val p = LocalPalette.current
-    Modifier.drawWithCache {
-        val small = IntSize(max(1, (size.width / FIELD_SCALE).roundToInt()), max(1, (size.height / FIELD_SCALE).roundToInt()))
-        val image = ImageBitmap(small.width, small.height)
-        CanvasDrawScope().draw(this, layoutDirection, Canvas(image), Size(small.width.toFloat(), small.height.toFloat())) {
-            paintField(spectrum, p)
-        }
-        val target = IntSize(size.width.roundToInt(), size.height.roundToInt())
-        onDrawBehind { drawImage(image, dstSize = target, filterQuality = FilterQuality.Low) }
-    }
-}
-
-private const val FIELD_SCALE = 8f
-
-/** The page background: flat paper (light) or near-black (dark), with a faint spectrum glow in dark when RGB is on. */
-internal fun DrawScope.paintField(spectrum: Boolean, p: QeftoPalette = LightPalette) {
-    val w = size.width
-    val h = size.height
-    drawRect(p.background)
-    // rc7 (owner): no glow at the top right, behind the profile picture.
-    if (p.dark && spectrum) {
-        listOf(
-            Triple(p.blue, Offset(w * -0.10f, h * 0.38f), w * 0.80f),
-            Triple(p.rose, Offset(w * 1.05f, h * 0.78f), w * 0.70f),
-        ).forEach { (color, center, radius) ->
-            drawRect(Brush.radialGradient(listOf(color.copy(alpha = 0.07f), Color.Transparent), center, radius))
-        }
-    }
+    Modifier.drawBehind { drawRect(p.background) }
 }

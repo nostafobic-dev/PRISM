@@ -26,7 +26,7 @@ After rc2, your ask: the cloud PRISM made gets QEFTO's name too.
 - Status colours (done, paused, error) are one toned set instead of neon: green, amber and red, and where a theme's accent already is that colour, its neighbour (Cognac's errors are orange beside its cherry; "paused" is orange or yellow beside gold, champagne, saffron and yellow; Aurora's "done" is lime beside its mint). Dark uses the same set; the rest of Dark is unchanged.
 - **The Safe card** is a plain card like the others on the page, in every theme; the colour is only on its lock (violet in Light and Dark).
 - The seven night themes' app icons and launch screens take their new colours.
-- Still to come: the moving glows, the sheen and the texture go in part 2 (so the pages are still darker and calmer after it); titles, buttons and page explanations in part 3; icons and the font in part 4.
+- Still to come: titles, buttons and page explanations in part 3; icons and the font in part 4. (The glows and the texture went in part 2, below.)
 - **Your pick:** three fonts for QEFTO's one text face (N9) are in `docs/redesign/img/fonts-2.1.0.jpg` (also sent in chat): Mona Sans, Host Grotesk, Schibsted Grotesk. Tell me which one (or none) before part 4.
 
 **Test this** (night themes)
@@ -35,6 +35,21 @@ After rc2, your ask: the cloud PRISM made gets QEFTO's name too.
 - Something that shows a status, e.g. Cloud → Backup paused until Wi-Fi, a finished download, a failed one: green, amber/orange/yellow and red read clearly and don't look like buttons.
 - You → Style → App icon, pick a night theme's icon: the home-screen icon is in the new colours. Close QEFTO and open it again: the launch screen is the new near-black, and the opening ends on that icon.
 - Light and the day themes look exactly as before (only the Safe card changed).
+
+**Still pages: no glows, no sheen, no texture at night** (2.1.0 design, part 2 of 4)
+- The moving silk is gone from every theme: no drifting glows of the theme's colours and no sheen sliding across. Every page is its own colour and holds still, also under the opening animation. Dark's two faint coloured glows (blue at the left, rose lower down) went with them.
+- The Cloud and Files homes' big card has no glow of the accent behind its number any more: one tone, like the other cards.
+- **No texture at night:** Dark and the seven named night themes draw no weave, so the near-black page from part 1 really is near-black. The hub's pages in the browser follow (no texture at night, and no glows behind a theme's page).
+- **By day the weave is finer and half as strong:** a thread every 2 dp where it was 3, and less of the grey cloudiness, in Light and every day theme (the hub's pages too).
+- A song without a cover shows a plain card in the theme's colour with a music note, where a pink-violet-blue-green gradient was, and the screen around it no longer lights up violet. Songs with a cover still light the screen in the cover's colours.
+
+**Test this** (still pages)
+- You → Style, by night: Dark and each named night theme. Every page is one calm near-black, with nothing drifting or sliding across it, even if you watch it for a minute. Cards are the theme's colour; nothing glows.
+- Cloud and Files: the big card with the number is one even colour, no soft glow behind the number.
+- By day: Light, Linen and one more day theme. The weave is still there but fine and faint; words read as before.
+- Close QEFTO and open it: the opening plays on the plain page.
+- Play a song without a cover (a voice note or a plain MP3): a plain card with a note, no colourful gradient, no violet light. A song with a cover lights up as before.
+- Open the hub in a browser while QEFTO is in a night theme: a plain dark page, no texture, no glows. In a day theme: the faint weave.
 
 ## 2.0.1-rc2 · 2026-12-18 · test build
 

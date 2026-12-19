@@ -19,10 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getBoundsInRoot
@@ -32,8 +29,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
-import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.cloud.Cloud
 import dev.nostafobic.qefto.design.ErrorNote
@@ -51,7 +46,6 @@ import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.QeftoTheme
 import dev.nostafobic.qefto.design.SeriesBack
 import dev.nostafobic.qefto.design.ToastState
-import dev.nostafobic.qefto.design.paintSilk
 import dev.nostafobic.qefto.design.qeftoBackdrop
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -254,22 +248,8 @@ class Rc7Test {
         assertTrue("not the page's colour", distance(Color(pixel), surface) < distance(Color(pixel), QeftoLooks.of("zest").palette.background))
     }
 
-    @Test fun nothingGlowsBehindTheProfilePicture() {
-        val size = Size(1233f, 2673f)
-        for (key in listOf("slate", "zest", "indigo", "cognac", "dark")) {
-            val look = QeftoLooks.of(key)
-            if (look.silk.isEmpty()) continue
-            for (t in listOf(0f, 13f, 27f, 40f, 61f, 77f)) {
-                val image = androidx.compose.ui.graphics.ImageBitmap(size.width.toInt(), size.height.toInt())
-                CanvasDrawScope().draw(Density(3f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(image), size) {
-                    paintSilk(t, look.palette.background, look.silk, look.dark)
-                }
-                // Where the profile picture sits: the top right, under the status bar.
-                val pixel = Color(image.asAndroidBitmap().getPixel((size.width * 0.9f).toInt(), (size.height * 0.05f).toInt()))
-                assertTrue("$key at $t s: ${distance(pixel, look.palette.background)}", distance(pixel, look.palette.background) < 0.06f)
-            }
-        }
-    }
+    // nothingGlowsBehindTheProfilePicture: 2.1.0 part 2 (N2) took the silk's glows out of every theme; Design2Test checks
+    // that the whole page is one colour and still.
 
     // ---------------------------------------------------------------------------------------------------------------
     // The series' own back

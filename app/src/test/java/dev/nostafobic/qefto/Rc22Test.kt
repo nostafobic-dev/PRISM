@@ -108,11 +108,12 @@ class Rc22Test {
     private var tab by mutableStateOf("plain")
 
     @Test fun aPageNotShownYetLeavesNoFrostedPatchesWhileTabsChange() {
-        Textures.load(context.applicationContext, "aurora")
+        // Matcha: a day theme with see-through cards (Aurora's until 2.1.0 part 2 took the night themes' texture, N3).
+        Textures.load(context.applicationContext, "matcha")
         val field = FrostedField()
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            QeftoTheme(look = QeftoLooks.of("aurora"), glass = GlassStyle(quality = GlassQuality.Backdrop)) {
+            QeftoTheme(look = QeftoLooks.of("matcha"), glass = GlassStyle(quality = GlassQuality.Backdrop)) {
                 Box(Modifier.fillMaxSize().qeftoBackdrop(field)) {
                     CompositionLocalProvider(LocalFrostedField provides field) {
                         PageSwitch(tab, motion = PageMotion.Glide, forward = { _, to -> to == "cards" }) { shown ->
@@ -143,7 +144,10 @@ class Rc22Test {
         }
         assertTrue("the field draws its texture before tabs change ($sharp)", sharp > 3.0)
         shoot("rc22-tabs-plain")
+        // Each change reaches the recomposer before the clock moves (2.1.0 part 2: without it each picture showed the
+        // state before, which Aurora's stronger texture happened to pass).
         compose.runOnIdle { tab = "cards" }
+        compose.waitForIdle()
         compose.mainClock.advanceTimeByFrame(); compose.mainClock.advanceTimeByFrame()
         val starting = area(shoot("rc22-tabs-arriving"))
         assertTrue("the card's page isn't shown yet: no frosted patch where it will be ($sharp → $starting)", starting > sharp * 0.85)
@@ -152,6 +156,7 @@ class Rc22Test {
         assertTrue("shown, its card frosts the field ($sharp → $settled)", settled < sharp * 0.6)
         // And back: the card's page fades out, and with it the frost.
         compose.runOnIdle { tab = "plain" }
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(2_000)
         val back = area(shoot())
         assertTrue("left, the field is sharp again ($sharp → $back)", abs(back - sharp) < sharp * 0.1)
@@ -208,6 +213,7 @@ class Rc22Test {
             }
         }
         compose.runOnIdle { edgeKey = key; edgeQuality = quality }
+        compose.waitForIdle()
         compose.mainClock.advanceTimeBy(1_500)
         compose.runOnIdle { kotlinx.coroutines.runBlocking { edgeScroll.value!!.scrollTo(by) } }
         compose.mainClock.advanceTimeBy(1_000)

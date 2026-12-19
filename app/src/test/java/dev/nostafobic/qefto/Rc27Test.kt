@@ -154,7 +154,8 @@ class Rc27Test {
             }
             checked++
         }
-        assertEquals("Light, Dark and the seven bold themes", 9, checked)
+        // 2.1.0 part 2 (N3): no texture at night, so only the day themes' cards lie over one.
+        assertEquals("Light and the four bold day themes", 5, checked)
     }
 
     /** How much the picture changes from one pixel to the next across [dp] (left, top, right, bottom): the weave. */
@@ -167,14 +168,14 @@ class Rc27Test {
     }
 
     /**
-     * In Dark (the owner's theme) a card shows the page's weave through it, quieter than the page, and a control that
-     * only borrows the card's colour (`raised = false`: chips, fields, the floating bars) stays solid as before.
+     * A card shows the page's weave through it, quieter than the page, and a control that only borrows the card's colour
+     * (`raised = false`: chips, fields, the floating bars) stays solid as before. In Dark (the owner's theme) until 2.1.0
+     * part 2 took the texture off at night (N3); Light's now, finer and fainter.
      */
-    @Test fun aDarkCardShowsTheWeaveAndAChipStaysSolid() {
-        shadowOf(context.getSystemService(android.os.PowerManager::class.java)).setIsPowerSaveMode(true)
-        Textures.load(context.applicationContext, "dark")
+    @Test fun aLightCardShowsTheWeaveAndAChipStaysSolid() {
+        Textures.load(context.applicationContext, "light")
         compose.setContent {
-            QeftoTheme(look = QeftoLooks.of("dark")) {
+            QeftoTheme(look = QeftoLooks.of("light")) {
                 Box(Modifier.fillMaxSize().qeftoBackdrop()) {
                     Column(Modifier.padding(top = 200.dp, start = 24.dp, end = 24.dp), verticalArrangement = Arrangement.spacedBy(40.dp)) {
                         Box(Modifier.fillMaxWidth().height(200.dp).glass(RoundedCornerShape(QeftoRadius.tile)))
@@ -184,7 +185,7 @@ class Rc27Test {
             }
         }
         compose.mainClock.advanceTimeBy(1_000)
-        val picture = shoot("rc27-dark-card-and-chip")
+        val picture = shoot("rc27-light-card-and-chip")
         val page = grain(picture, 40, 20, 370, 180)
         val card = grain(picture, 60, 230, 350, 380)
         val chip = grain(picture, 60, 470, 350, 620)

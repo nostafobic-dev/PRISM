@@ -76,11 +76,12 @@ class Rc18Test {
     // that the field holds still while a page scrolls.
 
     @Test fun everyThemeThatStaysHasATextureAndTheLeavingOnesNone() {
-        // rc19 (N-287): the seven night themes brought theirs, so every theme has one.
-        val staying = listOf("light", "crema", "linen", "matcha", "zest", "murano", "pitlane", "gallery", "dark",
-            "obsidian", "velvet", "tide", "aurora", "indigo", "cognac", "slate")
+        // rc19 (N-287): the seven night themes brought theirs, so every theme had one. 2.1.0 part 2 (N3, N-326: "the
+        // texture off at night"): only the day themes keep one; Dark and the seven named night themes have none.
+        val staying = listOf("light", "crema", "linen", "matcha", "zest", "murano", "pitlane", "gallery")
         assertEquals(staying.toSet(), Textures.all.keys)
-        assertEquals(QeftoLooks.all.map { it.key }.toSet(), Textures.all.keys)
+        assertEquals(QeftoLooks.all.filter { !it.dark }.map { it.key }.toSet(), Textures.all.keys)
+        QeftoLooks.all.filter { it.dark }.forEach { assertNull("${it.key} has no texture at night", Textures.of(it.key)) }
         staying.forEach { assertTrue(it, QeftoLooks.all.any { look -> look.key == it }) }
         // rc19 removed these (N-284), so they have none.
         listOf("kiln", "voltage", "modena", "grove", "fizz").forEach { assertNull(it, Textures.of(it)) }
@@ -106,7 +107,11 @@ class Rc18Test {
         assertEquals(plain, WebThemes.css(QeftoLooks.Dark, "body{}"))
         assertFalse(plain.contains("--ground")); assertFalse(plain.contains("@font-face"))
         assertTrue(plain.contains("@media (prefers-color-scheme: light){:root{--texture:url(\"/texture/light.webp\");--texture-size:22.5rem}}"))
-        assertTrue(plain.contains("@media (prefers-color-scheme: dark){:root{--texture:url(\"/texture/dark.webp\");--texture-size:22.5rem}}"))
+        // 2.1.0 part 2 (N3): no texture at night, so the browser's dark mode gets none.
+        assertFalse(plain.contains("prefers-color-scheme: dark")); assertFalse(plain.contains("dark.webp"))
+        // Nor do the named night themes' pages.
+        val tide = WebThemes.css(QeftoLooks.of("tide"), "body{}")
+        assertFalse(tide.contains("--texture:")); assertTrue(tide.contains(".qefto-texture{"))
         // The pages put the layer in; rc21 (owner: "remove the texture move when scrolling"): it holds still.
         val script = File("src/main/assets/hub/theme.js").readText()
         assertTrue(script.contains("qefto-texture"))
@@ -128,6 +133,8 @@ class Rc18Test {
                 assertEquals(3_000, inputStream.readBytes().size); assertEquals("max-age=86400", getHeaderField("Cache-Control")); disconnect()
             }
             assertEquals(404, server.status("/texture/kiln.webp", null))
+            // 2.1.0 part 2: the night themes have none.
+            assertEquals(404, server.status("/texture/tide.webp", null))
             assertEquals(404, server.status("/texture/../index.html.webp", null))
             assertEquals(listOf("murano"), asked)
         }
@@ -210,8 +217,10 @@ class Rc18TextureTest {
         val context = RuntimeEnvironment.getApplication()
         val folder = File("build/hub-themes").apply { mkdirs() }
         val rules = File("src/main/assets/hub/themed.css").readText()
+        // 2.1.0 part 2 (N3): every theme's stylesheet, and the textures of the day themes (the night ones have none).
+        QeftoLooks.all.forEach { File(folder, "theme-${it.key}.css").writeText(WebThemes.css(it, rules)) }
+        folder.listFiles { f -> f.name.startsWith("texture-") }?.forEach { it.delete() }
         Textures.all.keys.forEach { k ->
-            File(folder, "theme-$k.css").writeText(WebThemes.css(QeftoLooks.of(k), rules))
             val image = java.io.ByteArrayOutputStream().also { Textures.pageBitmap(context, k)!!.compress(Bitmap.CompressFormat.WEBP_LOSSY, 80, it) }.toByteArray()
             assertTrue("$k: ${image.size} bytes", image.size in 2_000..450_000)
             File(folder, "texture-$k.webp").writeBytes(image)

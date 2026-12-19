@@ -192,10 +192,15 @@ def weave(n, threads, seed, slub=0.5, fuzz=0.35, coarse=False):
 
 
 def linen(n):
-    """Linen: woven linen, fine and even, with the odd thicker thread."""
-    h = weave(n, 112, 31, slub=0.9, fuzz=0.4)
+    """Linen: woven linen, fine and even, with the odd thicker thread.
+
+    2.1.0 part 2 (N3, N-326: "finer and fainter by day"): 168 threads a tile where rc22 had 112 (a thread every 2.1 dp
+    on a phone, was 3.2), and half the slow mottling (0.08, was 0.15), so it reads as a fine weave, not grey clouds.
+    design/Textures.kt halved the day themes' strengths with it; the night themes have none.
+    """
+    h = weave(n, 168, 31, slub=0.9, fuzz=0.4)
     shade = relief(blur(h, 0.7), depth=3.0)
-    return normalise(shade - 0.15 * band(n, 3, 9, 36))
+    return normalise(shade - 0.08 * band(n, 3, 9, 36))
 
 
 def washi(n):
@@ -472,7 +477,8 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--preview", help="folder for phone-sized pictures of each texture over its page colour")
     parser.add_argument("--only", help="comma-separated theme keys")
-    parser.add_argument("--quality", type=int, default=82)
+    # 2.1.0 part 2: 75 (was 82) keeps the finer tile under Rc18Test's 400 KB; at half strength its error shows less.
+    parser.add_argument("--quality", type=int, default=75)
     args = parser.parse_args()
     keys = args.only.split(",") if args.only else WRITTEN
     os.makedirs(OUT, exist_ok=True)
@@ -489,7 +495,8 @@ def main():
         os.makedirs(args.preview, exist_ok=True)
         back = np.asarray(Image.open(os.path.join(OUT, "texture_linen.webp")).convert("L"))
         for key in TEXTURES:
-            preview(key, back, args.preview, strengths, colours)
+            if key in strengths:   # 2.1.0 part 2: the night themes have none
+                preview(key, back, args.preview, strengths, colours)
 
 
 if __name__ == "__main__":

@@ -31,6 +31,7 @@ import dev.nostafobic.qefto.design.Textures
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -77,7 +78,8 @@ class Rc19Test {
             assertEquals(key, look.key)
             assertTrue("$key is a night theme", look.dark)
             assertTrue("$key has its own fonts", look.themed)
-            assertNotNull("$key has a texture", Textures.of(key))
+            // 2.1.0 part 2 (N3, N-326): no texture at night.
+            assertNull("$key has no texture", Textures.of(key))
             assertNotNull("$key has an app icon", AppIcons.marks[key])
             assertTrue("$key has its hub web fonts", WebThemes.faces.containsKey(look.type))
             assertEquals("$key has its own opening", key, IntroStyle.of(look).name.lowercase())

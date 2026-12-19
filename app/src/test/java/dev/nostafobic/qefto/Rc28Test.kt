@@ -203,11 +203,11 @@ class Rc28Test {
 
     /**
      * The owner's two pictures: Dark's kind tiles show the weave, Tide's frosted it away. A button tile now shows it in
-     * every kind of theme as Dark's does (quieter than the page), while Tide's other cards stay frosted as rc21 made them.
+     * every kind of theme as Dark's did (quieter than the page), while a glass theme's other cards stay frosted as rc21
+     * made them. 2.1.0 part 2 (N3): the night themes have no texture, so the day themes are measured against Light.
      */
-    @Test fun buttonTilesShowTheTextureLikeDark() {
-        shadowOf(context.getSystemService(android.os.PowerManager::class.java)).setIsPowerSaveMode(true)
-        val look = mutableStateOf("dark")
+    @Test fun buttonTilesShowTheTextureLikeLight() {
+        val look = mutableStateOf("light")
         compose.setContent {
             key(look.value) {
                 val field = remember { FrostedField() }
@@ -228,7 +228,7 @@ class Rc28Test {
             }
         }
         val share = mutableMapOf<String, Double>()
-        for (theme in listOf("dark", "tide", "obsidian", "linen", "cognac", "zest", "light")) {
+        for (theme in listOf("light", "matcha", "linen", "murano", "gallery", "zest")) {
             Textures.load(context.applicationContext, theme)
             compose.runOnIdle { look.value = theme }
             compose.mainClock.advanceTimeBy(2_000)
@@ -243,8 +243,8 @@ class Rc28Test {
             if (QeftoLooks.of(theme).surface == SurfaceKind.Glass)
                 assertTrue("$theme: its other cards stay frosted ($card < $button)", card < button)
         }
-        val dark = share.getValue("dark")
-        share.forEach { (theme, s) -> assertEquals("$theme's button shows as much of its weave as Dark's", dark, s, 0.15) }
+        val light = share.getValue("light")
+        share.forEach { (theme, s) -> assertEquals("$theme's button shows as much of its weave as Light's", light, s, 0.15) }
     }
 
     private fun contrast(a: Color, b: Color): Double {
@@ -282,7 +282,8 @@ class Rc28Test {
             }
             checked++
         }
-        assertEquals("every theme", Textures.all.size, checked)
-        assertTrue(checked >= 16)
+        assertEquals("every theme with a texture", Textures.all.size, checked)
+        // 2.1.0 part 2 (N3): the eight day themes; the night ones have none (their tiles lie on a plain page).
+        assertEquals(8, checked)
     }
 }
