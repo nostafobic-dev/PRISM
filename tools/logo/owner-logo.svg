@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="1060" height="770"
+     viewBox="147 251 1060 770" preserveAspectRatio="xMidYMid meet"
+     role="img" aria-labelledby="title desc">
+  <title id="title">ISeeBlueZz — Folded Kingfisher</title>
+  <desc id="desc">A right-facing kingfisher in six blues with a long navy beak, white square eye and white folded cheek.</desc>
+  <g id="folded-kingfisher">
+    <path id="cheek" fill="#FFFFFF"
+      d="M154 797 L166 553 L620 442 L713 554 L600 667 L428 738 L154 876 Z"/>
+    <g id="crown">
+      <path id="forehead" fill="#3EA4FE"
+        d="M632 267 L657.8 257.3 C718.03 316.33 778.27 376.54 838.5 436.25
+           C851.64 466.33 864.92 496.42 877.2 526.5
+           L850 532 L624.5 467.55 L445.4 441 L416 426 Z"/>
+      <path id="crown-light" fill="#92CAFD"
+        d="M154 516 V452 C219.5 388.47 285 321.4 350.5 257.3 H657.8
+           C587 311.03 516.2 364.06 445.4 421.7 V441 Z"/>
+      <path id="nape" fill="#096FED"
+        d="M154 496.55 C251.13 474.53 348.27 447.63 445.4 421.7
+           C505.1 437.85 564.8 452.43 624.5 467.55
+           C477.87 491.59 331.23 532.99 184.6 578
+           C252.23 602.84 319.87 624.63 387.5 647.85
+           C309.67 703.44 231.83 761.85 154 824.2 Z"/>
+    </g>
+    <g id="throat">
+      <path id="throat-light" fill="#0A4FC5"
+        d="M154 859.55 C242.05 812.37 330.1 764.44 418.15 720.95
+           L590 661 L784.65 649.45 L565 973 L303.2 1014.85 H270
+           C231.33 976.65 192.67 937.78 154 899.25 Z"/>
+      <path id="throat-shadow" fill="#073F8B"
+        d="M303.2 1014.85 C463.68 890.04 624.17 762.25 784.65 649.45
+           C715.55 771.25 646.37 893.05 580.6 1014.85 Z"/>
+    </g>
+    <path id="mask-and-bill" fill="#0C254F"
+      d="M624.5 467.55 C708.73 488.31 792.97 507.75 877.2 526.5
+         C985.03 547.61 1092.87 569.48 1200.7 587.25
+         C1062.02 605.94 923.33 627.82 784.65 649.45
+         C662.48 673.23 540.32 697.37 418.15 720.95
+         C461.87 696.97 505.58 674.44 549.3 647.8
+         C492.05 623.24 434.8 600.78 377.55 578
+         C459.87 540.54 542.18 507.48 624.5 467.55 Z"/>
+    <rect id="eye" x="608.97" y="529.36" width="63.76" height="63.39" fill="#FFFFFF"/>
+  </g>
+</svg>
