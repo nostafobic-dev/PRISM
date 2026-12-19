@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassDialog
@@ -158,7 +159,9 @@ internal fun PrivacyAgreement(
                 Box(Modifier.weight(1f))
                 if (full) GlassButton("Short version", { full = false }, icon = dev.nostafobic.qefto.R.drawable.ic_chevron_back, kind = ButtonKind.Quiet)
             }
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = QeftoSpace.xl, vertical = QeftoSpace.l),
+            // 2.1.0 part 4 (item 4): soft edges under the logo row and above the bottom.
+            val scroll = rememberScrollState()
+            Column(Modifier.weight(1f).fillMaxWidth().softEdges(scroll).verticalScroll(scroll).padding(horizontal = QeftoSpace.xl, vertical = QeftoSpace.l),
                 verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                 QeftoText(if (full) "Privacy policy" else "Before you start", style = Qefto.type.largeTitle,
                     modifier = Modifier.semantics { heading() })

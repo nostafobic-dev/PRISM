@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.ButtonRow
 import dev.nostafobic.qefto.design.DrawnCheck
@@ -215,7 +216,9 @@ internal fun JobsWindow(jobs: List<WorkJob>, ui: JobsUi, go: (Destination) -> Un
                 QeftoText("All done", style = Qefto.type.body, color = QeftoColors.White)
             }
         } else {
-            Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
+            // 2.1.0 part 4 (item 4): soft edges where the list goes on.
+            val scroll = rememberScrollState()
+            Column(Modifier.heightIn(max = 360.dp).softEdges(scroll).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
                 jobs.forEach { job ->
                     androidx.compose.runtime.key(job.key) {
                         JobRow(job, job.home?.let { home -> { ui.open = false; go(home) } }, job.stop?.let { { Jobs.stop(context, job) } })

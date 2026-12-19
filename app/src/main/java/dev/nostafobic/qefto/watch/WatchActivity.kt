@@ -20,6 +20,7 @@ import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import dev.nostafobic.qefto.PhoneSend
 import dev.nostafobic.qefto.PlayerLink
+import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.MediaProgress
 import dev.nostafobic.qefto.design.Note
 import android.content.Context
@@ -218,8 +219,10 @@ class WatchActivity : ComponentActivity() {
 
     @Composable
     private fun Page(onClose: () -> Unit, content: @Composable () -> Unit) {
+        // 2.1.0 part 4 (item 4): soft edges under the status bar and above the navigation bar.
+        val scroll = rememberScrollState()
         Column(Modifier.fillMaxSize().background(QeftoColors.Background).statusBarsPadding().navigationBarsPadding()
-            .verticalScroll(rememberScrollState()).padding(QeftoSpace.l), verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
+            .softEdges(scroll).verticalScroll(scroll).padding(QeftoSpace.l), verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                 GlassIconButton(R.drawable.ic_close, "Close", onClose)
                 QeftoText("Broadcast", style = Qefto.type.title)

@@ -95,7 +95,7 @@ import kotlinx.coroutines.launch
  * same change for all pop up windows … Keep the button colour, when they are selected"; answers in N-272: pop-ups
  * float, light glass in light themes): a card floating [SHEET_GAP] from the screen's edges, every corner round
  * ([SHEET_RADIUS]); Android blurs the app behind the window ([SHEET_BLUR], growing as the card comes up) where the
- * phone allows it ([crossWindowBlur]); the app is shaded outside the card only, and the card is glass over the blur
+ * phone allows it ([sheetBlur]); the app is shaded outside the card only, and the card is glass over the blur
  * ([sheetGlass]) with the words in the theme's ink, its quieter greys raised to read on glass ([glassPalette]); chips,
  * fields and wells on it are see-through ([LocalOnGlass]). Without the blur (battery saver, some phones, Android 11)
  * the card is the theme's surface, nearly solid, over the shade.
@@ -104,6 +104,14 @@ import kotlinx.coroutines.launch
  *
  * rc16: [sectioned] for a pop-up made of section cards ([SectionCard]): the cards come closer to its edges
  * ([SHEET_SECTIONED_SIDE]), since each has its own padding; the title stays where every pop-up's is.
+ *
+ * 2.1.0 rc3 list, part 4 (owner's item 2, recordings 12-18-09 and 12-20-03; N-336): QEFTO blurs what's under a
+ * pop-up itself ([OwnBlur]), all the time, instead of asking Android to blur behind the window: Android's blur was gone
+ * for good once QEFTO had been left and come back to, flashed off and on round another app opened over QEFTO (a folder
+ * picker), and cut off at once when a pop-up over another one closed (You popped in sharp). What's blurred is the page,
+ * or the pop-up under this one ([SheetStack]: About over You blurs You, which keeps the page blurred), as far as the
+ * card has come up, so closing hands the sharp picture back smoothly. Its content scrolls with soft edges ([softEdges],
+ * item 4).
  */
 @Composable
 fun QeftoSheet(
@@ -138,32 +146,22 @@ fun QeftoSheet(
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         LaunchedEffect(window) { window?.let { sheetWindow(it) } }
         val view = LocalView.current
-        // rc11: the app behind blurred by Android, as far as the card has come up.
-        val blurred = crossWindowBlur(window)
-        // 2.0.1 (owner's recording: "the blur is gone if an app opens inside qefto"): Android drops a window's blur of
-        // what's behind it while QEFTO comes back from another app (a folder picker, a browser) and draws it again only
-        // once the move ends, so the page showed sharp for about half a second. Once QEFTO has been left with the
-        // pop-up open, QEFTO blurs its own page instead ([ownBlur]), set while it's hidden so it's there on return.
-        val radius = remember { intArrayOf(0) }
-        val own = remember { booleanArrayOf(false) }
-        val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-        androidx.compose.runtime.DisposableEffect(lifecycle, window, blurred) {
-            val watch = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && blurred && window != null && !own[0]) {
-                    own[0] = true
-                    ownBlur(host, radius[0]); blurBehind(window, 0)
-                }
-            }
-            lifecycle.addObserver(watch)
-            onDispose { lifecycle.removeObserver(watch); if (own[0]) ownBlur(host, 0) }
+        // rc11: the app behind blurred, as far as the card has come up. Part 4 (item 2, N-336): QEFTO blurs it itself
+        // ([OwnBlur]), the page or the pop-up under this one ([SheetStack]); nothing waits on Android to redraw a blur.
+        val blurred = sheetBlur(window)
+        val under = SheetStack.under(host, view)
+        androidx.compose.runtime.DisposableEffect(view) {
+            SheetStack.opened(view, host)
+            onDispose { SheetStack.closed(view) }
         }
-        LaunchedEffect(window, blurred) {
-            if (window == null || !blurred || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@LaunchedEffect
+        // Closed by a button (its window goes at once) or left for another pop-up under it: its blur eases away.
+        androidx.compose.runtime.DisposableEffect(under) { onDispose { OwnBlur.release(under, view) } }
+        LaunchedEffect(under, blurred) {
+            if (!blurred) return@LaunchedEffect
             val full = with(view.resources.displayMetrics) { SHEET_BLUR.value * density }
             var last = -1
             snapshotFlow { (full * shown.value.coerceIn(0f, 1f) * (1f - pull / extent.coerceAtLeast(1f)).coerceIn(0f, 1f)).toInt() }.collect { r ->
-                radius[0] = r
-                if (kotlin.math.abs(r - last) >= 2 || r == 0) { last = r; if (own[0]) ownBlur(host, r) else blurBehind(window, r) }
+                if (kotlin.math.abs(r - last) >= 2 || r == 0) { last = r; OwnBlur.set(under, view, r) }
             }
         }
         LaunchedEffect(Unit) {
@@ -269,10 +267,12 @@ fun QeftoSheet(
                         .padding(start = if (sectioned) QeftoSpace.xl - SHEET_SECTIONED_SIDE else 0.dp).semantics { heading() })
                 }
                 // beta53: the scroll area reaches into the gaps above and below it, so a tap's ring on its first or last
-                // control isn't cut off. rc3: the page's insets for the pull mark don't apply in a sheet.
+                // control isn't cut off. rc3: the page's insets for the pull mark don't apply in a sheet. Part 4 (item 4):
+                // it goes soft at its top and bottom while there's more to scroll, instead of being cut by a line.
                 CompositionLocalProvider(LocalPullInset provides 0.dp, LocalPullBottomInset provides 0.dp) {
+                    val scroll = rememberScrollState()
                     Column(
-                        Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).verticalScroll(rememberScrollState()).padding(vertical = PulseRoom),
+                        Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).softEdges(scroll).verticalScroll(scroll).padding(vertical = PulseRoom),
                         verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
                         content = content,
                     )
@@ -353,37 +353,84 @@ internal fun glassPalette(p: QeftoPalette): QeftoPalette = p.copy(
 )
 
 /**
- * rc11: whether Android blurs what's behind this pop-up's [window] now (Android 12+, the phone allows it, battery saver
- * off), following the phone's changes while it's open.
+ * rc11: whether what's under this pop-up is blurred: Android 12+ (the first with render effects), a phone not low on
+ * RAM, and Android's own switch for blurs on (off in battery saver, or where the phone turns blurs off). Part 4: read
+ * once as the pop-up opens, so it never changes while it's open (rc11 followed Android's changes, and QEFTO blurs it
+ * itself now, so a change while QEFTO is away has nothing to undo).
  */
 @Composable
-private fun crossWindowBlur(window: Window?): Boolean {
+private fun sheetBlur(window: Window?): Boolean {
     if (SheetBlurForTests.off) return false
-    if (window == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return SheetBlurForTests.on
-    val manager = window.windowManager
-    var on by remember(window) { androidx.compose.runtime.mutableStateOf(manager.isCrossWindowBlurEnabled) }
-    androidx.compose.runtime.DisposableEffect(window) {
-        val listen = java.util.function.Consumer<Boolean> { on = it }
-        manager.addCrossWindowBlurEnabledListener(listen)
-        onDispose { manager.removeCrossWindowBlurEnabledListener(listen) }
+    if (SheetBlurForTests.on) return true
+    val context = androidx.compose.ui.platform.LocalContext.current
+    return remember(window) {
+        window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && liveBlurSupported(context) && window.windowManager.isCrossWindowBlurEnabled
     }
-    return on || SheetBlurForTests.on
 }
 
-/** Tests: draw the pop-up's glass as if Android blurred the app ([on]), or as if it can't ([off]). */
+/** Tests: draw the pop-up's glass as if what's under it were blurred ([on]), or as if it can't be ([off]). */
 internal object SheetBlurForTests { @Volatile var on = false; @Volatile var off = false }
 
-/** 2.0.1: QEFTO's own page blurred by [radius] px (0 clears it), standing in for Android's blur behind a pop-up. */
-private fun ownBlur(host: android.view.View, radius: Int) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-    host.setRenderEffect(if (radius <= 0) null else
-        android.graphics.RenderEffect.createBlurEffect(radius.toFloat(), radius.toFloat(), android.graphics.Shader.TileMode.CLAMP))
+/**
+ * Part 4 (N-336): the pop-ups open over each activity, oldest first, so a new one knows what's under it: the newest one
+ * opened before it over the same activity, or else the page ([host], the view it was opened from).
+ */
+internal object SheetStack {
+    private class Open(val view: android.view.View, val activity: android.app.Activity?)
+    private val open = androidx.compose.runtime.mutableStateListOf<Open>()
+
+    fun opened(view: android.view.View, host: android.view.View) { if (open.none { it.view === view }) open += Open(view, activityOf(host)) }
+    fun closed(view: android.view.View) { open.removeAll { it.view === view } }
+
+    /** What the pop-up drawn in [me] blurs: the newest pop-up below it over [host]'s activity, or [host]. */
+    fun under(host: android.view.View, me: android.view.View): android.view.View {
+        val activity = activityOf(host)
+        val mine = open.indexOfFirst { it.view === me }
+        val below = if (mine >= 0) open.subList(0, mine) else open
+        return below.lastOrNull { it.activity === activity }?.view ?: host
+    }
+
+    private fun activityOf(view: android.view.View): android.app.Activity? =
+        generateSequence(view.context) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().firstOrNull()
 }
 
-private fun blurBehind(window: Window, radius: Int) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-    if (radius > 0) window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND) else window.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-    window.attributes = window.attributes.apply { blurBehindRadius = radius }
+/**
+ * Part 4 (N-336): QEFTO's own blur of a view under a pop-up (the page's, or a pop-up's below another), set by each
+ * pop-up over it ([set] with its radius in px, 0 to take its part away); the view is blurred by the largest. A render
+ * effect on the view, so it stays on whatever happens to QEFTO's window (it's left for another app and comes back, a
+ * picker opens over it).
+ */
+internal object OwnBlur {
+    private val radii = java.util.WeakHashMap<android.view.View, HashMap<Any, Int>>()
+
+    fun set(view: android.view.View, by: Any, radius: Int) {
+        val parts = radii.getOrPut(view) { HashMap() }
+        val before = parts.values.maxOrNull() ?: 0
+        if (radius > 0) parts[by] = radius else parts.remove(by)
+        val now = parts.values.maxOrNull() ?: 0
+        if (parts.isEmpty()) radii.remove(view)
+        if (now == before || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        view.setRenderEffect(if (now <= 0) null else
+            android.graphics.RenderEffect.createBlurEffect(now.toFloat(), now.toFloat(), android.graphics.Shader.TileMode.CLAMP))
+    }
+
+    /**
+     * [by]'s part of [view]'s blur eased away over [SHEET_HAND_BACK_MS] (Android's animation speed applies), for a pop-up
+     * gone without its closing move (a button closed it): the page or the pop-up under it comes back into focus.
+     */
+    fun release(view: android.view.View, by: Any) {
+        val from = radii[view]?.get(by) ?: return
+        if (from <= 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) { set(view, by, 0); return }
+        android.animation.ValueAnimator.ofInt(from, 0).apply {
+            duration = SHEET_HAND_BACK_MS
+            interpolator = android.view.animation.PathInterpolator(0.4f, 0f, 1f, 1f)
+            addUpdateListener { set(view, by, it.animatedValue as Int) }
+            start()
+        }
+    }
+
+    /** How far [view] is blurred now, in px (tests). */
+    fun radius(view: android.view.View): Int = radii[view]?.values?.maxOrNull() ?: 0
 }
 
 /**
@@ -425,6 +472,9 @@ private fun behindLight(host: android.view.View, card: Array<androidx.compose.ui
 
 internal const val SHEET_LOOK_MS = 1_500L
 
+/** Part 4: how long the blur under a pop-up takes to ease away when the pop-up is gone without its closing move. */
+internal const val SHEET_HAND_BACK_MS = 200L
+
 /** rc11: how many bands, top to bottom, the dark card's film is worked out for. */
 internal const val SHEET_BANDS = 8
 private val NO_FILM = FloatArray(SHEET_BANDS)
@@ -463,7 +513,7 @@ internal fun filmFor(bright: Float): Float {
 /** How dark the shade behind a sheet is (rc7: nothing behind is blurred any more, so a little deeper than rc5's; rc11: where Android can't blur it). */
 internal const val SHEET_SHADE = 0.42f
 
-/** The sheet's window: no dim of its own (the sheet draws its shade); rc11: the blur behind is set as the card comes up. */
+/** The sheet's window: no dim of its own (the sheet draws its shade, and QEFTO blurs what's under it: [OwnBlur]). */
 private fun sheetWindow(window: Window) {
     window.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
     window.setDimAmount(0f)

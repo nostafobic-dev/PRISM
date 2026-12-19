@@ -47,6 +47,7 @@ import dev.nostafobic.qefto.cloud.CloudNode
 import dev.nostafobic.qefto.cloud.CloudSpace
 import dev.nostafobic.qefto.cloud.CloudStreams
 import dev.nostafobic.qefto.cloud.engineFor
+import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.NowPlayingBars
 import dev.nostafobic.qefto.design.Qefto
@@ -305,6 +306,9 @@ internal fun pageStageHeight(width: Dp, height: Dp, aspect: Float): Dp {
     return own.coerceIn(width * 9f / 16f, maxOf(width * 9f / 16f, height * 0.58f))
 }
 
+/** 2.1.0 part 4 (item 4): how deep the page's soft edges reach, under the picture and above the screen's bottom. */
+internal val PAGE_SOFT_EDGE = 40.dp
+
 /** The page under the video. [list] is kept by the player so going full screen and back keeps the place. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -317,7 +321,9 @@ internal fun PlayerPage(view: PlayerView, clock: PlayerClock, shelf: Shelf?, lis
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val bottom = with(density) { WindowInsets.navigationBarsIgnoringVisibility.getBottom(density).toDp() }
-    LazyColumn(modifier, state = list,
+    // 2.1.0 part 4 (owner's item 4): the page goes soft under the picture and above the screen's bottom while there's
+    // more of it there, instead of being cut by the picture's edge.
+    LazyColumn(modifier.softEdges(list, PAGE_SOFT_EDGE), state = list,
         contentPadding = PaddingValues(start = QeftoSpace.l, end = QeftoSpace.l, top = QeftoSpace.l, bottom = QeftoSpace.xxl + bottom),
         verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
         item(key = "about", contentType = "about") { About(view, clock, shelf) }

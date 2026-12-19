@@ -49,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.TipKind
 import dev.nostafobic.qefto.design.tipAnchor
 import dev.nostafobic.qefto.design.partSlide
@@ -935,10 +936,12 @@ private fun FolderPicker(title: String, action: String, start: File, dismiss: ()
             when {
                 list == null -> GlassProgress(null, Modifier.fillMaxWidth())
                 list.isEmpty() -> Note("No folders inside. Tap $action to put them here.")
-                else -> androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
-                    items(list.size, key = { list[it].path }) { i ->
-                        val f = list[i]
-                        MenuRow(R.drawable.ic_folder, f.name) { at = f }
+                else -> androidx.compose.foundation.lazy.rememberLazyListState().let { rows ->
+                    androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().softEdges(rows), state = rows) {
+                        items(list.size, key = { list[it].path }) { i ->
+                            val f = list[i]
+                            MenuRow(R.drawable.ic_folder, f.name) { at = f }
+                        }
                     }
                 }
             }

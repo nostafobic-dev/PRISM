@@ -76,6 +76,7 @@ import dev.nostafobic.qefto.cloud.resetPassword
 import dev.nostafobic.qefto.cloud.cancelForgot
 import dev.nostafobic.qefto.cloud.NO_RECOVERY
 import dev.nostafobic.qefto.cloud.PasswordReset
+import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.ButtonRow
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.EmptyState
@@ -356,7 +357,8 @@ private fun CountryPicker(current: dev.nostafobic.qefto.cloud.Country, dismiss: 
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false))
         Box(Modifier.fillMaxWidth().height(380.dp)) {
             if (found.isEmpty()) Note("No country matches \"$query\".")
-            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
+            val rows = androidx.compose.foundation.lazy.rememberLazyListState()
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().softEdges(rows), state = rows) {
                 items(found.size, key = { found[it].iso }) { i ->
                     val c = found[i]
                     val selected = c == current

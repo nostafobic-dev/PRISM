@@ -144,3 +144,132 @@ private fun DrawScope.drawScrollEdge(l: ScrollEdgeLayers, barY: Float, bottom: F
     }
     drawLayer(l.zone)
 }
+
+/*
+ * 2.1.0 rc3 list, part 4 (owner's item 4, recording 12-30-30: "the cards are cut off under the You title by a hard
+ * edge"; N-336): wherever content scrolls inside a box of its own (every pop-up, the player's page under the picture,
+ * the hub's and jobs' windows, lists inside pop-ups), it goes soft at the box's top and bottom as the page does under
+ * the top bar: it loses its detail and fades out toward the edge, through the same blurred copies ([EDGE_BLURS]), and
+ * is gone at the edge itself, so nothing is cut by a line. An edge shows only while there's more beyond it, as deep
+ * as what's hidden there (up to [SOFT_EDGE]), so a list at rest at its top has a sharp top and a soft bottom. Where
+ * there's no live blur, the fade alone.
+ */
+
+/** How deep a soft edge reaches into its box, at most (part 4), and at most this share of the box's height. */
+internal val SOFT_EDGE = 32.dp
+internal const val SOFT_EDGE_SHARE = 0.22f
+/** Part 4: how blurred a soft edge is at the edge itself (0 sharp, 1 the first of [EDGE_BLURS] …), and its curve. */
+internal const val SOFT_AT_EDGE = 3f
+
+/** Part 4: soft top and bottom edges for a box scrolled by [state] (put it before `verticalScroll`). */
+fun Modifier.softEdges(state: androidx.compose.foundation.ScrollState, reach: Dp = SOFT_EDGE): Modifier =
+    softEdges({ state.value.toFloat() }, { if (state.maxValue == Int.MAX_VALUE) 0f else (state.maxValue - state.value).toFloat() }, reach)
+
+/** Part 4: soft top and bottom edges for a lazy list scrolled by [state]. */
+fun Modifier.softEdges(state: androidx.compose.foundation.lazy.LazyListState, reach: Dp = SOFT_EDGE): Modifier =
+    softEdges({ state.hiddenAbove() }, { state.hiddenBelow() }, reach)
+
+/** How much of a lazy list lies above its box, in px (more than any edge needs once its first item is gone). */
+internal fun androidx.compose.foundation.lazy.LazyListState.hiddenAbove(): Float {
+    val info = layoutInfo
+    val first = info.visibleItemsInfo.firstOrNull() ?: return 0f
+    if (first.index > 0) return Float.MAX_VALUE
+    return (info.viewportStartOffset - first.offset).toFloat().coerceAtLeast(0f)
+}
+
+/** How much of a lazy list lies below its box, in px. */
+internal fun androidx.compose.foundation.lazy.LazyListState.hiddenBelow(): Float {
+    val info = layoutInfo
+    val last = info.visibleItemsInfo.lastOrNull() ?: return 0f
+    if (last.index < info.totalItemsCount - 1) return Float.MAX_VALUE
+    return (last.offset + last.size - info.viewportEndOffset).toFloat().coerceAtLeast(0f)
+}
+
+/**
+ * Part 4: soft edges for a box whose content goes on [above] and [below] it (px hidden there, read while drawing). Each
+ * edge is as deep as what's hidden beyond it, up to [reach].
+ */
+fun Modifier.softEdges(above: () -> Float, below: () -> Float, reach: Dp = SOFT_EDGE): Modifier = composed {
+    val live = Qefto.glass.quality == GlassQuality.Backdrop && LocalView.current.isHardwareAccelerated
+    val pages = rememberGraphicsLayer()
+    val faded = rememberGraphicsLayer()
+    val edges = if (!live) null else List(2) {
+        SoftEdgeLayers(sharp = rememberGraphicsLayer(), zone = rememberGraphicsLayer(),
+            raw = List(EDGE_BLURS.size - 1) { rememberGraphicsLayer() }, soft = List(EDGE_BLURS.size - 1) { rememberGraphicsLayer() })
+    }
+    drawWithContent {
+        val most = minOf(reach.toPx(), size.height * SOFT_EDGE_SHARE)
+        val top = above().coerceIn(0f, most)
+        val bottom = below().coerceIn(0f, most)
+        if (top < 0.5f && bottom < 0.5f) { drawContent(); return@drawWithContent }
+        pages.record { this@drawWithContent.drawContent() }
+        if (edges == null) {
+            // No live blur: the fade alone.
+            faded.compositingStrategy = CompositingStrategy.Offscreen
+            faded.record {
+                drawLayer(pages)
+                drawRect(fadeMask(top, bottom, size.height), blendMode = BlendMode.DstIn)
+            }
+            drawLayer(faded)
+            return@drawWithContent
+        }
+        clipRect(top = top, bottom = size.height - bottom) { drawLayer(pages) }
+        if (top >= 0.5f) drawSoftEdge(pages, edges[0], from = 0f, to = top, edge = 0f)
+        if (bottom >= 0.5f) drawSoftEdge(pages, edges[1], from = size.height - bottom, to = size.height, edge = size.height)
+    }
+}
+
+private class SoftEdgeLayers(val sharp: GraphicsLayer, val zone: GraphicsLayer, val raw: List<GraphicsLayer>, val soft: List<GraphicsLayer>)
+
+/** Without live blur: none of the content at an edge, all of it past the zones ([top] and [bottom] deep), smooth between. */
+private fun fadeMask(top: Float, bottom: Float, height: Float): Brush {
+    val steps = 12
+    val stops = ArrayList<Pair<Float, Color>>()
+    fun stop(y: Float, alpha: Float) { stops += (y / height).coerceIn(0f, 1f) to Color.Black.copy(alpha = alpha) }
+    if (top > 0f) for (i in 0..steps) { val y = top * i / steps; stop(y, ease(0f, top, y)) } else stop(0f, 1f)
+    if (bottom > 0f) for (i in 0..steps) { val y = height - bottom + bottom * i / steps; stop(y, ease(height, height - bottom, y)) } else stop(height, 1f)
+    return Brush.verticalGradient(*stops.toTypedArray(), startY = 0f, endY = height)
+}
+
+/**
+ * One soft edge: the band [from]…[to] of [pages], whose edge is at [edge] (its top or its bottom), drawn as the sharp
+ * content and blurred copies mixed by how near the edge each height is, faded out toward the edge.
+ */
+private fun DrawScope.drawSoftEdge(pages: GraphicsLayer, l: SoftEdgeLayers, from: Float, to: Float, edge: Float) {
+    val depth = to - from
+    val band = IntSize(ceil(size.width).toInt(), ceil(depth).toInt().coerceAtLeast(1))
+    // 0 at the zone's inner end, 1 at the edge (in the band's own heights, 0 at its top).
+    fun near(y: Float) = (if (edge <= from) 1f - y / depth else y / depth).coerceIn(0f, 1f)
+    fun level(y: Float) = SOFT_AT_EDGE * Math.pow(near(y).toDouble(), EDGE_CURVE.toDouble()).toFloat()
+    fun share(i: Int, y: Float) = (1f - kotlin.math.abs(level(y) - i)).coerceIn(0f, 1f)
+    fun shown(y: Float) = ease(1f, 0f, near(y))
+
+    l.sharp.compositingStrategy = CompositingStrategy.Offscreen
+    l.sharp.record(band) {
+        translate(top = -from) { drawLayer(pages) }
+        drawRect(mask(depth) { share(0, it) }, blendMode = BlendMode.DstIn)
+    }
+    l.raw.forEachIndexed { i, raw ->
+        val r = EDGE_BLURS[i].toPx()
+        // Blurred over the band and a little beyond on the inner side, so its edge there blurs with real neighbours.
+        val start = (if (edge <= from) from else from - 2f * r).coerceAtLeast(0f)
+        val end = (if (edge <= from) to + 2f * r else to).coerceAtMost(size.height)
+        raw.renderEffect = BlurEffect(r, r, TileMode.Decal)
+        raw.topLeft = androidx.compose.ui.unit.IntOffset(0, (start - from).toInt())
+        raw.record(IntSize(band.width, ceil(end - start).toInt().coerceAtLeast(1))) { translate(top = -start) { drawLayer(pages) } }
+        val out = l.soft[i]
+        out.compositingStrategy = CompositingStrategy.Offscreen
+        out.blendMode = BlendMode.Plus
+        out.record(band) {
+            drawLayer(raw)
+            drawRect(mask(depth) { share(i + 1, it) }, blendMode = BlendMode.DstIn)
+        }
+    }
+    l.zone.compositingStrategy = CompositingStrategy.Offscreen
+    l.zone.record(band) {
+        drawLayer(l.sharp)
+        l.soft.forEach { drawLayer(it) }
+        drawRect(mask(depth) { shown(it) }, blendMode = BlendMode.DstIn)
+    }
+    translate(top = from) { drawLayer(l.zone) }
+}

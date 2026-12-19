@@ -30,6 +30,7 @@ import dev.nostafobic.qefto.cloud.folderTwins
 import dev.nostafobic.qefto.cloud.upload
 import dev.nostafobic.qefto.cloud.uploadFiles
 import dev.nostafobic.qefto.cloud.uploadFolderInto
+import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassDialog
@@ -85,7 +86,9 @@ internal fun FolderTwinsGate(request: FolderUpload?, dismiss: () -> Unit) {
         }, kind = ButtonKind.Primary)
     }) {
         Note("These files of ${request.into} are already in your cloud. Instead of being uploaded again, the ticked ones move into ${request.into}. Untick one to leave it where it is; it isn't uploaded twice either way.")
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
+        val rows = androidx.compose.foundation.lazy.rememberLazyListState()
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp).softEdges(rows), state = rows,
+            verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
             items(list, key = { it.file.path }) { t ->
                 ExplorerRow(t.file.name, "Now in ${t.where}", R.drawable.ic_doc, folder = false, selecting = true, selected = t.file.path !in left,
                     onClick = { if (t.file.path in left) left.remove(t.file.path) else left.add(t.file.path) })

@@ -90,9 +90,10 @@ fun GrowWindow(open: Boolean, anchor: Rect?, onDismiss: () -> Unit, label: Strin
                     .padding(QeftoSpace.l),
                 verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
             ) {
-                // Scrolls when the screen is short (a phone on its side).
+                // Scrolls when the screen is short (a phone on its side), with soft edges (2.1.0 part 4, item 4).
+                val scroll = rememberScrollState()
                 Column(Modifier.graphicsLayer { alpha = ((grow.value - WORDS_FROM) / (1f - WORDS_FROM)).coerceIn(0f, 1f) }
-                    .verticalScroll(rememberScrollState()),
+                    .softEdges(scroll).verticalScroll(scroll),
                     verticalArrangement = Arrangement.spacedBy(QeftoSpace.m), content = content)
             }
         }) { measurables, constraints ->

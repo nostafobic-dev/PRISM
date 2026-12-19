@@ -2,6 +2,28 @@
 
 Newest first.
 
+## 2.1.0-rc5 · not built yet
+
+Your rc3 bug list (2026-12-19), parts 4–6, then one APK after your bubble-effect prompt. **Part 4:** the blur behind pop-ups (item 2) and soft edges where content scrolls (item 4).
+
+**The blur behind pop-ups (item 2)**
+- QEFTO now blurs what's behind a pop-up itself, the whole time it's open, instead of asking Android to. Leave QEFTO with You open (home, recents) and come back: the page behind is still blurred. Open another app over QEFTO from a pop-up (Save location → Pick a folder) and come back: no flash.
+- A pop-up over another one blurs that one: About over You blurs You (the page stays blurred under both). Pull About down and You comes back into focus under your finger, smoothly, instead of popping in sharp at the end.
+- Closing a pop-up with a button (Done, Cancel, a menu row) takes it away at once, as before, but the blur behind now eases away over a fifth of a second instead of snapping off.
+- As before, in battery saver (or where Android's blur setting is off) and on Android 11, pop-ups are a solid card with no blur.
+
+**Soft edges (item 4)**
+- Where content scrolls inside a box, it goes soft at the box's top and bottom like the pages do under the top bar: it blurs and fades out toward the edge instead of being cut by a line. An edge only goes soft while there's more to scroll that way.
+- In every pop-up (You's cards under the "You" title and above Done), on the player's page (under the picture, and at the bottom of the screen), in the hub's and the jobs' windows, in the folder lists of Move and Copy, the country list, the upload list, the privacy page and the broadcast page.
+
+**Test this**
+- Open You and leave QEFTO (home button), then come back: the page behind You is still blurred ("41 GB used" not readable). Do the same from Recents.
+- Media → Settings → Save location → Pick a folder, then come back: the blur behind the pop-up doesn't flash off and on.
+- You → About QEFTO: You is blurred behind About. Pull About down slowly: You sharpens as you pull, and stays when About is gone. Open About again and tap its button to close it: You sharpens quickly but smoothly.
+- Scroll You: the cards fade and soften under the "You" title and above Done; at the very top, the first card has a sharp top.
+- Open a video and scroll its page: the rows soften and fade just under the picture; the bottom of the screen fades too until you reach the end.
+- Turn on battery saver and open You: a solid card, nothing blurred, as before.
+
 ## 2.1.0-rc4 · 2026-12-19 · test build
 
 Your rc3 bug list (2026-12-19), in parts; one test APK after part 3 (your Q12). **Part 1:** items 1, 5, 6, 7, 17, 19 and the hub's "Not encrypted" note. **Part 2:** the player's page and controls (items 8, 9, 12, 18) and the unused icon weights. **Part 3:** the player's swipes and moves (items 8, 9, 11, 16, 20, 21, 22), matched to your YouTube recordings.

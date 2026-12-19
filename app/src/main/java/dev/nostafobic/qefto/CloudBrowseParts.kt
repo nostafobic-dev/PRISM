@@ -34,6 +34,7 @@ import dev.nostafobic.qefto.cloud.Cloud
 import dev.nostafobic.qefto.cloud.CloudIndex
 import dev.nostafobic.qefto.cloud.CloudOp
 import dev.nostafobic.qefto.cloud.takenNote
+import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.ErrorNote
 import dev.nostafobic.qefto.cloud.CloudNode
 import dev.nostafobic.qefto.cloud.CloudSpace
@@ -146,8 +147,10 @@ internal fun CloudFolderPicker(cloud: Cloud, space: CloudSpace, moving: List<Str
         }
         Box(Modifier.fillMaxWidth().height(300.dp)) {
             if (folders.isEmpty()) Note(if (across) "No folders inside. Tap Here to put them here." else "No folders inside. Tap Move here to put them here.")
-            else androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
-                items(folders, key = { it.id }) { f -> MenuRow(R.drawable.ic_folder, f.name) { at = f.id } }
+            else androidx.compose.foundation.lazy.rememberLazyListState().let { rows ->
+                androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().softEdges(rows), state = rows) {
+                    items(folders, key = { it.id }) { f -> MenuRow(R.drawable.ic_folder, f.name) { at = f.id } }
+                }
             }
         }
         // beta88: from the Safe, a folder that keeps files as they are would store them unencrypted.
