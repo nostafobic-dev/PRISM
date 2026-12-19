@@ -101,7 +101,7 @@ Also on this side: `ShareActivity.kt` (share a link from another app → quick d
 (ffprobe detection and FFmpeg progress parsing only; the converter itself was removed in M93, it now serves
 `BroadcastTracks`).
 
-**Links out:** Player (section 6) from Library; `BroadcastSession`/`BroadcastTracks` reuse `MediaEngine`'s FFmpeg;
+**Links out:** Player (section 6) from Library (2.1.0 rc3 list part 2: `PlayerActivity.open(library = true)`; the player reads `MediaLibrary.scan` for its page); `BroadcastSession`/`BroadcastTracks` reuse `MediaEngine`'s FFmpeg;
 `Storage.kt`. yt-dlp binary: `app/src/main/res/raw/ytdlp` (overrides the library's copy on purpose). FFmpeg and yt-dlp's Python come from
 `app/engine/prepare_engine.py` (+ `engine_archive.py`: 16 KB-aligned WebP; since rc36 only what FFmpeg, ffprobe,
 Python and QuickJS load or yt-dlp imports, worked out from the ELF files; N-310). `MediaEngine.libraryPath` gives
@@ -301,11 +301,15 @@ background `AlbumSortWorker`, phone/cloud items), `photos/PhotoModel.kt` (LiteRT
 ```
 open: PlayerActivity.open(context, uris, names, index)      (Library, Files, Cloud, notices)
 PlayerActivity (PiP actions: pipKeys) ── hosts ──> PlayerUi (stateless screen: controls, gestures, lock, subtitles, Up next card)
-      │                        ├─ PlayerPage.kt (2.0.1 part 3: a video's upright page under the picture: about, quick
-      │                        │   buttons, time left, Details, the shelf of other videos two per row; PlayerShelf loads
-      │                        │   it from Files (PhoneFiles.category), the Cloud (account index) or the queue/broadcast)
+      │                        ├─ PlayerPage.kt (2.0.1 part 3: a video's upright page under the picture: about, the
+      │                        │   Audio & subtitles button, the shelf of other videos two per row; PlayerShelf loads
+      │                        │   it from Files (PhoneFiles.category), the Cloud (account index) or the queue/broadcast;
+      │                        │   2.1.0 rc3 list part 2: DetailsSection is the ⋯ menu's last section; opened from the
+      │                        │   Library (QueueEntry.group, PlayerActivity.LIBRARY/PHONE, followLibrary) the shelf is
+      │                        │   the Library then the phone, PlayerShelf.library, and the queue follows it)
       │                        ├─ design/Media.kt (seek bar, buttons, SwipeToUnlock), SwipeZones.kt
-      │                        ├─ PlayerAmbient.kt (rc23/rc24: ambient mode, the frame's colours glowing around the picture)
+      │                        ├─ PlayerAmbient.kt (rc23/rc24: ambient mode, the frame's colours glowing around the picture;
+      │                        │   rc3 list part 2: PageGlow, the glow down into the page, pageGlowAlpha keeps its words' contrast)
       │                        └─ VideoSurface.kt (SurfaceArbiter: one picture owner, FULL/MINI; never Media3's PlayerSurface)
       └─ PlayerLink (in PlaybackService.kt: the shared MediaController)
 Modes (part 3, N-319): page (upright, picture on top) ── swipe up / ⛶ ──> full screen (sideways if wide, else upright
@@ -328,7 +332,9 @@ from full screen closes straight onto the box, a wide video from the box opens i
 full-screen window; a long track name keeps the section title on one line; the subtitle picked per video,
 `PlaybackMemory.saveSubtitle`/`PlayerSubtitles.Choice`), `Rc37Test` (the box glides in after full screen; play marks centred on
 Continue watching, the box and round buttons), `Part3Test` (the page, its shelf and queue, swipe up/down one step at a
-time, seeks show only the loading mark, taps after a double tap keep skipping). Part 3 changed Rc31Test's and Rc35Test's
+time, seeks show only the loading mark, taps after a double tap keep skipping), `Rc3List2Test` (2.1.0 rc3 list part 2:
+the trimmed page and Details in ⋯, the page's glow and its contrast, Previous/Next in the middle, the buttons whole while
+fading, the resume note on the time's row, the Library then the phone, Phosphor Light and Fill only). Part 3 changed Rc31Test's and Rc35Test's
 full-screen leaving to "full screen → page". For mid-animation checks set
 `compose.mainClock.autoAdvance = false` before the click.
 
@@ -343,7 +349,7 @@ Rules: no `androidx.compose.material*`, ever; spacing `QeftoSpace`, radii `Qefto
 |---|---|
 | `Tokens.kt`, `Type.kt`, `Theme.kt` | Tokens (colours by role, spacing, radii), typefaces (2.1.0 part 4: `HostGrotesk`, the text face of every theme and Light's and Dark's titles; Geist went to `removed_features/fonts-2.1.0/`), `QeftoTheme` / `Qefto` locals |
 | `Looks.kt`, `Tones.kt`, `Silk.kt` | Themes (`QeftoLook`, `QeftoLooks`, 16 palettes, eight by day and eight by night since rc19, fonts (2.1.0 part 4: `ThemeType` holds each theme's display face; its text is Host Grotesk; no icon style per theme); rc12: `QeftoLooks.retired`/`kept` open a removed theme as Light or Dark; 2.1.0: the seven night palettes come from `docs/redesign/tools/night_palettes.py`, then run `tools/logo/icons.py` and `splash.py`), card tones, the Safe card's lock colour (`safeKey`), the page's backdrop (`qeftoBackdrop`; rc18: the texture over it; 2.1.0 part 2: still and one colour, no silk, glows or sheen; the opening draws the same) |
-| `Style.kt`, `PhosphorIcons.kt` (generated: `tools/icons/`) | Motion/Icons/Tab bar choices; icon lookup (2.1.0 part 4: `PhosphorIcons.filled`, the selected tab's icon in `GlassTabBar` and `MeniscusTabBar`, `QeftoIcon(filled = true)`); rc30 (N-303): `fineSpring`/`FINE_SETTLE` and `MotionStyle.fine*()`, springs for 0…1 shares (page, side, sheet, viewer, press, progress) that ease to the end instead of jumping the last 1 % |
+| `Style.kt`, `PhosphorIcons.kt` (generated: `tools/icons/`) | Motion/Tab bar choices, `IconStyle` (QEFTO's own, Phosphor Light, Fill; 2.1.0 rc3 list part 2: Regular, Bold and Duotone gone); icon lookup (2.1.0 part 4: `PhosphorIcons.filled`, the selected tab's icon in `GlassTabBar` and `MeniscusTabBar`, `QeftoIcon(filled = true)`); rc30 (N-303): `fineSpring`/`FINE_SETTLE` and `MotionStyle.fine*()`, springs for 0…1 shares (page, side, sheet, viewer, press, progress) that ease to the end instead of jumping the last 1 % |
 | `Primitives.kt` | `QeftoText`, `QeftoIcon`, press wash, basic clickable |
 | `Controls.kt` (935 lines) | Panels, buttons by action (`ButtonKind`: Primary, Secondary, Danger, Quiet, Link, Chip), `ErrorNote`/`WarningNote`, toggle, field, segmented, select, progress, slider, dialogs, menus, `SeriesBack` (rc7: a series' small "‹ All videos" chip), rc29: `ChoiceRow` (one choice of a few as a full-width row, radio role, ticked when in use; Save location), rc37: `GlassPillButton` (the wide `GlassIconButton`: glass, an icon and a word; `GlassIconButton` centres a play triangle) |
 | `Interaction.kt`, `QeftoFx.kt`, `Feedback.kt`, `DrawnCheck.kt`, `TapOrigin.kt` | Press squish and springs, haptics (rc6: `QeftoHaptics.tapped` ticks every tap unless its action buzzes its own way; `qeftoClickable` and the kit's buttons use it), motion moments, rings/fly icons, drawn tick, pop-ups growing from the tap |

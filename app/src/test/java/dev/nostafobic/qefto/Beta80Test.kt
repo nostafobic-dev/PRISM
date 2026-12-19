@@ -256,7 +256,8 @@ class Beta80Test {
         assertEquals("Open the cloud's unlock page first.", answer)
     }
 
-    @Test fun previousSitsRightAfterTheTime() {
+    /** 2.1.0 rc3 list, part 2 (owner's item 12): Previous and Next took the ±10 s buttons' place, beside play/pause. */
+    @Test fun previousAndNextSitBesidePlay() {
         val queue = listOf("a.mp4", "b.mp4", "c.mp4").mapIndexed { i, n -> QueueEntry(Uri.parse("content://media/$i"), n) }
         val actions = object : PlayerActions {
             override fun playPause() {}
@@ -287,11 +288,16 @@ class Beta80Test {
         val time = compose.onNodeWithText("3:34").fetchSemanticsNode().boundsInRoot
         val previous = bounds("Previous")
         val next = bounds("Next")
+        val play = bounds("Play")
         val density = compose.activity.resources.displayMetrics.density
-        assertTrue("previous ${previous.left} after time ${time.right}", previous.left >= time.right && previous.left - time.right < 16 * density)
-        // 2.0.1 part 3: the full-screen button now shows for every video (it used to for wide ones only), one more on the right.
-        assertTrue("next stays on the right", next.left - previous.right > 56 * density)
-        assertTrue(abs(previous.center.y - time.center.y) < 4 * density)
+        assertTrue("previous ${previous.right} left of play ${play.left}", previous.right <= play.left && play.left - previous.right < 48 * density)
+        assertTrue("next ${next.left} right of play ${play.right}", next.left >= play.right && next.left - play.right < 48 * density)
+        assertTrue(abs(previous.center.y - play.center.y) < 2 * density && abs(next.center.y - play.center.y) < 2 * density)
+        assertEquals("play/pause in the middle", (previous.center.x + next.center.x) / 2, play.center.x, 2 * density)
+        // The time's row no longer has them, nor the speed button.
+        assertTrue("well above the time", previous.bottom < time.top)
+        assertTrue(compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ContentDescription))
+            .fetchSemanticsNodes().none { it.config[SemanticsProperties.ContentDescription].any { d -> d.startsWith("Playback speed") } })
         shot("beta80-player-previous")
     }
 }

@@ -414,7 +414,10 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                         val queue by store.downloads.collectAsState()
                         QueueScreen(queue, store, requestNotifications, play, focus)
                     }
-                    Destination.Library -> LibraryScreen(prefs) { items, index -> PlayerActivity.open(context, items.map { it.uri }, items.map { it.name }, index) }
+                    Destination.Library -> LibraryScreen(prefs) { items, index ->
+                        // 2.1.0 rc3 list, part 2 (owner's item 9): videos from the Library play the Library, then the phone's.
+                        PlayerActivity.open(context, items.map { it.uri }, items.map { it.name }, index, library = items.all { it.kind == LibraryKind.Video })
+                    }
                     Destination.MediaSettings -> MediaSettingsScreen(store, prefs)
                     Destination.Hub, Destination.HubShare, Destination.HubBroadcast, Destination.HubSettings ->
                         HubScreen(store, prefs, current, ::go, requestNotifications)

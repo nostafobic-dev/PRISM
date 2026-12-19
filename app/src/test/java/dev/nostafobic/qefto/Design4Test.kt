@@ -107,7 +107,7 @@ class Design4Test {
             assertEquals(icon, PhosphorIcons.filled(icon, IconStyle.Qefto))
         }
         // Drawn: a filled icon puts down much more ink than its line version; with QEFTO's own icons nothing changes.
-        val cases = listOf(IconStyle.Regular to false, IconStyle.Regular to true, IconStyle.Qefto to false, IconStyle.Qefto to true)
+        val cases = listOf(IconStyle.Light to false, IconStyle.Light to true, IconStyle.Qefto to false, IconStyle.Qefto to true)
         compose.setContent {
             QeftoTheme(look = QeftoLooks.Light) {
                 Row {
@@ -133,14 +133,14 @@ class Design4Test {
             }
             return n
         }
-        val line = ink(IconStyle.Regular, false)
-        val filled = ink(IconStyle.Regular, true)
+        val line = ink(IconStyle.Light, false)
+        val filled = ink(IconStyle.Light, true)
         assertTrue("filled $filled vs line $line", filled > line * 2)
         assertEquals(ink(IconStyle.Qefto, false), ink(IconStyle.Qefto, true))
     }
 
     @Test fun bothTabBarsFillTheSelectedTab() {
-        QeftoStyle.set(Styles(MotionStyle.Classic, IconStyle.Regular, BarStyle.Glass))
+        QeftoStyle.set(Styles(MotionStyle.Classic, IconStyle.Light, BarStyle.Glass))
         val tabs = listOf(GlassTab("download", "Download", R.drawable.ic_download), GlassTab("queue", "Queue", R.drawable.ic_queue),
             GlassTab("library", "Library", R.drawable.ic_library), GlassTab("settings", "Settings", R.drawable.ic_settings))
         compose.mainClock.autoAdvance = false

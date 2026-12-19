@@ -96,7 +96,7 @@ class Rc37Test {
     @Test fun thePlayMarkSitsInTheMiddleOfContinueWatchingTheBoxAndRoundButtons() {
         val exo = ExoPlayer.Builder(compose.activity).build()
         MiniBox.landing = 0L
-        var style by mutableStateOf(IconStyle.Regular)
+        var style by mutableStateOf(IconStyle.Light)
         val item = LibraryItem(Uri.parse("content://media/external/video/1"), "Love and Other Drugs.mkv", "video/x-matroska", 3L shl 30,
             1_700_000_000_000, "Video", 1920, 1080, 6_720_000)
         try {
@@ -118,7 +118,7 @@ class Rc37Test {
                 compose.runOnIdle { style = each }
                 compose.mainClock.advanceTimeBy(1_200)
                 val picture = frame()
-                if (each == IconStyle.Regular) save(picture, "rc37-play-centred")
+                if (each == IconStyle.Light) save(picture, "rc37-play-centred")
                 // Continue watching: the button is in the middle of the picture (its click area); the ring is 26 dp out.
                 val card = compose.onNodeWithContentDescription("Continue Love and Other Drugs").fetchSemanticsNode().boundsInRoot
                 val (cardOffset, cardWidth) = mark(picture, card.center, (18 * density).toInt())

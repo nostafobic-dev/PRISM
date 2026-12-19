@@ -122,12 +122,10 @@ class Part3Test {
         assertFalse("it went down first", swipeUpFullScreen(rise = 60f * 3, down = 40f * 3, velocityY = 0f, density = 3f))
         assertEquals("https://10.0.0.2:31124/api/thumb/a%20b", hubThumb(Uri.parse("https://10.0.0.2:31124/api/file/a%20b")))
         assertNull(hubThumb(Uri.parse("content://media/1")))
-        assertEquals("1 h 12 min", durationWords(72))
         assertTrue("a tap on the same side soon after a skip skips again", skipStreak(1, 1, 1_500, 1_000))
         assertFalse("too late", skipStreak(1, 1, 1_000 + SKIP_STREAK_MS, 1_000))
         assertFalse("the other side", skipStreak(-1, 1, 1_200, 1_000))
         assertFalse("the middle never", skipStreak(0, 0, 1_200, 1_000))
-        assertEquals("42 min", durationWords(42))
         assertEquals("HEVC", VideoDetails.codec("video/hevc"))
         assertEquals("Dolby Digital Plus", VideoDetails.codec("audio/eac3"))
         assertEquals("5.1", VideoDetails.channels(6))
@@ -154,12 +152,14 @@ class Part3Test {
         val width = compose.activity.window.decorView.width.toFloat()
         assertTrue("the box ends about 16:9 down (${full.bottom} of ${width * 9 / 16})", full.bottom <= width * 9 / 16 + 8 * density && full.bottom > width * 9 / 16 - 60 * density)
         compose.onNodeWithContentDescription("Minimize player").assertExists()
-        // The title is on the page, under the picture, with its place in the series and the details.
+        // The title is on the page, under the picture, with its place in the series. 2.1.0 rc3 list, part 2 (owner's
+        // item 8): the path line, the quick buttons but Audio & subtitles, the time-left card and Details left the page.
         compose.onNode(hasText("Dark S01E02") and isHeading()).assertExists()
         compose.onNodeWithText("2 of 3 · Dark").assertExists()
-        compose.onNodeWithText("Download › Series").assertExists()
-        compose.onNodeWithText("Details").assertExists()
-        compose.onNodeWithText("Loop").assertExists()
+        compose.onNodeWithText("Audio & subtitles").assertExists()
+        compose.onNodeWithText("Download › Series").assertDoesNotExist()
+        compose.onNodeWithText("Details").assertDoesNotExist()
+        compose.onNodeWithText("Loop").assertDoesNotExist()
     }
 
     @Test fun swipeUpGoesFullScreenAndEachStepDownIsOneStep() {
@@ -232,19 +232,19 @@ class Part3Test {
         }
         // Playing: the controls go after a few seconds.
         compose.mainClock.advanceTimeBy(4_500)
-        compose.onNodeWithContentDescription("Back 10 seconds").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Previous").assertDoesNotExist()
         // A jump: the player loads (not playing for that moment). Only the loading mark shows; the controls stay away.
         compose.runOnIdle { view = video.copy(playing = false, buffering = true) }
         compose.mainClock.advanceTimeBy(600)
-        compose.onNodeWithContentDescription("Back 10 seconds").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Previous").assertDoesNotExist()
         save("part3-seek-loading")
         compose.runOnIdle { view = video }
         compose.mainClock.advanceTimeBy(600)
-        compose.onNodeWithContentDescription("Back 10 seconds").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Previous").assertDoesNotExist()
         // Paused by the user: they come up, as before.
         compose.runOnIdle { view = video.copy(playing = false) }
         compose.mainClock.advanceTimeBy(600)
-        compose.onNodeWithContentDescription("Back 10 seconds").assertExists()
+        compose.onNodeWithContentDescription("Previous").assertExists()
     }
 
     @Test fun tapsAfterADoubleTapKeepSkippingAndLeaveTheControlsAlone() {
@@ -268,12 +268,12 @@ class Part3Test {
         compose.mainClock.advanceTimeBy(500)
         assertEquals("each tap after the double tap skips again", listOf("skip:10000", "skip:10000", "skip:10000"), actions.events)
         // The controls were up and stay up: no lone tap toggled them.
-        compose.onNodeWithContentDescription("Back 10 seconds").assertExists()
+        compose.onNodeWithContentDescription("Previous").assertExists()
         // Later, a lone tap shows or hides them again.
         compose.mainClock.advanceTimeBy(1_000)
         compose.onRoot().performTouchInput { click(right) }
         compose.mainClock.advanceTimeBy(800)
-        compose.onNodeWithContentDescription("Back 10 seconds").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Previous").assertDoesNotExist()
         assertEquals(3, actions.events.size)
     }
 }

@@ -143,6 +143,8 @@ class PlayerActivity : ComponentActivity() {
         val names = intent.getStringArrayListExtra("names").orEmpty()
         val subtitles = intent.getStringArrayListExtra("subtitles").orEmpty()
         val start = intent.getIntExtra("start", 0)
+        // Part 2 (owner's item 9): opened from the Library: its items are marked, so the page and the queue follow it.
+        val group = if (intent.getBooleanExtra(LIBRARY, false)) LIBRARY else null
         // 2.0.1 part 3 (owner: "wide videos open upright first too"; N-319): from the floating box every video grows back
         // into the upright page, its picture at the top; rc31's straight jump into full screen for a wide one is gone.
         growing = savedInstanceState == null && intent.hasExtra(FROM_MINI)
@@ -152,7 +154,7 @@ class PlayerActivity : ComponentActivity() {
             controller = c
             if (savedInstanceState == null && uris.isNotEmpty()) {
                 PlaybackService.markSecure(secure)
-                c.setMediaItems(uris.mapIndexed { i, uri -> mediaItem(uri, names.getOrNull(i), subtitles.getOrNull(i)) }, start.coerceIn(0, uris.size - 1), 0)
+                c.setMediaItems(uris.mapIndexed { i, uri -> mediaItem(uri, names.getOrNull(i), subtitles.getOrNull(i), group) }, start.coerceIn(0, uris.size - 1), 0)
                 c.prepare(); c.play()
             }
             c.addListener(listener)
@@ -211,7 +213,7 @@ class PlayerActivity : ComponentActivity() {
         val queue = if (events == null || events.contains(Player.EVENT_TIMELINE_CHANGED) || view.queue.size != p.mediaItemCount)
             (0 until p.mediaItemCount).map { i ->
                 val item = p.getMediaItemAt(i)
-                QueueEntry(Uri.parse(item.mediaId), SafeMedia.title(item).orEmpty())
+                QueueEntry(Uri.parse(item.mediaId), SafeMedia.title(item).orEmpty(), groupOf(item))
             } else view.queue
         val size = p.videoSize
         val id = p.currentMediaItem?.mediaId
@@ -551,8 +553,11 @@ class PlayerActivity : ComponentActivity() {
             .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
     }
 
-    /** One item for the player: [uri] called [name] (read from the phone when null), with its broadcast [subtitle] link if any. */
-    private fun mediaItem(uri: Uri, name: String?, subtitle: String? = null): MediaItem {
+    /**
+     * One item for the player: [uri] called [name] (read from the phone when null), with its broadcast [subtitle] link if
+     * any. Part 2: [group] marks which group of the page it was queued from ([LIBRARY], [PHONE]), kept with the item.
+     */
+    private fun mediaItem(uri: Uri, name: String?, subtitle: String? = null, group: String? = null): MediaItem {
         val title = name ?: if (uri.scheme == "https") uri.lastPathSegment.orEmpty() else GrabFiles.fileName(this, uri)
         return MediaItem.Builder().setUri(uri).setMediaId(uri.toString())
             .setSubtitleConfigurations(subtitle?.takeIf { it.isNotBlank() }?.let {
@@ -562,7 +567,7 @@ class PlayerActivity : ComponentActivity() {
             .setMediaMetadata(run {
                 // beta72: a Safe file's name stays inside QEFTO; Android shows "From the Safe".
                 if (secure) SafeMedia.metadata(this).also { SafeMedia.remember(uri.toString(), title) }
-                else MediaMetadata.Builder().setTitle(title).build()
+                else MediaMetadata.Builder().setTitle(title).apply { if (group != null) setExtras(Bundle().apply { putString(GROUP, group) }) }.build()
             }).build()
     }
 
@@ -580,10 +585,37 @@ class PlayerActivity : ComponentActivity() {
         val index = view.index
         shelfJob = lifecycleScope.launch {
             val hidden = GrabStore.get(this@PlayerActivity).settings.value.showHidden
-            shelf = runCatching { PlayerShelf.load(this@PlayerActivity, queue, index, hidden) }
+            val loaded = runCatching { PlayerShelf.load(this@PlayerActivity, queue, index, hidden) }
                 .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; QeftoLog.w("player", "Couldn't list other videos: ${it.javaClass.simpleName}") }
                 .getOrNull() ?: Shelf(ShelfSource.Queue, emptyList(), null, emptyList())
+            shelf = loaded
+            if (loaded.library) followLibrary(loaded)
         }
+    }
+
+    /**
+     * Part 2 (owner's item 9, N-332): opened from the Library, the player plays what the page lists, in its order: the
+     * Library's videos, then the phone's. Once, when the queue is still the Library's own: everything but the playing
+     * video is put in that order around it (the playing one never stops).
+     */
+    private suspend fun followLibrary(page: Shelf) {
+        val c = controller ?: return
+        val ids = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).mediaId }
+        if ((0 until c.mediaItemCount).any { groupOf(c.getMediaItemAt(it)) == PHONE }) return
+        val wanted = withContext(Dispatchers.IO) {
+            page.all.map { item -> val uri = item.uri(this@PlayerActivity); Triple(uri, item, if (item is ShelfItem.Saved) LIBRARY else PHONE) }
+        }
+        val wantedIds = wanted.map { it.first.toString() }
+        if (wantedIds == ids) return
+        val playing = c.currentMediaItemIndex
+        val at = wantedIds.indexOf(ids.getOrNull(playing) ?: return).takeIf { it >= 0 } ?: return
+        val items = withContext(Dispatchers.IO) { wanted.map { (uri, item, group) -> mediaItem(uri, item.name, group = group) } }
+        val p = controller ?: return
+        if (p.mediaItemCount != ids.size || p.currentMediaItemIndex != playing) return
+        if (playing + 1 < p.mediaItemCount) p.removeMediaItems(playing + 1, p.mediaItemCount)
+        if (playing > 0) p.removeMediaItems(0, playing)
+        if (at > 0) p.addMediaItems(0, items.subList(0, at))
+        if (at + 1 < items.size) p.addMediaItems(items.subList(at + 1, items.size))
     }
 
     /**
@@ -594,7 +626,22 @@ class PlayerActivity : ComponentActivity() {
     private fun pick(section: ShelfSection, item: ShelfItem) {
         val c = controller ?: return
         if (item is ShelfItem.Queued) { c.seekTo(item.index, 0); c.play(); return }
-        val all = shelf?.all ?: return
+        val page = shelf ?: return
+        val all = page.all
+        // Part 2: opened from the Library, the queue is the page's order: a tapped video plays from its place in it.
+        if (page.library) {
+            lifecycleScope.launch {
+                val wanted = withContext(Dispatchers.IO) { all.map { it.uri(this@PlayerActivity) } }
+                val p = controller ?: return@launch
+                val id = wanted[all.indexOf(item).coerceAtLeast(0)].toString()
+                val at = (0 until p.mediaItemCount).firstOrNull { p.getMediaItemAt(it).mediaId == id }
+                if (at != null) { p.seekTo(at, 0); p.play(); return@launch }
+                val items = withContext(Dispatchers.IO) { all.mapIndexed { i, it -> mediaItem(wanted[i], it.name, group = if (it is ShelfItem.Saved) LIBRARY else PHONE) } }
+                p.setMediaItems(items, all.indexOf(item).coerceAtLeast(0), 0)
+                p.prepare(); p.play()
+            }
+            return
+        }
         val (list, start) = if (section.series) section.items to section.items.indexOf(item).coerceAtLeast(0)
             else PlayerShelf.queueFor(all, { it.name }, item)
         lifecycleScope.launch {
@@ -807,13 +854,16 @@ class PlayerActivity : ComponentActivity() {
     companion object {
         /** Plays [uris] in QEFTO's player, starting at [start]. */
         /** [subtitles]: for each item, a WebVTT link to show with it or "" (a friend's broadcast, N-44). */
-        fun open(context: Context, uris: List<Uri>, names: List<String>, start: Int = 0, secure: Boolean = false, subtitles: List<String> = emptyList()) {
+        /** [library]: part 2: the Library's videos (the page then lists the Library and the phone, and plays them so). */
+        fun open(context: Context, uris: List<Uri>, names: List<String>, start: Int = 0, secure: Boolean = false, subtitles: List<String> = emptyList(),
+            library: Boolean = false) {
             val intent = Intent(context, PlayerActivity::class.java)
                 .putParcelableArrayListExtra("uris", ArrayList(uris))
                 .putStringArrayListExtra("names", ArrayList(names))
                 .putStringArrayListExtra("subtitles", ArrayList(subtitles))
                 .putExtra("start", start)
                 .putExtra("secure", secure)
+                .putExtra(LIBRARY, library)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             // beta97: another app's files (Open with QEFTO) are lent to the player too, which only happens through the
             // intent's own Uris, not its extras.
@@ -842,6 +892,13 @@ class PlayerActivity : ComponentActivity() {
         }
 
         internal const val FROM_MINI = "fromMini"
+        /** Part 2: where a queued item came from, kept in its metadata's extras ([GROUP]): the Library, or the phone after it. */
+        internal const val GROUP = "qefto.group"
+        internal const val LIBRARY = "library"
+        internal const val PHONE = "phone"
+
+        /** Part 2: the group [item] was queued from, or "". */
+        internal fun groupOf(item: MediaItem): String = item.mediaMetadata.extras?.getString(GROUP).orEmpty()
         /** rc31: the floating box's video shape (width over height), with [FROM_MINI]. */
         internal const val ASPECT = "aspect"
         private const val PIP_ACTION = "dev.nostafobic.qefto.PIP"

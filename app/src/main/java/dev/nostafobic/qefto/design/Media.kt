@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -238,8 +239,7 @@ fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = 
 internal fun playGlyphShift(style: IconStyle): Float = when (style) {
     IconStyle.Qefto -> 0.0152f
     IconStyle.Light -> -0.0378f
-    IconStyle.Regular, IconStyle.Fill, IconStyle.Duotone -> -0.0364f
-    IconStyle.Bold -> -0.0339f
+    IconStyle.Fill -> -0.0364f
 }
 
 /**
@@ -268,10 +268,12 @@ fun MediaButton(
     enabled: Boolean = true,
     tint: Color = QeftoColors.White,
     scrim: Boolean = false,
+    /** The icon's colour while [enabled] is false: the page's faint ink, unless over a picture (2.1.0 rc3 list, part 2). */
+    disabledTint: Color = Color.Unspecified,
 ) {
     val on = active == true
     val color by androidx.compose.animation.animateColorAsState(
-        when { !enabled -> QeftoColors.Faint; active == false -> QeftoColors.Muted; on -> QeftoColors.Cyan; else -> tint }, label = "Media tint",
+        when { !enabled -> disabledTint.takeOrElse { QeftoColors.Faint }; active == false -> QeftoColors.Muted; on -> QeftoColors.Cyan; else -> tint }, label = "Media tint",
     )
     // beta27: the ring and pop on every player button, so each tap visibly lands.
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }

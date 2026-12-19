@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.1.0-rc4 · not built yet
 
-Your rc3 bug list (2026-12-19), in parts; one test APK after part 3 (your Q12). **Part 1:** items 1, 5, 6, 7, 17, 19 and the hub's "Not encrypted" note.
+Your rc3 bug list (2026-12-19), in parts; one test APK after part 3 (your Q12). **Part 1:** items 1, 5, 6, 7, 17, 19 and the hub's "Not encrypted" note. **Part 2:** the player's page and controls (items 8, 9, 12, 18) and the unused icon weights.
 
 **About (item 1)**
 - Your logo, the folded kingfisher, stands in About's first card in place of the person icon (from your SVG, whole, in its six blues).
@@ -27,6 +27,26 @@ Your rc3 bug list (2026-12-19), in parts; one test APK after part 3 (your Q12). 
 **Cloud Settings (item 19)**
 - "Sign out of Telegram" (or "Sign out of @name") is out of This phone: it's the last button on the page, below Add account, with no sentence under it (its confirmation still says what signing out does).
 
+**The player's page (item 8, your Q4–Q5)**
+- Under the video: its title (with "2 of 12 · Dark" above it in a series), one line of length, picture, size and age, and the **Audio & subtitles** button. The folder line ("Download › QEFTO › Video"), the Subtitles, 1×, Loop, Sleep, Pop out and Open with buttons, the time-left card and the Details card are gone.
+- Speed, sleep timer, repeat and shuffle are in the video's ⋯ menu as before, and **Details** is now its last section (file, where it is, size, picture, sound, subtitles, added). Pop out is the picture-in-picture button at the top; Open in another app is in ⋯.
+- The picture glows down into the page, as YouTube's ambient mode: the colours at the bottom of the frame spread softly under it and fade out about one picture's height down, following the scene. Softer by day than by night, and never strong enough to make the title or the grey line under it hard to read (it holds back on a very bright or very dark frame). The ⋯ menu's Ambient mode switch turns it off with the rest.
+
+**Opened from the Library (item 9, your Q6)**
+- The page lists two groups: **Library** ("Plays first": your downloads) and then **On this phone** ("Plays after your Library": the phone's other videos), each with a series' episodes together in watching order. The player plays them in that order: the Library's videos, then the phone's. Before, it went round the Library's videos only while the page listed everything.
+- Tapping any of them plays it from its place in that order. The video playing never stops while the order is set up.
+
+**The controls (item 12)**
+- Previous and Next are where −10 and +10 were, beside play/pause, on the page and in full screen. A double tap on either side still skips 10 seconds (its badge stands where Previous or Next is). Next is dimmed when nothing follows; Previous starts the video over when it's a few seconds in.
+- No 1× button on the bottom row (speed is in ⋯), and no Previous/Next there any more: the row is the time, Audio & subtitles and full screen.
+- The round buttons in the middle are whole while they fade in and out on the page (their tops were cut by a straight line).
+
+**"Resumed at … · Start over" (item 18)**
+- It sits in the middle of the bottom row, on the time's line, instead of near the top; the controls stay up while it shows (about 5 seconds). Where the row is too narrow for both (the page's small picture), the time steps aside until it goes; on a narrow phone with large text the two buttons on the right step aside too. A song's note is where it was.
+
+**Icons**
+- The Regular, Bold and Duotone Phosphor icons, unused since part 1, are out of the app (321 files); Light and Fill stay.
+
 **The hub's "Not encrypted" note**
 - On the hub's plain Light page in a browser, the floating note had brown words on a dark brown band (1.9:1). It's Light's cream band again (words 7.4:1); Dark and the themes' pages are as they were (all checked at 4.5:1 or more).
 
@@ -38,6 +58,11 @@ Your rc3 bug list (2026-12-19), in parts; one test APK after part 3 (your Q12). 
 - Send files from the Hub to another device: the hub mark says "Sending …"; no jobs ring appears and no pop-up. A download or a file copy still shows in the jobs mark as before.
 - Cloud → Settings: scroll to the end: Add account, then Sign out under it; no sentence under Sign out. Signing out still asks first.
 - Open the hub in a browser on a phone or computer set to light mode over Wi-Fi (http://): the "Not encrypted" note at the bottom is a cream band with brown words, easy to read; in dark mode it's the dark band with light words.
+- Open a video from Files: under it, the title, one grey line and Audio & subtitles, then the other videos. No folder line, no row of small buttons, no time-left card, no Details card. ⋯ → scroll down: Details with the file, where it is and the picture.
+- Play a colourful video upright, by night and by day: its colours glow softly into the page under the picture and fade out; the title and the grey line stay easy to read. ⋯ → Ambient mode off: the page is plain.
+- Media → Library → a video: the page shows "Library · Plays first", then "On this phone · Plays after your Library". Let it run to the end of the Library's last video: the next one is the phone's first. Tap a phone video on the page, then press Next: the one after it in the list plays.
+- On the page and in full screen: Previous, play/pause, Next in the middle; no −10/+10 and no 1×. Double tap the right side: "10 seconds" stands where Next is. Tap to hide the controls, tap again: the round buttons come and go without their tops cut.
+- Open a video you stopped part-way: "Resumed at … · Start over" shows at the bottom, in the middle of the time's row, for about 5 seconds; Start over goes back to the beginning.
 
 ## 2.1.0-rc3 · 2026-12-19 · test build
 

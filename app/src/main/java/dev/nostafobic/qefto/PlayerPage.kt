@@ -4,18 +4,13 @@ import android.content.Context
 import android.net.Uri
 import android.text.format.DateUtils
 import android.text.format.Formatter
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,25 +21,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.enableEdgeToEdge
@@ -53,26 +42,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.media3.common.Player
 import dev.nostafobic.qefto.cloud.Cloud
 import dev.nostafobic.qefto.cloud.CloudNode
 import dev.nostafobic.qefto.cloud.CloudSpace
 import dev.nostafobic.qefto.cloud.CloudStreams
 import dev.nostafobic.qefto.cloud.engineFor
-import dev.nostafobic.qefto.design.MediaProgress
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.NowPlayingBars
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
-import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.SectionTitle
 import dev.nostafobic.qefto.design.SkeletonVideoCards
 import dev.nostafobic.qefto.design.brightAccent
-import dev.nostafobic.qefto.design.glass
-import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.files.Category
 import dev.nostafobic.qefto.files.FileSort
 import dev.nostafobic.qefto.files.PhoneFile
@@ -84,10 +68,12 @@ import java.io.File
 
 /*
  * 2.0.1 part 3 (the owner's item 10, N-319): YouTube's way of watching. A video opens upright with the picture pinned at
- * the top and, under it, what it is (title, length, size, where it lives), quick buttons, how far you are and when it
- * ends, its details one tap away, then other videos two to a row: its series first when it belongs to one, then the
- * rest of the side it came from (the Cloud's videos from the Cloud, the phone's from Files, a friend's broadcast from
- * the hub). Tapping one plays it here, still upright.
+ * the top and, under it, what it is (title, length, size, age) and the Audio & subtitles button, then other videos two
+ * to a row: its series first when it belongs to one, then the rest of the side it came from (the Cloud's videos from
+ * the Cloud, the phone's from Files, a friend's broadcast from the hub). Tapping one plays it here, still upright.
+ * 2.1.0 rc3 list, part 2 (owner's items 8 and 9, N-332/N-334): the path line, the quick buttons but Audio & subtitles,
+ * the time-left card and Details left the page (speed, repeat, sleep and Details are in the ⋯ menu); opened from the
+ * Library, the page lists the Library's videos, then the phone's, and plays them in that order ([PlayerShelf.library]).
  */
 
 /** One video offered under the player. */
@@ -112,6 +98,13 @@ internal sealed class ShelfItem {
         override fun uri(context: Context): Uri = CloudStreams.uri(space, node, account)
     }
 
+    /** Part 2: a video in the Library (QEFTO's save location), at the address the Library plays it from. */
+    data class Saved(val item: LibraryItem) : ShelfItem() {
+        override val name get() = item.name
+        override val key get() = item.uri.toString()
+        override fun uri(context: Context): Uri = item.uri
+    }
+
     /** A video only the play queue knows ([index] in it): a friend's broadcast, or a list QEFTO can't read again. */
     data class Queued(val address: Uri, override val name: String, val index: Int) : ShelfItem() {
         override val key get() = "q$index:$address"
@@ -121,7 +114,9 @@ internal sealed class ShelfItem {
 
 /** Where the page's videos come from. */
 internal enum class ShelfSource(val detail: String) {
-    Phone("On this phone"), Cloud("In your cloud"), Safe("In the Safe"), Hub("In this broadcast"), Queue("In this list")
+    Phone("On this phone"), Cloud("In your cloud"), Safe("In the Safe"), Hub("In this broadcast"), Queue("In this list"),
+    /** Part 2: opened from the Library: the Library's videos, then the phone's. */
+    Library("In your Library")
 }
 
 /** One run of cards: the series the video belongs to ([series]), or the side's other videos. */
@@ -131,8 +126,16 @@ internal data class ShelfSection(val key: String, val title: String, val detail:
 /** What the page lists: the sections, the playing video's own entry when the side has it, everything, and its place. */
 @Immutable
 internal data class Shelf(val source: ShelfSource, val sections: List<ShelfSection>, val current: ShelfItem?, val all: List<ShelfItem>,
-    /** Where the playing video is, as people would say it ("Download › Movies", "Cloud › Films"). */
-    val place: String = "")
+    /** Where the playing video is, as people would say it ("Download › Movies", "Cloud › Films"); shown in Details. */
+    val place: String = "",
+    /** Part 2: the playing video's series when the page doesn't list it as a section of its own (opened from the Library). */
+    val seriesOf: ShelfSection? = null) {
+    /** The playing video's series, for "2 of 12 · Dark" above its title. */
+    val series: ShelfSection? get() = seriesOf ?: sections.firstOrNull { it.series }
+
+    /** Part 2: opened from the Library: [all] is the play order, the Library's videos and then the phone's. */
+    val library: Boolean get() = source == ShelfSource.Library
+}
 
 internal object PlayerShelf {
     /**
@@ -165,6 +168,52 @@ internal object PlayerShelf {
         )
     }
 
+    /** Part 2: [items] (newest first) with each series' videos together in watching order, where its newest one was. */
+    fun <T> grouped(items: List<T>, name: (T) -> String): List<T> = VideoGroups.group(items, name).flatMap { e ->
+        when (e) { is VideoGroups.Entry.Single -> listOf(e.item); is VideoGroups.Entry.Group -> e.items }
+    }
+
+    /**
+     * Part 2 (owner's item 9, N-332): opened from the Library, the Library's videos ([saved], newest first) and then the
+     * phone's others ([phone], the same files left out by name and size), each with its series together. This is both
+     * what the page lists and the order the player plays them in.
+     */
+    fun library(saved: List<LibraryItem>, phone: List<PhoneFile>): Pair<List<ShelfItem.Saved>, List<ShelfItem.Phone>> {
+        val videos = saved.filter { it.kind == LibraryKind.Video }
+        val inLibrary = videos.mapTo(HashSet()) { it.name to it.size }
+        return grouped(videos) { it.name }.map { ShelfItem.Saved(it) } to
+            grouped(phone.filter { (it.name to it.size) !in inLibrary }) { it.name }.map { ShelfItem.Phone(it) }
+    }
+
+    /** Part 2: the page's two groups for [saved] and [phone] (each played in this order), the playing one being [current]. */
+    fun librarySections(saved: List<ShelfItem>, phone: List<ShelfItem>): List<ShelfSection> = listOfNotNull(
+        saved.takeIf { it.isNotEmpty() }?.let { ShelfSection("library", "Library", "Plays first", it, series = false) },
+        phone.takeIf { it.isNotEmpty() }?.let { ShelfSection("phone", "On this phone", "Plays after your Library", it, series = false) },
+    )
+
+    /** Part 2: the playing video's series among [all], for the line above its title. */
+    fun seriesOf(all: List<ShelfItem>, current: ShelfItem?): ShelfSection? {
+        if (current == null) return null
+        val (group, _) = split(all, { it.name }) { it == current }
+        return group?.let { ShelfSection("series", it.title, "${it.items.size} videos · watching order", it.items, series = true) }
+    }
+
+    /**
+     * Part 2: the page for a video opened from the Library ([entry]): the Library as the save location lists it, then the
+     * phone's other videos. Null (the phone's own page instead) when the Library can't be read or no longer has it.
+     */
+    private suspend fun fromLibrary(context: Context, entry: QueueEntry, hidden: Boolean): Shelf? {
+        val destination = GrabStore.get(context).settings.value.destination
+        val saved = runCatching { MediaLibrary.scan(context, destination) }.getOrNull().orEmpty().filter { it.playable }
+        val phone = runCatching { PhoneFiles.category(context, Category.Videos, FileSort("date", descending = true), hidden) }.getOrNull().orEmpty()
+        val (library, others) = library(saved, phone)
+        val all: List<ShelfItem> = library + others
+        val current = library.firstOrNull { it.item.uri == entry.uri } ?: all.firstOrNull { it.name == entry.title } ?: return null
+        val place = (current as? ShelfItem.Saved)?.item?.let { item -> listOf("Library", item.section).filter { it.isNotBlank() }.joinToString(" › ") }
+            ?: (current as? ShelfItem.Phone)?.file?.file?.parent?.let(::phonePlace).orEmpty()
+        return Shelf(ShelfSource.Library, librarySections(library, others), current, all, place, seriesOf(all, current))
+    }
+
     /** "Download › Movies" for a phone file in [folder] (its storage's root left out). */
     fun phonePlace(folder: String): String {
         val root = android.os.Environment.getExternalStorageDirectory()?.path ?: "/storage/emulated/0"
@@ -180,6 +229,7 @@ internal object PlayerShelf {
     suspend fun load(context: Context, queue: List<QueueEntry>, index: Int, hidden: Boolean): Shelf = withContext(Dispatchers.IO) {
         val entry = queue.getOrNull(index) ?: return@withContext Shelf(ShelfSource.Queue, emptyList(), null, emptyList())
         val uri = entry.uri
+        if (entry.group.isNotEmpty()) fromLibrary(context, entry, hidden)?.let { return@withContext it }
         fun fromQueue(source: ShelfSource): Shelf {
             val all = queue.mapIndexed { i, e -> ShelfItem.Queued(e.uri, e.title, i) }
             val current = all.getOrNull(index)
@@ -258,8 +308,8 @@ internal fun pageStageHeight(width: Dp, height: Dp, aspect: Float): Dp {
 /** The page under the video. [list] is kept by the player so going full screen and back keeps the place. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun PlayerPage(view: PlayerView, clock: PlayerClock, actions: PlayerActions, shelf: Shelf?, list: LazyListState,
-    openOptions: () -> Unit, openTracks: () -> Unit, onPick: (ShelfSection, ShelfItem) -> Unit,
+internal fun PlayerPage(view: PlayerView, clock: PlayerClock, shelf: Shelf?, list: LazyListState,
+    openTracks: () -> Unit, onPick: (ShelfSection, ShelfItem) -> Unit,
     thumbnail: suspend (QueueEntry) -> ImageBitmap?, modifier: Modifier = Modifier) {
     val playingUri = view.queue.getOrNull(view.index)?.uri
     // A new video starts at the top of its page, as a tapped one does on YouTube.
@@ -271,9 +321,11 @@ internal fun PlayerPage(view: PlayerView, clock: PlayerClock, actions: PlayerAct
         contentPadding = PaddingValues(start = QeftoSpace.l, end = QeftoSpace.l, top = QeftoSpace.l, bottom = QeftoSpace.xxl + bottom),
         verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
         item(key = "about", contentType = "about") { About(view, clock, shelf) }
-        item(key = "buttons", contentType = "buttons") { QuickButtons(view, actions, openOptions, openTracks) }
-        item(key = "progress", contentType = "progress") { ProgressCard(view, clock) }
-        item(key = "details", contentType = "details") { DetailsCard(view, shelf) }
+        // Part 2 (owner, N-332): the one button that stays on the page; the rest is in ⋯.
+        item(key = "buttons", contentType = "buttons") {
+            val on = view.textTracks.any { it.selected }
+            PlayerChip(R.drawable.ic_subtitles, "Audio & subtitles", on, openTracks)
+        }
         when {
             shelf == null -> {
                 item(key = "loading-title", contentType = "title") { SectionTitle("Other videos") }
@@ -297,11 +349,11 @@ internal fun PlayerPage(view: PlayerView, clock: PlayerClock, actions: PlayerAct
     }
 }
 
-/** The title, the series place, length · picture · size · age, and where the video lives. */
+/** The title, the series place, and length · picture · size · age (part 2: where it lives is in Details). */
 @Composable
 private fun About(view: PlayerView, clock: PlayerClock, shelf: Shelf?) {
     val context = LocalContext.current
-    val series = shelf?.sections?.firstOrNull { it.series }
+    val series = shelf?.series
     val place = series?.items?.indexOf(shelf.current)?.takeIf { it >= 0 }
     // Only the length is read from the clock here (it changes once per video, not as it plays).
     val length by remember { derivedStateOf { clock.duration } }
@@ -320,72 +372,16 @@ private fun About(view: PlayerView, clock: PlayerClock, shelf: Shelf?) {
             added.takeIf { it > 0 }?.let { DateUtils.getRelativeTimeSpanString(it).toString() },
         )
         Note(meta.joinToString(" · "))
-        val source = shelf?.source
-        if (source != null && source != ShelfSource.Queue) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
-            QeftoIcon(when (source) {
-                ShelfSource.Phone -> R.drawable.ic_phone
-                ShelfSource.Cloud -> R.drawable.ic_cloud
-                ShelfSource.Safe -> R.drawable.ic_lock
-                else -> R.drawable.ic_hub
-            }, null, size = 16.dp, tint = QeftoColors.Muted)
-            Note(shelf.place.ifBlank { source.detail })
-        }
-    }
-}
-
-/** The player's settings people reach for while watching, one tap each; the rest stays in ⋯. */
-@Composable
-private fun QuickButtons(view: PlayerView, actions: PlayerActions, openOptions: () -> Unit, openTracks: () -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-        PlayerChip(R.drawable.ic_subtitles, if (view.textTracks.any { it.selected }) "Subtitles on" else "Subtitles", view.textTracks.any { it.selected }, openTracks)
-        PlayerChip(R.drawable.ic_speed, speedText(view.speed), view.speed != 1f, openOptions)
-        PlayerChip(if (view.repeat == Player.REPEAT_MODE_ONE) R.drawable.ic_repeat_one else R.drawable.ic_repeat,
-            if (view.repeat == Player.REPEAT_MODE_OFF) "Loop" else repeatLabel(view.repeat), view.repeat != Player.REPEAT_MODE_OFF, actions::cycleRepeat)
-        PlayerChip(R.drawable.ic_moon, sleepText(view.sleep), view.sleep.endOfItem || view.sleep.until > 0, openOptions)
-        PlayerChip(R.drawable.ic_pip, "Pop out", false, actions::pip)
-        actions.openElsewhere?.let { PlayerChip(R.drawable.ic_share, "Open with", false, it) }
     }
 }
 
 /**
- * How far you are, how long is left and when it ends at this speed. The words change once a minute (and on a jump),
- * the bar is drawn from the clock: playing never recomposes the page.
+ * The file's details: what it is, where it lives, its picture, sound and subtitles. Part 2 (owner, N-332): in the
+ * video's ⋯ menu, the last section (it was a card on the page, folded to one line until tapped).
  */
 @Composable
-private fun ProgressCard(view: PlayerView, clock: PlayerClock) {
-    val left by remember { derivedStateOf { if (clock.duration <= 0) -1L else ((clock.duration - clock.position).coerceAtLeast(0) + 59_999) / 60_000 } }
-    val started by remember { derivedStateOf { clock.position > 5_000 } }
-    if (left < 0) return
-    val shape = RoundedCornerShape(QeftoRadius.tile)
-    val ends = remember(left, view.speed) {
-        val ms = left * 60_000 / view.speed.coerceAtLeast(0.25f)
-        java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(System.currentTimeMillis() + ms.toLong())
-    }
-    Column(Modifier.fillMaxWidth().glass(shape, Qefto.glass, raised = false).padding(QeftoSpace.l), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            QeftoIcon(R.drawable.ic_schedule, null, size = 18.dp, tint = QeftoColors.Silver)
-            Spacer(Modifier.width(QeftoSpace.s))
-            QeftoText(when {
-                left == 0L -> "Ending now"
-                !started -> "${durationWords(left)} long · ends at $ends if you watch it all"
-                else -> "${durationWords(left)} left · ends at $ends"
-            }, Modifier.weight(1f), style = Qefto.type.label, maxLines = 2)
-        }
-        MediaProgress({ clock.position }, { clock.duration }, Modifier.fillMaxWidth().semantics { stateDescription = "Progress" }, buffered = { clock.buffered }, color = brightAccent())
-    }
-}
-
-/** "1 h 12 min", "42 min" for [minutes]. */
-internal fun durationWords(minutes: Long): String = when {
-    minutes >= 60 -> "${minutes / 60} h" + if (minutes % 60 > 0) " ${minutes % 60} min" else ""
-    else -> "$minutes min"
-}
-
-/** The file's details, folded to one line until tapped (one deliberate step away, as the owner's standards ask). */
-@Composable
-private fun DetailsCard(view: PlayerView, shelf: Shelf?) {
+internal fun DetailsSection(view: PlayerView, shelf: Shelf?) {
     val context = LocalContext.current
-    var open by rememberSaveable { mutableStateOf(false) }
     val d = view.details
     val picture = listOfNotNull(
         if (d.width > 0) "${d.width} × ${d.height}" else null,
@@ -398,6 +394,7 @@ private fun DetailsCard(view: PlayerView, shelf: Shelf?) {
     val (size, added) = when (val c = shelf?.current) {
         is ShelfItem.Phone -> c.file.size to c.file.modified
         is ShelfItem.Remote -> c.node.size to cloudDate(c.node)
+        is ShelfItem.Saved -> c.item.size to c.item.modified
         else -> 0L to 0L
     }
     val file = view.queue.getOrNull(view.index)?.title.orEmpty()
@@ -410,22 +407,8 @@ private fun DetailsCard(view: PlayerView, shelf: Shelf?) {
         "Subtitles" to subtitles,
         added.takeIf { it > 0 }?.let { "Added" to DateUtils.formatDateTime(context, it, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_SHOW_TIME) },
     )
-    val shape = RoundedCornerShape(QeftoRadius.tile)
-    val turn by animateFloatAsState(if (open) 180f else 0f, spring(dampingRatio = 0.8f, stiffness = 500f), label = "Details chevron")
-    Column(Modifier.fillMaxWidth().clip(shape).semantics { stateDescription = if (open) "Expanded" else "Collapsed" }
-        .qeftoClickable(label = if (open) "Fewer details" else "More details", shape = shape) { open = !open }
-        .glass(shape, Qefto.glass, raised = false).padding(QeftoSpace.l).animateContentSize(spring(dampingRatio = 0.9f, stiffness = 600f)),
-        verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            QeftoIcon(R.drawable.ic_info, null, size = 18.dp, tint = QeftoColors.Silver)
-            Spacer(Modifier.width(QeftoSpace.s))
-            Column(Modifier.weight(1f)) {
-                QeftoText("Details", style = Qefto.type.label)
-                if (!open) Note(listOf(picture, sound).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { "File, picture, sound and subtitles" })
-            }
-            QeftoIcon(R.drawable.ic_expand, null, size = 18.dp, tint = QeftoColors.Muted, modifier = Modifier.graphicsLayer { rotationZ = turn })
-        }
-        if (open) for ((label, value) in rows) Row(Modifier.fillMaxWidth()) {
+    dev.nostafobic.qefto.design.SectionCard("Details", icon = R.drawable.ic_info, spacing = QeftoSpace.s) {
+        for ((label, value) in rows) Row(Modifier.fillMaxWidth()) {
             QeftoText(label, Modifier.width(88.dp), style = Qefto.type.callout, color = QeftoColors.Muted)
             QeftoText(value, Modifier.weight(1f), style = Qefto.type.callout)
         }
@@ -438,6 +421,7 @@ private fun ShelfCard(item: ShelfItem, playing: Boolean, moving: Boolean, modifi
     val context = LocalContext.current
     Box(modifier.then(if (playing) Modifier.semantics { stateDescription = "Playing now" } else Modifier)) {
         when (item) {
+            is ShelfItem.Saved -> VideoCard(item.item, Modifier.fillMaxWidth(), onClick = onClick, onHold = null)
             is ShelfItem.Phone -> VideoCard(LibraryItem(Uri.fromFile(File(item.file.path)), item.file.name, item.file.mime.takeIf { it.startsWith("video/") } ?: "video/*",
                 item.file.size, item.file.modified, ""), Modifier.fillMaxWidth(), onClick = onClick, onHold = null)
             is ShelfItem.Remote -> {

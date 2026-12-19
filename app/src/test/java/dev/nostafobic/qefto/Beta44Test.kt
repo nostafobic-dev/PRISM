@@ -20,6 +20,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onRoot
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -102,7 +105,9 @@ class Beta44Test {
         }
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNodeWithText("saved without an index", substring = true).assertExists()
-        compose.onNodeWithContentDescription("Forward 10 seconds").performClick()
+        // 2.1.0 rc3 list, part 2: no ±10 s buttons any more; a double tap asks the same of a video that can't jump.
+        val root = compose.activity.window.decorView
+        compose.onRoot().performTouchInput { doubleClick(androidx.compose.ui.geometry.Offset(root.width * 0.88f, root.height * 0.62f)) }
         compose.mainClock.advanceTimeBy(300)
         assertEquals("a button that can't work doesn't pretend to", emptyList<String>(), calls)
         shoot("player-video-no-index")

@@ -22,6 +22,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.onRoot
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -32,6 +36,8 @@ import java.io.File
  * beta40: the owner's recording: in portrait, pressing a skip button showed "10 seconds" on top of that button.
  * beta41 (owner): the badge takes the pressed button's place while it shows (the button fades out and comes back),
  * clear of the other buttons, and taps on that spot keep adding 10 seconds.
+ * 2.1.0 rc3 list, part 2 (owner's item 12): the ±10 s buttons are gone, Previous and Next stand in their place; a
+ * double tap still skips, and its badge stands where Previous or Next is on that side.
  * Pictures: app/build/screenshots/player-video-skip-{back,forward,thrice}.png.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -59,12 +65,12 @@ class Beta41Test {
         override fun fullscreen(on: Boolean) {}
     }
 
-    @Test fun skipForwardBadgeStandsInTheButtonsPlace() = press("Forward 10 seconds", "Back 10 seconds", 1, "player-video-skip-forward")
+    @Test fun skipForwardBadgeStandsInTheButtonsPlace() = press("Next", "Previous", 1, "player-video-skip-forward")
 
-    @Test fun skipBackBadgeStandsInTheButtonsPlace() = press("Back 10 seconds", "Forward 10 seconds", 1, "player-video-skip-back")
+    @Test fun skipBackBadgeStandsInTheButtonsPlace() = press("Previous", "Next", 1, "player-video-skip-back")
 
     @Test fun tapsOnThatSpotAddUp() {
-        press("Forward 10 seconds", "Back 10 seconds", 3, "player-video-skip-thrice")
+        press("Next", "Previous", 3, "player-video-skip-thrice")
         assertEquals(listOf(10_000L, 10_000L, 10_000L), skipped)
     }
 
@@ -79,9 +85,14 @@ class Beta41Test {
         compose.mainClock.advanceTimeBy(1_000)
         // The badge's arrows run forever; with the clock held, the screen can settle for the checks below.
         compose.mainClock.autoAdvance = false
-        repeat(times) {
-            compose.onNodeWithContentDescription(button).performClick()
-            compose.mainClock.advanceTimeBy(250)
+        // A double tap on that side of the picture, then single taps there (part 3: each keeps skipping).
+        val screen = compose.activity.window.decorView
+        val spot = androidx.compose.ui.geometry.Offset(screen.width * (if (button == "Next") 0.88f else 0.12f), screen.height * 0.62f)
+        compose.onRoot().performTouchInput { doubleClick(spot) }
+        compose.mainClock.advanceTimeBy(150)
+        repeat(times - 1) {
+            compose.onRoot().performTouchInput { click(spot) }
+            compose.mainClock.advanceTimeBy(150)
         }
         val label = compose.onNodeWithText("${times * 10} seconds").getBoundsInRoot().toRect()
         val pressed = compose.onNodeWithContentDescription(button).getBoundsInRoot().toRect()

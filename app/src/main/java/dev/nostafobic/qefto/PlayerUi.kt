@@ -63,7 +63,6 @@ import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -141,7 +140,9 @@ import kotlinx.coroutines.launch
 
 /** One item in the play queue. */
 @Immutable
-internal data class QueueEntry(val uri: Uri, val title: String) {
+internal data class QueueEntry(val uri: Uri, val title: String,
+    /** Part 2: which group of the page it was queued from ([PlayerActivity.LIBRARY] or [PlayerActivity.PHONE]), or "". */
+    val group: String = "") {
     val type get() = title.substringAfterLast('.', "").uppercase().take(5)
 }
 
@@ -308,6 +309,11 @@ internal fun PlayerUi(
     val zoomable = view.video && !page && (fullscreen || !view.wide)
     // Part 3: the page keeps its place while full screen comes and goes.
     val pageList = androidx.compose.foundation.lazy.rememberLazyListState()
+    // rc23: ambient mode: the frame's colours, softened, glow around the picture. rc24 (owner: "ambient mode doesn't
+    // work"): in full screen's bars too, not upright only as YouTube; a wide video turns the player sideways by itself,
+    // so upright the glow hardly ever showed. Not read while a zoomed picture covers the screen. Part 2: read here, so
+    // the page under the picture glows too (PageGlow).
+    val light = rememberAmbientLight(view.video && view.ambient && !(fill && zoomable), view.index, actions, { view.playing }, { clock.position })
     // beta21: swiping down shrinks the player towards the bottom, where the mini player takes over.
     val drop = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -457,15 +463,21 @@ internal fun PlayerUi(
                 val f = filled.floatValue
                 if (f < 1f) {
                     // The page under the picture, in the app's theme; it fades as the picture fills the screen or shrinks away.
-                    PlayerPage(view, clock, actions, shelf, pageList, openOptions = { options = true }, openTracks = openTracks, onPick = onPick,
-                        thumbnail = thumbnail, modifier = Modifier.fillMaxSize().padding(top = statusTop + pageHeight)
-                            .graphicsLayer { alpha = ((1f - f) * (1f - shrink.value * 2.2f)).coerceIn(0f, 1f) }
-                            .background(QeftoColors.Background))
+                    Box(Modifier.fillMaxSize().padding(top = statusTop + pageHeight)
+                        .graphicsLayer { alpha = ((1f - f) * (1f - shrink.value * 2.2f)).coerceIn(0f, 1f) }
+                        .background(QeftoColors.Background)) {
+                        // Part 2 (owner's item 8, Q5): the picture's colours glow down into the page, as YouTube's.
+                        PageGlow(light, view.ambient, Qefto.palette.dark, QeftoColors.Background, QeftoColors.White, QeftoColors.Muted,
+                            titleY = with(density) { QeftoSpace.l.toPx() }, noteY = with(density) { (QeftoSpace.l + 48.dp).toPx() },
+                            modifier = Modifier.fillMaxWidth().height(pageHeight * PAGE_GLOW_REACH))
+                        PlayerPage(view, clock, shelf, pageList, openTracks = openTracks, onPick = onPick,
+                            thumbnail = thumbnail, modifier = Modifier.fillMaxSize())
+                    }
                     // Black under the status bar, above the picture, as YouTube's.
                     Box(Modifier.fillMaxWidth().height(statusTop).graphicsLayer { alpha = (1f - shrink.value).coerceIn(0f, 1f) }.background(Color.Black))
                 }
                 val onPage = f < 0.5f
-                VideoStage(view, clock, actions, surface, fullscreen = fullscreen, openOptions = { options = true },
+                VideoStage(view, clock, actions, surface, light, fullscreen = fullscreen, openOptions = { options = true },
                     minimizer = minimizer,
                     modifier = Modifier.padding(top = statusTop * (1f - f)).fillMaxWidth().height(pageHeight + (maxHeight - pageHeight) * f)
                         .then(if (onPage) Modifier.consumeWindowInsets(WindowInsets.safeDrawing) else Modifier),
@@ -478,35 +490,75 @@ internal fun PlayerUi(
                 AudioLayout(view, clock, actions, art, drag) { options = true }
             }
         }
-        ResumeChip(view.resumedAt, actions::startOver, Modifier.align(Alignment.TopCenter))
+        if (!view.video) ResumeChip(view.resumedAt, actions::startOver, Modifier.align(Alignment.TopCenter))
         UpNextCard(view.upNext, actions, Modifier.align(Alignment.BottomEnd))
-        if (options) PlaybackOptions(view, actions) { options = false }
+        if (options) PlaybackOptions(view, actions, shelf) { options = false }
         if (tracks) TracksSheet(view, actions) { tracks = false }
     }
     }
 }
 
 /**
+ * Part 2 (owner's item 18): where the resume note goes on the time's row ([row] px wide, [band] of it left of the
+ * buttons, the time [time] px, the note [note] px): 0 beside the time, 1 over the time (it steps aside), 2 over the
+ * whole row (the buttons step aside too). Not [showing]: 0.
+ */
+internal fun resumeStep(showing: Boolean, row: Int, band: Int, time: Int, note: Int, gap: Int): Int = when {
+    !showing -> 0
+    (band - note) / 2 >= time + gap -> 0
+    note <= band -> 1
+    else -> 2
+}
+
+/** How long "Resumed at … · Start over" shows after a file opens where it was stopped (beta89). */
+internal const val RESUME_NOTE_MS = 5_500L
+
+/**
  * beta89 (owner chose "resume, with Start over"): "Resumed at 16:51 · Start over" for a few seconds after a file opens
- * where it was stopped; Start over goes back to the beginning.
+ * where it was stopped; Start over goes back to the beginning. Part 2: a song's, at the top (a video's is [ResumeNote]).
  */
 @Composable
 private fun ResumeChip(at: Long, startOver: () -> Unit, modifier: Modifier) {
     var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(at) { shown = at >= 0; if (at >= 0) { delay(5_500); shown = false } }
+    LaunchedEffect(at) { shown = at >= 0; if (at >= 0) { delay(RESUME_NOTE_MS); shown = false } }
     val reduced = rememberReducedMotion()
     androidx.compose.animation.AnimatedVisibility(shown, modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 64.dp),
         enter = if (reduced) androidx.compose.animation.fadeIn() else androidx.compose.animation.fadeIn(tween(160)) +
             androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.8f, stiffness = 520f)) { -it / 2 },
         exit = androidx.compose.animation.fadeOut(tween(180))) {
-        Row(Modifier.background(Color(0xB3000000), RoundedCornerShape(50)).padding(start = QeftoSpace.l, end = QeftoSpace.xs, top = QeftoSpace.xxs, bottom = QeftoSpace.xxs),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-            QeftoText("Resumed at ${mediaClock(at)}", style = Qefto.type.label, color = Color.White)
-            Box(Modifier.background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
-                .qeftoClickable(label = "Start over from the beginning", shape = RoundedCornerShape(50)) { startOver(); shown = false }
-                .padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.xs)) {
-                QeftoText("Start over", style = Qefto.type.label, color = Color.White)
-            }
+        ResumePill(at) { startOver(); shown = false }
+    }
+}
+
+/**
+ * Part 2 (owner's item 18, N-332): a video's resume note, in the middle of the controls' time row while [at] ≥ 0 (the
+ * time it carried on from); it rises a little into place.
+ */
+@Composable
+private fun ResumeNote(at: Long, startOver: () -> Unit, modifier: Modifier) {
+    // The last time shown, so the words stay while it fades out.
+    var last by remember { androidx.compose.runtime.mutableLongStateOf(at) }
+    if (at >= 0) last = at
+    val reduced = rememberReducedMotion()
+    androidx.compose.animation.AnimatedVisibility(at >= 0, modifier,
+        enter = if (reduced) androidx.compose.animation.fadeIn() else androidx.compose.animation.fadeIn(tween(160)) +
+            androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.86f, stiffness = 520f)) { it / 3 },
+        exit = androidx.compose.animation.fadeOut(tween(180))) {
+        ResumePill(last.coerceAtLeast(0), startOver)
+    }
+}
+
+/** "Resumed at 16:51" and the Start over button, on a dark pill that reads over any picture. */
+@Composable
+private fun ResumePill(at: Long, startOver: () -> Unit) {
+    Row(Modifier.background(Color(0xB3000000), RoundedCornerShape(50)).padding(start = QeftoSpace.l, end = QeftoSpace.xs, top = QeftoSpace.xxs, bottom = QeftoSpace.xxs),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+        // Start over is laid out first, so on the narrowest row the words give way, never the button.
+        QeftoText("Resumed at ${mediaClock(at)}", Modifier.weight(1f, fill = false), style = Qefto.type.label, color = Color.White, maxLines = 1)
+        Box(Modifier.background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
+            .qeftoClickable(label = "Start over from the beginning", shape = RoundedCornerShape(50), onClick = startOver)
+            .padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.xs)) {
+            QeftoText("Start over", style = Qefto.type.label, color = Color.White, maxLines = 1)
         }
     }
 }
@@ -1077,7 +1129,7 @@ private fun ZoomNote(text: String, modifier: Modifier) {
  */
 @Composable
 private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActions, surface: @Composable (Modifier) -> Unit,
-    fullscreen: Boolean, openOptions: () -> Unit, modifier: Modifier, minimizer: VideoMinimizer? = null,
+    light: AmbientLight, fullscreen: Boolean, openOptions: () -> Unit, modifier: Modifier, minimizer: VideoMinimizer? = null,
     shrink: () -> Float = { 0f }, fromMini: androidx.compose.ui.geometry.Rect? = null, onMinimize: () -> Unit = actions::minimize,
     fill: Boolean = false, zoomable: Boolean = false, onFill: (Boolean) -> Unit = {},
     /** 2.0.1 part 3: the picture at the top of the upright page (smaller controls, the title on the page below). */
@@ -1087,8 +1139,15 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     var chrome by remember { mutableStateOf(true) }
     var poke by remember { mutableIntStateOf(0) }
     var scrubbing by remember { mutableStateOf(false) }
-    LaunchedEffect(chrome, view.playing, poke, scrubbing) {
-        if (chrome && view.playing && !scrubbing) { delay(3_200); chrome = false }
+    // 2.1.0 rc3 list, part 2 (owner's item 18, N-332): "Resumed at … · Start over" sits on the time's row, in its
+    // middle, for a few seconds after a file opens where it was stopped (beta89); the controls stay up meanwhile.
+    var resume by remember { androidx.compose.runtime.mutableLongStateOf(-1L) }
+    LaunchedEffect(view.resumedAt) {
+        resume = view.resumedAt
+        if (resume >= 0) { chrome = true; delay(RESUME_NOTE_MS); resume = -1L }
+    }
+    LaunchedEffect(chrome, view.playing, poke, scrubbing, resume >= 0) {
+        if (chrome && view.playing && !scrubbing && resume < 0) { delay(3_200); chrome = false }
     }
     val wash = remember { SeekWash() }
     // beta79: where the subtitles and the seek bar are, so the subtitles clear the seek bar and no more.
@@ -1133,10 +1192,6 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         zoomNote = if (fill) "Zoomed to fill" else "Original"
         delay(ZOOM_NOTE_MS); zoomNote = null
     }
-    // rc23: ambient mode: the frame's colours, softened, glow around the picture. rc24 (owner: "ambient mode doesn't
-    // work"): in full screen's bars too, not upright only as YouTube; a wide video turns the player sideways by itself,
-    // so upright the glow hardly ever showed. Not read while a zoomed picture covers the screen.
-    val light = rememberAmbientLight(view.ambient && !(fill && zoomable), view.index, actions, { view.playing }, { clock.position })
 
     fun skip(side: Int) {
         // beta44: in a video without an index nothing would happen; the controls come up with the note and the fix.
@@ -1425,20 +1480,27 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                     MediaButton(R.drawable.ic_pip, "Picture in picture", actions::pip, iconSize = 22.dp, tint = Color.White)
                     MediaButton(R.drawable.ic_more, "Playback options", openOptions, iconSize = 22.dp, tint = Color.White)
                 }
-                // Middle: skip back, play/pause, skip ahead.
+                // Middle: previous, play/pause, next. 2.1.0 rc3 list, part 2 (owner's item 12, N-332): previous and next
+                // took the ±10 s buttons' place, on the page and in full screen; a double tap still skips 10 s.
                 Row(Modifier.align(Alignment.Center)
+                    // Part 3: on the page's shorter picture the middle buttons sit a little higher, clear of the bottom row.
+                    // Part 2 (owner's recording 13-48-48: their tops were cut while they faded): the row itself moves up,
+                    // outside the fade's layer; moved inside it, its top 6 dp fell outside the layer and were cut.
+                    .offset(y = if (page) (-6).dp else 0.dp)
                     .animateEnterExit(enter = scaleIn(dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.7f, stiffness = 520f), initialScale = 0.86f) + fadeIn(tween(160)),
                         exit = scaleOut(tween(220), targetScale = 0.92f) + fadeOut(tween(200)))
-                    .graphicsLayer { alpha = if (seeking) 0f else 1f }
-                    // Part 3: on the page's shorter picture the middle buttons sit a little higher, clear of the bottom row.
-                    .offset(y = if (page) (-6).dp else 0.dp),
+                    .graphicsLayer { alpha = if (seeking) 0f else 1f },
                     horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 44.dp else QeftoSpace.xxl),
                     verticalAlignment = Alignment.CenterVertically) {
                     val skipSize = if (page) 48.dp else 56.dp
-                    MediaButton(R.drawable.ic_back10, "Back 10 seconds", { skip(-1); poke++ }, Modifier.underBadge(-1), size = skipSize, iconSize = if (page) 28.dp else 32.dp, scrim = true, tint = Color.White)
+                    // Previous starts this video over when it's more than a few seconds in, else goes to the one before
+                    // (beta79); with nothing before it, it still starts over. Next is there when something follows.
+                    MediaButton(R.drawable.ic_skip_prev, "Previous", { actions.previous(); poke++ }, Modifier.underBadge(-1), size = skipSize,
+                        iconSize = if (page) 26.dp else 30.dp, scrim = true, tint = Color.White)
                     if (!view.buffering) TransportButton(view.playing, { actions.playPause(); poke++ }, size = if (fullscreen) 60.dp else if (page) 50.dp else 54.dp, glass = true)
                     else Spacer(Modifier.size(if (fullscreen) 76.dp else if (page) 60.dp else 66.dp))
-                    MediaButton(R.drawable.ic_fwd10, "Forward 10 seconds", { skip(1); poke++ }, Modifier.underBadge(1), size = skipSize, iconSize = if (page) 28.dp else 32.dp, scrim = true, tint = Color.White)
+                    MediaButton(R.drawable.ic_skip_next, "Next", { actions.next(); poke++ }, Modifier.underBadge(1), size = skipSize,
+                        iconSize = if (page) 26.dp else 30.dp, enabled = view.hasNext, scrim = true, tint = Color.White, disabledTint = Color.White.copy(alpha = 0.38f))
                 }
                 // Bottom: time, seek, speed and full screen.
                 Column(
@@ -1451,23 +1513,32 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         .padding(start = QeftoSpace.l, end = QeftoSpace.s, top = if (page) QeftoSpace.xs else QeftoSpace.xl,
                             bottom = if (fullscreen || page) 0.dp else QeftoSpace.l),
                 ) {
+                    // Part 2 (owner's item 12): previous and next moved to the middle, and speed (the "1×" button) to ⋯.
+                    // Item 18: the resume note in the middle of what's left of the row. Where it can't sit beside the time
+                    // (the page's small picture), the time steps aside while it shows, as a skip button does for its
+                    // badge (beta41); where it doesn't fit beside the buttons either (a narrow phone with large text), they
+                    // step aside too and it has the whole row.
+                    val row = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                    val band = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                    val time = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                    val note = remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                    val gap = with(androidx.compose.ui.platform.LocalDensity.current) { QeftoSpace.s.roundToPx() }
+                    val step = resumeStep(resume >= 0, row.intValue, band.intValue, time.intValue, note.intValue, gap)
+                    val timeAway by animateFloatAsState(if (step >= 1) 1f else 0f, tween(180), label = "Time steps aside")
+                    val buttonsAway by animateFloatAsState(if (step >= 2) 1f else 0f, tween(180), label = "Buttons step aside")
+                    Box(Modifier.onSizeChanged { row.intValue = it.width }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        MediaTime({ clock.position }, ::mediaClock, color = Color.White)
-                        QeftoText("  /  ", style = Qefto.type.caption, color = Color.White.copy(alpha = 0.5f))
-                        MediaTime({ clock.duration }, ::mediaClock, color = Color.White.copy(alpha = 0.7f))
-                        // beta79 (owner: "there is next button, but there is no previous button"): Previous restarts this video
-                        // when it's more than a few seconds in, else goes to the one before (as players do). beta80 (owner):
-                        // "right after time".
-                        if (view.queue.size > 1) MediaButton(R.drawable.ic_skip_prev, "Previous", { actions.previous(); poke++ },
-                            Modifier.padding(start = QeftoSpace.xs), iconSize = 22.dp, tint = Color.White)
-                        Spacer(Modifier.weight(1f))
-                        if (view.queue.size > 1) MediaButton(R.drawable.ic_skip_next, "Next", { actions.next(); poke++ }, iconSize = 22.dp, tint = Color.White)
-                        Box(Modifier.size(44.dp).qeftoClickable(label = "Playback speed", depth = 0.86f, shape = CircleShape, onClick = openOptions)
-                            .semantics { contentDescription = "Playback speed ${speedText(view.speed)}" }, contentAlignment = Alignment.Center) {
-                            QeftoText(speedText(view.speed), style = Qefto.type.label, color = if (view.speed != 1f) QeftoColors.Cyan else Color.White)
+                        Box(Modifier.weight(1f).onSizeChanged { band.intValue = it.width }) {
+                            Row(Modifier.align(Alignment.CenterStart).onSizeChanged { time.intValue = it.width }
+                                .graphicsLayer { alpha = 1f - timeAway }, verticalAlignment = Alignment.CenterVertically) {
+                                MediaTime({ clock.position }, ::mediaClock, color = Color.White)
+                                QeftoText("  /  ", style = Qefto.type.caption, color = Color.White.copy(alpha = 0.5f))
+                                MediaTime({ clock.duration }, ::mediaClock, color = Color.White.copy(alpha = 0.7f))
+                            }
                         }
-                        MediaButton(R.drawable.ic_subtitles, "Audio and subtitles", LocalOpenTracks.current, iconSize = 22.dp,
-                            tint = if (view.textTracks.any { it.selected }) QeftoColors.Cyan else Color.White)
+                        val aside = Modifier.graphicsLayer { alpha = 1f - buttonsAway }
+                        MediaButton(R.drawable.ic_subtitles, "Audio and subtitles", LocalOpenTracks.current, aside, iconSize = 22.dp,
+                            enabled = step < 2, tint = if (view.textTracks.any { it.selected }) QeftoColors.Cyan else Color.White, disabledTint = Color.White)
                         // Only a wide video can turn sideways; an upright one already fills the screen. beta60 (owner's
                         // recording: Next and 1x jumped left after Next): the next video's shape isn't known for a moment
                         // and used to count as wide, so this button popped in and out. It now follows known shapes only,
@@ -1476,7 +1547,12 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         // now (an upright one fills the screen upright), so it no longer comes and goes with the shape (beta60).
                         // Full screen, it leads back to the page.
                         MediaButton(if (page) R.drawable.ic_fullscreen else R.drawable.ic_fullscreen_exit,
-                            if (page) "Full screen" else "Upright", { if (page) actions.fullscreen(true) else onMinimize() }, iconSize = 22.dp, tint = Color.White)
+                            if (page) "Full screen" else "Upright", { if (page) actions.fullscreen(true) else onMinimize() }, aside, iconSize = 22.dp,
+                            enabled = step < 2, tint = Color.White, disabledTint = Color.White)
+                    }
+                    ResumeNote(resume, { actions.startOver(); resume = -1L; poke++ },
+                        Modifier.align(Alignment.CenterStart).onSizeChanged { note.intValue = it.width }
+                            .offset { androidx.compose.ui.unit.IntOffset(((if (step >= 2) row.intValue else band.intValue) - note.intValue).coerceAtLeast(0) / 2, 0) })
                     }
                     Box(Modifier.padding(end = QeftoSpace.s).onGloballyPositioned { cueLift.seekTop = it.positionInRoot().y }) {
                         GlassSeekBar({ clock.position }, { clock.duration }, { actions.seekTo(it); poke++ }, buffered = { clock.buffered },
@@ -1559,7 +1635,7 @@ private fun SeekReadout(delta: () -> Long, target: () -> Long, duration: Long, m
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, dismiss: () -> Unit) {
+private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, shelf: Shelf?, dismiss: () -> Unit) {
     val openTracks = LocalOpenTracks.current
     // rc16: Speed, Sleep timer and Order each their own card (the owner's sectioned layout, N-282).
     GlassDialog(dismiss, "Playback", actions = {
@@ -1602,6 +1678,8 @@ private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, dismiss: (
                 GlassChoiceChip("Shuffle", view.shuffle, actions::toggleShuffle)
             }
         }
+        // Part 2 (owner's item 8, N-332): the video's details moved here from its page.
+        if (view.video) DetailsSection(view, shelf)
     }
 }
 

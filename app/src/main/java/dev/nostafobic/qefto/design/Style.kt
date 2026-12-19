@@ -93,14 +93,13 @@ fun fineSpring(dampingRatio: Float = 1f, stiffness: Float = androidx.compose.ani
     spring(dampingRatio = dampingRatio, stiffness = stiffness, visibilityThreshold = FINE_SETTLE)
 
 /**
- * Which icons QEFTO draws: its own, or Phosphor's in one of five weights (licenses/Phosphor-MIT.txt). 2.1.0 rc3 list,
- * item 7 (owner, N-332): no choice any more; the app draws Phosphor [Light] everywhere ([Fill] for the selected tab).
- * QEFTO's own stay for the notices ([LocalNotice]) and for icons Phosphor has no match for; the other weights are
- * here for the tests that compare them.
+ * Which icons QEFTO draws: its own, or Phosphor's (licenses/Phosphor-MIT.txt). 2.1.0 rc3 list, item 7 (owner, N-332):
+ * no choice any more; the app draws Phosphor [Light] everywhere ([Fill] for the selected tab). QEFTO's own stay for the
+ * notices ([LocalNotice]) and for icons Phosphor has no match for. Part 2 (owner, N-334): Regular, Bold and Duotone
+ * went with their drawables.
  */
 enum class IconStyle(val key: String, val label: String) {
-    Qefto("qefto", "QEFTO"), Light("light", "Light"), Regular("regular", "Regular"), Bold("bold", "Bold"),
-    Fill("fill", "Fill"), Duotone("duotone", "Duotone");
+    Qefto("qefto", "QEFTO"), Light("light", "Light"), Fill("fill", "Fill");
 
     companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Qefto }
 }

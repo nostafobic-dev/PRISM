@@ -82,14 +82,14 @@ class Beta70Test {
         assertTrue(MotionStyle.Electric.releaseDamping < MotionStyle.Classic.releaseDamping)
     }
 
-    @Test fun everyMappedIconHasAllFiveStyles() {
+    @Test fun everyMappedIconHasLightAndFill() {
         assertEquals(107, PhosphorIcons.count) // rc16: palette, vibrate, brush; rc33: swap; 2.0.1 part 5: lightbulb
         assertEquals(R.drawable.ic_folder, PhosphorIcons.of(R.drawable.ic_folder, IconStyle.Qefto))
         IconStyle.entries.filter { it != IconStyle.Qefto }.forEach { style ->
             assertNotEquals(R.drawable.ic_folder, PhosphorIcons.of(R.drawable.ic_folder, style))
         }
         // Icons without a fitting Phosphor one keep QEFTO's own in every style (the ±10 s skips show their digits).
-        assertEquals(R.drawable.ic_back10, PhosphorIcons.of(R.drawable.ic_back10, IconStyle.Bold))
+        assertEquals(R.drawable.ic_back10, PhosphorIcons.of(R.drawable.ic_back10, IconStyle.Light))
     }
 
     @Test fun theChoicesAreKept() {
