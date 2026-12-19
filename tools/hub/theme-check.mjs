@@ -5,7 +5,8 @@
 // drawn, that pairing still fits without scrolling and that the texture holds still when the page scrolls (rc21, owner:
 // "remove the texture move when scrolling"; rc18 moved it at a quarter of the page's speed). 2.1.0 part 2 (N2, N3): the
 // night themes have no texture and the named themes' pages no glows. 2.1.0 part 3 (N4): titles in sentence case and the
-// text colour in every theme. Pictures go to the out folder.
+// text colour in every theme. 2.1.0 part 4 (N9): every page's text is Host Grotesk, loaded (the plain pages' own
+// host-grotesk.woff2, a theme's /font/theme_host_grotesk_*.ttf). Pictures go to the out folder.
 //
 //   ./gradlew … :app:testDebugUnitTest --tests '*Rc18TextureTest*'   (once, to write the themes)
 //   node tools/hub/theme-check.mjs [out-dir]
@@ -19,17 +20,19 @@ const {chromium} = createRequire(import.meta.url)("playwright");
 const here = path.dirname(fileURLToPath(import.meta.url));
 const assets = path.resolve(here, "../../app/src/main/assets/hub");
 const themes = path.resolve(here, "../../app/build/hub-themes");
+const fonts = path.resolve(here, "../../app/src/main/res/font");
 const out = path.resolve(process.argv[2] || "build/theme-check");
 fs.mkdirSync(out, {recursive: true});
 if (!fs.existsSync(path.join(themes, "theme-zest.css"))) { console.error("Run Rc18TextureTest first (no " + themes + ")."); process.exit(2); }
 
-const types = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff", ".webp": "image/webp"};
+const types = {".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".png": "image/png", ".woff2": "font/woff2", ".woff": "font/woff", ".webp": "image/webp", ".ttf": "font/ttf"};
 let theme = "zest";
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, "http://x");
   let file;
   if (url.pathname === "/theme.css") file = path.join(themes, `theme-${theme}.css`);
   else if (url.pathname.startsWith("/texture/")) file = path.join(themes, "texture-" + path.basename(url.pathname));
+  else if (url.pathname.startsWith("/font/")) file = path.join(fonts, path.basename(url.pathname));
   else if (url.pathname.startsWith("/api/")) { res.writeHead(401, {"content-type": "application/json"}); return res.end('{"error":"Pair first."}'); }
   else if (url.pathname.startsWith("/b/")) file = path.join(assets, "watch.html");
   else file = path.join(assets, url.pathname === "/" ? "index.html" : path.basename(url.pathname));
@@ -64,17 +67,26 @@ for (const [key, scheme] of runs) {
         await watch.goto(origin + "/b/testroom1234", {waitUntil: "networkidle"});
         const url = await watch.evaluate(() => { const l = document.querySelector(".qefto-texture"); return l && getComputedStyle(l).backgroundImage; });
         ok(textured ? url && url.includes(`/texture/${key}.webp`) : url === "none", `${key} watch page: ${textured ? "the texture layer is in" : "no texture at night"} (${url})`);
+        const watchFont = await watch.evaluate(async () => { await document.fonts.ready;
+          return {family: getComputedStyle(document.body).fontFamily, loaded: [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family)}; });
+        ok(watchFont.loaded.some((f) => f.includes("Host Grotesk") || f.includes(" Text")) && /Host Grotesk| Text/.test(watchFont.family.split(",")[0]),
+          `${key} watch page: the text is Host Grotesk (${watchFont.family.split(",")[0]}; loaded ${[...new Set(watchFont.loaded)].join(", ")})`);
         await watch.screenshot({path: path.join(out, `${key}-watch.png`)});
         await watch.close();
       }
       const look = await page.evaluate(async () => {
+        await document.fonts.ready;
+        const text = {family: getComputedStyle(document.body).fontFamily,
+          loaded: [...document.fonts].filter((f) => f.status === "loaded").map((f) => f.family + " " + f.weight),
+          sources: [...document.styleSheets].flatMap((sheet) => { try { return [...sheet.cssRules]; } catch { return []; } })
+            .filter((r) => r instanceof CSSFontFaceRule && / Text"?$/.test(r.style.getPropertyValue("font-family"))).map((r) => r.style.getPropertyValue("src"))};
         const layer = document.querySelector(".qefto-texture");
         if (!layer) return null;
         const css = getComputedStyle(layer);
         const url = (css.backgroundImage.match(/url\("?([^")]+)"?\)/) || [])[1];
         const loaded = url ? await new Promise((r) => { const i = new Image(); i.onload = () => r(i.naturalWidth); i.onerror = () => r(0); i.src = url; }) : 0;
         const button = document.querySelector("#pair-form button[type=submit]").getBoundingClientRect();
-        return {url, loaded, size: css.backgroundSize, z: css.zIndex, fixed: css.position, buttonBottom: button.bottom, height: innerHeight,
+        return {text, url, loaded, size: css.backgroundSize, z: css.zIndex, fixed: css.position, buttonBottom: button.bottom, height: innerHeight,
           scrollable: document.documentElement.scrollHeight > innerHeight + 4, image: css.backgroundImage,
           glow: getComputedStyle(document.body, "::before").backgroundImage,
           title: (() => { const h = getComputedStyle(document.querySelector("h1"));
@@ -93,6 +105,13 @@ for (const [key, scheme] of runs) {
       // 2.1.0 part 3 (N4): the title as it's spelled, in the text colour.
       if (named) ok(look && look.title.transform === "none" && look.title.color === look.title.ink,
         `${tag}: the title in sentence case and the text colour (${look?.title.transform}, ${look?.title.color} vs ${look?.title.ink})`);
+      // 2.1.0 part 4 (N9): the text is Host Grotesk, and it loaded (no fallback to the system's sans).
+      const first = look?.text.family.split(",")[0].replace(/"/g, "");
+      if (named) ok(look && /^QEFTO (Day|Night) Text$/.test(first) && look.text.loaded.some((f) => f.replace(/"/g, "").startsWith(first)) &&
+        look.text.sources.length >= 3 && look.text.sources.every((src) => src.includes("/font/theme_host_grotesk_")),
+        `${tag}: the text is Host Grotesk (${first}: ${look?.text.sources.map((s) => s.match(/theme_[a-z_0-9]+/)?.[0]).join(", ")})`);
+      else ok(look && first === "Host Grotesk" && look.text.loaded.some((f) => f.replace(/"/g, "").startsWith("Host Grotesk")),
+        `${tag}: the text is Host Grotesk (${first}; loaded ${[...new Set(look?.text.loaded)].join(", ")})`);
       ok(look && look.buttonBottom <= look.height, `${tag}: pairing fits without scrolling (${Math.round(look?.buttonBottom)} of ${look?.height})`);
       await page.screenshot({path: path.join(out, `${key}-${name}${reducedMotion === "reduce" ? "-reduced" : ""}.png`)});
       // Scrolling: make room to scroll, then the layer is where it was, at the top of the window, its tile unmoved.

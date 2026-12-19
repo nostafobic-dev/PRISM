@@ -269,3 +269,33 @@ Crema, the first visit, still shows the Hub's explanation). `Design3Test` writes
   `watch.css` (the hub's own Watch page in a browser, not a page title), and the weights 700–900 of several display faces
   (unslop: 400–600), which go with the fonts in part 4 if at all. No way to bring the explanations back except clearing
   QEFTO's data (not asked).
+
+## Part 4, done (2026-12-19, N-331)
+
+Picture: `img/before-after-part4.jpg` (the Download page in Light, Crema, Pitlane, Dark, Tide and Cognac: before above,
+after below, from `Design4Test.downloadPages`, before rendered on `cc5cb60`). `Design4Test` writes `design4-*.png`.
+
+- **N8, one icon family.** The review was wrong about the cause: the icons never switched with the theme. A theme's
+  `IconKind` was set but never read (N-157); You → Style's Icons pick (QEFTO's own, the default, or a Phosphor weight)
+  draws every theme. Asked, the owner chose to keep that pick. So the unused `IconKind` and `QeftoLook.icons` are gone,
+  and the selected tab's icon is drawn filled in both tab bars when a Phosphor weight is picked (`PhosphorIcons.filled`,
+  `QeftoIcon(filled = true)`; the generator `tools/icons/phosphor.py` writes it too). QEFTO's own icons have no filled
+  version, so with them the selected tab stays as it was, marked by its pill or ball. unslop pass 3: one set, one
+  stroke; the fill is a state, like the pill (`pro-rules.md`: "one icon style per hierarchy level").
+- **N9, Host Grotesk.** The text face of every theme and of Light and Dark (where it also sets the titles, 600 at
+  -1.0 sp in place of Geist's 700 at -1.4 sp), and of the hub's pages. Cut from Google Fonts' variable font
+  (SIL OFL) to Latin and Latin Extended, TTF at 400, 500 and 600; its figures are tabular by default and every weight has
+  the same widths, so nothing reflows when a word's weight changes, and it sets about as wide as Geist (a smaller
+  x-height, so it reads calmer at the same size). Weights, as in the picture the owner chose from: 400 to read, 500 for
+  captions (were 600), 600 for headlines, labels and buttons. unslop pass 5: one family for the interface plus one
+  display partner; 400–600. Each named theme keeps its display face, weight and tracking; the wordmark stays.
+  The hub: a theme's pages load `theme_host_grotesk_*.ttf`; the plain Light/Dark pages and the Watch page load the
+  variable `host-grotesk.woff2` (300–800, since their CSS asks for in-between weights such as 570 and 650).
+  `tools/hub/theme-check.mjs` checks it loads at phone, zoomed and desktop sizes. The fourteen text faces and Geist are in
+  `removed_features/fonts-2.1.0/` (README: how to restore).
+- **Seen, left as they are:** the display faces' 700–900 weights (the owner picked each face; changing them is a new
+  question, not N9), the unread `MotionKind` and `BarKind` beside `IconKind` (not part of N8), and, found while checking
+  the hub: on the plain Light hub page in a browser the floating "Not encrypted" note has brown words on a dark brown band
+  (hard to read, at every size; the same before this part: `hub.css`, the floating note's rules after line 436 override
+  Light's `.plain-note` colours). Told to the owner; not changed here.
+

@@ -150,8 +150,8 @@ QEFTO is built on these open-source projects:
 - NanoHTTPD, Bouncy Castle, ZXing and Coil
 - [LiteRT](https://github.com/google-ai-edge/LiteRT) 1.4.2 (TensorFlow Lite) and Google's EfficientNet-Lite0 image model, for photo albums sorted on the phone (Apache-2.0, `licenses/LiteRT-and-EfficientNet-Apache-2.0.txt`)
 - [Phosphor Icons](https://phosphoricons.com) 2.1.1 for the icon styles (MIT, `licenses/Phosphor-MIT.txt`)
-- the Geist typeface, plus the custom QEFTO Vector and Inlay lettering
-- the themes' typefaces from Google Fonts (Anton, Archivo, Archivo Black, Barlow, Barlow Condensed, Bebas Neue, Big Shoulders Display, Bodoni Moda, Bricolage Grotesque, DM Sans, DM Serif Display, Figtree, Fraunces, Instrument Sans, Instrument Serif, Jost, Manrope, Newsreader, Outfit, Plus Jakarta Sans, Rubik, Space Grotesk), all under the SIL Open Font License (`licenses/ThemeFonts-OFL.txt`)
+- the custom QEFTO Vector and Inlay lettering
+- typefaces from Google Fonts: Host Grotesk for the text of every theme, and the themes' title faces (Archivo Black, Barlow Condensed, Bricolage Grotesque, Epilogue, Lexend, Outfit, Overpass, Plus Jakarta Sans, Quicksand, Rubik, Sora, Space Grotesk, Syne, Unbounded), all under the SIL Open Font License (`licenses/ThemeFonts-OFL.txt`)
 
 ## License
 

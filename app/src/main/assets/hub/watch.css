@@ -1,5 +1,5 @@
 /* QEFTO broadcast player. Liquid Glass tokens match the app (docs/DESIGN.md). */
-@font-face{font-family:Geist;src:url("/geist.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Host Grotesk";src:url("/host-grotesk.woff2") format("woff2");font-weight:300 800;font-display:swap}
 @font-face{font-family:"QEFTO Inlay";src:url("/wordmark.woff") format("woff");font-display:swap}
 :root{
   color-scheme:dark;
@@ -15,7 +15,7 @@
   --spring:cubic-bezier(.34,1.56,.64,1);
   --ease:cubic-bezier(.2,.8,.2,1);
   --safe-b:env(safe-area-inset-bottom);
-  font:15px/1.45 Geist,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  font:15px/1.45 "Host Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
   -webkit-font-smoothing:antialiased;
 }
 *{box-sizing:border-box}
@@ -73,7 +73,7 @@ svg{width:1.375rem;height:1.375rem;flex:none;display:block}
 .brand{display:flex;align-items:center;gap:0.625rem;flex:none;color:inherit;text-decoration:none;padding-right:0.25rem}
 .emblem{display:grid;place-items:center;width:2.125rem;height:2.125rem;flex:none}
 .emblem img{display:block;width:2.125rem;height:2.125rem;filter:invert(1)}
-.wordmark{font-family:"QEFTO Inlay",Geist,sans-serif;font-size:1.02rem;letter-spacing:.14em;color:#f4f4f7}
+.wordmark{font-family:"QEFTO Inlay","Host Grotesk",sans-serif;font-size:1.02rem;letter-spacing:.14em;color:#f4f4f7}
 .heading{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center}
 .title{font-size:.98rem;font-weight:640;letter-spacing:-.012em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .subtitle{font-size:.74rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -331,7 +331,7 @@ input[type=range]::-moz-range-thumb{width:0.875rem;height:0.875rem;border:0;bord
 .keys-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:0.75rem}
 .keys dl{display:grid;grid-template-columns:auto 1fr;gap:0.5625rem 1.125rem;align-items:center;font-size:.88rem}
 .keys dd{color:var(--muted)}
-kbd{display:inline-grid;place-items:center;min-width:1.625rem;height:1.5rem;padding:0 0.375rem;border-radius:0.4375rem;font:600 .76rem Geist,sans-serif;background:rgba(255,255,255,.1);box-shadow:inset 0 -1px 0 rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.14)}
+kbd{display:inline-grid;place-items:center;min-width:1.625rem;height:1.5rem;padding:0 0.375rem;border-radius:0.4375rem;font:600 .76rem "Host Grotesk",sans-serif;background:rgba(255,255,255,.1);box-shadow:inset 0 -1px 0 rgba(0,0,0,.4),inset 0 0 0 1px rgba(255,255,255,.14)}
 
 /* ---------- motion ---------- */
 @keyframes rise{from{opacity:0;transform:translateY(0.875rem) scale(.98)}to{opacity:1;transform:none}}

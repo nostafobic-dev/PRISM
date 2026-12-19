@@ -55,6 +55,12 @@ internal object PhosphorIcons {{
     /** [icon] drawn in [style]; QEFTO's own icon for its own style and for icons Phosphor has no match for. */
     fun of(icon: Int, style: IconStyle): Int = if (style == IconStyle.Qefto) icon else table[icon]?.get(style.ordinal - 1) ?: icon
 
+    /**
+     * 2.1.0 part 4 (N8, N-331): [icon] as the selected tab draws it: Phosphor's filled version whichever Phosphor weight
+     * is chosen; QEFTO's own icons have no filled version, so with them it's the same icon.
+     */
+    fun filled(icon: Int, style: IconStyle): Int = of(icon, if (style == IconStyle.Qefto) style else IconStyle.Fill)
+
     /** How many QEFTO icons have a Phosphor version. */
     val count get() = table.size
 }}

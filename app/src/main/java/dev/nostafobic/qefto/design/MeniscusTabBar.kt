@@ -235,8 +235,9 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
                     (androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(100), targetScale = 0.5f) +
                         androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100)))
             }, contentAlignment = Alignment.Center, label = "Ball icon") { (_, icon, onBall) ->
-                // As it lands the icon grows a little more and settles with the ball.
-                QeftoIcon(icon, null, size = 24.dp, tint = onBall,
+                // As it lands the icon grows a little more and settles with the ball. 2.1.0 part 4 (N8): filled, as the
+                // selected tab's icon is (with a Phosphor style); the quiet tabs keep their lines.
+                QeftoIcon(icon, null, size = 24.dp, tint = onBall, filled = true,
                     modifier = Modifier.graphicsLayer { val pop = 1f + 0.1f * splash(drop.land.value).coerceAtLeast(0f); scaleX = pop; scaleY = pop })
             }
             // The landing lights it up for a moment.

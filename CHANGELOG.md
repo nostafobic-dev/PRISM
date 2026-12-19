@@ -69,6 +69,22 @@ After rc2, your ask: the cloud PRISM made gets QEFTO's name too.
 - Queue and Backup: with nothing in them, the line explains the page the first time; with jobs, they always show "2 active · 1 done · 0 failed".
 - On a long page with an explanation (Files → Apps, Cloud → Search), scroll down and back up: the line is still there until you leave the page. Turn the phone sideways on Download during the first visit: it stays.
 
+**One text face, Host Grotesk, and filled selected tabs** (2.1.0 design, part 4 of 4)
+- **Host Grotesk** (your pick) is the text of every theme now: Light and Dark, the eight day themes and the eight night themes, everything but the page titles. Each named theme keeps its own title face (Crema's Archivo Black, Pitlane's Barlow Condensed, Tide's Quicksand…); Light and Dark set their titles in Host Grotesk too. The QEFTO wordmark and the opening are unchanged.
+- Three weights instead of a mix: regular to read, medium for small captions (they were semi-bold), semi-bold for headlines and buttons. Its figures all have one width, so counts, sizes and times line up and don't jitter as they change.
+- It covers Polish, Czech, Turkish, Hungarian and the other Latin languages, so file names with ą, ł, ő, ş, ř keep the same letters.
+- The hub's pages in a browser use it too: the plain pages, each theme's pages and the Watch page.
+- **Icons:** they never changed with the theme. Your pick in You → Style → Icons (QEFTO's own, or Light, Regular, Bold, Fill or Duotone) draws every theme, and it stays (your choice). What's new: with any of the five Phosphor styles, the **selected tab's icon is filled** (in the Glass bar's pill and the Meniscus bar's ball) while the others stay outlined. QEFTO's own icons have no filled version, so with them the tabs look as before.
+- QEFTO's earlier text faces (Geist and the fourteen themes' own) are out of the app, kept in the repository.
+
+**Test this** (Host Grotesk, filled tabs)
+- Light: Download, Cloud, Files and Hub. All text is Host Grotesk (an open, calm grotesk; a "g" with one loop), titles too. Nothing is cut short where it fitted before, and buttons read as before.
+- Pick Crema, Pitlane, then (by night) Tide and Cognac: the titles keep the theme's own face; everything under them is Host Grotesk.
+- Files → a folder with sizes and dates, Cloud → Backup with counts: the numbers sit in neat columns.
+- Rename a file to something like "Łódź, Kraków ąę" or "Şişli": the letters match the rest of the name.
+- You → Style → Icons: pick Regular. The selected tab's icon is filled; tap another tab: it fills and the old one goes back to an outline. Do it with the Meniscus bar too (the icon in the ball is filled). Pick QEFTO: the tabs look as before.
+- Open the hub in a browser (plain Light or Dark, then a theme): its words are Host Grotesk; pairing still fits on a phone without scrolling.
+
 ## 2.0.1-rc2 · 2026-12-18 · test build
 
 The second test build of 2.0.1, and the first named **QEFTO**: PRISM's new name, with a new package, so it installs beside PRISM (see "PRISM is now QEFTO" below before you start). Signed with your key, like 2.0.0 and rc1. Not a release: you're still looking for bugs. It holds parts 2 to 6 of your list. Part 2: one progress mark for everything that takes time, the Hub mark's activity and window, no red dot for running work, and the Solana address. Part 3: videos open on their own page, like YouTube. Part 4: phones pair by proving the code, the hub's name `qefto.local` and its new port, 31125. Part 5: tips, a photo pulled down lands back in its spot in the grid, the cloud mark on Files' videos and photos, and swiping through a video by its length and your finger's speed. After it, your tip designs (floating tips, inline cards, spotlights, info/success/warning marks, more tips) and modern fonts for the six serif themes. Part 6: PRISM is now QEFTO.

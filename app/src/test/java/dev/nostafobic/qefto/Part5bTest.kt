@@ -91,8 +91,8 @@ class Part5bTest {
 
     @Test fun theSerifThemesHaveModernFaces() {
         modern.forEach { (type, face) -> assertEquals(type.name, listOf(face), WebThemes.faces.getValue(type).first.map { it.name }) }
-        // Murano's text was a serif too.
-        assertEquals(listOf("theme_outfit_400", "theme_outfit_600", "theme_outfit_700"), WebThemes.faces.getValue(ThemeType.MuranoType).second.map { it.name })
+        // Murano's text was a serif too; since 2.1.0 part 4 (N9) it is Host Grotesk, as in every theme.
+        assertEquals(listOf("theme_host_grotesk_400", "theme_host_grotesk_500", "theme_host_grotesk_600"), WebThemes.faces.getValue(ThemeType.MuranoType).second.map { it.name })
         // No italic face anywhere any more.
         assertTrue(WebThemes.faces.values.flatMap { it.first + it.second }.none { it.italic })
         val context = compose.activity

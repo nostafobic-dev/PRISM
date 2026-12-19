@@ -196,16 +196,17 @@ class Rc30Test {
         val (linenDisplay, linenText) = WebThemes.faces.getValue(ThemeType.LinenType)
         val (velvetDisplay, velvetText) = WebThemes.faces.getValue(ThemeType.VelvetType)
         assertEquals(listOf("theme_bricolage_grotesque_800"), linenDisplay.map { it.name })
-        assertEquals(listOf("theme_manrope_400", "theme_manrope_600", "theme_manrope_700"), linenText.map { it.name })
+        // 2.1.0 part 4 (N9): the text is Host Grotesk in every theme (Design4Test).
+        assertEquals(listOf("theme_host_grotesk_400", "theme_host_grotesk_500", "theme_host_grotesk_600"), linenText.map { it.name })
         assertEquals(listOf("theme_plus_jakarta_sans_800"), velvetDisplay.map { it.name })
-        assertEquals(listOf("theme_figtree_400", "theme_figtree_600", "theme_figtree_700"), velvetText.map { it.name })
+        assertEquals(linenText, velvetText)
         assertTrue("no italic titles any more", (velvetDisplay + linenDisplay).none { it.italic })
         val context = compose.activity
         (linenDisplay + linenText + velvetDisplay + velvetText).forEach { face ->
             context.resources.openRawResource(face.res).use { assertTrue(face.name, it.read() >= 0) }
         }
         val licence = File("../licenses/ThemeFonts-OFL.txt").readText()
-        listOf("bricolage-grotesque", "manrope", "plus-jakarta-sans", "figtree").forEach { assertTrue(it, licence.contains("- $it:")) }
+        listOf("bricolage-grotesque", "manrope", "plus-jakarta-sans", "figtree", "host-grotesk").forEach { assertTrue(it, licence.contains("- $it:")) }
         // The faces only they used are out of the app (kept in removed_features/fonts-rc30).
         listOf("theme_instrument_sans_400", "theme_cormorant_garamond_600_italic", "theme_mulish_400").forEach {
             assertFalse(it, File("src/main/res/font/$it.ttf").exists())

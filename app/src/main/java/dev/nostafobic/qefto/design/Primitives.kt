@@ -69,10 +69,13 @@ fun QeftoIcon(
     modifier: Modifier = Modifier,
     size: Dp = 22.dp,
     tint: Color = LocalContentColor.current,
+    /** 2.1.0 part 4 (N8): the selected tab's icon, filled ([PhosphorIcons.filled]). */
+    filled: Boolean = false,
 ) {
     // beta70: the icon style chosen in You → Style (QEFTO's own, or Phosphor's in five weights).
+    val style = LocalIconStyle.current
     Image(
-        painter = painterResource(PhosphorIcons.of(icon, LocalIconStyle.current)),
+        painter = painterResource(if (filled) PhosphorIcons.filled(icon, style) else PhosphorIcons.of(icon, style)),
         contentDescription = contentDescription,
         modifier = modifier.size(size),
         colorFilter = ColorFilter.tint(tint),
@@ -90,8 +93,10 @@ fun QeftoIcon(
     tint: ColorProducer,
     modifier: Modifier = Modifier,
     size: Dp = 22.dp,
+    filled: Boolean = false,
 ) {
-    val painter = painterResource(PhosphorIcons.of(icon, LocalIconStyle.current))
+    val style = LocalIconStyle.current
+    val painter = painterResource(if (filled) PhosphorIcons.filled(icon, style) else PhosphorIcons.of(icon, style))
     Box(
         modifier
             .size(size)

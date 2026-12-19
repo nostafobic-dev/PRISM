@@ -520,7 +520,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             "watch.js" to "text/javascript; charset=utf-8",
             "live.js" to "text/javascript; charset=utf-8",
             "theme.js" to "text/javascript; charset=utf-8",
-            "geist.woff2" to "font/woff2",
+            "host-grotesk.woff2" to "font/woff2",
             "wordmark.woff" to "font/woff",
             "brand.png" to "image/png",
         )

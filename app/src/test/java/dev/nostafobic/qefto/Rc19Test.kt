@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.design.BarKind
+import dev.nostafobic.qefto.design.HostGrotesk
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoLooks
 import dev.nostafobic.qefto.design.QeftoTheme
@@ -142,15 +143,14 @@ class Rc19Test {
                 assertTrue("${look.name} vs ${other.name}", look.type.display != other.type.display && look.type.display != other.type.text)
             }
         }
-        // And text faces apart from one another.
-        assertEquals(looks.size, looks.map { it.type.text }.toSet().size)
-        // No two share surface, motion, icons and bar all at once.
-        val kinds = looks.map { listOf(it.surface, it.motion, it.icons, it.bar) }
+        // 2.1.0 part 4 (N9, N-331): one text face, Host Grotesk, in every theme (Design4Test).
+        assertEquals(setOf(HostGrotesk), looks.map { it.type.text }.toSet())
+        // No two share surface, motion and bar all at once (2.1.0 part 4, N8: no icon style per theme).
+        val kinds = looks.map { listOf(it.surface, it.motion, it.bar) }
         assertEquals(kinds.size, kinds.toSet().size)
         // Both surfaces and at least four motions among them.
         assertTrue(looks.any { it.surface == SurfaceKind.Glass } && looks.any { it.surface == SurfaceKind.Flat })
         assertTrue(looks.map { it.motion }.toSet().size >= 4)
-        assertTrue(looks.map { it.icons }.toSet().size >= 4)
         assertTrue(looks.any { it.bar == BarKind.Glass } && looks.any { it.bar == BarKind.Meniscus })
     }
 

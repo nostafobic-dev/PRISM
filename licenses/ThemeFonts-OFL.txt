@@ -46,6 +46,15 @@ outfit, sora, space-grotesk and unbounded (notices above and below) back in the 
 - lexend: Copyright 2019 The Lexend Project Authors (https://github.com/googlefonts/lexend)
 - epilogue: Copyright 2020 The Epilogue Project Authors (https://github.com/Etcetera-Type-Co/Epilogue)
 
+Added in 2.1.0 (Host Grotesk, the text face of every theme, Light and Dark included, and of the hub's pages; from Google
+Fonts' variable font, cut to Latin and Latin Extended, as TTF at 400, 500 and 600 and as WOFF2 for the pages):
+- host-grotesk: Copyright 2023 The Host Grotesk Project Authors (https://github.com/Element-Type/HostGrotesk)
+
+Kept in removed_features/fonts-2.1.0/ since 2.1.0 (not in the app since then; the themes' text faces, which Host Grotesk
+replaced): archivo, barlow, dm-sans, figtree, hanken-grotesk, inter, jost, karla, manrope, nunito-sans, outfit (400 and
+600; 700 stays as Matcha's title face), public-sans, rubik (400 to 700; 900 stays as Zest's title face), work-sans
+(notices above and below). Geist, QEFTO's text face until 2.1.0, is there too, with its licence (Geist-OFL.txt).
+
 Kept in removed_features/fonts-2.0.1/ since 2.0.1 (not in the app since then): fraunces, bodoni-moda, newsreader,
 instrument-serif, cinzel, zilla-slab, young-serif (notices above).
 

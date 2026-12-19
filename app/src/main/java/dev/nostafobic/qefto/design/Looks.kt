@@ -48,54 +48,28 @@ enum class SurfaceKind {
 /** How a theme moves (beta68 fills these in; owner: playful, calm, crisp, electric). */
 enum class MotionKind { Classic, Playful, Calm, Crisp, Electric }
 
-/** Which icon style a theme draws (beta66). */
-enum class IconKind { Qefto, Light, Regular, Bold, Fill, Duotone }
-
 /** Which tab bar a theme uses (beta67). */
 enum class BarKind { Glass, Meniscus }
 
 private fun family(vararg fonts: Pair<Int, FontWeight>) = FontFamily(fonts.map { (res, weight) -> Font(res, weight) })
 
-private val Archivo = family(R.font.theme_archivo_400 to FontWeight.Normal, R.font.theme_archivo_600 to FontWeight.SemiBold, R.font.theme_archivo_700 to FontWeight.Bold)
+// Each theme's display face for its page and dialog titles, Google Fonts under the SIL OFL (licenses/ThemeFonts-OFL.txt).
+// 2.1.0 part 4 (N9, N-331): their text faces gave way to Host Grotesk (Type.kt), the one text face of every theme; the
+// files only they used are in removed_features/fonts-2.1.0/ (README there: what, why, how to restore).
 private val ArchivoBlack = family(R.font.theme_archivo_black_400 to FontWeight.Normal)
-private val DmSans = family(R.font.theme_dm_sans_400 to FontWeight.Normal, R.font.theme_dm_sans_600 to FontWeight.SemiBold, R.font.theme_dm_sans_700 to FontWeight.Bold)
-// rc12: the seven themes from the owner's palette shots (N-276), Google Fonts under the SIL OFL (licenses/ThemeFonts-OFL.txt).
-private val Rubik = family(R.font.theme_rubik_400 to FontWeight.Normal, R.font.theme_rubik_600 to FontWeight.SemiBold, R.font.theme_rubik_700 to FontWeight.Bold,
-    R.font.theme_rubik_900 to FontWeight.Black)
+// rc12: from the owner's palette shots (N-276).
+private val Rubik = family(R.font.theme_rubik_900 to FontWeight.Black)
 private val BarlowCondensed = family(R.font.theme_barlow_condensed_800 to FontWeight.ExtraBold)
-private val Barlow = family(R.font.theme_barlow_400 to FontWeight.Normal, R.font.theme_barlow_600 to FontWeight.SemiBold, R.font.theme_barlow_700 to FontWeight.Bold)
-private val Jost = family(R.font.theme_jost_400 to FontWeight.Normal, R.font.theme_jost_600 to FontWeight.SemiBold, R.font.theme_jost_700 to FontWeight.Bold)
-// rc19: the seven night themes (N-287), the owner's picks from two pairs each; Google Fonts under the SIL OFL, from
-// Fontsource (licenses/ThemeFonts-OFL.txt).
-private val HankenGrotesk = family(R.font.theme_hanken_grotesk_400 to FontWeight.Normal, R.font.theme_hanken_grotesk_600 to FontWeight.SemiBold,
-    R.font.theme_hanken_grotesk_700 to FontWeight.Bold)
+// rc19: the night themes (N-287), from Fontsource.
 private val Quicksand = family(R.font.theme_quicksand_700 to FontWeight.Bold)
-private val NunitoSans = family(R.font.theme_nunito_sans_400 to FontWeight.Normal, R.font.theme_nunito_sans_600 to FontWeight.SemiBold,
-    R.font.theme_nunito_sans_700 to FontWeight.Bold)
 private val Syne = family(R.font.theme_syne_700 to FontWeight.Bold)
-private val Inter = family(R.font.theme_inter_400 to FontWeight.Normal, R.font.theme_inter_600 to FontWeight.SemiBold, R.font.theme_inter_700 to FontWeight.Bold)
-private val WorkSans = family(R.font.theme_work_sans_400 to FontWeight.Normal, R.font.theme_work_sans_600 to FontWeight.SemiBold,
-    R.font.theme_work_sans_700 to FontWeight.Bold)
-private val Karla = family(R.font.theme_karla_400 to FontWeight.Normal, R.font.theme_karla_600 to FontWeight.SemiBold, R.font.theme_karla_700 to FontWeight.Bold)
 private val Overpass = family(R.font.theme_overpass_800 to FontWeight.ExtraBold)
-// rc30 (owner: Linen's and Velvet's fonts "looks cheap, use bold, modern fonts"): Linen's Instrument Serif + Instrument
-// Sans and Velvet's Cormorant Garamond italic + Mulish give way to two heavy grotesques, each with a quiet text face
-// (N-303). The same Fontsource TTFs the retired Sorbet, Signal, Polar and Fizz had (licenses/ThemeFonts-OFL.txt).
+// rc30 (owner: Linen's and Velvet's fonts "looks cheap, use bold, modern fonts"; N-303).
 private val BricolageGrotesque = family(R.font.theme_bricolage_grotesque_800 to FontWeight.ExtraBold)
-private val Manrope = family(R.font.theme_manrope_400 to FontWeight.Normal, R.font.theme_manrope_600 to FontWeight.SemiBold,
-    R.font.theme_manrope_700 to FontWeight.Bold)
 private val PlusJakartaSans = family(R.font.theme_plus_jakarta_sans_800 to FontWeight.ExtraBold)
-private val Figtree = family(R.font.theme_figtree_400 to FontWeight.Normal, R.font.theme_figtree_600 to FontWeight.SemiBold,
-    R.font.theme_figtree_700 to FontWeight.Bold)
-private val PublicSans = family(R.font.theme_public_sans_400 to FontWeight.Normal, R.font.theme_public_sans_600 to FontWeight.SemiBold,
-    R.font.theme_public_sans_700 to FontWeight.Bold)
-// 2.0.1 part 5b (owner: the serif themes look "old-fashioned, change it to modern fonts"; all six, N-322): Matcha's
-// Fraunces, Murano's Bodoni Moda + Newsreader, Gallery's Instrument Serif, Obsidian's Cinzel, Indigo's Zilla Slab and
-// Cognac's Young Serif give way to modern sans faces, sized so a page title stays as wide as before
-// (removed_features/fonts-2.0.1). Outfit, Sora, Space Grotesk and Unbounded are the retired themes' TTFs; Lexend and
-// Epilogue are new, from Fontsource 5.3 (licenses/ThemeFonts-OFL.txt).
-private val Outfit = family(R.font.theme_outfit_400 to FontWeight.Normal, R.font.theme_outfit_600 to FontWeight.SemiBold,
-    R.font.theme_outfit_700 to FontWeight.Bold)
+// 2.0.1 part 5b (owner: the serif themes look "old-fashioned, change it to modern fonts"; N-322), sized so a page title
+// stays as wide as before.
+private val Outfit = family(R.font.theme_outfit_700 to FontWeight.Bold)
 private val Sora = family(R.font.theme_sora_600 to FontWeight.SemiBold)
 private val SpaceGrotesk = family(R.font.theme_space_grotesk_700 to FontWeight.Bold)
 private val Unbounded = family(R.font.theme_unbounded_600 to FontWeight.SemiBold)
@@ -103,34 +77,38 @@ private val Lexend = family(R.font.theme_lexend_700 to FontWeight.Bold)
 private val Epilogue = family(R.font.theme_epilogue_800 to FontWeight.ExtraBold)
 
 /**
- * A theme's type: a display face for page titles and dialog titles, a text face for everything else. 2.1.0 part 3 (N4,
- * N-330): titles are in sentence case in every theme; the capitals Crema, Zest, Pitlane, Gallery, Obsidian and Slate set
- * (from the references' "RUN LOUDER") are gone.
+ * A theme's type: a display face for page titles and dialog titles, and Host Grotesk for everything else. 2.1.0 part 3
+ * (N4, N-330): titles are in sentence case in every theme; the capitals Crema, Zest, Pitlane, Gallery, Obsidian and Slate
+ * set (from the references' "RUN LOUDER") are gone. 2.1.0 part 4 (N9, N-331): one text face, Host Grotesk, in every
+ * theme ([text]); each named theme keeps its display face, its weight and its tracking.
  */
-enum class ThemeType(val display: FontFamily?, val text: FontFamily?, val weight: FontWeight,
+enum class ThemeType(val display: FontFamily?, val weight: FontWeight,
     val large: TextUnit, val title: TextUnit, val tracking: TextUnit) {
-    Classic(null, null, FontWeight.Bold, 34.sp, 22.sp, (-1.4).sp),
-    CremaType(ArchivoBlack, Archivo, FontWeight.Normal, 32.sp, 21.sp, (-0.8).sp),
-    LinenType(BricolageGrotesque, Manrope, FontWeight.ExtraBold, 38.sp, 25.sp, (-1.0).sp),
-    MatchaType(Outfit, DmSans, FontWeight.Bold, 38.sp, 24.sp, (-1.0).sp),
+    Classic(null, FontWeight.SemiBold, 34.sp, 22.sp, (-1.0).sp),
+    CremaType(ArchivoBlack, FontWeight.Normal, 32.sp, 21.sp, (-0.8).sp),
+    LinenType(BricolageGrotesque, FontWeight.ExtraBold, 38.sp, 25.sp, (-1.0).sp),
+    MatchaType(Outfit, FontWeight.Bold, 38.sp, 24.sp, (-1.0).sp),
     // rc12 (N-276): from the lettering in the owner's mock-ups.
-    ZestType(Rubik, Rubik, FontWeight.Black, 44.sp, 24.sp, (-1.0).sp),
-    MuranoType(Sora, Outfit, FontWeight.SemiBold, 36.sp, 23.sp, (-0.8).sp),
-    PitlaneType(BarlowCondensed, Barlow, FontWeight.ExtraBold, 48.sp, 26.sp, (-0.2).sp),
-    GalleryType(SpaceGrotesk, Jost, FontWeight.Bold, 36.sp, 23.sp, (-0.4).sp),
+    ZestType(Rubik, FontWeight.Black, 44.sp, 24.sp, (-1.0).sp),
+    MuranoType(Sora, FontWeight.SemiBold, 36.sp, 23.sp, (-0.8).sp),
+    PitlaneType(BarlowCondensed, FontWeight.ExtraBold, 48.sp, 26.sp, (-0.2).sp),
+    GalleryType(SpaceGrotesk, FontWeight.Bold, 36.sp, 23.sp, (-0.4).sp),
     // rc19 (N-287): the seven night themes.
-    ObsidianType(Unbounded, HankenGrotesk, FontWeight.SemiBold, 30.sp, 20.sp, 0.sp),
-    VelvetType(PlusJakartaSans, Figtree, FontWeight.ExtraBold, 38.sp, 25.sp, (-1.0).sp),
-    TideType(Quicksand, NunitoSans, FontWeight.Bold, 38.sp, 24.sp, (-0.8).sp),
-    AuroraType(Syne, Inter, FontWeight.Bold, 36.sp, 23.sp, (-1.0).sp),
-    IndigoType(Lexend, WorkSans, FontWeight.Bold, 36.sp, 23.sp, (-0.8).sp),
-    CognacType(Epilogue, Karla, FontWeight.ExtraBold, 36.sp, 23.sp, (-1.0).sp),
-    SlateType(Overpass, PublicSans, FontWeight.ExtraBold, 38.sp, 23.sp, 0.2.sp);
+    ObsidianType(Unbounded, FontWeight.SemiBold, 30.sp, 20.sp, 0.sp),
+    VelvetType(PlusJakartaSans, FontWeight.ExtraBold, 38.sp, 25.sp, (-1.0).sp),
+    TideType(Quicksand, FontWeight.Bold, 38.sp, 24.sp, (-0.8).sp),
+    AuroraType(Syne, FontWeight.Bold, 36.sp, 23.sp, (-1.0).sp),
+    IndigoType(Lexend, FontWeight.Bold, 36.sp, 23.sp, (-0.8).sp),
+    CognacType(Epilogue, FontWeight.ExtraBold, 36.sp, 23.sp, (-1.0).sp),
+    SlateType(Overpass, FontWeight.ExtraBold, 38.sp, 23.sp, 0.2.sp);
 
-    /** The full type set for this theme; Classic is QEFTO's Geist set, unchanged. */
+    /** The text face: Host Grotesk in every theme (2.1.0 part 4). */
+    val text: FontFamily get() = HostGrotesk
+
+    /** The full type set for this theme; Classic is QEFTO's own set (Type.kt), Host Grotesk throughout. */
     fun typography(): QeftoTypography {
         val classic = QeftoTypography.default()
-        if (this == Classic || display == null || text == null) return classic
+        if (this == Classic || display == null) return classic
         val base = TextStyle(fontFamily = text, fontSize = 15.sp, lineHeight = 21.sp)
         val face = TextStyle(fontFamily = display, fontWeight = weight)
         return QeftoTypography(
@@ -140,13 +118,16 @@ enum class ThemeType(val display: FontFamily?, val text: FontFamily?, val weight
             body = base,
             callout = base.copy(fontSize = 13.sp, lineHeight = 18.sp),
             label = base.copy(fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold),
-            caption = base.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp),
+            caption = base.copy(fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.2.sp),
             wordmark = classic.wordmark,
         )
     }
 }
 
-/** One theme: what it's called, its colours, type, surfaces, motion, icons and tab bar. */
+/**
+ * One theme: what it's called, its colours, type, surfaces, motion and tab bar. 2.1.0 part 4 (N8, N-331): no icon style
+ * of its own; the icons are You → Style's choice in every theme (N-157), as they always were at runtime.
+ */
 @Immutable
 data class QeftoLook(
     val key: String,
@@ -156,7 +137,6 @@ data class QeftoLook(
     val type: ThemeType = ThemeType.Classic,
     val surface: SurfaceKind = SurfaceKind.Classic,
     val motion: MotionKind = MotionKind.Classic,
-    val icons: IconKind = IconKind.Qefto,
     val bar: BarKind = BarKind.Glass,
     /** The three colours, named, for the gallery (main, second, accent). */
     val swatches: List<Pair<String, Color>> = emptyList(),
@@ -174,7 +154,7 @@ object QeftoLooks {
 
     val Crema = QeftoLook(
         key = "crema", name = "Crema", mood = "Butter, espresso and cobalt", surface = SurfaceKind.Flat,
-        motion = MotionKind.Playful, icons = IconKind.Fill, bar = BarKind.Meniscus, type = ThemeType.CremaType,
+        motion = MotionKind.Playful, bar = BarKind.Meniscus, type = ThemeType.CremaType,
         palette = QeftoPalette(
             dark = false,
             background = Color(0xFFFDE152), surface = Color(0xFFFEEE9B), well = Color(0xFFEDDD90), line = Color(0xFFE3D289),
@@ -190,7 +170,7 @@ object QeftoLooks {
 
     val Linen = QeftoLook(
         key = "linen", name = "Linen", mood = "Warm cream, charcoal, one blue line", surface = SurfaceKind.Glass,
-        motion = MotionKind.Calm, icons = IconKind.Light, bar = BarKind.Meniscus, type = ThemeType.LinenType,
+        motion = MotionKind.Calm, bar = BarKind.Meniscus, type = ThemeType.LinenType,
         palette = QeftoPalette(
             dark = false,
             background = Color(0xFFF5EFE3), surface = Color(0xFFFBF9F4), well = Color(0xFFEAE8E3), line = Color(0xFFDFDDD9),
@@ -206,7 +186,7 @@ object QeftoLooks {
 
     val Matcha = QeftoLook(
         key = "matcha", name = "Matcha", mood = "Cream, forest and a pink fizz", surface = SurfaceKind.Glass,
-        motion = MotionKind.Calm, icons = IconKind.Regular, bar = BarKind.Meniscus, type = ThemeType.MatchaType,
+        motion = MotionKind.Calm, bar = BarKind.Meniscus, type = ThemeType.MatchaType,
         palette = QeftoPalette(
             dark = false,
             background = Color(0xFFF6F3ED), surface = Color(0xFFFEFDFC), well = Color(0xFFECE9E3), line = Color(0xFFDEDCD7),
@@ -233,7 +213,7 @@ object QeftoLooks {
      */
     val Zest = QeftoLook(
         key = "zest", name = "Zest", mood = "Lemon, charcoal and electric lavender", surface = SurfaceKind.Flat,
-        motion = MotionKind.Playful, icons = IconKind.Fill, bar = BarKind.Meniscus, type = ThemeType.ZestType,
+        motion = MotionKind.Playful, bar = BarKind.Meniscus, type = ThemeType.ZestType,
         palette = QeftoPalette(
             dark = false,
             background = Color(0xFFF8F4DF), surface = Color(0xFFFFFEF8), well = Color(0xFFEEEAD5), line = Color(0xFFE0DDCD),
@@ -249,7 +229,7 @@ object QeftoLooks {
 
     val Murano = QeftoLook(
         key = "murano", name = "Murano", mood = "Rose marble, oxblood and jade glass", surface = SurfaceKind.Glass,
-        motion = MotionKind.Calm, icons = IconKind.Light, bar = BarKind.Meniscus, type = ThemeType.MuranoType,
+        motion = MotionKind.Calm, bar = BarKind.Meniscus, type = ThemeType.MuranoType,
         palette = QeftoPalette(
             dark = false,
             background = Color(0xFFFFF0EB), surface = Color(0xFFFFFDFC), well = Color(0xFFF6E6E0), line = Color(0xFFE7D9D4),
@@ -265,7 +245,7 @@ object QeftoLooks {
 
     val Pitlane = QeftoLook(
         key = "pitlane", name = "Pitlane", mood = "Dove grey, carbon and electric violet", surface = SurfaceKind.Flat,
-        motion = MotionKind.Crisp, icons = IconKind.Bold, bar = BarKind.Glass, type = ThemeType.PitlaneType,
+        motion = MotionKind.Crisp, bar = BarKind.Glass, type = ThemeType.PitlaneType,
         palette = QeftoPalette(
             dark = false,
             background = Color(0xFFF3F3F7), surface = Color(0xFFFDFDFE), well = Color(0xFFE9E9ED), line = Color(0xFFDCDCDF),
@@ -281,7 +261,7 @@ object QeftoLooks {
 
     val Gallery = QeftoLook(
         key = "gallery", name = "Gallery", mood = "Raw linen, bottle green and crimson", surface = SurfaceKind.Flat,
-        motion = MotionKind.Calm, icons = IconKind.Light, bar = BarKind.Glass, type = ThemeType.GalleryType,
+        motion = MotionKind.Calm, bar = BarKind.Glass, type = ThemeType.GalleryType,
         palette = QeftoPalette(
             dark = false,
             background = Color(0xFFE0D1BF), surface = Color(0xFFEFE5D8), well = Color(0xFFE5D8C8), line = Color(0xFFD3C2AE),
@@ -311,7 +291,7 @@ object QeftoLooks {
      */
     val Obsidian = QeftoLook(
         key = "obsidian", name = "Obsidian", mood = "Volcanic black, smoked glass and molten gold", surface = SurfaceKind.Glass,
-        motion = MotionKind.Calm, icons = IconKind.Light, bar = BarKind.Glass, type = ThemeType.ObsidianType,
+        motion = MotionKind.Calm, bar = BarKind.Glass, type = ThemeType.ObsidianType,
         palette = QeftoPalette(
             dark = true,
             background = Color(0xFF0C0A07), surface = Color(0xFF31281E), well = Color(0xFF3D3429), line = Color(0xFF473E35),
@@ -327,7 +307,7 @@ object QeftoLooks {
 
     val Velvet = QeftoLook(
         key = "velvet", name = "Velvet", mood = "Aubergine, blush and champagne", surface = SurfaceKind.Glass,
-        motion = MotionKind.Calm, icons = IconKind.Duotone, bar = BarKind.Meniscus, type = ThemeType.VelvetType,
+        motion = MotionKind.Calm, bar = BarKind.Meniscus, type = ThemeType.VelvetType,
         palette = QeftoPalette(
             dark = true,
             background = Color(0xFF130A11), surface = Color(0xFF41203A), well = Color(0xFF4D2C46), line = Color(0xFF573850),
@@ -343,7 +323,7 @@ object QeftoLooks {
 
     val Tide = QeftoLook(
         key = "tide", name = "Tide", mood = "Deep teal, sea foam and glowing cyan", surface = SurfaceKind.Glass,
-        motion = MotionKind.Playful, icons = IconKind.Regular, bar = BarKind.Meniscus, type = ThemeType.TideType,
+        motion = MotionKind.Playful, bar = BarKind.Meniscus, type = ThemeType.TideType,
         palette = QeftoPalette(
             dark = true,
             background = Color(0xFF031011), surface = Color(0xFF02353A), well = Color(0xFF0B4147), line = Color(0xFF204B50),
@@ -359,7 +339,7 @@ object QeftoLooks {
 
     val Aurora = QeftoLook(
         key = "aurora", name = "Aurora", mood = "Night sky, star white and a mint glow", surface = SurfaceKind.Glass,
-        motion = MotionKind.Electric, icons = IconKind.Fill, bar = BarKind.Glass, type = ThemeType.AuroraType,
+        motion = MotionKind.Electric, bar = BarKind.Glass, type = ThemeType.AuroraType,
         palette = QeftoPalette(
             dark = true,
             background = Color(0xFF0A0A13), surface = Color(0xFF2A274B), well = Color(0xFF353358), line = Color(0xFF3F3E60),
@@ -375,7 +355,7 @@ object QeftoLooks {
 
     val Indigo = QeftoLook(
         key = "indigo", name = "Indigo", mood = "Indigo dye, raw cotton and saffron", surface = SurfaceKind.Flat,
-        motion = MotionKind.Classic, icons = IconKind.Regular, bar = BarKind.Meniscus, type = ThemeType.IndigoType,
+        motion = MotionKind.Classic, bar = BarKind.Meniscus, type = ThemeType.IndigoType,
         palette = QeftoPalette(
             dark = true,
             background = Color(0xFF090D16), surface = Color(0xFF18274B), well = Color(0xFF233258), line = Color(0xFF2F3D60),
@@ -391,7 +371,7 @@ object QeftoLooks {
 
     val Cognac = QeftoLook(
         key = "cognac", name = "Cognac", mood = "Dark leather, cream and cherry", surface = SurfaceKind.Flat,
-        motion = MotionKind.Calm, icons = IconKind.Regular, bar = BarKind.Meniscus, type = ThemeType.CognacType,
+        motion = MotionKind.Calm, bar = BarKind.Meniscus, type = ThemeType.CognacType,
         palette = QeftoPalette(
             dark = true,
             background = Color(0xFF130B07), surface = Color(0xFF392113), well = Color(0xFF452C1D), line = Color(0xFF4F372A),
@@ -407,7 +387,7 @@ object QeftoLooks {
 
     val Slate = QeftoLook(
         key = "slate", name = "Slate", mood = "Wet slate, chalk and signal yellow", surface = SurfaceKind.Flat,
-        motion = MotionKind.Crisp, icons = IconKind.Bold, bar = BarKind.Glass, type = ThemeType.SlateType,
+        motion = MotionKind.Crisp, bar = BarKind.Glass, type = ThemeType.SlateType,
         palette = QeftoPalette(
             dark = true,
             background = Color(0xFF0B1014), surface = Color(0xFF20303B), well = Color(0xFF2B3C47), line = Color(0xFF374651),

@@ -361,7 +361,8 @@ class Beta91Test {
         // 2.1.0 part 1 (N-327): Cognac's 60/30/10 colours (Design1Test).
         assertTrue(night.contains("--accent:#f44657")); assertTrue(night.contains("--ground:#130b07")); assertTrue(night.contains("color-scheme:dark"))
         assertTrue(day.contains("font-family:\"QEFTO Day Display\";src:url(\"/font/theme_rubik_900.ttf\")"))
-        assertTrue(night.contains("font-family:\"QEFTO Night Text\";src:url(\"/font/theme_karla_400.ttf\")"))
+        // 2.1.0 part 4 (N9): every theme's text is Host Grotesk.
+        assertTrue(night.contains("font-family:\"QEFTO Night Text\";src:url(\"/font/theme_host_grotesk_400.ttf\")"))
         val css = day
         // Every theme's fonts are there to serve.
         QeftoLooks.all.filter { it.themed }.forEach { look ->

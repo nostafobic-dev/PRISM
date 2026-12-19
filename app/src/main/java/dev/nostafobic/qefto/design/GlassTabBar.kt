@@ -235,7 +235,8 @@ fun GlassTabBar(
                         seen[0] = true
                     }
                     Box(Modifier.landingBounce(fly, "tab:${tab.key}").graphicsLayer { val g = bounce.value.coerceAtLeast(1f); scaleX = g; scaleY = g }) {
-                        QeftoIcon(tab.icon, contentDescription = null, size = TabIcon, tint = { tint.value })
+                        // 2.1.0 part 4 (N8): the lit tab's icon is filled (with a Phosphor style; QEFTO's own have no filled version).
+                        QeftoIcon(tab.icon, contentDescription = null, size = TabIcon, tint = { tint.value }, filled = active)
                         if (tab.badge > 0) Box(
                             Modifier.align(Alignment.TopEnd).offset(x = 8.dp, y = (-6).dp).heightIn(min = 16.dp).widthIn(min = 16.dp)
                                 .background(if (tab.dot) QeftoColors.Critical else QeftoColors.Cyan, RoundedCornerShape(50)).padding(horizontal = 4.dp),
