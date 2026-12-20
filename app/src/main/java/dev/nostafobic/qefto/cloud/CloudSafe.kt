@@ -269,7 +269,7 @@ fun Cloud.deleteSafe(done: (String?) -> Unit) {
         try {
             val all = backend.messages()
             val chosen = main.safeMessages(all, System.currentTimeMillis())
-            val keychains = all.filter { it.text?.startsWith(CloudMessages.SAFE_KEYCHAIN) == true }.map { it.id }
+            val keychains = all.filter { m -> m.text?.let { CloudMessages.isKeychain(it, safe = true) } == true }.map { it.id }
             backend.delete(keychains)
             backend.delete(chosen.filter { it !in keychains })
             QeftoLog.i("safe", "Deleted the Safe: ${keychains.size} keychain(s), ${chosen.size} message(s) in all")

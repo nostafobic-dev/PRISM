@@ -207,7 +207,7 @@ class CloudTest {
         // Nothing readable in the channel: no names, no content, no preview.
         val everything = channel.everything
         for (leak in listOf("Holiday", "plan.txt", "old library", "tiny-preview")) assertFalse("'$leak' leaked", everything.contains(leak))
-        assertTrue(channel.documents.values.all { it.first.endsWith(".prsm") })
+        assertTrue(channel.documents.values.all { it.first.endsWith(".qefto") })
         val out = ByteArrayOutputStream()
         engine.download(node, out)
         assertArrayEquals(secret, out.toByteArray())

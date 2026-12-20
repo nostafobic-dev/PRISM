@@ -23,7 +23,7 @@ Read `docs/NEXT_SESSION.md` › Now and the latest few Live log entries first (s
 ## Code
 - Package `dev.nostafobic.qefto`. No `androidx.compose.material*` imports, ever. Use `design/` components and extend the kit when something is missing.
 - Spacing from `QeftoSpace`, radii from `QeftoRadius`, colors from `QeftoColors`, text from `Qefto.type`.
-- The cloud's data labels keep the old name on purpose (`prism-cloud-master-v1`, `prism:op1:`, the `PRSM` file magic and the rest in N-323), as do the legacy "PRISM Cloud" title and marker, PRISM's hub hello and the `PRISM_*` build settings: never rename them, or existing clouds and builds break.
+- The cloud's purposes inside the encryption keep the old name on purpose (`prism-cloud-master-v1`, `prism-cloud-op-v1`, `prism-safe-index-v1`, the checkpoint purposes, the `PRSM` file magic; N-323), as do PRISM's hub hello and the `PRISM_*` build settings: never rename them, or existing clouds and builds break. The labels people see in the channel are Qefto's since 2.1.0-rc6 (`qefto:op1:`, `qefto:key1:`…, `.qefto` files, the `[qefto-cloud:v1]` marker, "Qefto Cloud"; N-342, N-347); PRISM's and QEFTO's old ones (`prism:op1:`…, `.prsm`, `[prism-cloud:v1]`, "PRISM Cloud", "QEFTO Cloud") are read forever: never drop them.
 - Read animated values in layout/draw lambdas; no timer-driven recomposition of whole screens.
 - Long-running work must be cancellable and must destroy its process on cancel.
 - Port logic from `reference/v1.2.0/` only after checking its findings in `docs/reference/v1.2.0-master-audit.md`. Never edit `reference/`. It is kept out of the public repo (`.gitignore`); it is only in the owner's zips.

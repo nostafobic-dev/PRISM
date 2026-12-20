@@ -43,6 +43,12 @@ interface CloudBackend {
     suspend fun pin(id: Long)
     /** Every sent message in the channel, oldest first: its text or caption, whether it holds a file, and when it was sent. */
     suspend fun messages(): List<ChannelMessage>
+    /**
+     * 2.1.0-rc6 (N-342 Q2 C): gives message [id] the text (or, under a file, the caption) [text], the same message and
+     * file. True once Telegram has the new text, read back from its answer; false when it won't let the message be edited
+     * (or it's gone). Network errors are thrown.
+     */
+    suspend fun relabel(id: Long, text: String): Boolean = false
 
     /** The size in bytes of the document in message [id] (beta32, for streaming). */
     suspend fun partSize(id: Long): Long = fetch(id) {}.length().also { release(id) }
@@ -363,8 +369,8 @@ class CloudEngine(
         var unreadable = false
         for (m in all) {
             val text = m.text ?: continue
-            if (text.startsWith(CloudMessages.KEYCHAIN)) { keep += m.id; continue }
-            if (!text.startsWith(CloudMessages.OP)) continue
+            if (CloudMessages.isKeychain(text)) { keep += m.id; continue }
+            if (!CloudMessages.isOp(text)) continue
             keep += m.id
             when (val op = CloudMessages.readOp(masterKey, text)) {
                 null -> unreadable = true
@@ -376,9 +382,9 @@ class CloudEngine(
         // beta72 (N-163): entries a tidy replaced with a checkpoint aren't in the log any more, so everything the tree
         // itself points to is kept too.
         index.all().forEach { n -> keep += n.parts; n.thumb?.let { keep += it }; if (n.message != 0L) keep += n.message }
-        val certain = all.filter { m -> m.text?.let { it.startsWith(CloudMessages.SAFE_OP) || it.startsWith(CloudMessages.SAFE_KEYCHAIN) } == true }.map { it.id }
+        val certain = all.filter { m -> m.text?.let { CloudMessages.isOp(it, safe = true) || CloudMessages.isKeychain(it, safe = true) } == true }.map { it.id }
         if (unreadable) return certain
-        val likely = all.filter { m -> m.file && m.id !in keep && m.text?.startsWith(CloudMessages.OP) != true && now - m.sent >= settleMs }.map { it.id }
+        val likely = all.filter { m -> m.file && m.id !in keep && m.text?.let { CloudMessages.isOp(it) } != true && now - m.sent >= settleMs }.map { it.id }
         return (certain + likely).distinct()
     }
 
@@ -509,7 +515,7 @@ class CloudEngine(
             writer = async(Dispatchers.IO) {
                 try {
                     val partName: (Int) -> String = { i ->
-                        if (encrypted) CloudCrypto.b64(CloudCrypto.randomBytes(9)).replace('-', 'x').replace('_', 'y') + ".prsm"
+                        if (encrypted) CloudCrypto.b64(CloudCrypto.randomBytes(9)).replace('-', 'x').replace('_', 'y') + ENCRYPTED_EXTENSION
                         else if (total in 0..limit) sanitize(name) else sanitize(name) + ".%03d".format(i + 1)
                     }
                     // rc15: a part already sent, made again from the file (the same key and nonces), must be what was sent.
@@ -715,7 +721,7 @@ class CloudEngine(
     suspend fun flushPreviews() {
         val batch = previewLock.withLock { pendingPreviews.toList().also { pendingPreviews.clear() } }
         if (batch.isEmpty()) return
-        val file = File(temp, "pack-" + CloudCrypto.b64(CloudCrypto.randomBytes(9)).replace('-', 'x').replace('_', 'y') + ".prsm")
+        val file = File(temp, "pack-" + CloudCrypto.b64(CloudCrypto.randomBytes(9)).replace('-', 'x').replace('_', 'y') + ENCRYPTED_EXTENSION)
         try {
             var offset = 0L
             val items = ArrayList<Triple<String, Long, Long>>()
@@ -762,6 +768,11 @@ class CloudEngine(
         const val TAKE_BACK_MS = 20_000L
         /** A tidy runs by itself once this many old entries could go (beta72). */
         const val COMPACT_MINIMUM = 100
+        /**
+         * The name an encrypted file's document gets (random letters, then this). 2.1.0-rc6 (N-342 Q2 C): ".qefto";
+         * documents sent before keep ".prsm", as Telegram renames a file only by sending it again. Neither is ever read.
+         */
+        const val ENCRYPTED_EXTENSION = ".qefto"
 
         fun sanitize(name: String) = name.replace(Regex("[\\u0000-\\u001f/\\\\:*?\"<>|]"), "_").take(120).ifBlank { "file" }
     }

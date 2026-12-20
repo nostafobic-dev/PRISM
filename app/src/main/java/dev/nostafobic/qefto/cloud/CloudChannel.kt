@@ -23,6 +23,8 @@ import java.io.ByteArrayOutputStream
 import dev.nostafobic.qefto.cloud.Cloud.Companion.CHANNEL
 import dev.nostafobic.qefto.cloud.Cloud.Companion.CHANNEL_NAMED
 import dev.nostafobic.qefto.cloud.Cloud.Companion.CHANNEL_PHOTO
+import dev.nostafobic.qefto.cloud.Cloud.Companion.RELABELLED
+import dev.nostafobic.qefto.cloud.Cloud.Companion.RELABEL_GAP_MS
 import dev.nostafobic.qefto.cloud.Cloud.Companion.MASTER
 import dev.nostafobic.qefto.cloud.Cloud.Companion.KEYCHAIN_SEEN
 import dev.nostafobic.qefto.cloud.Cloud.Companion.KEYCHAIN_AT
@@ -244,7 +246,8 @@ private suspend fun Cloud.createChannel(client: Telegram): Long {
  * message long posted; the cloud's reader skips the "channel renamed" notice), a channel PRISM made gets QEFTO's name
  * and words ([Cloud.renaming]). Its marker stays PRISM's, so a phone still on PRISM keeps finding it. Seen to once per
  * channel on this phone, like the photo: a name the user gives it later stays. Not marked done when Telegram refuses or
- * is offline, so it's tried next time.
+ * is offline, so it's tried next time. 2.1.0-rc6 (N-342): QEFTO's capitals become "Qefto", and PRISM's marker
+ * Qefto's (Q2 C); what Telegram gives back is read before it counts.
  */
 private suspend fun Cloud.nameChannel(chat: Long) {
     if (secrets.plain(CHANNEL_NAMED) == chat.toString()) return
@@ -255,12 +258,58 @@ private suspend fun Cloud.nameChannel(chat: Long) {
         val (title, description) = Cloud.renaming(current.title, client.send(TdApi.GetSupergroupFullInfo(supergroup)).description)
         if (description != null) client.send(TdApi.SetChatDescription(chat, description))
         if (title != null) client.send(TdApi.SetChatTitle(chat, title))
-        if (title != null || description != null) QeftoLog.i("cloud", "Renamed the channel to Qefto's words")
+        if (title != null || description != null) {
+            val titleNow = client.send(TdApi.GetChat(chat)).title
+            val descriptionNow = client.send(TdApi.GetSupergroupFullInfo(supergroup)).description
+            if ((title != null && titleNow != title) || (description != null && descriptionNow != description)) {
+                QeftoLog.w("cloud", "Channel renamed, but Telegram doesn't show it yet; checked again next time")
+                return
+            }
+            QeftoLog.i("cloud", "Renamed the channel to Qefto's words")
+        }
     } catch (e: CancellationException) { throw e } catch (e: Exception) {
         QeftoLog.w("cloud", "Channel not renamed: ${e.javaClass.simpleName} ${e.message}")
         return
     }
     secrets.putPlain(CHANNEL_NAMED, chat.toString())
+}
+
+/**
+ * 2.1.0-rc6 (owner, N-342 Q2 C): the labels PRISM put in the channel ("prism:op1:", "prism:key1:"…) become Qefto's,
+ * once the cloud is open: the key message first, then every older entry and caption, [RELABEL_GAP_MS] apart while the
+ * cloud stays open. Only the label changes; the message and its file stay. A message Telegram won't let us edit stays
+ * as it is; both labels are read forever. Resumable: what's done no longer starts with PRISM's label. Marked done for
+ * the channel when the walk ends. PRISM 2.0.0 and QEFTO up to rc5 read only PRISM's labels (the owner chose this).
+ */
+private suspend fun Cloud.relabel(backend: CloudBackend, chat: Long) {
+    if (secrets.plain(RELABELLED) == chat.toString()) return
+    try {
+        val key = secrets.plain(KEYCHAIN_AT)?.split(':')?.takeIf { it.size == 2 && it[0] == chat.toString() }?.get(1)?.toLongOrNull()
+            ?: backend.pinned()?.first
+        val (done, refused) = relabelChannel(backend, key, RELABEL_GAP_MS)
+        if (done + refused > 0) QeftoLog.i("cloud", "Gave $done message(s) Qefto's labels" + if (refused > 0) "; Telegram kept $refused as they were" else "")
+    } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        QeftoLog.w("cloud", "Relabelling stopped, carried on next time: ${e.javaClass.simpleName} ${e.message}")
+        return
+    }
+    secrets.putPlain(RELABELLED, chat.toString())
+}
+
+/**
+ * [relabel]'s walk: every message in [backend]'s channel whose text or caption starts with one of PRISM's labels gets
+ * today's ([CloudMessages.relabelled]), the key message [key] first, then oldest first, [gapMs] apart. Returns how many
+ * Telegram took (read back) and how many it refused. Network errors are thrown, leaving the rest for next time.
+ */
+internal suspend fun relabelChannel(backend: CloudBackend, key: Long?, gapMs: Long, pause: suspend (Long) -> Unit = { delay(it) }): Pair<Int, Int> {
+    val old = backend.messages().mapNotNull { m -> m.text?.let(CloudMessages::relabelled)?.let { m.id to it } }
+        .sortedBy { (id, _) -> if (id == key) 0 else 1 }
+    var done = 0
+    var refused = 0
+    old.forEachIndexed { i, (id, text) ->
+        if (i > 0) pause(gapMs)
+        if (backend.relabel(id, text)) done++ else refused++
+    }
+    return done to refused
 }
 
 /**
@@ -381,7 +430,7 @@ private suspend fun Cloud.open(master: ByteArray) {
         if (safeKeychain == null) runCatching { backend.texts(0).mapNotNull { CloudMessages.readKeychain(it.second, safe = true) }.lastOrNull()?.let(::foundSafe) }
         if (safeKeychain == null) safeState.value = SafePhase.NotSetUp
     }
-    scope.launch { nameChannel(backend.chatId); giveChannelPhoto(backend.chatId) }
+    scope.launch { nameChannel(backend.chatId); giveChannelPhoto(backend.chatId); relabel(backend, backend.chatId) }
     // rc26 (owner's 8.37 GB): once opening has settled, Telegram's cache is trimmed if it's been six hours.
     scope.launch { kotlinx.coroutines.delay(90_000); trimTelegramCache() }
     // Pick up changes made on another phone as they arrive.

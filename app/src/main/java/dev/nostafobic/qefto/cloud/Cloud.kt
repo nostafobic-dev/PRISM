@@ -338,6 +338,13 @@ class Cloud private constructor(internal val context: Context, val accountId: St
          * a new key, since phones that renamed PRISM's channel to QEFTO's words (2.0.1, "channelNamed") rename once more.
          */
         internal const val CHANNEL_NAMED = "channelNamedQefto"
+        /**
+         * 2.1.0-rc6 (N-342 Q2 C): the channel whose messages this phone has all given Qefto's labels ([relabelChannel]),
+         * except those Telegram wouldn't let it edit.
+         */
+        internal const val RELABELLED = "relabelled"
+        /** How far apart the relabelling edits go, so the channel is never busy with them. */
+        internal const val RELABEL_GAP_MS = 3_000L
         internal const val MASTER = "master"
         internal const val INDEX = "index"
         internal const val KEYCHAIN_SEEN = "keychain"
@@ -393,24 +400,24 @@ class Cloud private constructor(internal val context: Context, val accountId: St
 
         /** The description PRISM gave every channel it made, word for word (it never had another). */
         const val LEGACY_DESCRIPTION = "Private storage for the PRISM app. Encrypted files and PRISM's folder list live here. Please don't post or delete messages here. $LEGACY_MARKER"
-        /** Its new words. PRISM's marker stays, so a phone still on PRISM finds the renamed channel too. */
-        const val RENAMED_DESCRIPTION = "Private storage for the Qefto app. Encrypted files and Qefto's folder list live here. Please don't post or delete messages here. $LEGACY_MARKER"
-        /** The description a new channel gets. */
-        const val DESCRIPTION = "Private storage for the Qefto app. Encrypted files and Qefto's folder list live here. Please don't post or delete messages here. $MARKER"
-        /** QEFTO's words up to 2.1.0-rc5, on a channel it made ([CAPS_DESCRIPTION]) or renamed from PRISM's ([CAPS_RENAMED_DESCRIPTION]). */
+        /** The words 2.0.1 to 2.1.0-rc5 gave it, with PRISM's marker kept. */
+        const val RENAMED_DESCRIPTION = "Private storage for the QEFTO app. Encrypted files and QEFTO's folder list live here. Please don't post or delete messages here. $LEGACY_MARKER"
+        /** QEFTO's words on the channels it made up to 2.1.0-rc5. */
         const val CAPS_DESCRIPTION = "Private storage for the QEFTO app. Encrypted files and QEFTO's folder list live here. Please don't post or delete messages here. $MARKER"
-        const val CAPS_RENAMED_DESCRIPTION = "Private storage for the QEFTO app. Encrypted files and QEFTO's folder list live here. Please don't post or delete messages here. $LEGACY_MARKER"
+        /** The description a new channel gets, and the one the app's old words become. */
+        const val DESCRIPTION = "Private storage for the Qefto app. Encrypted files and Qefto's folder list live here. Please don't post or delete messages here. $MARKER"
 
         /**
          * 2.0.1 (owner, after rc2: "rename the old PRISM Cloud channel to QEFTO Cloud too"): the new title and the new
          * description for a channel PRISM made, each null when it stays as it is. Only the app's own words change: a name
          * or description the user gave the channel is theirs. 2.1.0-rc6 (N-342): QEFTO's capitals become "Qefto" the
-         * same way, on its own channels and on the ones it renamed from PRISM's.
+         * same way, and PRISM's marker becomes Qefto's (Q2 C), in the app's words and, alone, in the user's.
          */
         fun renaming(title: String?, description: String?): Pair<String?, String?> =
-            (if (title == LEGACY_CHANNEL_TITLE || title == CAPS_CHANNEL_TITLE) CHANNEL_TITLE else null) to when (description) {
-                LEGACY_DESCRIPTION, CAPS_RENAMED_DESCRIPTION -> RENAMED_DESCRIPTION
-                CAPS_DESCRIPTION -> DESCRIPTION
+            (if (title == LEGACY_CHANNEL_TITLE || title == CAPS_CHANNEL_TITLE) CHANNEL_TITLE else null) to when {
+                description == null -> null
+                description == LEGACY_DESCRIPTION || description == RENAMED_DESCRIPTION || description == CAPS_DESCRIPTION -> DESCRIPTION
+                LEGACY_MARKER in description && MARKER !in description -> description.replace(LEGACY_MARKER, MARKER)
                 else -> null
             }
 

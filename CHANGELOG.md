@@ -63,12 +63,21 @@ Your rc5 list (2026-12-20), in three parts, then one APK. **Part 1 (the kit):** 
 - Kept in capitals: the download folder, **Download/QEFTO**, and its name in Settings. Android finds files in it by the exact name, so a renamed folder would hide everything you've already downloaded from the Library.
 - The privacy policy has the new name and no new version: nothing about your data changed, so you aren't asked to agree again.
 
+**The cloud's labels (item 9, your Q2 C, picture 9)**
+- What Qefto writes in the channel now says qefto: the pinned key message `qefto:key1:…`, the captions under files `qefto:op1:…` (the Safe's `qefto:sop1:`), and new encrypted files end in `.qefto`.
+- Your existing cloud is relabelled once it opens: the description's marker and the pinned key message first (each checked with Telegram before it counts), then every older caption and entry, one every 3 seconds while Cloud is open. Only the label changes; the message and its file stay. It carries on where it stopped the next time Cloud opens. A message Telegram won't let Qefto edit stays as it is.
+- Files sent before keep `.prsm` at the end of their name: Telegram changes a file's name only by sending it again. Old labels are read forever, so nothing is lost either way.
+- As you chose: PRISM 2.0.0 and Qefto up to rc5 read only the old labels, so a phone still on one of them won't see what's added from now on. Update every phone that uses this cloud to rc6.
+
 **Test this (part 3)**
 - The icon on the home screen and in recent apps says Qefto. The opening still draws QEFTO in its lettering; so does the small mark above the side's name.
 - Share a video from another app: the sheet offers Qefto player and Upload to Qefto Cloud. Play a song: the notification's controls say Qefto.
 - Open Cloud: after it opens, the channel in Telegram is called Qefto Cloud and its description says Qefto (give it a minute). Rename it in Telegram, close and open Qefto: your name stays.
 - A computer's browser on the hub: the tab says Qefto · Local Hub, the heading still QEFTO, the button Connect to Qefto.
 - Download something: it's saved in Download/QEFTO as before, and the Library still shows your older downloads.
+- Cloud: open it and leave it open for a few minutes (more for a big cloud). In Telegram, the Qefto Cloud channel: the pinned message starts with qefto:key1:, and the captions under the files, oldest included, change from prism:op1: to qefto:op1: one by one. Your files and folders are all still in Qefto, and they open.
+- Upload a file: in Telegram its name ends in .qefto and its caption starts with qefto:op1:. Close Qefto in the middle of the relabelling and open Cloud again: it carries on.
+- With the Safe set up: open it, then (only with a test Safe you can spare) Delete the Safe from its settings: only the Safe's messages go, old and new labels alike.
 
 ## 2.1.0-rc5 · 2026-12-20 · test build
 

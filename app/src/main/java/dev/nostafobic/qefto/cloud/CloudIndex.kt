@@ -120,33 +120,53 @@ sealed interface CloudOp {
 
 /** The text form of log entries and the keychain as they appear in the channel. */
 object CloudMessages {
-    // 2.0.1 part 6: these keep the app's old name on purpose. They are in every channel already made; renamed, no
-    // existing folder list or keychain would be read.
-    const val OP = "prism:op1:"
-    const val SAFE_OP = "prism:sop1:"
-    const val KEYCHAIN = "prism:key1:"
-    const val SAFE_KEYCHAIN = "prism:skey1:"
+    // 2.1.0-rc6 (owner, N-342 Q2 C): entries and keychains are written with the app's name. PRISM's labels, in every
+    // channel made up to rc5, are read forever and turned into these in the background ([relabelled]). The purposes
+    // inside the encryption keep PRISM's name: renamed, nothing already sealed would open.
+    const val OP = "qefto:op1:"
+    const val SAFE_OP = "qefto:sop1:"
+    const val KEYCHAIN = "qefto:key1:"
+    const val SAFE_KEYCHAIN = "qefto:skey1:"
+    const val LEGACY_OP = "prism:op1:"
+    const val LEGACY_SAFE_OP = "prism:sop1:"
+    const val LEGACY_KEYCHAIN = "prism:key1:"
+    const val LEGACY_SAFE_KEYCHAIN = "prism:skey1:"
     private const val OP_PURPOSE = "prism-cloud-op-v1"
     private const val SAFE_OP_PURPOSE = "prism-safe-op-v1"
+    /** PRISM's label → today's. */
+    private val RENAMED = mapOf(LEGACY_OP to OP, LEGACY_SAFE_OP to SAFE_OP, LEGACY_KEYCHAIN to KEYCHAIN, LEGACY_SAFE_KEYCHAIN to SAFE_KEYCHAIN)
+
+    /** What follows [label] (today's) or its old spelling at the start of [text]; null when it starts with neither. */
+    private fun body(text: String, label: String): String? {
+        if (text.startsWith(label)) return text.substring(label.length)
+        val old = RENAMED.entries.first { it.value == label }.key
+        return if (text.startsWith(old)) text.substring(old.length) else null
+    }
+
+    /** Whether [text] is a log entry of the main cloud (or the Safe's), whichever name it carries. */
+    fun isOp(text: String, safe: Boolean = false) = body(text, if (safe) SAFE_OP else OP) != null
+    /** Whether [text] is the cloud's (or the Safe's) keychain, whichever name it carries. */
+    fun isKeychain(text: String, safe: Boolean = false) = body(text, if (safe) SAFE_KEYCHAIN else KEYCHAIN) != null
+
+    /** [text] with today's label in place of PRISM's, the rest unchanged; null when it doesn't start with one of PRISM's. */
+    fun relabelled(text: String): String? = RENAMED.entries.firstOrNull { text.startsWith(it.key) }?.let { it.value + text.substring(it.key.length) }
 
     fun op(masterKey: ByteArray, op: CloudOp, safe: Boolean = false): String =
         (if (safe) SAFE_OP else OP) + CloudCrypto.b64(CloudCrypto.seal(masterKey, op.json().toString().toByteArray(), if (safe) SAFE_OP_PURPOSE else OP_PURPOSE))
 
     /** The operation in [text], or null when the text isn't one (or is the other space's, or can't be opened). */
     fun readOp(masterKey: ByteArray, text: String, safe: Boolean = false): CloudOp? {
-        val prefix = if (safe) SAFE_OP else OP
-        if (!text.startsWith(prefix)) return null
+        val sealed = body(text, if (safe) SAFE_OP else OP) ?: return null
         return runCatching {
-            val plain = CloudCrypto.open(masterKey, CloudCrypto.unb64(text.removePrefix(prefix).trim()), if (safe) SAFE_OP_PURPOSE else OP_PURPOSE)
+            val plain = CloudCrypto.open(masterKey, CloudCrypto.unb64(sealed.trim()), if (safe) SAFE_OP_PURPOSE else OP_PURPOSE)
             CloudOp.read(JSONObject(String(plain)))
         }.getOrNull()
     }
 
     fun keychain(keychain: Keychain, safe: Boolean = false) = (if (safe) SAFE_KEYCHAIN else KEYCHAIN) + CloudCrypto.b64(keychain.json().toByteArray())
     fun readKeychain(text: String, safe: Boolean = false): Keychain? {
-        val prefix = if (safe) SAFE_KEYCHAIN else KEYCHAIN
-        if (!text.startsWith(prefix)) return null
-        return runCatching { Keychain.read(String(CloudCrypto.unb64(text.removePrefix(prefix).trim()))) }.getOrNull()
+        val encoded = body(text, if (safe) SAFE_KEYCHAIN else KEYCHAIN) ?: return null
+        return runCatching { Keychain.read(String(CloudCrypto.unb64(encoded.trim()))) }.getOrNull()
     }
 }
 

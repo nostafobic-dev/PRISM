@@ -498,4 +498,27 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
     }
 
     override suspend fun pin(id: Long) { telegram.send(TdApi.PinChatMessage(chatId, id, true, false)) }
+
+    /**
+     * 2.1.0-rc6 (N-342 Q2 C): a text message's text, or a document's caption, replaced by [text]. Telegram answers an
+     * edit with the message as it now is on its side: that answer is read back before it counts.
+     */
+    override suspend fun relabel(id: Long, text: String): Boolean {
+        val m = try { telegram.sendPatiently(TdApi.GetMessage(chatId, id), TelegramLimits.READ_PATIENCE_S) }
+            catch (e: TelegramException) { if (e.code == 404 || e.code == 400) return false else throw e }
+        val words = TdApi.FormattedText(text, emptyArray())
+        val edited = try {
+            when (m.content) {
+                is TdApi.MessageText -> telegram.sendPatiently(TdApi.EditMessageText(chatId, id, null,
+                    TdApi.InputMessageText(words, TdApi.LinkPreviewOptions().apply { isDisabled = true }, false)))
+                is TdApi.MessageDocument -> telegram.sendPatiently(TdApi.EditMessageCaption(chatId, id, null, words, false))
+                else -> return false
+            }
+        } catch (e: TelegramException) { if (e.code == 400 || e.code == 403 || e.code == 404) return false else throw e }
+        return when (val content = edited.content) {
+            is TdApi.MessageText -> content.text.text == text
+            is TdApi.MessageDocument -> content.caption?.text == text
+            else -> false
+        }
+    }
 }
