@@ -1,6 +1,6 @@
 # Qefto 2.1.0 release notes
 
-> **Draft, as of 2.1.0-rc5 (2026-12-20).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc5). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.1.0-rc6 (2026-12-20).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc6). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now Qefto.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so Qefto installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: Qefto opens the "PRISM Cloud" channel with the same passphrase and renames it "Qefto Cloud". A phone still on PRISM can't join a Qefto hub (it's told to install Qefto), and the other way round.
 
@@ -15,7 +15,7 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **One progress mark for everything that takes time.** Copies, moves, deletes, downloads, uploads, backups and files between devices all show in one round mark at the top. Tap it for a window with every task, how far it is and Cancel (or Cancel all). A task you start first shows a small pop-up with its progress, Hide and Cancel.
 - **The Hub mark shows the hub's activity** (sending, receiving, live), and holding it opens a window with the hub's address, devices and broadcast, and its main buttons.
 - **Solana** in About, for tips.
-- **Videos open on their own page, like YouTube.** The picture sits at the top, upright, its colours glowing softly into the page, with its title, one line of details and Audio & subtitles below it (speed, sleep, repeat and the video's details are in ⋯), then your other videos two per row: from your phone, your cloud or the broadcast, wherever you played it from, with a series first; from the Library, your Library's videos first, then the phone's, and they play in that order. Swipe up (or the corner button) for full screen; swipe down or Back goes one step at a time: full screen, the page, then the small box.
+- **Videos open on their own page, like YouTube.** The picture sits at the top, upright, its colours glowing softly into the page, and your other videos follow two per row (Audio & subtitles is on the picture's controls; speed, sleep, repeat and the video's details are in ⋯): from your phone, your cloud or the broadcast, wherever you played it from, with a series first; from the Library, your Library's videos first, then the phone's, and they play in that order. Swipe up (or the corner button) for full screen; swipe down or Back goes one step at a time: full screen, the page, then the small box.
 - **The player moves like YouTube's.** Swipe the picture down and it follows your finger into the box in the bottom corner, getting smaller and rounder in one move as the app comes out of the dark; tap or swipe up the box and it grows straight back. Pull the page down by its title for full screen upright. A wide video's page goes dark before the screen turns, so there's no white flash. A fifth of the way is enough for each swipe; changing your mind half-way takes you back.
 - **Previous and Next** sit beside play/pause (a double tap still skips 10 seconds), and "Resumed at … · Start over" sits on the time's row.
 - **Phones pair by proving the code.** Typing a hub's address is now as safe as scanning its QR code, with no fingerprint to compare. The hub also has a name on your network, `qefto.local`, and a new default port, 31125.
@@ -24,18 +24,19 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Effects** (You → Style): **Auto** (the default), **High**, **Balanced** or **Basic**. Auto lowers the costly glass effects (live blur, shadows, light edges) when Qefto's frames are slow to draw, the phone runs hot, memory is low or battery saver is on, and raises them again once things are smooth; the other three keep the level you pick. Basic has no live blur anywhere.
 - **Show the walks again** (You → Tips) brings back each side's first-visit walk.
 - **The cloud mark on videos and photos.** Files › Videos and Images show which ones are already in your cloud, as documents did.
-- **Your cloud is called Qefto Cloud.** Once Qefto opens it, the "PRISM Cloud" channel is renamed "Qefto Cloud" and its description says Qefto. A name or description you gave it yourself stays, and PRISM still finds the renamed channel.
+- **Your cloud is called Qefto Cloud.** Once Qefto opens it, the "PRISM Cloud" channel is renamed "Qefto Cloud" and its description says Qefto. A name or description you gave it yourself stays.
+- **Qefto's labels in your cloud.** What Qefto writes in the channel says qefto (`qefto:key1:`, `qefto:op1:`, files ending in `.qefto`), and the old `prism:` labels are changed in the background, a few seconds apart, once the cloud is open. Old labels are read forever. PRISM 2.0.0 and test builds up to 2.1.0-rc5 read only the old ones, so update every phone that uses the cloud.
 
 ### A calmer, more consistent look
 
 - **New night themes.** Night has six themes, like the day: Dark and five new ones, **Orchid**, **Cobalt**, **Espresso**, **Radar** and **Jade**, each a dark page with light cards (dark words on them) and one bold colour for buttons. Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate are gone (Qefto opens in Dark if one was yours). Calmer status colours, and the Safe card is a plain card with a coloured lock in every theme.
 - **Fewer day themes:** Crema and Gallery are gone (Qefto opens in Light if one was yours). Day has Light, Linen, Matcha, Zest, Murano and Pitlane.
 - **Changing the theme:** the theme's card lifts out of You and opens over the screen into the new theme.
-- **Buttons are rounded rectangles in frosted glass**, not bubbles: pressing tints them with a ripple from your finger instead of a squish and a pop; icon buttons are rounded squares; the main button stays solid in your theme's bold colour.
+- **Buttons in frosted glass:** pills with words and circles with icons, as before, slimmer (40 dp; the space you can tap is still 48 dp); pressing tints them with a ripple from your finger instead of a squish and a pop; the main button stays solid in your theme's bold colour, with no edge round it.
 - **Blur behind pop-ups** stays while you're away from Qefto and comes back without a flash; a pop-up over another blurs that one.
 - **Soft edges** where content scrolls inside a box (pop-ups, the player's page, the hub and jobs windows, folder lists).
-- **The spotlight** in walks and Guide is a soft white ring glowing in your theme's colour, a circle round a tab; **the jobs mark** grows in and fades out where it stands.
-- **Still pages.** No more moving glows or sheen behind the pages, in any theme. Night themes have no paper texture; by day it's finer and fainter.
+- **The spotlight** in walks and Guide lights the thing itself, in its own shape, with no ring or glow; **the jobs mark** grows in and fades out where it stands.
+- **Still pages.** No more moving glows or sheen behind the pages, in any theme. Night themes keep their woven texture as before; by day it's finer and fainter.
 - **Titles as they're spelled,** in the text colour: no more capitals in Crema, Zest, Pitlane, Gallery, Obsidian and Slate.
 - **One filled button per card,** so the main action is clear (on the Hub card: Start, or Connect once you've typed an address and code).
 - **Page explanations once.** The grey line under a page's title shows on your first visit, then only the title is left. Counts, paths and other live lines always show.

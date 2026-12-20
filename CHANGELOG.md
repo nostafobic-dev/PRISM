@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2.1.0-rc6 · not built yet
+## 2.1.0-rc6 · 2026-12-20 · test build
 
 Your rc5 list (2026-12-20), in three parts, then one APK. **Part 1 (the kit):** buttons back to their old shapes with rc5's glass and press kept (item 1), no edge round the bold colour on the night sets (item 4), no press tint on the tab bar (item 5) or the segmented control (item 6), and the spotlight lights the thing itself (item 3). **Part 2:** slimmer buttons (your addition), the night themes' texture back (item 2), the player's page starting at the other videos (item 7) and the swipe up from full screen upright (item 8). **Part 3:** the name written Qefto (item 10), then the cloud's labels (item 9).
 
