@@ -1,6 +1,6 @@
 # Qefto 2.1.0 release notes
 
-> **Draft, as of 2.1.0-rc6 (2026-12-20).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc6). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.1.0-rc7 (2026-12-20).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc7). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now Qefto.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so Qefto installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: Qefto opens the "PRISM Cloud" channel with the same passphrase and renames it "Qefto Cloud". A phone still on PRISM can't join a Qefto hub (it's told to install Qefto), and the other way round.
 
@@ -25,6 +25,7 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Show the walks again** (You → Tips) brings back each side's first-visit walk.
 - **The cloud mark on videos and photos.** Files › Videos and Images show which ones are already in your cloud, as documents did.
 - **Your cloud is called Qefto Cloud.** Once Qefto opens it, the "PRISM Cloud" channel is renamed "Qefto Cloud" and its description says Qefto. A name or description you gave it yourself stays.
+- **Downloads go to Download/Qefto.** The folder earlier test builds used, Download/QEFTO, is renamed once when Qefto starts, with everything in it; if Android won't allow the rename, Qefto still finds everything in it.
 - **Qefto's labels in your cloud.** What Qefto writes in the channel says qefto (`qefto:key1:`, `qefto:op1:`, files ending in `.qefto`), and the old `prism:` labels are changed in the background, a few seconds apart, once the cloud is open. Old labels are read forever. PRISM 2.0.0 and test builds up to 2.1.0-rc5 read only the old ones, so update every phone that uses the cloud.
 
 ### A calmer, more consistent look

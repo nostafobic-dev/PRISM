@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2.1.0-rc7 · not built yet
+## 2.1.0-rc7 · 2026-12-20 · test build
 
 **The download folder is called Qefto (your ask after rc6)**
 - New downloads go to **Download/Qefto**. The folder you have, Download/QEFTO, is renamed once when Qefto starts, with everything in it. Settings shows "Downloads / Qefto", also if you chose it before.
