@@ -27,6 +27,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import dev.nostafobic.qefto.design.ButtonTone
+import dev.nostafobic.qefto.design.buttonClickable
+import dev.nostafobic.qefto.design.buttonSurface
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -260,15 +263,18 @@ internal fun HeroCard(files: Long, folders: Int, size: String, onUpload: () -> U
 @Composable
 private fun HeroAction(@DrawableRes icon: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
     val p = Qefto.palette
-    val shape = RoundedCornerShape(QeftoRadius.control)
+    // 2.1.0 buttons (N-340): a glass button's rounded rectangle and press (it was a squishing pill on the well).
+    val shape = RoundedCornerShape(QeftoRadius.button)
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val press = dev.nostafobic.qefto.design.rememberButtonPress(source)
     androidx.compose.ui.layout.Layout(
         content = {
             QeftoIcon(icon, null, size = 18.dp, tint = p.ink)
             QeftoText(label, style = Qefto.type.label, color = p.ink, maxLines = 1)
         },
         modifier = modifier.heightIn(min = dev.nostafobic.qefto.design.MinTouch)
-            .qeftoClickable(label = label, haptic = true, shape = shape, onClick = onClick)
-            .clip(shape).background(p.well, shape).padding(horizontal = QeftoSpace.s),
+            .buttonSurface(ButtonTone.Glass, shape, press)
+            .buttonClickable(shape, label = label, interactions = source, onClick = onClick).padding(horizontal = QeftoSpace.s),
     ) { (iconPart, wordPart), c ->
         val gap = QeftoSpace.xs.roundToPx() + 2.dp.roundToPx()
         val glyph = iconPart.measure(androidx.compose.ui.unit.Constraints())

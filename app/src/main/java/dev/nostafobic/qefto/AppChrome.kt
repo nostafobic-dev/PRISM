@@ -96,6 +96,8 @@ import dev.nostafobic.qefto.design.ToastState
 import dev.nostafobic.qefto.design.ToggleRow
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.chromeTint
+import dev.nostafobic.qefto.design.buttonClickable
+import dev.nostafobic.qefto.design.buttonFeedback
 import dev.nostafobic.qefto.design.drawSideGlyph
 import dev.nostafobic.qefto.design.watchTouches
 import dev.nostafobic.qefto.design.flyTarget
@@ -525,11 +527,12 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quie
         // Holding opens the live sides menu, and the same finger keeps going: slide onto a side and let go to pick it.
         // A tap only reminds you to hold. While the menu is on screen this logo hides, so there's only one.
         var boxAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+        // 2.1.0 buttons (N-340): a press tints a rounded square round the logo (no squish).
+        val logoPress = dev.nostafobic.qefto.design.rememberButtonPress(source)
         Box(
             Modifier.size(48.dp).onGloballyPositioned { boxAt = it.positionInRoot() }
                 .graphicsLayer { alpha = if (menu.visible) 0f else 1f }
-                .liquidPress(source, 0.86f)
-                .indication(source, remember { dev.nostafobic.qefto.design.ShapedPressIndication(CircleShape) })
+                .buttonFeedback(logoPress, RoundedCornerShape(QeftoRadius.iconButton), QeftoColors.White)
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
@@ -609,23 +612,24 @@ private fun ThemeSwitch(theme: String, modifier: Modifier = Modifier, set: (Stri
     val options = listOf("light" to R.drawable.ic_sun, "dark" to R.drawable.ic_moon, "system" to R.drawable.ic_theme_auto)
     val labels = mapOf("light" to "Day", "dark" to "Night", "system" to "Follow the phone")
     LaunchedEffect(open, theme) { if (open) { kotlinx.coroutines.delay(2_600); open = false } }
-    val pill = RoundedCornerShape(50)
+    // 2.1.0 buttons (N-340): a rounded rectangle of glass; it opens and folds without a bounce, its symbols cross-fade.
+    val pill = RoundedCornerShape(QeftoRadius.button)
     Row(
         modifier.height(44.dp).chromeTint(pill)
-            .animateContentSize(spring(dampingRatio = 0.72f, stiffness = 520f)).padding(horizontal = 2.dp),
+            .animateContentSize(spring(dampingRatio = 1f, stiffness = 520f)).padding(horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!open) {
             androidx.compose.animation.AnimatedContent(theme, transitionSpec = {
-                (androidx.compose.animation.scaleIn(spring(dampingRatio = 0.5f, stiffness = 500f), initialScale = 0.4f) + androidx.compose.animation.fadeIn()) togetherWith
-                    (androidx.compose.animation.scaleOut(targetScale = 0.4f) + androidx.compose.animation.fadeOut())
+                androidx.compose.animation.fadeIn(tween(dev.nostafobic.qefto.design.BUTTON_PRESS_OUT_MS)) togetherWith
+                    androidx.compose.animation.fadeOut(tween(dev.nostafobic.qefto.design.BUTTON_PRESS_IN_MS))
             }, label = "Theme") { now ->
                 ThemeKey(options.first { it.first == now }.second, "Theme: ${labels[now]}. Change", selected = false) { open = true; dev.nostafobic.qefto.design.QeftoHaptics.pop(view) }
             }
         } else options.forEachIndexed { i, (key, icon) ->
             val arrive = remember { androidx.compose.animation.core.Animatable(0f) }
-            LaunchedEffect(Unit) { kotlinx.coroutines.delay(i * 40L); arrive.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 520f)) }
-            Box(Modifier.graphicsLayer { val t = arrive.value; alpha = t.coerceIn(0f, 1f); scaleX = 0.5f + 0.5f * t; scaleY = 0.5f + 0.5f * t }) {
+            LaunchedEffect(Unit) { kotlinx.coroutines.delay(i * 40L); arrive.animateTo(1f, tween(dev.nostafobic.qefto.design.BUTTON_PRESS_OUT_MS, easing = dev.nostafobic.qefto.design.ButtonEase)) }
+            Box(Modifier.graphicsLayer { alpha = arrive.value.coerceIn(0f, 1f) }) {
                 ThemeKey(icon, labels.getValue(key), selected = key == theme) {
                     if (key != theme) { set(key); dev.nostafobic.qefto.design.QeftoHaptics.select(view) }
                     scope.launch { kotlinx.coroutines.delay(420); open = false }
@@ -638,7 +642,8 @@ private fun ThemeSwitch(theme: String, modifier: Modifier = Modifier, set: (Stri
 @Composable
 private fun ThemeKey(@androidx.annotation.DrawableRes icon: Int, label: String, selected: Boolean, onClick: () -> Unit) {
     val fill by androidx.compose.animation.animateColorAsState(if (selected) QeftoColors.Accent else Color.Transparent, label = "Theme key")
-    Box(Modifier.size(40.dp).qeftoClickable(label = label, depth = 0.86f, shape = CircleShape, onClick = onClick).clip(CircleShape).background(fill),
+    val shape = RoundedCornerShape(QeftoRadius.buttonCompact)
+    Box(Modifier.size(40.dp).buttonClickable(shape, label = label, ink = if (selected) QeftoColors.OnAccent else QeftoColors.White, onClick = onClick).background(fill, shape),
         contentAlignment = Alignment.Center) {
         QeftoIcon(icon, null, size = 20.dp, tint = if (selected) QeftoColors.OnAccent else QeftoColors.White)
     }
@@ -649,7 +654,7 @@ private fun ThemeKey(@androidx.annotation.DrawableRes icon: Int, label: String, 
 internal fun YouButton(profile: CloudProfile?, problem: CloudProblem?, onClick: () -> Unit) {
     // The red mark sits outside the round glass, which would clip it (beta28).
     Box(Modifier.size(44.dp)) {
-        Box(Modifier.fillMaxSize().qeftoClickable(label = "App settings" + (problem?.let { ", ${it.label}" } ?: ""), depth = 0.9f, shape = CircleShape, onClick = onClick)
+        Box(Modifier.fillMaxSize().buttonClickable(CircleShape, label = "App settings" + (problem?.let { ", ${it.label}" } ?: ""), onClick = onClick)
             .chromeTint(CircleShape), contentAlignment = Alignment.Center) {
             if (profile != null) Avatar(profile, 38.dp) else QeftoIcon(R.drawable.ic_person, null, size = 20.dp, tint = QeftoColors.Muted)
         }
@@ -688,7 +693,8 @@ private fun SideHint(done: () -> Unit) {
 @Composable
 internal fun ProfileButton(profile: CloudProfile?, problem: CloudProblem?, ring: androidx.compose.ui.graphics.Color? = null,
     onStep: ((Int) -> Boolean)? = null, onClick: () -> Unit) {
-    val pill = RoundedCornerShape(QeftoRadius.control)
+    // 2.1.0 buttons (N-340): a rounded rectangle of glass, the photo in it stays round.
+    val pill = RoundedCornerShape(QeftoRadius.button)
     // rc33 (owner: "swipe account bar (upper right corner) to switch accounts like google", N-305/N-307): with two or
     // more accounts a swipe on it, sideways or up and down, puts the next or previous account on screen: the photo
     // and name slide out the way the finger went and the next come in from the other side, with a tick. A tap still
@@ -697,7 +703,7 @@ internal fun ProfileButton(profile: CloudProfile?, problem: CloudProblem?, ring:
     Row(
         Modifier.heightIn(min = 44.dp)
             .swipeToSwitch(swipe, enabled = onStep != null) { onStep?.invoke(it) == true }
-            .qeftoClickable(label = "Profile and app settings", depth = 0.94f, shape = pill, onClick = onClick)
+            .buttonClickable(pill, label = "Profile and app settings", onClick = onClick)
             .chromeTint(pill).padding(start = 4.dp, end = QeftoSpace.m, top = 4.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s),
         verticalAlignment = Alignment.CenterVertically,

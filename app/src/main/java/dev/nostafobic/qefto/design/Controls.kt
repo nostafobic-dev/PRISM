@@ -210,8 +210,9 @@ enum class ButtonKind {
 }
 
 /**
- * Content-sized glass button. [ButtonKind.Primary] is the polished silver call to action; use
- * `Modifier.fillMaxWidth()` only for the single main action of a screen.
+ * Content-sized button. [ButtonKind.Primary] is the call to action in the theme's bold colour; use
+ * `Modifier.fillMaxWidth()` only for the single main action of a screen. 2.1.0 buttons (N-340): rounded rectangles in
+ * frosted glass ([ButtonGlass.kt]), a press that tints and ripples instead of rc6's squish, beta27's ring and the pop.
  */
 @Composable
 fun GlassButton(
@@ -224,9 +225,14 @@ fun GlassButton(
     fx: QeftoFx? = null,
 ) {
     val source = remember { MutableInteractionSource() }
+    val press = rememberButtonPress(source)
     val view = LocalView.current
-    val shape = RoundedCornerShape(QeftoRadius.control)
     val palette = Qefto.palette
+    val shape = when (kind) {
+        ButtonKind.Chip -> ChipShape
+        ButtonKind.Quiet, ButtonKind.Link -> RoundedCornerShape(QeftoRadius.buttonCompact)
+        else -> RoundedCornerShape(QeftoRadius.button)
+    }
     val content = when {
         !enabled -> QeftoColors.Faint
         kind == ButtonKind.Primary -> QeftoColors.OnAccent
@@ -235,32 +241,24 @@ fun GlassButton(
         else -> QeftoColors.White
     }
     // beta79 gave every button an edge; beta80 (owner: "putting a border on every icon feels messy") tells them apart by
-    // what they do instead, with no borders: a fill for the main action, a soft tint for others, a red tint for risky
-    // ones, plain text for leaving, a marker stroke for links and a small chip for switches.
-    val surface = when (kind) {
-        ButtonKind.Primary -> Modifier.clip(shape).background(if (enabled) QeftoColors.Accent else QeftoColors.Well, shape)
-            // 2.1.0 rc3 list part 7 (Q8 A): a thin edge where the bold fill alone doesn't stand out from what's under it.
-            .then(palette.accentEdge?.takeIf { enabled }?.let { Modifier.border(ACCENT_EDGE, it, shape) } ?: Modifier)
-        ButtonKind.Secondary -> Modifier.clip(shape).background(palette.ink.copy(alpha = (if (palette.dark) 0.1f else 0.065f) * (if (enabled) 1f else 0.6f)), shape)
-        ButtonKind.Danger -> Modifier.clip(shape).background(QeftoColors.Fault.copy(alpha = if (enabled) 0.14f else 0.05f), shape)
-        ButtonKind.Quiet, ButtonKind.Link -> Modifier.clip(shape)
-        // The chip is drawn 36 dp tall inside the 48 dp it can be tapped in.
-        ButtonKind.Chip -> Modifier.clip(shape).drawBehind {
-            val inset = 6.dp.toPx()
-            drawRoundRect(palette.well, androidx.compose.ui.geometry.Offset(0f, inset), androidx.compose.ui.geometry.Size(size.width, size.height - 2 * inset),
-                androidx.compose.ui.geometry.CornerRadius((size.height - 2 * inset) / 2))
-        }
+    // what they do instead: a fill for the main action, glass for others, a red tint for risky ones, plain text for
+    // leaving, a marker stroke for links and a small chip for switches. 2.1.0: the fill keeps its thin edge where the
+    // theme needs one (rc3 list part 7, Q8 A), the glass has a hairline that catches the light at the top.
+    val tone = when (kind) {
+        ButtonKind.Primary -> ButtonTone.Accent
+        ButtonKind.Secondary, ButtonKind.Chip -> ButtonTone.Glass
+        ButtonKind.Danger -> ButtonTone.Danger
+        ButtonKind.Quiet, ButtonKind.Link -> ButtonTone.Plain
     }
     val small = kind == ButtonKind.Chip || kind == ButtonKind.Link || kind == ButtonKind.Quiet
     Row(
         modifier
             .heightIn(min = MinTouch)
-            .tapPulse(source, shape)
-            .liquidPress(source)
-            .then(surface)
+            .buttonSurface(tone, shape, press, enabled)
+            .buttonFeedback(press, shape, if (kind == ButtonKind.Primary) QeftoColors.OnAccent else if (kind == ButtonKind.Danger) QeftoColors.Fault else QeftoColors.White)
             .then(if (fx != null) Modifier.qeftoFx(fx, shape) else Modifier)
             // rc6 (owner's item 10): a light tick on every tap, unless the action buzzes its own way.
-            .clickable(interactionSource = source, indication = PressIndication, enabled = enabled, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
+            .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
             .padding(horizontal = if (small) QeftoSpace.m else QeftoSpace.l, vertical = QeftoSpace.s + 2.dp),
         horizontalArrangement = Arrangement.spacedBy(if (kind == ButtonKind.Chip) QeftoSpace.xs + 2.dp else QeftoSpace.s, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -277,16 +275,19 @@ fun GlassButton(
     }
 }
 
+/** The Chip kind: drawn 36 dp tall inside the 48 dp it can be tapped in, with a compact button's corners. */
+internal val ChipShape = InsetRoundedShape(QeftoRadius.buttonCompact, 6.dp)
+
 /**
  * A link's words over a marker-pen stroke (beta80, owner's idea: "mark it by changing its colour … a marker style
  * button"): the stroke covers the lower half of the words and fills them while pressed. Read in draw, so a press
- * doesn't recompose the button.
+ * doesn't recompose the button. 2.1.0 (N-340): it fills on the buttons' press timing, without a bounce.
  */
 @Composable
 private fun MarkerText(text: String, marker: Color, source: MutableInteractionSource, enabled: Boolean) {
     val pressed by source.collectIsPressedAsState()
     val fill = androidx.compose.animation.core.animateFloatAsState(if (pressed) 1f else 0f,
-        androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = 900f), label = "Marker")
+        androidx.compose.animation.core.tween(if (pressed) BUTTON_PRESS_IN_MS else BUTTON_PRESS_OUT_MS, easing = ButtonEase), label = "Marker")
     val dark = Qefto.palette.dark
     QeftoText(text, Modifier.drawBehind {
         if (!enabled) return@drawBehind
@@ -308,73 +309,79 @@ fun GlassPillButton(@DrawableRes icon: Int, text: String, onClick: () -> Unit, m
     // 2.1.0 rc3 list part 7: on a light card's colour, the tint as the card's own role.
     val ink = Qefto.palette.onCard(tint)
     val source = remember { MutableInteractionSource() }
+    val press = rememberButtonPress(source)
     val view = LocalView.current
-    val shape = RoundedCornerShape(QeftoRadius.control)
+    val shape = RoundedCornerShape(QeftoRadius.button)
     Row(
-        modifier.heightIn(min = MinTouch).tapPulse(source, shape).liquidPress(source, 0.94f)
-            .clickable(source, remember { ShapedPressIndication(shape) }, onClickLabel = text, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
-            .clip(shape).glass(shape, Qefto.glass, raised = false)
+        modifier.heightIn(min = MinTouch)
+            .buttonSurface(ButtonTone.Glass, shape, press, card = true)
+            .buttonFeedback(press, shape, ink)
+            .clickable(source, null, onClickLabel = text, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
             .padding(start = QeftoSpace.m, end = QeftoSpace.l),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        QeftoIcon(icon, null, size = 20.dp, tint = ink, modifier = Modifier.tapPop(source))
+        QeftoIcon(icon, null, size = 20.dp, tint = ink)
         QeftoText(text, style = Qefto.type.label, color = ink, maxLines = 1)
     }
 }
 
-/** Round glass icon button with an accessible label. */
+/** Glass icon button with an accessible label: a 48 dp rounded square (2.1.0, N-340: was a circle). */
 @Composable
 fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     enabled: Boolean = true, tint: Color = QeftoColors.White) {
-    // beta27: a ring ripples out and the icon pops when it's tapped, so it's clear the tap did something.
     val source = remember { MutableInteractionSource() }
+    val press = rememberButtonPress(source)
     val view = LocalView.current
+    val shape = RoundedCornerShape(QeftoRadius.iconButton)
     // 2.1.0 rc3 list part 7: on a light card's colour, the tint (and the off grey) as the card's own role.
     val page = Qefto.palette
+    val ink = page.onCard(if (enabled) tint else page.faint)
     Box(
-        modifier.size(MinTouch).tapPulse(source).liquidPress(source, 0.9f)
-            .clickable(source, remember { ShapedPressIndication(CircleShape) }, enabled = enabled, onClickLabel = label, role = Role.Button) {
-                QeftoHaptics.tapped(view, onClick)
-            }
-            .clip(CircleShape).glass(CircleShape, Qefto.glass, raised = false)
+        modifier.size(MinTouch)
+            .buttonSurface(ButtonTone.Glass, shape, press, enabled, card = true)
+            .buttonFeedback(press, shape, ink)
+            .clickable(source, null, enabled = enabled, onClickLabel = label, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        // rc37: a play triangle sits in the middle of the circle by its own measure (PlayGlyph).
+        // rc37: a play triangle sits in the middle of the square by its own measure (PlayGlyph).
         val shift = if (icon == dev.nostafobic.qefto.R.drawable.ic_play) Modifier.offset(x = 20.dp * playGlyphShift(LocalIconStyle.current)) else Modifier
-        QeftoIcon(icon, null, size = 20.dp, tint = page.onCard(if (enabled) tint else page.faint), modifier = Modifier.tapPop(source).then(shift))
+        QeftoIcon(icon, null, size = 20.dp, tint = ink, modifier = shift)
     }
 }
 
 /**
- * The floating round button for a page's main action (beta59: Share › Receive's "+", to send files back while
- * receiving). 56 dp, the accent colour, a soft shadow, and the same tap ring and pop as the other buttons.
+ * The floating button for a page's main action (beta59: Share › Receive's "+", to send files back while receiving).
+ * 56 dp, the accent colour. 2.1.0 (N-340): a rounded square ([QeftoRadius.fab]) with a restrained shadow that lowers
+ * while held (was a circle on a 14 dp shadow).
  */
 @Composable
 fun GlassFab(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val source = remember { MutableInteractionSource() }
+    val press = rememberButtonPress(source)
     val view = LocalView.current
+    val shape = RoundedCornerShape(QeftoRadius.fab)
     Box(
-        modifier.size(56.dp).tapPulse(source, CircleShape).liquidPress(source, 0.9f)
-            .shadow(14.dp, CircleShape, clip = false)
-            .clip(CircleShape).background(QeftoColors.Accent, CircleShape)
-            .then(Qefto.palette.accentEdge?.let { Modifier.border(ACCENT_EDGE, it, CircleShape) } ?: Modifier)
-            .clickable(source, remember { ShapedPressIndication(CircleShape) }, onClickLabel = label, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
+        modifier.size(56.dp)
+            .glassShadow(shape, FAB_SHADOW_BLUR, FAB_SHADOW_DROP, FAB_SHADOW, alpha = { 1f - (1f - BUTTON_SHADOW_HELD) * press.share })
+            .buttonSurface(ButtonTone.Accent, shape, press, raised = false)
+            .buttonFeedback(press, shape, QeftoColors.OnAccent)
+            .clickable(source, null, onClickLabel = label, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { QeftoIcon(icon, null, size = 24.dp, tint = QeftoColors.OnAccent, modifier = Modifier.tapPop(source)) }
+    ) { QeftoIcon(icon, null, size = 24.dp, tint = QeftoColors.OnAccent) }
 }
 
 /**
- * An icon button without a circle around it (beta11), for icons inside a field: paste, clear. Same 48 dp touch
- * target and press shade as [GlassIconButton].
+ * An icon button without a surface (beta11), for icons inside a field: paste, clear. Same 48 dp touch target; the
+ * press tints a rounded square round the icon.
  */
 @Composable
 fun PlainIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = QeftoColors.Muted,
     enabled: Boolean = true) {
     Box(
-        modifier.size(MinTouch).qeftoClickable(enabled, label = label, depth = 0.88f, shape = CircleShape, onClick = onClick)
+        modifier.size(MinTouch).buttonClickable(RoundedCornerShape(QeftoRadius.iconButton), label = label, ink = tint, enabled = enabled, onClick = onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) { QeftoIcon(icon, null, size = 20.dp, tint = tint) }
@@ -566,17 +573,16 @@ fun GlassField(
 @androidx.compose.runtime.Stable
 class SegmentLens internal constructor(start: Float) {
     internal val at = androidx.compose.animation.core.Animatable(start)
-    /** The finger is on it: the highlight follows the finger and squishes a little. */
+    /** The finger is on it: the highlight follows the finger. */
     internal var dragging by mutableStateOf(false)
-    internal val squish = androidx.compose.animation.core.Animatable(0f)
     val position get() = at.value
 }
 
 /**
- * How a segmented highlight travels: a quick spring that settles with a hint of give. beta98 (owner: taps should
- * "follow the moving effects … everywhere"): the Motion style's tab spring (Classic's is about this).
+ * How a segmented highlight travels. beta98 (owner: taps should "follow the moving effects … everywhere"): at the Motion
+ * style's tab speed. 2.1.0 buttons (N-340: no bounce): critically damped, so it glides into place without overshooting.
  */
-private val SegmentSpring get() = QeftoStyle.motion.fineTab()
+private val SegmentSpring get() = fineSpring(dampingRatio = 1f, stiffness = QeftoStyle.motion.tabStiffness)
 
 /** A [SegmentLens] that slides to [index] whenever it changes (and isn't being dragged). */
 @Composable
@@ -589,8 +595,9 @@ fun rememberSegmentLens(index: Int): SegmentLens {
 
 /**
  * Segmented glass control for either/or choices (Video/Audio, Send/Receive). Tap an option, or (beta78, owner: "swipe to
- * switch … in the segmented control bars") drag the highlight along and let go over one: it follows the finger,
- * squishes a little while held, ticks as it passes each option and springs into place.
+ * switch … in the segmented control bars") drag the highlight along and let go over one: it follows the finger, ticks
+ * as it passes each option and glides into place. 2.1.0 buttons (N-340): a rounded rectangle ([QeftoRadius.button]) with
+ * a highlight whose corners sit inside it; the highlight no longer stretches or squishes (rc's liquid glass).
  */
 @Composable
 fun <T> GlassSegmented(
@@ -603,7 +610,8 @@ fun <T> GlassSegmented(
     // rc8 (owner: "mark receive button too"): options with something new running or waiting, a red dot by the label.
     dots: Set<T> = emptySet(),
 ) {
-    val shape = RoundedCornerShape(QeftoRadius.control)
+    val shape = RoundedCornerShape(QeftoRadius.button)
+    val lit = RoundedCornerShape(QeftoRadius.button - SEGMENT_INSET)
     val view = LocalView.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val reduced = rememberReducedMotion()
@@ -613,18 +621,11 @@ fun <T> GlassSegmented(
     val latestSelected = androidx.compose.runtime.rememberUpdatedState(selected)
     val latestSelect = androidx.compose.runtime.rememberUpdatedState(onSelect)
     val latestOptions = androidx.compose.runtime.rememberUpdatedState(options)
-    BoxWithConstraints(modifier.height(44.dp).glass(shape, GlassStyle.Tinted).padding(4.dp)) {
+    BoxWithConstraints(modifier.height(44.dp).glass(shape, GlassStyle.Tinted).padding(SEGMENT_INSET)) {
         val slot = maxWidth / options.size.coerceAtLeast(1)
-        // While it travels the lens stretches a little in the direction of travel, then settles (liquid glass); held, it
-        // squishes.
         Box(Modifier.offset { IntOffset((slot * l.at.value).roundToPx(), 0) }.width(slot).fillMaxHeight()
-            .graphicsLayer {
-                val travel = if (l.dragging) 0f else kotlin.math.abs(index - l.at.value).coerceAtMost(1f)
-                val held = l.squish.value
-                scaleX = 1f + 0.18f * travel + 0.06f * held; scaleY = 1f - 0.08f * travel - 0.1f * held
-            }
-            .shadow(1.dp, RoundedCornerShape(50), clip = false)
-            .background(QeftoColors.Surface, RoundedCornerShape(50)))
+            .shadow(1.dp, lit, clip = false)
+            .background(QeftoColors.Surface, lit))
         Row(Modifier.fillMaxSize().selectableGroup().pointerInput(options.size, enabled) {
             if (!enabled) return@pointerInput
             val n = latestOptions.value.size
@@ -633,14 +634,13 @@ fun <T> GlassSegmented(
             var near = -1
             fun settle(to: Int) {
                 l.dragging = false
-                scope.launch { l.squish.animateTo(0f, if (reduced) androidx.compose.animation.core.snap() else spring(dampingRatio = 0.5f, stiffness = 600f)) }
                 scope.launch { l.at.animateTo(to.toFloat(), if (reduced) androidx.compose.animation.core.snap() else SegmentSpring) }
             }
             detectHorizontalDragGestures(
                 onDragStart = {
                     l.dragging = true
                     near = kotlin.math.round(l.at.value).toInt()
-                    scope.launch { l.at.stop(); l.squish.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 700f)) }
+                    scope.launch { l.at.stop() }
                 },
                 onDragEnd = {
                     val now = latestOptions.value
@@ -661,12 +661,13 @@ fun <T> GlassSegmented(
         }) {
             options.forEachIndexed { i, (key, label) ->
                 val active = key == selected
-                // rc6 (owner's item 10): each option's label squishes under the finger, and a tap on the chosen one
-                // still ticks.
+                // rc6 (owner's item 10): a tap on the chosen one still ticks. 2.1.0 (N-340): the option tints under the
+                // finger in the highlight's shape instead of squishing.
                 val press = remember { MutableInteractionSource() }
+                val feedback = rememberButtonPress(press)
                 Box(
                     Modifier.weight(1f).fillMaxHeight()
-                        .liquidPress(press)
+                        .buttonFeedback(feedback, lit, QeftoColors.White)
                         .selectable(active, enabled = enabled, role = Role.Tab, interactionSource = press, indication = null) {
                             if (!active) QeftoHaptics.select(view) else QeftoHaptics.tap(view)
                             onSelect(key)
@@ -694,28 +695,27 @@ fun <T> GlassSegmented(
 /** Content-sized selectable chip for multi-select sets (subtitle tracks, filters). */
 @Composable
 fun GlassChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    val shape = RoundedCornerShape(QeftoRadius.chip)
+    // 2.1.0 buttons (N-340): a compact rounded rectangle, the chosen one solid in the theme's bold colour, the others glass.
+    val shape = RoundedCornerShape(QeftoRadius.buttonCompact)
     // 2.1.0 rc3 list part 7: off the pop-ups an unchosen chip is the card's colour, its words the card's.
     val onGlass = LocalOnGlass.current
     val tint by animateColorAsState(if (selected) QeftoColors.OnAccent else if (onGlass) QeftoColors.White else Qefto.palette.card.ink, label = "Chip")
-    val edge = Qefto.palette.accentEdge?.takeIf { selected }
     val source = remember { MutableInteractionSource() }
+    val press = rememberButtonPress(source)
     val view = LocalView.current
     Row(
         modifier
             .heightIn(min = 36.dp)
-            .liquidPress(source)
             .alpha(if (enabled) 1f else 0.45f)
-            .clip(shape)
             // rc11 (owner's example): on a pop-up's glass, an unchosen chip is only an outline; the chosen one keeps the
             // theme's accent.
-            .then(if (LocalOnGlass.current) {
-                if (selected) Modifier.background(QeftoColors.Accent, shape)
-                else Modifier.border(CHIP_OUTLINE, Qefto.palette.ink.copy(alpha = CHIP_OUTLINE_INK), shape)
-            } else Modifier.background(if (selected) QeftoColors.Accent else QeftoColors.Surface, shape)
-                .then(if (!selected && Qefto.palette.dark && Qefto.palette.cards == null) Modifier.border(1.dp, QeftoColors.Line, shape) else Modifier))
-            .then(if (edge != null) Modifier.border(ACCENT_EDGE, edge, shape) else Modifier)
-            .selectable(selected, enabled = enabled, role = Role.Checkbox, interactionSource = source, indication = PressIndication) {
+            .then(when {
+                selected -> Modifier.buttonSurface(ButtonTone.Accent, shape, press)
+                onGlass -> Modifier.border(CHIP_OUTLINE, Qefto.palette.ink.copy(alpha = CHIP_OUTLINE_INK), shape)
+                else -> Modifier.buttonSurface(ButtonTone.Glass, shape, press, card = true)
+            })
+            .buttonFeedback(press, shape, tint)
+            .selectable(selected, enabled = enabled, role = Role.Checkbox, interactionSource = source, indication = null) {
                 QeftoHaptics.tick(view); onClick()
             }
             .padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.xs + 2.dp),
@@ -728,6 +728,9 @@ fun GlassChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifi
 
 /** 2.1.0 rc3 list part 7 (Q8 A): the thin edge round a bold fill that needs one ([QeftoPalette.accentEdge]). */
 internal val ACCENT_EDGE = 1.5.dp
+
+/** 2.1.0 buttons (N-340): how far a segmented switch's highlight sits inside its track. */
+internal val SEGMENT_INSET = 4.dp
 
 /** rc11: an unchosen chip's outline on a pop-up's glass (owner's example, measured: about 1.5 dp, the ink at about 35 %). */
 internal val CHIP_OUTLINE = 1.5.dp

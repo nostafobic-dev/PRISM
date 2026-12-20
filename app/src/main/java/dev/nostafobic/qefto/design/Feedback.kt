@@ -45,14 +45,17 @@ import kotlinx.coroutines.launch
 
 /*
  * Feedback for actions (beta27, owner: "the user needs to know if the action worked, by interactive animation, across
- * the app"). Three pieces: a ring that ripples out of a tapped button (with its icon popping), a small icon that flies
+ * the app"). Three pieces: a ring that rippled out of a tapped button (2.1.0, N-340: gone, see ButtonGlass.kt), a small icon that flies
  * from the finger to where the result went (the Backup tab, the Queue, the logo) and bounces it on landing, and toasts
  * that pop a tick (or shake a cross).
  */
 
-/** How far [tapPulse]'s ring grows past its control. Containers that clip need this much room around their controls. */
+/**
+ * How far beta27's tap ring grew past its control (2.1.0 buttons, N-340: the ring is gone); containers that clip still
+ * leave this much room around their controls, which keeps their layout as it was.
+ */
 val PulseOutset = 10.dp
-/** Room a clipping container (a scroll area) leaves around its content, so [tapPulse] rings at its edges stay whole. */
+/** Room a clipping container (a scroll area) leaves around its content (beta53: for the tap rings, gone in 2.1.0). */
 val PulseRoom = 12.dp
 
 /**
@@ -69,40 +72,6 @@ fun Modifier.bleedVertical(room: androidx.compose.ui.unit.Dp): Modifier = layout
     )
     val placeable = measurable.measure(looser)
     layout(placeable.width, (placeable.height - extra * 2).coerceAtLeast(0)) { placeable.place(0, -extra) }
-}
-
-/** The ring and pop for a button: reacts when [source] releases a press. Read only while drawing. */
-fun Modifier.tapPulse(source: InteractionSource, shape: Shape = CircleShape, color: Color? = null, outset: androidx.compose.ui.unit.Dp = PulseOutset): Modifier = composed {
-    val t = remember { Animatable(1f) }
-    val ink = color ?: Qefto.palette.ink
-    val reduced = rememberReducedMotion()
-    LaunchedEffect(source) {
-        source.interactions.collect { interaction ->
-            if (interaction is PressInteraction.Release && !reduced) launch { t.snapTo(0f); t.animateTo(1f, tween(QeftoStyle.motion.pulseMs, easing = FastOutSlowInEasing)) }
-        }
-    }
-    this.drawBehind {
-        val p = t.value
-        if (p >= 1f) return@drawBehind
-        val grow = outset.toPx() * p
-        val stroke = 2.dp.toPx() * (1f - p)
-        val alpha = 0.45f * (1f - p)
-        if (shape == CircleShape) drawCircle(ink.copy(alpha = alpha), radius = size.minDimension / 2f + grow, style = Stroke(stroke))
-        else drawRoundRect(ink.copy(alpha = alpha), topLeft = Offset(-grow, -grow), size = androidx.compose.ui.geometry.Size(size.width + grow * 2, size.height + grow * 2),
-            cornerRadius = CornerRadius(size.height / 2f + grow), style = Stroke(stroke))
-    }
-}
-
-/** An icon's pop when [source] releases a press: a quick swell and settle. */
-fun Modifier.tapPop(source: InteractionSource): Modifier = composed {
-    val s = remember { Animatable(1f) }
-    val reduced = rememberReducedMotion()
-    LaunchedEffect(source) {
-        source.interactions.collect { interaction ->
-            if (interaction is PressInteraction.Release && !reduced) launch { val m = QeftoStyle.motion; s.snapTo(m.popFrom); s.animateTo(1f, m.finePop()) }
-        }
-    }
-    this.graphicsLayer { scaleX = s.value; scaleY = s.value }
 }
 
 /** One icon on its way from where the finger was to [target]. */

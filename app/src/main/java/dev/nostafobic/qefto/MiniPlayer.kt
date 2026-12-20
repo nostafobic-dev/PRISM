@@ -58,6 +58,7 @@ import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import dev.nostafobic.qefto.design.buttonClickable
 import dev.nostafobic.qefto.design.GlassIconButton
 import dev.nostafobic.qefto.design.chromeGlass
 import dev.nostafobic.qefto.design.Qefto
@@ -534,15 +535,16 @@ internal fun FloatingVideo(c: Player, state: MiniState, progress: () -> Float, m
                 alpha = ((land.value - 0.6f) / 0.4f).coerceIn(0f, 1f) * ((morph.value - 0.8f) / 0.2f).coerceIn(0f, 1f) * marks.value
             }) {
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color.Transparent, Color(0x55000000)))))
-            Box(Modifier.align(Alignment.Center).size(40.dp).background(Color(0x66000000), CircleShape)
-                .qeftoClickable(label = if (state.playing) "Pause" else "Play", shape = CircleShape) {
+            // 2.1.0 buttons (N-340): rounded squares that tint when pressed (were squishing circles).
+            Box(Modifier.align(Alignment.Center).size(40.dp).background(Color(0x66000000), RoundedCornerShape(QeftoRadius.button))
+                .buttonClickable(RoundedCornerShape(QeftoRadius.button), label = if (state.playing) "Pause" else "Play", ink = Color.White) {
                     c.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_ENDED) seekTo(0); play() } }
                 }.semantics { contentDescription = if (state.playing) "Pause" else "Play" }, contentAlignment = Alignment.Center) {
                 if (state.playing) QeftoIcon(R.drawable.ic_pause, null, size = 20.dp, tint = Color.White)
                 else dev.nostafobic.qefto.design.PlayGlyph(20.dp, Color.White)
             }
-            Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp).background(Color(0x66000000), CircleShape)
-                .qeftoClickable(label = "Stop and close the player", shape = CircleShape) {
+            Box(Modifier.align(Alignment.TopEnd).padding(4.dp).size(28.dp).background(Color(0x66000000), RoundedCornerShape(8.dp))
+                .buttonClickable(RoundedCornerShape(8.dp), label = "Stop and close the player", ink = Color.White) {
                     scope.launch { gone.animateTo(1f, tween(160)); c.stop(); c.clearMediaItems() }
                 }.semantics { contentDescription = "Stop and close the player" }, contentAlignment = Alignment.Center) {
                 QeftoIcon(R.drawable.ic_close, null, size = 14.dp, tint = Color.White)

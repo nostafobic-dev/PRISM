@@ -299,15 +299,17 @@ private fun CallBody(@DrawableRes icon: Int, error: Boolean, title: String, text
     }
 }
 
-/** ColorOS's round answer on a call card, named for TalkBack: its soft red to decline, its green to accept (rc9). */
+/**
+ * ColorOS's answer on a call card, named for TalkBack: its soft red to decline, its green to accept (rc9). 2.1.0 buttons
+ * (N-340, owner: "remove the bubble effect from buttons and notifications entirely"): a rounded square ([QeftoRadius.fab])
+ * with the buttons' press; rc10's glow and the line running round its edge are gone.
+ */
 @Composable
 private fun CallButton(a: NoticeAction) {
-    val round = RoundedCornerShape(50)
-    val source = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(QeftoRadius.fab)
     val fill = if (a.accept) NOTICE_ACCEPT else NOTICE_DECLINE
-    Box(Modifier.size(NOTICE_CALL).pressGlow(source, NOTICE_CALL / 2, fill.copy(alpha = NOTICE_CALL_GLOW), NOTICE_CALL_TRACE).clip(round)
-        .qeftoClickable(label = a.label, shape = round, interactions = source, onClick = a.onClick)
-        .background(fill, round), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(NOTICE_CALL).buttonClickable(shape, label = a.label, ink = NOTICE_CALL_INK, onClick = a.onClick)
+        .background(fill, shape), contentAlignment = Alignment.Center) {
         QeftoIcon(a.icon, a.label, size = 24.dp, tint = NOTICE_CALL_INK)
     }
 }
@@ -436,98 +438,17 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.dragToDi
 private val NoticeBackEasing = Easing { (cos((it + 1f) * Math.PI) / 2.0 + 0.5).toFloat() }
 
 /**
- * An answer on a notice card: ColorOS's pill, as wide as its word, a light grey film over the glass with the word in
- * the card's ink (rc9; rc8's accent pills gave way to the reference's).
+ * An answer on a notice card: as wide as its word, a light grey film over the glass with the word in the card's ink
+ * (rc9; rc8's accent pills gave way to the reference's). 2.1.0 buttons (N-340): a compact rounded rectangle
+ * ([QeftoRadius.buttonCompact]) with the buttons' press; rc10's glow and running edge line are gone.
  */
 @Composable
 internal fun NoticePill(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val n = LocalNotice.current
-    val pill = RoundedCornerShape(50)
-    val source = remember { MutableInteractionSource() }
-    Box(modifier.heightIn(min = NOTICE_PILL_HEIGHT).pressGlow(source, NOTICE_PILL_HEIGHT / 2, n.glow, n.trace).clip(pill)
-        .qeftoClickable(label = label, shape = pill, interactions = source, onClick = onClick)
-        .background(n.pill, pill).padding(horizontal = NOTICE_PILL_PAD), contentAlignment = Alignment.Center) {
+    val shape = RoundedCornerShape(QeftoRadius.buttonCompact)
+    Box(modifier.heightIn(min = NOTICE_PILL_HEIGHT).buttonClickable(shape, label = label, ink = n.title, onClick = onClick)
+        .background(n.pill, shape).padding(horizontal = NOTICE_PILL_PAD), contentAlignment = Alignment.Center) {
         QeftoText(label, style = NoticeType.pill, color = n.title, maxLines = 1)
-    }
-}
-
-/**
- * rc10 (owner: "a subtle glow around the button … a thin glowing border around its perimeter … no permanent glow"):
- * while a notice button is held, a soft glow of [glow] spreads just outside its rounded shape and a thin line of [trace]
- * runs round its edge from the top in both directions, meeting at the bottom ([NOTICE_TRACE_MS]); on letting go both
- * fade ([NOTICE_GLOW_OUT_MS]). Only drawing: the tap, its haptic and TalkBack are the button's own. [corner] is the
- * button's corner radius (half its height for a pill).
- */
-@Composable
-private fun Modifier.pressGlow(source: InteractionSource, corner: Dp, glow: Color, trace: Color): Modifier {
-    val shown = remember { Animatable(0f) }
-    val run = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
-    val reduced = rememberReducedMotion()
-    LaunchedEffect(source) {
-        source.interactions.collect { i ->
-            when (i) {
-                is PressInteraction.Press -> {
-                    scope.launch { shown.animateTo(1f, tween(NOTICE_GLOW_IN_MS)) }
-                    scope.launch {
-                        if (reduced) run.snapTo(1f) else {
-                            if (shown.value < 0.05f) run.snapTo(0f)
-                            run.animateTo(1f, tween(NOTICE_TRACE_MS, easing = FastOutSlowInEasing))
-                        }
-                    }
-                }
-                is PressInteraction.Release, is PressInteraction.Cancel ->
-                    scope.launch { shown.animateTo(0f, tween(NOTICE_GLOW_OUT_MS)) }
-            }
-        }
-    }
-    return this.drawWithCache {
-        val r = corner.toPx().coerceAtMost(size.minDimension / 2f)
-        val w = size.width
-        val h = size.height
-        // The edge, clockwise from the top middle, so the line can run out both ways from there.
-        val edge = Path().apply {
-            moveTo(w / 2f, 0f)
-            lineTo(w - r, 0f)
-            arcTo(androidx.compose.ui.geometry.Rect(w - 2 * r, 0f, w, 2 * r), -90f, 90f, false)
-            lineTo(w, h - r)
-            arcTo(androidx.compose.ui.geometry.Rect(w - 2 * r, h - 2 * r, w, h), 0f, 90f, false)
-            lineTo(r, h)
-            arcTo(androidx.compose.ui.geometry.Rect(0f, h - 2 * r, 2 * r, h), 90f, 90f, false)
-            lineTo(0f, r)
-            arcTo(androidx.compose.ui.geometry.Rect(0f, 0f, 2 * r, 2 * r), 180f, 90f, false)
-            close()
-        }
-        val measure = PathMeasure().apply { setPath(edge, false) }
-        val length = measure.length
-        val line = Path()
-        val halo = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            maskFilter = android.graphics.BlurMaskFilter(NOTICE_GLOW.toPx(), android.graphics.BlurMaskFilter.Blur.OUTER)
-        }
-        val soft = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            style = android.graphics.Paint.Style.STROKE
-            strokeWidth = NOTICE_TRACE_W.toPx() * 3f
-            strokeCap = android.graphics.Paint.Cap.ROUND
-            maskFilter = android.graphics.BlurMaskFilter(NOTICE_TRACE_W.toPx() * 2f, android.graphics.BlurMaskFilter.Blur.NORMAL)
-        }
-        val stroke = Stroke(NOTICE_TRACE_W.toPx(), cap = StrokeCap.Round)
-        onDrawWithContent {
-            val a = shown.value
-            if (a > 0.001f) {
-                halo.color = glow.copy(alpha = glow.alpha * a).toArgb()
-                drawIntoCanvas { it.nativeCanvas.drawPath(edge.asAndroidPath(), halo) }
-            }
-            drawContent()
-            if (a > 0.001f && run.value > 0f) {
-                val half = length / 2f * run.value
-                line.reset()
-                measure.getSegment(0f, half, line, true)
-                measure.getSegment(length - half, length, line, true)
-                soft.color = trace.copy(alpha = trace.alpha * a * 0.5f).toArgb()
-                drawIntoCanvas { it.nativeCanvas.drawPath(line.asAndroidPath(), soft) }
-                drawPath(line, trace.copy(alpha = trace.alpha * a), style = stroke)
-            }
-        }
     }
 }
 
@@ -543,16 +464,13 @@ private fun Modifier.pressGlow(source: InteractionSource, corner: Dp, glow: Colo
 internal class NoticeColors(val glass: Color, val card: Color, val title: Color, val text: Color, val time: Color,
     val pill: Color, val handle: Color, val rimTop: Color, val rimBottom: Color,
     /** rc10: how much a bright page behind is toned down before the wash ([rememberFrost]'s tame): only the dark card. */
-    val tame: Float = 0f,
-    /** rc10: a held button's glow and the line round its edge ([pressGlow]). */
-    val glow: Color = Color.Transparent, val trace: Color = Color.Transparent)
+    val tame: Float = 0f)
 
 internal val NoticeLight = NoticeColors(glass = Color(0x94F7F7F8), card = Color(0xFFF4F4F6), title = Color(0xE6000000), text = Color(0xDE000000),
-    time = Color(0x8C000000), pill = Color(0x12000000), handle = Color(0x29000000), rimTop = Color(0x8CFFFFFF), rimBottom = Color(0x80FFFFFF),
-    glow = Color(0xCCFFFFFF), trace = Color(0xF2FFFFFF))
+    time = Color(0x8C000000), pill = Color(0x12000000), handle = Color(0x29000000), rimTop = Color(0x8CFFFFFF), rimBottom = Color(0x80FFFFFF))
 internal val NoticeDark = NoticeColors(glass = Color(0x80686868), card = Color(0xFF353537), title = Color(0xFFFFFFFF), text = Color(0xF2FFFFFF),
     time = Color(0x8CFFFFFF), pill = Color(0x1AFFFFFF), handle = Color(0x91FFFFFF), rimTop = Color(0x3DFFFFFF), rimBottom = Color(0x47FFFFFF),
-    tame = 0.6f, glow = Color(0x40FFFFFF), trace = Color(0xD9FFFFFF))
+    tame = 0.6f)
 
 /**
  * rc9: the card's sizes, measured from the owner's ColorOS 16/17 screenshots (a 375 dp card on a 411 dp screen). The
@@ -615,15 +533,6 @@ internal const val NOTICE_FAR = 0.6f
 internal const val NOTICE_GONE = 1.15f
 internal const val NOTICE_FLY_MS = 400
 internal const val NOTICE_BACK_MS = 150
-
-/** rc10: a held button's glow ([pressGlow]): its spread, the line round its edge, and how fast each comes and goes. */
-internal val NOTICE_GLOW = 7.dp
-internal val NOTICE_TRACE_W = 1.2.dp
-internal const val NOTICE_GLOW_IN_MS = 90
-internal const val NOTICE_TRACE_MS = 420
-internal const val NOTICE_GLOW_OUT_MS = 280
-internal const val NOTICE_CALL_GLOW = 0.6f
-internal val NOTICE_CALL_TRACE = Color(0xCCFFFFFF)
 
 /**
  * The card's glass (rc9): with live blur, the app behind blurred ([NOTICE_BLUR], [NOTICE_VIVID]) under the even [NoticeColors.glass]

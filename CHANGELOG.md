@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.1.0-rc5 · not built yet
 
-Your rc3 bug list (2026-12-19), parts 4–7, then one APK after your bubble-effect prompt. **Part 4:** the blur behind pop-ups (item 2) and soft edges where content scrolls (item 4). **Part 5:** the spotlight's ring (item 3), the ring round a tab (item 15) and the jobs mark's motion (item 14). **Part 6:** Crema and Gallery removed, the theme change's grow (item 13) and Show the walks again. **Part 7:** your five night themes, with light cards (the rest of item 13).
+Your rc3 bug list (2026-12-19), parts 4–7, then one APK after your bubble-effect prompt. **Part 4:** the blur behind pop-ups (item 2) and soft edges where content scrolls (item 4). **Part 5:** the spotlight's ring (item 3), the ring round a tab (item 15) and the jobs mark's motion (item 14). **Part 6:** Crema and Gallery removed, the theme change's grow (item 13) and Show the walks again. **Part 7:** your five night themes, with light cards (the rest of item 13). **Buttons (2026-12-20):** your button prompt (Material shapes, frosted glass, no bubble); the effect-quality control in You comes next, then the APK.
 
 **The blur behind pop-ups (item 2)**
 - QEFTO now blurs what's behind a pop-up itself, the whole time it's open, instead of asking Android to. Leave QEFTO with You open (home, recents) and come back: the page behind is still blurred. Open another app over QEFTO from a pop-up (Save location → Pick a folder) and come back: no flash.
@@ -41,6 +41,30 @@ Your rc3 bug list (2026-12-19), parts 4–7, then one APK after your bubble-effe
 - On a card, a colour-only mark (a progress bar, the Safe's lock, a check) uses a deeper shade of the bold colour so it reads there (olive for Orchid's lime, teal for Espresso's cyan).
 - Every word is 4.5:1 or better on its page or card (the main words 7:1 or better), and the status colours (connected, warning, error) 4.5:1 on both.
 - Each has its own title face (reused from the themes they replace: Syne, Unbounded, Epilogue, Overpass, Lexend), its own opening that ends on its app icon, its app icon and launch colour. No texture at night, as before.
+
+
+**Buttons (your prompt of 2026-12-20; STATUS › Bucket list 7)**
+- Buttons are rounded rectangles now, not capsules: 12 dp corners for buttons with words, 10 for chips, links and a notice's answers, 14 for icon buttons, 16 for the + button and a call card's answers. Their sizes and 48 dp touch areas are as before.
+- Icon buttons (search, ⋯, close, the player's controls, the PIN pad's keys, the fingerprint key, the day/night switch) are rounded squares instead of circles. Account photos and the jobs ring stay round.
+- Glass: a button other than the main one is the theme's card colour, partly see-through, tinted a little toward the theme's words, with a fine edge whose top catches the light. Over a picture you see the picture through it. On Linen, Matcha and Murano the page's weave under a button is frosted. The top bar's buttons blur what scrolls under them for real (Android 12 and later, with blur on). Everywhere else nothing is blurred per button: they sit on cards, where a blur would show nothing and cost battery.
+- The main button stays solid in your theme's bold colour, so its words always read, with a faint light along its top edge and, by day, a small soft shadow.
+- In the night sets with light cards (Orchid, Cobalt, Espresso, Radar, Jade), icon buttons, pill buttons and chips stay in the card colour even on the dark page, solid, as in part 7.
+- Pressing: the button tints with its own word colour and a soft ripple spreads from your finger (about a tenth of a second in, a fifth of a second out). Nothing grows, shrinks or bounces any more: beta27's ring round a tapped button, the squish and the icon's pop are gone. The main button's shadow and the top light dim while you hold it. A keyboard or remote gets a ring round the focused button.
+- Notices: their answer buttons and the call card's round buttons lost the glow and the line that ran round the edge while held.
+- The Send/Receive switch: its highlight is a rounded rectangle that glides to the other side without stretching, squashing or overshooting.
+- The day/night switch opens and folds without a bounce; its symbols cross-fade instead of popping in.
+- Unchanged on purpose: cards and list rows (they still sink a little under your finger), text fields and dropdowns (still round-ended, your answer), switches, the tab bar and the Meniscus ball, pop-ups and the notice cards themselves.
+
+**Test this (buttons)**
+- Light and Dark, then a night set (Cobalt) and Linen: look at a Settings page, Files' sort chips and icon buttons, the Hub card and You. Buttons should look like rounded frosted keys, not bubbles; the main button solid; the words readable on every button.
+- Press and hold any button: it darkens or lightens a little with a ripple from your finger, no shrink. Let go: it fades back. Tap quickly: the press still shows.
+- Hold a main button (Unlock, Start) by day: its shadow sinks a little.
+- Open a photo or a video page with buttons over the picture: the glass buttons show the picture through them, and their words read.
+- Scroll a page under the top bar (Android 12+, blur on): the day/night switch and the profile button blur what passes under them.
+- Get a notice with answer buttons (a hub request, a received file): hold one; no glow, no line runs round it.
+- Share → Send/Receive: tap and drag the switch; the highlight glides without stretching.
+- Open the Safe: the PIN pad's keys are rounded squares; press one, it tints.
+- Turn on Remove animations (Android's developer or accessibility settings): pressing still tints, no ripple.
 
 **Test this**
 - You → Themes → Night theme: six previews. Pick each of Orchid, Cobalt, Espresso, Radar and Jade at night (or switch to Night at the top): the page is your colour, the cards your second colour with dark words, the buttons your bold colour. Look at Settings pages, Files → Apps, the Cloud home (its storage card and the Safe card), Library and the Hub.

@@ -265,7 +265,11 @@ class Rc10Test {
         assertEquals("let go past 60 % of its width, it goes", 1, later)
     }
 
-    @Test fun aHeldButtonGlowsAndTheTapStillCounts() {
+    /**
+     * 2.1.0 buttons (N-340, owner: "remove the bubble effect from buttons and notifications entirely"): rc10's glow round a
+     * held notice button is gone. Held, the pill tints inside itself; just outside it nothing changes; the tap still counts.
+     */
+    @Test fun aHeldButtonTintsWithoutAGlowAndTheTapStillCounts() {
         setUp()
         val pill = compose.onNodeWithText("Install").getBoundsInRoot()
         val idle = shoot("rc10-pill-idle")
@@ -275,13 +279,16 @@ class Rc10Test {
         install.performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(600)
         val held = shoot("rc10-pill-held")
-        // Just outside the pill's top edge, over its middle.
+        // Just outside the pill's top edge, over its middle: no glow.
         val x = px((pill.left + pill.right) / 2)
         val y = px(pill.top - 6.dp) - 2
         val before = lum(idle, x, y)
         val during = lum(held, x, y)
-        println("rc10 glow: idle $before held $during")
-        assertTrue("a held button glows round its edge (idle $before, held $during)", abs(during - before) > 3f)
+        assertTrue("no glow round a held button (idle $before, held $during)", abs(during - before) <= 1f)
+        // Inside, under the word's left, the press tints it.
+        val inX = px(pill.left) + 6
+        val inY = px((pill.top + pill.bottom) / 2)
+        assertTrue("the held pill tints (idle ${lum(idle, inX, inY)}, held ${lum(held, inX, inY)})", abs(lum(held, inX, inY) - lum(idle, inX, inY)) > 1f)
         install.performTouchInput { up() }
         compose.mainClock.advanceTimeBy(800)
         compose.waitForIdle()

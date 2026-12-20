@@ -84,16 +84,16 @@ fun CountdownButton(text: String, seconds: Int, onClick: () -> Unit, modifier: M
         press()
     }
     val source = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(QeftoRadius.control)
+    val pressed = rememberButtonPress(source)
+    // 2.1.0 buttons (N-340): a main action's rounded rectangle and press, no ring or squish.
+    val shape = RoundedCornerShape(QeftoRadius.button)
     val ink = QeftoColors.OnAccent
     Row(
         modifier
             .heightIn(min = MinTouch)
-            .tapPulse(source, shape)
-            .liquidPress(source)
-            .clip(shape)
-            .background(QeftoColors.Accent, shape)
-            .clickable(interactionSource = source, indication = PressIndication, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
+            .buttonSurface(ButtonTone.Accent, shape, pressed)
+            .buttonFeedback(pressed, shape, ink)
+            .clickable(interactionSource = source, indication = null, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
             .padding(start = QeftoSpace.l, end = QeftoSpace.m, top = QeftoSpace.s, bottom = QeftoSpace.s),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,

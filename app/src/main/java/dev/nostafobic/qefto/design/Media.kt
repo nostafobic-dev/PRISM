@@ -190,9 +190,13 @@ fun MediaTime(ms: () -> Long, format: (Long) -> String, modifier: Modifier = Mod
 }
 
 /**
- * The big play/pause disc: polished silver like a primary button, the glyph swapping with a quick spring. A
- * press sinks it further than ordinary buttons.
+ * The big play/pause button in the theme's bold colour like a primary button, the glyph swapping quickly. 2.1.0 buttons
+ * (N-340): a rounded square ([TransportShape]; was a disc with a faint halo round it) that tints when pressed (it sank),
+ * the glyph's swap eases in without a bounce.
  */
+/** The big play/pause button's corners: a share of its size, so it stays the same shape at every size (16–20 dp). */
+internal val TransportShape = RoundedCornerShape(28)
+
 @Composable
 fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 74.dp, glass: Boolean = false) {
     val swap = remember { Animatable(1f) }
@@ -200,21 +204,21 @@ fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = 
     LaunchedEffect(playing) {
         // beta94 (owner's recording: tapping the seek bar made the play/pause button go blank): seeking flips playing
         // off and back on at once, which stopped the swap half-faded; coming back to the shown icon now fades it back in.
-        if (shown == playing) { if (swap.value < 1f) swap.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 900f)); return@LaunchedEffect }
+        if (shown == playing) { if (swap.value < 1f) swap.animateTo(1f, tween(BUTTON_PRESS_OUT_MS, easing = ButtonEase)); return@LaunchedEffect }
         swap.animateTo(0f, tween(90))
         shown = playing
-        swap.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 900f))
+        swap.animateTo(1f, tween(BUTTON_PRESS_OUT_MS, easing = ButtonEase))
     }
     val label = if (playing) "Pause" else "Play"
     val iconStyle = LocalIconStyle.current
     // On the page: the theme's solid pill colour (black on light, white on dark). Over video: dark glass, any theme.
     val accent = QeftoColors.Accent
-    val surface = if (glass) Modifier.background(Color(0x59000000), CircleShape).border(1.dp, Color(0x33FFFFFF), CircleShape)
-    else Modifier.background(accent, CircleShape)
+    val shape = TransportShape
+    val surface = if (glass) Modifier.background(Color(0x59000000), shape).border(1.dp, Color(0x33FFFFFF), shape)
+    else Modifier.background(accent, shape)
     Box(
         modifier.size(size)
-            .drawBehind { if (!glass) drawCircle(accent.copy(alpha = 0.08f), this.size.minDimension * 0.62f) }
-            .qeftoClickable(label = label, depth = 0.9f, haptic = true, shape = CircleShape, onClick = onClick)
+            .buttonClickable(shape, label = label, ink = if (glass) Color.White else QeftoColors.OnAccent, onClick = onClick)
             .then(surface)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -275,20 +279,22 @@ fun MediaButton(
     val color by androidx.compose.animation.animateColorAsState(
         when { !enabled -> disabledTint.takeOrElse { QeftoColors.Faint }; active == false -> QeftoColors.Muted; on -> QeftoColors.Cyan; else -> tint }, label = "Media tint",
     )
-    // beta27: the ring and pop on every player button, so each tap visibly lands.
+    // 2.1.0 buttons (N-340): a tap tints a rounded square round the icon (beta27's ring, the squish and the icon's pop
+    // are gone); over a picture the scrim is that rounded square too.
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val press = rememberButtonPress(source)
     val view = androidx.compose.ui.platform.LocalView.current
+    val shape = RoundedCornerShape(QeftoRadius.iconButton)
     Box(
         modifier.size(size)
-            .tapPulse(source, color = if (tint == Color.White) Color.White else null)
-            .liquidPress(source, 0.86f)
-            .clickable(source, remember { ShapedPressIndication(CircleShape) }, enabled = enabled, onClickLabel = label,
+            .buttonFeedback(press, shape, if (tint == Color.White) Color.White else color)
+            .clickable(source, null, enabled = enabled, onClickLabel = label,
                 role = androidx.compose.ui.semantics.Role.Button) { if (active != null) QeftoHaptics.press(view) else QeftoHaptics.tick(view); onClick() }
-            .then(if (scrim) Modifier.background(Color(0x47000000), CircleShape) else Modifier)
+            .then(if (scrim) Modifier.background(Color(0x47000000), shape) else Modifier)
             .semantics { contentDescription = label; if (active != null) stateDescription = if (on) "On" else "Off" },
         contentAlignment = Alignment.Center,
     ) {
-        QeftoIcon(icon, null, size = iconSize, tint = color, modifier = Modifier.tapPop(source))
+        QeftoIcon(icon, null, size = iconSize, tint = color)
         if (active != null) {
             val dot by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 700f), label = "Media dot")
             Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).size(4.dp)

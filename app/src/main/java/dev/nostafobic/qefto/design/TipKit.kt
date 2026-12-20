@@ -177,8 +177,9 @@ private fun Modifier.tipAppear(appear: () -> Float) = graphicsLayer {
 /** A word button on a tip: the tip's colour when [strong] (Got it, Guide, Turn on), muted otherwise (Never show, Skip). */
 @Composable
 fun TipAction(text: String, onClick: () -> Unit, strong: Boolean = true, kind: TipKind = TipKind.Info) {
+    // 2.1.0 buttons (N-340): a compact rounded rectangle that tints under the finger (it was a squishing pill).
     Box(Modifier.defaultMinSize(minHeight = MinTouch)
-        .qeftoClickable(shape = RoundedCornerShape(QeftoRadius.control), label = text, onClick = onClick)
+        .buttonClickable(RoundedCornerShape(QeftoRadius.buttonCompact), label = text, ink = if (strong) tipInk(kind) else QeftoColors.Silver, onClick = onClick)
         .padding(horizontal = QeftoSpace.m), contentAlignment = Alignment.Center) {
         QeftoText(text, style = Qefto.type.label, color = if (strong) tipInk(kind) else QeftoColors.Silver)
     }
@@ -187,7 +188,8 @@ fun TipAction(text: String, onClick: () -> Unit, strong: Boolean = true, kind: T
 /** The ✕ in a tip's corner: a 48 dp target round a small cross. */
 @Composable
 private fun TipClose(label: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    Box(modifier.size(MinTouch).semantics { contentDescription = label }.qeftoClickable(shape = CircleShape, label = label, onClick = onClose),
+    Box(modifier.size(MinTouch).semantics { contentDescription = label }
+        .buttonClickable(RoundedCornerShape(QeftoRadius.iconButton), label = label, ink = QeftoColors.Silver, onClick = onClose),
         contentAlignment = Alignment.Center) {
         QeftoIcon(R.drawable.ic_close, null, size = 16.dp, tint = QeftoColors.Silver)
     }

@@ -114,7 +114,7 @@ private fun SecretBox(slot: SecretSlot, focused: Boolean, shown: Boolean, monosp
             QeftoText(text + if (focused) "│" else "", style = if (monospace) Qefto.type.body.copy(fontFamily = FontFamily.Monospace) else Qefto.type.body,
                 maxLines = 2, modifier = Modifier.weight(1f))
             if (toggle != null) androidx.compose.foundation.layout.Box(
-                Modifier.size(44.dp).qeftoClickable(label = if (revealed) "Hide" else "Show", shape = androidx.compose.foundation.shape.CircleShape, onClick = toggle),
+                Modifier.size(44.dp).buttonClickable(RoundedCornerShape(QeftoRadius.iconButton), label = if (revealed) "Hide" else "Show", onClick = toggle),
                 contentAlignment = Alignment.Center,
             ) { QeftoIcon(R.drawable.ic_eye, null, size = 22.dp, tint = if (revealed) QeftoColors.White else QeftoColors.Muted) }
         }

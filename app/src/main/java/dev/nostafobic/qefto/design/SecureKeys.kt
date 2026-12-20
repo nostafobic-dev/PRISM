@@ -67,12 +67,14 @@ private fun Key(
     content: @Composable () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
+    val pressed = rememberButtonPress(source)
     val view = LocalView.current
     val press by rememberUpdatedState(onPress)
+    // 2.1.0 buttons (N-340): a press tints the key (it used to sink).
     Box(
         modifier
-            .liquidPress(source, 0.92f)
             .background(color, shape)
+            .buttonFeedback(pressed, shape, QeftoColors.White)
             .semantics { contentDescription = label; role = Role.Button; onClick { press(); true } }
             .pointerInput(repeat) {
                 coroutineScope {
@@ -101,8 +103,8 @@ private fun Key(
 private val padLetters = mapOf('2' to "ABC", '3' to "DEF", '4' to "GHI", '5' to "JKL", '6' to "MNO", '7' to "PQRS", '8' to "TUV", '9' to "WXYZ")
 
 /**
- * A round number pad, like a phone's lock screen: 1–9, then [corner] (for example a fingerprint button), 0 and
- * delete. Holding delete keeps deleting.
+ * A number pad, like a phone's lock screen: 1–9, then [corner] (for example a fingerprint button), 0 and delete.
+ * Holding delete keeps deleting. 2.1.0 buttons (N-340): rounded square keys ([PadKeyShape]), were circles.
  */
 @Composable
 fun NumberPad(onDigit: (Char) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier, corner: (@Composable () -> Unit)? = null,
@@ -115,12 +117,15 @@ fun NumberPad(onDigit: (Char) -> Unit, onDelete: () -> Unit, modifier: Modifier 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(keySize), contentAlignment = Alignment.Center) { corner?.invoke() }
             DigitKey('0', keySize, onDigit)
-            Key("Delete", Modifier.size(keySize), CircleShape, Color.Transparent, onDelete, repeat = true) {
+            Key("Delete", Modifier.size(keySize), PadKeyShape, Color.Transparent, onDelete, repeat = true) {
                 QeftoIcon(R.drawable.ic_backspace, null, size = 26.dp, tint = QeftoColors.White)
             }
         }
     }
 }
+
+/** The pad's keys: rounded squares whose corners keep their share of the key at every size ([padKeyFor]). */
+internal val PadKeyShape = RoundedCornerShape(26)
 
 /** The pad's largest key; [padKeyFor] makes them smaller on short screens so a page with the pad needs no scrolling. */
 val PAD_KEY: Dp = 76.dp
@@ -140,7 +145,7 @@ fun padKeyFor(screen: Dp, reserved: Dp): Dp {
 
 @Composable
 private fun DigitKey(digit: Char, size: Dp, onDigit: (Char) -> Unit) {
-    Key(digit.toString(), Modifier.size(size), CircleShape, QeftoColors.Well, { onDigit(digit) }) {
+    Key(digit.toString(), Modifier.size(size), PadKeyShape, QeftoColors.Well, { onDigit(digit) }) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             QeftoText(digit.toString(), style = Qefto.type.title)
             if (size >= 64.dp) padLetters[digit]?.let { QeftoText(it, style = Qefto.type.caption, color = QeftoColors.Muted) }

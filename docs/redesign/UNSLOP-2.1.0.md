@@ -299,3 +299,30 @@ after below, from `Design4Test.downloadPages`, before rendered on `cc5cb60`). `D
   (hard to read, at every size; the same before this part: `hub.css`, the floating note's rules after line 436 override
   Light's `.plain-note` colours). Told to the owner; not changed here.
 
+
+## Buttons, done (2026-12-20, N-340)
+
+The owner's prompt (Material geometry × frosted glass; STATUS › Bucket list 7). The audit and direction were shown first
+and answered (go ahead; icon buttons as rounded squares; fields unchanged). Picture: `img/buttons-before-after.jpg`
+(every kind in Light, Dark, Cobalt and Linen, on a card, the page and a picture; from `ButtonGlassTest`).
+
+**Audit (buttons only).** Capsules everywhere (`QeftoRadius.control`/`chip` 999 dp; notice answers, countdown, profile
+pill); beta27's ring rippling 10 dp outside a released button (`tapPulse`); the squish that overshoots (`liquidPress`,
+"like iOS 27's liquid glass"; deeper and bouncier in Playful and Electric); the icon's swell on release (`tapPop`); the
+segmented highlight stretching 18 % and squashing like a blob; the notices' held glow and running edge line
+(`pressGlow`); icon-only buttons as 48 dp circles, the FAB on a 14 dp shadow, the transport button's halo; opaque blobs
+over pictures; a flat white 8 % press wash in every theme and no focus ring.
+
+**Direction.** Product: QEFTO downloads, converts, keeps and shares one person's media from their phone. Character:
+exact, tactile, quietly warm. World: a camera body, whose focusing screen is ground glass (frosted) set in machined
+controls. Moments: the one Primary per card keeps the theme's bold colour; every other button is quiet glass.
+Signature: one hairline of light along a glass button's top edge that dims while the button is held, as a key seating
+down.
+
+**Passes.** Spacing: sizes, paddings and 48 dp targets kept (the prompt: preserve dimensions). Colour: the glass is the
+theme's own surface over what's behind (72 % by day, 70 % by night), tinted 7 %/10 % toward its words, hairline 8 % (the
+6–10 % range); the main action solid. Icons: unchanged. Copy: unchanged. Type: unchanged. Layout: unchanged. Details:
+12 dp for buttons with words, 10 for chips and links, 14 for icon buttons, 16 for the FAB; the segmented highlight 8 dp
+inside its 12 dp track (nested radius); a button in a round-ended container keeps round ends. Visuals: none added; the
+transport button's halo removed. Motion: one curve (unslop's), press in 90 ms and out 200 ms, a ripple from the finger,
+no scale, no bounce, no glow; reduced motion keeps the tint without the ripple.

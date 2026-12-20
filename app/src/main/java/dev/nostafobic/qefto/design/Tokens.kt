@@ -180,6 +180,15 @@ object QeftoRadius {
     /** beta47: video cards and the floating video box: rounded, but still a picture. */
     val media = 16.dp
     val sheet = 32.dp
+    /**
+     * 2.1.0 buttons (owner's prompt of 2026-12-20, N-340: Material geometry, no capsules). [control] stays for fields,
+     * selects and menus. A button with words: [button]; a chip, a link, a notice's answer: [buttonCompact]; an icon
+     * button (icon buttons, the player's, the top bar's): [iconButton]; the floating action button and a call button: [fab].
+     */
+    val button = 12.dp
+    val buttonCompact = 10.dp
+    val iconButton = 14.dp
+    val fab = 16.dp
 }
 
 /** Minimum touch target for every interactive element. */

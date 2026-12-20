@@ -31,7 +31,8 @@ class PressWashTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @Test fun roundButtonWashStaysInsideTheCircleOnDark() {
+    /** 2.1.0 buttons (N-340): the icon button is a rounded square (14 dp corners); its press stays inside them. */
+    @Test fun iconButtonWashStaysInsideItsCornersOnDark() {
         compose.setContent {
             QeftoTheme(dark = true) {
                 Box(Modifier.fillMaxSize().background(QeftoColors.Background), contentAlignment = Alignment.Center) {
@@ -41,17 +42,17 @@ class PressWashTest {
         }
         val button = compose.onNodeWithContentDescription("Settings")
         val box = button.fetchSemanticsNode().boundsInWindow
-        val corner = box.left.toInt() + 12 to box.top.toInt() + 12
+        val corner = box.left.toInt() + 4 to box.top.toInt() + 4
         val inside = box.center.x.toInt() to box.center.y.toInt() + 30
         val idle = window()
         button.performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(400)
         val pressed = window()
-        // 12 px in from the corner of the 144 px (48 dp) touch box: inside the pressed square, outside the circle.
-        assertEquals("corner outside the circle keeps the page colour",
+        // 4 px in from the corner of the 144 px (48 dp) touch box: outside the 42 px (14 dp) rounded corner.
+        assertEquals("the corner outside the rounded square keeps the page colour",
             idle.getPixel(corner.first, corner.second), pressed.getPixel(corner.first, corner.second))
-        // The wash still shows inside the circle.
-        assertNotEquals("the circle answers the press",
+        // The press still shows inside it.
+        assertNotEquals("the button answers the press",
             idle.getPixel(inside.first, inside.second), pressed.getPixel(inside.first, inside.second))
     }
 

@@ -104,6 +104,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
+import dev.nostafobic.qefto.design.buttonClickable
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassChoiceChip
@@ -664,8 +665,9 @@ private fun ResumePill(at: Long, startOver: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
         // Start over is laid out first, so on the narrowest row the words give way, never the button.
         QeftoText("Resumed at ${mediaClock(at)}", Modifier.weight(1f, fill = false), style = Qefto.type.label, color = Color.White, maxLines = 1)
+        // 2.1.0 buttons (N-340): no squish. Its round ends stay: it sits inside the note's own round ends.
         Box(Modifier.background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(50))
-            .qeftoClickable(label = "Start over from the beginning", shape = RoundedCornerShape(50), onClick = startOver)
+            .buttonClickable(RoundedCornerShape(50), label = "Start over from the beginning", ink = Color.White, onClick = startOver)
             .padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.xs)) {
             QeftoText("Start over", style = Qefto.type.label, color = Color.White, maxLines = 1)
         }
@@ -713,11 +715,13 @@ private fun UpNextCard(card: UpNext.Card?, actions: PlayerActions, modifier: Mod
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                Box(Modifier.weight(1f).background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(50))
-                    .qeftoClickable(label = "Cancel up next", shape = RoundedCornerShape(50)) { actions.cancelNext() }
+                // 2.1.0 buttons (N-340): rounded rectangles that tint when pressed (were squishing pills).
+                val key = RoundedCornerShape(QeftoRadius.button)
+                Box(Modifier.weight(1f).background(Color.White.copy(alpha = 0.14f), key)
+                    .buttonClickable(key, label = "Cancel up next", ink = Color.White) { actions.cancelNext() }
                     .padding(vertical = QeftoSpace.s), contentAlignment = Alignment.Center) { QeftoText("Cancel", style = Qefto.type.label, color = Color.White) }
-                Box(Modifier.weight(1f).background(Color.White, RoundedCornerShape(50))
-                    .qeftoClickable(label = "Play the next video now", shape = RoundedCornerShape(50)) { actions.playNext() }
+                Box(Modifier.weight(1f).background(Color.White, key)
+                    .buttonClickable(key, label = "Play the next video now", ink = Color(0xFF0E0E10)) { actions.playNext() }
                     .padding(vertical = QeftoSpace.s), contentAlignment = Alignment.Center) { QeftoText("Play now", style = Qefto.type.label, color = Color(0xFF0E0E10)) }
             }
         }
@@ -995,12 +999,12 @@ internal fun repeatLabel(mode: Int) = when (mode) {
     else -> "Repeat off"
 }
 
-/** A glass pill with an icon, for player settings that open the options sheet. */
+/** A glass chip with an icon, for player settings that open the options sheet (2.1.0, N-340: a compact rounded rectangle). */
 @Composable
 internal fun PlayerChip(@DrawableRes icon: Int, text: String, active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(50)
+    val shape = RoundedCornerShape(QeftoRadius.buttonCompact)
     Row(
-        modifier.heightIn(min = 40.dp).qeftoClickable(label = text, shape = shape, onClick = onClick)
+        modifier.heightIn(min = 40.dp).buttonClickable(shape, label = text, onClick = onClick)
             .glass(shape, if (active) GlassStyle.Tinted else Qefto.glass)
             .padding(horizontal = QeftoSpace.m + 2.dp),
         verticalAlignment = Alignment.CenterVertically,

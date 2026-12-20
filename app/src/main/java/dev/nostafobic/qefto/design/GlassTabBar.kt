@@ -216,8 +216,9 @@ fun GlassTabBar(
                         .flyTarget(fly, "tab:${tab.key}")
                         // beta84: the tab in the grown pill grows with it.
                         .graphicsLayer { val g = if (tab.key == latestShown.value) 1f + 0.14f * zoom.value else 1f; scaleX = g; scaleY = g }
-                        .liquidPress(source, 0.9f)
+                        // 2.1.0 buttons (N-340): a press tints the tab inside its pill instead of squishing it.
                         .clip(pill)
+                        .buttonFeedback(rememberButtonPress(source), pill, QeftoColors.White)
                         .selectable(
                             selected = tab.key == selected,
                             onClick = { if (tab.key != selected) QeftoHaptics.select(view) else QeftoHaptics.tap(view); onSelect(tab.key) },

@@ -278,21 +278,12 @@ internal fun chromeRim(p: QeftoPalette): Pair<Color, Color> =
     else Color.White.copy(alpha = 0.9f) to Color.White.copy(alpha = 0.35f)
 
 /**
- * rc11: the top bar's round buttons and pills (owner's Cloud example: the moon and the profile pill as glass). They sit
- * on the solid strip that keeps pages from showing through the top bar (beta21), so nothing is blurred behind them:
- * the theme's colour, thinned over the page colour, with the chrome's hairline of light.
+ * rc11: the top bar's buttons and pills (owner's Cloud example: the moon and the profile pill as glass). 2.1.0 buttons
+ * (N-340): they are glass buttons ([buttonSurface]); with live blur the top bar has no solid strip (rc22), so the page
+ * scrolled under it shows through them blurred for real ([BUTTON_BLUR]); without it, the frosted tint over the strip.
  */
-fun Modifier.chromeTint(shape: Shape): Modifier = composed {
-    val p = LocalPalette.current
-    val (top, bottom) = chromeRim(p)
-    // 2.1.0 rc3 list part 7: in a light-card theme the top bar's buttons are the page's raised dark (its well), so the
-    // light icons on them keep reading; the card colour thinned over the dark page would be a grey under them.
-    this.clip(shape).background(if (p.cards != null) p.well else p.surface.copy(alpha = CHROME_TINT), shape)
-        .border(CHROME_RIM, Brush.verticalGradient(listOf(top, bottom)), shape)
-}
+fun Modifier.chromeTint(shape: Shape): Modifier = this.buttonSurface(ButtonTone.Glass, shape, live = true)
 
-/** How much of the theme's surface colour the top bar's buttons show over the page colour. */
-internal const val CHROME_TINT = 0.58f
 
 /**
  * rc7: a blur that also takes the colour out of what's behind ([drawFrost] with grey), so the notice card stays the same

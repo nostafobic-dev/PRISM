@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.design.ButtonKind
+import dev.nostafobic.qefto.design.buttonClickable
 import dev.nostafobic.qefto.design.ButtonRow
 import dev.nostafobic.qefto.design.CopyButton
 import dev.nostafobic.qefto.design.GlassButton
@@ -111,10 +112,11 @@ internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, onClick: () -> Unit) {
     val kept = remember { mutableStateOf(HubActivity("Hub", false, null)) }
     if (activity != null) kept.value = activity
     androidx.compose.animation.AnimatedVisibility(activity != null,
-        enter = TopMarkEnter + androidx.compose.animation.scaleIn(spring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.6f),
+        // 2.1.0 buttons (N-340): it grows in without overshooting.
+        enter = TopMarkEnter + androidx.compose.animation.scaleIn(spring(dampingRatio = 1f, stiffness = 520f), initialScale = 0.6f),
         exit = TopMarkExit + androidx.compose.animation.scaleOut(tween(160), targetScale = 0.7f)) {
         val now = kept.value
-        val pill = RoundedCornerShape(QeftoRadius.control)
+        val pill = RoundedCornerShape(QeftoRadius.buttonCompact)
         val said = when {
             now.progress != null -> "${now.label} of the files"
             now.live -> "Broadcasting"
@@ -125,8 +127,7 @@ internal fun HubIndicator(ui: HubMarkUi, gap: Dp = 0.dp, onClick: () -> Unit) {
         val hidden by animateFloatAsState(if (ui.open) 0f else 1f, tween(140), label = "Hub mark under its window")
         Row(
             Modifier.padding(end = gap).heightIn(min = 36.dp).anchorBounds { ui.at = it }.graphicsLayer { alpha = hidden }
-                .qeftoCombinedClickable(label = "Open the Hub tab", longLabel = "Show the hub's details", depth = 0.94f, shape = pill,
-                    onLongClick = { ui.open = true }, onClick = onClick)
+                .buttonClickable(pill, label = "Open the Hub tab", longLabel = "Show the hub's details", onLongClick = { ui.open = true }, onClick = onClick)
                 .semantics { contentDescription = said }
                 .chromeTint(pill).animateContentSize(spring(dampingRatio = 1f, stiffness = 420f))
                 .padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.xs),

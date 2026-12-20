@@ -147,12 +147,15 @@ fun Modifier.swipeShown(state: SwipeSwitch): Modifier = this.graphicsLayer {
 fun AccountChip(photo: ImageBitmap?, initials: String, ring: Color, label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     problem: Boolean = false, onStep: ((Int) -> Boolean)? = null) {
     val source = remember { MutableInteractionSource() }
+    val press = rememberButtonPress(source)
     val view = LocalView.current
     val swipe = rememberSwipeSwitch()
+    // 2.1.0 buttons (N-340): the photo stays round (a person's picture); a tap tints the circle round it, no ring or squish.
     Box(
-        modifier.size(MinTouch).tapPulse(source).liquidPress(source, 0.9f)
+        modifier.size(MinTouch)
             .swipeToSwitch(swipe, enabled = onStep != null) { onStep?.invoke(it) == true }
-            .clickable(source, remember { ShapedPressIndication(CircleShape) }, onClickLabel = label, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
+            .buttonFeedback(press, CircleShape, QeftoColors.White)
+            .clickable(source, null, onClickLabel = label, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {

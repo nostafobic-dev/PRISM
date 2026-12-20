@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +54,8 @@ import dev.nostafobic.qefto.cloud.unlockSafe
 import dev.nostafobic.qefto.cloud.unlockSafeWithFingerprint
 import dev.nostafobic.qefto.cloud.unlockSafeWithRecovery
 import dev.nostafobic.qefto.cloud.safeRecoverySaved
+import dev.nostafobic.qefto.design.QeftoRadius
+import dev.nostafobic.qefto.design.buttonClickable
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassDialog
@@ -187,7 +190,8 @@ private fun SafeLocked(cloud: Cloud, error: String, usePin: Boolean, choosePin: 
     val word = if (usePin) "PIN" else "password"
     // beta22: the fingerprint as on a Pixel's lock screen: thin ridges on the pad, no button around them.
     val fingerKey: @Composable () -> Unit = {
-        Box(Modifier.size(56.dp).qeftoClickable(label = "Unlock with fingerprint", shape = CircleShape) { finger?.invoke() },
+        // 2.1.0 buttons (N-340): a press tints a rounded square round it, as the pad's keys.
+        Box(Modifier.size(56.dp).buttonClickable(RoundedCornerShape(QeftoRadius.fab), label = "Unlock with fingerprint") { finger?.invoke() },
             contentAlignment = Alignment.Center) { QeftoIcon(R.drawable.ic_fingerprint, null, size = 38.dp, tint = QeftoColors.White) }
     }
     GlassPanel(spacing = QeftoSpace.m) {

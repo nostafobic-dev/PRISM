@@ -53,6 +53,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.nostafobic.qefto.design.buttonClickable
 import dev.nostafobic.qefto.design.softEdges
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.ButtonRow
@@ -170,7 +171,8 @@ internal fun JobsMark(jobs: List<WorkJob>, ui: JobsUi, gap: Dp = 0.dp) {
             val hidden by animateFloatAsState(if (ui.open) 0f else 1f, tween(140), label = "Jobs mark under its window")
             Box(
                 Modifier.size(36.dp).anchorBounds { ui.markAt = it }.graphicsLayer { alpha = hidden }
-                    .qeftoClickable(label = "Show what's running", depth = 0.9f, shape = CircleShape) { if (jobs.isNotEmpty()) ui.open = true }
+                    // 2.1.0 buttons (N-340): stays round (a progress ring); a press tints it, no squish.
+                    .buttonClickable(CircleShape, label = "Show what's running") { if (jobs.isNotEmpty()) ui.open = true }
                     .semantics { contentDescription = label }
                     .chromeTint(CircleShape)
                     .drawBehind {

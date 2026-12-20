@@ -72,6 +72,7 @@ import androidx.compose.ui.util.lerp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import dev.nostafobic.qefto.design.buttonClickable
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassDialog
@@ -83,8 +84,6 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoSpinner
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.qeftoClickable
-import dev.nostafobic.qefto.design.tapPulse
-import dev.nostafobic.qefto.design.tapPop
 import dev.nostafobic.qefto.design.liquidPress
 import androidx.compose.foundation.clickable
 import dev.nostafobic.qefto.design.rememberReducedMotion
@@ -307,14 +306,13 @@ private fun dateLine(time: Long): String {
 
 @Composable
 private fun ViewerKey(@DrawableRes icon: Int, label: String, caption: String?, onClick: () -> Unit) {
-    // beta27: each key ripples and its icon pops, so a tap visibly lands.
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    // 2.1.0 buttons (N-340): a tap tints the key's rounded rectangle (beta27's ring, the squish and the pop are gone).
     val view = LocalView.current
-    Column(Modifier.heightIn(min = 52.dp).tapPulse(source, RoundedCornerShape(50), Color.White).liquidPress(source, 0.88f)
-        .clickable(source, null, onClickLabel = label, role = androidx.compose.ui.semantics.Role.Button) { QeftoHaptics.tick(view); onClick() }
+    Column(Modifier.heightIn(min = 52.dp)
+        .buttonClickable(RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.button), label = label, ink = Color.White, haptic = false) { QeftoHaptics.tick(view); onClick() }
         .padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.xs), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
-        QeftoIcon(icon, null, size = 22.dp, tint = Color.White, modifier = Modifier.tapPop(source))
+        QeftoIcon(icon, null, size = 22.dp, tint = Color.White)
         if (caption != null) QeftoText(caption, style = Qefto.type.caption, color = Color.White.copy(alpha = 0.85f), maxLines = 1)
     }
 }

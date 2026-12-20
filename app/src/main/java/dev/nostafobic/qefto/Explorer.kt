@@ -54,6 +54,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.design.ButtonKind
+import dev.nostafobic.qefto.design.buttonClickable
 import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassChoiceChip
 import dev.nostafobic.qefto.design.GlassDialog
@@ -73,8 +74,6 @@ import dev.nostafobic.qefto.design.glassShadow
 import dev.nostafobic.qefto.design.liquidPress
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.qeftoCombinedClickable
-import dev.nostafobic.qefto.design.tapPop
-import dev.nostafobic.qefto.design.tapPulse
 import dev.nostafobic.qefto.files.FileKind
 import dev.nostafobic.qefto.files.FileSort
 import java.text.DateFormat
@@ -294,19 +293,19 @@ internal fun PlaceRow(@DrawableRes icon: Int, title: String, detail: String?, on
 
 @Composable
 internal fun androidx.compose.foundation.layout.RowScope.ActionKey(@DrawableRes icon: Int, label: String, enabled: Boolean, danger: Boolean = false, onClick: () -> Unit) {
-    val pill = RoundedCornerShape(50)
     val shown by androidx.compose.animation.core.animateFloatAsState(if (enabled) 1f else 0.35f, label = "Action")
-    // beta27: a tap ripples and pops the icon, so it's clear it landed. beta53: a smaller ring, which stays inside the
-    // bar's 6 dp edge instead of being cut by it.
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    // 2.1.0 buttons (N-340): a tap tints the key's rounded rectangle (beta27's ring, the squish and the pop are gone).
     val view = androidx.compose.ui.platform.LocalView.current
+    val ink = if (danger) QeftoColors.Fault else QeftoColors.White
     Column(
-        Modifier.weight(1f).fillMaxHeight().tapPulse(source, pill, outset = 4.dp).liquidPress(source, 0.88f)
-            .clickable(source, null, enabled = enabled, onClickLabel = label, role = androidx.compose.ui.semantics.Role.Button) { dev.nostafobic.qefto.design.QeftoHaptics.tick(view); onClick() }
+        Modifier.weight(1f).fillMaxHeight()
+            .buttonClickable(RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.button), label = label, ink = ink, enabled = enabled, haptic = false) {
+                dev.nostafobic.qefto.design.QeftoHaptics.tick(view); onClick()
+            }
             .graphicsLayer { alpha = shown },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        QeftoIcon(icon, null, size = 22.dp, tint = if (danger) QeftoColors.Fault else QeftoColors.White, modifier = Modifier.tapPop(source))
+        QeftoIcon(icon, null, size = 22.dp, tint = ink)
         QeftoText(label, style = Qefto.type.caption, color = if (danger) QeftoColors.Fault else QeftoColors.Silver, maxLines = 1)
     }
 }
