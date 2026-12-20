@@ -1,6 +1,6 @@
 # QEFTO 2.1.0 release notes
 
-> **Draft, as of 2.1.0-rc4 (2026-12-19).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc4). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.1.0-rc5 (2026-12-20).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc5). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now QEFTO.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so QEFTO installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: QEFTO opens the "PRISM Cloud" channel with the same passphrase and renames it "QEFTO Cloud". A phone still on PRISM can't join a QEFTO hub (it's told to install QEFTO), and the other way round.
 
@@ -20,13 +20,21 @@ QEFTO 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Previous and Next** sit beside play/pause (a double tap still skips 10 seconds), and "Resumed at … · Start over" sits on the time's row.
 - **Phones pair by proving the code.** Typing a hub's address is now as safe as scanning its QR code, with no fingerprint to compare. The hub also has a name on your network, `qefto.local`, and a new default port, 31125.
 - **Tips.** A short walk the first time you open each side, a small pointer the first time something new is on screen, cards in a few pages, and now and then a tip about something QEFTO can do, never for what you already use. Guide takes you there and rings the spot; You → Tips turns them all off.
-- **Modern fonts** for Matcha, Murano, Gallery, Obsidian, Indigo and Cognac (their serif titles looked old).
+- **Modern fonts** for Matcha and Murano (their serif titles looked old).
+- **Effects** (You → Style): **Auto** (the default), **High**, **Balanced** or **Basic**. Auto lowers the costly glass effects (live blur, shadows, light edges) when QEFTO's frames are slow to draw, the phone runs hot, memory is low or battery saver is on, and raises them again once things are smooth; the other three keep the level you pick. Basic has no live blur anywhere.
+- **Show the walks again** (You → Tips) brings back each side's first-visit walk.
 - **The cloud mark on videos and photos.** Files › Videos and Images show which ones are already in your cloud, as documents did.
 - **Your cloud is called QEFTO Cloud.** Once QEFTO opens it, the "PRISM Cloud" channel is renamed "QEFTO Cloud" and its description says QEFTO. A name or description you gave it yourself stays, and PRISM still finds the renamed channel.
 
 ### A calmer, more consistent look
 
-- **New night themes' colours.** Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate: a near-black page, cards in the theme's own colour and one bold accent, titles in the text colour, and calmer status colours. The Safe card is a plain card with a coloured lock in every theme.
+- **New night themes.** Night has six themes, like the day: Dark and five new ones, **Orchid**, **Cobalt**, **Espresso**, **Radar** and **Jade**, each a dark page with light cards (dark words on them) and one bold colour for buttons. Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate are gone (QEFTO opens in Dark if one was yours). Calmer status colours, and the Safe card is a plain card with a coloured lock in every theme.
+- **Fewer day themes:** Crema and Gallery are gone (QEFTO opens in Light if one was yours). Day has Light, Linen, Matcha, Zest, Murano and Pitlane.
+- **Changing the theme:** the theme's card lifts out of You and opens over the screen into the new theme.
+- **Buttons are rounded rectangles in frosted glass**, not bubbles: pressing tints them with a ripple from your finger instead of a squish and a pop; icon buttons are rounded squares; the main button stays solid in your theme's bold colour.
+- **Blur behind pop-ups** stays while you're away from QEFTO and comes back without a flash; a pop-up over another blurs that one.
+- **Soft edges** where content scrolls inside a box (pop-ups, the player's page, the hub and jobs windows, folder lists).
+- **The spotlight** in walks and Guide is a soft white ring glowing in your theme's colour, a circle round a tab; **the jobs mark** grows in and fades out where it stands.
 - **Still pages.** No more moving glows or sheen behind the pages, in any theme. Night themes have no paper texture; by day it's finer and fainter.
 - **Titles as they're spelled,** in the text colour: no more capitals in Crema, Zest, Pitlane, Gallery, Obsidian and Slate.
 - **One filled button per card,** so the main action is clear (on the Hub card: Start, or Connect once you've typed an address and code).

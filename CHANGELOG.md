@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2.1.0-rc5 · not built yet
+## 2.1.0-rc5 · 2026-12-20 · test build
 
 Your rc3 bug list (2026-12-19), parts 4–7, then one APK after your bubble-effect prompt. **Part 4:** the blur behind pop-ups (item 2) and soft edges where content scrolls (item 4). **Part 5:** the spotlight's ring (item 3), the ring round a tab (item 15) and the jobs mark's motion (item 14). **Part 6:** Crema and Gallery removed, the theme change's grow (item 13) and Show the walks again. **Part 7:** your five night themes, with light cards (the rest of item 13). **Buttons (2026-12-20):** your button prompt (Material shapes, frosted glass, no bubble); **Effects (2026-12-20):** your adaptive quality prompt, as You → Style → Effects.
 
