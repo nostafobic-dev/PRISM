@@ -148,7 +148,7 @@ class Rc30Test {
         assertTrue("the last move is ${steps[lastMove]} px (before it ${steps[lastMove - 1]} px)", steps[lastMove] < 0.5f)
     }
 
-    @Test fun cardsOfOneSizeShareTheirShadowAndALiftIsMadeOnlyWhenPressed() {
+    @Test fun cardsOfOneSizeShareTheirShadowAndAPressMakesNoOther() {
         val before = Shadows.count
         compose.setContent {
             QeftoTheme(look = QeftoLooks.of("light")) {
@@ -164,7 +164,8 @@ class Rc30Test {
         compose.onNodeWithTag("lift").performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(400)
         drawn()
-        assertEquals("the lift's shadow, once it shows", 2, Shadows.count - before)
+        // N-350: a held card lifts no more, so pressing makes no second shadow.
+        assertEquals("no lift's shadow while held", 1, Shadows.count - before)
         compose.onNodeWithTag("lift").performTouchInput { up() }
     }
 

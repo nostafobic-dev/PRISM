@@ -2,6 +2,22 @@
 
 Newest first.
 
+## 2.1.0 · not built yet
+
+**No squish on cards and rows (your ask after rc8, after the before/after pictures)**
+- Cards, rows and tiles no longer shrink under your finger or spring back past their size: Files' Photos and Videos tiles, file and folder rows, Library rows, video cards, settings and choice rows, menu items and the options of a drop-down, the side picker, the theme and icon tiles, the mini player, albums, the Safe card. They tint under your finger with a soft ripple from where you touched, as the buttons do since rc8, and fade back when you let go.
+- A held card no longer grows a shadow under it.
+- Photos and videos in the grid darken a little under your finger instead of shrinking.
+- Selecting files: a picked file row keeps its size; its tick comes in without bouncing. A picked photo or video card still sits a little smaller (so you can see what's picked), now easing there without the bounce.
+- Unchanged: the light tick you feel on every tap, the chosen theme's ring, the tab bar.
+
+**Test this**
+- Files: hold the Videos tile: it tints where your finger is and stays the same size, with no shadow rising under it; let go, it fades back without bouncing. The same on a file row and on You's rows (Night, Motion…).
+- Media → Library: hold a row, then a video card: no shrinking, a tint instead.
+- Files → Images: hold a photo: it darkens slightly and doesn't shrink. Hold one until selecting starts, then tap a few: each picked photo shrinks a little and its tick comes in smoothly, without a bounce.
+- Files → a folder: hold a file to select, tap another: the row stays its size and the tick comes in smoothly.
+- With a keyboard or TalkBack, a focused card shows a ring as buttons do.
+
 ## 2.1.0-rc8 · 2026-12-20 · test build
 
 **Buttons without the air bubble (your ask after rc7, with your buttons prompt again)**

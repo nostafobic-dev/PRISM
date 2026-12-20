@@ -103,7 +103,9 @@ class Rc26UiTest {
         return sum / n
     }
 
-    @Test fun aLiftingCardsShadowStaysOutsideASeeThroughCard() {
+    // N-350 (the owner: no squish on cards and rows): a held card no longer lifts (beta78) or sinks (rc6); rc26's test of
+    // where its rising shadow fell now checks that none rises.
+    @Test fun aHeldCardCastsNoNewShadow() {
         val look = mutableStateOf("orchid")
         val lift = mutableStateOf(true)
         val source = MutableInteractionSource()
@@ -151,12 +153,9 @@ class Rc26UiTest {
             // Inside: the card's middle, well within it even once it has sunk. The lift mustn't darken it.
             val inside = area(flat, 360, 480, 80, 331) - area(lifted, 360, 480, 80, 331)
             assertTrue("$theme: nothing darker shows inside the held card (${"%.2f".format(inside)})", abs(inside) < 1.0)
-            // Outside, just below it: the shadow is there. A shadow is black over the page: on a night theme's near-black
-            // page (2.1.0 part 2: no glows lighten it any more) it can only take a few levels off, so there it must take
-            // at least 4 % of the page's brightness; by day 1.5 levels, as before.
-            val below = area(flat, 542, 556) - area(lifted, 542, 556)
-            val need = if (QeftoLooks.of(theme).dark) 0.04 * area(flat, 542, 556) else 1.5
-            assertTrue("$theme: the held card casts its shadow below it (${"%.2f".format(below)}, needs ${"%.2f".format(need)})", below > need)
+            // Outside, just below it: the page as it is at rest (rc26's lift darkened it by 1.5 levels or more).
+            val below = area(resting, 542, 556) - area(lifted, 542, 556)
+            assertTrue("$theme: no shadow rises below the held card (${"%.2f".format(below)})", abs(below) < 0.5)
             // Let go, it's gone.
             val back = area(letGo, 542, 556) - area(resting, 542, 556)
             assertTrue("$theme: let go, the shadow is gone (${"%.2f".format(back)})", abs(back) < 0.5)

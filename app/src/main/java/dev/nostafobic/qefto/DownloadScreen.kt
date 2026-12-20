@@ -263,7 +263,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
                 playlist.entries.forEach { entry ->
                     val on = entry.url in picked
                     Row(
-                        // rc6 (owner's item 10): the row squishes and ticks like every other tappable surface.
+                        // rc6 (owner's item 10): the row ticks like every other tappable surface (N-350: it tints, no squish).
                         Modifier.fillMaxWidth().qeftoClickable(role = Role.Checkbox, depth = dev.nostafobic.qefto.design.QeftoMotion.PressDepthLarge,
                             shape = RoundedCornerShape(10.dp)) { picked = if (on) picked - entry.url else picked + entry.url }
                             .padding(vertical = QeftoSpace.xs),

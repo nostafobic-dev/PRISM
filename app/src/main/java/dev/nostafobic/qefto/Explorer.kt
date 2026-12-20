@@ -71,7 +71,6 @@ import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.entrance
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.glassShadow
-import dev.nostafobic.qefto.design.liquidPress
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.qeftoCombinedClickable
 import dev.nostafobic.qefto.files.FileKind
@@ -109,9 +108,12 @@ internal fun entryDetail(context: android.content.Context, folder: Boolean, size
     return listOf(size, date).filter { it.isNotBlank() }.joinToString(" · ")
 }
 
+/** N-350: how long a picked row's check and wash take to come in. */
+internal const val PICK_MS = 200
+
 /**
  * One file or folder in an explorer: preview or icon, name with its marks, and [detail]. Hold to select; while
- * selecting, a check pops in on the preview and the row sinks a touch. [thumb] loads a preview (keyed by [thumbKey]).
+ * selecting, a check comes in on the preview (N-350: the row no longer sinks). [thumb] loads a preview (keyed by [thumbKey]).
  */
 @Composable
 internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, folder: Boolean, selecting: Boolean, selected: Boolean,
@@ -119,13 +121,13 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
     bounds: ((androidx.compose.ui.geometry.Rect) -> Unit)? = null, description: String = detail, opening: Opening? = null,
     marks: @Composable RowScope.() -> Unit = {}) {
     val shape = RoundedCornerShape(QeftoRadius.tile)
-    // beta22: a picked row sinks a touch and its check pops in on a spring.
+    // beta22: a picked row sank a touch and its check popped in on a bouncy spring. N-350 (the owner: no squish on cards
+    // and rows): the row keeps its size and its check grows in on the buttons' curve, without overshooting.
     val pick by androidx.compose.animation.core.animateFloatAsState(if (selecting && selected) 1f else 0f,
-        androidx.compose.animation.core.spring(dampingRatio = 0.5f, stiffness = 520f), label = "Pick")
+        androidx.compose.animation.core.tween(PICK_MS, easing = dev.nostafobic.qefto.design.ButtonEase), label = "Pick")
     val label = if (selecting) "$name, ${if (selected) "selected" else "not selected"}" else if (folder) "Open folder $name" else name
     Row(
         Modifier.entrance().fillMaxWidth()
-            .graphicsLayer { val s = 1f - 0.018f * pick; scaleX = s; scaleY = s }
             .then(if (onLongClick != null) Modifier.qeftoCombinedClickable(label = label, longLabel = "Select", depth = QeftoMotion.PressDepthLarge,
                 shape = shape, onLongClick = onLongClick, onClick = onClick)
                 else Modifier.qeftoClickable(label = label, depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = onClick))

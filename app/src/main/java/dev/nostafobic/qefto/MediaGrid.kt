@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -293,10 +294,16 @@ private fun DayHeader(day: Long, list: List<GridTile>, selecting: Boolean, selec
     }
 }
 
+/** N-350: how dark a pressed tile's picture goes (it shrank instead). */
+private const val TILE_PRESS_SCRIM = 0.16f
+
 @Composable
 private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, touch: MediaGridTouch, tap: () -> Unit, hold: () -> Unit) {
     val picture by produceState<Bitmap?>(null, tile.key) { value = runCatching { tile.picture() }.getOrNull() }
-    val pick by animateFloatAsState(if (selecting && selected) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 520f), label = "Pick")
+    // N-350 (the owner: no squish on cards and rows): a picked tile still sits smaller (the selection reads as in a photo
+    // gallery) but eases there on the buttons' curve instead of bouncing; a press darkens the picture, nothing shrinks.
+    val pick by animateFloatAsState(if (selecting && selected) 1f else 0f,
+        androidx.compose.animation.core.tween(PICK_MS, easing = dev.nostafobic.qefto.design.ButtonEase), label = "Pick")
     val press by animateFloatAsState(if (touch.pressed == tile.key) 1f else 0f, spring(dampingRatio = 1f, stiffness = 900f), label = "Press")
     val ring by animateFloatAsState(if (selecting) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "Ring")
     // 2.0.1 part 5 (item 21): while the viewer shows this picture, its tile is an empty block in the page's background,
@@ -313,10 +320,12 @@ private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, tou
         .clip(RoundedCornerShape(12.dp)).background(if (pick > 0f) QeftoColors.Accent.copy(alpha = 0.14f * pick) else Color.Transparent)) {
         Box(Modifier.fillMaxSize().graphicsLayer {
             val landing = if (touch.opened == tile.key) touch.landing.value else 1f
-            val s = (1f - 0.14f * pick) * (1f - 0.04f * press) * landing
+            val s = (1f - 0.14f * pick) * landing
             scaleX = s; scaleY = s
             shape = RoundedCornerShape((12 + 6 * pick).dp); clip = true
-        }.background(QeftoColors.Well)) {
+        }.background(QeftoColors.Well)
+            // N-350: the press darkens the picture (it shrank 4 %), read while drawing.
+            .drawWithContent { drawContent(); if (press > 0.005f) drawRect(Color.Black.copy(alpha = TILE_PRESS_SCRIM * press)) }) {
             val image = picture
             if (image != null) dev.nostafobic.qefto.design.FadeInImage(image, Modifier.fillMaxSize())
             else QeftoIcon(if (tile.video) R.drawable.ic_video else R.drawable.ic_photo, null, size = 22.dp, tint = QeftoColors.Faint,

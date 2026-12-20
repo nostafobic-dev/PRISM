@@ -771,12 +771,15 @@ fun GlassSelect(
                 Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
                     items.forEach { (key, title) ->
                         val active = key == value
-                        // rc6 (owner's item 10): a choice squishes under the finger like every other row.
+                        // rc6 (owner's item 10) squished a choice under the finger; N-350: it tints and ripples as the
+                        // buttons do, and keeps its size.
                         val press = remember { MutableInteractionSource() }
+                        val option = RoundedCornerShape(16.dp)
                         Row(
-                            Modifier.fillMaxWidth().heightIn(min = MinTouch).liquidPress(press, QeftoMotion.PressDepthLarge).clip(RoundedCornerShape(16.dp))
+                            Modifier.fillMaxWidth().heightIn(min = MinTouch).clip(option)
                                 .then(if (active) Modifier.background(QeftoColors.Well) else Modifier)
-                                .selectable(active, role = Role.RadioButton, interactionSource = press, indication = PressIndication) {
+                                .buttonFeedback(rememberButtonPress(press), option, QeftoColors.White)
+                                .selectable(active, role = Role.RadioButton, interactionSource = press, indication = null) {
                                     QeftoHaptics.select(view); open = false; onChoice(key)
                                 }
                                 .padding(horizontal = QeftoSpace.m),

@@ -63,7 +63,7 @@ import java.time.Duration
 import javax.net.ssl.SSLContext
 
 /**
- * rc6: the owner's rc2 test list, batch D (item 10, N-251): everything tappable squishes, a light tick on every tap,
+ * rc6: the owner's rc2 test list, batch D (item 10, N-251): everything tappable squishes (until N-350), a light tick on every tap,
  * and a page that changes slides in from its side (Hub → Share → Send's kinds first).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -123,7 +123,8 @@ class Rc6Test {
         assertEquals(emptyList<Int>(), buzzOf { compose.onNodeWithText("Save").performClick() })
     }
 
-    @Test fun cardsSinkUnderTheFingerInsteadOfGrowing() {
+    // N-350 (the owner after rc8: "remove the squish on cards and rows"): rc6's sink is gone; a held card keeps its size.
+    @Test fun cardsKeepTheirSizeUnderTheFinger() {
         compose.setContent {
             QeftoTheme(dark = true) {
                 Column(Modifier.fillMaxSize().background(QeftoColors.Background).padding(QeftoSpace.l)) {
@@ -138,12 +139,10 @@ class Rc6Test {
         compose.mainClock.advanceTimeBy(400)
         val pressed = compose.onNodeWithText("Images").getBoundsInRoot()
         card.performTouchInput { up() }
-        // The title sits at the card's left, so it moves towards the card's middle as the card sinks (it moved out
-        // when the card grew), and it shrinks with it.
-        assertTrue("pressed: $pressed, at rest: $rest", pressed.left > rest.left && (pressed.right - pressed.left) < (rest.right - rest.left))
+        assertEquals("pressed: $pressed, at rest: $rest", rest.left.value, pressed.left.value, 0.5f)
+        assertEquals(rest.right.value, pressed.right.value, 0.5f)
         compose.mainClock.advanceTimeBy(1_000)
-        val back = compose.onNodeWithText("Images").getBoundsInRoot()
-        assertEquals(rest.left.value, back.left.value, 0.5f)
+        assertEquals(rest.left.value, compose.onNodeWithText("Images").getBoundsInRoot().left.value, 0.5f)
     }
 
     @Test fun aSeriesGlidesInFromTheRightAndBackFromTheLeft() {

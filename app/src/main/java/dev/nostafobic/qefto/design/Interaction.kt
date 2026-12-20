@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -55,8 +56,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
- * Motion spec for touch (docs/DESIGN.md → Interaction). One place for the press "squish" and its springs, so
- * every control in QEFTO reacts to a finger the same way.
+ * Motion spec for touch (docs/DESIGN.md → Interaction). The press "squish" and its springs; N-350: nothing presses
+ * with them any more (cards and rows tint as buttons do). The depths stay for the callers that still name them, and
+ * the springs for the motion styles' tests.
  */
 object QeftoMotion {
     /** How far a pressed control sinks: buttons and chips. */
@@ -144,73 +146,39 @@ object QeftoHaptics {
     fun set(context: android.content.Context, on: Boolean) { enabled = on; prefs(context).edit().putBoolean("on", on).apply() }
 }
 
-/**
- * The liquid press: while pressed the element sinks to [depth]; released, it springs back with a little overshoot.
- * The scale is applied in a graphics layer read during placement, so pressing never recomposes anything.
+/*
+ * N-350 (the owner after rc8: "remove the squish on cards and rows", after a before/after preview): the liquid press is
+ * gone. Cards, rows and tiles sank to [QeftoMotion.PressDepth]/[QeftoMotion.PressDepthLarge] under the finger and
+ * sprang back past their size (rc6's "everything tappable squishes", N-251), and a lifting card's shadow rose under it
+ * (beta78). They now answer as the buttons do since N-340: [buttonFeedback]'s tint and ripple from the finger, in the
+ * card's words colour, and nothing changes size or casts a new shadow.
  */
-fun Modifier.liquidPress(source: InteractionSource, depth: Float = QeftoMotion.PressDepth): Modifier =
-    this then LiquidPressElement(source, depth)
 
-private data class LiquidPressElement(val source: InteractionSource, val depth: Float) : ModifierNodeElement<LiquidPressNode>() {
-    override fun create() = LiquidPressNode(source, depth)
-    override fun update(node: LiquidPressNode) { node.update(source, depth) }
-}
-
-private class LiquidPressNode(private var source: InteractionSource, private var depth: Float) : Modifier.Node(), LayoutModifierNode {
-    private val scale = Animatable(1f)
-    private var job: Job? = null
-
-    override fun onAttach() = listen()
-
-    fun update(source: InteractionSource, depth: Float) {
-        this.depth = depth
-        if (source != this.source) { this.source = source; if (isAttached) listen() }
-    }
-
-    private fun listen() {
-        job?.cancel()
-        job = coroutineScope.launch {
-            val presses = mutableListOf<PressInteraction.Press>()
-            source.interactions.collect { interaction ->
-                when (interaction) {
-                    is PressInteraction.Press -> presses += interaction
-                    is PressInteraction.Release -> presses -= interaction.press
-                    is PressInteraction.Cancel -> presses -= interaction.press
-                    else -> return@collect
-                }
-                val down = presses.isNotEmpty()
-                // beta70: the chosen motion style sinks deeper or shallower and springs back its own way.
-                launch { scale.animateTo(if (down) QeftoStyle.motion.depth(depth) else 1f, if (down) QeftoMotion.pressIn else QeftoMotion.pressOut) }
-            }
-        }
-    }
-
-    override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult {
-        val placeable = measurable.measure(constraints)
-        return layout(placeable.width, placeable.height) {
-            placeable.placeWithLayer(0, 0) { val s = scale.value; scaleX = s; scaleY = s }
-        }
-    }
-}
+/** The ripple's and tint's colour on a card or row: the card's words (on the night sets' light cards, their dark words). */
+@Composable
+@ReadOnlyComposable
+private fun pressInk(): Color = LocalPalette.current.card.ink
 
 /**
- * QEFTO's clickable: liquid press + the soft white wash + a light tick (rc6: on by default). Use it instead of `clickable` for any
- * tappable surface so the whole app answers touch the same way.
+ * QEFTO's clickable: the buttons' press (a tint and a ripple from the finger, [buttonFeedback]; N-350: no squish) + a light
+ * tick (rc6: on by default). Use it instead of `clickable` for any tappable surface so the whole app answers touch the same
+ * way.
  */
 fun Modifier.qeftoClickable(
     enabled: Boolean = true,
     role: Role = Role.Button,
     label: String? = null,
-    depth: Float = QeftoMotion.PressDepth,
+    /** N-350: no longer used (nothing sinks); kept so the callers that set it needn't change. */
+    @Suppress("UNUSED_PARAMETER") depth: Float = QeftoMotion.PressDepth,
     /** rc6: a light tick on the tap ([QeftoHaptics.tapped]); off only where something else answers the finger. */
     haptic: Boolean = true,
-    /** The visible surface's shape, so the press wash stays inside it even when the clip comes later in the chain. */
+    /** The visible surface's shape, so the press tint stays inside it even when the clip comes later in the chain. */
     shape: Shape = RectangleShape,
     /**
-     * beta78 (owner: "cards lift slightly on press"): a card's shadow deepens under the finger. rc6 (N-251: everything
-     * tappable squishes): it sinks like the other large surfaces instead of growing.
+     * beta78 (owner: "cards lift slightly on press"): a card's shadow deepened under the finger; rc6 (N-251) made it sink
+     * as well. N-350: neither; no longer used, kept so the callers that set it needn't change.
      */
-    lift: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") lift: Boolean = false,
     /** rc10: the press stream, when the caller draws its own feedback too (the notice buttons' glow). */
     interactions: MutableInteractionSource? = null,
     onClick: () -> Unit,
@@ -218,10 +186,8 @@ fun Modifier.qeftoClickable(
     val own = remember { MutableInteractionSource() }
     val source = interactions ?: own
     val view = LocalView.current
-    val indication = remember(shape) { if (shape === RectangleShape) PressIndication else ShapedPressIndication(shape) }
-    // rc26: the lift's shadow sinks with the card (inside its press layer), so it hugs the card's edge.
-    this.liquidPress(source, if (lift) QeftoMotion.PressDepthLarge else depth).then(if (lift) Modifier.pressShadow(source, shape) else Modifier)
-        .clickable(source, indication, enabled = enabled, onClickLabel = label, role = role) {
+    this.buttonFeedback(rememberButtonPress(source), shape, pressInk())
+        .clickable(source, null, enabled = enabled, onClickLabel = label, role = role) {
         if (haptic) QeftoHaptics.tapped(view, onClick) else onClick()
     }
 }
@@ -234,15 +200,15 @@ fun Modifier.qeftoClickable(
 fun Modifier.qeftoCombinedClickable(
     label: String? = null,
     longLabel: String? = null,
-    depth: Float = QeftoMotion.PressDepth,
+    /** N-350: no longer used (nothing sinks); kept so the callers that set it needn't change. */
+    @Suppress("UNUSED_PARAMETER") depth: Float = QeftoMotion.PressDepth,
     shape: Shape = RectangleShape,
     onLongClick: () -> Unit,
     onClick: () -> Unit,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
     val view = LocalView.current
-    val indication = remember(shape) { if (shape === RectangleShape) PressIndication else ShapedPressIndication(shape) }
-    this.liquidPress(source, depth).combinedClickable(source, indication, onClickLabel = label, onLongClickLabel = longLabel, role = Role.Button,
+    this.buttonFeedback(rememberButtonPress(source), shape, pressInk()).combinedClickable(source, null, onClickLabel = label, onLongClickLabel = longLabel, role = Role.Button,
         onLongClick = { QeftoHaptics.longPress(view); onLongClick() }, onClick = { QeftoHaptics.tapped(view, onClick) })
 }
 
@@ -364,21 +330,6 @@ fun StateDot(color: Color, key: Any?, modifier: Modifier = Modifier) {
         drawCircle(c.copy(alpha = 0.22f), radius = size.minDimension * 0.8f)
         drawCircle(c, radius = size.minDimension / 2.6f)
     })
-}
-
-/**
- * beta78: a card's shadow deepens while it's pressed (rc6: while the card sinks, [qeftoClickable]'s `lift`).
- * rc26 (owner: "when I click a button and swipe, a rectangular box shadow appears inside the button … the default dark
- * mode doesn't have this bug"): it was Android's elevation shadow, which takes the card as solid and leaves a box
- * inset from its corners; through the see-through glass themes' cards (the Photos and Videos tiles, albums) that box
- * showed while a finger rested on the card, as at the start of a swipe. Now it's [glassShadow], drawn only outside
- * the card, faded in by the press and read at draw.
- */
-fun Modifier.pressShadow(source: InteractionSource, shape: Shape): Modifier = composed {
-    val pressed = source.collectIsPressedAsState()
-    val rise = androidx.compose.animation.core.animateFloatAsState(if (pressed.value) 1f else 0f,
-        spring(dampingRatio = 0.6f, stiffness = 500f), label = "Lift")
-    Modifier.glassShadow(shape, blur = 14.dp, drop = 6.dp, color = Color.Black.copy(alpha = 0.32f), alpha = { rise.value })
 }
 
 /**
