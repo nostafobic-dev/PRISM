@@ -86,6 +86,7 @@ Codex and Claude sessions may overlap. This log is how they stay in step, and ho
 
 ### Entries
 
+- 2026-12-20 UTC · `011tLBP33LiRmmtk8yDE2rFd` · 2.1.0-rc7 · All five APKs sent (the owner's ask); `release_note.md` gets a "Check your download" section with rc7's SHA-256s and the signing certificate (replace the table with the final build's sums at release). Nothing in progress here.
 - 2026-12-20 UTC · `011tLBP33LiRmmtk8yDE2rFd` · 2.1.0-rc7 · **Built and sent** on `main`: versionCode 358, `2.1.0-rc7`, signed with the owner's key (SHA-256 `66:8D:15…F4:2F`); full suite 964 tests, 0 failures, 1 skipped; `:app:lintDebug :app:assembleRelease` pass; `release_note.md` as of rc7. The arm64 APK went to the owner as `QEFTO-2.1.0-rc7-arm64-v8a.apk`. The files in this session's Started entry are free again. Nothing in progress here. Next: the owner's rc7 test.
 - 2026-12-20 UTC · `011tLBP33LiRmmtk8yDE2rFd` · 2.1.0-rc7 · **Started** on `main` (the owner: "Build rc7"): version 358 `2.1.0-rc7`, full suite, `:app:lintDebug :app:assembleRelease` signed with the owner's key, APK to the owner. **In progress here: please leave `app/build.gradle.kts`, CHANGELOG and `release_note.md` to this session.**
 - 2026-12-20 UTC · `011tLBP2upXnwdoiwSZwCUxC` · after rc6 · **Done and pushed** on `main` (N-348): the download folder renamed to Qefto (the owner's ask), README's acronym gone. Full suite 964 tests, 0 failures, 1 skipped. Nothing in progress here.

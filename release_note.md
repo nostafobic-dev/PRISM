@@ -70,3 +70,23 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 ## Install
 
 Download `QEFTO-2.1.0-…-arm64-v8a.apk` (or the universal APK if you're not sure) and install it. It installs beside PRISM, signed with the same key; once Qefto has your cloud, you can uninstall PRISM. Android 11 or newer.
+
+## Check your download
+
+SHA-256 of each APK of **2.1.0-rc7** (versionCode 358). These change with every build: the final release lists its own.
+
+| File | SHA-256 |
+|---|---|
+| `QEFTO-2.1.0-rc7-arm64-v8a.apk` | `969222b91ef9dd3a2ffd3179d8f9ae9a0c697f6eb4cd078b4a2804e77b269c95` |
+| `QEFTO-2.1.0-rc7-armeabi-v7a.apk` | `0c9695e1d18885c095f57889258832562f566664b70446ef8923e5fa0c659c31` |
+| `QEFTO-2.1.0-rc7-x86.apk` | `bde0d07f53d710f4dc85af55f900e65e5ef34fc55735eafcb22aae9e88523c4a` |
+| `QEFTO-2.1.0-rc7-x86_64.apk` | `b13238e7f1a61ef1b1ded623601517e0ec05d665ce0774f9d932275278656cc7` |
+| `QEFTO-2.1.0-rc7-universal.apk` | `2c867c1ec02c31fab908890770dca637627254a6e2b3e2156dd4fb658a28aa7a` |
+
+Every APK is signed with the same key as PRISM 2.0.0. Its certificate's SHA-256:
+
+```
+66:8D:15:A3:C0:6B:BA:7D:97:61:4A:BC:3B:8C:C7:61:65:20:10:8A:6E:80:A7:41:8D:B5:DA:B4:15:4D:F4:2F
+```
+
+Check a file with `sha256sum <file>` and the signature with `apksigner verify --print-certs <file>`, or with an app such as AppVerifier.
