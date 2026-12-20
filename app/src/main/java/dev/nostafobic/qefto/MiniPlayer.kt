@@ -126,6 +126,7 @@ internal data class MiniState(val title: String = "", val playing: Boolean = fal
  */
 @Composable
 internal fun MiniPlayer(modifier: Modifier = Modifier) {
+    val progressInk = dev.nostafobic.qefto.design.Qefto.palette.let { if (it.cards != null) it.cards!!.ink else Color.White }
     val context = LocalContext.current
     val haptics = LocalView.current
     var controller by remember { mutableStateOf<MediaController?>(null) }
@@ -225,14 +226,14 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
             .chromeGlass(shape)
             .clip(shape)
             .drawBehind {
-                // Progress along the bottom edge.
+                // Progress along the bottom edge (2.1.0 rc3 list part 7: on a light card's colour, in the card's ink).
                 val h = 2.dp.toPx()
-                drawRect(Color.White.copy(alpha = 0.12f), Offset(0f, size.height - h), androidx.compose.ui.geometry.Size(size.width, h))
-                drawRect(Color.White.copy(alpha = 0.85f), Offset(0f, size.height - h), androidx.compose.ui.geometry.Size(size.width * progress.floatValue, h))
+                drawRect(progressInk.copy(alpha = 0.12f), Offset(0f, size.height - h), androidx.compose.ui.geometry.Size(size.width, h))
+                drawRect(progressInk.copy(alpha = 0.85f), Offset(0f, size.height - h), androidx.compose.ui.geometry.Size(size.width * progress.floatValue, h))
             },
     ) {
         Row(Modifier.fillMaxSize().padding(start = QeftoSpace.s, end = QeftoSpace.xs), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+            horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) { dev.nostafobic.qefto.design.OnCard {
             val picture = RoundedCornerShape(10.dp)
             Box(Modifier.height(48.dp).width(if (state.video) 48.dp * state.aspect.coerceIn(0.6f, 1.78f) else 48.dp).clip(picture).background(Color.Black),
                 contentAlignment = Alignment.Center) {
@@ -249,7 +250,7 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
                 { c?.run { if (isPlaying) pause() else { if (playbackState == Player.STATE_ENDED) seekTo(0); play() } } })
             GlassIconButton(R.drawable.ic_close, "Stop and close", { c?.run { stop(); clearMediaItems() } }, tint = QeftoColors.Muted,
                 modifier = Modifier.semantics { contentDescription = "Stop and close the player" })
-        }
+        }}
     }
 }
 

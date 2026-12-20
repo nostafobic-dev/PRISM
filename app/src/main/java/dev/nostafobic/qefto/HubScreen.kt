@@ -506,7 +506,7 @@ private fun Tile(title: String, detail: String, icon: Int, modifier: Modifier, w
             .padding(if (wide) androidx.compose.foundation.layout.PaddingValues(horizontal = KIND_TILE_SIDE, vertical = QeftoSpace.m)
                 else androidx.compose.foundation.layout.PaddingValues(QeftoSpace.l))
             .semantics { contentDescription = "$title. $detail" },
-    ) {
+    ) { dev.nostafobic.qefto.design.OnCard {
         if (wide) Row(Modifier.align(Alignment.CenterStart), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m),
             verticalAlignment = Alignment.CenterVertically) {
             IconWell(icon)
@@ -530,7 +530,7 @@ private fun Tile(title: String, detail: String, icon: Int, modifier: Modifier, w
                 Note(detail)
             }
         }
-    }
+    }}
 }
 
 @OptIn(ExperimentalLayoutApi::class)

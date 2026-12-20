@@ -303,8 +303,7 @@ fun TipBubble(target: Rect, modifier: Modifier = Modifier, keepClear: Dp = 0.dp,
             .pointerInput(Unit) { detectTapGestures { } }
             .glass(shape, Qefto.glass, solid = solid)
             .padding(start = QeftoSpace.l, end = QeftoSpace.xs, top = (if (below) tail else 0.dp) + QeftoSpace.m,
-                bottom = (if (below) 0.dp else tail) + QeftoSpace.xs),
-            content = content)
+                bottom = (if (below) 0.dp else tail) + QeftoSpace.xs)) { OnCard { content() } }
     }
 }
 
@@ -315,7 +314,8 @@ fun TipBubble(target: Rect, modifier: Modifier = Modifier, keepClear: Dp = 0.dp,
 fun TipInline(kind: TipKind, title: String, text: String, onClose: () -> Unit, modifier: Modifier = Modifier,
     action: String? = null, onAction: (() -> Unit)? = null) {
     val shape = RoundedCornerShape(QeftoRadius.tile)
-    val color = tipColor(kind)
+    // 2.1.0 rc3 list part 7: the stripe and tint sit on the card, so on a light one they take the card's shade.
+    val color = Qefto.palette.onCard(tipColor(kind))
     val appear = rememberTipAppear()
     Column(modifier.fillMaxWidth()
         .tipAppear { appear.value }
@@ -326,7 +326,7 @@ fun TipInline(kind: TipKind, title: String, text: String, onClose: () -> Unit, m
             clipPath(Path().apply { addOutline(outline) }) { drawRect(color, size = Size(4.dp.toPx(), size.height)) }
         }
         .padding(start = QeftoSpace.l + QeftoSpace.xs, end = QeftoSpace.xs, top = QeftoSpace.m, bottom = if (action != null) QeftoSpace.xs else QeftoSpace.m)) {
-        TipBody(kind, title, text, onClose, actions = if (action != null && onAction != null) ({ TipAction(action, onAction, kind = kind) }) else null)
+        OnCard { TipBody(kind, title, text, onClose, actions = if (action != null && onAction != null) ({ TipAction(action, onAction, kind = kind) }) else null) }
     }
 }
 

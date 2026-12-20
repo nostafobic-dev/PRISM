@@ -26,16 +26,15 @@ themes = {
     "zest":       ("#954BF6", "#FCDA25", None),
     "murano":     ("#5C1310", "#23B781", None),
     "pitlane":    ("#7C23EB", "#E2E2EA", None),
-    # rc19 (N-287): Kiln, Voltage, Modena, Grove and Fizz are gone (removed_features/themes-rc19/); the seven night
-    # themes, each in the colours its intro ends on. 2.1.0 part 1 (N-327): their new 60/30/10 colours (card or
-    # accent as the tile; accent, page or text as the mark).
-    "obsidian":   ("#31281E", "#FBBE21", None),
-    "velvet":     ("#41203A", "#FFBA7D", None),
-    "tide":       ("#02353A", "#05E3E5", None),
-    "aurora":     ("#2A274B", "#4FF3A4", None),
-    "indigo":     ("#FFA844", "#090D16", None),
-    "cognac":     ("#F44657", "#F9F0EB", None),
-    "slate":      ("#F8E532", "#0B1014", None),
+    # rc19 (N-287): Kiln, Voltage, Modena, Grove and Fizz are gone (removed_features/themes-rc19/). 2.1.0 rc3 list
+    # part 7 (N-339): rc19's seven night themes are gone too (removed_features/night-themes-2.1.0/); the owner's five
+    # night sets, each in the colours its intro ends on (the bold colour, the cards' or the page's as the tile; the
+    # page's or the bold colour as the mark, 5.6:1 or more).
+    "orchid":     ("#B0FF1A", "#2D1238", None),
+    "cobalt":     ("#EAF1FF", "#0130D8", None),
+    "espresso":   ("#F3E4D0", "#3A1D12", None),
+    "radar":      ("#1A2538", "#3DFF8B", None),
+    "jade":       ("#FFD60A", "#0F5B4A", None),
 }
 
 colors = ['<?xml version="1.0" encoding="utf-8"?>',

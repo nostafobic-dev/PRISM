@@ -104,7 +104,7 @@ class Rc26UiTest {
     }
 
     @Test fun aLiftingCardsShadowStaysOutsideASeeThroughCard() {
-        val look = mutableStateOf("aurora")
+        val look = mutableStateOf("orchid")
         val lift = mutableStateOf(true)
         val source = MutableInteractionSource()
         val shape = RoundedCornerShape(QeftoRadius.tile)
@@ -138,7 +138,7 @@ class Rc26UiTest {
             compose.mainClock.advanceTimeBy(1_000)
             return picture
         }
-        for (theme in listOf("aurora", "linen", "matcha")) {
+        for (theme in listOf("orchid", "linen", "matcha")) {
             Textures.load(context.applicationContext, theme)
             // The lift is set before the card is made, as in the app (it never changes on a card).
             compose.runOnIdle { lift.value = true; look.value = theme }

@@ -112,7 +112,7 @@ class Beta80Test {
         sqrt((a.red - b.red) * (a.red - b.red) + (a.green - b.green) * (a.green - b.green) + (a.blue - b.blue) * (a.blue - b.blue))
 
     @Test fun buttonsAreToldApartByWhatTheyDo() {
-        var looks by mutableStateOf(listOf("light", "indigo"))
+        var looks by mutableStateOf(listOf("light", "jade"))
         compose.setContent {
             Row(Modifier.fillMaxSize()) {
                 looks.forEach { key ->
@@ -139,15 +139,15 @@ class Beta80Test {
                 }
             }
         }
-        shot("beta80-buttons-light-indigo")
-        looks = listOf("dark", "cognac")
-        shot("beta80-buttons-dark-cognac")
+        shot("beta80-buttons-light-jade")
+        looks = listOf("dark", "espresso")
+        shot("beta80-buttons-dark-espresso")
         assertEquals(4, compose.onAllNodesWithText("Unlock").fetchSemanticsNodes().size)
     }
 
     @Test fun toastsWearTheThemesCardColours() {
         val toast = ToastState()
-        var key by mutableStateOf("indigo")
+        var key by mutableStateOf("jade")
         compose.setContent {
             QeftoTheme(look = QeftoLooks.of(key)) {
                 Box(Modifier.fillMaxSize().background(QeftoColors.Background)) {
@@ -157,7 +157,7 @@ class Beta80Test {
             }
         }
         val density = compose.activity.resources.displayMetrics.density
-        for (look in listOf("indigo", "cognac", "light", "slate")) {
+        for (look in listOf("jade", "espresso", "light", "radar")) {
             key = look
             for ((error, text) in listOf(false to "No duplicates in your cloud", true to "That passphrase doesn't open the cloud")) {
                 toast.show(text, error = error)
@@ -208,7 +208,7 @@ class Beta80Test {
 
     @Test fun theSafeOffersThePinPadOnAPhoneThatDoesntKnowIt() {
         compose.setContent {
-            QeftoTheme(look = QeftoLooks.of("indigo")) {
+            QeftoTheme(look = QeftoLooks.of("jade")) {
                 Box(Modifier.fillMaxSize().qeftoField(true)) { QeftoPage { SafeGate(Cloud.get(compose.activity), SafePhase.Locked()) } }
             }
         }
@@ -225,7 +225,7 @@ class Beta80Test {
     @Test fun theCloudsForgotItWarnsTwiceAndWantsDelete() {
         val toast = ToastState()
         compose.setContent {
-            QeftoTheme(look = QeftoLooks.of("indigo")) {
+            QeftoTheme(look = QeftoLooks.of("jade")) {
                 CompositionLocalProvider(LocalToast provides toast) {
                     Box(Modifier.fillMaxSize().qeftoField(true)) { QeftoPage { UnlockStep(Cloud.get(compose.activity), "That passphrase doesn't open the cloud.") } }
                 }

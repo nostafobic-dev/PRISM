@@ -206,7 +206,7 @@ class Rc27Test {
         // Greys have the same red, green and blue; Dark's violet has blue well above the rest.
         safeKey(DarkPalette).let { c -> assertTrue("a colour, not a grey ($c)", c.blue > 1.2f * maxOf(c.red, c.green)) }
         // A theme with a colour of its own keeps it.
-        val cognac = QeftoLooks.of("cognac").palette
+        val cognac = QeftoLooks.of("espresso").palette
         assertEquals(cognac.accent, safeKey(cognac))
     }
 
@@ -284,7 +284,7 @@ class Rc27Test {
                 }
             }
         }
-        for (theme in listOf("dark", "light", "obsidian", "linen", "cognac", "zest", "aurora")) {
+        for (theme in listOf("dark", "light", "cobalt", "linen", "espresso", "zest", "orchid")) {
             Textures.load(context.applicationContext, theme)
             compose.runOnIdle { look.value = theme }
             compose.mainClock.advanceTimeBy(2_000)

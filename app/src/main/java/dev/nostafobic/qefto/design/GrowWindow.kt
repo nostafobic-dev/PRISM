@@ -92,9 +92,10 @@ fun GrowWindow(open: Boolean, anchor: Rect?, onDismiss: () -> Unit, label: Strin
             ) {
                 // Scrolls when the screen is short (a phone on its side), with soft edges (2.1.0 part 4, item 4).
                 val scroll = rememberScrollState()
+                // 2.1.0 rc3 list part 7: the window is a card: on a light one, the card's colours.
                 Column(Modifier.graphicsLayer { alpha = ((grow.value - WORDS_FROM) / (1f - WORDS_FROM)).coerceIn(0f, 1f) }
                     .softEdges(scroll).verticalScroll(scroll),
-                    verticalArrangement = Arrangement.spacedBy(QeftoSpace.m), content = content)
+                    verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) { OnCard { content() } }
             }
         }) { measurables, constraints ->
             val edge = EDGE.roundToPx()
@@ -159,8 +160,7 @@ fun PopCard(visible: Boolean, into: Rect?, onOutside: () -> Unit, label: String,
                     .semantics { paneTitle = label }
                     .padding(QeftoSpace.l),
                 verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
-                content = content,
-            )
+            ) { OnCard { content() } }
         }) { measurables, constraints ->
             val edge = EDGE.roundToPx()
             val w = minOf(width.roundToPx(), constraints.maxWidth - edge * 2).coerceAtLeast(0)

@@ -148,7 +148,7 @@ class Rc7Test {
         assertEquals(1, RoomNotices.shown.value.size)
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            QeftoTheme(look = QeftoLooks.of("slate")) {
+            QeftoTheme(look = QeftoLooks.of("radar")) {
                 CompositionLocalProvider(LocalToast provides ToastState()) {
                     Box(Modifier.fillMaxSize().background(QeftoColors.Background)) { IncomingFiles() }
                 }
@@ -157,7 +157,7 @@ class Rc7Test {
         compose.mainClock.advanceTimeBy(900)
         // The hub phone is named "Hub phone".
         assertTrue(compose.onRoot().printToString(), compose.onNodeWithText("Text from Hub phone").isDisplayed())
-        save(frame(), "rc7-notice-slate")
+        save(frame(), "rc7-notice-radar")
         compose.mainClock.advanceTimeBy(1_800)
         assertEquals("still there before 3 s", 1, RoomNotices.shown.value.size)
         compose.mainClock.advanceTimeBy(500)
@@ -184,7 +184,7 @@ class Rc7Test {
             }
         }
         val colours = mutableListOf<Int>()
-        for (look in listOf("light", "dark", "slate", "zest", "indigo", "cognac")) {
+        for (look in listOf("light", "dark", "radar", "zest", "jade", "espresso")) {
             key = look
             Snapshot.sendApplyNotifications()
             toast.show("Saved to Downloads / Cloud", glyph = dev.nostafobic.qefto.design.ToastGlyph.Download)
@@ -259,7 +259,7 @@ class Rc7Test {
         var back = 0
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            QeftoTheme(look = QeftoLooks.of("slate")) {
+            QeftoTheme(look = QeftoLooks.of("radar")) {
                 Column(Modifier.fillMaxSize().qeftoBackdrop().padding(QeftoSpace.l, top = 60.dp), verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
                         GlassIconButton(R.drawable.ic_chevron_back, "Back", {}, Modifier.testTag("page"))

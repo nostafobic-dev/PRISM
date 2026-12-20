@@ -110,7 +110,7 @@ class Rc18Test {
         // 2.1.0 part 2 (N3): no texture at night, so the browser's dark mode gets none.
         assertFalse(plain.contains("prefers-color-scheme: dark")); assertFalse(plain.contains("dark.webp"))
         // Nor do the named night themes' pages.
-        val tide = WebThemes.css(QeftoLooks.of("tide"), "body{}")
+        val tide = WebThemes.css(QeftoLooks.of("cobalt"), "body{}")
         assertFalse(tide.contains("--texture:")); assertTrue(tide.contains(".qefto-texture{"))
         // The pages put the layer in; rc21 (owner: "remove the texture move when scrolling"): it holds still.
         val script = File("src/main/assets/hub/theme.js").readText()

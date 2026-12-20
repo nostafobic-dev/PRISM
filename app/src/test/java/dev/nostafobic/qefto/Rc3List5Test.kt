@@ -137,7 +137,7 @@ class Rc3List5Test {
         // Light's bold colour is its ink, a near-black grey: it glows white (black wouldn't show on the dim).
         assertEquals(Color.White, spotlightGlow(QeftoLooks.Light.palette.accent))
         assertEquals(QeftoLooks.Linen.palette.accent, spotlightGlow(QeftoLooks.Linen.palette.accent))
-        listOf(QeftoLooks.Light, QeftoLooks.Linen, QeftoLooks.Dark, QeftoLooks.Pitlane, QeftoLooks.Cognac).forEach { look ->
+        listOf(QeftoLooks.Light, QeftoLooks.Linen, QeftoLooks.Dark, QeftoLooks.Pitlane, QeftoLooks.Espresso).forEach { look ->
             show(look, TipWalk("walk:test", listOf(TipStep("card", "Storage at a glance", "How much is used and free."))))
             val glowColour = spotlightGlow(look.palette.accent)
             val b = shot()
@@ -212,7 +212,7 @@ class Rc3List5Test {
                 }
             }
         }
-        listOf(QeftoLooks.Light, QeftoLooks.Linen, QeftoLooks.Pitlane, QeftoLooks.Dark, QeftoLooks.Tide, QeftoLooks.Cognac).forEach { l ->
+        listOf(QeftoLooks.Light, QeftoLooks.Linen, QeftoLooks.Pitlane, QeftoLooks.Dark, QeftoLooks.Orchid, QeftoLooks.Espresso).forEach { l ->
             compose.runOnIdle { look = l; walk = TipWalk("walk:Files", Tips.walks.getValue(dev.nostafobic.qefto.ui.shell.Side.Files).let { steps ->
                 steps.map { if (it.anchor.startsWith(TAB_SPOT)) it.copy(anchor = "${TAB_SPOT}clean") else it }.take(2) }) }
             compose.waitForIdle()

@@ -155,11 +155,12 @@ class Rc3Test {
             assertTrue("${look.name}: ${Integer.toHexString(ink.toArgb())} on white ($contrast)", contrast >= 2.5f)
         }
         // 2.0.1 (owner): the night themes whose accent is too light for white use it deepened (same hue), not their page.
-        assertEquals("Slate: its yellow, deepened", deepenForWhite(QeftoLooks.Slate.palette.accent), onWhite(QeftoLooks.Slate.palette))
-        assertNotEquals("Slate: not its page", QeftoLooks.Slate.palette.background, onWhite(QeftoLooks.Slate.palette))
-        assertEquals("Cognac: its cherry", QeftoLooks.Cognac.palette.accent, onWhite(QeftoLooks.Cognac.palette))
-        assertEquals("Aurora: its mint, deepened", deepenForWhite(QeftoLooks.Aurora.palette.accent), onWhite(QeftoLooks.Aurora.palette))
-        assertNotEquals("Aurora: not its night", QeftoLooks.Aurora.palette.background, onWhite(QeftoLooks.Aurora.palette))
+        // 2.1.0 rc3 list part 7 (N-339): the night sets.
+        assertEquals("Radar: its green, deepened", deepenForWhite(QeftoLooks.Radar.palette.accent), onWhite(QeftoLooks.Radar.palette))
+        assertNotEquals("Radar: not its page", QeftoLooks.Radar.palette.background, onWhite(QeftoLooks.Radar.palette))
+        assertEquals("Cobalt: its pink", QeftoLooks.Cobalt.palette.accent, onWhite(QeftoLooks.Cobalt.palette))
+        assertEquals("Orchid: its lime, deepened", deepenForWhite(QeftoLooks.Orchid.palette.accent), onWhite(QeftoLooks.Orchid.palette))
+        assertNotEquals("Orchid: not its plum", QeftoLooks.Orchid.palette.background, onWhite(QeftoLooks.Orchid.palette))
         assertEquals("Murano: its jade", QeftoLooks.Murano.palette.accent, onWhite(QeftoLooks.Murano.palette))
     }
 
@@ -204,8 +205,8 @@ class Rc3Test {
 
     @Test fun lookAtTheIconGridOnANarrowSheetAndTheWhiteUnlockKnob() {
         compose.setContent {
-            QeftoTheme(look = QeftoLooks.Slate) {
-                Column(Modifier.fillMaxSize().background(QeftoLooks.Slate.palette.background).padding(16.dp)) {
+            QeftoTheme(look = QeftoLooks.Radar) {
+                Column(Modifier.fillMaxSize().background(QeftoLooks.Radar.palette.background).padding(16.dp)) {
                     // The owner's phone: a sheet narrower than six 48 dp icons and their gaps.
                     Column(Modifier.width(300.dp)) { AppIconSettings() }
                     androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp))
@@ -215,12 +216,12 @@ class Rc3Test {
         }
         compose.mainClock.advanceTimeBy(800)
         // rc16: the row opens to every icon.
-        compose.onNodeWithContentDescription("Show all 14 icons").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNodeWithContentDescription("Show all 12 icons").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.mainClock.advanceTimeBy(800)
         save(frame(), "rc3-icons-and-unlock")
         val icons = compose.onAllNodes(androidx.compose.ui.test.hasContentDescription(" icon", substring = true)).fetchSemanticsNodes()
             .filter { node -> node.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].none { it.startsWith("Show ") } }
-        assertEquals("all fourteen icons", 14, icons.size)
+        assertEquals("all twelve icons", 12, icons.size)
         val widths = icons.map { it.boundsInRoot.width }
         assertTrue("every icon slot is the same size (none squeezed): $widths", widths.max() - widths.min() < 1.5f)
     }

@@ -141,6 +141,10 @@ fun GlassTabBar(
             // rc11.1 (owner's shot: a box inside the glass): a shadow outside the bar only, as the bar is see-through.
             .glassShadow(pill, 18.dp, 6.dp, Color(0x2E000000))
             .chromeGlass(pill))
+        // 2.1.0 rc3 list part 7 (N-339): the bar is the card's colour, so its icons and words take the card's colours
+        // and the bold pill its thin edge where it needs one.
+        OnCard {
+        val edge = Qefto.palette.accentEdge
         Row(
             Modifier
                 .fillMaxSize()
@@ -158,6 +162,11 @@ fun GlassTabBar(
                         if (z > 0.01f) drawRoundRect(Color.Black.copy(alpha = 0.16f * z.coerceAtMost(1f)), Offset(l - growX, -growY + 4.dp.toPx() * z),
                             Size(r - l + 2 * growX, height), CornerRadius(height / 2f))
                         drawRoundRect(accent, Offset(l - growX, -growY), Size(r - l + 2 * growX, height), CornerRadius(height / 2f))
+                        if (edge != null) {
+                            val w = ACCENT_EDGE.toPx()
+                            drawRoundRect(edge, Offset(l - growX + w / 2, -growY + w / 2), Size(r - l + 2 * growX - w, height - w),
+                                CornerRadius((height - w) / 2f), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                        }
                     }
                 }
                 .pointerInput(Unit) {
@@ -261,6 +270,7 @@ fun GlassTabBar(
                         style = Qefto.type.label.copy(fontSize = 15.sp), maxLines = 1, tint = { tint.value })
                 }
             }
+        }
         }
     }
 }

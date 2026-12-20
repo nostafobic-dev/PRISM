@@ -79,10 +79,14 @@ fun SkeletonRow(index: Int = 0, thumb: Dp = 48.dp, padding: Dp = QeftoSpace.s, m
     val shape = RoundedCornerShape(QeftoRadius.tile)
     Row(modifier.fillMaxWidth().clip(shape).background(background, shape).padding(padding),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(thumb).skeleton(thumbShape))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.fillMaxWidth(NAME_WIDTHS[index % NAME_WIDTHS.size]).height(13.dp).skeleton(RoundedCornerShape(50)))
-            Box(Modifier.fillMaxWidth(DETAIL_WIDTHS[index % DETAIL_WIDTHS.size]).height(10.dp).skeleton(RoundedCornerShape(50)))
+        // 2.1.0 rc3 list part 7: on the card's colour, the card's wells (a theme with light cards on a dark page).
+        val onCard: @Composable (@Composable () -> Unit) -> Unit = { c -> if (background == Qefto.palette.surface) OnCard(c) else c() }
+        onCard {
+            Box(Modifier.size(thumb).skeleton(thumbShape))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.fillMaxWidth(NAME_WIDTHS[index % NAME_WIDTHS.size]).height(13.dp).skeleton(RoundedCornerShape(50)))
+                Box(Modifier.fillMaxWidth(DETAIL_WIDTHS[index % DETAIL_WIDTHS.size]).height(10.dp).skeleton(RoundedCornerShape(50)))
+            }
         }
     }
 }

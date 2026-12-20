@@ -354,12 +354,12 @@ class Beta91Test {
             assertFalse("${plain.name} keeps the pages' colours", css.contains("--ground") || css.contains("@font-face") || css.contains(rules.trim()))
         }
         val day = WebThemes.css(QeftoLooks.Zest, rules)
-        val night = WebThemes.css(QeftoLooks.Cognac, rules)
+        val night = WebThemes.css(QeftoLooks.Espresso, rules)
         assertFalse(day.contains("prefers-color-scheme")); assertFalse(night.contains("prefers-color-scheme"))
         // rc25 (N-295): Zest's page is the generated #F8F4DF (docs/redesign/theme-roles.json), no longer its lemon yellow.
         assertTrue(day.contains("--accent:#954bf6")); assertTrue(day.contains("--ground:#f8f4df")); assertFalse(day.contains("--caps")) // 2.1.0 part 3 (N4): no capitals
-        // 2.1.0 part 1 (N-327): Cognac's 60/30/10 colours (Design1Test).
-        assertTrue(night.contains("--accent:#f44657")); assertTrue(night.contains("--ground:#130b07")); assertTrue(night.contains("color-scheme:dark"))
+        // 2.1.0 rc3 list part 7 (N-339): Espresso, one of the owner's night sets (Rc3List7Test).
+        assertTrue(night.contains("--accent:#19d3e6")); assertTrue(night.contains("--ground:#3a1d12")); assertTrue(night.contains("color-scheme:dark"))
         assertTrue(day.contains("font-family:\"QEFTO Day Display\";src:url(\"/font/theme_rubik_900.ttf\")"))
         // 2.1.0 part 4 (N9): every theme's text is Host Grotesk.
         assertTrue(night.contains("font-family:\"QEFTO Night Text\";src:url(\"/font/theme_host_grotesk_400.ttf\")"))

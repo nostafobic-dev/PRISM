@@ -92,7 +92,7 @@ class Beta79Test {
 
     @Test fun everyButtonHasAnEdgeAndItsKindSaysWhatItDoes() {
         // Two themes side by side; then two more. Polar and Kiln had the near-white hero card (rc19: Cognac has it now).
-        var looks by mutableStateOf(listOf("light", "cognac"))
+        var looks by mutableStateOf(listOf("light", "espresso"))
         compose.setContent {
             Row(Modifier.fillMaxSize()) {
                 looks.forEach { key ->
@@ -113,8 +113,8 @@ class Beta79Test {
             }
         }
         shot("beta79-buttons-light-polar")
-        looks = listOf("dark", "indigo")
-        shot("beta79-buttons-dark-indigo")
+        looks = listOf("dark", "jade")
+        shot("beta79-buttons-dark-jade")
         // Both Connects are there; the one waiting for its fields is greyed and can't be pressed.
         val connects = compose.onAllNodesWithText("Connect").fetchSemanticsNodes()
         assertEquals(4, connects.size)
@@ -131,7 +131,7 @@ class Beta79Test {
                 }
             }
         }
-        for (look in listOf("light", "dark", "cognac", "tide", "indigo")) {
+        for (look in listOf("light", "dark", "espresso", "cobalt", "jade")) {
             key = look
             shot("beta79-cloud-home-$look")
             assertTrue(shows("216"))

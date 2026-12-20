@@ -1,0 +1,11 @@
+# From tools/logo/icons.py's themes before 2.1.0 rc3 list part 7 (N-339).
+    # rc19 (N-287): Kiln, Voltage, Modena, Grove and Fizz are gone (removed_features/themes-rc19/); the seven night
+    # themes, each in the colours its intro ends on. 2.1.0 part 1 (N-327): their new 60/30/10 colours (card or
+    # accent as the tile; accent, page or text as the mark).
+    "obsidian":   ("#31281E", "#FBBE21", None),
+    "velvet":     ("#41203A", "#FFBA7D", None),
+    "tide":       ("#02353A", "#05E3E5", None),
+    "aurora":     ("#2A274B", "#4FF3A4", None),
+    "indigo":     ("#FFA844", "#090D16", None),
+    "cognac":     ("#F44657", "#F9F0EB", None),
+    "slate":      ("#F8E532", "#0B1014", None),

@@ -19,7 +19,8 @@ import dev.nostafobic.qefto.R
  * Light or dark follows the main colour: light pages carry dark text, the rest light text. rc12: Sorbet, Polar,
  * Afterhours and Signal went (removed_features/themes-rc11/); seven came from the owner's palette shots (N-276).
  * rc19: the five night themes other than Dark went (removed_features/themes-rc19/); seven night themes came (N-287), so
- * day and night have eight each.
+ * day and night have eight each. 2.1.0 rc3 list part 7 (N-339): those seven went too, the owner's five night sets came;
+ * six by day and six by night.
  *
  * beta67 (owner: the green "connected" note "doesn't catch the eye" in some themes): success, caution and fault are
  * chosen per theme so they read on its cards (4.5:1 or better; Kiln's clay allows 4.5:1 only on its darker cards), stay
@@ -36,11 +37,10 @@ import dev.nostafobic.qefto.R
 enum class SurfaceKind {
     /** Light and Dark: white or charcoal cards, as before. */
     Classic,
-    /** Solid colour blocks, crisp and bold (Zest, Pitlane, Indigo, Cognac, Slate). */
+    /** Solid colour blocks, crisp and bold (Zest, Pitlane; the night sets Orchid, Cobalt, Espresso, Radar, Jade). */
     Flat,
     /**
-     * Tinted glass: the backdrop's colour glows through, with a thin light edge (Linen, Matcha, Murano, Obsidian, Velvet,
-     * Tide, Aurora).
+     * Tinted glass: the backdrop's colour glows through, with a thin light edge (Linen, Matcha, Murano).
      */
     Glass,
 }
@@ -59,13 +59,11 @@ private fun family(vararg fonts: Pair<Int, FontWeight>) = FontFamily(fonts.map {
 // rc12: from the owner's palette shots (N-276).
 private val Rubik = family(R.font.theme_rubik_900 to FontWeight.Black)
 private val BarlowCondensed = family(R.font.theme_barlow_condensed_800 to FontWeight.ExtraBold)
-// rc19: the night themes (N-287), from Fontsource.
-private val Quicksand = family(R.font.theme_quicksand_700 to FontWeight.Bold)
+// rc19: the night themes (N-287), from Fontsource; 2.1.0 rc3 list part 7 (N-339): the new night sets keep two of them.
 private val Syne = family(R.font.theme_syne_700 to FontWeight.Bold)
 private val Overpass = family(R.font.theme_overpass_800 to FontWeight.ExtraBold)
 // rc30 (owner: Linen's and Velvet's fonts "looks cheap, use bold, modern fonts"; N-303).
 private val BricolageGrotesque = family(R.font.theme_bricolage_grotesque_800 to FontWeight.ExtraBold)
-private val PlusJakartaSans = family(R.font.theme_plus_jakarta_sans_800 to FontWeight.ExtraBold)
 // 2.0.1 part 5b (owner: the serif themes look "old-fashioned, change it to modern fonts"; N-322), sized so a page title
 // stays as wide as before.
 private val Outfit = family(R.font.theme_outfit_700 to FontWeight.Bold)
@@ -89,14 +87,13 @@ enum class ThemeType(val display: FontFamily?, val weight: FontWeight,
     ZestType(Rubik, FontWeight.Black, 44.sp, 24.sp, (-1.0).sp),
     MuranoType(Sora, FontWeight.SemiBold, 36.sp, 23.sp, (-0.8).sp),
     PitlaneType(BarlowCondensed, FontWeight.ExtraBold, 48.sp, 26.sp, (-0.2).sp),
-    // rc19 (N-287): the seven night themes.
-    ObsidianType(Unbounded, FontWeight.SemiBold, 30.sp, 20.sp, 0.sp),
-    VelvetType(PlusJakartaSans, FontWeight.ExtraBold, 38.sp, 25.sp, (-1.0).sp),
-    TideType(Quicksand, FontWeight.Bold, 38.sp, 24.sp, (-0.8).sp),
-    AuroraType(Syne, FontWeight.Bold, 36.sp, 23.sp, (-1.0).sp),
-    IndigoType(Lexend, FontWeight.Bold, 36.sp, 23.sp, (-0.8).sp),
-    CognacType(Epilogue, FontWeight.ExtraBold, 36.sp, 23.sp, (-1.0).sp),
-    SlateType(Overpass, FontWeight.ExtraBold, 38.sp, 23.sp, 0.2.sp);
+    // 2.1.0 rc3 list part 7 (N-339): the owner's five night sets, each in the display face (and size) of a night theme
+    // it replaces: Syne (Aurora's), Unbounded (Obsidian's), Epilogue (Cognac's), Overpass (Slate's), Lexend (Indigo's).
+    OrchidType(Syne, FontWeight.Bold, 36.sp, 23.sp, (-1.0).sp),
+    CobaltType(Unbounded, FontWeight.SemiBold, 30.sp, 20.sp, 0.sp),
+    EspressoType(Epilogue, FontWeight.ExtraBold, 36.sp, 23.sp, (-1.0).sp),
+    RadarType(Overpass, FontWeight.ExtraBold, 38.sp, 23.sp, 0.2.sp),
+    JadeType(Lexend, FontWeight.Bold, 36.sp, 23.sp, (-0.8).sp);
 
     /** The text face: Host Grotesk in every theme (2.1.0 part 4). */
     val text: FontFamily get() = HostGrotesk
@@ -240,134 +237,158 @@ object QeftoLooks {
     )
 
     /*
-     * rc19 (owner: "Remove all the night themes except default one … add four new themes for night mode, so, both day
-     * and night mode have equal theme options"; "add best 7"; N-284, N-287): Kiln, Voltage, Modena, Grove and Fizz went
-     * (removed_features/themes-rc19/); seven night themes came, each with its own fonts (the owner's picks), surface,
-     * motion, icons and bar, kept apart from each other and from the day themes. Text on cards 4.5:1 or better, button
-     * words 4.5:1, titles 3:1, status colours as Beta67Test asks (Rc19Test checks each).
-     * 2.1.0 part 1 (owner: the night themes "look cheap"; their rule: "60% dark, 30 light dark, and 10% bold colour";
-     * N-326, N-327): every colour is docs/redesign/tools/night_palettes.py's, in OKLCH. 60 %: the page, near-black with
-     * a hint of the theme's hue. 30 %: cards, wells, lines and the hero (the Meniscus bar) a lighter dark in the theme's
-     * own colour. 10 %: the accent as bold as the day themes', with the page's black as its words. Titles are the text
-     * colour; one toned set of status colours (six tones, three per theme: a status whose hue the accent takes uses its
-     * neighbour, e.g. Cognac's error is orange beside its cherry). The decoration colours follow the accent, text and
-     * status colours.
+     * rc19 (N-287) brought seven night themes; 2.1.0 part 1 (N-327) rebuilt them by the owner's 60/30/10 rule. 2.1.0 rc3
+     * list part 7 (owner, 2026-12-19: "as the day themes has 6 themes now, you don't need to add 7 night theme, only add
+     * these … you name them"; N-332, N-339): Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate went
+     * (removed_features/night-themes-2.1.0/); the owner's five sets came, so night has six like the day. Each set is three
+     * exact colours: the page (60 %), "cards and others" (30 %) and the buttons (10 %). The cards are light on a dark or
+     * deep page, so each theme has two palettes: the page's (light words; [QeftoPalette.surface] is the card colour, so
+     * cards, pop-ups, menus, chips and fields are drawn in it) and its [QeftoPalette.cards] (dark words in a deep shade of
+     * the page's hue, the cards' wells, lines and status colours; [OnCard]). The buttons are the bold colour with the
+     * cards' dark words, and a thin edge where the fill alone doesn't stand 3:1 from what's under it (Q8 A). Every other
+     * colour is docs/redesign/tools/night_sets.py's: text 4.6:1 or better on its page or card and their wells (the main
+     * words 7:1 or more), status colours 4.5:1 on both (a status whose hue the bold colour takes uses its neighbour, as
+     * at night before), the cards' colour-only marks ([QeftoPalette.blue]) a shade of the bold colour that reads 3:1.
      */
-    val Obsidian = QeftoLook(
-        key = "obsidian", name = "Obsidian", mood = "Volcanic black, smoked glass and molten gold", surface = SurfaceKind.Glass,
-        motion = MotionKind.Calm, bar = BarKind.Glass, type = ThemeType.ObsidianType,
+
+    val Orchid = QeftoLook(
+        key = "orchid", name = "Orchid", mood = "Plum night, lilac cards and a lime spark", surface = SurfaceKind.Flat,
+        motion = MotionKind.Electric, bar = BarKind.Glass, type = ThemeType.OrchidType,
         palette = QeftoPalette(
             dark = true,
-            background = Color(0xFF0C0A07), surface = Color(0xFF31281E), well = Color(0xFF3D3429), line = Color(0xFF473E35),
-            ink = Color(0xFFF7F1E9), secondary = Color(0xFFD1C9C0), muted = Color(0xFFB0A69B), faint = Color(0xFF8D8378),
-            accent = Color(0xFFFBBE21), onAccent = Color(0xFF0C0A07),
-            hero = Color(0xFF2F2419), heroRaised = Color(0xFF3E3327), onHero = Color(0xFFF7F1E9),
-            success = Color(0xFF65D68A), fault = Color(0xFFF9736F), caution = Color(0xFFFE955C),
-            blue = Color(0xFFFBBE21), violet = Color(0xFFF7F1E9), green = Color(0xFF65D68A), orange = Color(0xFFFE955C), rose = Color(0xFFFBBE21),
-            title = Color(0xFFF7F1E9),
+            background = Color(0xFF2D1238), surface = Color(0xFFE6D9F7), well = Color(0xFF3D2647), line = Color(0xFF4B3854),
+            ink = Color(0xFFF6F1FC), secondary = Color(0xFFB0ACB6), muted = Color(0xFF9A96A0), faint = Color(0xFF7A7680),
+            accent = Color(0xFFB0FF1A), onAccent = Color(0xFF2D1238),
+            hero = Color(0xFF3A1B47), heroRaised = Color(0xFF492D55), onHero = Color(0xFFF6F1FC),
+            success = Color(0xFF65D68A), fault = Color(0xFFFB716D), caution = Color(0xFFF8B05D),
+            blue = Color(0xFFB0FF1A), violet = Color(0xFFF6F1FC), green = Color(0xFF65D68A), orange = Color(0xFFF8B05D), rose = Color(0xFFB0FF1A),
+            title = Color(0xFFF6F1FC),
+            cards = QeftoPalette(
+                dark = false,
+                background = Color(0xFFE6D9F7), surface = Color(0xFFE6D9F7), well = Color(0xFFD7C7EC), line = Color(0xFFC9BBDB),
+                ink = Color(0xFF2D1238), secondary = Color(0xFF543D5E), muted = Color(0xFF654E70), faint = Color(0xFF826A8E),
+                accent = Color(0xFFB0FF1A), onAccent = Color(0xFF2D1238),
+                hero = Color(0xFF3A1B47), heroRaised = Color(0xFF492D55), onHero = Color(0xFFF6F1FC),
+                success = Color(0xFF016531), fault = Color(0xFFA5282D), caution = Color(0xFF7E4C01),
+                blue = Color(0xFF557F01), violet = Color(0xFF2D1238), green = Color(0xFF016531), orange = Color(0xFF7E4C01), rose = Color(0xFF557F01),
+                title = Color(0xFF2D1238),
+                accentEdge = Color(0xFF2D1238),
+            ),
         ),
-        swatches = listOf("Volcanic black" to Color(0xFF0C0A07), "Warm white" to Color(0xFFF7F1E9), "Molten gold" to Color(0xFFFBBE21)),
+        swatches = listOf("Plum night" to Color(0xFF2D1238), "Lilac" to Color(0xFFE6D9F7), "Lime" to Color(0xFFB0FF1A)),
     )
 
-    val Velvet = QeftoLook(
-        key = "velvet", name = "Velvet", mood = "Aubergine, blush and champagne", surface = SurfaceKind.Glass,
-        motion = MotionKind.Calm, bar = BarKind.Meniscus, type = ThemeType.VelvetType,
+    val Cobalt = QeftoLook(
+        key = "cobalt", name = "Cobalt", mood = "Cobalt blue, ice cards and hot pink", surface = SurfaceKind.Flat,
+        motion = MotionKind.Playful, bar = BarKind.Glass, type = ThemeType.CobaltType,
         palette = QeftoPalette(
             dark = true,
-            background = Color(0xFF130A11), surface = Color(0xFF41203A), well = Color(0xFF4D2C46), line = Color(0xFF573850),
-            ink = Color(0xFFF7EFF5), secondary = Color(0xFFD2C7CF), muted = Color(0xFFB0A3AD), faint = Color(0xFF8D8089),
-            accent = Color(0xFFFFBA7D), onAccent = Color(0xFF130A11),
-            hero = Color(0xFF3F1A38), heroRaised = Color(0xFF502948), onHero = Color(0xFFF7EFF5),
-            success = Color(0xFF65D68A), fault = Color(0xFFF9736F), caution = Color(0xFFE4D65F),
-            blue = Color(0xFFFFBA7D), violet = Color(0xFFF7EFF5), green = Color(0xFF65D68A), orange = Color(0xFFE4D65F), rose = Color(0xFFFFBA7D),
-            title = Color(0xFFF7EFF5),
+            background = Color(0xFF0130D8), surface = Color(0xFFEAF1FF), well = Color(0xFF0022B5), line = Color(0xFF3765D2),
+            ink = Color(0xFFEEF4FE), secondary = Color(0xFFD1D7E1), muted = Color(0xFFB7BDC7), faint = Color(0xFF9398A2),
+            accent = Color(0xFFFF2E86), onAccent = Color(0xFF0B0B0F),
+            hero = Color(0xFF0003BF), heroRaised = Color(0xFF002BD4), onHero = Color(0xFFEEF4FE),
+            success = Color(0xFF65D68A), fault = Color(0xFFFEA779), caution = Color(0xFFE2D66B),
+            blue = Color(0xFFFED0DB), violet = Color(0xFFEEF4FE), green = Color(0xFF65D68A), orange = Color(0xFFE2D66B), rose = Color(0xFFFED0DB),
+            title = Color(0xFFEEF4FE),
+            accentEdge = Color(0xFFEEF4FE),
+            cards = QeftoPalette(
+                dark = false,
+                background = Color(0xFFEAF1FF), surface = Color(0xFFEAF1FF), well = Color(0xFFD8E1F2), line = Color(0xFFCCD3E2),
+                ink = Color(0xFF1F3566), secondary = Color(0xFF3D517A), muted = Color(0xFF4E628C), faint = Color(0xFF6B80AC),
+                accent = Color(0xFFFF2E86), onAccent = Color(0xFF0B0B0F),
+                hero = Color(0xFF0003BF), heroRaised = Color(0xFF002BD4), onHero = Color(0xFFEEF4FE),
+                success = Color(0xFF057339), fault = Color(0xFFA54800), caution = Color(0xFF6E6505),
+                blue = Color(0xFFF41C7D), violet = Color(0xFF1F3566), green = Color(0xFF057339), orange = Color(0xFF6E6505), rose = Color(0xFFF41C7D),
+                title = Color(0xFF1F3566),
+            ),
         ),
-        swatches = listOf("Aubergine" to Color(0xFF130A11), "Blush white" to Color(0xFFF7EFF5), "Champagne" to Color(0xFFFFBA7D)),
+        swatches = listOf("Cobalt blue" to Color(0xFF0130D8), "Ice" to Color(0xFFEAF1FF), "Hot pink" to Color(0xFFFF2E86)),
     )
 
-    val Tide = QeftoLook(
-        key = "tide", name = "Tide", mood = "Deep teal, sea foam and glowing cyan", surface = SurfaceKind.Glass,
-        motion = MotionKind.Playful, bar = BarKind.Meniscus, type = ThemeType.TideType,
+    val Espresso = QeftoLook(
+        key = "espresso", name = "Espresso", mood = "Espresso, cream cards and a cyan spark", surface = SurfaceKind.Flat,
+        motion = MotionKind.Calm, bar = BarKind.Meniscus, type = ThemeType.EspressoType,
         palette = QeftoPalette(
             dark = true,
-            background = Color(0xFF031011), surface = Color(0xFF02353A), well = Color(0xFF0B4147), line = Color(0xFF204B50),
-            ink = Color(0xFFE9F4F6), secondary = Color(0xFFBFCECF), muted = Color(0xFF9AACAE), faint = Color(0xFF77888A),
-            accent = Color(0xFF05E3E5), onAccent = Color(0xFF031011),
-            hero = Color(0xFF013135), heroRaised = Color(0xFF024248), onHero = Color(0xFFE9F4F6),
-            success = Color(0xFF65D68A), fault = Color(0xFFF9736F), caution = Color(0xFFFAAF58),
-            blue = Color(0xFF05E3E5), violet = Color(0xFFE9F4F6), green = Color(0xFF65D68A), orange = Color(0xFFFAAF58), rose = Color(0xFF05E3E5),
-            title = Color(0xFFE9F4F6),
+            background = Color(0xFF3A1D12), surface = Color(0xFFF3E4D0), well = Color(0xFF4A3026), line = Color(0xFF584139),
+            ink = Color(0xFFFAF2E9), secondary = Color(0xFFBEB6AC), muted = Color(0xFFA69F95), faint = Color(0xFF857E75),
+            accent = Color(0xFF19D3E6), onAccent = Color(0xFF3A1D12),
+            hero = Color(0xFF48271A), heroRaised = Color(0xFF57372C), onHero = Color(0xFFFAF2E9),
+            success = Color(0xFF65D68A), fault = Color(0xFFFD736F), caution = Color(0xFFF8B05D),
+            blue = Color(0xFF19D3E6), violet = Color(0xFFFAF2E9), green = Color(0xFF65D68A), orange = Color(0xFFF8B05D), rose = Color(0xFF19D3E6),
+            title = Color(0xFFFAF2E9),
+            cards = QeftoPalette(
+                dark = false,
+                background = Color(0xFFF3E4D0), surface = Color(0xFFF3E4D0), well = Color(0xFFE6D3BA), line = Color(0xFFD7C6B1),
+                ink = Color(0xFF3A1D12), secondary = Color(0xFF5F443B), muted = Color(0xFF70554B), faint = Color(0xFF8F7268),
+                accent = Color(0xFF19D3E6), onAccent = Color(0xFF3A1D12),
+                hero = Color(0xFF48271A), heroRaised = Color(0xFF57372C), onHero = Color(0xFFFAF2E9),
+                success = Color(0xFF046B35), fault = Color(0xFFAB2E31), caution = Color(0xFF855102),
+                blue = Color(0xFF088591), violet = Color(0xFF3A1D12), green = Color(0xFF046B35), orange = Color(0xFF855102), rose = Color(0xFF088591),
+                title = Color(0xFF3A1D12),
+                accentEdge = Color(0xFF3A1D12),
+            ),
         ),
-        swatches = listOf("Deep teal" to Color(0xFF031011), "Sea-foam white" to Color(0xFFE9F4F6), "Glowing cyan" to Color(0xFF05E3E5)),
+        swatches = listOf("Espresso" to Color(0xFF3A1D12), "Crema" to Color(0xFFF3E4D0), "Cyan" to Color(0xFF19D3E6)),
     )
 
-    val Aurora = QeftoLook(
-        key = "aurora", name = "Aurora", mood = "Night sky, star white and a mint glow", surface = SurfaceKind.Glass,
-        motion = MotionKind.Electric, bar = BarKind.Glass, type = ThemeType.AuroraType,
+    val Radar = QeftoLook(
+        key = "radar", name = "Radar", mood = "Midnight navy, steel cards and radar green", surface = SurfaceKind.Flat,
+        motion = MotionKind.Crisp, bar = BarKind.Glass, type = ThemeType.RadarType,
         palette = QeftoPalette(
             dark = true,
-            background = Color(0xFF0A0A13), surface = Color(0xFF2A274B), well = Color(0xFF353358), line = Color(0xFF3F3E60),
-            ink = Color(0xFFF1F1FA), secondary = Color(0xFFC9C9D5), muted = Color(0xFFA6A6B4), faint = Color(0xFF838391),
-            accent = Color(0xFF4FF3A4), onAccent = Color(0xFF0A0A13),
-            hero = Color(0xFF26224B), heroRaised = Color(0xFF34315C), onHero = Color(0xFFF1F1FA),
-            success = Color(0xFF97DB55), fault = Color(0xFFF9736F), caution = Color(0xFFFAAF58),
-            blue = Color(0xFF4FF3A4), violet = Color(0xFFF1F1FA), green = Color(0xFF97DB55), orange = Color(0xFFFAAF58), rose = Color(0xFF4FF3A4),
-            title = Color(0xFFF1F1FA),
+            background = Color(0xFF111A2B), surface = Color(0xFF9AA4B2), well = Color(0xFF232B3A), line = Color(0xFF333A48),
+            ink = Color(0xFFEDF4FE), secondary = Color(0xFFA3A9B3), muted = Color(0xFF8D949D), faint = Color(0xFF6D747D),
+            accent = Color(0xFF3DFF8B), onAccent = Color(0xFF040B1A),
+            hero = Color(0xFF1A2538), heroRaised = Color(0xFF2A3447), onHero = Color(0xFFEDF4FE),
+            success = Color(0xFF9ADA5E), fault = Color(0xFFFB716D), caution = Color(0xFFF8B05D),
+            blue = Color(0xFF3DFF8B), violet = Color(0xFFEDF4FE), green = Color(0xFF9ADA5E), orange = Color(0xFFF8B05D), rose = Color(0xFF3DFF8B),
+            title = Color(0xFFEDF4FE),
+            cards = QeftoPalette(
+                dark = false,
+                background = Color(0xFF9AA4B2), surface = Color(0xFF9AA4B2), well = Color(0xFFAEB7C2), line = Color(0xFF7E8998),
+                ink = Color(0xFF040B1A), secondary = Color(0xFF1F2635), muted = Color(0xFF313948), faint = Color(0xFF4B5465),
+                accent = Color(0xFF3DFF8B), onAccent = Color(0xFF040B1A),
+                hero = Color(0xFF1A2538), heroRaised = Color(0xFF2A3447), onHero = Color(0xFFEDF4FE),
+                success = Color(0xFF254101), fault = Color(0xFF790212), caution = Color(0xFF553200),
+                blue = Color(0xFF03612E), violet = Color(0xFF040B1A), green = Color(0xFF254101), orange = Color(0xFF553200), rose = Color(0xFF03612E),
+                title = Color(0xFF040B1A),
+                accentEdge = Color(0xFF040B1A),
+            ),
         ),
-        swatches = listOf("Night sky" to Color(0xFF0A0A13), "Star white" to Color(0xFFF1F1FA), "Mint glow" to Color(0xFF4FF3A4)),
+        swatches = listOf("Midnight navy" to Color(0xFF111A2B), "Steel" to Color(0xFF9AA4B2), "Radar green" to Color(0xFF3DFF8B)),
     )
 
-    val Indigo = QeftoLook(
-        key = "indigo", name = "Indigo", mood = "Indigo dye, raw cotton and saffron", surface = SurfaceKind.Flat,
-        motion = MotionKind.Classic, bar = BarKind.Meniscus, type = ThemeType.IndigoType,
+    val Jade = QeftoLook(
+        key = "jade", name = "Jade", mood = "Deep jade, parchment cards and sun yellow", surface = SurfaceKind.Flat,
+        motion = MotionKind.Calm, bar = BarKind.Meniscus, type = ThemeType.JadeType,
         palette = QeftoPalette(
             dark = true,
-            background = Color(0xFF090D16), surface = Color(0xFF18274B), well = Color(0xFF233258), line = Color(0xFF2F3D60),
-            ink = Color(0xFFEEF2FA), secondary = Color(0xFFC6CBD5), muted = Color(0xFFA2A8B5), faint = Color(0xFF7F8591),
-            accent = Color(0xFFFFA844), onAccent = Color(0xFF090D16),
-            hero = Color(0xFF12224C), heroRaised = Color(0xFF20315D), onHero = Color(0xFFEEF2FA),
-            success = Color(0xFF65D68A), fault = Color(0xFFF9736F), caution = Color(0xFFE4D65F),
-            blue = Color(0xFFFFA844), violet = Color(0xFFEEF2FA), green = Color(0xFF65D68A), orange = Color(0xFFE4D65F), rose = Color(0xFFFFA844),
-            title = Color(0xFFEEF2FA),
+            background = Color(0xFF0F5B4A), surface = Color(0xFFF3EAD8), well = Color(0xFF00493A), line = Color(0xFF487467),
+            ink = Color(0xFFF8F3E8), secondary = Color(0xFFE4DFD4), muted = Color(0xFFC9C4B9), faint = Color(0xFFA39E93),
+            accent = Color(0xFFFFD60A), onAccent = Color(0xFF013B2F),
+            hero = Color(0xFF004638), heroRaised = Color(0xFF095847), onHero = Color(0xFFF8F3E8),
+            success = Color(0xFF69D98D), fault = Color(0xFFFFB0AA), caution = Color(0xFFFFB189),
+            blue = Color(0xFFFFD60A), violet = Color(0xFFF8F3E8), green = Color(0xFF69D98D), orange = Color(0xFFFFB189), rose = Color(0xFFFFD60A),
+            title = Color(0xFFF8F3E8),
+            cards = QeftoPalette(
+                dark = false,
+                background = Color(0xFFF3EAD8), surface = Color(0xFFF3EAD8), well = Color(0xFFE4D9C3), line = Color(0xFFD6CCB9),
+                ink = Color(0xFF013B2F), secondary = Color(0xFF225648), muted = Color(0xFF346759), faint = Color(0xFF528576),
+                accent = Color(0xFFFFD60A), onAccent = Color(0xFF013B2F),
+                hero = Color(0xFF004638), heroRaised = Color(0xFF095847), onHero = Color(0xFFF8F3E8),
+                success = Color(0xFF026F37), fault = Color(0xFFAF3235), caution = Color(0xFF9E4503),
+                blue = Color(0xFF917802), violet = Color(0xFF013B2F), green = Color(0xFF026F37), orange = Color(0xFF9E4503), rose = Color(0xFF917802),
+                title = Color(0xFF013B2F),
+                accentEdge = Color(0xFF013B2F),
+            ),
         ),
-        swatches = listOf("Indigo dye" to Color(0xFF090D16), "Raw cotton" to Color(0xFFEEF2FA), "Saffron" to Color(0xFFFFA844)),
-    )
-
-    val Cognac = QeftoLook(
-        key = "cognac", name = "Cognac", mood = "Dark leather, cream and cherry", surface = SurfaceKind.Flat,
-        motion = MotionKind.Calm, bar = BarKind.Meniscus, type = ThemeType.CognacType,
-        palette = QeftoPalette(
-            dark = true,
-            background = Color(0xFF130B07), surface = Color(0xFF392113), well = Color(0xFF452C1D), line = Color(0xFF4F372A),
-            ink = Color(0xFFF9F0EB), secondary = Color(0xFFD4C8C1), muted = Color(0xFFB3A49D), faint = Color(0xFF8F817A),
-            accent = Color(0xFFF44657), onAccent = Color(0xFF130B07),
-            hero = Color(0xFF381C0B), heroRaised = Color(0xFF482B1A), onHero = Color(0xFFF9F0EB),
-            success = Color(0xFF65D68A), fault = Color(0xFFFE955C), caution = Color(0xFFE4D65F),
-            blue = Color(0xFFF44657), violet = Color(0xFFF9F0EB), green = Color(0xFF65D68A), orange = Color(0xFFE4D65F), rose = Color(0xFFF44657),
-            title = Color(0xFFF9F0EB),
-        ),
-        swatches = listOf("Dark leather" to Color(0xFF130B07), "Cream" to Color(0xFFF9F0EB), "Cherry" to Color(0xFFF44657)),
-    )
-
-    val Slate = QeftoLook(
-        key = "slate", name = "Slate", mood = "Wet slate, chalk and signal yellow", surface = SurfaceKind.Flat,
-        motion = MotionKind.Crisp, bar = BarKind.Glass, type = ThemeType.SlateType,
-        palette = QeftoPalette(
-            dark = true,
-            background = Color(0xFF0B1014), surface = Color(0xFF20303B), well = Color(0xFF2B3C47), line = Color(0xFF374651),
-            ink = Color(0xFFEBF3F9), secondary = Color(0xFFC2CCD4), muted = Color(0xFF9DAAB3), faint = Color(0xFF7A8790),
-            accent = Color(0xFFF8E532), onAccent = Color(0xFF0B1014),
-            hero = Color(0xFF1A2C3A), heroRaised = Color(0xFF293C4A), onHero = Color(0xFFEBF3F9),
-            success = Color(0xFF65D68A), fault = Color(0xFFF9736F), caution = Color(0xFFFE955C),
-            blue = Color(0xFFF8E532), violet = Color(0xFFEBF3F9), green = Color(0xFF65D68A), orange = Color(0xFFFE955C), rose = Color(0xFFF8E532),
-            title = Color(0xFFEBF3F9),
-        ),
-        swatches = listOf("Wet slate" to Color(0xFF0B1014), "Chalk" to Color(0xFFEBF3F9), "Signal yellow" to Color(0xFFF8E532)),
+        swatches = listOf("Deep jade" to Color(0xFF0F5B4A), "Parchment" to Color(0xFFF3EAD8), "Sun yellow" to Color(0xFFFFD60A)),
     )
 
     /** Every theme, light ones first. */
     val all: List<QeftoLook> = listOf(Light, Linen, Matcha, Zest, Murano, Pitlane,
-        Dark, Obsidian, Velvet, Tide, Aurora, Indigo, Cognac, Slate)
+        Dark, Orchid, Cobalt, Espresso, Radar, Jade)
     val light: List<QeftoLook> get() = all.filter { !it.dark }
     val dark: List<QeftoLook> get() = all.filter { it.dark }
 
@@ -376,11 +397,13 @@ object QeftoLooks {
     /**
      * Themes removed, and what a phone that had one shows instead: rc12's (removed_features/themes-rc11/) Sorbet's light
      * page becomes Light, the three dark ones Dark; rc19's five night themes (removed_features/themes-rc19/) become Dark;
-     * 2.1.0's day themes Crema and Gallery (removed_features/themes-2.1.0/, N-338) become Light.
+     * 2.1.0's day themes Crema and Gallery (removed_features/themes-2.1.0/, N-338) become Light; the seven night themes
+     * 2.1.0 rc3 list part 7 replaced (removed_features/night-themes-2.1.0/, N-339) become Dark.
      */
     val retired: Map<String, String> = mapOf("sorbet" to "light", "polar" to "dark", "afterhours" to "dark", "signal" to "dark",
         "kiln" to "dark", "voltage" to "dark", "modena" to "dark", "grove" to "dark", "fizz" to "dark",
-        "crema" to "light", "gallery" to "light")
+        "crema" to "light", "gallery" to "light",
+        "obsidian" to "dark", "velvet" to "dark", "tide" to "dark", "aurora" to "dark", "indigo" to "dark", "cognac" to "dark", "slate" to "dark")
 
     /** A saved theme [key] that still exists, or what replaces a removed one ([retired]), else [fallback]. */
     fun kept(key: String, fallback: String): String = if (all.any { it.key == key }) key else retired[key] ?: fallback

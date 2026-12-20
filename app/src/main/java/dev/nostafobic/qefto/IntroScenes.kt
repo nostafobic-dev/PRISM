@@ -77,8 +77,8 @@ internal enum class IntroStyle(val wordSize: TextUnit, val tracking: TextUnit) {
     Light(30.sp, 0.45.sp), Dark(30.sp, 0.45.sp),
     Linen(46.sp, 6.sp), Matcha(40.sp, 0.4.sp),
     Zest(44.sp, (-0.6).sp), Murano(40.sp, 2.sp), Pitlane(52.sp, 0.5.sp),
-    Obsidian(34.sp, 6.sp), Velvet(50.sp, 0.sp), Tide(42.sp, 1.sp), Aurora(40.sp, 3.sp), Indigo(46.sp, 1.sp),
-    Cognac(44.sp, 0.5.sp), Slate(44.sp, 2.sp);
+    // 2.1.0 rc3 list part 7 (N-339): the night sets, sized for their faces as the openings they replace were.
+    Orchid(40.sp, 3.sp), Cobalt(34.sp, 6.sp), Espresso(44.sp, 0.5.sp), Radar(44.sp, 2.sp), Jade(46.sp, 1.sp);
 
     companion object {
         fun of(look: QeftoLook): IntroStyle =
@@ -138,13 +138,11 @@ internal fun DrawScope.drawIntro(k: IntroKit, t: Float) {
         IntroStyle.Zest -> zest(k, s, t)
         IntroStyle.Murano -> murano(k, s, t)
         IntroStyle.Pitlane -> pitlane(k, s, t)
-        IntroStyle.Obsidian -> obsidian(k, s, t)
-        IntroStyle.Velvet -> velvet(k, s, t)
-        IntroStyle.Tide -> tide(k, s, t)
-        IntroStyle.Aurora -> aurora(k, s, t)
-        IntroStyle.Indigo -> indigo(k, s, t)
-        IntroStyle.Cognac -> cognac(k, s, t)
-        IntroStyle.Slate -> slate(k, s, t)
+        IntroStyle.Orchid -> orchid(k, s, t)
+        IntroStyle.Cobalt -> cobalt(k, s, t)
+        IntroStyle.Espresso -> espresso(k, s, t)
+        IntroStyle.Radar -> radar(k, s, t)
+        IntroStyle.Jade -> jade(k, s, t)
     }
 }
 
@@ -152,16 +150,6 @@ internal fun DrawScope.drawIntro(k: IntroKit, t: Float) {
 
 private fun span(t: Float, start: Float, length: Float) = ((t - start) / length).coerceIn(0f, 1f)
 
-/**
- * rc25 (N-296): the clock for a motion that never ends by itself (Aurora's sway and twinkling stars): it slows from
- * 500 ms before [IntroTimeline.STILL] and stops there, so every opening is a still picture when the app is composed.
- */
-internal fun easedToStill(t: Float): Float {
-    val from = IntroTimeline.STILL - 500f
-    if (t <= from) return t
-    val x = (t - from).coerceAtMost(500f)
-    return from + x - x * x / 1_000f
-}
 private fun outCubic(x: Float) = 1f - (1f - x).let { it * it * it }
 private fun inCubic(x: Float) = x * x * x
 private fun inOutCubic(x: Float) = if (x < 0.5f) 4f * x * x * x else 1f - (-2f * x + 2f).let { it * it * it } / 2f
@@ -439,54 +427,25 @@ private fun DrawScope.pitlane(k: IntroKit, s: Stage, t: Float) {
 }
 
 
-// ---- rc19 (N-287): the seven night themes, each ending on its app icon (tools/logo/icons.py) -----------------------
+// ---- 2.1.0 rc3 list part 7 (N-339): the five night sets, each ending on its app icon (tools/logo/icons.py) ---------
+// The seven night openings before them (rc19) are in removed_features/night-themes-2.1.0/IntroScenes-removed.kt.txt.
 
-/** Obsidian: ripples spread over black glass, the smoked tile forms, molten gold rises through the mark, the name closes in. */
-private fun DrawScope.obsidian(k: IntroKit, s: Stage, t: Float) {
-    val p = k.palette
-    val g = s.tile * QeftoMark.GLYPH
-    for (j in 0 until 3) {
-        val u = span(t, 40f + j * 160f, 900f)
-        if (u <= 0f || u >= 1f) continue
-        tile(s.center, s.tile * (0.3f + 1.4f * outCubic(u)), p.accent, alpha = 0.35f * (1f - u), stroke = 1.2f * s.dp)
-    }
-    val form = outCubic(span(t, 200f, 620f))
-    tile(s.center, s.tile * (0.86f + 0.14f * form), p.surface, alpha = form)
-    // The gold rises from the bottom of the tile, a glowing edge on its surface.
-    val fill = inOutCubic(span(t, 620f, 640f))
-    if (fill > 0f) {
-        val level = s.center.y + s.tile / 2f - fill * s.tile
-        clipRect(0f, level, size.width, size.height) { for (i in 0 until 4) piece(i, s.center, g, p.accent) }
-        if (fill < 1f) clipPath(tilePath(s.center, s.tile)) {
-            val glow = 12f * s.dp
-            drawRect(Brush.verticalGradient(listOf(Color.Transparent, p.accent.copy(alpha = 0.32f), Color.Transparent), level - glow, level + glow),
-                Offset(s.center.x - s.tile / 2f, level - glow), Size(s.tile, glow * 2f))
-        }
-    }
-    sheen(s.center, s.tile, span(t, 1180f, 520f), p.ink, 0.22f)
-    val close = outCubic(span(t, 960f, 720f))
-    val middle = (k.letters.size - 1) / 2f
-    k.letters.indices.forEach { i ->
-        letter(k, i, s.wordLeft + k.offsets[i] + (i - middle) * (1f - close) * 14f * s.dp, s.wordTop, p.title, alpha = close)
-    }
-}
-
-/** Velvet: two deep drapes part, the plum tile glows up behind them, champagne pieces float up, the name drifts in. */
-private fun DrawScope.velvet(k: IntroKit, s: Stage, t: Float) {
+/** Orchid: plum satin drapes part, the lime tile rises behind them, the plum mark floats up into it, the name drifts in. */
+private fun DrawScope.orchid(k: IntroKit, s: Stage, t: Float) {
     val p = k.palette
     val g = s.tile * QeftoMark.GLYPH
     val rise = outCubic(span(t, 300f, 800f))
-    tile(s.center, s.tile * (0.92f + 0.08f * rise), p.surface, alpha = rise)
+    tile(s.center, s.tile * (0.92f + 0.08f * rise), p.accent, alpha = rise)
     for (i in 0 until 4) {
         val x = outCubic(span(t, 620f + i * 90f, 640f))
-        piece(i, s.center, g, p.accent, alpha = x, dy = (1f - x) * 14f * s.dp)
+        piece(i, s.center, g, p.background, alpha = x, dy = (1f - x) * 14f * s.dp)
     }
-    sheen(s.center, s.tile, span(t, 1150f, 560f), p.accent, 0.2f)
+    sheen(s.center, s.tile, span(t, 1150f, 560f), Color.White, 0.3f)
     k.letters.indices.forEach { i ->
-        val x = outCubic(span(t, 940f + i * 55f, 540f)) // rc25: lands by 1.7 s (was 1.9)
+        val x = outCubic(span(t, 940f + i * 55f, 540f))
         letter(k, i, s.wordLeft + k.offsets[i] + (1f - x) * 12f * s.dp, s.wordTop, p.title, alpha = x)
     }
-    // The drapes, over everything until they've drawn back: soft vertical folds, darker where they meet.
+    // The drapes, over everything until they've drawn back: soft vertical folds of plum satin, darker where they meet.
     val open = inOutCubic(span(t, 80f, 900f))
     if (open < 1f) {
         val half = size.width / 2f
@@ -496,7 +455,7 @@ private fun DrawScope.velvet(k: IntroKit, s: Stage, t: Float) {
             val from = if (side == 0) -half * open else half + half * open
             for (f in 0 until folds) {
                 val x = from + f * w
-                drawRect(Brush.horizontalGradient(listOf(p.background, p.surface, p.well, p.surface, p.background), x, x + w), Offset(x, 0f), Size(w + 1f, size.height))
+                drawRect(Brush.horizontalGradient(listOf(p.background, p.hero, p.heroRaised, p.hero, p.background), x, x + w), Offset(x, 0f), Size(w + 1f, size.height))
             }
             val seam = if (side == 0) from + half else from
             drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.35f), Color.Transparent), seam - 18f * s.dp, seam + 18f * s.dp),
@@ -505,164 +464,96 @@ private fun DrawScope.velvet(k: IntroKit, s: Stage, t: Float) {
     }
 }
 
-/** Tide: water rises in the tile with a rolling wave, the cyan mark bobs up on it, light ripples, the name floats up. */
-private fun DrawScope.tide(k: IntroKit, s: Stage, t: Float) {
+/** Cobalt: hot pink ripples spread over the blue, the ice tile forms, the cobalt mark rises through it, the name closes in. */
+private fun DrawScope.cobalt(k: IntroKit, s: Stage, t: Float) {
     val p = k.palette
     val g = s.tile * QeftoMark.GLYPH
-    val left = s.center.x - s.tile / 2f
-    val top = s.center.y - s.tile / 2f
-    tile(s.center, s.tile, p.accent, alpha = 0.5f * span(t, 40f, 200f) * (1f - span(t, 900f, 300f)), stroke = 1.5f * s.dp)
-    val level = outCubic(span(t, 180f, 900f))
-    if (level > 0f) {
-        if (t > 1250f) tile(s.center, s.tile, p.surface)
-        else {
-            val amp = 7f * s.dp * (1f - level)
-            val line = top + s.tile - level * (s.tile + amp * 2f) + amp
-            val wave = Path().apply {
-                moveTo(left, top + s.tile + 2f)
-                for (n in 0..24) lineTo(left + s.tile * n / 24f, line + amp * sin(n / 24f * 2f * PI.toFloat() * 1.2f + t * 0.011f))
-                lineTo(left + s.tile, top + s.tile + 2f)
-                close()
-            }
-            clipPath(tilePath(s.center, s.tile)) { clipPath(wave) { drawRect(p.surface) } }
+    for (j in 0 until 3) {
+        val u = span(t, 40f + j * 160f, 900f)
+        if (u <= 0f || u >= 1f) continue
+        tile(s.center, s.tile * (0.3f + 1.4f * outCubic(u)), p.accent, alpha = 0.6f * (1f - u), stroke = 2f * s.dp)
+    }
+    val form = outCubic(span(t, 200f, 620f))
+    tile(s.center, s.tile * (0.86f + 0.14f * form), p.surface, alpha = form)
+    // The blue rises from the bottom of the tile with a pink edge on its surface.
+    val fill = inOutCubic(span(t, 620f, 640f))
+    if (fill > 0f) {
+        val level = s.center.y + s.tile / 2f - fill * s.tile
+        clipRect(0f, level, size.width, size.height) { for (i in 0 until 4) piece(i, s.center, g, p.background) }
+        if (fill < 1f) clipPath(tilePath(s.center, s.tile)) {
+            drawRect(p.accent, Offset(s.center.x - s.tile / 2f, level - 1.5f * s.dp), Size(s.tile, 3f * s.dp))
         }
     }
-    for (i in 0 until 4) {
-        val x = springy(span(t, 640f + i * 80f, 700f), damping = 4.2f, turns = 1.3f)
-        piece(i, s.center, g, p.accent, alpha = span(t, 640f + i * 80f, 160f), dy = (1f - x) * 18f * s.dp)
-    }
-    // Caustic rings drift across the water and are gone as it settles.
-    val glint = span(t, 700f, 900f)
-    if (glint > 0f && glint < 1f) clipPath(tilePath(s.center, s.tile)) {
-        for (j in 0 until 5) {
-            val cx = left + s.tile * ((j * 0.23f + glint * 0.6f) % 1f)
-            val cy = top + s.tile * (0.2f + 0.15f * j + 0.05f * sin(glint * 6f + j))
-            drawCircle(p.accent, s.tile * 0.07f, Offset(cx, cy), alpha = 0.2f * sin(glint * PI.toFloat()), style = Stroke(1.2f * s.dp))
-        }
-    }
+    val close = outCubic(span(t, 960f, 720f))
+    val middle = (k.letters.size - 1) / 2f
     k.letters.indices.forEach { i ->
-        val x = springy(span(t, 940f + i * 50f, 560f), damping = 4.6f, turns = 1.1f) // rc25: lands by 1.7 s (was 1.84)
-        letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * 16f * s.dp, p.title, alpha = span(t, 940f + i * 50f, 200f))
+        letter(k, i, s.wordLeft + k.offsets[i] + (i - middle) * (1f - close) * 14f * s.dp, s.wordTop, p.title, alpha = close)
     }
 }
 
-/** Aurora: stars come out, ribbons of light sweep over the sky, the tile glows up and the mint mark lights piece by piece. */
-private fun DrawScope.aurora(k: IntroKit, s: Stage, t: Float) {
-    val p = k.palette
-    val g = s.tile * QeftoMark.GLYPH
-    val still = easedToStill(t)
-    for (j in 0 until 28) {
-        val at = Offset(size.width * ((j * 37) % 100) / 100f, size.height * ((j * 61 + 13) % 100) / 100f)
-        val a = span(t, 30f + (j % 7) * 60f, 300f) * (0.35f + 0.3f * sin(still * 0.006f + j))
-        drawCircle(p.ink, (0.8f + (j % 3) * 0.5f) * s.dp, at, alpha = a)
-    }
-    // Three ribbons of rays above the mark, sweeping in from the left and settling faint.
-    for (r in 0 until 3) {
-        val u = span(t, 100f + r * 150f, 900f)
-        if (u <= 0f) continue
-        val reach = size.width * outCubic(u)
-        val strength = 0.5f - 0.32f * span(t, 1100f, 500f)
-        val base = s.center.y - s.tile * (1.45f - r * 0.22f)
-        val ray = s.tile * (0.42f - r * 0.08f)
-        val tint = if (r == 1) p.ink else p.accent
-        for (n in 0..48) {
-            val x = size.width * n / 48f
-            if (x > reach) break
-            val y = base + s.tile * 0.16f * sin(n / 48f * 2f * PI.toFloat() * 1.4f + r * 1.7f + still * 0.0025f)
-            drawLine(Brush.verticalGradient(listOf(Color.Transparent, tint.copy(alpha = strength), Color.Transparent), y - ray / 2f, y + ray / 2f),
-                Offset(x, y - ray / 2f), Offset(x, y + ray / 2f), size.width / 48f * 0.7f)
-        }
-    }
-    val glow = outCubic(span(t, 500f, 700f))
-    if (glow > 0f) drawCircle(Brush.radialGradient(listOf(p.accent.copy(alpha = 0.26f * glow), Color.Transparent), s.center, s.tile * 1.1f),
-        s.tile * 1.1f, s.center)
-    tile(s.center, s.tile, p.surface, alpha = glow)
-    for (i in 0 until 4) {
-        val x = outExpo(span(t, 760f + i * 110f, 420f))
-        piece(i, s.center, g, p.accent, alpha = x)
-        val flash = span(t, 760f + i * 110f, 500f)
-        if (flash > 0f && flash < 1f) piece(i, s.center, g, p.accent, alpha = 0.4f * (1f - flash), scaleX = 1f + 0.18f * flash)
-    }
-    val shade = Shadow(p.accent.copy(alpha = 0.55f), Offset.Zero, 14f * s.dp)
-    k.letters.indices.forEach { i ->
-        val x = outCubic(span(t, 960f + i * 50f, 540f)) // rc25: lands by 1.7 s (was 1.8)
-        letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * 8f * s.dp, p.title, alpha = x, glow = shade)
-    }
-}
-
-/** Indigo: a saffron cloth unfolds in three panels, indigo dye blooms in shibori rings and leaves the mark, stitches run under the name. */
-private fun DrawScope.indigo(k: IntroKit, s: Stage, t: Float) {
-    val p = k.palette
-    val g = s.tile * QeftoMark.GLYPH
-    val left = s.center.x - s.tile / 2f
-    val top = s.center.y - s.tile / 2f
-    val third = s.tile / 3f
-    if (t > 760f) tile(s.center, s.tile, p.accent)
-    else clipPath(tilePath(s.center, s.tile)) {
-        for (c in 0 until 3) {
-            val x = outCubic(span(t, 80f + c * 160f, 360f))
-            if (x <= 0f) continue
-            val w = third * x + 1f
-            drawRect(p.accent, Offset(left + c * third, top), Size(w, s.tile))
-            drawRect(Color.Black, Offset(left + c * third + w - 3f * s.dp, top), Size(3f * s.dp, s.tile), alpha = 0.18f * (1f - x))
-        }
-    }
-    val bloom = span(t, 640f, 700f)
-    if (bloom > 0f && bloom < 1f) clipPath(tilePath(s.center, s.tile)) {
-        for (r in 0 until 4) {
-            drawCircle(p.background, s.tile * (0.1f + 0.75f * outCubic(bloom)) * (1f - r * 0.18f), s.center,
-                alpha = 0.24f * (1f - bloom), style = Stroke(3f * s.dp))
-        }
-    }
-    for (i in 0 until 4) {
-        val x = outCubic(span(t, 720f + i * 70f, 520f))
-        piece(i, s.center, g, p.background, alpha = x, scaleX = 0.9f + 0.1f * x)
-    }
-    k.letters.indices.forEach { i ->
-        val x = outCubic(span(t, 960f + i * 55f, 480f))
-        letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * 10f * s.dp, p.title, alpha = x)
-    }
-    val run = outCubic(span(t, 1180f, 480f))
-    if (run > 0f) {
-        val y = s.wordTop + k.height + 8f * s.dp
-        val stitch = 6f * s.dp
-        val end = s.wordLeft + k.width * run
-        var x = s.wordLeft
-        while (x < end) {
-            drawLine(p.accent, Offset(x, y), Offset(minOf(x + stitch, end), y), 2f * s.dp, StrokeCap.Round)
-            x += stitch + 4f * s.dp
-        }
-    }
-}
-
-/** Cognac: a cherry seal drops and spreads into the tile, the cream mark is pressed into it, a warm gleam runs over it. */
-private fun DrawScope.cognac(k: IntroKit, s: Stage, t: Float) {
+/** Espresso: a drop of crema falls and spreads into the tile, the espresso mark is pressed into it, a cyan gleam runs over it. */
+private fun DrawScope.espresso(k: IntroKit, s: Stage, t: Float) {
     val p = k.palette
     val g = s.tile * QeftoMark.GLYPH
     val spread = outCubic(span(t, 360f, 520f))
     if (spread <= 0f) {
         val drop = inCubic(span(t, 60f, 300f))
-        if (drop > 0f) drawCircle(p.accent, s.tile * 0.18f, Offset(s.center.x, lerp(s.center.y - s.tile * 1.3f, s.center.y, drop)))
+        if (drop > 0f) drawCircle(p.surface, s.tile * 0.18f, Offset(s.center.x, lerp(s.center.y - s.tile * 1.3f, s.center.y, drop)))
     } else {
-        tile(s.center, s.tile * (0.36f + 0.64f * spread), p.accent, round = lerp(0.5f, QeftoMark.CORNER, spread))
+        tile(s.center, s.tile * (0.36f + 0.64f * spread), p.surface, round = lerp(0.5f, QeftoMark.CORNER, spread))
         val ring = span(t, 360f, 420f)
-        if (ring < 1f) tile(s.center, s.tile * (0.4f + 0.8f * ring), p.accent, alpha = 0.4f * (1f - ring), round = 0.5f, stroke = 2f * s.dp)
+        if (ring < 1f) tile(s.center, s.tile * (0.4f + 0.8f * ring), p.surface, alpha = 0.4f * (1f - ring), round = 0.5f, stroke = 2f * s.dp)
     }
     for (i in 0 until 4) {
         val x = outCubic(span(t, 760f + i * 60f, 380f))
         if (x <= 0f) continue
-        piece(i, s.center, g, Color.Black, alpha = 0.25f * x, dx = 1.5f * s.dp, dy = 1.5f * s.dp, scaleX = 1.12f - 0.12f * x)
-        piece(i, s.center, g, p.ink, alpha = x, scaleX = 1.12f - 0.12f * x)
+        piece(i, s.center, g, Color.Black, alpha = 0.2f * x, dx = 1.5f * s.dp, dy = 1.5f * s.dp, scaleX = 1.12f - 0.12f * x)
+        piece(i, s.center, g, p.background, alpha = x, scaleX = 1.12f - 0.12f * x)
     }
-    sheen(s.center, s.tile, span(t, 1150f, 560f), p.ink, 0.26f)
+    sheen(s.center, s.tile, span(t, 1150f, 560f), p.accent, 0.3f)
     k.letters.indices.forEach { i ->
         val x = outCubic(span(t, 980f + i * 55f, 520f))
         letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * 12f * s.dp, p.title, alpha = x)
     }
 }
 
-/** Slate: cleft layers of slate slide in and stack, a yellow sign flips over them, the mark is cut out, the name is set crisply. */
-private fun DrawScope.slate(k: IntroKit, s: Stage, t: Float) {
+/** Radar: rings come up on the navy tile, a green beam sweeps once round it and lights the mark piece by piece, the name is set. */
+private fun DrawScope.radar(k: IntroKit, s: Stage, t: Float) {
+    val p = k.palette
+    val g = s.tile * QeftoMark.GLYPH
+    val form = outCubic(span(t, 60f, 420f))
+    tile(s.center, s.tile * (0.9f + 0.1f * form), p.hero, alpha = form)
+    // Range rings, fading once the mark is lit.
+    val rings = span(t, 120f, 360f) * (1f - span(t, 1200f, 400f))
+    if (rings > 0f) clipPath(tilePath(s.center, s.tile)) {
+        for (r in 1..3) drawCircle(p.accent, s.tile * 0.17f * r, s.center, alpha = 0.22f * rings, style = Stroke(1.2f * s.dp))
+    }
+    // The beam: one turn from the top, its trail fading behind it.
+    val turn = inOutCubic(span(t, 300f, 900f))
+    val sweep = turn * 360f
+    if (turn > 0f && turn < 1f) clipPath(tilePath(s.center, s.tile)) {
+        val reach = s.tile * 0.75f
+        for (n in 0 until 12) {
+            val back = n * 4f
+            if (sweep - back < 0f) break
+            drawArc(p.accent, sweep - 90f - back - 4f, 4f, true, Offset(s.center.x - reach, s.center.y - reach), Size(reach * 2f, reach * 2f),
+                alpha = 0.28f * (1f - n / 12f))
+        }
+    }
+    // Each piece lights as the beam passes it (top right, bottom right, bottom left, top left), with a short flare.
+    for (i in 0 until 4) {
+        val at = 300f + 900f * (0.125f + 0.25f * i)
+        val x = outExpo(span(t, at, 360f))
+        piece(i, s.center, g, p.accent, alpha = x)
+        val flash = span(t, at, 420f)
+        if (flash > 0f && flash < 1f) piece(i, s.center, g, p.accent, alpha = 0.35f * (1f - flash), scaleX = 1f + 0.16f * flash)
+    }
+    // The letters appear at once, left to right, like readings on a screen.
+    k.letters.indices.forEach { i -> letter(k, i, s.wordLeft + k.offsets[i], s.wordTop, p.title, alpha = span(t, 1060f + i * 60f, 60f)) }
+}
+
+/** Jade: jade layers slide in and stack, a sun-yellow sign flips over them, the mark is cut out, a yellow rule underlines the name. */
+private fun DrawScope.jade(k: IntroKit, s: Stage, t: Float) {
     val p = k.palette
     val g = s.tile * QeftoMark.GLYPH
     val left = s.center.x - s.tile / 2f
@@ -673,7 +564,7 @@ private fun DrawScope.slate(k: IntroKit, s: Stage, t: Float) {
         val x = outExpo(span(t, 60f + l * 90f, 420f))
         if (x <= 0f) continue
         val from = if (l % 2 == 0) -size.width else size.width
-        drawRoundRect(if (l % 2 == 0) p.well else p.line, Offset(left + from * (1f - x), top + l * layer), Size(s.tile, layer - 2f * s.dp),
+        drawRoundRect(if (l % 2 == 0) p.hero else p.line, Offset(left + from * (1f - x), top + l * layer), Size(s.tile, layer - 2f * s.dp),
             CornerRadius(2f * s.dp))
     }
     if (flip > 0f) tile(s.center, s.tile, p.accent, scaleY = flip)
@@ -681,8 +572,10 @@ private fun DrawScope.slate(k: IntroKit, s: Stage, t: Float) {
         val x = outExpo(span(t, 900f + i * 40f, 260f))
         piece(i, s.center, g, p.background, alpha = span(t, 900f + i * 40f, 80f), scaleX = 1.25f - 0.25f * x)
     }
-    // Each letter appears at once, left to right, like a sign being set.
-    k.letters.indices.forEach { i -> letter(k, i, s.wordLeft + k.offsets[i], s.wordTop, p.title, alpha = span(t, 1020f + i * 60f, 60f)) }
+    k.letters.indices.forEach { i ->
+        val x = outCubic(span(t, 1000f + i * 55f, 480f))
+        letter(k, i, s.wordLeft + k.offsets[i], s.wordTop + (1f - x) * 10f * s.dp, p.title, alpha = x)
+    }
     val rule = outExpo(span(t, 1320f, 380f))
     if (rule > 0f) drawRect(p.accent, Offset(s.wordLeft, s.wordTop + k.height + 6f * s.dp), Size(k.width * rule, 4f * s.dp))
 }

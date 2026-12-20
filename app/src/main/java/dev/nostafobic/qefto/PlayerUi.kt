@@ -959,7 +959,7 @@ private fun ArtCard(art: ImageBitmap?, playing: Boolean, size: androidx.compose.
             .graphicsLayer { scaleX = scale; scaleY = scale; shadowElevation = 40.dp.toPx() * scale; this.shape = shape; clip = true }
             .background(Qefto.palette.surface),
         contentAlignment = Alignment.Center,
-    ) {
+    ) { dev.nostafobic.qefto.design.OnCard {
         // beta47: a new cover crossfades in instead of switching at once.
         androidx.compose.animation.Crossfade(art, Modifier.fillMaxSize(), animationSpec = tween(420), label = "Cover") { shown ->
             if (shown != null) Image(shown, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -973,7 +973,7 @@ private fun ArtCard(art: ImageBitmap?, playing: Boolean, size: androidx.compose.
                 cornerRadius = androidx.compose.ui.geometry.CornerRadius(30.dp.toPx()),
                 style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
         })
-    }
+    }}
 }
 
 @Composable
@@ -1005,10 +1005,10 @@ internal fun PlayerChip(@DrawableRes icon: Int, text: String, active: Boolean, o
             .padding(horizontal = QeftoSpace.m + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp),
-    ) {
+    ) { dev.nostafobic.qefto.design.OnCard {
         QeftoIcon(icon, null, size = 16.dp, tint = if (active) QeftoColors.Cyan else QeftoColors.Silver)
         QeftoText(text, style = Qefto.type.label, color = if (active) QeftoColors.White else QeftoColors.Silver, maxLines = 1)
-    }
+    }}
 }
 
 // -------------------------------------------------------------------------------------------------

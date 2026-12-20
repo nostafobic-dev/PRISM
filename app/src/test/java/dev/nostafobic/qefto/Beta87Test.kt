@@ -53,12 +53,12 @@ class Beta87Test {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val context get() = compose.activity
     private val toast = ToastState()
-    private var shown by mutableStateOf("indigo")
+    private var shown by mutableStateOf("jade")
 
     @Before fun start() {
         AppIcons.setFollowing(context, false)
         AppIcons.question = null
-        AppIcons.apply(context, "indigo")
+        AppIcons.apply(context, "jade")
     }
 
     @After fun reset() {
@@ -73,7 +73,7 @@ class Beta87Test {
             CompositionLocalProvider(LocalToast provides toast) {
                 Column(Modifier.fillMaxSize().background(QeftoColors.Background).padding(16.dp)) {
                     if (withSettings) AppIconSettings()
-                    AppIconPrompts(shown, "linen", "indigo")
+                    AppIconPrompts(shown, "linen", "jade")
                     GlassToastHost(toast)
                 }
             }
@@ -106,30 +106,30 @@ class Beta87Test {
         app()
         // Day: QEFTO turns Linen; the icon is still Indigo, so it asks.
         shown = "linen"
-        AppIcons.themeChosen(context, "light", "linen", "indigo")
+        AppIcons.themeChosen(context, "light", "linen", "jade")
         compose.waitUntil(5_000) { shows("Use the Linen icon too?") }
         assertTrue(shows("Do this every time"))
         shot("beta87-day-asks")
         tap("Keep current")
         compose.waitForIdle()
-        assertEquals("kept", "indigo", AppIcons.current(context))
+        assertEquals("kept", "jade", AppIcons.current(context))
         assertFalse(AppIcons.following)
         // Asked again on the next tap; this time yes.
-        AppIcons.themeChosen(context, "light", "linen", "indigo")
+        AppIcons.themeChosen(context, "light", "linen", "jade")
         compose.waitUntil(5_000) { shows("Use the Linen icon too?") }
         tap("Change icon")
         compose.waitForIdle()
         assertEquals("linen", AppIcons.current(context))
         assertFalse("once, not every time", AppIcons.following)
         // Already matching: no question.
-        AppIcons.themeChosen(context, "light", "linen", "indigo")
+        AppIcons.themeChosen(context, "light", "linen", "jade")
         assertNull(AppIcons.question)
     }
 
     @Test fun doThisEveryTimeMakesItFollowWithoutAsking() {
         app()
         shown = "linen"
-        AppIcons.themeChosen(context, "light", "linen", "indigo")
+        AppIcons.themeChosen(context, "light", "linen", "jade")
         compose.waitUntil(5_000) { shows("Use the Linen icon too?") }
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).performSemanticsAction(SemanticsActions.OnClick)
         tap("Change icon")
@@ -137,38 +137,38 @@ class Beta87Test {
         assertTrue(AppIcons.following)
         assertEquals("linen", AppIcons.current(context))
         // Night: no question, the icon follows by itself.
-        shown = "indigo"
-        AppIcons.themeChosen(context, "dark", "linen", "indigo")
+        shown = "jade"
+        AppIcons.themeChosen(context, "dark", "linen", "jade")
         compose.waitForIdle()
         assertNull(AppIcons.question)
-        assertEquals("indigo", AppIcons.current(context))
-        assertEquals("App icon now matches Indigo.", toast.current?.text)
+        assertEquals("jade", AppIcons.current(context))
+        assertEquals("App icon now matches Jade.", toast.current?.text)
     }
 
     @Test fun choosingAutoAsksOnceWhetherToFollow() {
         app()
-        AppIcons.themeChosen(context, "system", "linen", "indigo")
+        AppIcons.themeChosen(context, "system", "linen", "jade")
         compose.waitUntil(5_000) { shows("Change the app icon with day and night?") }
         shot("beta87-auto-asks")
         tap("Not now")
         compose.waitForIdle()
         assertFalse(AppIcons.following)
-        assertEquals("indigo", AppIcons.current(context))
+        assertEquals("jade", AppIcons.current(context))
         // The phone turns light while QEFTO shows Linen: nothing changes by itself.
         shown = "linen"
         compose.waitForIdle()
-        assertEquals("indigo", AppIcons.current(context))
+        assertEquals("jade", AppIcons.current(context))
         // Auto again, and yes: the icon follows from now on, at once to the theme on screen.
-        AppIcons.themeChosen(context, "system", "linen", "indigo")
+        AppIcons.themeChosen(context, "system", "linen", "jade")
         compose.waitUntil(5_000) { shows("Change the app icon with day and night?") }
         tap("Yes, follow")
         compose.waitForIdle()
         assertTrue(AppIcons.following)
         assertEquals("linen", AppIcons.current(context))
         // The phone goes dark (QEFTO opened again, or open): Indigo's icon.
-        shown = "indigo"
+        shown = "jade"
         compose.waitForIdle()
-        assertEquals("indigo", AppIcons.current(context))
+        assertEquals("jade", AppIcons.current(context))
         // Remembered: a fresh start of QEFTO still follows.
         assertTrue(context.getSharedPreferences("qefto.icons", 0).getBoolean("follow", false))
     }
@@ -180,13 +180,13 @@ class Beta87Test {
         assertTrue(shows("Change with day and night"))
         shot("beta87-settings")
         // Pick Cognac's icon by hand: following would change it straight back, so it stops. (rc16: the row opens to every icon first.)
-        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Show all 14 icons"))).performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Show all 12 icons"))).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
-        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Cognac icon"))).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { shows("Use the Cognac icon too?") }
+        compose.onNode(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Espresso icon"))).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { shows("Use the Espresso icon too?") }
         tap("Change icon")
         compose.waitForIdle()
         assertFalse(AppIcons.following)
-        assertEquals("cognac", AppIcons.current(context))
+        assertEquals("espresso", AppIcons.current(context))
     }
 }

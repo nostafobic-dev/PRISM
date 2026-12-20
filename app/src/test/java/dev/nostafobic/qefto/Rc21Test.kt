@@ -164,7 +164,7 @@ class Rc21Test {
 
     @Test fun aSeeThroughCardShowsTheTextureBehindItFrosted() {
         val glassy = QeftoLooks.all.filter { it.surface == SurfaceKind.Glass }.map { it.key }
-        assertEquals("the themes with see-through cards", listOf("linen", "matcha", "murano", "obsidian", "velvet", "tide", "aurora"), glassy)
+        assertEquals("the themes with see-through cards", listOf("linen", "matcha", "murano"), glassy)  // 2.1.0 rc3 list part 7: the night sets are solid
         // 2.1.0 part 2 (N3): the night ones have no texture, so nothing behind their cards to frost.
         glassy.filter { QeftoLooks.of(it).dark }.forEach { assertNull("$it has no texture at night", Textures.of(it)) }
         card()

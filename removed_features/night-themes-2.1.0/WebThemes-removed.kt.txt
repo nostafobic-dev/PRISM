@@ -1,0 +1,13 @@
+// From app/src/main/java/dev/nostafobic/qefto/WebThemes.kt before 2.1.0 rc3 list part 7 (N-339).
+
+    private val quicksand = listOf(f("theme_quicksand_700", R.font.theme_quicksand_700, 700))
+    private val jakarta = listOf(f("theme_plus_jakarta_sans_800", R.font.theme_plus_jakarta_sans_800, 800))
+
+    // in faces:
+        ThemeType.ObsidianType to (unbounded to hostGrotesk),
+        ThemeType.VelvetType to (jakarta to hostGrotesk),
+        ThemeType.TideType to (quicksand to hostGrotesk),
+        ThemeType.AuroraType to (syne to hostGrotesk),
+        ThemeType.IndigoType to (lexend to hostGrotesk),
+        ThemeType.CognacType to (epilogue to hostGrotesk),
+        ThemeType.SlateType to (overpass to hostGrotesk),

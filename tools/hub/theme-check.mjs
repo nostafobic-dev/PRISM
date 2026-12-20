@@ -46,8 +46,9 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 
 const sizes = {phone: {width: 411, height: 891, deviceScaleFactor: 1}, zoomed: {width: 328, height: 600, deviceScaleFactor: 3.9}, desktop: {width: 1280, height: 800, deviceScaleFactor: 1}};
 const runs = [["light", "light"], ["zest", "light"], ["murano", "light"], ["pitlane", "light"], ["dark", "dark"],
-  // rc19 (N-287): night themes, Velvet (rc30, N-303: a bold sans now, no longer italic) and Slate (in capitals until 2.1.0 part 3).
-  ["obsidian", "dark"], ["velvet", "dark"], ["slate", "dark"]];
+  // 2.1.0 rc3 list part 7 (N-339): night sets with light cards (their words on the cards checked below): Orchid, Cobalt
+  // (a mid-tone page, the bold buttons edged) and Radar (steel cards, the narrowest contrast).
+  ["orchid", "dark"], ["cobalt", "dark"], ["radar", "dark"]];
 const browser = await chromium.launch();
 let failed = 0;
 const ok = (good, what) => { console.log((good ? "ok   " : "FAIL ") + what); if (!good) failed++; };
@@ -134,6 +135,24 @@ for (const [key, scheme] of runs) {
         });
         ok(note.words >= 4.5 && note.bold >= 4.5, `${tag}: the Not encrypted note reads on its band (${note.words.toFixed(2)}:1, bold ${note.bold.toFixed(2)}:1 on ${note.band})`);
         await page.screenshot({path: path.join(out, `${key}-${name}-note.png`)});
+        // 2.1.0 rc3 list part 7 (N-339): in a named theme, every word on the pairing card reads on the card's colour,
+        // 4.5:1 (the night sets' cards are light on a dark page: the cards' own words, WebThemes.cardScope).
+        const card = await page.evaluate(() => {
+          const probe = (c) => { const i = document.createElement("i"); i.style.color = c; document.body.append(i); const v = getComputedStyle(i).color; i.remove(); return v; };
+          const rgb = (c) => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number).map((v) => c.startsWith("color(") ? v * 255 : v);
+          const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
+            .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+          const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+          const box = document.querySelector(".pairing");
+          const fill = getComputedStyle(box).getPropertyValue("--card").trim();
+          const back = rgb(probe(fill.startsWith("rgba") ? fill.replace(/,[^,]*\)$/, ")").replace("rgba", "rgb") : fill));
+          const words = [...box.querySelectorAll("h1,h2,h3,p,label,legend,span,strong,small")]
+            .filter((e) => e.offsetParent && e.textContent.trim() && !e.closest("input,button,select,textarea,.otp-boxes,.button"));
+          const worst = words.map((e) => ({text: e.textContent.trim().slice(0, 24), ratio: ratio(rgb(getComputedStyle(e).color), back)}))
+            .sort((a, b) => a.ratio - b.ratio)[0];
+          return {fill, worst, count: words.length};
+        });
+        if (named) ok(card.count > 0 && card.worst.ratio >= 4.5, `${tag}: the pairing card's words read on it (${card.worst?.ratio.toFixed(2)}:1, "${card.worst?.text}" on ${card.fill})`);
       }
       // Scrolling: make room to scroll, then the layer is where it was, at the top of the window, its tile unmoved.
       const before = await page.evaluate(() => getComputedStyle(document.querySelector(".qefto-texture")).backgroundPosition);

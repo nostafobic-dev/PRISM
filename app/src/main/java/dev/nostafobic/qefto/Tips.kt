@@ -410,12 +410,12 @@ internal fun TipCard(tip: Tip, text: String, onLater: () -> Unit, onNever: () ->
         }
         .semantics { paneTitle = "Tip" }
         .glass(RoundedCornerShape(QeftoRadius.tile), Qefto.glass)
-        .padding(start = QeftoSpace.l, end = QeftoSpace.xs, top = QeftoSpace.m, bottom = QeftoSpace.xs)) {
+        .padding(start = QeftoSpace.l, end = QeftoSpace.xs, top = QeftoSpace.m, bottom = QeftoSpace.xs)) { dev.nostafobic.qefto.design.OnCard {
         TipBody(tip.kind, tip.title, text, onClose = onLater, closeLabel = if (moment) "Close tip" else "Later") {
             if (!moment) TipAction("Never show", onNever, strong = false)
             TipAction(if (tip.guide != null && !moment) "Guide" else "Got it", onGuide, kind = tip.kind)
         }
-    }
+    }}
 }
 
 /** An inline tip card ([TipInline]) that stays in its page until closed; a warning's ([days]) returns after that long. */

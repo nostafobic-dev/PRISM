@@ -78,6 +78,13 @@ fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: 
     // before) and a well is a thin film of the ink, so nothing solid sits on the glass.
     if (LocalOnGlass.current && !solid) return@composed if (well) Modifier.clip(shape).background(p.well, shape) else Modifier.clip(shape)
     val card = raised && !well
+    // 2.1.0 rc3 list part 7 (N-339): light cards on a dark page are the owner's colour, solid (over the dark page any
+    // share of it would mix to a muddy tone), lit like a light theme's card and set on the page with the dark shadow.
+    // Controls that only borrow the card's colour are a plain block of it. What's on them takes [OnCard].
+    p.cards?.let { cards ->
+        if (!well) return@composed if (card) Modifier.raisedCard(shape, cards, 1f, CARD_SHADOW_DARK)
+            else Modifier.clip(shape).background(cards.surface, shape)
+    }
     if (button && card && !solid) return@composed Modifier.raisedCard(shape, p, buttonFill(p, LocalLook.current.key))
     when (LocalLook.current.surface) {
         SurfaceKind.Classic -> if (card) Modifier.raisedCard(shape, p, if (solid) 1f else if (p.dark) CARD_FILL_DARK else CARD_FILL_LIGHT)
@@ -107,8 +114,9 @@ fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: 
  * page. The bold themes' cards ([SurfaceKind.Flat]) are made the same way, nearly solid. [fill] is how much of the card's
  * colour covers the page: 1 for solid cards (menus, dialogs, notices), so their words read over anything.
  */
-private fun Modifier.raisedCard(shape: Shape, p: QeftoPalette, fill: Float): Modifier = this
-    .glassShadow(shape, CARD_SHADOW_BLUR, CARD_SHADOW_DROP, if (p.dark) CARD_SHADOW_DARK else CARD_SHADOW_LIGHT)
+private fun Modifier.raisedCard(shape: Shape, p: QeftoPalette, fill: Float,
+    shadow: Color = if (p.dark) CARD_SHADOW_DARK else CARD_SHADOW_LIGHT): Modifier = this
+    .glassShadow(shape, CARD_SHADOW_BLUR, CARD_SHADOW_DROP, shadow)
     .clip(shape)
     .background(p.surface.copy(alpha = fill), shape)
     .drawWithCache {
@@ -227,6 +235,8 @@ fun GlassChip(
     tint: Color = QeftoColors.Silver,
     leading: (@Composable () -> Unit)? = null,
 ) {
+    // 2.1.0 rc3 list part 7: the chip is the card's colour, so its words take the card's colours.
+    val ink = Qefto.palette.onCard(tint)
     Row(
         modifier
             .heightIn(min = 28.dp)
@@ -235,8 +245,10 @@ fun GlassChip(
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        leading?.invoke()
-        QeftoText(text, style = Qefto.type.caption, color = tint, maxLines = 1)
+        OnCard {
+            leading?.invoke()
+            QeftoText(text, style = Qefto.type.caption, color = ink, maxLines = 1)
+        }
     }
 }
 

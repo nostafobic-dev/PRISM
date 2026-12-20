@@ -76,7 +76,7 @@ class Beta85Test {
     }
 
     @Test fun everyThemeHasALauncherIconAndOneIsOnAtATime() {
-        assertEquals(14, AppIcons.keys.size)  // 2.1.0 (N-338): Crema and Gallery went
+        assertEquals(12, AppIcons.keys.size)  // 2.1.0 (N-338): Crema and Gallery went; rc3 list part 7 (N-339): seven night themes for five
         assertEquals(QeftoLooks.all.map { it.key }.toSet(), AppIcons.keys.toSet())
         // Each icon is a launcher entry in the manifest (the default keeps the old .MainActivity name).
         for (key in AppIcons.keys) {
@@ -85,14 +85,14 @@ class Beta85Test {
         }
         assertEquals("dev.nostafobic.qefto.MainActivity", AppIcons.alias("light"))
         assertEquals(AppIcons.DEFAULT, AppIcons.current(context))
-        AppIcons.apply(context, "indigo")
-        assertEquals("indigo", AppIcons.current(context))
-        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, state("indigo"))
+        AppIcons.apply(context, "jade")
+        assertEquals("jade", AppIcons.current(context))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, state("jade"))
         assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, state("light"))
-        AppIcons.keys.filter { it != "indigo" && it != "light" }.forEach { assertEquals(it, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state(it)) }
-        AppIcons.apply(context, "cognac")
-        assertEquals("cognac", AppIcons.current(context))
-        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state("indigo"))
+        AppIcons.keys.filter { it != "jade" && it != "light" }.forEach { assertEquals(it, PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state(it)) }
+        AppIcons.apply(context, "espresso")
+        assertEquals("espresso", AppIcons.current(context))
+        assertEquals(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, state("jade"))
         // Restore: exactly as installed.
         AppIcons.apply(context, AppIcons.DEFAULT)
         assertEquals(AppIcons.DEFAULT, AppIcons.current(context))
@@ -136,18 +136,18 @@ class Beta85Test {
         fun shows(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
         fun tap(text: String) = compose.onNodeWithText(text).performSemanticsAction(SemanticsActions.OnClick)
         // Pick Indigo: asked first.
-        compose.onNodeWithContentDescription("Indigo.", substring = true).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { shows("Use the Indigo icon too?") }
+        compose.onNodeWithContentDescription("Jade.", substring = true).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { shows("Use the Jade icon too?") }
         shot("beta85-offer")
         tap("Keep current")
         compose.waitForIdle()
         assertEquals("skipped: the icon stays", AppIcons.DEFAULT, AppIcons.current(context))
         // Pick Cognac, and say yes.
-        compose.onNodeWithContentDescription("Cognac.", substring = true).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { shows("Use the Cognac icon too?") }
+        compose.onNodeWithContentDescription("Espresso.", substring = true).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { shows("Use the Espresso icon too?") }
         tap("Change icon")
         compose.waitForIdle()
-        assertEquals("cognac", AppIcons.current(context))
+        assertEquals("espresso", AppIcons.current(context))
         // You › App icon shows it, with Restore default icon.
         compose.waitUntil(5_000) { shows("Restore default icon") }
         shot("beta85-settings")

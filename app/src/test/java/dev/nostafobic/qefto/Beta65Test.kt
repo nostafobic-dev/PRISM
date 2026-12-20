@@ -40,10 +40,11 @@ class Beta65ThemesTest {
     @Test fun fourteenThemesWithLightAndDarkUnchanged() {
         // rc12 (N-276): Sorbet, Polar, Afterhours and Signal retired; Zest, Murano, Pitlane, Gallery, Modena, Grove, Fizz came.
         // rc19 (N-287): Kiln, Voltage, Modena, Grove and Fizz retired; seven night themes came, eight by day and eight by night.
-        // 2.1.0 (N-338): Crema and Gallery retired; six by day, eight by night.
-        assertEquals(14, QeftoLooks.all.size)
+        // 2.1.0 (N-338): Crema and Gallery retired; six by day, eight by night. rc3 list part 7 (N-339): rc19's seven
+        // night themes retired, the owner's five night sets came; six and six.
+        assertEquals(12, QeftoLooks.all.size)
         assertEquals(listOf("light", "linen", "matcha", "zest", "murano", "pitlane"), QeftoLooks.light.map { it.key })
-        assertEquals(listOf("dark", "obsidian", "velvet", "tide", "aurora", "indigo", "cognac", "slate"), QeftoLooks.dark.map { it.key })
+        assertEquals(listOf("dark", "orchid", "cobalt", "espresso", "radar", "jade"), QeftoLooks.dark.map { it.key })
         // The defaults are exactly the palettes QEFTO had.
         assertEquals(dev.nostafobic.qefto.design.LightPalette, QeftoLooks.Light.palette)
         assertEquals(dev.nostafobic.qefto.design.DarkPalette, QeftoLooks.Dark.palette)
@@ -58,12 +59,10 @@ class Beta65ThemesTest {
             // rc12: from the owner's palette shots.
             "zest" to Triple(0xFFFCDA25, 0xFF2A272C, 0xFF954BF6), "murano" to Triple(0xFFDCA997, 0xFF5C1310, 0xFF23B781),
             "pitlane" to Triple(0xFFC6C6D2, 0xFF121216, 0xFF7C23EB),
-            // rc19 (N-284, N-287): the night themes as planned with the owner. 2.1.0 part 1 (N-326, N-327): the same
-            // three, rebuilt by the owner's 60/30/10 rule (docs/redesign/tools/night_palettes.py; Design1Test).
-            "obsidian" to Triple(0xFF0C0A07, 0xFFF7F1E9, 0xFFFBBE21), "velvet" to Triple(0xFF130A11, 0xFFF7EFF5, 0xFFFFBA7D),
-            "tide" to Triple(0xFF031011, 0xFFE9F4F6, 0xFF05E3E5), "aurora" to Triple(0xFF0A0A13, 0xFFF1F1FA, 0xFF4FF3A4),
-            "indigo" to Triple(0xFF090D16, 0xFFEEF2FA, 0xFFFFA844), "cognac" to Triple(0xFF130B07, 0xFFF9F0EB, 0xFFF44657),
-            "slate" to Triple(0xFF0B1014, 0xFFEBF3F9, 0xFFF8E532))
+            // 2.1.0 rc3 list part 7 (N-339): the owner's night sets, as they sent them: page, cards and others, buttons.
+            "orchid" to Triple(0xFF2D1238, 0xFFE6D9F7, 0xFFB0FF1A), "cobalt" to Triple(0xFF0130D8, 0xFFEAF1FF, 0xFFFF2E86),
+            "espresso" to Triple(0xFF3A1D12, 0xFFF3E4D0, 0xFF19D3E6), "radar" to Triple(0xFF111A2B, 0xFF9AA4B2, 0xFF3DFF8B),
+            "jade" to Triple(0xFF0F5B4A, 0xFFF3EAD8, 0xFFFFD60A))
         // rc25 (N-295): Matcha, Zest, Murano and Pitlane take their page and accent from docs/redesign/theme-roles.json
         // (checked in Rc25Test); their three named colours stay these, the roles' seeds.
         val generated = setOf("matcha", "zest", "murano", "pitlane")
@@ -80,7 +79,8 @@ class Beta65ThemesTest {
         QeftoLooks.all.filter { it.themed }.forEach { look ->
             val p = look.palette
             // Body text on cards, button labels and the hero card read comfortably; on the bare page at least for titles.
-            assertTrue("${look.name} ink on cards", contrast(p.ink, p.surface) >= 4.5)
+            // 2.1.0 rc3 list part 7: on a light card in a dark theme, the cards' own words ([QeftoPalette.cards]).
+            assertTrue("${look.name} ink on cards", contrast((p.cards ?: p).ink, p.surface) >= 4.5)
             assertTrue("${look.name} button labels", contrast(p.onAccent, p.accent) >= 4.5)
             assertTrue("${look.name} hero", contrast(p.onHero, p.hero) >= 4.5)
             assertTrue("${look.name} titles", contrast(p.title, p.background) >= 3.0)
@@ -101,7 +101,7 @@ class Beta65Test {
 
     private fun shootThemes(destination: Destination, tag: String) {
         val store = GrabStore.get(compose.activity)
-        var key by androidx.compose.runtime.mutableStateOf("indigo")
+        var key by androidx.compose.runtime.mutableStateOf("jade")
         compose.mainClock.autoAdvance = false
         compose.setContent {
             androidx.compose.runtime.key(key) { QeftoApp(store, Incoming(), {}, destination) }
@@ -124,7 +124,7 @@ class Beta65Test {
         compose.setContent {
             QeftoTheme(look = QeftoLooks.Linen) {
                 Column(Modifier.fillMaxSize().background(QeftoColors.Background).padding(QeftoSpace.l)) {
-                    ThemeGallery(GrabStore.get(compose.activity), Preferences(dayLook = "linen", nightLook = "tide"))
+                    ThemeGallery(GrabStore.get(compose.activity), Preferences(dayLook = "linen", nightLook = "cobalt"))
                 }
             }
         }

@@ -64,8 +64,11 @@ fun SectionCard(
         modifier.then(if (LocalOnGlass.current) Modifier else Modifier.entrance()).fillMaxWidth().sectionSurface(shape).padding(QeftoSpace.l),
         verticalArrangement = Arrangement.spacedBy(spacing),
     ) {
-        SectionHeader(title, detail, icon, value, onClick, picture)
-        content()
+        // 2.1.0 rc3 list part 7: on a light card, the card's colours.
+        OnCard {
+            SectionHeader(title, detail, icon, value, onClick, picture)
+            content()
+        }
     }
 }
 

@@ -100,8 +100,7 @@ fun GlassPanel(
     Column(
         modifier.entrance().fillMaxWidth().glass(RoundedCornerShape(QeftoRadius.card), Qefto.glass).padding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(spacing),
-        content = content,
-    )
+    ) { OnCard { content() } }
 }
 
 @Composable
@@ -178,7 +177,8 @@ fun EmptyState(@DrawableRes icon: Int, title: String, detail: String, modifier: 
     Column(modifier.fillMaxWidth().padding(vertical = QeftoSpace.xxl, horizontal = QeftoSpace.l),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
         Box(Modifier.size(88.dp).floating().glass(CircleShape, Qefto.glass), contentAlignment = Alignment.Center) {
-            QeftoIcon(icon, null, size = 34.dp, tint = QeftoColors.White)
+            // 2.1.0 rc3 list part 7: the circle is a card; on a light one, the card's ink.
+            OnCard { QeftoIcon(icon, null, size = 34.dp, tint = QeftoColors.White) }
         }
         QeftoText(title, Modifier.padding(top = QeftoSpace.s), style = Qefto.type.title, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         QeftoText(detail, style = Qefto.type.body, color = QeftoColors.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
@@ -239,6 +239,8 @@ fun GlassButton(
     // ones, plain text for leaving, a marker stroke for links and a small chip for switches.
     val surface = when (kind) {
         ButtonKind.Primary -> Modifier.clip(shape).background(if (enabled) QeftoColors.Accent else QeftoColors.Well, shape)
+            // 2.1.0 rc3 list part 7 (Q8 A): a thin edge where the bold fill alone doesn't stand out from what's under it.
+            .then(palette.accentEdge?.takeIf { enabled }?.let { Modifier.border(ACCENT_EDGE, it, shape) } ?: Modifier)
         ButtonKind.Secondary -> Modifier.clip(shape).background(palette.ink.copy(alpha = (if (palette.dark) 0.1f else 0.065f) * (if (enabled) 1f else 0.6f)), shape)
         ButtonKind.Danger -> Modifier.clip(shape).background(QeftoColors.Fault.copy(alpha = if (enabled) 0.14f else 0.05f), shape)
         ButtonKind.Quiet, ButtonKind.Link -> Modifier.clip(shape)
@@ -303,6 +305,8 @@ private fun MarkerText(text: String, marker: Color, source: MutableInteractionSo
  */
 @Composable
 fun GlassPillButton(@DrawableRes icon: Int, text: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = QeftoColors.White) {
+    // 2.1.0 rc3 list part 7: on a light card's colour, the tint as the card's own role.
+    val ink = Qefto.palette.onCard(tint)
     val source = remember { MutableInteractionSource() }
     val view = LocalView.current
     val shape = RoundedCornerShape(QeftoRadius.control)
@@ -314,8 +318,8 @@ fun GlassPillButton(@DrawableRes icon: Int, text: String, onClick: () -> Unit, m
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        QeftoIcon(icon, null, size = 20.dp, tint = tint, modifier = Modifier.tapPop(source))
-        QeftoText(text, style = Qefto.type.label, color = tint, maxLines = 1)
+        QeftoIcon(icon, null, size = 20.dp, tint = ink, modifier = Modifier.tapPop(source))
+        QeftoText(text, style = Qefto.type.label, color = ink, maxLines = 1)
     }
 }
 
@@ -326,6 +330,8 @@ fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, 
     // beta27: a ring ripples out and the icon pops when it's tapped, so it's clear the tap did something.
     val source = remember { MutableInteractionSource() }
     val view = LocalView.current
+    // 2.1.0 rc3 list part 7: on a light card's colour, the tint (and the off grey) as the card's own role.
+    val page = Qefto.palette
     Box(
         modifier.size(MinTouch).tapPulse(source).liquidPress(source, 0.9f)
             .clickable(source, remember { ShapedPressIndication(CircleShape) }, enabled = enabled, onClickLabel = label, role = Role.Button) {
@@ -337,7 +343,7 @@ fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, 
     ) {
         // rc37: a play triangle sits in the middle of the circle by its own measure (PlayGlyph).
         val shift = if (icon == dev.nostafobic.qefto.R.drawable.ic_play) Modifier.offset(x = 20.dp * playGlyphShift(LocalIconStyle.current)) else Modifier
-        QeftoIcon(icon, null, size = 20.dp, tint = if (enabled) tint else QeftoColors.Faint, modifier = Modifier.tapPop(source).then(shift))
+        QeftoIcon(icon, null, size = 20.dp, tint = page.onCard(if (enabled) tint else page.faint), modifier = Modifier.tapPop(source).then(shift))
     }
 }
 
@@ -353,6 +359,7 @@ fun GlassFab(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifie
         modifier.size(56.dp).tapPulse(source, CircleShape).liquidPress(source, 0.9f)
             .shadow(14.dp, CircleShape, clip = false)
             .clip(CircleShape).background(QeftoColors.Accent, CircleShape)
+            .then(Qefto.palette.accentEdge?.let { Modifier.border(ACCENT_EDGE, it, CircleShape) } ?: Modifier)
             .clickable(source, remember { ShapedPressIndication(CircleShape) }, onClickLabel = label, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -399,6 +406,8 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
             .alpha(if (enabled) 1f else 0.45f)
             .clip(shape)
             .background(track, shape)
+            // 2.1.0 rc3 list part 7 (Q8 A): on, the bold track gets the thin edge where it needs one.
+            .then(Qefto.palette.accentEdge?.takeIf { checked }?.let { Modifier.border(ACCENT_EDGE, it, shape) } ?: Modifier)
             .qeftoFx(fx, shape)
             .toggleable(checked, enabled = enabled, role = Role.Switch, interactionSource = source, indication = null) {
                 if (it) fx.bloom()
@@ -508,13 +517,16 @@ fun GlassField(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
         if (label != null) QeftoText(label, style = Qefto.type.caption, color = QeftoColors.Muted)
         val shape = if (singleLine) RoundedCornerShape(QeftoRadius.control) else RoundedCornerShape(20.dp)
+        // 2.1.0 rc3 list part 7: a field is the card's colour, so what's in it takes the card's colours.
+        val onGlass = LocalOnGlass.current
+        val inField = if (onGlass) Qefto.palette else Qefto.palette.card
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
             enabled = enabled,
             singleLine = singleLine,
-            textStyle = textStyle.copy(color = if (enabled) QeftoColors.White else QeftoColors.Muted),
-            cursorBrush = SolidColor(QeftoColors.Cyan),
+            textStyle = textStyle.copy(color = if (enabled) inField.ink else inField.muted),
+            cursorBrush = SolidColor(inField.blue),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             visualTransformation = visualTransformation,
@@ -523,18 +535,20 @@ fun GlassField(
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape)
                         // rc11: on a pop-up's glass, a film of the ink instead of a solid field.
-                        .background(if (LocalOnGlass.current) QeftoColors.Well else QeftoColors.Surface)
-                        .border(1.dp, if (isError) QeftoColors.Fault else QeftoColors.Line, shape)
+                        .background(if (onGlass) QeftoColors.Well else QeftoColors.Surface)
+                        .border(1.dp, if (isError) inField.fault else inField.line, shape)
                         .padding(horizontal = QeftoSpace.m),
                     horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s + 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (leading != null) QeftoIcon(leading, null, size = 19.dp, tint = QeftoColors.Muted)
-                    Box(Modifier.weight(1f).padding(vertical = QeftoSpace.m)) {
-                        if (value.isEmpty()) QeftoText(placeholder, style = textStyle, color = QeftoColors.Faint, maxLines = 1)
-                        field()
+                    OnCard {
+                        if (leading != null) QeftoIcon(leading, null, size = 19.dp, tint = QeftoColors.Muted)
+                        Box(Modifier.weight(1f).padding(vertical = QeftoSpace.m)) {
+                            if (value.isEmpty()) QeftoText(placeholder, style = textStyle, color = QeftoColors.Faint, maxLines = 1)
+                            field()
+                        }
+                        trailing?.invoke()
                     }
-                    trailing?.invoke()
                 }
             },
         )
@@ -664,7 +678,8 @@ fun <T> GlassSegmented(
                             // beta78: the label lights up as the highlight comes over it (dragged or sliding), read when drawn.
                             QeftoText(label, style = Qefto.type.label, color = QeftoColors.Muted, maxLines = 1)
                             QeftoText(label, Modifier.graphicsLayer { alpha = (1f - kotlin.math.abs(l.at.value - i)).coerceIn(0f, 1f) },
-                                style = Qefto.type.label, color = QeftoColors.White, maxLines = 1)
+                                // 2.1.0 rc3 list part 7: the pill is the card's colour; its words the card's.
+                                style = Qefto.type.label, color = Qefto.palette.card.ink, maxLines = 1)
                         }
                         if (key in dots) Box(Modifier.padding(start = 5.dp).size(7.dp)
                             .semantics { contentDescription = "something new" }
@@ -680,7 +695,10 @@ fun <T> GlassSegmented(
 @Composable
 fun GlassChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val shape = RoundedCornerShape(QeftoRadius.chip)
-    val tint by animateColorAsState(if (selected) QeftoColors.OnAccent else QeftoColors.White, label = "Chip")
+    // 2.1.0 rc3 list part 7: off the pop-ups an unchosen chip is the card's colour, its words the card's.
+    val onGlass = LocalOnGlass.current
+    val tint by animateColorAsState(if (selected) QeftoColors.OnAccent else if (onGlass) QeftoColors.White else Qefto.palette.card.ink, label = "Chip")
+    val edge = Qefto.palette.accentEdge?.takeIf { selected }
     val source = remember { MutableInteractionSource() }
     val view = LocalView.current
     Row(
@@ -695,7 +713,8 @@ fun GlassChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifi
                 if (selected) Modifier.background(QeftoColors.Accent, shape)
                 else Modifier.border(CHIP_OUTLINE, Qefto.palette.ink.copy(alpha = CHIP_OUTLINE_INK), shape)
             } else Modifier.background(if (selected) QeftoColors.Accent else QeftoColors.Surface, shape)
-                .then(if (!selected && Qefto.palette.dark) Modifier.border(1.dp, QeftoColors.Line, shape) else Modifier))
+                .then(if (!selected && Qefto.palette.dark && Qefto.palette.cards == null) Modifier.border(1.dp, QeftoColors.Line, shape) else Modifier))
+            .then(if (edge != null) Modifier.border(ACCENT_EDGE, edge, shape) else Modifier)
             .selectable(selected, enabled = enabled, role = Role.Checkbox, interactionSource = source, indication = PressIndication) {
                 QeftoHaptics.tick(view); onClick()
             }
@@ -706,6 +725,9 @@ fun GlassChoiceChip(text: String, selected: Boolean, onClick: () -> Unit, modifi
         QeftoText(text, style = Qefto.type.label, color = tint, maxLines = 1)
     }
 }
+
+/** 2.1.0 rc3 list part 7 (Q8 A): the thin edge round a bold fill that needs one ([QeftoPalette.accentEdge]). */
+internal val ACCENT_EDGE = 1.5.dp
 
 /** rc11: an unchosen chip's outline on a pop-up's glass (owner's example, measured: about 1.5 dp, the ink at about 35 %). */
 internal val CHIP_OUTLINE = 1.5.dp
@@ -734,10 +756,12 @@ fun GlassSelect(
                     .padding(horizontal = QeftoSpace.m),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                QeftoText(items.firstOrNull { it.first == value }?.second ?: value, Modifier.weight(1f),
-                    style = Qefto.type.body, maxLines = 1, color = if (enabled) QeftoColors.White else QeftoColors.Faint)
-                QeftoIcon(dev.nostafobic.qefto.R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted,
-                    modifier = Modifier.graphicsLayer { rotationZ = 90f })
+                OnCard {
+                    QeftoText(items.firstOrNull { it.first == value }?.second ?: value, Modifier.weight(1f),
+                        style = Qefto.type.body, maxLines = 1, color = if (enabled) QeftoColors.White else QeftoColors.Faint)
+                    QeftoIcon(dev.nostafobic.qefto.R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted,
+                        modifier = Modifier.graphicsLayer { rotationZ = 90f })
+                }
             }
             // rc5 (owner's item 7): the choices on the slide-up frosted sheet, titled by the field.
             if (open) QeftoSheet({ open = false }, label) {
@@ -786,7 +810,7 @@ fun GlassProgress(progress: Float?, modifier: Modifier = Modifier) {
     val target = (progress ?: 0f).coerceIn(0f, 1f)
     val shown by animateFloatAsState(target, progressSpring(target), label = "Progress")
     val shape = RoundedCornerShape(50)
-    val accent = QeftoColors.Accent
+    val accent = Qefto.palette.mark
     Box(
         modifier.fillMaxWidth().height(6.dp).clip(shape).background(QeftoColors.Well)
             .semantics { if (progress != null) progressBarRangeInfo = ProgressBarRangeInfo(progress, 0f..1f) }
@@ -853,7 +877,7 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, label: String, modifier
         val track = maxWidth
         Box(Modifier.fillMaxWidth().height(8.dp).graphicsLayer { scaleY = 1f + 0.35f * grow }.clip(shape).background(QeftoColors.Well))
         Box(Modifier.width(track * value).height(8.dp).graphicsLayer { scaleY = 1f + 0.35f * grow; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f) }
-            .clip(shape).background(QeftoColors.Accent))
+            .clip(shape).background(Qefto.palette.mark))
         Box(Modifier.offset(x = (track - 26.dp) * value).size(26.dp)
             .graphicsLayer { val s = 1f + 0.22f * grow; scaleX = s; scaleY = s; shadowElevation = 6f * grow; this.shape = CircleShape; clip = false }
             .background(QeftoColors.Surface, CircleShape)

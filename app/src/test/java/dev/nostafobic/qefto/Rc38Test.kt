@@ -226,7 +226,7 @@ class Rc38Test {
     }
 
     @Test fun theLockScreenShowsTheIconOfTheThemeOnScreen() {
-        GrabStore.get(context).setPreferences { it.copy(theme = "dark", dayLook = "light", nightLook = "velvet") }
+        GrabStore.get(context).setPreferences { it.copy(theme = "dark", dayLook = "light", nightLook = "orchid") }
         // A phone with a screen lock (without one the cover's check passes at once and the cover goes).
         org.robolectric.Shadows.shadowOf(context.getSystemService(android.app.KeyguardManager::class.java)).setIsDeviceSecure(true)
         AppLock.set(context, true)
@@ -235,9 +235,9 @@ class Rc38Test {
         compose.setContent { AppLockGate { } }
         waitFor("QEFTO is locked")
         val shot = frame()
-        save(shot, "rc38-lock-velvet")
+        save(shot, "rc38-lock-orchid")
         // The 72 dp icon sits above the title: its tile is Velvet's (the plain mark's was the page's ink, a light tile).
-        val tile = ResourcesCompat.getColor(context.resources, AppIcons.tiles.getValue("velvet"), null)
+        val tile = ResourcesCompat.getColor(context.resources, AppIcons.tiles.getValue("orchid"), null)
         val dp = context.resources.displayMetrics.density
         val x = shot.width / 2 + (24 * dp).toInt()
         fun near(a: Int, b: Int) = kotlin.math.abs(android.graphics.Color.red(a) - android.graphics.Color.red(b)) < 6 &&

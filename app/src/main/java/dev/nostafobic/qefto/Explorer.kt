@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.card
 import android.graphics.Bitmap
 import android.text.format.Formatter
 import androidx.annotation.DrawableRes
@@ -129,9 +130,9 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
             .then(if (onLongClick != null) Modifier.qeftoCombinedClickable(label = label, longLabel = "Select", depth = QeftoMotion.PressDepthLarge,
                 shape = shape, onLongClick = onLongClick, onClick = onClick)
                 else Modifier.qeftoClickable(label = label, depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = onClick))
-            .clip(shape).background(if (selected) QeftoColors.Well else QeftoColors.Surface, shape).padding(QeftoSpace.s),
+            .clip(shape).background(Qefto.palette.card.let { if (selected) it.well else it.surface }, shape).padding(QeftoSpace.s),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
-    ) {
+    ) { dev.nostafobic.qefto.design.OnCard {
         val preview by produceState<Bitmap?>(null, thumbKey) { if (thumb != null) value = thumb() }
         Box(Modifier.size(48.dp).then(if (bounds != null) Modifier.onGloballyPositioned { bounds(it.boundsInRoot()) } else Modifier)
             .clip(RoundedCornerShape(14.dp)).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
@@ -160,7 +161,7 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
                 OpeningBar(opening, Modifier.padding(top = 3.dp))
             } else Note(detail, modifier = Modifier.semantics { contentDescription = description })
         }
-    }
+    }}
 }
 
 /** The selection's actions (beta22), in the tab bar's place and look. */
@@ -173,9 +174,9 @@ internal fun SelectionBar(enabled: Boolean, keys: List<SelectionKey>) {
             .glassShadow(pill, 18.dp, 6.dp, Color(0x2E000000))
             .glass(pill, Qefto.glass, raised = false).padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,
-    ) {
+    ) { dev.nostafobic.qefto.design.OnCard {
         keys.forEach { ActionKey(it.icon, it.label, enabled, it.danger, it.onClick) }
-    }
+    }}
 }
 
 @Composable
@@ -227,7 +228,7 @@ internal fun KindTile(title: String, detail: String, @DrawableRes icon: Int, mod
         modifier.entrance().heightIn(min = KIND_TILE_HEIGHT).qeftoClickable(label = "Open $title", shape = shape, lift = true, onClick = onClick)
             .glass(shape, Qefto.glass, button = true).padding(horizontal = KIND_TILE_SIDE, vertical = QeftoSpace.m),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
-    ) {
+    ) { dev.nostafobic.qefto.design.OnCard {
         Box(Modifier.size(KIND_WELL).clip(CircleShape).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
             QeftoIcon(icon, null, size = 20.dp, tint = QeftoColors.White)
         }
@@ -235,7 +236,7 @@ internal fun KindTile(title: String, detail: String, @DrawableRes icon: Int, mod
             QeftoText(title, style = Qefto.type.headline, maxLines = 2)
             dev.nostafobic.qefto.design.RollingText(detail)
         }
-    }
+    }}
 }
 
 /**

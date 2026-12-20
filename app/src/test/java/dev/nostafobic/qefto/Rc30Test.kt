@@ -191,18 +191,16 @@ class Rc30Test {
     }
 
     @Test fun linenAndVelvetHaveBoldModernFaces() {
+        // 2.1.0 rc3 list part 7 (N-339): Velvet went with its Plus Jakarta Sans (removed_features/night-themes-2.1.0/).
         assertEquals(FontWeight.ExtraBold, ThemeType.LinenType.weight)
-        assertEquals(FontWeight.ExtraBold, ThemeType.VelvetType.weight)
         val (linenDisplay, linenText) = WebThemes.faces.getValue(ThemeType.LinenType)
-        val (velvetDisplay, velvetText) = WebThemes.faces.getValue(ThemeType.VelvetType)
         assertEquals(listOf("theme_bricolage_grotesque_800"), linenDisplay.map { it.name })
         // 2.1.0 part 4 (N9): the text is Host Grotesk in every theme (Design4Test).
         assertEquals(listOf("theme_host_grotesk_400", "theme_host_grotesk_500", "theme_host_grotesk_600"), linenText.map { it.name })
-        assertEquals(listOf("theme_plus_jakarta_sans_800"), velvetDisplay.map { it.name })
-        assertEquals(linenText, velvetText)
-        assertTrue("no italic titles any more", (velvetDisplay + linenDisplay).none { it.italic })
+        assertTrue("theme_plus_jakarta_sans_800", File("../removed_features/night-themes-2.1.0/app/res/font/theme_plus_jakarta_sans_800.ttf").exists())
+        assertTrue("no italic titles any more", linenDisplay.none { it.italic })
         val context = compose.activity
-        (linenDisplay + linenText + velvetDisplay + velvetText).forEach { face ->
+        (linenDisplay + linenText).forEach { face ->
             context.resources.openRawResource(face.res).use { assertTrue(face.name, it.read() >= 0) }
         }
         val licence = File("../licenses/ThemeFonts-OFL.txt").readText()
@@ -229,7 +227,7 @@ class Rc30Test {
                 }
             }
         }
-        listOf("linen", "velvet").forEach { key ->
+        listOf("linen").forEach { key ->  // 2.1.0 rc3 list part 7: Velvet went
             look.value = key
             until("Places")
             compose.mainClock.advanceTimeBy(2_000)

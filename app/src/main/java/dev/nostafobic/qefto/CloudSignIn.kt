@@ -326,11 +326,11 @@ internal fun PhoneStep(cloud: Cloud, error: String) {
                     .clip(shape).background(QeftoColors.Surface).border(1.dp, QeftoColors.Line, shape).padding(horizontal = QeftoSpace.m),
                 horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
-            ) {
+            ) { dev.nostafobic.qefto.design.OnCard {
                 QeftoText(country.flag, style = Qefto.type.title)
                 QeftoText("+${country.dial}", style = Qefto.type.body)
                 QeftoIcon(R.drawable.ic_expand, null, size = 18.dp, tint = QeftoColors.Muted)
-            }
+            }}
             GlassField(number, { typed ->
                 val split = dev.nostafobic.qefto.cloud.Countries.split(typed, country)
                 if (split != null) { iso = split.first.iso; number = split.second.take(15) }

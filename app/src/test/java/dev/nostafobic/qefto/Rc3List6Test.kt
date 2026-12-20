@@ -306,10 +306,10 @@ class Rc3List6Test {
         Settings.Global.putFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         settle(100, steps = 2)
         // A night theme picked by day doesn't show now: nothing to grow into (the toast says when it will).
-        compose.onNode(hasContentDescription("Tide.", substring = true)).apply { performScrollTo(); performClick() }
+        compose.onNode(hasContentDescription("Cobalt.", substring = true)).apply { performScrollTo(); performClick() }
         settle(100, steps = 2)
         assertFalse(grow.running)
-        assertEquals("tide", store.settings.value.nightLook)
+        assertEquals("cobalt", store.settings.value.nightLook)
         assertTrue(you)
     }
 }

@@ -261,7 +261,7 @@ class WatchActivity : ComponentActivity() {
         val audio = item.optBoolean("audio") || item.optString("mime").startsWith("audio/")
         Row(Modifier.entrance().fillMaxWidth().qeftoClickable(label = "Play ${item.optString("name")}", depth = QeftoMotion.PressDepthLarge, shape = shape, onClick = play)
             .glass(shape, Qefto.glass).padding(QeftoSpace.s),
-            horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
+            horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) { dev.nostafobic.qefto.design.OnCard {
             Box(Modifier.size(width = 84.dp, height = 56.dp).clip(RoundedCornerShape(14.dp)).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
                 val image = thumb
                 if (image != null) Image(remember(image) { image.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -274,7 +274,7 @@ class WatchActivity : ComponentActivity() {
                     if (item.optBoolean("subtitles")) "Subtitles" else null).joinToString(" · ").ifBlank { if (audio) "Audio" else "Video" })
             }
             QeftoIcon(R.drawable.ic_play, null, size = 20.dp, tint = QeftoColors.White)
-        }
+        }}
     }
 
     /**

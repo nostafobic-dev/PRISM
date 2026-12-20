@@ -160,7 +160,7 @@ class Beta94HubTest {
             val before = server.open("/api/state").run { getHeaderField("X-Qefto-Theme").also { disconnect() } }
             assertEquals("\"theme-${css.hashCode().toUInt().toString(16)}\"", before)
             // The theme changes in the app: the next answer says so.
-            css = WebThemes.css(QeftoLooks.Cognac, "body{}")
+            css = WebThemes.css(QeftoLooks.Espresso, "body{}")
             val after = server.open("/api/state").run { getHeaderField("X-Qefto-Theme").also { disconnect() } }
             assertTrue("a new tag", after != null && after != before)
             // Pages aren't tagged; theme.js is served as a script.
@@ -175,7 +175,7 @@ class Beta94HubTest {
     }
 
     @Test fun thePagesTakeTheThemeThePhoneShowsNotTheBrowsersMode() {
-        val day = WebThemes.css(QeftoLooks.Indigo, "body{}")
+        val day = WebThemes.css(QeftoLooks.Jade, "body{}")
         assertTrue(day.contains(":root{")); assertTrue(!day.contains("@media"))
     }
 }

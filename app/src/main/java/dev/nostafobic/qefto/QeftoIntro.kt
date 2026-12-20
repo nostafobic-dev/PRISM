@@ -64,8 +64,8 @@ internal fun QeftoLogo(modifier: Modifier = Modifier) = QeftoMarkTile(modifier)
  */
 internal object IntroTimeline {
     /**
-     * Every opening holds still: their moves are over, the name's last letters ease in by under a pixel from here, and
-     * Aurora's sway and stars have eased to a stop ([easedToStill]).
+     * Every opening holds still: their moves are over and the name's last letters ease in by under a pixel from here
+     * (rc25 to 2.1.0: Aurora's sway and stars eased to a stop here too).
      */
     const val STILL = 1720L
     const val PREPARE = STILL

@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.1.0-rc5 · not built yet
 
-Your rc3 bug list (2026-12-19), parts 4–7, then one APK after your bubble-effect prompt. **Part 4:** the blur behind pop-ups (item 2) and soft edges where content scrolls (item 4). **Part 5:** the spotlight's ring (item 3), the ring round a tab (item 15) and the jobs mark's motion (item 14). **Part 6:** Crema and Gallery removed, the theme change's grow (item 13) and Show the walks again. The new night themes (the rest of item 13) come in part 7.
+Your rc3 bug list (2026-12-19), parts 4–7, then one APK after your bubble-effect prompt. **Part 4:** the blur behind pop-ups (item 2) and soft edges where content scrolls (item 4). **Part 5:** the spotlight's ring (item 3), the ring round a tab (item 15) and the jobs mark's motion (item 14). **Part 6:** Crema and Gallery removed, the theme change's grow (item 13) and Show the walks again. **Part 7:** your five night themes, with light cards (the rest of item 13).
 
 **The blur behind pop-ups (item 2)**
 - QEFTO now blurs what's behind a pop-up itself, the whole time it's open, instead of asking Android to. Leave QEFTO with You open (home, recents) and come back: the page behind is still blurred. Open another app over QEFTO from a pop-up (Save location → Pick a folder) and come back: no flash.
@@ -33,7 +33,23 @@ Your rc3 bug list (2026-12-19), parts 4–7, then one APK after your bubble-effe
 **Show the walks again (your word after part 5)**
 - You → Tips has a **Show the walks again** button under Show tips. It brings back the short walk each side gives on your first visit, so you can see the new ring: close You and the side you're on walks again; each other side walks the next time you open it. It turns tips on too (the walks need them). Once tapped it reads "Walks show again on each side" until a side has walked. Floating tips and the tip cards you've seen don't come back.
 
+**Your night themes (part 7: item 13, your Q8, and "you don't need to add 7 night theme, only add these")**
+- Night now has six themes, like the day: Dark and your five sets, named Orchid (plum, lilac cards, lime buttons), Cobalt (cobalt blue, ice cards, hot pink), Espresso (espresso brown, crema cards, cyan), Radar (midnight navy, steel cards, radar green) and Jade (deep jade, parchment cards, sun yellow). Each uses your three colours exactly: the page, the cards and others, the buttons.
+- Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate are gone. If one was your night theme, QEFTO opens in Dark; if your app icon was one of theirs, it changes to Dark's at the next start, and QEFTO stays on your home screen.
+- The cards are light on a dark page, so words on a card are dark (a deep shade of the page's colour: plum on lilac, espresso on crema) and words on the page are light. Pop-ups (You, menus, dialogs), the tab bar, the mini player, chips, fields, tips and the hub's web pages are the card colour too, with the same dark words. The round buttons in the top bar stay a raised dark, so their light icons read.
+- Buttons are your bold colour with dark words. Where the bold colour hardly shows against what's under it (lime on lilac, cyan on crema, green on steel, yellow on parchment; and Cobalt's pink on its blue page), the button, the chosen tab's pill, a toggle that's on and a chosen chip get a thin dark edge (light on Cobalt's page), as you picked in Q8.
+- On a card, a colour-only mark (a progress bar, the Safe's lock, a check) uses a deeper shade of the bold colour so it reads there (olive for Orchid's lime, teal for Espresso's cyan).
+- Every word is 4.5:1 or better on its page or card (the main words 7:1 or better), and the status colours (connected, warning, error) 4.5:1 on both.
+- Each has its own title face (reused from the themes they replace: Syne, Unbounded, Epilogue, Overpass, Lexend), its own opening that ends on its app icon, its app icon and launch colour. No texture at night, as before.
+
 **Test this**
+- You → Themes → Night theme: six previews. Pick each of Orchid, Cobalt, Espresso, Radar and Jade at night (or switch to Night at the top): the page is your colour, the cards your second colour with dark words, the buttons your bold colour. Look at Settings pages, Files → Apps, the Cloud home (its storage card and the Safe card), Library and the Hub.
+- Open You, a menu (⋯) and a dialog in one of them: the pop-up is the card colour, its words dark. With the blur on, the pop-up is a lightly see-through card colour.
+- The tab bar: the card colour, its icons dark, the chosen tab's pill in the bold colour with a thin dark edge (Orchid, Espresso, Radar, Jade). Cobalt's pink buttons on the blue page have a thin light edge.
+- A switch turned on in Settings: the bold track with its edge. Download something and watch a progress bar on a card: the deeper shade, readable.
+- Turn the theme's app icon on (You → App icon): each new icon is there; the opening (close QEFTO and start it again) ends on it.
+- If your night theme was one of the seven that went: QEFTO opens in Dark, and You → Themes no longer lists it.
+- Open the hub's page in a browser with a night set on: its cards are the card colour with dark words, the Connect button edged.
 - You → Tips → Show the walks again, then close You: the side you're on walks you through, with the new white ring glowing in your theme's colour. Open the other sides: each walks once. The button reads "Walks show again on each side" until then.
 - You → Themes: pick another day theme (by day). The card lifts to the middle, bounces a little, and opens over the screen into the new theme; You comes back where you were, and the app icon question comes up. Check that nothing flashes between the old theme and the new one, and that the status bar's icons are readable at the end.
 - Pick the theme already on: nothing grows. Pick a night theme by day: no grow, the note says when it shows.

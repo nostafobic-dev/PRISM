@@ -56,7 +56,7 @@ class Design3Test {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
     /** The themes that set titles in capitals until part 3. */
-    private val capitals = listOf("zest", "pitlane", "obsidian", "slate")
+    private val capitals = listOf("zest", "pitlane", "cobalt", "radar")
     private val explanation = "Paste a link, choose the quality and QEFTO saves it on this phone."
 
     @After fun reset() { GrabStore.get(compose.activity).setPreferences { it.copy(theme = "system", dayLook = "light", nightLook = "dark") } }
@@ -88,7 +88,7 @@ class Design3Test {
         compose.setContent {
             key(name) { QeftoTheme(look = QeftoLooks.of(name)) { QeftoPage { LargeTitle("Download") } } }
         }
-        for (k in listOf("pitlane", "matcha", "murano", "tide")) {
+        for (k in listOf("pitlane", "matcha", "murano", "cobalt")) {
             compose.runOnIdle { name = k }
             val b = shot("design3-title-$k")
             val p = QeftoLooks.of(k).palette
@@ -225,7 +225,7 @@ class Design3Test {
         var key by mutableStateOf("pitlane")
         compose.mainClock.autoAdvance = false
         compose.setContent { key(key) { QeftoApp(store, Incoming(), {}, Destination.Hub) } }
-        for (k in listOf("pitlane", "light", "tide")) {
+        for (k in listOf("pitlane", "light", "cobalt")) {
             val look = QeftoLooks.of(k)
             compose.runOnIdle {
                 store.setPreferences { it.copy(theme = if (look.dark) "dark" else "light", dayLook = look.key, nightLook = look.key) }
@@ -245,8 +245,8 @@ class Design3Test {
         fields[1].performTextInput("ABCD2345")
         compose.mainClock.advanceTimeBy(1_500)
         compose.waitForIdle()
-        val accent = QeftoLooks.of("tide").palette.accent.toArgb()
-        val b = shot("design3-hub-tide-ready")
+        val accent = QeftoLooks.of("cobalt").palette.accent.toArgb()
+        val b = shot("design3-hub-cobalt-ready")
         assertTrue("Connect is filled", near(fill(b, "Connect"), accent, 6))
         assertFalse("Start steps back", near(fill(b, "Start"), accent, 40))
     }

@@ -3,6 +3,8 @@
 
 package dev.nostafobic.qefto
 
+import dev.nostafobic.qefto.design.card
+import dev.nostafobic.qefto.design.OnCard
 import android.text.format.Formatter
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
@@ -210,13 +212,14 @@ internal fun CloudAlbumsEdit(cloud: Cloud, onBack: () -> Unit) {
 /** The black hero card: how much is in the cloud, and the three things you do most. */
 @Composable
 internal fun HeroCard(files: Long, folders: Int, size: String, onUpload: () -> Unit, onSync: () -> Unit) {
-    val p = Qefto.palette
+    // 2.1.0 rc3 list part 7: on a light card, the cards' colours.
+    val p = Qefto.palette.card
     val shape = RoundedCornerShape(QeftoRadius.card)
     // beta79 (owner: near-white in some dark themes): the theme's own tones, not the fixed hero colour.
     Column(
         Modifier.entrance().fillMaxWidth().toneCard(shape).padding(QeftoSpace.xl),
         verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
-    ) {
+    ) { OnCard {
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).background(p.accent, CircleShape), contentAlignment = Alignment.Center) {
                 QeftoIcon(R.drawable.ic_cloud, null, size = 20.dp, tint = p.onAccent)
@@ -246,7 +249,7 @@ internal fun HeroCard(files: Long, folders: Int, size: String, onUpload: () -> U
                 actions.forEach { (icon, word, act) -> HeroAction(icon, word, Modifier.fillMaxWidth(), act) }
             }
         }
-    }
+    } }
 }
 
 /**
@@ -290,14 +293,15 @@ private fun HeroAction(@DrawableRes icon: Int, label: String, modifier: Modifier
  */
 @Composable
 internal fun SafeCard(open: () -> Unit) {
-    val p = Qefto.palette
+    // 2.1.0 rc3 list part 7: on a light card, the cards' colours.
+    val p = Qefto.palette.card
     val shape = RoundedCornerShape(QeftoRadius.card)
     Row(
         Modifier.entrance().fillMaxWidth().qeftoClickable(label = "Open the Safe", shape = shape, lift = true, onClick = open)
             .glass(shape)
             .padding(horizontal = QeftoSpace.l, vertical = QeftoSpace.l),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m + QeftoSpace.xxs), verticalAlignment = Alignment.CenterVertically,
-    ) {
+    ) { OnCard {
         Box(Modifier.size(44.dp).background(QeftoColors.Well, RoundedCornerShape(QeftoRadius.tile - 10.dp)), contentAlignment = Alignment.Center) {
             QeftoIcon(R.drawable.ic_lock, null, size = 22.dp, tint = dev.nostafobic.qefto.design.safeKey(p))
         }
@@ -306,7 +310,7 @@ internal fun SafeCard(open: () -> Unit) {
             QeftoText("Its own passphrase and fingerprint. Only you can open it.", style = Qefto.type.callout, color = QeftoColors.Silver)
         }
         QeftoIcon(R.drawable.ic_chevron, null, size = 20.dp, tint = QeftoColors.Muted)
-    }
+    } }
 }
 
 // -------------------------------------------------------------------------------------------------

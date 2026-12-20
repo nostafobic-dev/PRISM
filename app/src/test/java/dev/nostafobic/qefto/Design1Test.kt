@@ -29,6 +29,7 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoTheme
 import dev.nostafobic.qefto.design.qeftoBackdrop
 import dev.nostafobic.qefto.design.safeKey
+import dev.nostafobic.qefto.design.card
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -53,7 +54,8 @@ import kotlin.math.hypot
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
 class Design1Test {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
-    private val night = listOf("obsidian", "velvet", "tide", "aurora", "indigo", "cognac", "slate")
+    // 2.1.0 rc3 list part 7 (N-339): the night themes now (the owner's sets).
+    private val night = listOf("orchid", "cobalt", "espresso", "radar", "jade")
 
     /** OKLCH: lightness, chroma, hue in degrees. */
     private fun lch(c: Color): Triple<Double, Double, Double> {
@@ -68,55 +70,15 @@ class Design1Test {
         return maxOf(x, y) / minOf(x, y)
     }
 
-    @Test fun eachNightThemeIsSixtyThirtyTen() {
-        night.map { QeftoLooks.of(it) }.forEach { look ->
-            val p = look.palette
-            val n = look.name
-            // 60 %: the page, near-black with at most a hint of the theme's hue.
-            val (pl, pc, ph) = lch(p.background)
-            assertTrue("$n page near-black: L $pl", pl in 0.13..0.18)
-            assertTrue("$n page only a hint of colour: C $pc", pc <= 0.022)
-            // 30 %: cards, wells and the hero (the Meniscus bar), a lighter dark in the theme's own colour.
-            for ((role, c) in listOf("card" to p.surface, "well" to p.well, "hero" to p.hero)) {
-                val (l, ch, h) = lch(c)
-                assertTrue("$n $role a lighter dark: L $l", l in 0.22..0.36)
-                assertTrue("$n $role in the theme's colour: C $ch", ch >= 0.02)
-                assertTrue("$n $role in the page's hue: $h vs $ph", hueGap(h, ph) < 25.0)
-            }
-            assertTrue("$n bar stays dark", p.hero.luminance() < 0.3f)
-            // 10 %: the accent, bold and light enough to read on the dark, with the page's black as its words.
-            val (al, ac, _) = lch(p.accent)
-            assertTrue("$n accent bold: C $ac", ac >= 0.11)
-            assertTrue("$n accent reads on the dark: L $al", al >= 0.62)
-            assertEquals("$n words on the accent", p.background, p.onAccent)
-            assertTrue("$n accent on its cards", contrast(p.accent, p.surface) >= 3f)
-            // Titles are the text colour (N4's colour half; the CAPS go in part 3).
-            assertEquals("$n titles", p.ink, p.title)
-            // The three text roles and the control outline read on cards and wells.
-            for ((where, back) in listOf("card" to p.surface, "well" to p.well)) {
-                listOf("text" to p.ink, "secondary" to p.secondary, "helper text" to p.muted).forEach { (what, c) ->
-                    assertTrue("$n $what on its $where ${contrast(c, back)}", contrast(c, back) >= 4.5f)
-                }
-                assertTrue("$n control outline on its $where ${contrast(p.faint, back)}", contrast(p.faint, back) >= 3f)
-            }
-        }
-    }
+    // 2.1.0 rc3 list part 7 (N-339): the seven night themes this part built went; the owner's night sets have light cards
+    // on their pages and are checked by their own rule in Rc3List7Test. Dark keeps this part's toned status colours.
 
     @Test fun nightHasOneTonedSetOfStatusColours() {
-        // Six tones (docs/redesign/tools/night_palettes.py › TONES); each night theme and Dark takes three. Green, amber
-        // and red where the accent leaves them free; a status whose hue the accent takes uses its neighbour.
+        // Six tones (docs/redesign/tools/night_palettes.py › TONES): Dark takes green, amber and red. 2.1.0 rc3 list part 7:
+        // the night sets take the same hues on their pages, lightened where a page needs it (Rc3List7Test).
         val green = Color(0xFF65D68A); val lime = Color(0xFF97DB55); val amber = Color(0xFFFAAF58)
         val orange = Color(0xFFFE955C); val yellow = Color(0xFFE4D65F); val red = Color(0xFFF9736F)
-        val palettes: List<Pair<String, QeftoPalette>> = night.map { it to QeftoLooks.of(it).palette } + ("dark" to DarkPalette)
-        palettes.forEach { (key, p) ->
-            assertTrue("$key success", p.success in listOf(green, lime))
-            assertTrue("$key caution", p.caution in listOf(amber, orange, yellow))
-            assertTrue("$key error", p.fault in listOf(red, orange))
-        }
         assertEquals(Triple(green, amber, red), DarkPalette.let { Triple(it.success, it.caution, it.fault) })
-        assertEquals("Cognac's error beside its cherry", orange, QeftoLooks.Cognac.palette.fault)
-        assertEquals("most use green", 7, palettes.count { it.second.success == green })
-        assertEquals("most use red", 7, palettes.count { it.second.fault == red })
         // Toned, not neon (rc19's were up to OKLCH chroma 0.25).
         listOf(green, lime, amber, orange, yellow, red).forEach { c ->
             val (_, ch, _) = lch(c)
@@ -179,12 +141,13 @@ class Design1Test {
                 }
             }
         }
-        for (key in listOf("light", "dark", "zest", "tide", "cognac", "aurora")) {
+        for (key in listOf("light", "dark", "zest", "orchid", "espresso", "radar")) {
             compose.runOnIdle { name = key }
             compose.waitForIdle()
             val bitmap = shot("design1-safe-$key")
             val box = compose.onNodeWithTag("safe").fetchSemanticsNode().boundsInRoot
-            val p = QeftoLooks.of(key).palette
+            // 2.1.0 rc3 list part 7: a night set's card is light: what's on it takes its cards' colours.
+            val p = QeftoLooks.of(key).palette.card
             // Below the card's top sheen, the fill is one colour from left to right (the gradient ran left to right).
             val y = (box.top + box.height * 0.82f).toInt()
             val left = bitmap.getPixel((box.left + box.width * 0.30f).toInt(), y)

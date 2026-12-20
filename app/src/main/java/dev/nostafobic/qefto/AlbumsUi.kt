@@ -212,7 +212,7 @@ internal fun AlbumTile(card: AlbumCard, modifier: Modifier, onClick: () -> Unit)
     Column(
         modifier.entrance().qeftoClickable(label = "Open ${card.title}, ${itemsLabel(card.count)}", shape = shape, lift = true, onClick = onClick)
             .glass(shape, Qefto.glass, button = true),
-    ) {
+    ) { dev.nostafobic.qefto.design.OnCard {
         val cover by produceState<Bitmap?>(null, card.coverKey) { value = card.cover?.invoke() }
         // The picture's slot is the same size before and after it loads.
         Box(Modifier.fillMaxWidth().aspectRatio(ALBUM_COVER_RATIO).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
@@ -224,7 +224,7 @@ internal fun AlbumTile(card: AlbumCard, modifier: Modifier, onClick: () -> Unit)
             QeftoText(card.title, style = Qefto.type.headline, maxLines = 1)
             dev.nostafobic.qefto.design.RollingText(itemsLabel(card.count))
         }
-    }
+    }}
 }
 
 /** rc27: an album's picture, as wide as its card and this much wider than tall (1.3 before, inset in a frame). */

@@ -24,11 +24,9 @@ internal object WebThemes {
     // Each theme's display face, as in the app (Looks.kt): rc12 (N-276), rc19 (N-287), rc30 (N-303), 2.0.1 part 5b (N-322).
     private val rubik = listOf(f("theme_rubik_900", R.font.theme_rubik_900, 900))
     private val barlowCondensed = listOf(f("theme_barlow_condensed_800", R.font.theme_barlow_condensed_800, 800))
-    private val quicksand = listOf(f("theme_quicksand_700", R.font.theme_quicksand_700, 700))
     private val syne = listOf(f("theme_syne_700", R.font.theme_syne_700, 700))
     private val overpass = listOf(f("theme_overpass_800", R.font.theme_overpass_800, 800))
     private val bricolage = listOf(f("theme_bricolage_grotesque_800", R.font.theme_bricolage_grotesque_800, 800))
-    private val jakarta = listOf(f("theme_plus_jakarta_sans_800", R.font.theme_plus_jakarta_sans_800, 800))
     private val outfitBold = listOf(f("theme_outfit_700", R.font.theme_outfit_700, 700))
     private val sora = listOf(f("theme_sora_600", R.font.theme_sora_600, 600))
     private val unbounded = listOf(f("theme_unbounded_600", R.font.theme_unbounded_600, 600))
@@ -45,13 +43,12 @@ internal object WebThemes {
         ThemeType.ZestType to (rubik to hostGrotesk),
         ThemeType.MuranoType to (sora to hostGrotesk),
         ThemeType.PitlaneType to (barlowCondensed to hostGrotesk),
-        ThemeType.ObsidianType to (unbounded to hostGrotesk),
-        ThemeType.VelvetType to (jakarta to hostGrotesk),
-        ThemeType.TideType to (quicksand to hostGrotesk),
-        ThemeType.AuroraType to (syne to hostGrotesk),
-        ThemeType.IndigoType to (lexend to hostGrotesk),
-        ThemeType.CognacType to (epilogue to hostGrotesk),
-        ThemeType.SlateType to (overpass to hostGrotesk),
+        // 2.1.0 rc3 list part 7 (N-339): the night sets.
+        ThemeType.OrchidType to (syne to hostGrotesk),
+        ThemeType.CobaltType to (unbounded to hostGrotesk),
+        ThemeType.EspressoType to (epilogue to hostGrotesk),
+        ThemeType.RadarType to (overpass to hostGrotesk),
+        ThemeType.JadeType to (lexend to hostGrotesk),
     )
 
     /** The font files the pages may ask for, by name; nothing else is served from /font/. */
@@ -70,7 +67,31 @@ internal object WebThemes {
         display.forEach { fontFace("QEFTO $name Display", it) }
         text.forEach { fontFace("QEFTO $name Text", it) }
         append(":root{").append(vars(look, name)).append(texture(look.key)).append("}\n").append(rules.trim()).append("\n").append(TEXTURE_LAYER)
+        look.palette.accentEdge?.let { e -> append(BOLD_BUTTONS.joinToString(",") + "{border-color:${hex(e)}}\n") }
+        look.palette.cards?.let { append(cardScope(it)) }
     }
+
+    /**
+     * 2.1.0 rc3 list part 7 (N-339): a theme whose cards are light on a dark page ([dev.nostafobic.qefto.design.QeftoPalette.cards]).
+     * The pages' cards ([CARD_ELEMENTS]) take the card colour from --card; inside them the colour variables are the cards'
+     * own, so every rule that reads --ink, --muted, --well … there draws the cards' dark words, wells and lines, as the
+     * app does inside a card ([dev.nostafobic.qefto.design.OnCard]).
+     */
+    internal fun cardScope(c: dev.nostafobic.qefto.design.QeftoPalette): String =
+        "/* QEFTO: on this theme's light cards, the cards' own colours (2.1.0). */\n$CARD_ELEMENTS{" + listOf(
+            "--ink" to hex(c.ink), "--muted" to hex(c.muted), "--dim" to hex(c.faint), "--title" to hex(c.ink),
+            "--well" to hex(c.well), "--line" to hex(c.line), "--edge" to hex(c.line), "--error" to hex(c.fault), "--mint" to hex(c.success),
+            "--caution" to hex(c.caution), "--lit" to hex(c.blue), "--silver" to hex(c.ink), "--faint" to hex(c.faint), "--fault" to hex(c.fault),
+            "--cyan" to hex(c.blue), "--violet" to hex(c.ink), "color" to "var(--ink)",
+        ).joinToString(";") { (k, v) -> "$k:$v" } + "}\n::file-selector-button{color:${hex(c.ink)}}\n" +
+            (c.accentEdge?.let { e -> CARD_ELEMENTS.split(",").flatMap { el -> BOLD_BUTTONS.map { "$el $it" } }.joinToString(",") + "{border-color:${hex(e)}}\n" } ?: "")
+
+    /** 2.1.0 rc3 list part 7: the hub pages' elements drawn in the card colour (themed.css: --card, --surface). */
+    internal const val CARD_ELEMENTS = ".mast,.glass,dialog,.empty,.rail,.tile"
+
+    /** 2.1.0 rc3 list part 7 (Q8 A): the pages' buttons in the bold colour (themed.css), edged where it needs it. */
+    private val BOLD_BUTTONS = listOf(".silver", ".button.silver", ".button.primary")
+
 
     /**
      * rc18 (N-286): the theme's texture behind the pages: the theme's page with its texture as the app shows it

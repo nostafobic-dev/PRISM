@@ -101,7 +101,7 @@ class Rc5Test {
         // The themed page's silk drifts for ever: the clock is moved by hand.
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            QeftoTheme(look = QeftoLooks.of("slate")) {
+            QeftoTheme(look = QeftoLooks.of("radar")) {
                 Box(Modifier.fillMaxSize().qeftoBackdrop()) {
                     Column(Modifier.padding(QeftoSpace.l, top = 80.dp), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                         repeat(4) { GlassPanel { Note("A card behind the sheet, number $it.") } }
@@ -121,7 +121,7 @@ class Rc5Test {
         val done = compose.onNodeWithText("Done").fetchSemanticsNode().boundsInRoot
         assertTrue("it sits at the bottom (title at ${title.top} of $height)", title.top > height * 0.5f)
         assertTrue("its answers at the bottom", done.bottom > height * 0.8f)
-        dialogFrame()?.let { save(it, "rc5-sheet-slate") }
+        dialogFrame()?.let { save(it, "rc5-sheet-radar") }
         compose.onNodeWithText("Playback").performTouchInput { swipeDown(startY = centerY, endY = centerY + 900f, durationMillis = 200) }
         repeat(10) { compose.mainClock.advanceTimeBy(100) }
         assertEquals("dragged down, it closed", 1, closed)
@@ -200,7 +200,7 @@ class Rc5Test {
                 }
             }
         }
-        for (look in listOf("light", "dark", "slate", "zest", "cognac", "indigo")) {
+        for (look in listOf("light", "dark", "radar", "zest", "espresso", "jade")) {
             key = look
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
             compose.mainClock.advanceTimeBy(600)

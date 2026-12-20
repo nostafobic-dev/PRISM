@@ -61,6 +61,9 @@ instrument-serif, cinzel, zilla-slab, young-serif (notices above).
 Kept in removed_features/themes-2.1.0/ since 2.1.0 (not in the app since then; the titles of Crema and Gallery, the day
 themes the owner removed, N-338): archivo-black, space-grotesk (notices above).
 
+Kept in removed_features/night-themes-2.1.0/ since 2.1.0 (not in the app since then; the titles of Tide and Velvet,
+night themes replaced by the owner's night sets, N-339): quicksand, plus-jakarta-sans (notices in this file).
+
 Kept in removed_features/themes-rc19/ with the night themes retired in rc19 (not in the app since then): anton,
 big-shoulders-display, space-grotesk, manrope, dm-serif-display, bebas-neue, figtree, outfit (notices above).
 

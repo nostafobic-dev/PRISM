@@ -552,7 +552,7 @@ private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Uni
             .glass(shape, Qefto.glass)
             .padding(QeftoSpace.m),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
-    ) {
+    ) { dev.nostafobic.qefto.design.OnCard {
         Box(Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).glass(RoundedCornerShape(14.dp), GlassStyle.Tinted), contentAlignment = Alignment.Center) {
             QeftoIcon(when (item.kind) {
                 LibraryKind.Video -> R.drawable.ic_video
@@ -572,5 +572,5 @@ private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Uni
                 DateUtils.getRelativeTimeSpanString(item.modified).toString()).joinToString(" · "))
         }
         if (selected == null) GlassIconButton(R.drawable.ic_link, "Share ${item.name}", onShare, tint = QeftoColors.Muted)
-    }
+    }}
 }

@@ -26,6 +26,12 @@ import androidx.compose.ui.unit.dp
  */
 fun Modifier.toneCard(shape: Shape): Modifier = composed {
     val p = Qefto.palette
+    // 2.1.0 rc3 list part 7 (N-339): a light card on a dark page: a step deeper than the other cards, solid, lit like a
+    // light theme's; what's on it takes the cards' colours ([OnCard], [card]).
+    p.cards?.let { c ->
+        return@composed glassShadow(shape, CARD_SHADOW_BLUR, CARD_SHADOW_DROP, CARD_SHADOW_DARK)
+            .clip(shape).background(lerp(c.surface, c.well, 0.45f), shape).border(1.dp, litEdge(c), shape)
+    }
     val base = if (p.dark) lerp(p.surface, p.background, 0.35f) else lerp(p.surface, p.well, 0.45f)
     val fill = when (LocalLook.current.surface) {
         SurfaceKind.Classic -> if (p.dark) CARD_FILL_DARK else CARD_FILL_LIGHT
@@ -39,10 +45,11 @@ fun Modifier.toneCard(shape: Shape): Modifier = composed {
 
 /**
  * The Safe card's lock: the theme's accent, or its violet where the accent is black, white or grey (Light and Dark), as
- * links take it ([markerColour]). rc27 (owner's shot: Dark's Safe was a dull grey slab) gave the card a gradient of
+ * links take it ([markerColour]); 2.1.0 rc3 list part 7: on a light card whose bold colour doesn't read there, the
+ * shade of it that does ([mark]). rc27 (owner's shot: Dark's Safe was a dull grey slab) gave the card a gradient of
  * this colour; 2.1.0 part 1 (N6, N-327) made the card plain, so the colour is on the lock only.
  */
-internal fun safeKey(p: QeftoPalette): Color = markerColour(p)
+internal fun safeKey(p: QeftoPalette): Color = if (p.accentEdge != null) p.mark else markerColour(p)
 
 /**
  * The marker-pen colour of links (beta80): the theme's accent, or its violet where the accent is black, white or grey

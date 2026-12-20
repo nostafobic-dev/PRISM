@@ -54,7 +54,7 @@ import kotlin.math.abs
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
 class Design2Test {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
-    private val night = listOf("dark", "obsidian", "velvet", "tide", "aurora", "indigo", "cognac", "slate")
+    private val night = listOf("dark", "orchid", "cobalt", "espresso", "radar", "jade")
     private val day = listOf("light", "linen", "matcha", "zest", "murano", "pitlane")
 
     private fun shot(name: String): Bitmap {
@@ -123,7 +123,7 @@ class Design2Test {
 
     /** The home card is one tone: no glow of the accent behind its big number (it sat at 22 % across, 42 % down). */
     @Test fun theHomeCardHasNoGlow() {
-        var name by mutableStateOf("tide")
+        var name by mutableStateOf("cobalt")
         compose.mainClock.autoAdvance = false
         compose.setContent {
             key(name) {
@@ -134,7 +134,7 @@ class Design2Test {
                 }
             }
         }
-        for (k in listOf("tide", "cognac", "dark", "velvet", "light", "zest", "matcha")) {
+        for (k in listOf("cobalt", "espresso", "dark", "orchid", "light", "zest", "matcha")) {
             compose.runOnIdle { name = k }
             val b = shot("design2-homecard-$k")
             val box = compose.onNodeWithTag("card").fetchSemanticsNode().boundsInRoot
@@ -172,7 +172,7 @@ class Design2Test {
     @Test fun aSongWithoutACoverIsPlain() {
         val queue = listOf("Midnight drive.m4a", "Neon rain.opus").mapIndexed { i, n -> QueueEntry(Uri.parse("content://media/$i"), n) }
         val clock = PlayerClock().apply { position = 83_000; duration = 214_000 }
-        var name by mutableStateOf("tide")
+        var name by mutableStateOf("cobalt")
         compose.mainClock.autoAdvance = false
         compose.setContent {
             key(name) {
@@ -183,7 +183,7 @@ class Design2Test {
                 }
             }
         }
-        for (k in listOf("tide", "light", "dark", "cognac")) {
+        for (k in listOf("cobalt", "light", "dark", "espresso")) {
             compose.runOnIdle { name = k }
             val b = shot("design2-player-nocover-$k")
             val p = QeftoLooks.of(k).palette
@@ -238,7 +238,7 @@ class Design2Test {
         val rules = File("src/main/assets/hub/themed.css").readText()
         assertTrue(rules.contains("body:before,.field{background:none}"))
         assertFalse("no colour glows behind the page", Regex("body:before,\\.field\\{background:\\s*radial-gradient").containsMatchIn(rules))
-        assertFalse(WebThemes.css(QeftoLooks.of("cognac"), rules).contains("--texture:"))
+        assertFalse(WebThemes.css(QeftoLooks.of("espresso"), rules).contains("--texture:"))
         assertTrue(WebThemes.css(QeftoLooks.of("zest"), rules).contains("--texture:url(\"/texture/zest.webp\")"))
     }
 

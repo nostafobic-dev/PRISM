@@ -353,7 +353,7 @@ private fun SendBar(count: Int, picks: List<Pick>, to: List<ShareDevice>, clear:
             .glassShadow(pill, 18.dp, 6.dp, Color(0x2E000000))
             .glass(pill, Qefto.glass, raised = false).padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically,
-    ) {
+    ) { dev.nostafobic.qefto.design.OnCard {
         GlassIconButton(R.drawable.ic_close, "Clear the picks", clear)
         Column(Modifier.weight(1f)) {
             QeftoText("$count picked", style = Qefto.type.headline, maxLines = 1)
@@ -361,7 +361,7 @@ private fun SendBar(count: Int, picks: List<Pick>, to: List<ShareDevice>, clear:
                 when (to.size) { 0 -> "nobody chosen"; 1 -> "to ${senderName(to.first().id, to.first().name)}"; else -> "to ${to.size} devices" }).joinToString(" · "))
         }
         GlassButton("Send", send, icon = R.drawable.ic_share, kind = ButtonKind.Primary, enabled = to.isNotEmpty())
-    }
+    }}
 }
 
 /** What's being sent: one row per file, with each recipient's progress, or that they declined. */

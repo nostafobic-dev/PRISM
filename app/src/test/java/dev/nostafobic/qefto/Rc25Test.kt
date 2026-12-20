@@ -103,7 +103,7 @@ class Rc25Test {
         val pitlane = videoAccent(QeftoLooks.Pitlane.palette)
         assertTrue("Pitlane's is violet: $pitlane", pitlane.blue > pitlane.red && pitlane.red > pitlane.green)
         // Bright accents are used as they are; Light's black still gives its blue.
-        assertEquals(QeftoLooks.Tide.palette.accent, videoAccent(QeftoLooks.Tide.palette))
+        assertEquals(QeftoLooks.Radar.palette.accent, videoAccent(QeftoLooks.Radar.palette))
         assertEquals(QeftoLooks.Light.palette.blue, videoAccent(QeftoLooks.Light.palette))
     }
 

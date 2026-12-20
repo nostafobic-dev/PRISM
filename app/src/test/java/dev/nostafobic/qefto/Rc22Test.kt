@@ -170,12 +170,12 @@ class Rc22Test {
             // Every coloured theme's mark is one of its colours, not its text colour (white on the night themes).
             if (look.themed && p.dark) assertTrue("${look.key}: a theme colour, not the white text", mark != p.ink)
         }
-        assertEquals(QeftoLooks.of("cognac").palette.accent, pullMarkColor(QeftoLooks.of("cognac").palette))
-        assertEquals(QeftoLooks.of("aurora").palette.accent, pullMarkColor(QeftoLooks.of("aurora").palette))
+        assertEquals(QeftoLooks.of("espresso").palette.accent, pullMarkColor(QeftoLooks.of("espresso").palette))
+        assertEquals(QeftoLooks.of("orchid").palette.accent, pullMarkColor(QeftoLooks.of("orchid").palette))
         assertEquals(QeftoLooks.of("pitlane").palette.accent, pullMarkColor(QeftoLooks.of("pitlane").palette))
     }
 
-    private var edgeKey by mutableStateOf("aurora")
+    private var edgeKey by mutableStateOf("orchid")
     private var edgeQuality by mutableStateOf(GlassQuality.Backdrop)
     private val edgeScroll = mutableStateOf<androidx.compose.foundation.ScrollState?>(null)
     private var edgeShown = false
@@ -227,7 +227,7 @@ class Rc22Test {
     private fun period(): Float = compose.onAllNodesWithTag("card").fetchSemanticsNodes().maxOf { it.boundsInRoot.height } + 12 * context.resources.displayMetrics.density
 
     @Test fun aPageScrolledUpBlursAndDimsUnderTheTopBarLikeColorOS() {
-        for (key in listOf("aurora", "linen")) {
+        for (key in listOf("orchid", "linen")) {
             val (rest, d) = scrolledPage(key, GlassQuality.Backdrop, 0)
             // At rest the page starts below the zone: its title is as sharp as the page further down.
             val restTitle = detail(rest, 0, (84 * d).toInt(), rest.width, (124 * d).toInt())

@@ -196,14 +196,17 @@ fun QeftoSheet(
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val side = maxWidth > maxHeight
             val gap = with(density) { SHEET_GAP.toPx() * 2 }
-            val palette = Qefto.palette
+            // 2.1.0 rc3 list part 7 (N-339): a pop-up is a card: in a theme whose cards are light on a dark page it is the
+            // card's colour with the card's words ([OnCard]), its shade outside still the dark page's.
+            val page = Qefto.palette
+            val palette = page.card
             // rc11: where the card is laid out (before it slides), so the shade leaves it out wherever it is.
             val card = remember { arrayOf(androidx.compose.ui.geometry.Rect.Zero) }
             fun away() = (1f - shown.value) * (extent + gap) + pull
             // The shade behind. rc11: outside the card only, so the card's glass shows the blur unshaded.
             val shade = when {
                 !blurred -> SHEET_SHADE
-                palette.dark -> SHEET_SHADE_DARK
+                page.dark -> SHEET_SHADE_DARK
                 else -> SHEET_SHADE_LIGHT
             }
             Box(Modifier.fillMaxSize()
@@ -244,7 +247,7 @@ fun QeftoSheet(
                     // rc11.1 (owner's shot): Android's elevation shadow showed as a box inside the glass; glass gets one outside it only.
                     .then(if (blurred) Modifier.glassShadow(shape, 22.dp, 8.dp, Color(0x38000000))
                         else Modifier.shadow(28.dp, shape, clip = false, ambientColor = Color(0x33000000), spotColor = Color(0x44000000)))
-                    .sheetGlass(shape, blurred, palette, { i -> films[i].value }, Qefto.glass)
+                    .sheetGlass(shape, blurred, palette, { i -> films[i].value }, Qefto.glass, tinted = page.cards != null)
                     // rc18 (N-286): a faint copy of the theme's texture on the glass.
                     .faintTexture(shape)
                     .then(if (side) Modifier.drawWithContent {
@@ -259,7 +262,7 @@ fun QeftoSheet(
                 verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
             ) {
                 // rc11: on the glass, the theme's quieter greys are raised so they read over whatever is blurred behind.
-                CompositionLocalProvider(LocalPalette provides if (blurred) glassPalette(palette) else palette, LocalOnGlass provides true) {
+                OnCard { CompositionLocalProvider(LocalPalette provides if (blurred) glassPalette(palette) else palette, LocalOnGlass provides true) {
                 // The handle and the title: drag here to close.
                 Column(Modifier.fillMaxWidth().then(if (side) Modifier else handle).padding(top = QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                     // In landscape the handle stands on its left edge instead (it drags away to the right).
@@ -282,7 +285,7 @@ fun QeftoSheet(
                 }
                 if (actions != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically) { actions() }
-                }
+                } }
             }
         }
     }
@@ -320,6 +323,8 @@ internal const val SHEET_SHADE_LIGHT = 0.3f
  */
 internal const val SHEET_VEIL_DARK = 0.12f
 internal const val SHEET_VEIL_LIGHT = 0.66f
+/** 2.1.0 rc3 list part 7: a light-card theme's pop-up glass: its card colour over the blur, enough for its dark words. */
+internal const val SHEET_VEIL_CARDS = 0.86f
 /** rc11: the dark card's film: at least this, and at most [SHEET_FILM_MAX]; [SHEET_FILM_UNKNOWN] when the app can't be read. */
 internal const val SHEET_FILM_MIN = 0.18f
 internal const val SHEET_FILM_MAX = 0.78f
@@ -333,7 +338,9 @@ internal const val SHEET_GLASS_MAX = 96f
  * white; then a hairline of light round the edge, brighter at the top. Without the blur, the theme's surface, solid as
  * before.
  */
-internal fun Modifier.sheetGlass(shape: Shape, blurred: Boolean, p: QeftoPalette, film: (Int) -> Float, style: GlassStyle): Modifier =
+internal fun Modifier.sheetGlass(shape: Shape, blurred: Boolean, p: QeftoPalette, film: (Int) -> Float, style: GlassStyle,
+    /** 2.1.0 rc3 list part 7: [p] is a light card's on a dark page: the glass is the card's colour, not white. */
+    tinted: Boolean = false): Modifier =
     if (!blurred) this.glass(shape, style, solid = true, raised = false) else this.drawWithCache {
         val outline = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
         val rim = Brush.verticalGradient(if (p.dark) listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.08f))
@@ -344,7 +351,7 @@ internal fun Modifier.sheetGlass(shape: Shape, blurred: Boolean, p: QeftoPalette
                 drawPath(outline, Brush.verticalGradient(*Array(SHEET_BANDS) { i -> (i + 0.5f) / SHEET_BANDS to Color.Black.copy(alpha = film(i)) },
                     startY = 0f, endY = size.height))
                 drawPath(outline, Color.White.copy(alpha = SHEET_VEIL_DARK))
-            } else drawPath(outline, Color.White.copy(alpha = SHEET_VEIL_LIGHT))
+            } else drawPath(outline, if (tinted) p.surface.copy(alpha = SHEET_VEIL_CARDS) else Color.White.copy(alpha = SHEET_VEIL_LIGHT))
             clipPath(outline) { drawPath(outline, rim, style = line) }
         }
     }

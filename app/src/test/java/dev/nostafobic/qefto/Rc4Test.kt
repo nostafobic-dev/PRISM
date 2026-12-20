@@ -76,7 +76,7 @@ class Rc4Test {
         val toast = ToastState()
         compose.mainClock.autoAdvance = false
         compose.setContent {
-            QeftoTheme(look = QeftoLooks.of("cognac")) {
+            QeftoTheme(look = QeftoLooks.of("espresso")) {
                 Box(Modifier.fillMaxSize().background(QeftoColors.Background)) {
                     GlassToastHost(toast, Modifier.align(Alignment.TopCenter).padding(QeftoSpace.l))
                 }
@@ -141,7 +141,7 @@ class Rc4Test {
                 }
             }
         }
-        for (look in listOf("light", "slate", "dark", "zest")) {
+        for (look in listOf("light", "radar", "dark", "zest")) {
             key = look
             toast.show("Removed from queue", "Undo") {}
             compose.mainClock.advanceTimeBy(900)

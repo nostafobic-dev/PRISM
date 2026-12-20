@@ -31,64 +31,50 @@ internal object SplashLooks {
         "murano" -> R.style.Theme_Qefto_Starting_Murano
         "pitlane" -> R.style.Theme_Qefto_Starting_Pitlane
         "dark" -> R.style.Theme_Qefto_Starting_Dark
-        "obsidian" -> R.style.Theme_Qefto_Starting_Obsidian
-        "velvet" -> R.style.Theme_Qefto_Starting_Velvet
-        "tide" -> R.style.Theme_Qefto_Starting_Tide
-        "aurora" -> R.style.Theme_Qefto_Starting_Aurora
-        "indigo" -> R.style.Theme_Qefto_Starting_Indigo
-        "cognac" -> R.style.Theme_Qefto_Starting_Cognac
-        "slate" -> R.style.Theme_Qefto_Starting_Slate
+        "orchid" -> R.style.Theme_Qefto_Starting_Orchid
+        "cobalt" -> R.style.Theme_Qefto_Starting_Cobalt
+        "espresso" -> R.style.Theme_Qefto_Starting_Espresso
+        "radar" -> R.style.Theme_Qefto_Starting_Radar
+        "jade" -> R.style.Theme_Qefto_Starting_Jade
         else -> R.style.Theme_Qefto_Starting
     }
 
     private fun pair(day: String, night: String): Int = when ("$day/$night") {
-        "light/obsidian" -> R.style.Theme_Qefto_Starting_LightObsidian
-        "light/velvet" -> R.style.Theme_Qefto_Starting_LightVelvet
-        "light/tide" -> R.style.Theme_Qefto_Starting_LightTide
-        "light/aurora" -> R.style.Theme_Qefto_Starting_LightAurora
-        "light/indigo" -> R.style.Theme_Qefto_Starting_LightIndigo
-        "light/cognac" -> R.style.Theme_Qefto_Starting_LightCognac
-        "light/slate" -> R.style.Theme_Qefto_Starting_LightSlate
+        "light/orchid" -> R.style.Theme_Qefto_Starting_LightOrchid
+        "light/cobalt" -> R.style.Theme_Qefto_Starting_LightCobalt
+        "light/espresso" -> R.style.Theme_Qefto_Starting_LightEspresso
+        "light/radar" -> R.style.Theme_Qefto_Starting_LightRadar
+        "light/jade" -> R.style.Theme_Qefto_Starting_LightJade
         "linen/dark" -> R.style.Theme_Qefto_Starting_LinenDark
-        "linen/obsidian" -> R.style.Theme_Qefto_Starting_LinenObsidian
-        "linen/velvet" -> R.style.Theme_Qefto_Starting_LinenVelvet
-        "linen/tide" -> R.style.Theme_Qefto_Starting_LinenTide
-        "linen/aurora" -> R.style.Theme_Qefto_Starting_LinenAurora
-        "linen/indigo" -> R.style.Theme_Qefto_Starting_LinenIndigo
-        "linen/cognac" -> R.style.Theme_Qefto_Starting_LinenCognac
-        "linen/slate" -> R.style.Theme_Qefto_Starting_LinenSlate
+        "linen/orchid" -> R.style.Theme_Qefto_Starting_LinenOrchid
+        "linen/cobalt" -> R.style.Theme_Qefto_Starting_LinenCobalt
+        "linen/espresso" -> R.style.Theme_Qefto_Starting_LinenEspresso
+        "linen/radar" -> R.style.Theme_Qefto_Starting_LinenRadar
+        "linen/jade" -> R.style.Theme_Qefto_Starting_LinenJade
         "matcha/dark" -> R.style.Theme_Qefto_Starting_MatchaDark
-        "matcha/obsidian" -> R.style.Theme_Qefto_Starting_MatchaObsidian
-        "matcha/velvet" -> R.style.Theme_Qefto_Starting_MatchaVelvet
-        "matcha/tide" -> R.style.Theme_Qefto_Starting_MatchaTide
-        "matcha/aurora" -> R.style.Theme_Qefto_Starting_MatchaAurora
-        "matcha/indigo" -> R.style.Theme_Qefto_Starting_MatchaIndigo
-        "matcha/cognac" -> R.style.Theme_Qefto_Starting_MatchaCognac
-        "matcha/slate" -> R.style.Theme_Qefto_Starting_MatchaSlate
+        "matcha/orchid" -> R.style.Theme_Qefto_Starting_MatchaOrchid
+        "matcha/cobalt" -> R.style.Theme_Qefto_Starting_MatchaCobalt
+        "matcha/espresso" -> R.style.Theme_Qefto_Starting_MatchaEspresso
+        "matcha/radar" -> R.style.Theme_Qefto_Starting_MatchaRadar
+        "matcha/jade" -> R.style.Theme_Qefto_Starting_MatchaJade
         "zest/dark" -> R.style.Theme_Qefto_Starting_ZestDark
-        "zest/obsidian" -> R.style.Theme_Qefto_Starting_ZestObsidian
-        "zest/velvet" -> R.style.Theme_Qefto_Starting_ZestVelvet
-        "zest/tide" -> R.style.Theme_Qefto_Starting_ZestTide
-        "zest/aurora" -> R.style.Theme_Qefto_Starting_ZestAurora
-        "zest/indigo" -> R.style.Theme_Qefto_Starting_ZestIndigo
-        "zest/cognac" -> R.style.Theme_Qefto_Starting_ZestCognac
-        "zest/slate" -> R.style.Theme_Qefto_Starting_ZestSlate
+        "zest/orchid" -> R.style.Theme_Qefto_Starting_ZestOrchid
+        "zest/cobalt" -> R.style.Theme_Qefto_Starting_ZestCobalt
+        "zest/espresso" -> R.style.Theme_Qefto_Starting_ZestEspresso
+        "zest/radar" -> R.style.Theme_Qefto_Starting_ZestRadar
+        "zest/jade" -> R.style.Theme_Qefto_Starting_ZestJade
         "murano/dark" -> R.style.Theme_Qefto_Starting_MuranoDark
-        "murano/obsidian" -> R.style.Theme_Qefto_Starting_MuranoObsidian
-        "murano/velvet" -> R.style.Theme_Qefto_Starting_MuranoVelvet
-        "murano/tide" -> R.style.Theme_Qefto_Starting_MuranoTide
-        "murano/aurora" -> R.style.Theme_Qefto_Starting_MuranoAurora
-        "murano/indigo" -> R.style.Theme_Qefto_Starting_MuranoIndigo
-        "murano/cognac" -> R.style.Theme_Qefto_Starting_MuranoCognac
-        "murano/slate" -> R.style.Theme_Qefto_Starting_MuranoSlate
+        "murano/orchid" -> R.style.Theme_Qefto_Starting_MuranoOrchid
+        "murano/cobalt" -> R.style.Theme_Qefto_Starting_MuranoCobalt
+        "murano/espresso" -> R.style.Theme_Qefto_Starting_MuranoEspresso
+        "murano/radar" -> R.style.Theme_Qefto_Starting_MuranoRadar
+        "murano/jade" -> R.style.Theme_Qefto_Starting_MuranoJade
         "pitlane/dark" -> R.style.Theme_Qefto_Starting_PitlaneDark
-        "pitlane/obsidian" -> R.style.Theme_Qefto_Starting_PitlaneObsidian
-        "pitlane/velvet" -> R.style.Theme_Qefto_Starting_PitlaneVelvet
-        "pitlane/tide" -> R.style.Theme_Qefto_Starting_PitlaneTide
-        "pitlane/aurora" -> R.style.Theme_Qefto_Starting_PitlaneAurora
-        "pitlane/indigo" -> R.style.Theme_Qefto_Starting_PitlaneIndigo
-        "pitlane/cognac" -> R.style.Theme_Qefto_Starting_PitlaneCognac
-        "pitlane/slate" -> R.style.Theme_Qefto_Starting_PitlaneSlate
+        "pitlane/orchid" -> R.style.Theme_Qefto_Starting_PitlaneOrchid
+        "pitlane/cobalt" -> R.style.Theme_Qefto_Starting_PitlaneCobalt
+        "pitlane/espresso" -> R.style.Theme_Qefto_Starting_PitlaneEspresso
+        "pitlane/radar" -> R.style.Theme_Qefto_Starting_PitlaneRadar
+        "pitlane/jade" -> R.style.Theme_Qefto_Starting_PitlaneJade
         else -> R.style.Theme_Qefto_Starting
     }
 }

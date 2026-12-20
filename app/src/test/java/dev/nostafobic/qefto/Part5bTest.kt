@@ -87,7 +87,8 @@ class Part5bTest {
 
     private val modern = mapOf(
         ThemeType.MatchaType to "theme_outfit_700", ThemeType.MuranoType to "theme_sora_600",
-        ThemeType.ObsidianType to "theme_unbounded_600", ThemeType.IndigoType to "theme_lexend_700", ThemeType.CognacType to "theme_epilogue_800")
+        // 2.1.0 rc3 list part 7 (N-339): the night sets that took over Obsidian's, Indigo's and Cognac's faces.
+        ThemeType.CobaltType to "theme_unbounded_600", ThemeType.JadeType to "theme_lexend_700", ThemeType.EspressoType to "theme_epilogue_800")
 
     @Test fun theSerifThemesHaveModernFaces() {
         modern.forEach { (type, face) -> assertEquals(type.name, listOf(face), WebThemes.faces.getValue(type).first.map { it.name }) }
@@ -112,8 +113,8 @@ class Part5bTest {
     }
 
     @Test fun theFiveThemesTitles() {  // 2.1.0: Gallery went (N-338)
-        val looks = listOf(QeftoLooks.of("matcha"), QeftoLooks.of("murano"), QeftoLooks.of("obsidian"),
-            QeftoLooks.of("indigo"), QeftoLooks.of("cognac"))
+        val looks = listOf(QeftoLooks.of("matcha"), QeftoLooks.of("murano"), QeftoLooks.of("cobalt"),
+            QeftoLooks.of("jade"), QeftoLooks.of("espresso"))
         assertEquals(modern.keys.toList(), looks.map { it.type })
         compose.setContent {
             Column(Modifier.fillMaxSize()) {
@@ -194,7 +195,7 @@ class Part5bTest {
 
     @Test fun theKitInLinen() = kit(QeftoLooks.Linen, "part5b-kit-linen")
 
-    @Test fun theKitInObsidian() = kit(QeftoLooks.Obsidian, "part5b-kit-obsidian")
+    @Test fun theKitInOrchid() = kit(QeftoLooks.Orchid, "part5b-kit-orchid")
 
     @Test fun aFloatingTipPointsAtItsSpotAndGoes() {
         val anchors = TipAnchors()

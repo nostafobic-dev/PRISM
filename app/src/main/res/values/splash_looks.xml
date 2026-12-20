@@ -19,166 +19,124 @@
     <style name="Theme.Qefto.Starting.Pitlane" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
-    <style name="Theme.Qefto.Starting.Obsidian" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#0C0A07</item>
+    <style name="Theme.Qefto.Starting.Orchid" parent="Theme.Qefto.Starting">
+        <item name="windowSplashScreenBackground">#2D1238</item>
     </style>
-    <style name="Theme.Qefto.Starting.Velvet" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#130A11</item>
+    <style name="Theme.Qefto.Starting.Cobalt" parent="Theme.Qefto.Starting">
+        <item name="windowSplashScreenBackground">#0130D8</item>
     </style>
-    <style name="Theme.Qefto.Starting.Tide" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#031011</item>
+    <style name="Theme.Qefto.Starting.Espresso" parent="Theme.Qefto.Starting">
+        <item name="windowSplashScreenBackground">#3A1D12</item>
     </style>
-    <style name="Theme.Qefto.Starting.Aurora" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#0A0A13</item>
+    <style name="Theme.Qefto.Starting.Radar" parent="Theme.Qefto.Starting">
+        <item name="windowSplashScreenBackground">#111A2B</item>
     </style>
-    <style name="Theme.Qefto.Starting.Indigo" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#090D16</item>
+    <style name="Theme.Qefto.Starting.Jade" parent="Theme.Qefto.Starting">
+        <item name="windowSplashScreenBackground">#0F5B4A</item>
     </style>
-    <style name="Theme.Qefto.Starting.Cognac" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#130B07</item>
-    </style>
-    <style name="Theme.Qefto.Starting.Slate" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#0B1014</item>
-    </style>
-    <style name="Theme.Qefto.Starting.LightObsidian" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.LightOrchid" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F2F1EE</item>
     </style>
-    <style name="Theme.Qefto.Starting.LightVelvet" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.LightCobalt" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F2F1EE</item>
     </style>
-    <style name="Theme.Qefto.Starting.LightTide" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.LightEspresso" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F2F1EE</item>
     </style>
-    <style name="Theme.Qefto.Starting.LightAurora" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.LightRadar" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F2F1EE</item>
     </style>
-    <style name="Theme.Qefto.Starting.LightIndigo" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#F2F1EE</item>
-    </style>
-    <style name="Theme.Qefto.Starting.LightCognac" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#F2F1EE</item>
-    </style>
-    <style name="Theme.Qefto.Starting.LightSlate" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.LightJade" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F2F1EE</item>
     </style>
     <style name="Theme.Qefto.Starting.LinenDark" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F5EFE3</item>
     </style>
-    <style name="Theme.Qefto.Starting.LinenObsidian" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.LinenOrchid" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F5EFE3</item>
     </style>
-    <style name="Theme.Qefto.Starting.LinenVelvet" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.LinenCobalt" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F5EFE3</item>
     </style>
-    <style name="Theme.Qefto.Starting.LinenTide" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.LinenEspresso" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F5EFE3</item>
     </style>
-    <style name="Theme.Qefto.Starting.LinenAurora" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.LinenRadar" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F5EFE3</item>
     </style>
-    <style name="Theme.Qefto.Starting.LinenIndigo" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#F5EFE3</item>
-    </style>
-    <style name="Theme.Qefto.Starting.LinenCognac" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#F5EFE3</item>
-    </style>
-    <style name="Theme.Qefto.Starting.LinenSlate" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.LinenJade" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F5EFE3</item>
     </style>
     <style name="Theme.Qefto.Starting.MatchaDark" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F6F3ED</item>
     </style>
-    <style name="Theme.Qefto.Starting.MatchaObsidian" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.MatchaOrchid" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F6F3ED</item>
     </style>
-    <style name="Theme.Qefto.Starting.MatchaVelvet" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.MatchaCobalt" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F6F3ED</item>
     </style>
-    <style name="Theme.Qefto.Starting.MatchaTide" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.MatchaEspresso" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F6F3ED</item>
     </style>
-    <style name="Theme.Qefto.Starting.MatchaAurora" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.MatchaRadar" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F6F3ED</item>
     </style>
-    <style name="Theme.Qefto.Starting.MatchaIndigo" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#F6F3ED</item>
-    </style>
-    <style name="Theme.Qefto.Starting.MatchaCognac" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#F6F3ED</item>
-    </style>
-    <style name="Theme.Qefto.Starting.MatchaSlate" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.MatchaJade" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F6F3ED</item>
     </style>
     <style name="Theme.Qefto.Starting.ZestDark" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F8F4DF</item>
     </style>
-    <style name="Theme.Qefto.Starting.ZestObsidian" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.ZestOrchid" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F8F4DF</item>
     </style>
-    <style name="Theme.Qefto.Starting.ZestVelvet" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.ZestCobalt" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F8F4DF</item>
     </style>
-    <style name="Theme.Qefto.Starting.ZestTide" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.ZestEspresso" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F8F4DF</item>
     </style>
-    <style name="Theme.Qefto.Starting.ZestAurora" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.ZestRadar" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F8F4DF</item>
     </style>
-    <style name="Theme.Qefto.Starting.ZestIndigo" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#F8F4DF</item>
-    </style>
-    <style name="Theme.Qefto.Starting.ZestCognac" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#F8F4DF</item>
-    </style>
-    <style name="Theme.Qefto.Starting.ZestSlate" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.ZestJade" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F8F4DF</item>
     </style>
     <style name="Theme.Qefto.Starting.MuranoDark" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#FFF0EB</item>
     </style>
-    <style name="Theme.Qefto.Starting.MuranoObsidian" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.MuranoOrchid" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#FFF0EB</item>
     </style>
-    <style name="Theme.Qefto.Starting.MuranoVelvet" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.MuranoCobalt" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#FFF0EB</item>
     </style>
-    <style name="Theme.Qefto.Starting.MuranoTide" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.MuranoEspresso" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#FFF0EB</item>
     </style>
-    <style name="Theme.Qefto.Starting.MuranoAurora" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.MuranoRadar" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#FFF0EB</item>
     </style>
-    <style name="Theme.Qefto.Starting.MuranoIndigo" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#FFF0EB</item>
-    </style>
-    <style name="Theme.Qefto.Starting.MuranoCognac" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#FFF0EB</item>
-    </style>
-    <style name="Theme.Qefto.Starting.MuranoSlate" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.MuranoJade" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#FFF0EB</item>
     </style>
     <style name="Theme.Qefto.Starting.PitlaneDark" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
-    <style name="Theme.Qefto.Starting.PitlaneObsidian" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.PitlaneOrchid" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
-    <style name="Theme.Qefto.Starting.PitlaneVelvet" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.PitlaneCobalt" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
-    <style name="Theme.Qefto.Starting.PitlaneTide" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.PitlaneEspresso" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
-    <style name="Theme.Qefto.Starting.PitlaneAurora" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.PitlaneRadar" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
-    <style name="Theme.Qefto.Starting.PitlaneIndigo" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#F3F3F7</item>
-    </style>
-    <style name="Theme.Qefto.Starting.PitlaneCognac" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#F3F3F7</item>
-    </style>
-    <style name="Theme.Qefto.Starting.PitlaneSlate" parent="Theme.Qefto.Starting">
+    <style name="Theme.Qefto.Starting.PitlaneJade" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#F3F3F7</item>
     </style>
     <style name="Theme.Qefto.Starting.Light" parent="Theme.Qefto.Starting">
