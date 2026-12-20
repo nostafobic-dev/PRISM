@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2.1.0-rc8 · 2026-12-20 · test build
+
+**Buttons without the air bubble (your ask after rc7, with your buttons prompt again)**
+- Shapes, sizes and places are as in rc7; only how buttons are lit and how they move changed.
+- Glass buttons (Copy, Sort again, Albums, the round icon buttons, the top bar's buttons, chips) lost the white light that curved round their top edge and round ends, which made a flat button look puffed up like a bubble. Each has one thin edge, the same all the way round. By night a faint line of light lies along the flat part of the top edge only; round buttons have none.
+- The main button (Start, Unlock, Connect…) is flat colour: no shine along its top, and by day only a hairline shadow under it instead of a soft one that lifted it off the card. The floating + button's shadow is smaller.
+- A switch's knob slides straight across and stops (200 ms): it no longer stretches like a drop while you hold it or on its way, overshoots, or flashes rainbow light when turned on.
+- Red buttons (Delete, Sign out) have a fainter red edge; the round play button over a video a fainter ring.
+- Unchanged: the frosted glass, the tint and ripple under your finger (no shrinking), the Effects levels (You → Style).
+
+**Test this**
+- Light and Linen: look at Download's Screenshot/Analyze, the Hub card's Scan QR code and the round buttons in the top bar. No bright rim along the top or round the ends; a flat grey pill with one thin edge.
+- Dark and a night set (Cobalt or Jade): the glass buttons have only a faint line on the flat of their top; the round ones none.
+- A main button by day (Start on the Hub card): solid colour without a shine; it sits on the card rather than floating above it. Hold it: it tints, without shrinking.
+- You → turn any switch on and off: the knob slides across and stops without bouncing, stretching or a colour flash. With Remove animations on, it jumps.
+- Files: select a file → Delete: the red Delete in the question has a quieter edge; so has Stop the hub (hold the Hub mark while the hub runs).
+
 ## 2.1.0-rc7 · 2026-12-20 · test build
 
 **The download folder is called Qefto (your ask after rc6)**

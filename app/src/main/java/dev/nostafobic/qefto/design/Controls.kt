@@ -397,21 +397,23 @@ fun PlainIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, 
 // Toggle
 // ---------------------------------------------------------------------------------------------
 
-/** Glass switch. Turning it on plays a refraction bloom and the spectrum lights the track. */
+/**
+ * Glass switch. N-349 (the owner after rc7: the buttons "still feel like an air bubble"): the knob slides across on the
+ * buttons' curve in [TOGGLE_MS] and the track's colour changes with it; beta78's liquid knob (it stretched like a drop
+ * while pressed and travelling, then overshot and settled) and the rainbow bloom on turning it on are gone.
+ */
 @Composable
 fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    val fx = rememberQeftoFx()
     val view = LocalView.current
     val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    // Pressed, the knob stretches like a drop of liquid (iOS 27), towards where it's about to go.
-    val stretch by animateDpAsState(if (pressed && enabled) 6.dp else 0.dp, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "Stretch")
-    val target = if (checked) 22.dp else 2.dp
-    val knob by animateDpAsState(target, spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMediumLow), label = "Knob")
-    // beta78 (owner: polish the controls): the track's colour flows over instead of flipping, and the knob stretches as
-    // it travels, like a drop pulled along, then overshoots a touch and settles.
-    val track by animateColorAsState(if (checked) QeftoColors.Accent else QeftoColors.Well, spring(stiffness = Spring.StiffnessMediumLow), label = "Track")
-    val knobFill by animateColorAsState(if (checked) QeftoColors.OnAccent else knobColor(), label = "Knob fill")
+    val reduced = rememberReducedMotion()
+    val move: androidx.compose.animation.core.AnimationSpec<Dp> =
+        if (reduced) androidx.compose.animation.core.snap() else androidx.compose.animation.core.tween(TOGGLE_MS, easing = ButtonEase)
+    val knob by animateDpAsState(if (checked) 22.dp else 2.dp, move, label = "Knob")
+    val track by animateColorAsState(if (checked) QeftoColors.Accent else QeftoColors.Well,
+        androidx.compose.animation.core.tween(if (reduced) 0 else TOGGLE_MS, easing = ButtonEase), label = "Track")
+    val knobFill by animateColorAsState(if (checked) QeftoColors.OnAccent else knobColor(),
+        androidx.compose.animation.core.tween(if (reduced) 0 else TOGGLE_MS, easing = ButtonEase), label = "Knob fill")
     val shape = RoundedCornerShape(50)
     Box(
         modifier
@@ -420,29 +422,24 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
             .clip(shape)
             .background(track, shape)
             // The bold track has no edge when on (the owner's rc5 list, item 4; N-339 had one on the night sets).
-            .qeftoFx(fx, shape)
             .toggleable(checked, enabled = enabled, role = Role.Switch, interactionSource = source, indication = null) {
-                if (it) fx.bloom()
                 QeftoHaptics.toggle(view, it)
                 onChange(it)
             },
     ) {
         val pill = RoundedCornerShape(50)
-        // How much longer the knob is: pressed, and while it travels (up to 9 dp half-way), centred on where it is.
-        fun travel() = 9.dp * (1f - kotlin.math.abs((target - knob).value - 10f) / 10f).coerceIn(0f, 1f)
         Box(
-            Modifier.offset { IntOffset((knob - (if (checked) stretch else 0.dp) - travel() / 2).roundToPx(), 2.dp.roundToPx()) }
-                .layout { m, _ ->
-                    val w = (28.dp + stretch + travel()).roundToPx()
-                    val h = 28.dp.roundToPx()
-                    val placed = m.measure(androidx.compose.ui.unit.Constraints.fixed(w, h))
-                    layout(w, h) { placed.place(0, 0) }
-                }
-                .shadow(if (checked) 0.dp else 2.dp, pill, clip = false)
+            Modifier.offset { IntOffset(knob.roundToPx(), 2.dp.roundToPx()) }
+                .size(28.dp)
+                // N-349: a hairline shadow while off (was 2 dp), none on the bold track.
+                .shadow(if (checked) 0.dp else 1.dp, pill, clip = false)
                 .background(knobFill, pill),
         )
     }
 }
+
+/** N-349: how long the switch's knob takes across (unslop's 120–180 ms for toggles, a touch longer for its 20 dp). */
+internal const val TOGGLE_MS = 200
 
 /** A labelled row with a [GlassToggle]; the whole row is the touch target. rc16: [icon] leads it, as in a [SectionCard]. */
 @Composable

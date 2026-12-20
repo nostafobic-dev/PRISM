@@ -59,15 +59,20 @@ import kotlin.math.max
  * - Geometry: pills and circles ([QeftoRadius.button] and its siblings: N-340's rounded rectangles went with the owner's
  *   rc5 list, item 1); sizes and 48 dp targets as before.
  * - Glass ([ButtonTone.Glass]): the theme's surface thinned over what's behind ([BUTTON_FROST_LIGHT]/[BUTTON_FROST_DARK]),
- *   tinted toward the theme's words so it stands apart from the card it sits on, a hairline edge and a top edge that
- *   catches the light (the signature: it dims while the button is held, as a key seating down). Where the page has a
+ *   tinted toward the theme's words so it stands apart from the card it sits on, and a hairline edge. N-349 (the owner
+ *   after rc7: "the buttons are still feeling like an air bubble"): the white light that ran round the top of every pill
+ *   and circle is gone (by day it was 85 % white, and on a round end it curved into a bubble's highlight); by night
+ *   only a faint line lies along the straight part of the top edge ([BUTTON_LIGHT_NIGHT], none on a circle), dimming
+ *   while held. Where the page has a
  *   weave (the glass themes by day) the texture under the button is frosted with the pre-blurred tile the cards use
  *   ([frostedSpot]); a button that floats over the app's recorded screen ([live], the top bar's) blurs what's behind it
  *   for real ([rememberFrost], Android 12+, live blur on). Nothing is blurred per button inside a page: buttons there sit
  *   on cards, where a blur would show nothing and cost a layer each.
  * - Press ([buttonFeedback]): a tint of the button's own word colour and a soft ripple from the finger, in
  *   [BUTTON_PRESS_IN_MS] and out in [BUTTON_PRESS_OUT_MS] on unslop's ease-out curve; no scale, no ring, no bounce, no
- *   glow. A main action's small shadow lowers while held. Keyboard focus draws a ring. Remove animations: no ripple.
+ *   glow. A main action's hairline shadow lowers while held. Keyboard focus draws a ring. Remove animations: no ripple.
+ * - Main action ([ButtonTone.Accent]): the theme's bold colour, flat: N-349 took its white top light away (a solid
+ *   colour with a shine reads as glossy plastic) and cut its shadow by day to a hairline one (unslop's small depth).
  *
  * All animated values are read while drawing, so a press never recomposes the button.
  *
@@ -81,7 +86,7 @@ import kotlin.math.max
 enum class ButtonTone {
     /** Frosted glass in the theme's colours (Copy, Sort again, icon buttons). */
     Glass,
-    /** The main action: the theme's bold colour, solid, so its words always read; a small shadow by day. */
+    /** The main action: the theme's bold colour, solid and flat, so its words always read; a hairline shadow by day. */
     Accent,
     /** Risky (Delete, Sign out): frosted glass tinted with the theme's error colour. */
     Danger,
@@ -123,16 +128,28 @@ internal const val BUTTON_DANGER_LIGHT = 0.11f
 internal const val BUTTON_DANGER_DARK = 0.15f
 /** The live blur behind a floating button (the prompt's 12–20 dp; the tab bar's is [CHROME_BLUR]). */
 internal val BUTTON_BLUR = 16.dp
-/** A main action's shadow by day: small, soft, neutral; it lowers to [BUTTON_SHADOW_HELD] of itself while held. */
-internal val BUTTON_SHADOW_BLUR = 6.dp
-internal val BUTTON_SHADOW_DROP = 2.dp
-internal val BUTTON_SHADOW = Color(0x24000000)
-internal val FAB_SHADOW_BLUR = 10.dp
-internal val FAB_SHADOW_DROP = 3.dp
-internal val FAB_SHADOW = Color(0x2E000000)
+/**
+ * A main action's shadow by day: a hairline one that only sets its edge on the card (N-349: was 6 dp blur, 2 dp drop at
+ * 14 %, which lifted it off the card like something inflated); it lowers to [BUTTON_SHADOW_HELD] of itself while held.
+ */
+internal val BUTTON_SHADOW_BLUR = 3.dp
+internal val BUTTON_SHADOW_DROP = 1.dp
+internal val BUTTON_SHADOW = Color(0x1A000000)
+/** The floating button's: restrained, enough to sit over a list or a picture (N-349: was 10 dp, 3 dp at 18 %). */
+internal val FAB_SHADOW_BLUR = 8.dp
+internal val FAB_SHADOW_DROP = 2.dp
+internal val FAB_SHADOW = Color(0x1F000000)
 internal const val BUTTON_SHADOW_HELD = 0.3f
 /** How much of the top light stays while a button is held. */
 internal const val BUTTON_LIGHT_HELD = 0.3f
+/**
+ * N-349: the night glass's top light: white at this share along the straight part of the top edge only, fading out
+ * before the round ends (unslop's `inset 0 1px 0 rgba(255,255,255,0.12)` for dark buttons, a touch quieter). By day
+ * there's none: white on light glass only ever read as a shine.
+ */
+internal const val BUTTON_LIGHT_NIGHT = 0.1f
+/** N-349: a risky button's hairline of the error colour (was 0.2, a pink ring round a pink pill). */
+internal const val BUTTON_DANGER_EDGE = 0.14f
 
 /** A button's press, focus and hover, animated; read while drawing ([buttonFeedback], [buttonSurface]). */
 @Stable
@@ -275,30 +292,20 @@ fun Modifier.buttonSurface(tone: ButtonTone, shape: Shape, press: ButtonPress? =
     }
 
 /**
- * The main action: solid bold colour (the well while it can't be used) and a top light. No edge round it on any theme
- * (the owner's rc5 list, item 4: N-339's edge on the night sets' light cards is gone).
+ * The main action: solid bold colour (the well while it can't be used), flat: no top light since N-349, no edge round it
+ * on any theme (the owner's rc5 list, item 4: N-339's edge on the night sets' light cards is gone).
  */
 private fun Modifier.accentSurface(shape: Shape, p: QeftoPalette, held: () -> Float, enabled: Boolean, raised: Boolean,
     fx: Effects): Modifier = this
-    // By day a small neutral shadow sets it on the card; it lowers while held. By night depth comes from the colour alone.
-    // N-341: still below High, none in Basic.
+    // By day a hairline neutral shadow sets its edge on the card; it lowers while held. By night depth comes from the
+    // colour alone. N-341: still below High, none in Basic.
     .then(if (raised && enabled && !p.dark && fx.shadow) Modifier.glassShadow(shape, BUTTON_SHADOW_BLUR, BUTTON_SHADOW_DROP, BUTTON_SHADOW,
         alpha = if (fx.heldDepth) { { 1f - (1f - BUTTON_SHADOW_HELD) * held() } } else null) else Modifier)
     .drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         val fill = if (enabled) p.accent else p.well
-        val light = Brush.verticalGradient(0f to Color.White.copy(alpha = ACCENT_LIGHT), 0.45f to Color.Transparent)
-        val px = 1.dp.toPx()
-        val lit = inset(shape, size, layoutDirection, this, px)
-        val litStroke = Stroke(px)
-        onDrawBehind {
-            drawOutline(outline, fill)
-            if (enabled && fx.highlight) translate(px / 2f, px / 2f) { drawOutline(lit, light, alpha = 1f - (1f - BUTTON_LIGHT_HELD) * held(), style = litStroke) }
-        }
+        onDrawBehind { drawOutline(outline, fill) }
     }
-
-/** How bright the top light is along a main action's top edge. */
-internal const val ACCENT_LIGHT = 0.22f
 
 /** N-341: a press that never moves the light or the shadow (below [EffectLevel.High]). */
 private val NotHeld: () -> Float = { 0f }
@@ -321,22 +328,41 @@ private fun inset(shape: Shape, size: Size, direction: LayoutDirection, density:
     shape.createOutline(Size((size.width - by).coerceAtLeast(0f), (size.height - by).coerceAtLeast(0f)), direction, density)
 
 /**
- * A glass button's edges: a hairline in the theme's words (or its error colour) all round, and over it the light along
- * the top, which fades towards the middle and dims while held (the signature).
+ * A glass button's edges: a hairline in the theme's words (or its error colour) all round, the same strength all the way
+ * round (N-349: no brighter top). By night, over it, a faint light along the straight part of the top edge
+ * ([topLight]), which dims while held.
  */
 private class ButtonEdges(shape: Shape, size: Size, direction: LayoutDirection, density: Density, p: QeftoPalette, danger: Boolean) {
     private val px = with(density) { 1.dp.toPx() }
     private val outline = inset(shape, size, direction, density, px)
     private val stroke = Stroke(px)
-    private val hairline = (if (danger) p.fault else p.ink).let { it.copy(alpha = (if (danger) 0.2f else 0.08f) * it.alpha) }
-    private val light = Brush.verticalGradient(0f to Color.White.copy(alpha = if (p.dark) 0.16f else 0.85f), 0.5f to Color.Transparent)
+    private val hairline = (if (danger) p.fault else p.ink).let { it.copy(alpha = (if (danger) BUTTON_DANGER_EDGE else 0.08f) * it.alpha) }
+    private val light = if (p.dark) topLight(shape.createOutline(size, direction, density), px) else null
 
     fun draw(scope: androidx.compose.ui.graphics.drawscope.DrawScope, lit: Float) = with(scope) {
-        translate(px / 2f, px / 2f) {
-            drawOutline(outline, hairline, style = stroke)
-            if (lit > 0.01f) drawOutline(outline, light, alpha = lit, style = stroke)
-        }
+        translate(px / 2f, px / 2f) { drawOutline(outline, hairline, style = stroke) }
+        if (light != null && lit > 0.01f) drawLine(light.first, light.second.first, light.second.second, strokeWidth = px, alpha = lit)
     }
+}
+
+/**
+ * N-349: the night glass's top light, as a brush and the line it's drawn along: the straight part of [outline]'s top edge,
+ * half a pixel in, fading in from each end ([BUTTON_LIGHT_NIGHT] in the middle). None where the top has no straight part
+ * worth lighting (a circle, a short pill), so no round end ever catches it.
+ */
+internal fun topLight(outline: Outline, px: Float): Pair<Brush, Pair<Offset, Offset>>? {
+    val r = when (outline) {
+        is Outline.Rounded -> outline.roundRect
+        is Outline.Rectangle -> outline.rect.let { RoundRect(it, CornerRadius.Zero) }
+        else -> return null
+    }
+    val from = r.left + r.topLeftCornerRadius.x
+    val to = r.right - r.topRightCornerRadius.x
+    if (to - from < px * 12f) return null
+    val y = r.top + px / 2f
+    val white = Color.White.copy(alpha = BUTTON_LIGHT_NIGHT)
+    val brush = Brush.horizontalGradient(0f to Color.Transparent, 0.2f to white, 0.8f to white, 1f to Color.Transparent, startX = from, endX = to)
+    return brush to (Offset(from, y) to Offset(to, y))
 }
 
 /**

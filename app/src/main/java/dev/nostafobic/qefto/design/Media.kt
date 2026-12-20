@@ -212,9 +212,10 @@ fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = 
     val label = if (playing) "Pause" else "Play"
     val iconStyle = LocalIconStyle.current
     // On the page: the theme's solid pill colour (black on light, white on dark). Over video: dark glass, any theme.
+    // N-349: its edge a hairline (white at 12 %; at 20 % the ring round the circle read as a bubble's rim).
     val accent = QeftoColors.Accent
     val shape = TransportShape
-    val surface = if (glass) Modifier.background(Color(0x59000000), shape).border(1.dp, Color(0x33FFFFFF), shape)
+    val surface = if (glass) Modifier.background(Color(0x59000000), shape).border(1.dp, Color(0x1FFFFFFF), shape)
     else Modifier.background(accent, shape)
     Box(
         modifier.size(size)

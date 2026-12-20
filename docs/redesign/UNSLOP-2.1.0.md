@@ -326,3 +326,24 @@ theme's own surface over what's behind (72 % by day, 70 % by night), tinted 7 %/
 inside its 12 dp track (nested radius); a button in a round-ended container keeps round ends. Visuals: none added; the
 transport button's halo removed. Motion: one curve (unslop's), press in 90 ms and out 200 ms, a ripple from the finger,
 no scale, no bounce, no glow; reduced motion keeps the tint without the ripple.
+
+## Buttons without the bubble, done (2026-12-20, N-349)
+
+The owner after rc7: "the buttons are still feeling like air bubble", with their buttons prompt again and "ignore [the
+shapes, positioning and other things] and just redesign the buttons UI as Material x frosted glass". Picture:
+`img/buttons-rc8-before-after.jpg` (Light, Dark, Linen and Cobalt; rc7 left, rc8 right; from `ButtonGlassTest`).
+
+**Audit (rc7's renders).** Motion was already calm on the kit's buttons (N-340: tint and ripple, no scale). What read as a
+bubble was light: a white stroke along the top half of every outline (85 % by day), which on rc6's pills and circles
+curved round the ends into a bubble's highlight over a darker lower rim, so a flat button looked convex; a 22 % white
+line inside the main action's top (glossy plastic) over a 6 dp shadow (lifted, inflated); the FAB's 10 dp shadow; the
+switch's knob stretching like a drop and overshooting, with a rainbow bloom; a 20 % white ring round the video play
+button.
+
+**Direction.** Unchanged from N-340 (a camera body: ground glass in machined controls), with the signature cut down:
+the light along the top is a night-only hairline on the flat of the edge, so nothing round ever shines.
+
+**Passes.** Spacing, type, icons, copy, layout: unchanged (the owner's limit). Colour: unchanged shares. Details: one
+hairline all round, the same top and bottom; the error edge 14 %. Visuals: the main action flat colour; shadows by day a
+hairline (3 dp / 1 dp, 10 %) and the FAB's restrained (8 dp / 2 dp, 12 %). Motion: the switch slides in 200 ms on the
+one curve, no stretch, no overshoot, no bloom.

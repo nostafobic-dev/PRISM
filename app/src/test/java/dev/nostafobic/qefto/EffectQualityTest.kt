@@ -314,7 +314,9 @@ class EffectQualityTest {
         }
         compose.mainClock.advanceTimeBy(500)
         val b = compose.onNodeWithTag("main").fetchSemanticsNode().boundsInRoot
-        val x = b.center.x.toInt(); val y = (b.bottom + 2.5f * density).toInt()
+        // N-344: 300 dp wide, the button is drawn 44 dp tall in its 48 dp, so its drawn bottom is 2 dp up. N-349: its shadow
+        // by day is a hairline (3 dp blur, 1 dp drop), read 1 dp under the drawn bottom (rc7's 6 dp shadow was read 4.5 dp under).
+        val x = b.center.x.toInt(); val y = (b.bottom - 1f * density).toInt()
         val page = QeftoLooks.of("light").palette.background.toArgb()
         fun under(name: String? = null) = shot(name, 300).getPixel(x, y)
         fun pressedUnder(): Float {
@@ -325,13 +327,14 @@ class EffectQualityTest {
             return held
         }
         val high = under()
-        assertTrue("High: a shadow under it", grey(page) - grey(high) >= 3f)
+        assertTrue("High: a shadow under it (${grey(page)} / ${grey(high)})", grey(page) - grey(high) >= 3f)
         assertTrue("High: the shadow lowers while held", pressedUnder() - grey(high) >= 2f)
         level = EffectLevel.Balanced
         compose.waitForIdle()
         val balanced = under()
         assertTrue("Balanced: still a shadow", grey(page) - grey(balanced) >= 3f)
-        assertTrue("Balanced: it stays put while held", abs(pressedUnder() - grey(balanced)) <= 1f)
+        val balancedHeld = pressedUnder()
+        assertTrue("Balanced: it stays put while held ($balancedHeld / ${grey(balanced)}, page ${grey(page)}, High ${grey(high)})", abs(balancedHeld - grey(balanced)) <= 1f)
         level = EffectLevel.Basic
         compose.waitForIdle()
         assertTrue("Basic: no shadow", abs(grey(under()) - grey(page)) <= 1f)
