@@ -21,7 +21,7 @@ Download videos and music · Keep your files in your own encrypted cloud · Shar
 
 ## What is Qefto?
 
-Qefto (**P**rocessing, **R**etrieval, **I**ntegration, **S**torage & **M**anagement) puts four everyday tools in one app. Tap the side button in the top bar to move between its four **sides**:
+Qefto puts four everyday tools in one app. Tap the side button in the top bar to move between its four **sides**:
 
 | Side | What it does |
 |---|---|
