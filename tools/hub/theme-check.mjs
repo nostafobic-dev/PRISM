@@ -4,7 +4,7 @@
 // (328×600 at DPR 3.9, as ColorOS's larger text does) and a desktop size it checks that the texture layer is in and
 // drawn, that pairing still fits without scrolling and that the texture holds still when the page scrolls (rc21, owner:
 // "remove the texture move when scrolling"; rc18 moved it at a quarter of the page's speed). 2.1.0 part 2 (N2, N3): the
-// night themes have no texture and the named themes' pages no glows. 2.1.0 part 3 (N4): titles in sentence case and the
+// night themes had no texture (theirs is back since the rc5 list, Q3, N-345) and the named themes' pages no glows. 2.1.0 part 3 (N4): titles in sentence case and the
 // text colour in every theme. 2.1.0 part 4 (N9): every page's text is Host Grotesk, loaded (the plain pages' own
 // host-grotesk.woff2, a theme's /font/theme_host_grotesk_*.ttf). 2.1.0 rc3 list: the "Not encrypted" note's words on its
 // band, 4.5:1 in every look. Pictures go to the out folder.
@@ -54,7 +54,8 @@ let failed = 0;
 const ok = (good, what) => { console.log((good ? "ok   " : "FAIL ") + what); if (!good) failed++; };
 for (const [key, scheme] of runs) {
   theme = key;
-  // 2.1.0 part 2 (N3, N-326): the night themes have no texture; Rc18TextureTest writes only the day themes' pictures.
+  // Rc18TextureTest writes a picture for each theme with a texture (2.1.0 part 2 took the night themes' away, N3; the rc5
+  // list gave them back, Q3, N-345); a theme without one is checked for none.
   const textured = fs.existsSync(path.join(themes, `texture-${key}.webp`));
   const named = key !== "light" && key !== "dark";
   for (const [name, size] of Object.entries(sizes)) {

@@ -123,7 +123,7 @@ class Rc3List2Test {
 
     // --- 8: the page ------------------------------------------------------------------------------------------------
 
-    @Test fun thePageKeepsTheTitleAndAudioAndSubtitlesAndDetailsMovedToTheMenu() {
+    @Test fun thePageLeavesItsExtrasAndDetailsMovedToTheMenu() {
         val shelf = Shelf(ShelfSource.Phone, PlayerShelf.sections(ShelfSource.Phone, all, all[1]), all[1], all, "Download › QEFTO › Video")
         compose.setContent {
             QeftoTheme(look = QeftoLooks.Dark) {
@@ -135,8 +135,10 @@ class Rc3List2Test {
         }
         compose.mainClock.advanceTimeBy(600)
         save(shot(), "rc3list2-page")
-        compose.onNodeWithText("2 of 3 · Dark").assertExists()
-        compose.onNodeWithText("Audio & subtitles").assertExists()
+        // The rc5 list, item 7 (Q5, N-345): the title, its series place and the Audio & subtitles chip left too
+        // (Rc5List2Test); here the page kept them.
+        compose.onNodeWithText("2 of 3 · Dark").assertDoesNotExist()
+        compose.onNodeWithText("Audio & subtitles").assertDoesNotExist()
         for (gone in listOf("Download › QEFTO › Video", "Details", "Loop", "Subtitles", "Pop out")) compose.onNodeWithText(gone).assertDoesNotExist()
         assertFalse("no time-left card", compose.onAllNodes(SemanticsMatcher("ends at") { n ->
             n.config.getOrNull(SemanticsProperties.Text).orEmpty().any { it.text.contains("ends at") } }).fetchSemanticsNodes().isNotEmpty())
@@ -412,7 +414,8 @@ class Rc3List2Test {
         }
         compose.mainClock.advanceTimeBy(600)
         save(shot(), "rc3list2-library-page")
-        compose.onNodeWithText("2 of 2 · Dark").assertExists()
+        // The rc5 list, item 7 (N-345): the page no longer names the series place; the shelf still knows it (above).
+        compose.onNodeWithText("2 of 2 · Dark").assertDoesNotExist()
         val libraryTitle = compose.onNodeWithText("Library").fetchSemanticsNode().boundsInRoot
         val phoneTitle = compose.onNodeWithText("On this phone").fetchSemanticsNode().boundsInRoot
         assertTrue("the Library's group comes first", libraryTitle.top < phoneTitle.top)

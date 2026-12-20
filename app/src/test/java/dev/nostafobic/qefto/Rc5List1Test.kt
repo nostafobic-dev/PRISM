@@ -127,8 +127,9 @@ class Rc5List1Test {
             val accent = palette.accent.toArgb()
             val main = compose.onNodeWithTag(where).fetchSemanticsNode().boundsInRoot
             // Inside the button's top edge, over its middle: the bold colour itself (the 1.5 dp edge was there; the
-            // top light is a 1 dp hairline fading down, so 1.4 dp in is under it).
-            val top = b.getPixel(main.center.x.toInt(), main.top.toInt() + dp(1.4f))
+            // top light is a 1 dp hairline fading down, so 1.4 dp in is under it). N-344: a full-width button is drawn
+            // 44 dp tall in the middle of its 48 dp, so its top is 2 dp down.
+            val top = b.getPixel(main.center.x.toInt(), main.top.toInt() + dp(2f + 1.4f))
             assertTrue("${look.key}: no edge on the button's top (${distance(top, accent)})", distance(top, accent) < 40f)
             val end = b.getPixel(main.left.toInt() + dp(2f), main.center.y.toInt())
             assertTrue("${look.key}: no edge on the button's end (${distance(end, accent)})", distance(end, accent) < 12f)

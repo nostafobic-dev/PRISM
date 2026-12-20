@@ -87,18 +87,18 @@ class Design2Test {
 
     // ---- N2: no glows, no sheen, a still page -------------------------------------------------------------------
 
-    /** Every night theme's page: its own colour from corner to corner (no glow, no sheen, no texture), and still. */
-    @Test fun theNightPagesArePlainAndStill() {
+    /**
+     * Every night theme's page: no glow and no sheen, and still. The rc5 list, item 2 (Q3, N-345): with its weave again
+     * (it was one colour from corner to corner from part 2 to rc5); Rc5List2Test checks the weave.
+     */
+    @Test fun theNightPagesHoldStill() {
         var name by mutableStateOf("dark")
         compose.mainClock.autoAdvance = false
         compose.setContent { key(name) { QeftoTheme(look = QeftoLooks.of(name)) { Box(Modifier.fillMaxSize().qeftoBackdrop()) } } }
         for (k in night) {
+            Textures.load(RuntimeEnvironment.getApplication(), k)
             compose.runOnIdle { name = k }
             val first = shot("design2-page-$k")
-            val page = QeftoLooks.of(k).palette.background.toArgb()
-            var off = 0
-            for (y in 0 until first.height step 17) for (x in 0 until first.width step 13) if (!near(first.getPixel(x, y), page, 1)) off++
-            assertEquals("$k: the page is one colour, ${Integer.toHexString(page)}", 0, off)
             // Half a minute on (the silk's loops were 41, 67 and 83 s): nothing has moved.
             compose.mainClock.advanceTimeBy(30_000)
             val later = shot("design2-page-$k-later")
@@ -141,8 +141,8 @@ class Design2Test {
             val y = (box.top + box.height * 0.42f).toInt()
             val glow = mean(b, (box.left + box.width * 0.22f).toInt(), y)
             val away = mean(b, (box.left + box.width * 0.85f).toInt(), y)
-            // Night: exactly one fill; day: the same weave on both sides, so the means agree within a hair.
-            val by = if (QeftoLooks.of(k).dark) 1.0 else 4.0
+            // The same weave on both sides (by night too since the rc5 list, Q3), so the means agree within a hair.
+            val by = 4.0
             assertTrue("$k: no glow at the number ($glow vs $away)", abs(glow - away) <= by)
         }
     }
@@ -203,8 +203,8 @@ class Design2Test {
 
     // ---- N3: no texture at night, finer and fainter by day -----------------------------------------------------------
 
-    @Test fun noTextureAtNightAFinerFainterOneByDay() {
-        night.forEach { assertNull("$it has no texture", Textures.of(it)) }
+    @Test fun aFinerFainterTextureByDay() {
+        // Part 2 had none at night; the rc5 list (Q3, N-345) gave the night themes rc22's again (Rc5List2Test).
         // rc22's strengths (N-290), halved.
         val rc22 = mapOf("light" to (0.71f to 0.11f), "linen" to (0.70f to 0.11f), "matcha" to (0.67f to 0.11f),
             "zest" to (0.62f to 0.09f), "murano" to (0.44f to 0.07f), "pitlane" to (0.50f to 0.07f))
@@ -233,12 +233,12 @@ class Design2Test {
 
     private fun <T> assertNotNullAnd(value: T?, what: String): T { assertNotNull(what, value); return value!! }
 
-    /** The hub's pages follow: no glows behind a theme's page, and no texture on a night theme's. */
+    /** The hub's pages follow: no glows behind a theme's page (the night themes' texture is back, the rc5 list). */
     @Test fun theHubPagesFollow() {
         val rules = File("src/main/assets/hub/themed.css").readText()
         assertTrue(rules.contains("body:before,.field{background:none}"))
         assertFalse("no colour glows behind the page", Regex("body:before,\\.field\\{background:\\s*radial-gradient").containsMatchIn(rules))
-        assertFalse(WebThemes.css(QeftoLooks.of("espresso"), rules).contains("--texture:"))
+        assertTrue(WebThemes.css(QeftoLooks.of("espresso"), rules).contains("--texture:url(\"/texture/espresso.webp\")"))
         assertTrue(WebThemes.css(QeftoLooks.of("zest"), rules).contains("--texture:url(\"/texture/zest.webp\")"))
     }
 

@@ -203,6 +203,15 @@ def linen(n):
     return normalise(shade - 0.08 * band(n, 3, 9, 36))
 
 
+def linen_night(n):
+    """rc22's Linen, the night themes' tile again since the rc5 list (item 2, Q3, N-345: "night textures as they were
+    before"): 112 threads a tile (a thread every 3.2 dp on a phone) and rc22's slow mottling (0.15), written at quality 82.
+    """
+    h = weave(n, 112, 31, slub=0.9, fuzz=0.4)
+    shade = relief(blur(h, 0.7), depth=3.0)
+    return normalise(shade - 0.15 * band(n, 3, 9, 36))
+
+
 def washi(n):
     """Matcha: washi paper. Long, nearly straight pale fibres laid every way over a soft cloudy formation."""
     long_fibres = lines(n, 260, 220, 41, width=1.0, curl=0.003, weight=(0.4, 1.0))
@@ -398,8 +407,11 @@ def strata(n):
 
 # key → (maker, tile size in pixels). design/Textures.kt says how big each tile is drawn (dp) and how strong.
 # rc22: only Linen's is in the app (WRITTEN); the rest are the earlier themes' own, for the record.
-WRITTEN = ["linen"]
+# The rc5 list (N-345): rc22's Linen again for the night themes, its own tile (written at rc22's quality).
+WRITTEN = ["linen", "linen_night"]
+QUALITY = {"linen_night": 82}
 TEXTURES = {
+    "linen_night": (linen_night, 1024),
     "light": (paper, 1024),
     "crema": (foam, 1024),
     "linen": (linen, 1024),
@@ -434,12 +446,12 @@ def kotlin_strengths():
         return {}
     text = open(path).read()
     out = {}
-    for key, tile, light, shade in re.findall(r'"(\w+)" to ThemeTexture\(R\.raw\.texture_\w+, tileDp = (\d+)f?, light = ([\d.]+)f, shade = ([\d.]+)f', text):
-        out[key] = (float(tile), float(light), float(shade))
+    for key, res, tile, light, shade in re.findall(r'"(\w+)" to ThemeTexture\(R\.raw\.texture_(\w+), tileDp = (\d+)f?, light = ([\d.]+)f, shade = ([\d.]+)f', text):
+        out[key] = (float(tile), float(light), float(shade), res)
     return out
 
 
-def page_colours():
+def page_colours(keys):
     looks = open(os.path.join(DESIGN, "Looks.kt")).read()
     tokens = open(os.path.join(DESIGN, "Tokens.kt")).read()
 
@@ -448,7 +460,7 @@ def page_colours():
 
     out = {"light": (pick(tokens[tokens.index("val LightPalette"):], "background"), pick(tokens[tokens.index("val LightPalette"):], "surface")),
            "dark": (pick(tokens[tokens.index("val DarkPalette"):], "background"), pick(tokens[tokens.index("val DarkPalette"):], "surface"))}
-    for key in TEXTURES:
+    for key in keys:
         if key in out:
             continue
         block = looks[looks.index('key = "%s"' % key):]
@@ -457,7 +469,7 @@ def page_colours():
 
 
 def preview(key, grey, folder, strengths, colours, density=2.75):
-    tile_dp, light, shade = strengths.get(key, (360.0, 0.1, 0.1))
+    tile_dp, light, shade = strengths.get(key, (360.0, 0.1, 0.1, "linen"))[:3]
     bg, card = (np.array([int(c[i:i + 2], 16) for i in (0, 2, 4)], float) for c in colours[key])
     w, h = int(411 * density), int(560 * density)
     scale = tile_dp * density / grey.shape[0]
@@ -483,20 +495,21 @@ def main():
     keys = args.only.split(",") if args.only else WRITTEN
     os.makedirs(OUT, exist_ok=True)
     strengths = kotlin_strengths() if args.preview else {}
-    colours = page_colours() if args.preview else {}
+    colours = page_colours(strengths) if args.preview else {}
     for key in keys:
         maker, n = TEXTURES[key]
         grey = to_grey(maker(n))
         path = os.path.join(OUT, "texture_%s.webp" % key)
-        Image.fromarray(grey, "L").convert("RGB").save(path, "WEBP", quality=args.quality, method=6)
+        Image.fromarray(grey, "L").convert("RGB").save(path, "WEBP", quality=QUALITY.get(key, args.quality), method=6)
         print("%-8s %4d px  %6.1f KB" % (key, n, os.path.getsize(path) / 1024))
     if args.preview:
-        # rc22: Linen's tile over every theme's page, at that theme's strengths.
+        # rc22: Linen's tile over every theme's page, at that theme's strengths (the rc5 list: the night themes' own tile).
         os.makedirs(args.preview, exist_ok=True)
-        back = np.asarray(Image.open(os.path.join(OUT, "texture_linen.webp")).convert("L"))
-        for key in TEXTURES:
-            if key in strengths:   # 2.1.0 part 2: the night themes have none
-                preview(key, back, args.preview, strengths, colours)
+        tiles = {}
+        for key, (_, _, _, res) in strengths.items():
+            if res not in tiles:
+                tiles[res] = np.asarray(Image.open(os.path.join(OUT, "texture_%s.webp" % res)).convert("L"))
+            preview(key, tiles[res], args.preview, strengths, colours)
 
 
 if __name__ == "__main__":

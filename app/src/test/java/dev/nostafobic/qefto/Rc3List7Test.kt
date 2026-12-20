@@ -112,7 +112,8 @@ class Rc3List7Test {
             assertTrue("$key is a night theme", look.dark)
             assertTrue("$key has its own title face", look.themed)
             assertEquals("$key's cards are solid blocks", SurfaceKind.Flat, look.surface)
-            assertNull("$key has no texture", Textures.of(key))
+            // The rc5 list (Q3, N-345): rc22's night tile again (part 2 had taken it away).
+            assertEquals("$key has rc22's texture", R.raw.texture_linen_night, Textures.of(key)?.res)
             assertNotNull("$key has an app icon", AppIcons.marks[key])
             assertTrue("$key has its hub web fonts", WebThemes.faces.containsKey(look.type))
             assertEquals("$key has its own opening", key, IntroStyle.of(look).name.lowercase())
@@ -439,8 +440,16 @@ class Rc3List7Test {
             }
             repeat(3) { compose.mainClock.advanceTimeBy(600); compose.waitForIdle() }
             val b = shoot()
-            // The page is the owner's page colour (the top left, under the status bar).
-            assertTrue("$t ${d.route}: the page", near(b.getPixel(4, b.height / 2), QeftoLooks.of(t).palette.background.toArgb(), 3))
+            // The page is the owner's page colour (the left edge, half way down), under its weave since the rc5 list
+            // (Q3): between the weave's darkest shade and lightest light of that colour.
+            val page = QeftoLooks.of(t).palette.background.toArgb()
+            val weave = Textures.of(t)!!
+            val pixel = b.getPixel(4, b.height / 2)
+            for (shift in listOf(16, 8, 0)) {
+                val c = (pixel shr shift) and 255; val o = (page shr shift) and 255
+                assertTrue("$t ${d.route}: the page (${Integer.toHexString(pixel)} over ${Integer.toHexString(page)})",
+                    c >= o * (1 - weave.shade) - 3 && c <= o * (1 - weave.light) + 255 * weave.light + 3)
+            }
             save(b, "rc3list7-$t-${d.route}")
         }
     }

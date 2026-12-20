@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.1.0-rc6 · not built yet
 
-Your rc5 list (2026-12-20), in three parts, then one APK. **Part 1 (the kit):** buttons back to their old shapes with rc5's glass and press kept (item 1), no edge round the bold colour on the night sets (item 4), no press tint on the tab bar (item 5) or the segmented control (item 6), and the spotlight lights the thing itself (item 3).
+Your rc5 list (2026-12-20), in three parts, then one APK. **Part 1 (the kit):** buttons back to their old shapes with rc5's glass and press kept (item 1), no edge round the bold colour on the night sets (item 4), no press tint on the tab bar (item 5) or the segmented control (item 6), and the spotlight lights the thing itself (item 3). **Part 2:** slimmer buttons (your addition), the night themes' texture back (item 2), the player's page starting at the other videos (item 7) and the swipe up from full screen upright (item 8).
 
 **Shapes (item 1)**
 - Buttons with words and chips are pills again (Start, Scan QR code, Screenshot, Connect, Analyze, Next, the profile button). Icon buttons, the day/night button, the floating + button, the PIN pad's keys, the fingerprint button, a call notice's Accept and Decline, and the player's round buttons (play/pause, the box's play and close) are circles again. The segmented control is a pill with a pill inside.
@@ -27,6 +27,31 @@ Your rc5 list (2026-12-20), in three parts, then one APK. **Part 1 (the kit):** 
 - Download with Shorts chosen: hold Reels or Audio, no grey patch beside the highlight. Swipe from Shorts across to Audio and let go: nothing stays on Shorts.
 - Jade, Orchid, Espresso or Radar: the chosen tab's pill, a switch turned on (any Settings page) and Unlock/Start have no dark edge. Cobalt: the pink buttons on the blue page have no light edge. The hub's page in a browser with a night set on: Connect has no edge.
 - You → Tips → Show the walks again, then open Files (Cobalt, picture 4): the first step lights exactly the storage card, its rounded corners and nothing round it; a step on a tab lights that tab's pill. Try a Guide on a tip card too.
+
+### Part 2
+
+**Slimmer buttons (your addition: "the 'Got it' button feels too big … slim and compact them")**
+- Buttons with words are drawn 40 dp tall (they were 48), 44 dp when they run across their card (Connect Telegram, Stop the hub, Sign out, Add account, Unlock…), and 34 dp in a tip: Got it, Next, Skip, Never show and Guide, and the Got it on the sides hint. The space your finger can tap is still 48 dp, so they're as easy to hit.
+- Unchanged: icon buttons, chips, the top bar's pills, the segmented control, notice buttons and the player's keys.
+- A walk step on a button (Albums, Free up space) lights the slimmer pill exactly.
+
+**Night textures (item 2, your Q3: "as they were before")**
+- Dark, Orchid, Cobalt, Espresso, Radar and Jade have their woven texture again: the coarser weave from before 2.1.0 (the day themes keep their finer one), as strong on Dark as before, and as strong on each night set's page as on Dark's. It holds still, and the words read on it as before.
+- On the page only: the night sets' light cards stay plain; Dark's cards let the weave through softly, as before 2.1.0.
+- The hub's pages in a browser follow: the night sets' pages, and plain Dark in a browser set to dark mode.
+
+**The player's page (item 7, your Q5)**
+- Under the picture the page starts with the other videos. The title, the series place ("2 of 12 · Dark"), the grey line and the Audio & subtitles button are gone from it. Audio & subtitles stays on the picture's controls and in ⋯; the title shows on full screen's top row and in ⋯ › Details. Nothing was added over the picture.
+
+**The swipe up from full screen upright (item 8, recording 12-43-05)**
+- Pull the page down by its top to go full screen upright, then swipe up the middle: the page comes back, still upright, the picture rising to the top (it turned the screen sideways). The swipe was still doing what it does on the page.
+
+**Test this (part 2)**
+- Any tip with Got it (a page's first visit, or You → Tips → Show the walks again): Got it, Next and Skip are small pills; tap just above or below Got it's pill and it still counts.
+- Download: Analyze is 40 dp tall. Cloud → Settings: Sign out, Add account and Keep QEFTO connected run across the card at 44 dp, as do a dialog's buttons side by side (Cancel and Delete) and Join a hub's Screenshot. The sides hint (hold the logo) has a small Got it.
+- Dark, then each night set: the page shows the weave (look at an empty part of Files or Cloud), it doesn't move when you scroll, and the words read. Orchid, Cobalt, Espresso, Radar, Jade: the light cards are plain. The hub's page in a browser with a night set on (and plain Dark with the browser in dark mode): the weave is there.
+- Play a video from Files: under the picture the page starts with the other videos; no title, no grey line, no Audio & subtitles button. Show the controls: the subtitles button is on the picture.
+- A wide video: pull the page down by its top (full screen upright, the picture in the middle of black), then swipe up from the lower middle: the page comes back upright, the screen doesn't turn. Swipe up the picture on the page: full screen as before (sideways for a wide video).
 
 ## 2.1.0-rc5 · 2026-12-20 · test build
 

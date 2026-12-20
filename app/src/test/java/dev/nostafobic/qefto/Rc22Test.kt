@@ -180,6 +180,9 @@ class Rc22Test {
     private val edgeScroll = mutableStateOf<androidx.compose.foundation.ScrollState?>(null)
     private var edgeShown = false
 
+    /** [key]'s look; "<theme>-plain" is that theme without its texture (no texture has that key). */
+    private fun lookOf(key: String) = if (key.endsWith("-plain")) QeftoLooks.of(key.removeSuffix("-plain")).copy(key = key) else QeftoLooks.of(key)
+
     /** A Cloud page full of rows and cards, in [key], scrolled up by [by] (0: at rest). */
     private fun scrolledPage(key: String, quality: GlassQuality, by: Int): Pair<Bitmap, Float> {
         Textures.load(context.applicationContext, key)
@@ -189,7 +192,7 @@ class Rc22Test {
             compose.setContent {
                 androidx.compose.runtime.key(edgeKey, edgeQuality) {
                     val collapse = androidx.compose.runtime.remember { TitleCollapse() }
-                    QeftoTheme(look = QeftoLooks.of(edgeKey), glass = GlassStyle(quality = edgeQuality)) {
+                    QeftoTheme(look = lookOf(edgeKey), glass = GlassStyle(quality = edgeQuality)) {
                         QeftoScaffold(Side.Cloud, Destination.Cloud, Side.Cloud.tabs.map { GlassTab(it.route, it.label, it.icon) }, {}, ToastState(), collapse,
                             topStart = { QeftoText("Cloud", style = Qefto.type.headline) }, topEnd = {}, mini = null,
                         ) { _ ->
@@ -227,7 +230,11 @@ class Rc22Test {
     private fun period(): Float = compose.onAllNodesWithTag("card").fetchSemanticsNodes().maxOf { it.boundsInRoot.height } + 12 * context.resources.displayMetrics.density
 
     @Test fun aPageScrolledUpBlursAndDimsUnderTheTopBarLikeColorOS() {
-        for (key in listOf("orchid", "linen")) {
+        // The rc5 list (Q3, N-345): Dark without its weave, not Orchid. The night weave is back and isn't blurred (only
+        // the scrolling content is, as on ColorOS); its coarse grain under the bar outweighed the words' detail, on
+        // Orchid's light cards (whose words this page draws faint, in the page's light ink) and on Dark's (the weave
+        // shows through them). What's measured here is the content's blur; Rc21Test checks the field holds still.
+        for (key in listOf("dark-plain", "linen")) {
             val (rest, d) = scrolledPage(key, GlassQuality.Backdrop, 0)
             // At rest the page starts below the zone: its title is as sharp as the page further down.
             val restTitle = detail(rest, 0, (84 * d).toInt(), rest.width, (124 * d).toInt())

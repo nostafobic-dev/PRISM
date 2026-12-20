@@ -11,8 +11,10 @@ import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,12 +38,14 @@ import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.hypot
@@ -138,6 +142,8 @@ class ButtonPress internal constructor() {
     /** 0 … 1: the ripple spreading from [at]. */
     internal val wave = Animatable(1f)
     internal var at = Offset.Unspecified
+    /** Where the drawn pill starts inside the box that takes the tap ([slimButton]): the ripple starts under the finger. */
+    internal var origin = Offset.Zero
     internal var focused by mutableStateOf(false)
     internal var hovered by mutableStateOf(false)
     /** Tests: how far into its press the button is. */
@@ -197,7 +203,7 @@ fun Modifier.buttonFeedback(press: ButtonPress, shape: Shape, ink: Color, touch:
         if (tint > 0.002f) drawOutline(outline, ink, alpha = tint.coerceAtMost(1f))
         val wave = press.wave.value
         if (held > 0.002f) {
-            val at = press.at.takeIf { it.isSpecified } ?: center
+            val at = press.at.takeIf { it.isSpecified }?.minus(press.origin) ?: center
             val far = max(max(hypot(at.x, at.y), hypot(size.width - at.x, at.y)), max(hypot(at.x, size.height - at.y), hypot(size.width - at.x, size.height - at.y)))
             clipPath(path) { drawCircle(ink, radius = far * (0.25f + 0.75f * wave), center = at, alpha = BUTTON_WAVE * held) }
         }
@@ -375,4 +381,49 @@ class InsetRoundedShape(private val radius: Dp, private val inset: Dp) : Shape {
     }
     override fun equals(other: Any?) = other is InsetRoundedShape && other.radius == radius && other.inset == inset
     override fun hashCode() = radius.hashCode() * 31 + inset.hashCode()
+}
+
+/**
+ * N-344 (the owner, after rc5: "the 'Got it' button feels too big. There are other buttons too. Can you slim and
+ * compact them?"): how tall a button with words is drawn in the middle of the 48 dp it can still be tapped in, and the
+ * room at its ends. Material 3's geometry under N-340's glass. Icon buttons, chips and the top bar's pills keep theirs.
+ */
+@Immutable
+class ButtonSize internal constructor(
+    /** Drawn height of a button as wide as its words. */
+    val height: Dp,
+    /** Drawn height when what holds it sets its width: a full-width button, or one of a row sharing it. */
+    val wide: Dp,
+    /** Room between the pill's ends and its words. */
+    val side: Dp,
+) {
+    /** The drawn pill inside the button's 48 dp box, for a tip's spotlight round it ([tipAnchor]). */
+    fun shape(wide: Boolean = false): Shape = InsetRoundedShape(QeftoRadius.button, (MinTouch - if (wide) this.wide else height) / 2)
+
+    companion object {
+        /** 40 dp, 44 dp full width, 16 dp ends. */
+        val Regular = ButtonSize(40.dp, 44.dp, QeftoSpace.l)
+        /** In a tip (Got it, Next, Skip, Never show): 34 dp, 14 dp ends. */
+        val Tip = ButtonSize(34.dp, 34.dp, 14.dp)
+    }
+}
+
+/** The size [GlassButton] draws at: [ButtonSize.Regular]; a tip's actions ([TipBody]) set [ButtonSize.Tip]. */
+val LocalButtonSize = staticCompositionLocalOf { ButtonSize.Regular }
+
+/**
+ * Draws what follows [size]'s height tall ([ButtonSize.wide] when its width is set from outside) in the middle of the
+ * box, which stays at least [MinTouch] (the caller's `heightIn`); words that need more grow it. Put it after the
+ * button's [clickable], so the whole box still takes the tap and TalkBack's frame, and before its [buttonSurface] and
+ * [buttonFeedback]; [press] keeps the ripple under the finger.
+ */
+fun Modifier.slimButton(size: ButtonSize, press: ButtonPress? = null): Modifier = layout { measurable, c ->
+    val stretched = c.hasBoundedWidth && c.minWidth == c.maxWidth
+    val drawn = (if (stretched) size.wide else size.height).roundToPx()
+    val inset = ((c.minHeight - drawn) / 2).coerceAtLeast(0)
+    val p = measurable.measure(c.offset(vertical = -2 * inset))
+    layout(p.width, p.height + 2 * inset) {
+        press?.origin = Offset(0f, inset.toFloat())
+        p.place(0, inset)
+    }
 }

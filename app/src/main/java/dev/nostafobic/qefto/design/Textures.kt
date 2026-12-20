@@ -71,7 +71,9 @@ import kotlin.math.abs
  * different texture. Make every theme's texture like linen", N-290): every theme draws Linen's woven tile, at the same
  * size, with strengths that make it read about as strongly on each theme's page as on Linen's (the same mean change
  * in lightness, a little more on the night themes' dark pages, as Cognac's had). 2.1.0 part 2 (N3, N-326; the owner:
- * "the texture off at night"): the night themes have none, and the day themes' is finer and half as strong.
+ * "the texture off at night"): the night themes have none, and the day themes' is finer and half as strong. The rc5
+ * list, item 2 (Q3, N-345; the owner: "night textures as they were before"): the night themes have theirs again, rc22's
+ * coarser tile ([R.raw.texture_linen_night], 112 threads) at rc22's strengths, on the page only.
  */
 
 /** One theme's texture: its tile, the size a tile is drawn at, and how strong its light and shade are (0–1). */
@@ -91,8 +93,9 @@ class LoadedTexture(val key: String, val image: ImageBitmap, val tileDp: Int, va
 object Textures {
     /**
      * tools/textures/textures.py reads this table for its previews: keep each line in this form. 2.1.0 part 2 (N3,
-     * N-326): only the day themes have a texture, at half rc22's strengths, over a finer tile; the night themes (Dark and
-     * the seven named ones) have none, so their pages are their own colour, still ([rememberTexture] gives null).
+     * N-326): the day themes' texture is at half rc22's strengths, over a finer tile. The rc5 list, item 2 (Q3, N-345):
+     * the night themes have rc22's again, its tile and Dark's strengths; the five sets' strengths are solved by rc22's
+     * rule (the tile changes the page by the same mean CIE L* as Dark's, 2.73, light and shade 1 : 3).
      */
     val all: Map<String, ThemeTexture> = mapOf(
         "light" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.355f, shade = 0.055f),
@@ -101,6 +104,12 @@ object Textures {
         "zest" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.31f, shade = 0.045f),
         "murano" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.22f, shade = 0.035f),
         "pitlane" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.25f, shade = 0.035f),
+        "dark" to ThemeTexture(R.raw.texture_linen_night, tileDp = 360, light = 0.21f, shade = 0.63f),
+        "orchid" to ThemeTexture(R.raw.texture_linen_night, tileDp = 360, light = 0.14f, shade = 0.41f),
+        "cobalt" to ThemeTexture(R.raw.texture_linen_night, tileDp = 360, light = 0.11f, shade = 0.33f),
+        "espresso" to ThemeTexture(R.raw.texture_linen_night, tileDp = 360, light = 0.13f, shade = 0.38f),
+        "radar" to ThemeTexture(R.raw.texture_linen_night, tileDp = 360, light = 0.14f, shade = 0.42f),
+        "jade" to ThemeTexture(R.raw.texture_linen_night, tileDp = 360, light = 0.10f, shade = 0.30f),
     )
 
     fun of(key: String): ThemeTexture? = all[key]

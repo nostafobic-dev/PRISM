@@ -577,7 +577,7 @@ internal fun PlayerUi(
                         PageGlow(light, view.ambient, Qefto.palette.dark, QeftoColors.Background, QeftoColors.White, QeftoColors.Muted,
                             titleY = with(density) { QeftoSpace.l.toPx() }, noteY = with(density) { (QeftoSpace.l + 48.dp).toPx() },
                             modifier = Modifier.fillMaxWidth().height(pageHeight * PAGE_GLOW_REACH))
-                        PlayerPage(view, clock, shelf, pageList, openTracks = openTracks, onPick = onPick,
+                        PlayerPage(view, shelf, pageList, onPick = onPick,
                             thumbnail = thumbnail, modifier = Modifier.fillMaxSize().nestedScroll(titlePull))
                     }
                     // Black under the status bar, above the picture, as YouTube's.
@@ -1345,6 +1345,10 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
     // Part 3: on the page the picture is clear of both edges (the status bar sits above it), so no band is the system's.
     val edges by androidx.compose.runtime.rememberUpdatedState(if (page) 0f to 0f else systemEdgeBands())
     fun systemSwipe(height: Int) = fromSystemEdge(downY[0], height.toFloat(), edges.first, edges.second)
+    // The rc5 list, item 8 (N-345): what the vertical swipes' block, kept as long as the minimizer, reads as it is now.
+    val stagePage by androidx.compose.runtime.rememberUpdatedState(page)
+    val stageLift by androidx.compose.runtime.rememberUpdatedState(lift)
+    val stageTarget by androidx.compose.runtime.rememberUpdatedState(miniTarget)
     // rc23: zoom to fill: the picture's scale (1 = whole, shown fitted), following a pinch while [pinching].
     val zoom = remember { Animatable(1f) }
     var pinching by remember { mutableStateOf(false) }
@@ -1452,6 +1456,9 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 }
             }
             .then(Modifier.pointerInput(minimizer) {
+                // The rc5 list, item 8 (N-345): the block lives as long as [minimizer], so it reads the page, the lift and
+                // the box's place as they are now ([stagePage], [stageLift], [stageTarget]); it kept the page's after the
+                // title pull, and full screen upright's swipe up opened full screen again (sideways for a wide video).
                 // beta51 (owner): brightness on the left third, volume on the right third, and the middle third's swipe
                 // down minimizes, as upright (it used to be brightness or volume across the whole width).
                 // beta95 (owner: "swipe to control volume and brightness doesn't work on portrait mode, apply same rules
@@ -1461,7 +1468,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 var zone: VideoZone? = VideoZone.Volume
                 // 2.1.0 rc3 list, part 3: on the page the swipe down's length is the picture's way to the box (its top
                 // follows the finger); in full screen, the screen's height (a fifth of it leaves, item 20).
-                fun reach() = if (page) (miniTarget.top - videoBounds.top).coerceAtLeast(size.height.toFloat()) else size.height.toFloat()
+                fun reach() = if (stagePage) (stageTarget.top - videoBounds.top).coerceAtLeast(size.height.toFloat()) else size.height.toFloat()
                 var swipe = MinimizeSwipe(reach(), density)
                 // Part 3: how far the middle's swipe has gone up (the page's swipe into full screen, and back).
                 var rise = 0f
@@ -1473,10 +1480,10 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         // full screen.
                         zone = when {
                             systemSwipe(size.height) -> null
-                            page && minimizer != null -> VideoZone.Minimize
+                            stagePage && minimizer != null -> VideoZone.Minimize
                             else -> videoZone(o.x, size.width.toFloat()).let { if (it == VideoZone.Minimize && minimizer == null) VideoZone.Volume else it }
                         }
-                        activeZone = zone.takeUnless { page }
+                        activeZone = zone.takeUnless { stagePage }
                         swipe = MinimizeSwipe(reach(), density)
                         rise = 0f
                         first = true
@@ -1490,7 +1497,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         }
                     },
                     onDragEnd = { level = null; activeZone = null; if (zone == VideoZone.Minimize) speed.calculateVelocity().y.let { v ->
-                        val up = lift
+                        val up = stageLift
                         // Part 3 (owner's item 16): a swipe that went down first never counts as one up (down to the box
                         // and back up mid-way went to full screen); it settles back on the page instead.
                         if (up != null && rise > 0f && swipe.deepest <= MinimizeSwipe.DEAD_DP * density) {
@@ -1500,9 +1507,9 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                             val goes = swipe.minimizes(v)
                             if (goes) Tips.used(tipContext, "minimize")
                             // The pull's speed, as a share of its way a second (the box's path on the page).
-                            minimizer?.end(goes, (v / (if (page) swipe.reach else size.height * 0.6f)).coerceAtLeast(0f))
+                            minimizer?.end(goes, (v / (if (stagePage) swipe.reach else size.height * 0.6f)).coerceAtLeast(0f))
                         } } },
-                    onDragCancel = { level = null; activeZone = null; if (zone == VideoZone.Minimize) { minimizer?.cancel(); if (rise > 0f) lift?.end(false) } },
+                    onDragCancel = { level = null; activeZone = null; if (zone == VideoZone.Minimize) { minimizer?.cancel(); if (rise > 0f) stageLift?.end(false) } },
                 ) { change, dy ->
                     if (zone == null) return@detectVerticalDragGestures
                     if (zone == VideoZone.Minimize) {
@@ -1510,14 +1517,14 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                         // top stays with the finger.
                         if (first) { first = false; swipe.add(change.position.y - downY[0]) } else swipe.add(dy)
                         speed.addPosition(change.uptimeMillis, change.position)
-                        val up = lift
+                        val up = stageLift
                         if (up != null && swipe.deepest <= MinimizeSwipe.DEAD_DP * density) {
                             // Up the picture: it follows the finger towards full screen (or back to the page).
                             if (swipe.rise > 0f || rise > 0f) { change.consume(); rise = swipe.rise; up.step(rise) }
                         } else if (rise > 0f) { rise = 0f; up?.step(0f) }
                         // Inside the dead zone the finger's move is still kept from the other gestures.
                         if (swipe.travel > 0f) change.consume()
-                        minimizer?.step(change, if (page) swipe.progress(swipe.reach) else swipe.progress(size.height * 0.6f), swipe.over)
+                        minimizer?.step(change, if (stagePage) swipe.progress(swipe.reach) else swipe.progress(size.height * 0.6f), swipe.over)
                         return@detectVerticalDragGestures
                     }
                     change.consume()

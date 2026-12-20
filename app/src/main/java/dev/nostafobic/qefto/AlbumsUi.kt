@@ -124,7 +124,7 @@ internal fun AlbumsTitleButton(title: String, onClick: () -> Unit, chip: (@Compo
             val context = androidx.compose.ui.platform.LocalContext.current
             val open = { Tips.used(context, "albums"); onClick() }
             // 2.0.1 part 5b: the first time it shows, a floating tip points at it (Tips.pages).
-            Box(Modifier.tipAnchor("images.albums", RoundedCornerShape(QeftoRadius.button))) {
+            Box(Modifier.tipAnchor("images.albums", if (fits) dev.nostafobic.qefto.design.ButtonSize.Regular.shape() else RoundedCornerShape(QeftoRadius.iconButton))) {
                 if (fits) dev.nostafobic.qefto.design.GlassPillButton(R.drawable.ic_albums, "Albums", open)
                 else dev.nostafobic.qefto.design.GlassIconButton(R.drawable.ic_albums, "Albums", open)
             }

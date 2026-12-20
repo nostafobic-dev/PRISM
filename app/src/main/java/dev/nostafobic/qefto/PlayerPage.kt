@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -37,7 +36,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
@@ -69,7 +67,7 @@ import java.io.File
 
 /*
  * 2.0.1 part 3 (the owner's item 10, N-319): YouTube's way of watching. A video opens upright with the picture pinned at
- * the top and, under it, what it is (title, length, size, age) and the Audio & subtitles button, then other videos two
+ * the top and, under it, what it is (title, length, size, age; gone in the rc5 list, item 7) and the Audio & subtitles button, then other videos two
  * to a row: its series first when it belongs to one, then the rest of the side it came from (the Cloud's videos from
  * the Cloud, the phone's from Files, a friend's broadcast from the hub). Tapping one plays it here, still upright.
  * 2.1.0 rc3 list, part 2 (owner's items 8 and 9, N-332/N-334): the path line, the quick buttons but Audio & subtitles,
@@ -131,7 +129,7 @@ internal data class Shelf(val source: ShelfSource, val sections: List<ShelfSecti
     val place: String = "",
     /** Part 2: the playing video's series when the page doesn't list it as a section of its own (opened from the Library). */
     val seriesOf: ShelfSection? = null) {
-    /** The playing video's series, for "2 of 12 · Dark" above its title. */
+    /** The playing video's series (it named the page's "2 of 12 · Dark" until the rc5 list, item 7). */
     val series: ShelfSection? get() = seriesOf ?: sections.firstOrNull { it.series }
 
     /** Part 2: opened from the Library: [all] is the play order, the Library's videos and then the phone's. */
@@ -312,8 +310,8 @@ internal val PAGE_SOFT_EDGE = 40.dp
 /** The page under the video. [list] is kept by the player so going full screen and back keeps the place. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun PlayerPage(view: PlayerView, clock: PlayerClock, shelf: Shelf?, list: LazyListState,
-    openTracks: () -> Unit, onPick: (ShelfSection, ShelfItem) -> Unit,
+internal fun PlayerPage(view: PlayerView, shelf: Shelf?, list: LazyListState,
+    onPick: (ShelfSection, ShelfItem) -> Unit,
     thumbnail: suspend (QueueEntry) -> ImageBitmap?, modifier: Modifier = Modifier) {
     val playingUri = view.queue.getOrNull(view.index)?.uri
     // A new video starts at the top of its page, as a tapped one does on YouTube.
@@ -326,12 +324,9 @@ internal fun PlayerPage(view: PlayerView, clock: PlayerClock, shelf: Shelf?, lis
     LazyColumn(modifier.softEdges(list, PAGE_SOFT_EDGE), state = list,
         contentPadding = PaddingValues(start = QeftoSpace.l, end = QeftoSpace.l, top = QeftoSpace.l, bottom = QeftoSpace.xxl + bottom),
         verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
-        item(key = "about", contentType = "about") { About(view, clock, shelf) }
-        // Part 2 (owner, N-332): the one button that stays on the page; the rest is in ⋯.
-        item(key = "buttons", contentType = "buttons") {
-            val on = view.textTracks.any { it.selected }
-            PlayerChip(R.drawable.ic_subtitles, "Audio & subtitles", on, openTracks)
-        }
+        // The rc5 list, item 7 (Q5, N-345): the page starts at the shelf. The title, the series place, the grey line and
+        // the Audio & subtitles chip went; Audio & subtitles is the picture's subtitles button and in ⋯, the title on
+        // full screen's top row and in ⋯ › Details.
         when {
             shelf == null -> {
                 item(key = "loading-title", contentType = "title") { SectionTitle("Other videos") }
@@ -352,32 +347,6 @@ internal fun PlayerPage(view: PlayerView, clock: PlayerClock, shelf: Shelf?, lis
                 }
             }
         }
-    }
-}
-
-/** The title, the series place, and length · picture · size · age (part 2: where it lives is in Details). */
-@Composable
-private fun About(view: PlayerView, clock: PlayerClock, shelf: Shelf?) {
-    val context = LocalContext.current
-    val series = shelf?.series
-    val place = series?.items?.indexOf(shelf.current)?.takeIf { it >= 0 }
-    // Only the length is read from the clock here (it changes once per video, not as it plays).
-    val length by remember { derivedStateOf { clock.duration } }
-    val (size, added) = when (val c = shelf?.current) {
-        is ShelfItem.Phone -> c.file.size to c.file.modified
-        is ShelfItem.Remote -> c.node.size to cloudDate(c.node)
-        else -> 0L to 0L
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
-        if (series != null && place != null) QeftoText("${place + 1} of ${series.items.size} · ${series.title}", style = Qefto.type.label, color = brightAccent(), maxLines = 1)
-        QeftoText(view.title, Modifier.semantics { heading() }, style = Qefto.type.title, maxLines = 3)
-        val meta = listOfNotNull(
-            length.takeIf { it > 0 }?.let(::mediaClock),
-            resolutionLabel(view.details.width, view.details.height),
-            size.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) },
-            added.takeIf { it > 0 }?.let { DateUtils.getRelativeTimeSpanString(it).toString() },
-        )
-        Note(meta.joinToString(" · "))
     }
 }
 

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
@@ -172,10 +173,10 @@ private fun Modifier.tipAppear(appear: () -> Float) = graphicsLayer {
 /** A word button on a tip: the tip's colour when [strong] (Got it, Guide, Turn on), muted otherwise (Never show, Skip). */
 @Composable
 fun TipAction(text: String, onClick: () -> Unit, strong: Boolean = true, kind: TipKind = TipKind.Info) {
-    // 2.1.0 buttons (N-340): a pill that tints under the finger (it squished).
+    // 2.1.0 buttons (N-340): a pill that tints under the finger (it squished). N-344: the pill 34 dp tall in its 48 dp.
     Box(Modifier.defaultMinSize(minHeight = MinTouch)
-        .buttonClickable(RoundedCornerShape(QeftoRadius.buttonCompact), label = text, ink = if (strong) tipInk(kind) else QeftoColors.Silver, onClick = onClick)
-        .padding(horizontal = QeftoSpace.m), contentAlignment = Alignment.Center) {
+        .buttonClickable(ButtonSize.Tip.shape(), label = text, ink = if (strong) tipInk(kind) else QeftoColors.Silver, onClick = onClick)
+        .padding(horizontal = ButtonSize.Tip.side), contentAlignment = Alignment.Center) {
         QeftoText(text, style = Qefto.type.label, color = if (strong) tipInk(kind) else QeftoColors.Silver)
     }
 }
@@ -204,8 +205,11 @@ fun TipBody(kind: TipKind, title: String?, text: String, onClose: (() -> Unit)?,
             }
             if (onClose != null) TipClose(closeLabel, onClose, Modifier.offset(y = (-QeftoSpace.s)))
         }
-        if (actions != null) Row(Modifier.fillMaxWidth().padding(top = QeftoSpace.xxs),
-            horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xxs, Alignment.End), verticalAlignment = Alignment.CenterVertically, content = actions)
+        // N-344: a tip's buttons are drawn small (Got it, Next: 34 dp).
+        if (actions != null) CompositionLocalProvider(LocalButtonSize provides ButtonSize.Tip) {
+            Row(Modifier.fillMaxWidth().padding(top = QeftoSpace.xxs),
+                horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xxs, Alignment.End), verticalAlignment = Alignment.CenterVertically, content = actions)
+        }
     }
 }
 

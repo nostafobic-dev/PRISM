@@ -152,11 +152,12 @@ class Part3Test {
         val width = compose.activity.window.decorView.width.toFloat()
         assertTrue("the box ends about 16:9 down (${full.bottom} of ${width * 9 / 16})", full.bottom <= width * 9 / 16 + 8 * density && full.bottom > width * 9 / 16 - 60 * density)
         compose.onNodeWithContentDescription("Minimize player").assertExists()
-        // The title is on the page, under the picture, with its place in the series. 2.1.0 rc3 list, part 2 (owner's
-        // item 8): the path line, the quick buttons but Audio & subtitles, the time-left card and Details left the page.
-        compose.onNode(hasText("Dark S01E02") and isHeading()).assertExists()
-        compose.onNodeWithText("2 of 3 · Dark").assertExists()
-        compose.onNodeWithText("Audio & subtitles").assertExists()
+        // The title was on the page, under the picture, with its place in the series. 2.1.0 rc3 list, part 2 (owner's
+        // item 8): the path line, the quick buttons but Audio & subtitles, the time-left card and Details left the page;
+        // the rc5 list, item 7 (Q5, N-345): the title, its series place and Audio & subtitles too (Rc5List2Test).
+        compose.onNode(hasText("Dark S01E02") and isHeading()).assertDoesNotExist()
+        compose.onNodeWithText("2 of 3 · Dark").assertDoesNotExist()
+        compose.onNodeWithText("Audio & subtitles").assertDoesNotExist()
         compose.onNodeWithText("Download › Series").assertDoesNotExist()
         compose.onNodeWithText("Details").assertDoesNotExist()
         compose.onNodeWithText("Loop").assertDoesNotExist()

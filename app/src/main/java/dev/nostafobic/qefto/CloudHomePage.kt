@@ -3,6 +3,7 @@
 
 package dev.nostafobic.qefto
 
+import androidx.compose.foundation.clickable
 import dev.nostafobic.qefto.design.card
 import dev.nostafobic.qefto.design.OnCard
 import android.text.format.Formatter
@@ -28,8 +29,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import dev.nostafobic.qefto.design.ButtonTone
-import dev.nostafobic.qefto.design.buttonClickable
+import dev.nostafobic.qefto.design.buttonFeedback
 import dev.nostafobic.qefto.design.buttonSurface
+import dev.nostafobic.qefto.design.slimButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -267,14 +269,20 @@ private fun HeroAction(@DrawableRes icon: Int, label: String, modifier: Modifier
     val shape = RoundedCornerShape(QeftoRadius.button)
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val press = dev.nostafobic.qefto.design.rememberButtonPress(source)
+    val view = androidx.compose.ui.platform.LocalView.current
     androidx.compose.ui.layout.Layout(
         content = {
             QeftoIcon(icon, null, size = 18.dp, tint = p.ink)
             QeftoText(label, style = Qefto.type.label, color = p.ink, maxLines = 1)
         },
+        // N-344: the pill drawn slimmer (44 dp across the card) in the 48 dp that takes the tap.
         modifier = modifier.heightIn(min = dev.nostafobic.qefto.design.MinTouch)
+            .clickable(source, null, onClickLabel = label, role = androidx.compose.ui.semantics.Role.Button) {
+                dev.nostafobic.qefto.design.QeftoHaptics.tapped(view, onClick)
+            }
+            .slimButton(dev.nostafobic.qefto.design.ButtonSize.Regular, press)
             .buttonSurface(ButtonTone.Glass, shape, press)
-            .buttonClickable(shape, label = label, interactions = source, onClick = onClick).padding(horizontal = QeftoSpace.s),
+            .buttonFeedback(press, shape, p.ink).padding(horizontal = QeftoSpace.s),
     ) { (iconPart, wordPart), c ->
         val gap = QeftoSpace.xs.roundToPx() + 2.dp.roundToPx()
         val glyph = iconPart.measure(androidx.compose.ui.unit.Constraints())

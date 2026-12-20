@@ -251,15 +251,19 @@ fun GlassButton(
         ButtonKind.Quiet, ButtonKind.Link -> ButtonTone.Plain
     }
     val small = kind == ButtonKind.Chip || kind == ButtonKind.Link || kind == ButtonKind.Quiet
+    // N-344 (the owner: "the 'Got it' button feels too big … slim and compact them"): drawn 40 dp tall (44 across its
+    // card, 34 in a tip) in the middle of the 48 dp that still takes the tap; the Chip kind keeps its 36 dp.
+    val size = LocalButtonSize.current
     Row(
         modifier
             .heightIn(min = MinTouch)
+            // rc6 (owner's item 10): a light tick on every tap, unless the action buzzes its own way.
+            .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
+            .then(if (kind == ButtonKind.Chip) Modifier else Modifier.slimButton(size, press))
             .buttonSurface(tone, shape, press, enabled)
             .buttonFeedback(press, shape, if (kind == ButtonKind.Primary) QeftoColors.OnAccent else if (kind == ButtonKind.Danger) QeftoColors.Fault else QeftoColors.White)
             .then(if (fx != null) Modifier.qeftoFx(fx, shape) else Modifier)
-            // rc6 (owner's item 10): a light tick on every tap, unless the action buzzes its own way.
-            .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
-            .padding(horizontal = if (small) QeftoSpace.m else QeftoSpace.l, vertical = QeftoSpace.s + 2.dp),
+            .padding(horizontal = if (small) minOf(QeftoSpace.m, size.side) else size.side, vertical = if (kind == ButtonKind.Chip) QeftoSpace.s + 2.dp else QeftoSpace.xs),
         horizontalArrangement = Arrangement.spacedBy(if (kind == ButtonKind.Chip) QeftoSpace.xs + 2.dp else QeftoSpace.s, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -314,9 +318,11 @@ fun GlassPillButton(@DrawableRes icon: Int, text: String, onClick: () -> Unit, m
     val shape = RoundedCornerShape(QeftoRadius.button)
     Row(
         modifier.heightIn(min = MinTouch)
+            .clickable(source, null, onClickLabel = text, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
+            // N-344: drawn 40 dp tall in the 48 dp that takes the tap, as GlassButton.
+            .slimButton(LocalButtonSize.current, press)
             .buttonSurface(ButtonTone.Glass, shape, press, card = true)
             .buttonFeedback(press, shape, ink)
-            .clickable(source, null, onClickLabel = text, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
             .padding(start = QeftoSpace.m, end = QeftoSpace.l),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s),
         verticalAlignment = Alignment.CenterVertically,

@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
@@ -371,8 +372,9 @@ class Rc3List4Test {
             }
         }
         compose.mainClock.advanceTimeBy(600)
-        compose.onNodeWithText("Audio & subtitles").performTouchInput {
-            swipe(androidx.compose.ui.geometry.Offset(centerX, centerY + 600f), androidx.compose.ui.geometry.Offset(centerX, centerY - 200f), 400)
+        // The rc5 list, item 7: the page starts at the shelf (the Audio & subtitles chip this swipe started on went).
+        compose.onRoot().performTouchInput {
+            swipe(androidx.compose.ui.geometry.Offset(centerX, height * 0.75f), androidx.compose.ui.geometry.Offset(centerX, height * 0.75f - 800f), 400)
         }
         compose.mainClock.advanceTimeBy(1_500)
         val b = shoot()

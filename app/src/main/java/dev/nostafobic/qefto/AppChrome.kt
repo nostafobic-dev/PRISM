@@ -684,7 +684,10 @@ private fun SideHint(done: () -> Unit) {
         ) { dev.nostafobic.qefto.design.OnCard {
             QeftoText("Turn QEFTO's sides", style = Qefto.type.headline)
             Note("Hold the QEFTO logo to see all four sides: Media, Hub, Cloud and Files. Keep your finger down, slide onto one and let go. A tap only reminds you to hold.")
-            GlassButton("Got it", done, kind = ButtonKind.Primary)
+            // N-344: a tip's small button.
+            androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.qefto.design.LocalButtonSize provides dev.nostafobic.qefto.design.ButtonSize.Tip) {
+                GlassButton("Got it", done, kind = ButtonKind.Primary)
+            }
         }}
     }
 }

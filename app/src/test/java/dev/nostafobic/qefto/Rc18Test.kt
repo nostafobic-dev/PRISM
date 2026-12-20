@@ -77,22 +77,24 @@ class Rc18Test {
 
     @Test fun everyThemeThatStaysHasATextureAndTheLeavingOnesNone() {
         // rc19 (N-287): the seven night themes brought theirs, so every theme had one. 2.1.0 part 2 (N3, N-326: "the
-        // texture off at night"): only the day themes keep one; Dark and the seven named night themes have none.
-        val staying = listOf("light", "linen", "matcha", "zest", "murano", "pitlane")
+        // texture off at night"): only the day themes kept one. The rc5 list, item 2 (Q3, N-345): every theme has one again.
+        val staying = listOf("light", "linen", "matcha", "zest", "murano", "pitlane", "dark", "orchid", "cobalt", "espresso", "radar", "jade")
         assertEquals(staying.toSet(), Textures.all.keys)
-        assertEquals(QeftoLooks.all.filter { !it.dark }.map { it.key }.toSet(), Textures.all.keys)
-        QeftoLooks.all.filter { it.dark }.forEach { assertNull("${it.key} has no texture at night", Textures.of(it.key)) }
+        assertEquals(QeftoLooks.all.map { it.key }.toSet(), Textures.all.keys)
         staying.forEach { assertTrue(it, QeftoLooks.all.any { look -> look.key == it }) }
         // rc19 removed these (N-284), so they have none.
         listOf("kiln", "voltage", "modena", "grove", "fizz").forEach { assertNull(it, Textures.of(it)) }
         // rc22 (owner: "no more different texture. Make every theme's texture like linen", N-290): one tile, Linen's,
-        // for every theme, at the same size; only the strengths are each theme's.
-        val linen = File("src/main/res/raw/texture_linen.webp")
-        assertTrue("${linen.name} is there", linen.isFile)
-        assertTrue("the tile takes ${linen.length()} bytes", linen.length() <= 400_000L)
-        assertEquals("no other tiles", listOf("texture_linen.webp"), File("src/main/res/raw").list()!!.filter { it.startsWith("texture_") })
+        // for every theme, at the same size; only the strengths are each theme's. The rc5 list (N-345): the night themes
+        // draw rc22's own Linen again, the day themes part 2's finer one.
+        listOf("texture_linen.webp", "texture_linen_night.webp").forEach {
+            val tile = File("src/main/res/raw/$it")
+            assertTrue("${tile.name} is there", tile.isFile)
+            assertTrue("${tile.name} takes ${tile.length()} bytes", tile.length() <= 400_000L)
+        }
+        assertEquals("no other tiles", setOf("texture_linen.webp", "texture_linen_night.webp"), File("src/main/res/raw").list()!!.filter { it.startsWith("texture_") }.toSet())
         Textures.all.forEach { (key, t) ->
-            assertEquals("$key draws Linen's tile", R.raw.texture_linen, t.res)
+            assertEquals("$key draws Linen's tile", if (QeftoLooks.of(key).dark) R.raw.texture_linen_night else R.raw.texture_linen, t.res)
             assertEquals("$key draws it as big as Linen", Textures.of("linen")!!.tileDp, t.tileDp)
             assertTrue("$key strengths", t.light in 0f..1f && t.shade in 0f..1f)
         }
@@ -107,11 +109,11 @@ class Rc18Test {
         assertEquals(plain, WebThemes.css(QeftoLooks.Dark, "body{}"))
         assertFalse(plain.contains("--ground")); assertFalse(plain.contains("@font-face"))
         assertTrue(plain.contains("@media (prefers-color-scheme: light){:root{--texture:url(\"/texture/light.webp\");--texture-size:22.5rem}}"))
-        // 2.1.0 part 2 (N3): no texture at night, so the browser's dark mode gets none.
-        assertFalse(plain.contains("prefers-color-scheme: dark")); assertFalse(plain.contains("dark.webp"))
-        // Nor do the named night themes' pages.
-        val tide = WebThemes.css(QeftoLooks.of("cobalt"), "body{}")
-        assertFalse(tide.contains("--texture:")); assertTrue(tide.contains(".qefto-texture{"))
+        // 2.1.0 part 2 (N3) took the browser's dark mode's away; the rc5 list (Q3, N-345) gives Dark's back.
+        assertTrue(plain.contains("@media (prefers-color-scheme: dark){:root{--texture:url(\"/texture/dark.webp\");--texture-size:22.5rem}}"))
+        // And the named night themes' pages.
+        val cobalt = WebThemes.css(QeftoLooks.of("cobalt"), "body{}")
+        assertTrue(cobalt.contains("--texture:url(\"/texture/cobalt.webp\")")); assertTrue(cobalt.contains(".qefto-texture{"))
         // The pages put the layer in; rc21 (owner: "remove the texture move when scrolling"): it holds still.
         val script = File("src/main/assets/hub/theme.js").readText()
         assertTrue(script.contains("qefto-texture"))
@@ -133,10 +135,11 @@ class Rc18Test {
                 assertEquals(3_000, inputStream.readBytes().size); assertEquals("max-age=86400", getHeaderField("Cache-Control")); disconnect()
             }
             assertEquals(404, server.status("/texture/kiln.webp", null))
-            // 2.1.0 part 2: the night themes have none.
+            // Tide left with rc19's night themes (2.1.0 rc3 list part 7); the rc5 list: the night themes have theirs again.
             assertEquals(404, server.status("/texture/tide.webp", null))
+            assertEquals(200, server.status("/texture/cobalt.webp", null))
             assertEquals(404, server.status("/texture/../index.html.webp", null))
-            assertEquals(listOf("murano"), asked)
+            assertEquals(listOf("murano", "cobalt"), asked)
         }
     }
 }
@@ -217,7 +220,7 @@ class Rc18TextureTest {
         val context = RuntimeEnvironment.getApplication()
         val folder = File("build/hub-themes").apply { mkdirs() }
         val rules = File("src/main/assets/hub/themed.css").readText()
-        // 2.1.0 part 2 (N3): every theme's stylesheet, and the textures of the day themes (the night ones have none).
+        // 2.1.0 part 2 (N3): every theme's stylesheet, and the textures (the night themes' again since the rc5 list).
         QeftoLooks.all.forEach { File(folder, "theme-${it.key}.css").writeText(WebThemes.css(it, rules)) }
         folder.listFiles { f -> f.name.startsWith("texture-") }?.forEach { it.delete() }
         Textures.all.keys.forEach { k ->

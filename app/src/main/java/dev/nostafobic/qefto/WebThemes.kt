@@ -100,11 +100,12 @@ internal object WebThemes {
 
     /**
      * rc18: plain Light and Dark keep their pages (which follow the browser's mode), with the matching texture. 2.1.0
-     * part 2 (N3): Dark has none, so only the browser's light mode gets Light's.
+     * part 2 (N3) took Dark's away; the rc5 list, item 2 (Q3, N-345) gives it back.
      */
     private fun plainTextures(): String =
-        "/* QEFTO: Light's texture, in the browser's light mode (rc18; none at night since 2.1.0). */\n" +
-            "@media (prefers-color-scheme: light){:root{${texture("light").removePrefix(";")}}}\n" + TEXTURE_LAYER
+        "/* QEFTO: Light's and Dark's textures, by the browser's mode (rc18; Dark's again since the rc5 list). */\n" +
+            "@media (prefers-color-scheme: light){:root{${texture("light").removePrefix(";")}}}\n" +
+            "@media (prefers-color-scheme: dark){:root{${texture("dark").removePrefix(";")}}}\n" + TEXTURE_LAYER
 
     /** The layer theme.js adds: fixed under the page's glows and content, the tile repeating from the top left. */
     private const val TEXTURE_LAYER = ".qefto-texture{position:fixed;inset:0;z-index:-2;pointer-events:none;" +
