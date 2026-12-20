@@ -333,8 +333,11 @@ class Cloud private constructor(internal val context: Context, val accountId: St
         internal const val CHANNEL = "channel"
         /** rc42: the channel whose photo this phone has seen to (QEFTO's logo given, or the user's own found). */
         internal const val CHANNEL_PHOTO = "channelPhoto"
-        /** 2.0.1: the channel this phone has seen renamed from PRISM's words to QEFTO's ([Cloud.renaming]), or found its own. */
-        internal const val CHANNEL_NAMED = "channelNamed"
+        /**
+         * The channel this phone has seen renamed to today's words ([Cloud.renaming]), or found its own. 2.1.0-rc6 (N-342):
+         * a new key, since phones that renamed PRISM's channel to QEFTO's words (2.0.1, "channelNamed") rename once more.
+         */
+        internal const val CHANNEL_NAMED = "channelNamedQefto"
         internal const val MASTER = "master"
         internal const val INDEX = "index"
         internal const val KEYCHAIN_SEEN = "keychain"
@@ -366,13 +369,13 @@ class Cloud private constructor(internal val context: Context, val accountId: St
         internal const val STREAMS_BYTES = 1536L shl 20
         internal const val SONG_AHEAD = 4L shl 20
         internal const val VIDEO_AHEAD = 16L shl 20
-        const val CHANNEL_TITLE = "QEFTO Cloud"
+        const val CHANNEL_TITLE = "Qefto Cloud"
         /** Which file a download is for, as "<space>:<file id>" (beta51: its row shows the progress while it opens). */
         fun transferKey(space: CloudSpace, id: String) = "${space.name}:$id"
         const val SKIPPED = "Already in this folder, skipped"
         const val MARKER = "[qefto-cloud:v1]"
         /** What a cloud put aside by [startOver] is renamed to. */
-        const val OLD_CHANNEL_TITLE = "QEFTO Cloud (old)"
+        const val OLD_CHANNEL_TITLE = "Qefto Cloud (old)"
         /**
          * 2.0.1 part 6 (owner: "Rename every single thing … PRISM→Qefto"; keep finding the clouds PRISM made): a channel
          * made before the rename keeps its title and its marker, and is still this account's cloud. Its files, keys and
@@ -380,8 +383,10 @@ class Cloud private constructor(internal val context: Context, val accountId: St
          */
         const val LEGACY_CHANNEL_TITLE = "PRISM Cloud"
         const val LEGACY_MARKER = "[prism-cloud:v1]"
+        /** 2.1.0-rc6 (N-342: the name is the word Qefto): the title QEFTO gave its channels up to rc5. Found and renamed once. */
+        const val CAPS_CHANNEL_TITLE = "QEFTO Cloud"
         /** The titles searched for first, the new one before the old. */
-        val CHANNEL_TITLES = listOf(CHANNEL_TITLE, LEGACY_CHANNEL_TITLE)
+        val CHANNEL_TITLES = listOf(CHANNEL_TITLE, CAPS_CHANNEL_TITLE, LEGACY_CHANNEL_TITLE)
 
         /** Whether a channel's description marks it as a cloud, made by QEFTO or, before the rename, by PRISM. */
         fun marked(description: String?): Boolean = description.orEmpty().let { MARKER in it || LEGACY_MARKER in it }
@@ -389,15 +394,25 @@ class Cloud private constructor(internal val context: Context, val accountId: St
         /** The description PRISM gave every channel it made, word for word (it never had another). */
         const val LEGACY_DESCRIPTION = "Private storage for the PRISM app. Encrypted files and PRISM's folder list live here. Please don't post or delete messages here. $LEGACY_MARKER"
         /** Its new words. PRISM's marker stays, so a phone still on PRISM finds the renamed channel too. */
-        const val RENAMED_DESCRIPTION = "Private storage for the QEFTO app. Encrypted files and QEFTO's folder list live here. Please don't post or delete messages here. $LEGACY_MARKER"
+        const val RENAMED_DESCRIPTION = "Private storage for the Qefto app. Encrypted files and Qefto's folder list live here. Please don't post or delete messages here. $LEGACY_MARKER"
+        /** The description a new channel gets. */
+        const val DESCRIPTION = "Private storage for the Qefto app. Encrypted files and Qefto's folder list live here. Please don't post or delete messages here. $MARKER"
+        /** QEFTO's words up to 2.1.0-rc5, on a channel it made ([CAPS_DESCRIPTION]) or renamed from PRISM's ([CAPS_RENAMED_DESCRIPTION]). */
+        const val CAPS_DESCRIPTION = "Private storage for the QEFTO app. Encrypted files and QEFTO's folder list live here. Please don't post or delete messages here. $MARKER"
+        const val CAPS_RENAMED_DESCRIPTION = "Private storage for the QEFTO app. Encrypted files and QEFTO's folder list live here. Please don't post or delete messages here. $LEGACY_MARKER"
 
         /**
          * 2.0.1 (owner, after rc2: "rename the old PRISM Cloud channel to QEFTO Cloud too"): the new title and the new
-         * description for a channel PRISM made, each null when it stays as it is. Only PRISM's own words change: a name
-         * or description the user gave the channel is theirs.
+         * description for a channel PRISM made, each null when it stays as it is. Only the app's own words change: a name
+         * or description the user gave the channel is theirs. 2.1.0-rc6 (N-342): QEFTO's capitals become "Qefto" the
+         * same way, on its own channels and on the ones it renamed from PRISM's.
          */
         fun renaming(title: String?, description: String?): Pair<String?, String?> =
-            (if (title == LEGACY_CHANNEL_TITLE) CHANNEL_TITLE else null) to (if (description == LEGACY_DESCRIPTION) RENAMED_DESCRIPTION else null)
+            (if (title == LEGACY_CHANNEL_TITLE || title == CAPS_CHANNEL_TITLE) CHANNEL_TITLE else null) to when (description) {
+                LEGACY_DESCRIPTION, CAPS_RENAMED_DESCRIPTION -> RENAMED_DESCRIPTION
+                CAPS_DESCRIPTION -> DESCRIPTION
+                else -> null
+            }
 
         @SuppressLint("StaticFieldLeak")
         private val instances = java.util.concurrent.ConcurrentHashMap<String, Cloud>()

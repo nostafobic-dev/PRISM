@@ -82,7 +82,7 @@ class CloudService : Service() {
             // On the lock screen, where it now sits as a Live Update, without the file's name.
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(Notification.Builder(this, CHANNEL).setSmallIcon(if (notice.upload) R.drawable.ic_cloud_upload else R.drawable.ic_cloud)
-                .setContentTitle(if (notice.upload) "Uploading to QEFTO Cloud" else "Downloading from QEFTO Cloud").build())
+                .setContentTitle(if (notice.upload) "Uploading to Qefto Cloud" else "Downloading from Qefto Cloud").build())
             .apply { if (notice.sub != null) setSubText(notice.sub) }
             .addAction(Notification.Action.Builder(null, "Cancel", PendingIntent.getService(this, ID + 1,
                 Intent(this, CloudService::class.java).setAction(STOP_ALL), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build())

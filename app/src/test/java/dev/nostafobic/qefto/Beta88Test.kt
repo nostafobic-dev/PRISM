@@ -347,7 +347,7 @@ class Beta88Test {
         compose.waitUntil(5_000) { shows("Move Trip to the Safe?") }
         assertTrue(shows("downloads each file to this phone, uploads it again encrypted with the Safe's key, and only then deletes it from your cloud"))
         assertTrue(shows("2 files, "))
-        assertTrue(shows("It carries on if you leave this screen or QEFTO."))
+        assertTrue(shows("It carries on if you leave this screen or Qefto."))
         shot("beta88-move-to-safe-explained")
         assertNotNull("nothing moved yet", s.cloudEngine.index.get(trip.id))
         tap("Move")

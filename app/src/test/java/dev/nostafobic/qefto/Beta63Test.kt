@@ -43,14 +43,14 @@ class Beta63Test {
 
     @Test fun aTabToTheRightComesFromTheRight() {
         app(Destination.Download)
-        val settled = leftOf("Paste a link, choose the quality and QEFTO saves it on this phone.")
+        val settled = leftOf("Paste a link, choose the quality and Qefto saves it on this phone.")
         compose.onNodeWithContentDescription("Queue").performClick()
         compose.mainClock.advanceTimeBy(90)
         shoot("beta64-tab-moving")
         // Mid-way, Download is leaving to the left.
-        assertTrue(leftOf("Paste a link, choose the quality and QEFTO saves it on this phone.") < settled)
+        assertTrue(leftOf("Paste a link, choose the quality and Qefto saves it on this phone.") < settled)
         compose.mainClock.advanceTimeBy(PageChangeMs.toLong() + 300)
-        assertEquals(0, compose.onAllNodesWithText("Paste a link, choose the quality and QEFTO saves it on this phone.").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Paste a link, choose the quality and Qefto saves it on this phone.").fetchSemanticsNodes().size)
         shoot("beta64-tab-settled")
     }
 

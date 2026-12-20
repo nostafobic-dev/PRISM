@@ -42,7 +42,7 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /** You → Style → Effects. */
 enum class EffectsChoice(val key: String, val label: String, val mood: String, val level: EffectLevel?) {
-    Auto("auto", "Auto", "Steps down when QEFTO stutters, the phone runs hot or battery saver is on, and back up once it's smooth", null),
+    Auto("auto", "Auto", "Steps down when Qefto stutters, the phone runs hot or battery saver is on, and back up once it's smooth", null),
     High("high", "High", "Real blur behind the top bar's buttons; light and shadows that settle as you press", EffectLevel.High),
     Balanced("balanced", "Balanced", "One shared blur instead of one per button; light and shadows stay still", EffectLevel.Balanced),
     Basic("basic", "Basic", "No live blur anywhere; solid glass in your theme's colours, no shadows", EffectLevel.Basic);

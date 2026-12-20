@@ -53,13 +53,13 @@ object CrashLog {
 
     fun record(context: Context, error: Throwable, fatal: Boolean, thread: String = Thread.currentThread().name) {
         val text = buildString {
-            append("QEFTO ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ")
+            append("Qefto ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ")
             append("${Build.MANUFACTURER} ${Build.MODEL}\n")
-            append(if (fatal) "QEFTO closed unexpectedly" else "Handled error").append(" on thread $thread · ${Date()}\n\n")
+            append(if (fatal) "Qefto closed unexpectedly" else "Handled error").append(" on thread $thread · ${Date()}\n\n")
             append(error.stackTraceToString().take(16_000))
         }
         runCatching { File(context.applicationContext.filesDir, FILE).writeText(text) }
-        QeftoLog.e("crash", if (fatal) "QEFTO closed unexpectedly on thread $thread" else "Handled error on thread $thread", error)
+        QeftoLog.e("crash", if (fatal) "Qefto closed unexpectedly on thread $thread" else "Handled error on thread $thread", error)
         if (fatal) QeftoLog.flush()
     }
 

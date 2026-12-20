@@ -79,7 +79,7 @@ class OpenWithActivity : ComponentActivity() {
                 finish()
             }
             type.startsWith("image/") -> showPicture(uri, name)
-            else -> { Toast.makeText(this, "QEFTO can't open this kind of file.", Toast.LENGTH_SHORT).show(); finish() }
+            else -> { Toast.makeText(this, "Qefto can't open this kind of file.", Toast.LENGTH_SHORT).show(); finish() }
         }
     }
 
@@ -113,7 +113,7 @@ class CloudShareActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (PrivacyPolicy.askFirst(this)) return
         val files = OpenWith.shared(this, intent)
-        if (files.isEmpty()) { Toast.makeText(this, "Nothing to upload: Upload to QEFTO Cloud takes files.", Toast.LENGTH_SHORT).show(); finish(); return }
+        if (files.isEmpty()) { Toast.makeText(this, "Nothing to upload: Upload to Qefto Cloud takes files.", Toast.LENGTH_SHORT).show(); finish(); return }
         window.setLayout((resources.displayMetrics.widthPixels * .94).toInt().coerceAtMost((480 * resources.displayMetrics.density).toInt()),
             WindowManager.LayoutParams.WRAP_CONTENT)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
@@ -130,7 +130,7 @@ class CloudShareActivity : ComponentActivity() {
                     verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s + 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         QeftoLogo(Modifier.size(34.dp))
-                        QeftoText("Upload to QEFTO Cloud", Modifier.weight(1f), style = Qefto.type.title)
+                        QeftoText("Upload to Qefto Cloud", Modifier.weight(1f), style = Qefto.type.title)
                         GlassIconButton(R.drawable.ic_close, "Dismiss", ::finish, tint = QeftoColors.Muted)
                     }
                     UploadSheet(files)
@@ -161,8 +161,8 @@ class CloudShareActivity : ComponentActivity() {
         if (phase !is CloudPhase.Ready || index == null) {
             if (opening) { Note("Opening your cloud…"); GlassProgress(null) }
             else {
-                Note("Your cloud isn't open on this phone. Sign in or unlock it on QEFTO's Cloud side, then share again.")
-                GlassButton("Open QEFTO", {
+                Note("Your cloud isn't open on this phone. Sign in or unlock it on Qefto's Cloud side, then share again.")
+                GlassButton("Open Qefto", {
                     startActivity(Intent(this, QeftoActivity::class.java).putExtra("cloud", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); finish()
                 }, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
             }
@@ -186,7 +186,7 @@ class CloudShareActivity : ComponentActivity() {
                 ready.onSuccess { copies ->
                     cloud.uploadFiles(copies, folder) { f, _ -> f.delete() }
                     val where = folders.firstOrNull { it.first == folder }?.second ?: "your cloud"
-                    Toast.makeText(this@CloudShareActivity, "Uploading to $where. Follow it in QEFTO › Cloud › Backup.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@CloudShareActivity, "Uploading to $where. Follow it in Qefto › Cloud › Backup.", Toast.LENGTH_SHORT).show()
                     finish()
                 }.onFailure { e -> error = userError(e) }
             }

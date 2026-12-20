@@ -106,7 +106,7 @@ import kotlinx.coroutines.flow.first
 internal fun CloudGate(title: String, connect: () -> Unit) {
     QeftoPage {
         LargeTitle(title)
-        EmptyState(R.drawable.ic_cloud, "Connect QEFTO Cloud first", "Sign in with your Telegram and unlock your cloud on the Files tab.") {
+        EmptyState(R.drawable.ic_cloud, "Connect Qefto Cloud first", "Sign in with your Telegram and unlock your cloud on the Files tab.") {
             GlassButton("Connect", connect, icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
         }
     }
@@ -208,7 +208,7 @@ internal fun SignedOutStep(reason: String, logIn: () -> Unit) {
             QeftoText("Signed out of Telegram", style = Qefto.type.headline, modifier = Modifier.weight(1f))
         }
         Note(reason)
-        Note("Your files are still in your Telegram. Log in again to reach them; QEFTO will ask for your cloud passphrase once more, since its keys left this phone with the session.")
+        Note("Your files are still in your Telegram. Log in again to reach them; Qefto will ask for your cloud passphrase once more, since its keys left this phone with the session.")
         dev.nostafobic.qefto.design.CountdownButton("Log in", SIGNED_OUT_WAIT_S, logIn, Modifier.fillMaxWidth())
     }
 }
@@ -232,9 +232,9 @@ private fun Welcome(connect: () -> Unit) {
         QeftoText("Your files, in your Telegram", style = Qefto.type.title)
         Feature(R.drawable.ic_lock, "Encrypted on this phone", "Files are locked before they leave. Telegram, and anyone who gets into your account, sees only scrambled data.")
         Feature(R.drawable.ic_folder_grid, "A real file manager", "Folders, uploads, previews, open and save, from any phone you sign in on.")
-        Feature(R.drawable.ic_cloud, "No QEFTO server", "Everything lives in a private channel in your own Telegram account. Free, and nobody else in between.")
+        Feature(R.drawable.ic_cloud, "No Qefto server", "Everything lives in a private channel in your own Telegram account. Free, and nobody else in between.")
         GlassButton("Connect Telegram", connect, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud, kind = ButtonKind.Primary)
-        Note("QEFTO isn't made by or affiliated with Telegram.")
+        Note("Qefto isn't made by or affiliated with Telegram.")
     }
 }
 
@@ -244,12 +244,12 @@ private fun ConsentDialog(dismiss: () -> Unit, accept: () -> Unit) {
         GlassButton("Not now", dismiss, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton("I understand", accept, kind = ButtonKind.Primary)
     }) {
-        Bullet("QEFTO signs in to your Telegram account on this phone, like any Telegram app. It appears in Telegram → Settings → Devices, and you can end it there or here at any time.")
-        Bullet("QEFTO creates one private channel, \"QEFTO Cloud\", and only reads and writes there. It doesn't read your chats or contacts.")
-        Bullet("Encrypted folders: files are encrypted on this phone with a key made from your passphrase. Without your passphrase or recovery key nobody can open them: not Telegram, not the QEFTO authors, and not you.")
+        Bullet("Qefto signs in to your Telegram account on this phone, like any Telegram app. It appears in Telegram → Settings → Devices, and you can end it there or here at any time.")
+        Bullet("Qefto creates one private channel, \"Qefto Cloud\", and only reads and writes there. It doesn't read your chats or contacts.")
+        Bullet("Encrypted folders: files are encrypted on this phone with a key made from your passphrase. Without your passphrase or recovery key nobody can open them: not Telegram, not the Qefto authors, and not you.")
         Bullet("Unencrypted folders (your choice per folder): files are stored as they are, so anyone with access to your Telegram account can see them.")
-        Bullet("Your sign-in and keys are stored encrypted on this phone. QEFTO sends nothing anywhere except to Telegram.")
-        Bullet("Telegram's limits apply: up to 2 GB per file (QEFTO splits bigger files), and heavy use can trigger its rate limits.")
+        Bullet("Your sign-in and keys are stored encrypted on this phone. Qefto sends nothing anywhere except to Telegram.")
+        Bullet("Telegram's limits apply: up to 2 GB per file (Qefto splits bigger files), and heavy use can trigger its rate limits.")
     }
 }
 
@@ -278,7 +278,7 @@ private fun AppIdStep(cloud: Cloud, error: String) {
         SectionTitle("One-time setup: your Telegram app ID")
         Note("Telegram gives every app its own ID. This build doesn't include one, so you make your own once. It's free, takes two minutes, and stays encrypted on this phone.")
         Step(1, "Open my.telegram.org in a browser and sign in with your phone number. Telegram sends the code to your Telegram app.")
-        Step(2, "Tap API development tools. Fill in App title: QEFTO, Short name: qefto, Platform: Android. Leave the rest empty and tap Create application.")
+        Step(2, "Tap API development tools. Fill in App title: Qefto, Short name: qefto, Platform: Android. Leave the rest empty and tap Create application.")
         Step(3, "Copy api_id and api_hash into the fields below.")
         GlassButton("Open my.telegram.org", { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://my.telegram.org")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
             icon = R.drawable.ic_link, kind = ButtonKind.Link)

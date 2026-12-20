@@ -153,7 +153,7 @@ class Beta51Test {
         compose.mainClock.advanceTimeBy(300)
         assertEquals(1, reconnects)
         compose.onNodeWithText("Reconnecting…").assertExists()
-        compose.onNodeWithText("Keep QEFTO Cloud connected").assertExists()
+        compose.onNodeWithText("Keep Qefto Cloud connected").assertExists()
         shoot("beta51-connection-cards")
     }
 

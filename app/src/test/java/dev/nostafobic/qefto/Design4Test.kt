@@ -299,7 +299,7 @@ class Design4Test {
         Column(Modifier.fillMaxSize().background(QeftoColors.Background).padding(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
             QeftoText("Download", style = Qefto.type.largeTitle.copy(fontSize = Qefto.type.largeTitle.fontSize * 0.6f,
                 lineHeight = Qefto.type.largeTitle.lineHeight * 0.6f), color = QeftoColors.White)
-            QeftoText("Paste a link, choose the quality and QEFTO saves it on this phone.", style = Qefto.type.callout, color = QeftoColors.Silver)
+            QeftoText("Paste a link, choose the quality and Qefto saves it on this phone.", style = Qefto.type.callout, color = QeftoColors.Silver)
             SectionCard("Night drive · city lights", detail = "1080p · MP4 · 812 MB") {
                 QeftoText("Lecture 07 · Linear algebra", style = Qefto.type.body)
                 QeftoText("2 min ago · 1,284 files · 21.8 GB", style = Qefto.type.caption, color = QeftoColors.Muted)

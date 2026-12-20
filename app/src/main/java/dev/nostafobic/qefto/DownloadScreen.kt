@@ -158,7 +158,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
     }
 
     QeftoPage {
-        LargeTitle("Download", intro = PageIntro("download", "Paste a link, choose the quality and QEFTO saves it on this phone."))
+        LargeTitle("Download", intro = PageIntro("download", "Paste a link, choose the quality and Qefto saves it on this phone."))
         GlassPanel(Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.card))) {
             GlassSegmented(MediaTab.entries.map { it to it.label }, tab, { tabName = it.name; info = null; list = null },
                 Modifier.fillMaxWidth(), enabled = !inspecting)

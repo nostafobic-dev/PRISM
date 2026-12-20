@@ -57,7 +57,7 @@ class Design3Test {
 
     /** The themes that set titles in capitals until part 3. */
     private val capitals = listOf("zest", "pitlane", "cobalt", "radar")
-    private val explanation = "Paste a link, choose the quality and QEFTO saves it on this phone."
+    private val explanation = "Paste a link, choose the quality and Qefto saves it on this phone."
 
     @After fun reset() { GrabStore.get(compose.activity).setPreferences { it.copy(theme = "system", dayLook = "light", nightLook = "dark") } }
 

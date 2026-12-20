@@ -58,7 +58,7 @@ internal class HubAccess(private val now: () -> Long = System::currentTimeMillis
     private val everyone = ArrayDeque<Long>()
     private val sessions = mutableMapOf<String, HubPeer>()
     private val wires = mutableMapOf<String, MutableSet<Closeable>>()
-    val host = HubPeer("host", "QEFTO phone", Long.MAX_VALUE)
+    val host = HubPeer("host", "Qefto phone", Long.MAX_VALUE)
     var removed: (String) -> Unit = {}
     /** 2.0.1 part 4: phones pair by EC J-PAKE ([HubPake]); the runs in progress. */
     val pake = PakeDesk(this, now)

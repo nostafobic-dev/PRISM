@@ -93,7 +93,7 @@ fun Cloud.reconnect(): Boolean {
  */
 fun Cloud.onForeground() {
     val shown = problemState.value
-    if (shown == CloudProblem.NoConnection || shown == CloudProblem.Paused) nudge("back in QEFTO")
+    if (shown == CloudProblem.NoConnection || shown == CloudProblem.Paused) nudge("back in Qefto")
 }
 
 /** Follows the phone's network, for [problem] and so TDLib reconnects as soon as one comes back (beta28). */
@@ -123,8 +123,8 @@ internal fun Cloud.watchNetwork() {
             override fun onBlockedStatusChanged(network: android.net.Network, blocked: Boolean) {
                 if (blocked == blockedState.value) return
                 blockedState.value = blocked
-                QeftoLog.i("cloud", if (blocked) "network: blocked for QEFTO by the phone" else "network: QEFTO may use it again")
-                if (!blocked) nudge("the phone let QEFTO back online", force = true)
+                QeftoLog.i("cloud", if (blocked) "network: blocked for Qefto by the phone" else "network: Qefto may use it again")
+                if (!blocked) nudge("the phone let Qefto back online", force = true)
             }
         }
         manager.registerDefaultNetworkCallback(networkCallback!!)
@@ -196,7 +196,7 @@ private fun Cloud.parameters(): TdApi.SetTdlibParameters {
         apiId = if (BuildConfig.TELEGRAM_API_ID != 0) BuildConfig.TELEGRAM_API_ID else appSecrets.plain(API_ID)!!.toInt()
         apiHash = if (BuildConfig.TELEGRAM_API_ID != 0) BuildConfig.TELEGRAM_API_HASH else appSecrets.text(API_HASH).orEmpty()
         systemLanguageCode = Locale.getDefault().language.ifBlank { "en" }
-        deviceModel = "QEFTO · ${Build.MANUFACTURER} ${Build.MODEL}".take(64)
+        deviceModel = "Qefto · ${Build.MANUFACTURER} ${Build.MODEL}".take(64)
         systemVersion = "Android ${Build.VERSION.RELEASE}"
         applicationVersion = BuildConfig.VERSION_NAME
     }

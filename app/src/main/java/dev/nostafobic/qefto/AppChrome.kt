@@ -195,7 +195,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
     LaunchedEffect(clearedCopies) {
         val freed = clearedCopies ?: return@LaunchedEffect
         kotlinx.coroutines.delay(1_200)
-        toast.show("QEFTO was stopped in the background, so it cleared its downloaded copies as it started again" +
+        toast.show("Qefto was stopped in the background, so it cleared its downloaded copies as it started again" +
             if (freed >= 1L shl 20) " · " + android.text.format.Formatter.formatShortFileSize(context, freed) else "")
         dev.nostafobic.qefto.cloud.CopiesAutoClear.noticed(context)
     }
@@ -561,7 +561,7 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quie
                     }
                 }
                 .semantics {
-                    contentDescription = "QEFTO, ${side.title} side. Hold to switch sides."
+                    contentDescription = "Qefto, ${side.title} side. Hold to switch sides."
                     onClick("All sides") { menu.open = true; true }
                     onLongClick("All sides") { menu.open = true; true }
                 },
@@ -682,8 +682,8 @@ private fun SideHint(done: () -> Unit) {
                 .glass(RoundedCornerShape(QeftoRadius.card), Qefto.glass, raised = false).padding(QeftoSpace.l),
             verticalArrangement = Arrangement.spacedBy(QeftoSpace.s),
         ) { dev.nostafobic.qefto.design.OnCard {
-            QeftoText("Turn QEFTO's sides", style = Qefto.type.headline)
-            Note("Hold the QEFTO logo to see all four sides: Media, Hub, Cloud and Files. Keep your finger down, slide onto one and let go. A tap only reminds you to hold.")
+            QeftoText("Turn Qefto's sides", style = Qefto.type.headline)
+            Note("Hold the Qefto logo to see all four sides: Media, Hub, Cloud and Files. Keep your finger down, slide onto one and let go. A tap only reminds you to hold.")
             // N-344: a tip's small button.
             androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.qefto.design.LocalButtonSize provides dev.nostafobic.qefto.design.ButtonSize.Tip) {
                 GlassButton("Got it", done, kind = ButtonKind.Primary)
@@ -726,10 +726,10 @@ internal fun ProfileButton(profile: CloudProfile?, problem: CloudProblem?, ring:
 /** What a [CloudProblem] means, for the profile sheet (beta28). */
 internal fun CloudProblem.detail(): String = when (this) {
     CloudProblem.SignedOut -> "Signed out of Telegram. Log in again on the Cloud side."
-    CloudProblem.Offline -> "This phone is offline. QEFTO Cloud reconnects when it's back."
-    CloudProblem.Paused -> "Your phone paused QEFTO's connection to save battery. Reconnect, or let QEFTO run in the background."
-    CloudProblem.NoConnection -> "QEFTO can't reach Telegram right now. It keeps trying."
-    CloudProblem.Error -> "QEFTO Cloud ran into a problem. The Cloud side says what happened."
+    CloudProblem.Offline -> "This phone is offline. Qefto Cloud reconnects when it's back."
+    CloudProblem.Paused -> "Your phone paused Qefto's connection to save battery. Reconnect, or let Qefto run in the background."
+    CloudProblem.NoConnection -> "Qefto can't reach Telegram right now. It keeps trying."
+    CloudProblem.Error -> "Qefto Cloud ran into a problem. The Cloud side says what happened."
 }
 
 /**
@@ -807,7 +807,7 @@ internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfil
     // beta85 (owner): an app icon to match a theme, and Restore default icon.
     SectionCard("App icon", icon = R.drawable.ic_apps) { AppIconSettings() }
     // beta70 (owner): motion, icons and the tab bar, chosen like themes. beta22: every buzz in QEFTO goes through one switch.
-    SectionCard("Style", detail = "How QEFTO moves and feels. Each goes with any theme.", icon = R.drawable.ic_brush) {
+    SectionCard("Style", detail = "How Qefto moves and feels. Each goes with any theme.", icon = R.drawable.ic_brush) {
         StylePicker(store, prefs)
         GlassDivider()
         val vibrationContext = androidx.compose.ui.platform.LocalContext.current
@@ -831,7 +831,7 @@ internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfil
             { Tips.walkAgain(tipsContext); Tips.setOn(tipsContext, true) }, Modifier.fillMaxWidth(),
             icon = if (walked) null else R.drawable.ic_check, enabled = walked)
     }
-    SectionCard("About QEFTO", detail = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", icon = R.drawable.ic_info) {
+    SectionCard("About Qefto", detail = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", icon = R.drawable.ic_info) {
         dev.nostafobic.qefto.design.ButtonRow {
             GlassButton("Tour", showTour, Modifier.weight(1f), icon = R.drawable.ic_sides)
             GlassButton("Privacy", showPrivacy, Modifier.weight(1f), icon = R.drawable.ic_shield)
@@ -851,7 +851,7 @@ internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfil
     }
     if (QeftoLog.available) BetaLogPanel()
     // 2.0.1 (owner, item 13): right below the troubleshooting log, the way to the About page.
-    SectionCard("About", detail = "Who makes QEFTO, its code, tips and how to say hi", icon = R.drawable.ic_person, onClick = showAbout)
+    SectionCard("About", detail = "Who makes Qefto, its code, tips and how to say hi", icon = R.drawable.ic_person, onClick = showAbout)
 }
 
 /**
@@ -884,9 +884,9 @@ private fun AccountCard(profile: CloudProfile?, problem: CloudProblem?, side: Si
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
                 QeftoText(profile?.name?.ifBlank { null } ?: if (profile == null) "Not signed in" else "Telegram account", style = Qefto.type.headline)
                 Note(when {
-                    profile == null -> "Connect your Telegram to use QEFTO Cloud."
-                    profile.username.isNotBlank() -> "${profile.username} · QEFTO Cloud"
-                    else -> "QEFTO Cloud"
+                    profile == null -> "Connect your Telegram to use Qefto Cloud."
+                    profile.username.isNotBlank() -> "${profile.username} · Qefto Cloud"
+                    else -> "Qefto Cloud"
                 })
                 when {
                     profile != null && problem != null -> ErrorNote(problem.detail())
@@ -949,9 +949,9 @@ private fun LockCard() {
     val lockContext = androidx.compose.ui.platform.LocalContext.current
     var lockOn by remember { mutableStateOf(AppLock.enabled(lockContext)) }
     val secure = remember { lockContext.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true }
-    SectionCard("App lock", detail = if (secure) "Ask for your fingerprint, face or screen lock when QEFTO opens." else "Set a screen lock in Android's settings first.",
+    SectionCard("App lock", detail = if (secure) "Ask for your fingerprint, face or screen lock when Qefto opens." else "Set a screen lock in Android's settings first.",
         icon = R.drawable.ic_lock) {
-        ToggleRow("Lock QEFTO", null, lockOn, { on ->
+        ToggleRow("Lock Qefto", null, lockOn, { on ->
             if (!on) { AppLock.set(lockContext, false); lockOn = false }
             // rc16: through AppLock, so the screen-lock page this opens doesn't count as leaving QEFTO.
             else if (secure) AppLock.confirm(lockContext) { ok, _ -> if (ok) { AppLock.set(lockContext, true); lockOn = true } }
@@ -966,8 +966,8 @@ private fun LockCard() {
                     dev.nostafobic.qefto.design.GlassChoiceChip(label, after == millis, { after = millis; AppLock.setAfter(lockContext, millis) })
                 }
             }
-            Note(if (after == 0L) "QEFTO locks as soon as you leave it. Restarting the phone always asks." else
-                "QEFTO locks once it has been in the background this long, even if the phone closed it meanwhile. Restarting the phone always asks.")
+            Note(if (after == 0L) "Qefto locks as soon as you leave it. Restarting the phone always asks." else
+                "Qefto locks once it has been in the background this long, even if the phone closed it meanwhile. Restarting the phone always asks.")
         }
     }
 }
@@ -987,7 +987,7 @@ internal fun BetaLogPanel() {
     // rc16: its own card, like every part of You.
     // rc26: in the stable release too (owner), so no longer "Test builds only".
     SectionCard("Troubleshooting log", detail = "${android.text.format.Formatter.formatShortFileSize(context, size)} on this phone · it leaves only if you share it", icon = R.drawable.ic_doc) {
-    ToggleRow("Keep a detailed log", "What QEFTO does and every error, plus how smoothly screens draw, to send with a bug report. Never codes, passwords, keys, phone numbers or file names.",
+    ToggleRow("Keep a detailed log", "What Qefto does and every error, plus how smoothly screens draw, to send with a bug report. Never codes, passwords, keys, phone numbers or file names.",
         on, { value -> QeftoLog.setEnabled(context, value); on = value })
     dev.nostafobic.qefto.design.ButtonRow {
         GlassButton(if (busy) "Preparing…" else "Share log", {
@@ -1000,8 +1000,8 @@ internal fun BetaLogPanel() {
                 val uri = GrabFiles.uriFor(context, file)
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"; putExtra(android.content.Intent.EXTRA_STREAM, uri)
-                    putExtra(android.content.Intent.EXTRA_SUBJECT, "QEFTO troubleshooting log")
-                    clipData = android.content.ClipData.newRawUri("QEFTO troubleshooting log", uri)
+                    putExtra(android.content.Intent.EXTRA_SUBJECT, "Qefto troubleshooting log")
+                    clipData = android.content.ClipData.newRawUri("Qefto troubleshooting log", uri)
                     addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 runCatching { context.startActivity(android.content.Intent.createChooser(send, "Share the troubleshooting log").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -1010,7 +1010,7 @@ internal fun BetaLogPanel() {
         GlassButton("Copy", {
             scope.launch {
                 val text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { QeftoLog.tail(100_000) }
-                context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("QEFTO troubleshooting log", text))
+                context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("Qefto troubleshooting log", text))
                 toast.show(if (text.isEmpty()) "The log is empty" else "Copied the newest part of the log")
             }
         }, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_copy, kind = ButtonKind.Secondary)

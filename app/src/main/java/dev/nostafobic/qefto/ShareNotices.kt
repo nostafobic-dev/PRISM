@@ -181,7 +181,7 @@ class ShareActionReceiver : BroadcastReceiver() {
         }
         if (intent.action != COPY) return
         val text = intent.getStringExtra(EXTRA_TEXT) ?: return
-        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("QEFTO", text))
+        context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Qefto", text))
         intent.getStringExtra(EXTRA_TAG)?.let { context.getSystemService(NotificationManager::class.java)?.cancel(it, RoomNotices.TEXT_ID) }
         // Android 13 and later show their own "Copied" note.
         if (Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show()

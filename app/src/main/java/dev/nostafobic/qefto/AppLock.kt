@@ -236,7 +236,7 @@ private fun LockCover() {
             // rc38 (owner: "the logos in the lock screen stays the default dark and light mode logo, they don't change if
             // the theme is changed"): the icon of the theme on screen, as the launcher shows it, not the plain mark tile.
             AppIconImage(dev.nostafobic.qefto.design.LocalLook.current.key, 72.dp)
-            QeftoText("QEFTO is locked", style = Qefto.type.title, textAlign = TextAlign.Center)
+            QeftoText("Qefto is locked", style = Qefto.type.title, textAlign = TextAlign.Center)
             Note(error.ifBlank { "Confirm it's you with your fingerprint, face or screen lock." })
             GlassButton("Unlock", { error = ""; ask() }, icon = R.drawable.ic_fingerprint, kind = ButtonKind.Primary)
         }

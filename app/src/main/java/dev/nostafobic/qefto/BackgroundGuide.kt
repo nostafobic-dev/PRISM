@@ -56,7 +56,7 @@ internal fun CloudProblem.reconnectable() = this == CloudProblem.NoConnection ||
 /** Presses Reconnect on [cloud] and says what happened. Returns whether a reconnect started. */
 internal fun reconnectNow(cloud: Cloud, toast: dev.nostafobic.qefto.design.ToastState): Boolean {
     val started = cloud.reconnect()
-    toast.show(if (started) "Reconnecting to Telegram…" else "QEFTO is connected to Telegram")
+    toast.show(if (started) "Reconnecting to Telegram…" else "Qefto is connected to Telegram")
     return started
 }
 
@@ -75,13 +75,13 @@ internal fun ConnectionCard(problem: CloudProblem?, maker: PhoneMaker, reconnect
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
                 QeftoText(when (problem) {
-                    null -> "Keep QEFTO Cloud connected"
-                    CloudProblem.Paused -> "Your phone paused QEFTO"
-                    CloudProblem.Error -> "QEFTO Cloud ran into a problem"
+                    null -> "Keep Qefto Cloud connected"
+                    CloudProblem.Paused -> "Your phone paused Qefto"
+                    CloudProblem.Error -> "Qefto Cloud ran into a problem"
                     else -> "Can't reach Telegram"
                 }, style = Qefto.type.headline)
                 Note(when (problem) {
-                    null -> "${maker.system} can stop QEFTO while it waits in recent apps, which cuts the cloud's connection. A few switches keep it running."
+                    null -> "${maker.system} can stop Qefto while it waits in recent apps, which cuts the cloud's connection. A few switches keep it running."
                     else -> problem.detail()
                 })
             }
@@ -145,7 +145,7 @@ internal fun BackgroundGuide(dismiss: () -> Unit) {
         onPauseOrDispose {}
     }
     // 2.1.0 part 3 (N5, N-330): one filled button: Allow while Android may still pause QEFTO, then Done.
-    GlassDialog(dismiss, "Keep QEFTO connected", actions = {
+    GlassDialog(dismiss, "Keep Qefto connected", actions = {
         GlassButton("Done", dismiss, kind = if (unrestricted) ButtonKind.Primary else ButtonKind.Secondary)
     }) {
         GuideSteps(maker, steps, done, unrestricted,
@@ -169,8 +169,8 @@ internal fun BackgroundGuide(dismiss: () -> Unit) {
 internal fun GuideSteps(maker: PhoneMaker, steps: List<BackgroundStep>, done: Set<String>, unrestricted: Boolean, open: (BackgroundStep) -> Unit,
     markDone: (String) -> Unit, openBattery: () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-        Note(if (maker == PhoneMaker.Other) "Android can pause apps in the background to save battery. This keeps QEFTO Cloud connected while QEFTO waits in recent apps."
-            else "${maker.label} phones (${maker.system}) stop apps in the background on top of Android's own rules. Turn these on so QEFTO Cloud stays connected while QEFTO waits in recent apps.")
+        Note(if (maker == PhoneMaker.Other) "Android can pause apps in the background to save battery. This keeps Qefto Cloud connected while Qefto waits in recent apps."
+            else "${maker.label} phones (${maker.system}) stop apps in the background on top of Android's own rules. Turn these on so Qefto Cloud stays connected while Qefto waits in recent apps.")
         steps.forEachIndexed { i, step ->
             val checked = step.key in done || (step.key == "battery" && unrestricted)
             GuideStep(i + 1, step, checked, onOpen = if (step.screens.isEmpty()) null else ({ open(step) }), onDone = { markDone(step.key) })
@@ -179,7 +179,7 @@ internal fun GuideSteps(maker: PhoneMaker, steps: List<BackgroundStep>, done: Se
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
                 QeftoText("Android battery optimization", style = Qefto.type.label)
-                Note(if (unrestricted) "Off for QEFTO. Android won't pause it to save battery." else "On for QEFTO. Tap Allow, then Allow in Android's question.",
+                Note(if (unrestricted) "Off for Qefto. Android won't pause it to save battery." else "On for Qefto. Tap Allow, then Allow in Android's question.",
                     if (unrestricted) QeftoColors.Success else QeftoColors.Muted)
             }
             if (!unrestricted) GlassButton("Allow", openBattery, icon = R.drawable.ic_battery, kind = ButtonKind.Primary)

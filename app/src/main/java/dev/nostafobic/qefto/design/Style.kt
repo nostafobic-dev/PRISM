@@ -46,7 +46,7 @@ enum class MotionStyle(
     val tabDamping: Float,
     val tabStiffness: Float,
 ) {
-    Classic("classic", "Classic", "QEFTO's own: quick, a light bounce",
+    Classic("classic", "Classic", "Qefto's own: quick, a light bounce",
         1f, 1_600f, 0.48f, 520f, 45, 0.86f, 300f, 18f, 460, 0.82f, 0.38f, 520f, 1f, 340f, 0.78f, 420f),
     Playful("playful", "Playful", "Bouncy, a deeper press, springs that overshoot",
         1.6f, 1_400f, 0.32f, 420f, 60, 0.6f, 260f, 28f, 560, 0.7f, 0.28f, 420f, 0.78f, 300f, 0.52f, 360f),
@@ -99,7 +99,7 @@ fun fineSpring(dampingRatio: Float = 1f, stiffness: Float = androidx.compose.ani
  * went with their drawables.
  */
 enum class IconStyle(val key: String, val label: String) {
-    Qefto("qefto", "QEFTO"), Light("light", "Light"), Fill("fill", "Fill");
+    Qefto("qefto", "Qefto"), Light("light", "Light"), Fill("fill", "Fill");
 
     companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Qefto }
 }

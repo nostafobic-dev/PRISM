@@ -27,7 +27,6 @@ import dev.nostafobic.qefto.cloud.Cloud.Companion.MASTER
 import dev.nostafobic.qefto.cloud.Cloud.Companion.KEYCHAIN_SEEN
 import dev.nostafobic.qefto.cloud.Cloud.Companion.KEYCHAIN_AT
 import dev.nostafobic.qefto.cloud.Cloud.Companion.CHANNEL_TITLE
-import dev.nostafobic.qefto.cloud.Cloud.Companion.MARKER
 import dev.nostafobic.qefto.cloud.Cloud.Companion.INDEX
 import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_KEYCHAIN
 
@@ -43,7 +42,7 @@ internal suspend fun Cloud.prepare(client: Telegram) {
         phaseState.value = CloudPhase.Preparing("Connecting to Telegram")
         val connected = kotlinx.coroutines.withTimeoutOrNull(20_000) { client.connection.first { it is TdApi.ConnectionStateReady } } != null
         QeftoLog.i("cloud", if (connected) "Telegram is connected" else "Telegram isn't connected after 20 s (${client.connection.value?.javaClass?.simpleName}); going on")
-        phaseState.value = CloudPhase.Preparing("Finding your QEFTO Cloud")
+        phaseState.value = CloudPhase.Preparing("Finding your Qefto Cloud")
         val me = client.send(TdApi.GetMe())
         account = listOf(me.firstName, me.lastName).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "your account" }
         // rc33: the same Telegram account already here under an earlier account: this one is being signed out.
@@ -54,13 +53,13 @@ internal suspend fun Cloud.prepare(client: Telegram) {
         val chat = when (val choice = channelChoice(search, previousChannel, stored != null)) {
             is ChannelChoice.Use -> choice.chat
             ChannelChoice.CantReach -> {
-                phaseState.value = CloudPhase.Failed("QEFTO couldn't reach your QEFTO Cloud channel just now. Your files are safe. Check your connection and tap Try again.")
+                phaseState.value = CloudPhase.Failed("Qefto couldn't reach your Qefto Cloud channel just now. Your files are safe. Check your connection and tap Try again.")
                 return
             }
             ChannelChoice.Create -> {
-                phaseState.value = CloudPhase.Preparing("Creating your private QEFTO Cloud channel")
+                phaseState.value = CloudPhase.Preparing("Creating your private Qefto Cloud channel")
                 createdNow = true
-                createChannel(client).also { QeftoLog.i("cloud", "Created a new QEFTO Cloud channel") }
+                createChannel(client).also { QeftoLog.i("cloud", "Created a new Qefto Cloud channel") }
             }
         }
         secrets.putPlain(CHANNEL, chat.toString())
@@ -102,15 +101,15 @@ internal suspend fun Cloud.prepare(client: Telegram) {
                 problem?.let { CrashLog.record(context, it, fatal = false) }
                 val wait = (problem as? TelegramException)?.retryAfter
                 phaseState.value = CloudPhase.Failed(
-                    if (wait != null) "Telegram asked QEFTO to wait ${wait}s before reading your cloud. Your files are safe. Tap Try again after that."
-                    else "QEFTO couldn't read your cloud's key from Telegram just now. Your files are safe. Wait a minute and tap Try again." +
+                    if (wait != null) "Telegram asked Qefto to wait ${wait}s before reading your cloud. Your files are safe. Tap Try again after that."
+                    else "Qefto couldn't read your cloud's key from Telegram just now. Your files are safe. Wait a minute and tap Try again." +
                         if (problem != null) " (Details: You → Last error report.)" else "")
             }
         }
     } catch (e: Exception) {
         if (e is CancellationException) throw e
         QeftoLog.e("cloud", "Opening the cloud failed", e)
-        phaseState.value = CloudPhase.Failed("Couldn't open your QEFTO Cloud: ${authError(e)}")
+        phaseState.value = CloudPhase.Failed("Couldn't open your Qefto Cloud: ${authError(e)}")
     }
 }
 
@@ -226,7 +225,7 @@ private suspend fun Cloud.createChannel(client: Telegram): Long {
     val chat = client.sendPatiently(TdApi.CreateNewSupergroupChat().apply {
         title = CHANNEL_TITLE
         isChannel = true
-        description = "Private storage for the QEFTO app. Encrypted files and QEFTO's folder list live here. Please don't post or delete messages here. $MARKER"
+        description = Cloud.DESCRIPTION
     })
     // Keep it quiet and out of the way: muted and archived.
     runCatching {
@@ -256,7 +255,7 @@ private suspend fun Cloud.nameChannel(chat: Long) {
         val (title, description) = Cloud.renaming(current.title, client.send(TdApi.GetSupergroupFullInfo(supergroup)).description)
         if (description != null) client.send(TdApi.SetChatDescription(chat, description))
         if (title != null) client.send(TdApi.SetChatTitle(chat, title))
-        if (title != null || description != null) QeftoLog.i("cloud", "Renamed the channel PRISM made for QEFTO")
+        if (title != null || description != null) QeftoLog.i("cloud", "Renamed the channel to Qefto's words")
     } catch (e: CancellationException) { throw e } catch (e: Exception) {
         QeftoLog.w("cloud", "Channel not renamed: ${e.javaClass.simpleName} ${e.message}")
         return
@@ -280,7 +279,7 @@ private suspend fun Cloud.giveChannelPhoto(chat: Long) {
             withContext(Dispatchers.IO) { file.writeBytes(channelPhoto(context)) }
             // TDLib answers once the photo is uploaded and set, so the file can go right after.
             client.send(TdApi.SetChatPhoto(chat, TdApi.InputChatPhotoStatic(TdApi.InputFileLocal(file.absolutePath))))
-            QeftoLog.i("cloud", "Gave the channel QEFTO's logo as its photo")
+            QeftoLog.i("cloud", "Gave the channel Qefto's logo as its photo")
         } catch (e: CancellationException) { throw e } catch (e: Exception) {
             QeftoLog.w("cloud", "Channel photo not set: ${e.javaClass.simpleName} ${e.message}")
             return

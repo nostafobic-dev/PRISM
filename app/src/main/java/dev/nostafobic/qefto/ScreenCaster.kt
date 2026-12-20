@@ -82,7 +82,7 @@ internal class ScreenCaster(
             try {
                 val (w, h) = target()
                 val e = Encoder(w, h).also { encoder = it }
-                display = projection.createVirtualDisplay("QEFTO screen cast", w, h, densityDpi(),
+                display = projection.createVirtualDisplay("Qefto screen cast", w, h, densityDpi(),
                     DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, e.surface, null, handler)
                 size = w to h
                 feed.onKeyFrameNeeded = { encoder?.requestKeyFrame() }

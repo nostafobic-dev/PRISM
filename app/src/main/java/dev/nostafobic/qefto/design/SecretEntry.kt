@@ -84,11 +84,11 @@ fun SecretEntry(
                     textStyle = if (monospace) Qefto.type.body.copy(fontFamily = FontFamily.Monospace) else Qefto.type.body)
             }
             if (keyboard?.thirdParty == true) WarningNote("Your keyboard, ${keyboard.name}, comes from another company. Keyboard apps can see everything you type, " +
-                    "including this. For the Safe, QEFTO's own keyboard is safer.")
+                    "including this. For the Safe, Qefto's own keyboard is safer.")
             if (doneButton) GlassButton(doneLabel, onDone, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = ready)
             // beta80: a switch, so a chip; after the warning about a keyboard from another company, a full-width action.
             val warned = keyboard?.thirdParty == true
-            GlassButton("Use QEFTO's secure keyboard", { phone = false; PhoneKeyboard.prefer(context, false) }, if (warned) Modifier.fillMaxWidth() else Modifier,
+            GlassButton("Use Qefto's secure keyboard", { phone = false; PhoneKeyboard.prefer(context, false) }, if (warned) Modifier.fillMaxWidth() else Modifier,
                 icon = R.drawable.ic_lock, kind = if (warned) ButtonKind.Secondary else ButtonKind.Chip)
         }
     }

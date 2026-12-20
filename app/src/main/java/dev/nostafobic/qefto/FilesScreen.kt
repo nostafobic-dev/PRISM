@@ -191,7 +191,7 @@ internal fun rememberInstaller(): (File, String) -> Unit {
     return remember(context) {
         { file, name ->
             if (!dev.nostafobic.qefto.files.ApkInstaller.allowed(context)) {
-                toast.show("Allow QEFTO to install apps, then tap the file again", "Allow") {
+                toast.show("Allow Qefto to install apps, then tap the file again", "Allow") {
                     runCatching { context.startActivity(dev.nostafobic.qefto.files.ApkInstaller.allowIntent(context)) }
                 }
                 runCatching { context.startActivity(dev.nostafobic.qefto.files.ApkInstaller.allowIntent(context)) }
@@ -209,7 +209,7 @@ internal fun AccessGate(title: String, onBack: (() -> Unit)? = null, extra: @Com
     QeftoPage {
         LargeTitle(title, onBack = onBack)
         EmptyState(R.drawable.ic_folder, "Allow access to your files",
-            "To show, sort and clean every file on this phone, Android asks you to allow QEFTO \"All files access\". Nothing leaves the phone.") {
+            "To show, sort and clean every file on this phone, Android asks you to allow Qefto \"All files access\". Nothing leaves the phone.") {
             GlassButton("Allow in Android settings", {
                 runCatching {
                     context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
@@ -701,7 +701,7 @@ private fun PhoneSelectionTools(selecting: Boolean, selected: SnapshotStateList<
                 val list = chosen().filter { it.isFile }
                 val folders = chosen().filter { it.isDirectory }
                 when {
-                    !canUpload -> toast.show("Connect QEFTO Cloud first (the Cloud side).", error = true)
+                    !canUpload -> toast.show("Connect Qefto Cloud first (the Cloud side).", error = true)
                     list.isEmpty() && folders.isEmpty() -> toast.show("Pick files or folders to upload.")
                     // beta97: on the Files side, folders' files already in the cloud are asked about first (FolderTwinsGate).
                     folders.isNotEmpty() && upload == null -> {
@@ -1260,7 +1260,7 @@ private fun Duplicates() {
                         if (chosen.isNotEmpty()) GlassButton("Delete ${chosen.size}", { confirm = true }, Modifier.weight(1f), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
                     }
                 }
-                Note("QEFTO compares the files' contents, not just their names. The oldest copy of each is kept unless you change the selection.")
+                Note("Qefto compares the files' contents, not just their names. The oldest copy of each is kept unless you change the selection.")
             }
         }
         val list = groups
@@ -1402,14 +1402,14 @@ private fun AppsPage(prefs: Preferences) {
             selected.clear()
             toast.show(when {
                 saved == 0 -> "Couldn't back up ${if (targets.size == 1) targets[0].label else "those apps"}."
-                toCloud -> "Uploading $saved app${if (saved == 1) "" else "s"} to QEFTO Cloud → App backups"
+                toCloud -> "Uploading $saved app${if (saved == 1) "" else "s"} to Qefto Cloud → App backups"
                 else -> "Saved $saved app${if (saved == 1) "" else "s"} to ${prefs.destination.label} / Apps"
             }, error = saved == 0)
         }
     }
 
     QeftoLazyPage {
-        item(key = "title") { LargeTitle("Apps", intro = PageIntro("files.apps", "Back up your apps' install files to the phone or to QEFTO Cloud.")) }
+        item(key = "title") { LargeTitle("Apps", intro = PageIntro("files.apps", "Back up your apps' install files to the phone or to Qefto Cloud.")) }
         item(key = "tools") {
             GlassPanel {
                 GlassField(text, { text = it.take(60) }, Modifier.fillMaxWidth(), placeholder = "Find an app", leading = R.drawable.ic_search)
@@ -1531,7 +1531,7 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
     QeftoPage {
         LargeTitle("Settings", intro = PageIntro("files.settings", "How the Files side shows and cleans your phone."))
         SectionCard("Access", detail = if (granted) "All files access is on" else "All files access is off", icon = R.drawable.ic_shield) {
-            Note("Files needs Android's \"All files access\" to see every file. It's the same permission QEFTO uses for custom download folders. Nothing leaves the phone unless you upload it.")
+            Note("Files needs Android's \"All files access\" to see every file. It's the same permission Qefto uses for custom download folders. Nothing leaves the phone unless you upload it.")
             GlassButton(if (granted) "Review in Android settings" else "Allow in Android settings", {
                 runCatching {
                     context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
@@ -1563,7 +1563,7 @@ private fun FilesSettingsPage(store: GrabStore, prefs: Preferences, granted: Boo
         SectionCard("Cleaning", icon = R.drawable.ic_clean) {
             GlassSelect("Large file size", prefs.largeMb.toString(), listOf(50, 100, 250, 500, 1024).map { it.toString() to if (it >= 1024) "${it / 1024} GB" else "$it MB" },
                 { v -> store.setPreferences { it.copy(largeMb = v.toInt()) } }, Modifier.fillMaxWidth())
-            Note("App backups are saved in ${prefs.destination.label} / Apps, or in QEFTO Cloud → App backups.")
+            Note("App backups are saved in ${prefs.destination.label} / Apps, or in Qefto Cloud → App backups.")
         }
     }
 }

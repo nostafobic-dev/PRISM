@@ -185,7 +185,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
     private fun upgrade(host: String, path: String): Response {
         val target = "https://$host" + (path.takeIf { it.startsWith("/") && SAFE_PATH.matches(it) } ?: "/")
         return newFixedLengthResponse(Response.Status.TEMPORARY_REDIRECT, "text/html; charset=utf-8",
-            "<!doctype html><meta charset=utf-8><title>QEFTO</title><p>This address uses a secure connection. " +
+            "<!doctype html><meta charset=utf-8><title>Qefto</title><p>This address uses a secure connection. " +
                 "<a href=\"$target\">Continue to $target</a></p>").also {
             it.addHeader("Location", target); it.closeConnection(true)
         }
@@ -241,7 +241,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
         if (!reading) {
             val scheme = if (plain) "http://" else "https://"
             // X-PRISM: a phone still on PRISM (2.0.1 part 6), so it reaches /api/pair and is told to install QEFTO.
-            insist((req.headers["x-qefto"] == "1" || req.headers["x-prism"] == "1") && req.headers["origin"] == scheme + host, 403, "Open QEFTO on its local address.")
+            insist((req.headers["x-qefto"] == "1" || req.headers["x-prism"] == "1") && req.headers["origin"] == scheme + host, 403, "Open Qefto on its local address.")
             insist(req.headers["transfer-encoding"] == null, 400, "A fixed request length is required.")
         }
         if (!path.startsWith("/api/")) {
@@ -265,7 +265,7 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             // old phone shows this message, and the hub's pairing window says to update it.
             if (data.optBoolean("app")) {
                 routes.access.oldPhoneAt = System.currentTimeMillis()
-                throw HubError(409, "Install QEFTO on this phone to connect: the other phone runs QEFTO, PRISM's new name, which pairs phones a safer way.")
+                throw HubError(409, "Install Qefto on this phone to connect: the other phone runs Qefto, PRISM's new name, which pairs phones a safer way.")
             }
             // beta59: a QEFTO phone says so ("app"), so senders know it takes their files itself.
             val key = routes.access.pair(data.optString("name"), data.optString("code"), req.remoteIpAddress, app = false, plain = plain)

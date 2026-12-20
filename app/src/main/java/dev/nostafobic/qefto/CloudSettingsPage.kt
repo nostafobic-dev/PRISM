@@ -225,8 +225,8 @@ private fun CloudSettingsContent(cloud: Cloud, adding: () -> Unit, addFolder: ()
                 // on screen ticked, and Add account.
                 dev.nostafobic.qefto.design.GlassIconButton(R.drawable.ic_swap, if (accounts.size > 1) "Switch account" else "Accounts", { switching = true })
             }
-            Note(if (accounts.size > 1) "QEFTO is signed in to ${accounts.size} Telegram accounts, each as one of its devices (Telegram → Settings → Devices). Each account's files live in its own private \"QEFTO Cloud\" channel."
-                else "QEFTO is signed in as one of your Telegram devices (Telegram → Settings → Devices). Your files live in the private \"QEFTO Cloud\" channel.")
+            Note(if (accounts.size > 1) "Qefto is signed in to ${accounts.size} Telegram accounts, each as one of its devices (Telegram → Settings → Devices). Each account's files live in its own private \"Qefto Cloud\" channel."
+                else "Qefto is signed in as one of your Telegram devices (Telegram → Settings → Devices). Your files live in the private \"Qefto Cloud\" channel.")
         }
         FolderBackupPanel(addFolder)
         PhoneSpacePanel(cloud)
@@ -235,7 +235,7 @@ private fun CloudSettingsContent(cloud: Cloud, adding: () -> Unit, addFolder: ()
             if (albums.cloudOpen(cloud)) { albums.sortAgain(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Cloud) { albums.cloudItems(cloud) }; toast.show("Sorting your cloud's photos again") }
         })
         SectionCard("Unlocking", detail = if (named != null) "This phone remembers each account's key" else "This phone remembers the cloud's key", icon = R.drawable.ic_key) {
-            Note("You type the passphrase once per phone. The key is kept encrypted by Android's Keystore on this phone only, and is gone if QEFTO is uninstalled, its data is cleared, or you sign out. Another phone asks for the passphrase or recovery key once." +
+            Note("You type the passphrase once per phone. The key is kept encrypted by Android's Keystore on this phone only, and is gone if Qefto is uninstalled, its data is cleared, or you sign out. Another phone asks for the passphrase or recovery key once." +
                 if (named != null) " Each account has its own passphrase and key." else "")
             GlassButton(if (named != null) "Forget $named's key on this phone" else "Forget the key on this phone", { forget = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_key, kind = ButtonKind.Danger)
         }
@@ -243,14 +243,14 @@ private fun CloudSettingsContent(cloud: Cloud, adding: () -> Unit, addFolder: ()
         val tidy by cloud.tidy.collectAsState()
         LaunchedEffect(Unit) { cloud.loadTidy() }
         SectionCard("Folder list", detail = "Small encrypted notes in your channel", icon = R.drawable.ic_list) {
-            Note("Each change to your folders (new, renamed, moved, deleted) is a small note in the QEFTO Cloud channel. Once a day QEFTO replaces old notes with one encrypted summary, checked before anything is removed, so another phone opens your cloud sooner. Your files are never touched.")
+            Note("Each change to your folders (new, renamed, moved, deleted) is a small note in the Qefto Cloud channel. Once a day Qefto replaces old notes with one encrypted summary, checked before anything is removed, so another phone opens your cloud sooner. Your files are never touched.")
             Note(if (tidy.at > 0) "Last tidied ${android.text.format.DateUtils.getRelativeTimeSpanString(tidy.at)} · ${tidy.removed} notes" else "Not tidied on this phone yet")
             GlassButton(if (tidy.running) "Tidying…" else "Tidy now", { cloud.tidyLog(manual = true) { toast.show(it) } }, Modifier.fillMaxWidth(),
                 icon = R.drawable.ic_clean, kind = ButtonKind.Secondary, enabled = !tidy.running)
         }
         SectionCard("This phone", icon = R.drawable.ic_phone) {
             // beta51: the phone maker's background switches, so the cloud stays connected while QEFTO is in recents.
-            GlassButton("Keep QEFTO connected", { guide = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_battery, kind = ButtonKind.Secondary)
+            GlassButton("Keep Qefto connected", { guide = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_battery, kind = ButtonKind.Secondary)
             // rc26 (owner: "what's the reason behind this huge storage consumption?"): how much opened files and
             // Telegram's own cache (videos streamed) take, and both cleared here.
             var measured by remember { mutableStateOf(0) }
@@ -270,16 +270,16 @@ private fun CloudSettingsContent(cloud: Cloud, adding: () -> Unit, addFolder: ()
             // 2.0.1 (owner, item 6): cleared by themselves 10 minutes after leaving QEFTO; off, Telegram's cache keeps 512 MB.
             var autoClear by remember { mutableStateOf(dev.nostafobic.qefto.cloud.CopiesAutoClear.enabled(context)) }
             ToggleRow("Clear copies after I leave",
-                if (autoClear) "Downloaded copies of cloud files (videos you played, files you opened) are cleared 10 minutes after you leave QEFTO. Files you saved to this phone stay. If Android stops QEFTO before then, they're cleared the next time it starts."
-                else "Off: QEFTO keeps up to 512 MB of downloaded copies, so recent videos play again sooner, and trims them every few hours.",
+                if (autoClear) "Downloaded copies of cloud files (videos you played, files you opened) are cleared 10 minutes after you leave Qefto. Files you saved to this phone stay. If Android stops Qefto before then, they're cleared the next time it starts."
+                else "Off: Qefto keeps up to 512 MB of downloaded copies, so recent videos play again sooner, and trims them every few hours.",
                 autoClear, { on -> autoClear = on; dev.nostafobic.qefto.cloud.CopiesAutoClear.setEnabled(context, on)
-                    toast.show(if (on) "Downloaded copies will be cleared 10 minutes after you leave QEFTO" else "QEFTO keeps up to 512 MB of downloaded copies") })
+                    toast.show(if (on) "Downloaded copies will be cleared 10 minutes after you leave Qefto" else "Qefto keeps up to 512 MB of downloaded copies") })
         }
         // rc33 (owner: "add a add account button in the bottom of the setting"): another Telegram account, with its
         // own cloud, Safe and passphrase; the accounts here stay signed in.
         if (accounts.size < dev.nostafobic.qefto.cloud.CloudAccounts.MAX)
             GlassButton("Add account", ::add, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, kind = ButtonKind.Secondary)
-        else Note("QEFTO keeps up to ${dev.nostafobic.qefto.cloud.CloudAccounts.MAX} accounts. Sign out of one to add another.")
+        else Note("Qefto keeps up to ${dev.nostafobic.qefto.cloud.CloudAccounts.MAX} accounts. Sign out of one to add another.")
         // 2.1.0 rc3 list, item 19 (owner): Sign out is no part of This phone: it stands last, below Add account, with no
         // sentence under it (its confirmation says what signing out does).
         GlassButton(if (named != null) "Sign out of $named" else "Sign out of Telegram", { logout = true }, Modifier.fillMaxWidth(), icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Danger)
@@ -289,9 +289,9 @@ private fun CloudSettingsContent(cloud: Cloud, adding: () -> Unit, addFolder: ()
     if (forget) GlassDialog({ forget = false }, if (named != null) "Forget $named's key?" else "Forget the key?", actions = {
         GlassButton("Cancel", { forget = false }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton("Forget", { forget = false; cloud.forgetCloudKey(); cloud.forgetSafeKey()
-            toast.show(if (named != null) "QEFTO asks for $named's passphrase next time it starts" else "QEFTO asks for the passphrase next time it starts") }, kind = ButtonKind.Danger)
+            toast.show(if (named != null) "Qefto asks for $named's passphrase next time it starts" else "Qefto asks for the passphrase next time it starts") }, kind = ButtonKind.Danger)
     }) {
-        Note("The cloud stays open until QEFTO closes. Next time, you'll need the passphrase or recovery key. Make sure you have one of them.")
+        Note("The cloud stays open until Qefto closes. Next time, you'll need the passphrase or recovery key. Make sure you have one of them.")
         // rc33: one account's key only; the others keep theirs.
         if (named != null) Note("Only $named's key is forgotten. Your other accounts stay unlocked on this phone.")
     }
@@ -299,7 +299,7 @@ private fun CloudSettingsContent(cloud: Cloud, adding: () -> Unit, addFolder: ()
         GlassButton("Cancel", { logout = false }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton("Sign out", { logout = false; dev.nostafobic.qefto.cloud.CloudAccounts.signOut(context, cloud.accountId) }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Danger)
     }) {
-        Note(if (named != null) "This phone forgets $named's Telegram session and its cloud's keys, and the account leaves QEFTO. Its files stay in Telegram. Your other accounts stay signed in."
+        Note(if (named != null) "This phone forgets $named's Telegram session and its cloud's keys, and the account leaves Qefto. Its files stay in Telegram. Your other accounts stay signed in."
             else "This phone forgets your Telegram session and the cloud's keys. Your files stay in Telegram; sign in and unlock again to see them.")
     }
 }

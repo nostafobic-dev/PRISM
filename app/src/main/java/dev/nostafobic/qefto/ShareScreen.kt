@@ -287,7 +287,7 @@ private fun SendPage(onBack: (() -> Unit)?) {
                             }
                         }
                         if ((shown == APPS && apps == null) || (shown != APPS && files == null)) GlassProgress(null)
-                        if (shown != APPS && !granted) WarningNote("Allow QEFTO to see your files first (on the previous screen).")
+                        if (shown != APPS && !granted) WarningNote("Allow Qefto to see your files first (on the previous screen).")
                     }
                 }
                 if (shown == APPS) items(apps.orEmpty(), key = { "a:" + it.pkg }) { app ->
@@ -314,7 +314,7 @@ private fun PickerHome(granted: Boolean, open: (String) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
         GroupLabel("Pick files")
         if (!granted) GlassPanel {
-            Note("To pick photos, videos, documents and folders, Android asks you to allow QEFTO \"All files access\". Apps need nothing. Nothing leaves the phone until you send it.")
+            Note("To pick photos, videos, documents and folders, Android asks you to allow Qefto \"All files access\". Apps need nothing. Nothing leaves the phone until you send it.")
             GlassButton("Allow in Android settings", {
                 runCatching {
                     context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))
@@ -527,7 +527,7 @@ private fun ReceivedTexts() {
                 ButtonRow {
                     GlassButton("Copy", {
                         context.getSystemService(android.content.ClipboardManager::class.java)
-                            ?.setPrimaryClip(android.content.ClipData.newPlainText("QEFTO", clip.text))
+                            ?.setPrimaryClip(android.content.ClipData.newPlainText("Qefto", clip.text))
                         toast.show("Copied")
                     }, Modifier.weight(1f), icon = R.drawable.ic_copy, kind = ButtonKind.Secondary)
                     RoomNotices.link(clip.text)?.let { url ->

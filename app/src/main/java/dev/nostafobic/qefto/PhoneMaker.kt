@@ -72,72 +72,72 @@ internal object BackgroundSteps {
     fun of(maker: PhoneMaker, context: Context): List<BackgroundStep> {
         val pkg = context.packageName
         val info = appInfo(context)
-        val recents = BackgroundStep("recents", "Lock QEFTO in recent apps",
+        val recents = BackgroundStep("recents", "Lock Qefto in recent apps",
             when (maker) {
-                PhoneMaker.Xiaomi -> "Open recent apps, press and hold QEFTO's card, then tap the lock."
-                PhoneMaker.Oppo, PhoneMaker.Realme, PhoneMaker.OnePlus -> "Open recent apps, tap ⋮ above QEFTO's card (or hold it), then tap Lock."
-                PhoneMaker.Vivo -> "Open recent apps and pull QEFTO's card down until it shows a lock."
-                PhoneMaker.Huawei, PhoneMaker.Honor -> "Open recent apps and pull QEFTO's card down until it shows a lock."
-                PhoneMaker.Samsung -> "Open recent apps, tap QEFTO's icon above its card, then Keep open."
-                else -> "Open recent apps, press and hold QEFTO's card and lock it, if your phone offers that."
+                PhoneMaker.Xiaomi -> "Open recent apps, press and hold Qefto's card, then tap the lock."
+                PhoneMaker.Oppo, PhoneMaker.Realme, PhoneMaker.OnePlus -> "Open recent apps, tap ⋮ above Qefto's card (or hold it), then tap Lock."
+                PhoneMaker.Vivo -> "Open recent apps and pull Qefto's card down until it shows a lock."
+                PhoneMaker.Huawei, PhoneMaker.Honor -> "Open recent apps and pull Qefto's card down until it shows a lock."
+                PhoneMaker.Samsung -> "Open recent apps, tap Qefto's icon above its card, then Keep open."
+                else -> "Open recent apps, press and hold Qefto's card and lock it, if your phone offers that."
             })
         return when (maker) {
             PhoneMaker.Xiaomi -> listOf(
-                BackgroundStep("autostart", "Turn on Autostart", "Lets QEFTO start again in the background to keep the cloud connected.", listOf(
+                BackgroundStep("autostart", "Turn on Autostart", "Lets Qefto start again in the background to keep the cloud connected.", listOf(
                     component("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
                     component("com.miui.securitycenter", "com.miui.powercenter.PowerSettings"))),
-                BackgroundStep("battery", "Battery saver: No restrictions", "On QEFTO's battery page, choose No restrictions.", listOf(
+                BackgroundStep("battery", "Battery saver: No restrictions", "On Qefto's battery page, choose No restrictions.", listOf(
                     component("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity")
-                        .putExtra("package_name", pkg).putExtra("package_label", "QEFTO"))),
+                        .putExtra("package_name", pkg).putExtra("package_label", "Qefto"))),
                 recents,
             )
             PhoneMaker.Oppo, PhoneMaker.Realme, PhoneMaker.OnePlus -> listOf(
-                BackgroundStep("autostart", "Allow auto launch", "Turn QEFTO on in the list of apps allowed to start on their own.", listOf(
+                BackgroundStep("autostart", "Allow auto launch", "Turn Qefto on in the list of apps allowed to start on their own.", listOf(
                     component("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
                     component("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"),
                     component("com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity"),
                     component("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"),
                     component("com.oneplus.security", "com.oneplus.security.chainlaunch.view.ChainLaunchAppListActivity"))),
-                BackgroundStep("battery", "Battery: allow background activity", "In QEFTO's App info, open Battery usage and turn on Allow background activity (and Allow auto launch if shown)."),
+                BackgroundStep("battery", "Battery: allow background activity", "In Qefto's App info, open Battery usage and turn on Allow background activity (and Allow auto launch if shown)."),
                 recents,
             )
             PhoneMaker.Vivo -> listOf(
-                BackgroundStep("autostart", "Allow background start", "Turn QEFTO on under Autostart or Background startup.", listOf(
+                BackgroundStep("autostart", "Allow background start", "Turn Qefto on under Autostart or Background startup.", listOf(
                     component("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
                     component("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"),
                     component("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"))),
-                BackgroundStep("battery", "Battery: high background power use", "In QEFTO's App info, open Battery and allow high background power use (or Don't restrict)."),
+                BackgroundStep("battery", "Battery: high background power use", "In Qefto's App info, open Battery and allow high background power use (or Don't restrict)."),
                 recents,
             )
             PhoneMaker.Huawei, PhoneMaker.Honor -> listOf(
-                BackgroundStep("autostart", "App launch: manage manually", "Find QEFTO, turn off Manage automatically, then keep Auto-launch, Secondary launch and Run in background on.", listOf(
+                BackgroundStep("autostart", "App launch: manage manually", "Find Qefto, turn off Manage automatically, then keep Auto-launch, Secondary launch and Run in background on.", listOf(
                     component("com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
                     component("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
                     component("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"),
                     component("com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity"))),
-                BackgroundStep("battery", "Battery: don't optimize", "In QEFTO's App info, open Battery and choose not to optimize or restrict it."),
+                BackgroundStep("battery", "Battery: don't optimize", "In Qefto's App info, open Battery and choose not to optimize or restrict it."),
                 recents,
             )
             PhoneMaker.Samsung -> listOf(
-                BackgroundStep("battery", "Battery: Unrestricted", "In QEFTO's App info, open Battery and choose Unrestricted."),
-                BackgroundStep("sleeping", "Not in sleeping apps", "Settings → Battery → Background usage limits: take QEFTO out of Sleeping and Deep sleeping apps, or add it to Never sleeping apps."),
+                BackgroundStep("battery", "Battery: Unrestricted", "In Qefto's App info, open Battery and choose Unrestricted."),
+                BackgroundStep("sleeping", "Not in sleeping apps", "Settings → Battery → Background usage limits: take Qefto out of Sleeping and Deep sleeping apps, or add it to Never sleeping apps."),
                 recents,
             )
             PhoneMaker.Transsion -> listOf(
-                BackgroundStep("autostart", "Allow auto-start", "Turn QEFTO on in Phone Master's auto-start list.", listOf(
+                BackgroundStep("autostart", "Allow auto-start", "Turn Qefto on in Phone Master's auto-start list.", listOf(
                     component("com.transsion.phonemaster", "com.cyin.himgr.autostart.AutoStartActivity"))),
-                BackgroundStep("battery", "Battery: don't restrict", "In QEFTO's App info, open Battery and choose not to restrict it."),
+                BackgroundStep("battery", "Battery: don't restrict", "In Qefto's App info, open Battery and choose not to restrict it."),
                 recents,
             )
             PhoneMaker.Asus -> listOf(
-                BackgroundStep("autostart", "Allow auto-start", "Turn QEFTO on in the Auto-start manager.", listOf(
+                BackgroundStep("autostart", "Allow auto-start", "Turn Qefto on in the Auto-start manager.", listOf(
                     component("com.asus.mobilemanager", "com.asus.mobilemanager.autostart.AutoStartActivity"),
                     component("com.asus.mobilemanager", "com.asus.mobilemanager.entry.FunctionActivity"))),
-                BackgroundStep("battery", "Battery: don't restrict", "In QEFTO's App info, open Battery and choose not to restrict it."),
+                BackgroundStep("battery", "Battery: don't restrict", "In Qefto's App info, open Battery and choose not to restrict it."),
                 recents,
             )
             PhoneMaker.Other -> listOf(
-                BackgroundStep("battery", "Battery: Unrestricted", "In QEFTO's App info, open Battery and choose Unrestricted (or turn off optimization)."),
+                BackgroundStep("battery", "Battery: Unrestricted", "In Qefto's App info, open Battery and choose Unrestricted (or turn off optimization)."),
             )
         }.map { if (it.key == "recents") it else it.copy(screens = it.screens + info) }
     }

@@ -45,7 +45,7 @@ internal object About {
     /** 2.1.0 rc3 list, item 1 (owner): the name and AKA stand in the card's header, so the paragraph starts with the age. */
     const val BIO = "I'm currently 19. I love technology and the way things work. " +
         "I'm always hunting for something new and interesting to learn. Part-time vibe coder, full-time tech enthusiast: " +
-        "I keep at a thing until it's exactly the way I want it, and QEFTO is one of those things. " +
+        "I keep at a thing until it's exactly the way I want it, and Qefto is one of those things. " +
         "All my projects are on my GitHub. Go have a look: no boredom, guaranteed."
 
     /** Opens [url] in the app or browser that handles it; false when nothing on the phone can. */
@@ -54,7 +54,7 @@ internal object About {
     }.getOrDefault(false)
 
     fun email(context: Context): Boolean = runCatching {
-        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$EMAIL")).putExtra(Intent.EXTRA_SUBJECT, "QEFTO")
+        context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$EMAIL")).putExtra(Intent.EXTRA_SUBJECT, "Qefto")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
     }.getOrDefault(false)
 }
@@ -72,12 +72,12 @@ internal fun AboutCards() {
     fun go(url: String, what: String) { if (!About.open(context, url)) toast.show("No app on this phone can open $what", error = true) }
     // 2.1.0 rc3 list, item 1 (owner): their logo in the header (it was a person icon), "AKA", "I made QEFTO"; the two
     // GitHub buttons one under the other, so "QEFTO's code ↗" is never cut to "QEFTO's code…" (side by side it was).
-    SectionCard("Hi, I'm Farhan", detail = "AKA ISeeBlueZz · I made QEFTO", picture = R.drawable.owner_logo) {
+    SectionCard("Hi, I'm Farhan", detail = "AKA ISeeBlueZz · I made Qefto", picture = R.drawable.owner_logo) {
         Note(About.BIO, QeftoColors.White)
-        GlassButton("QEFTO's code ↗", { go(About.REPO, "GitHub") }, Modifier.fillMaxWidth(), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
+        GlassButton("Qefto's code ↗", { go(About.REPO, "GitHub") }, Modifier.fillMaxWidth(), icon = R.drawable.ic_link, kind = ButtonKind.Secondary)
         GlassButton("My projects ↗", { go(About.PROFILE, "GitHub") }, Modifier.fillMaxWidth(), icon = R.drawable.ic_apps, kind = ButtonKind.Secondary)
     }
-    SectionCard("Support QEFTO", detail = "QEFTO is free. A tip keeps it growing.", icon = R.drawable.ic_star) {
+    SectionCard("Support Qefto", detail = "Qefto is free. A tip keeps it growing.", icon = R.drawable.ic_star) {
         Address("Binance Pay ID", About.BINANCE_PAY_ID)
         GlassDivider()
         Address("BNB Smart Chain (BEP20) · USDT and other tokens", About.BSC_ADDRESS)

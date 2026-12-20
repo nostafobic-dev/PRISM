@@ -164,7 +164,7 @@ class Part4Test {
             val response = server.post("/api/pair", obj("name" to "Old phone", "code" to access.issue("pair").code, "app" to true))
             assertEquals(409, response.responseCode)
             val message = JSONObject(response.errorStream.bufferedReader().readText()).getString("error")
-            assertTrue(message, message.startsWith("Install QEFTO on this phone"))
+            assertTrue(message, message.startsWith("Install Qefto on this phone"))
             assertTrue(access.oldPhoneAt > 0)
             // Browsers still pair with the code itself. (Its HttpOnly cookie isn't read here: once another test installed
             // QEFTO's cookie handler, the JDK hides it.)

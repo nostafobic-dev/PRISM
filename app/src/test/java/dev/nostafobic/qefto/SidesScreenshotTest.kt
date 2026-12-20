@@ -37,7 +37,7 @@ class SidesScreenshotTest {
     }
 
     private fun holdLogo(side: String = "Media") =
-        compose.onNodeWithContentDescription("QEFTO, $side side", substring = true).performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Qefto, $side side", substring = true).performTouchInput { longClick() }
 
     @Test fun sidePicker() {
         app()
@@ -50,7 +50,7 @@ class SidesScreenshotTest {
     @Test fun sidesMenuMotion() {
         app()
         compose.mainClock.autoAdvance = false
-        val logo = compose.onNodeWithContentDescription("QEFTO, Media side", substring = true)
+        val logo = compose.onNodeWithContentDescription("Qefto, Media side", substring = true)
         val bounds = logo.fetchSemanticsNode().boundsInRoot
         val root = compose.onRoot().fetchSemanticsNode().size
         logo.performTouchInput { down(center) }
@@ -64,18 +64,18 @@ class SidesScreenshotTest {
         capture("sides-hover")
         logo.performTouchInput { up() }
         compose.mainClock.advanceTimeBy(1_500)
-        compose.onNodeWithContentDescription("QEFTO, Hub side", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Qefto, Hub side", substring = true).assertExists()
     }
 
     /** beta23.1: a tap doesn't turn sides; the logo wiggles and asks to be held. */
     @Test fun tappingTheLogoAsksToHold() {
         app()
-        compose.onNodeWithContentDescription("QEFTO, Media side", substring = true).performClick()
+        compose.onNodeWithContentDescription("Qefto, Media side", substring = true).performClick()
         compose.mainClock.advanceTimeBy(300)
         compose.onNodeWithText("Hold to switch").assertExists()
         capture("sides-next")
         compose.mainClock.advanceTimeBy(2_500)
-        compose.onNodeWithContentDescription("QEFTO, Media side", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Qefto, Media side", substring = true).assertExists()
     }
 
     @Test fun turningToTheCloudSide() {

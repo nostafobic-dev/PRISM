@@ -55,9 +55,9 @@ class HubService : Service() {
         val watching = if (b == null) 0 else runtime.broadcast.activeViewers()
         if (watching > 0) {
             if (wifiLock == null) wifiLock = getSystemService(WifiManager::class.java)
-                .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "QEFTO:broadcast").apply { setReferenceCounted(false); acquire() }
+                .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "Qefto:broadcast").apply { setReferenceCounted(false); acquire() }
             if (wakeLock == null) wakeLock = getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "QEFTO:broadcast").apply { setReferenceCounted(false); acquire(6 * 3_600_000L) }
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Qefto:broadcast").apply { setReferenceCounted(false); acquire(6 * 3_600_000L) }
         } else releaseLocks()
         val text = when {
             b == null -> "Local sharing is on"
@@ -80,7 +80,7 @@ class HubService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val stop = PendingIntent.getService(this, 773, Intent(this, HubService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, "qefto_lan").setSmallIcon(R.drawable.ic_hub)
-            .setContentTitle("QEFTO Local Hub").setContentText(text).setContentIntent(open)
+            .setContentTitle("Qefto Local Hub").setContentText(text).setContentIntent(open)
             .setOnlyAlertOnce(true).setOngoing(true).addAction(Notification.Action.Builder(null, "Stop hub", stop).build()).build()
     }
 

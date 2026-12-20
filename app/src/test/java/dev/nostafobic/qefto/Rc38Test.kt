@@ -233,7 +233,7 @@ class Rc38Test {
         AppLock.processStarted(context, closedFromRecents = false)
         assertTrue(AppLock.locked.value)
         compose.setContent { AppLockGate { } }
-        waitFor("QEFTO is locked")
+        waitFor("Qefto is locked")
         val shot = frame()
         save(shot, "rc38-lock-orchid")
         // The 72 dp icon sits above the title: its tile is Velvet's (the plain mark's was the page's ink, a light tile).

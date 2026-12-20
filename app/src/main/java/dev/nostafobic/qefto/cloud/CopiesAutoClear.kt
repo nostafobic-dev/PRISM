@@ -68,7 +68,7 @@ object CopiesAutoClear {
         if (leftAt > 0 && enabled(app) && overdue(leftAt, System.currentTimeMillis())) {
             prefs.edit().remove(LEFT_AT).apply()
             val aside = CloudAccounts.all(app).flatMap { id -> moveAside(app, AccountPlace(id), tdlib = true) }
-            QeftoLog.i("storage", "QEFTO was stopped before its downloaded copies were cleared; clearing them now")
+            QeftoLog.i("storage", "Qefto was stopped before its downloaded copies were cleared; clearing them now")
             Thread({ val freed = aside.sumOf(::sizeOf); deleteTrash(app); tell(app, freed) }, "copies-clear").apply { priority = Thread.MIN_PRIORITY }.start()
         } else Thread({ deleteTrash(app) }, "copies-trash").apply { priority = Thread.MIN_PRIORITY }.start()
         app.registerActivityLifecycleCallbacks(object : Application.ActivityLifecycleCallbacks {
@@ -111,7 +111,7 @@ object CopiesAutoClear {
     internal suspend fun timerRan(context: Context) {
         if (!enabled(context) || prefs(context).getLong(LEFT_AT, 0) <= 0 || started > 0) return
         val (freed, waiting) = clear(context)
-        QeftoLog.i("storage", "Downloaded copies cleared after QEFTO left the screen: ${dev.nostafobic.qefto.StorageTidy.size(freed)}" +
+        QeftoLog.i("storage", "Downloaded copies cleared after Qefto left the screen: ${dev.nostafobic.qefto.StorageTidy.size(freed)}" +
             if (waiting) " (an account still busy keeps its own for now)" else "")
         if (waiting) schedule(context, AFTER_MINUTES) else prefs(context).edit().remove(LEFT_AT).apply()
     }

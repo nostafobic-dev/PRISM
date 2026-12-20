@@ -124,17 +124,17 @@ class Rc13Test {
         }
         compose.waitForIdle()
         fun shows(text: String) = compose.onAllNodes(androidx.compose.ui.test.hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
-        assertTrue(shows("This phone limits QEFTO in the background"))
-        assertTrue(shows("Let QEFTO run in the background"))
+        assertTrue(shows("This phone limits Qefto in the background"))
+        assertTrue(shows("Let Qefto run in the background"))
         shot("rc13-folder-backup-limited")
-        compose.onNode(androidx.compose.ui.test.hasText("Let QEFTO run in the background")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        compose.onNode(androidx.compose.ui.test.hasText("Let Qefto run in the background")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
-        assertTrue("the background guide opens", shows("Keep QEFTO connected"))
+        assertTrue("the background guide opens", shows("Keep Qefto connected"))
         // Allowed: the note goes once QEFTO is back in front.
         power.setIgnoringBatteryOptimizations(compose.activity.packageName, true)
         compose.onNode(androidx.compose.ui.test.hasText("Done")).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitForIdle()
-        assertFalse(shows("This phone limits QEFTO in the background"))
+        assertFalse(shows("This phone limits Qefto in the background"))
     }
 
     private fun shot(name: String) {

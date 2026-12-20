@@ -417,14 +417,14 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
         }) {
             QeftoText(node.name, style = Qefto.type.headline, maxLines = 2)
             if (here != null) Note("${Formatter.formatShortFileSize(context, node.size)} · already in ${prefs.destination.label} / Cloud, so it opens from there.")
-            else Note("${Formatter.formatShortFileSize(context, node.size)}. QEFTO can't show this kind of file itself, so it's saved in ${prefs.destination.label} / Cloud and opens in another app when it's here. Its progress shows on Backup.")
+            else Note("${Formatter.formatShortFileSize(context, node.size)}. Qefto can't show this kind of file itself, so it's saved in ${prefs.destination.label} / Cloud and opens in another app when it's here. Its progress shows on Backup.")
         }
     }
     external?.let { node ->
         GlassDialog({ external = null }, "Open in another app?", actions = {
             GlassButton("Cancel", { external = null }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
             GlassButton("Open", { external = null; openExternally(node) }, kind = ButtonKind.Primary)
-        }) { Note("QEFTO can't show this kind of file itself. Opening it gives the other app a decrypted copy, which stays on this phone until the Safe locks.") }
+        }) { Note("Qefto can't show this kind of file itself. Opening it gives the other app a decrypted copy, which stays on this phone until the Safe locks.") }
     }
 }
 

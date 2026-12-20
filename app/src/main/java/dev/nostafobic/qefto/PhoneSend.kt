@@ -148,7 +148,7 @@ internal object PhoneSend {
 
     const val WRONG_CODE = "That code didn't work. The other phone now shows a new code: type that one."
     const val NOT_PROVED = "The other phone couldn't prove it shows this code. Check both phones are on the same network and connect again."
-    const val OLD_HUB = "Install QEFTO on the other phone. It runs PRISM, QEFTO's old name, which doesn't know the safer way phones pair now."
+    const val OLD_HUB = "Install Qefto on the other phone. It runs PRISM, Qefto's old name, which doesn't know the safer way phones pair now."
 
     private class Step(val json: JSONObject, val chain: Array<out java.security.cert.Certificate>)
 
@@ -158,7 +158,7 @@ internal object PhoneSend {
             override fun checkClientTrusted(chain: Array<out java.security.cert.X509Certificate>, authType: String) =
                 throw java.security.cert.CertificateException("Not a client.")
             override fun checkServerTrusted(chain: Array<out java.security.cert.X509Certificate>, authType: String) {
-                if (!HubPake.signed(chain)) throw java.security.cert.CertificateException("Not a QEFTO hub's certificate.")
+                if (!HubPake.signed(chain)) throw java.security.cert.CertificateException("Not a Qefto hub's certificate.")
             }
             override fun getAcceptedIssuers(): Array<java.security.cert.X509Certificate> = emptyArray()
         }

@@ -84,7 +84,7 @@ internal fun Cloud.source(uri: Uri, name: String = name(uri), sourceId: String? 
     val (w, h, duration) = if (visual) dimensions(uri, mime) else Triple(0, 0, 0L)
     return CloudSource(
         name, size(uri) ?: -1, mime, modified,
-        open = { context.contentResolver.openInputStream(uri) ?: throw CloudTransferException("QEFTO can't read $name.") },
+        open = { context.contentResolver.openInputStream(uri) ?: throw CloudTransferException("Qefto can't read $name.") },
         // beta43: a song's preview is the cover in its tags.
         thumbnail = if (visual) ({ preview(uri, mime) }) else if (mime.startsWith("audio/")) ({
             runCatching { MediaMetadataRetriever().use { r -> r.setDataSource(context, uri); r.embeddedPicture } }.getOrNull()?.let(::coverPreview)

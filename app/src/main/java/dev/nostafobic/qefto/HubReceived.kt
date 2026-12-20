@@ -74,7 +74,7 @@ internal class HubReceived(context: Context) : ReceivedPlace {
                     if (pending) resolver.delete(uri, null, null)
                 }
             }
-            QeftoLog.i("hub", "Removed a received file left half-written when QEFTO closed")
+            QeftoLog.i("hub", "Removed a received file left half-written when Qefto closed")
         }
     }
 }

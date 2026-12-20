@@ -216,7 +216,7 @@ class Beta76Test {
         var current = Side.Media
         for ((side, tabs) in sides) {
             if (side != current) { switchSide(current, side); current = side }
-            compose.onNodeWithContentDescription("QEFTO, ${side.title} side", substring = true).assertExists()
+            compose.onNodeWithContentDescription("Qefto, ${side.title} side", substring = true).assertExists()
             for (tab in tabs) {
                 compose.onAllNodesWithContentDescription(tab.label, substring = true).fetchSemanticsNodes().let { assertTrue("${side.title} › ${tab.label} has a tab", it.isNotEmpty()) }
                 compose.onAllNodesWithContentDescription(tab.label, substring = true)[0].performClick()
@@ -230,7 +230,7 @@ class Beta76Test {
 
     /** Hold the logo and pick another side, as the owner switches sides. */
     private fun switchSide(from: Side, to: Side) {
-        compose.onNodeWithContentDescription("QEFTO, ${from.title} side", substring = true).performTouchInput { longClick() }
+        compose.onNodeWithContentDescription("Qefto, ${from.title} side", substring = true).performTouchInput { longClick() }
         compose.mainClock.advanceTimeBy(900)
         compose.onAllNodesWithContentDescription(to.title).fetchSemanticsNodes()
         val pieces = compose.onAllNodesWithContentDescription(to.title)

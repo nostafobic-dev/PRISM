@@ -203,7 +203,7 @@ object CloudCrypto {
      */
     fun decrypt(fileKey: ByteArray, input: InputStream, output: OutputStream): Long {
         val header = ByteArray(HEADER_BYTES)
-        if (readFully(input, header) != HEADER_BYTES || !header.copyOfRange(0, 4).contentEquals(MAGIC)) throw CloudLockedException("Not a QEFTO Cloud file.")
+        if (readFully(input, header) != HEADER_BYTES || !header.copyOfRange(0, 4).contentEquals(MAGIC)) throw CloudLockedException("Not a Qefto Cloud file.")
         if (header[4].toInt() != FORMAT || header[5].toInt() != SEGMENT_LOG2) throw CloudLockedException("Unsupported file format.")
         val prefix = header.copyOfRange(6, 13)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -355,7 +355,7 @@ data class Keychain(val kdf: CloudCrypto.Kdf, val byPassphrase: ByteArray, val b
 
         fun read(json: String): Keychain {
             val o = JSONObject(json)
-            require(o.getInt("v") == 1) { "This cloud was made by a newer QEFTO. Update QEFTO to open it." }
+            require(o.getInt("v") == 1) { "This cloud was made by a newer Qefto. Update Qefto to open it." }
             val purpose = o.optString("purpose", PURPOSE)
             require(purpose == PURPOSE || purpose == SAFE_PURPOSE) { "Unknown keychain." }
             return Keychain(CloudCrypto.Kdf.read(o.getJSONObject("kdf")), CloudCrypto.unb64(o.getString("pass")),

@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -38,11 +37,17 @@ import kotlinx.coroutines.launch
 
 internal val QeftoLettering = FontFamily(Font(R.font.qefto_inlay))
 
+/**
+ * What the lettering spells. The logo keeps the capitals (N-342 Q1 A): the Inlay face is cut for these five characters
+ * only, so it never reads [R.string.app_name], which is the word "Qefto".
+ */
+internal const val QEFTO_LOGO = "QEFTO"
+
 /** The custom QEFTO lettering is cut for these five logo characters only. Flat ink, like the mark. */
 @Composable
 internal fun QeftoWordmark(modifier: Modifier = Modifier, fontSize: TextUnit = 26.sp, color: Color = QeftoColors.White) {
     BasicText(
-        text = stringResource(R.string.app_name),
+        text = QEFTO_LOGO,
         modifier = modifier,
         maxLines = 1,
         softWrap = false,
@@ -120,7 +125,7 @@ internal fun QeftoIntro(look: QeftoLook, onPrepare: () -> Unit, onFinish: () -> 
         val style = remember(look) { IntroStyle.of(look) }
         val measurer = rememberTextMeasurer(cacheSize = 0)
         val density = LocalDensity.current
-        val name = stringResource(R.string.app_name)
+        val name = QEFTO_LOGO
         val kit = remember(look, density, name) {
             val classic = style == IntroStyle.Light || style == IntroStyle.Dark
             val face = if (classic) TextStyle(fontFamily = QeftoLettering, fontSize = style.wordSize)
@@ -128,7 +133,7 @@ internal fun QeftoIntro(look: QeftoLook, onPrepare: () -> Unit, onFinish: () -> 
             IntroKit(style, look.palette, name.map { measurer.measure(it.toString(), face, softWrap = false, maxLines = 1) },
                 with(density) { style.tracking.toPx() })
         }
-        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = opacity.value }.semantics { contentDescription = "QEFTO opening animation" }) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = opacity.value }.semantics { contentDescription = "Qefto opening animation" }) {
             drawIntro(kit, clock.value)
         }
     }

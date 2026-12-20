@@ -74,7 +74,7 @@ private data class Slide(val title: String, val text: String, val art: @Composab
 internal fun WelcomeTour(done: () -> Unit) {
     val slides = remember {
         listOf(
-            Slide("Welcome to QEFTO", "One app with four sides. Hold the QEFTO logo at the top, then slide to the side you want and let go.") { MarkArt(it) },
+            Slide("Welcome to Qefto", "One app with four sides. Hold the Qefto logo at the top, then slide to the side you want and let go.") { MarkArt(it) },
             Slide("Media", "Paste a link from YouTube, Instagram, Facebook and more. Pick the quality, follow the queue, and play everything in your library.") {
                 OrbitArt(R.drawable.ic_download, listOf(R.drawable.ic_queue, R.drawable.ic_library, R.drawable.ic_play), it)
             },

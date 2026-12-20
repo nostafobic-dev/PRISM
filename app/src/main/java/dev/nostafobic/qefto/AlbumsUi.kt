@@ -164,7 +164,7 @@ private fun AlbumsBody(work: PhotoAlbums.Work, cards: List<AlbumCard>, where: St
                 }
                 SectionTitle("Sort into albums", "Selfies, people, pets, food, nature, places, things, documents and screenshots.", Modifier.weight(1f))
             }
-            Note("QEFTO looks at each photo $where. Nothing is sent anywhere to recognise them, and you can move, rename or hide albums.")
+            Note("Qefto looks at each photo $where. Nothing is sent anywhere to recognise them, and you can move, rename or hide albums.")
             GlassButton("Sort photos", onSort, Modifier.fillMaxWidth(), icon = R.drawable.ic_albums, kind = ButtonKind.Primary)
         }
         is PhotoAlbums.Work.Sorting -> GlassPanel {
@@ -175,7 +175,7 @@ private fun AlbumsBody(work: PhotoAlbums.Work, cards: List<AlbumCard>, where: St
             }
             GlassProgress(if (work.total > 0) work.done.toFloat() / work.total else null, Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                Note("Albums fill in as it goes. You can keep using QEFTO.", modifier = Modifier.weight(1f))
+                Note("Albums fill in as it goes. You can keep using Qefto.", modifier = Modifier.weight(1f))
                 GlassButton("Stop", onStop, icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
             }
         }
@@ -338,8 +338,8 @@ internal fun PhotoAlbumsSettings(side: PhotoAlbums.Side, sortAgain: (() -> Unit)
     val sorted = remember(version) { shelf.sortedCount() }
     dev.nostafobic.qefto.design.SectionCard("Photo albums", detail = if (work == PhotoAlbums.Work.Off) "Off" else "On · ${itemsLabel(sorted)} sorted",
         icon = R.drawable.ic_albums) {
-        Note(if (side == PhotoAlbums.Side.Phone) "Photos are recognised on this phone; what QEFTO saw is kept in its private storage here. New photos are sorted as they arrive, even while QEFTO is closed."
-            else "Photos are recognised on this phone from their small previews; what QEFTO saw is kept here, encrypted. The Safe is never sorted.")
+        Note(if (side == PhotoAlbums.Side.Phone) "Photos are recognised on this phone; what Qefto saw is kept in its private storage here. New photos are sorted as they arrive, even while Qefto is closed."
+            else "Photos are recognised on this phone from their small previews; what Qefto saw is kept here, encrypted. The Safe is never sorted.")
         if (work != PhotoAlbums.Work.Off) dev.nostafobic.qefto.design.ButtonRow {
             if (sortAgain != null) GlassButton("Sort again", sortAgain, Modifier.weight(1f), icon = R.drawable.ic_albums, kind = ButtonKind.Secondary)
             GlassButton("Forget albums", { forgetting = true }, Modifier.weight(1f), icon = R.drawable.ic_trash, kind = ButtonKind.Danger)
@@ -352,5 +352,5 @@ internal fun PhotoAlbumsSettings(side: PhotoAlbums.Side, sortAgain: (() -> Unit)
             PhotoAlbums.forget(context, side)
             toast.show("Albums are off. Your photos weren't touched.")
         }, kind = ButtonKind.Danger)
-    }) { Note("Albums turn off and what QEFTO sorted here is deleted, with your moves. Your photos stay where they are. Sort photos turns them on again.") }
+    }) { Note("Albums turn off and what Qefto sorted here is deleted, with your moves. Your photos stay where they are. Sort photos turns them on again.") }
 }

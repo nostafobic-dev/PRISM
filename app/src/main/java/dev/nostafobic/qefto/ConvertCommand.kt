@@ -45,7 +45,7 @@ data class MediaProbe(
 
 /** Problems that are known before FFmpeg runs, each with a message a person can act on (audit F-04). */
 sealed class ConvertProblem(message: String) : IOException(message) {
-    class Unsupported : ConvertProblem("QEFTO can't read this file type. ${ConvertCommand.ACCEPTED_TEXT}")
+    class Unsupported : ConvertProblem("Qefto can't read this file type. ${ConvertCommand.ACCEPTED_TEXT}")
     class Failed(detail: String) : ConvertProblem(detail.ifBlank { "FFmpeg couldn't convert this file." })
 }
 

@@ -140,7 +140,7 @@ object PhotoAlbums {
             catch (e: CancellationException) { throw e }
             catch (e: Throwable) {
                 dev.nostafobic.qefto.QeftoLog.w("photos", "sorting stopped: ${e.javaClass.simpleName}")
-                shelf.workState.value = Work.Failed("QEFTO couldn't sort these photos on this phone.")
+                shelf.workState.value = Work.Failed("Qefto couldn't sort these photos on this phone.")
             }
         }
     }
@@ -231,7 +231,7 @@ object PhotoAlbums {
             catch (e: Throwable) {
                 if (e is CancellationException) throw e
                 dev.nostafobic.qefto.QeftoLog.w("photos", "image model unavailable: ${e.javaClass.simpleName}")
-                shelf.workState.value = Work.Failed("This phone can't run QEFTO's image model.")
+                shelf.workState.value = Work.Failed("This phone can't run Qefto's image model.")
                 return
             }
         var done = 0

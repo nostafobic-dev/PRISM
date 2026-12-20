@@ -130,7 +130,7 @@ internal data class DownloadNotice(
             val current = jobs.firstOrNull { it.state == JobState.DOWNLOADING || it.state == JobState.PROCESSING }
                 ?: jobs.firstOrNull { it.addingCaptions }
             val waiting = jobs.count { it.id != current?.id && it.state == JobState.QUEUED && it.plan.notBefore <= now }
-            if (current == null) return DownloadNotice(null, "QEFTO", if (waiting > 0) "Starting the next download" else "Preparing downloads",
+            if (current == null) return DownloadNotice(null, "Qefto", if (waiting > 0) "Starting the next download" else "Preparing downloads",
                 (waiting - 1).coerceAtLeast(0), null, false)
             val title = current.plan.title.ifBlank { "Shared link" }
             return when {

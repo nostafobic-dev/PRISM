@@ -86,7 +86,7 @@ function pairFirst(text) {
 
 async function boot() {
   show("loading");
-  if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) return ended("This isn't a QEFTO broadcast page.", "Not a broadcast");
+  if (!/^[A-Za-z0-9_-]{8,40}$/.test(id)) return ended("This isn't a Qefto broadcast page.", "Not a broadcast");
   // Joining is the browser's pairing: no code to type. Opening the page again keeps this browser's one place.
   try { enter(await api("/join", {method: "POST", body: "{}"})); } catch (e) {
     if (e.status === 401) return pairFirst();
@@ -703,7 +703,7 @@ async function readTracks(item) {
 }
 /** Subtitles inside the video: the host phone turns them into WebVTT (a few seconds the first time). */
 function loadInsideSubtitle(t) {
-  if (!t.text) return toast("These subtitles are pictures, which a browser can't show. QEFTO's app can.", "cc");
+  if (!t.text) return toast("These subtitles are pictures, which a browser can't show. Qefto's app can.", "cc");
   const item = queue[index]; if (!item) return;
   const track = document.createElement("track");
   track.kind = "subtitles"; track.label = t.label; track.id = "inside-" + t.n;
@@ -836,9 +836,9 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && (l
 // Media Session: lock screen / notification controls and background audio.
 function sessionMetadata(item) {
   if (!("mediaSession" in navigator)) return;
-  if (party) { navigator.mediaSession.metadata = new MediaMetadata({title: item.name, artist: (state?.title || "QEFTO") + " · LIVE"}); return; }
+  if (party) { navigator.mediaSession.metadata = new MediaMetadata({title: item.name, artist: (state?.title || "Qefto") + " · LIVE"}); return; }
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: item.name, artist: state?.title || "QEFTO broadcast", album: item.folder || "QEFTO",
+    title: item.name, artist: state?.title || "Qefto broadcast", album: item.folder || "Qefto",
     artwork: [{src: thumbUrl(item), sizes: "480x480", type: "image/jpeg"}],
   });
   const handlers = {
@@ -891,7 +891,7 @@ function startLive(data) {
   if (!liveSupported()) {
     // beta71 (N-161): browsers only decode a live screen on an encrypted page; on plain http:// say so and how.
     by("media-error").textContent = !window.isSecureContext
-      ? "Browsers show a live screen only on an encrypted page. Watch it in the QEFTO app, or open the hub with https:// (Hub › Browser setup on the phone shows how)."
+      ? "Browsers show a live screen only on an encrypted page. Watch it in the Qefto app, or open the hub with https:// (Hub › Browser setup on the phone shows how)."
       : "This browser can't show a live screen. Use a recent Chrome, Edge, Firefox or Safari (16.4 or newer).";
     by("media-error").hidden = false; return;
   }

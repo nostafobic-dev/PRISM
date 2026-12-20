@@ -162,7 +162,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         runCatching { consent.launch(manager.createScreenCaptureIntent()) }.onFailure { toast.show("This phone can't share its screen.", error = true) }
     }
     val soundPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (!granted) { sound = false; toast.show("Sound stays off. QEFTO needs permission to capture what other apps play.") }
+        if (!granted) { sound = false; toast.show("Sound stays off. Qefto needs permission to capture what other apps play.") }
         askScreen()
     }
     fun startCast() {
@@ -249,7 +249,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                 GlassSegmented(listOf(MODE_FILES to "Files", MODE_SCREEN to "Screen"), mode, { mode = it }, Modifier.fillMaxWidth())
                 GlassField(title, { title = it.take(80) }, label = "Title", placeholder = if (mode == MODE_SCREEN) "My screen" else "Movie night")
                 // beta69 (owner): no links or viewer codes; only devices connected to this hub can watch.
-                Note("Only devices connected to this hub can watch: QEFTO phones in Hub › Broadcast › Watch, browsers in the hub page's Broadcast tab. You see everyone and can remove them.")
+                Note("Only devices connected to this hub can watch: Qefto phones in Hub › Broadcast › Watch, browsers in the hub page's Broadcast tab. You see everyone and can remove them.")
                 GlassSelect("Viewers at once", maxViewers, listOf("2", "4", "8", "16", "32").map { it to "Up to $it" }, { maxViewers = it })
                 if (mode == MODE_SCREEN) {
                     GlassSelect("Quality", quality, CastQuality.entries.map { it.name to it.label }, { quality = it })
@@ -314,7 +314,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                     }
                 }
                 if (!broadcast.live) PartyPanel(runtime.broadcast, broadcast, tick)
-                Note(if (broadcast.live) "You can leave QEFTO and use any app: viewers see it live until you stop sharing."
+                Note(if (broadcast.live) "You can leave Qefto and use any app: viewers see it live until you stop sharing."
                     else "You can leave this screen or lock the phone; the broadcast keeps running until you stop it.")
             }
         }

@@ -1,16 +1,16 @@
-# QEFTO 2.1.0 release notes
+# Qefto 2.1.0 release notes
 
 > **Draft, as of 2.1.0-rc5 (2026-12-20).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc5). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
-**PRISM is now QEFTO.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so QEFTO installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: QEFTO opens the "PRISM Cloud" channel with the same passphrase and renames it "QEFTO Cloud". A phone still on PRISM can't join a QEFTO hub (it's told to install QEFTO), and the other way round.
+**PRISM is now Qefto.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so Qefto installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: Qefto opens the "PRISM Cloud" channel with the same passphrase and renames it "Qefto Cloud". A phone still on PRISM can't join a Qefto hub (it's told to install Qefto), and the other way round.
 
-QEFTO 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
+Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 
 ## New
 
-- **Clear copies after I leave** (Cloud → Settings → This phone, off by default). Downloaded copies of cloud files (videos you played, files you opened) are cleared 10 minutes after you leave QEFTO. Files you saved to your phone are never touched. If Android stops QEFTO first, the copies are cleared the next time it starts, and QEFTO tells you. With it off, QEFTO keeps up to 512 MB of copies, as before.
+- **Clear copies after I leave** (Cloud → Settings → This phone, off by default). Downloaded copies of cloud files (videos you played, files you opened) are cleared 10 minutes after you leave Qefto. Files you saved to your phone are never touched. If Android stops Qefto first, the copies are cleared the next time it starts, and Qefto tells you. With it off, Qefto keeps up to 512 MB of copies, as before.
 - **Forgot your Telegram password?** The two-step verification step can now reset it with a code from Telegram, sent to your recovery email.
-- **About** (You → About): who makes QEFTO, its source code, how to support it and how to get in touch.
+- **About** (You → About): who makes Qefto, its source code, how to support it and how to get in touch.
 - **Pull to refresh on Cloud → Settings.**
 - **One progress mark for everything that takes time.** Copies, moves, deletes, downloads, uploads, backups and files between devices all show in one round mark at the top. Tap it for a window with every task, how far it is and Cancel (or Cancel all). A task you start first shows a small pop-up with its progress, Hide and Cancel.
 - **The Hub mark shows the hub's activity** (sending, receiving, live), and holding it opens a window with the hub's address, devices and broadcast, and its main buttons.
@@ -19,20 +19,20 @@ QEFTO 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **The player moves like YouTube's.** Swipe the picture down and it follows your finger into the box in the bottom corner, getting smaller and rounder in one move as the app comes out of the dark; tap or swipe up the box and it grows straight back. Pull the page down by its title for full screen upright. A wide video's page goes dark before the screen turns, so there's no white flash. A fifth of the way is enough for each swipe; changing your mind half-way takes you back.
 - **Previous and Next** sit beside play/pause (a double tap still skips 10 seconds), and "Resumed at … · Start over" sits on the time's row.
 - **Phones pair by proving the code.** Typing a hub's address is now as safe as scanning its QR code, with no fingerprint to compare. The hub also has a name on your network, `qefto.local`, and a new default port, 31125.
-- **Tips.** A short walk the first time you open each side, a small pointer the first time something new is on screen, cards in a few pages, and now and then a tip about something QEFTO can do, never for what you already use. Guide takes you there and rings the spot; You → Tips turns them all off.
+- **Tips.** A short walk the first time you open each side, a small pointer the first time something new is on screen, cards in a few pages, and now and then a tip about something Qefto can do, never for what you already use. Guide takes you there and rings the spot; You → Tips turns them all off.
 - **Modern fonts** for Matcha and Murano (their serif titles looked old).
-- **Effects** (You → Style): **Auto** (the default), **High**, **Balanced** or **Basic**. Auto lowers the costly glass effects (live blur, shadows, light edges) when QEFTO's frames are slow to draw, the phone runs hot, memory is low or battery saver is on, and raises them again once things are smooth; the other three keep the level you pick. Basic has no live blur anywhere.
+- **Effects** (You → Style): **Auto** (the default), **High**, **Balanced** or **Basic**. Auto lowers the costly glass effects (live blur, shadows, light edges) when Qefto's frames are slow to draw, the phone runs hot, memory is low or battery saver is on, and raises them again once things are smooth; the other three keep the level you pick. Basic has no live blur anywhere.
 - **Show the walks again** (You → Tips) brings back each side's first-visit walk.
 - **The cloud mark on videos and photos.** Files › Videos and Images show which ones are already in your cloud, as documents did.
-- **Your cloud is called QEFTO Cloud.** Once QEFTO opens it, the "PRISM Cloud" channel is renamed "QEFTO Cloud" and its description says QEFTO. A name or description you gave it yourself stays, and PRISM still finds the renamed channel.
+- **Your cloud is called Qefto Cloud.** Once Qefto opens it, the "PRISM Cloud" channel is renamed "Qefto Cloud" and its description says Qefto. A name or description you gave it yourself stays, and PRISM still finds the renamed channel.
 
 ### A calmer, more consistent look
 
-- **New night themes.** Night has six themes, like the day: Dark and five new ones, **Orchid**, **Cobalt**, **Espresso**, **Radar** and **Jade**, each a dark page with light cards (dark words on them) and one bold colour for buttons. Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate are gone (QEFTO opens in Dark if one was yours). Calmer status colours, and the Safe card is a plain card with a coloured lock in every theme.
-- **Fewer day themes:** Crema and Gallery are gone (QEFTO opens in Light if one was yours). Day has Light, Linen, Matcha, Zest, Murano and Pitlane.
+- **New night themes.** Night has six themes, like the day: Dark and five new ones, **Orchid**, **Cobalt**, **Espresso**, **Radar** and **Jade**, each a dark page with light cards (dark words on them) and one bold colour for buttons. Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate are gone (Qefto opens in Dark if one was yours). Calmer status colours, and the Safe card is a plain card with a coloured lock in every theme.
+- **Fewer day themes:** Crema and Gallery are gone (Qefto opens in Light if one was yours). Day has Light, Linen, Matcha, Zest, Murano and Pitlane.
 - **Changing the theme:** the theme's card lifts out of You and opens over the screen into the new theme.
 - **Buttons are rounded rectangles in frosted glass**, not bubbles: pressing tints them with a ripple from your finger instead of a squish and a pop; icon buttons are rounded squares; the main button stays solid in your theme's bold colour.
-- **Blur behind pop-ups** stays while you're away from QEFTO and comes back without a flash; a pop-up over another blurs that one.
+- **Blur behind pop-ups** stays while you're away from Qefto and comes back without a flash; a pop-up over another blurs that one.
 - **Soft edges** where content scrolls inside a box (pop-ups, the player's page, the hub and jobs windows, folder lists).
 - **The spotlight** in walks and Guide is a soft white ring glowing in your theme's colour, a circle round a tab; **the jobs mark** grows in and fades out where it stands.
 - **Still pages.** No more moving glows or sheen behind the pages, in any theme. Night themes have no paper texture; by day it's finer and fainter.
@@ -46,16 +46,16 @@ QEFTO 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 ## Fixed
 
 - **Sign-in:** after a wrong two-step password you can go **Back** to the phone number and use another account.
-- **Folder backup with two Telegram accounts:** folders backed up to the account that isn't on screen now go up by themselves in the background, as they do with one account. They no longer wait until you open QEFTO.
+- **Folder backup with two Telegram accounts:** folders backed up to the account that isn't on screen now go up by themselves in the background, as they do with one account. They no longer wait until you open Qefto.
 - **Permissions update by themselves:** after you allow All files access in Android's settings, Folder backup and Free up space see it as soon as you return.
 - **Pull to refresh shows it worked:** the page fades and comes back with what's new, and the Cloud card's count runs again, even when nothing changed.
-- **Themes:** in System mode, changing the theme that isn't showing no longer asks to change the app icon. In Day mode, changing the night theme no longer switches QEFTO to night.
+- **Themes:** in System mode, changing the theme that isn't showing no longer asks to change the app icon. In Day mode, changing the night theme no longer switches Qefto to night.
 - **Video player:** the lock's swipe-to-unlock follows night themes' colour too, not only day themes'.
 - **Offline cloud videos** minimize into the video box, not the audio bar.
 - **Smoother moves:** opening Download from the "Copied link" notice no longer leaves the old side on screen for a second, and the Hub mark slides smoothly when the receive ring finishes.
-- **Blur:** a sheet's blurred background stays blurred after Android's folder picker (or another app) opens over QEFTO.
+- **Blur:** a sheet's blurred background stays blurred after Android's folder picker (or another app) opens over Qefto.
 - **Cloud card:** the Folder button is gone (make folders in the cloud's explorer). Upload and Sync have more room.
-- **No more red dot for work that's running:** a backup or download no longer leaves a red dot by the QEFTO logo on every side. Red dots only mark what waits for you.
+- **No more red dot for work that's running:** a backup or download no longer leaves a red dot by the Qefto logo on every side. Red dots only mark what waits for you.
 - **Video player:** seeking by swipe or double tap shows only the loading mark, without the controls flashing, and taps after a double tap keep skipping.
 - **Video player:** an upright video's box no longer flies to the top and vanishes when you minimize it; the box's way back to the page doesn't pause or jump; the picture's edge doesn't shimmer when you pull it down in full screen; paused, a tap hides the controls; on the page, swipes never change brightness or volume, and in full screen those are the outer quarter each side.
 - **Pull to refresh:** the page takes no taps while it refreshes; the bars still work.
@@ -67,4 +67,4 @@ QEFTO 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 
 ## Install
 
-Download `QEFTO-2.1.0-…-arm64-v8a.apk` (or the universal APK if you're not sure) and install it. It installs beside PRISM, signed with the same key; once QEFTO has your cloud, you can uninstall PRISM. Android 11 or newer.
+Download `QEFTO-2.1.0-…-arm64-v8a.apk` (or the universal APK if you're not sure) and install it. It installs beside PRISM, signed with the same key; once Qefto has your cloud, you can uninstall PRISM. Android 11 or newer.

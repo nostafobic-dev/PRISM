@@ -234,7 +234,7 @@ internal class NameResponder(private val context: Context?, private val port: In
     }
 
     private fun run() {
-        lock = context?.applicationContext?.getSystemService(WifiManager::class.java)?.createMulticastLock("QEFTO:hub-name")
+        lock = context?.applicationContext?.getSystemService(WifiManager::class.java)?.createMulticastLock("Qefto:hub-name")
             ?.apply { setReferenceCounted(false); runCatching { acquire() } }
         val at = InetSocketAddress(port) // before apply: inside it, `port` would be the socket's own (-1)
         val s = MulticastSocket(null).apply { reuseAddress = true; timeToLive = 255; bind(at) }

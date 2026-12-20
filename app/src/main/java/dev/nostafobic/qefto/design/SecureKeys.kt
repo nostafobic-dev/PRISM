@@ -231,7 +231,7 @@ fun SecureKeyboard(
             else SideKey("ABC", "Letters", Modifier.weight(1.5f), keyShape, sideColor) { layer = Layer.Letters }
             CharKey(',', false, keyShape, letterColor) { onKey(',') }
             Key("Space", Modifier.weight(4.5f).height(KEY_HEIGHT), keyShape, letterColor, { onKey(' ') }) {
-                QeftoText("QEFTO keyboard", style = Qefto.type.caption, color = QeftoColors.Muted)
+                QeftoText("Qefto keyboard", style = Qefto.type.caption, color = QeftoColors.Muted)
             }
             CharKey('.', false, keyShape, letterColor) { onKey('.') }
             Key(doneLabel, Modifier.weight(1.5f).height(KEY_HEIGHT), keyShape, if (doneEnabled) QeftoColors.Accent else sideColor, { if (doneEnabled) onDone() }) {

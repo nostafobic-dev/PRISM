@@ -161,7 +161,7 @@ internal fun AccountsSheet(dismiss: () -> Unit, add: (() -> Unit)? = null) {
         if (add != null && accounts.size < CloudAccounts.MAX)
             GlassButton("Add account", { dismiss(); add() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_add, kind = ButtonKind.Secondary)
         Note(if (accounts.size < CloudAccounts.MAX) "Each account has its own cloud, Safe and passphrase. Up to ${CloudAccounts.MAX} accounts."
-            else "Each account has its own cloud, Safe and passphrase. ${CloudAccounts.MAX} accounts is the most QEFTO keeps.")
+            else "Each account has its own cloud, Safe and passphrase. ${CloudAccounts.MAX} accounts is the most Qefto keeps.")
     }
 }
 
@@ -238,7 +238,7 @@ internal fun AccountRow(id: String, shown: Boolean, onClick: () -> Unit) {
  */
 internal fun addAccount(context: Context, toast: ToastState?): String? {
     val id = CloudAccounts.add(context)
-    if (id == null) { toast?.show("QEFTO keeps up to ${CloudAccounts.MAX} accounts. Sign out of one first.", error = true); return null }
+    if (id == null) { toast?.show("Qefto keeps up to ${CloudAccounts.MAX} accounts. Sign out of one first.", error = true); return null }
     CloudAccounts.show(context, id)
     Cloud.of(context, id).connect()
     return id
@@ -379,10 +379,10 @@ internal fun SendToAccount(cloud: Cloud, request: SendRequest, close: () -> Unit
             }
         }, kind = ButtonKind.Primary)
     }) {
-        Note(if (request.copy) "QEFTO downloads each file to this phone and uploads it to $name's cloud, encrypted with its key. This account keeps its own."
-            else "QEFTO downloads each file to this phone, uploads it to $name's cloud encrypted with its key, and only then deletes it from this account.")
+        Note(if (request.copy) "Qefto downloads each file to this phone and uploads it to $name's cloud, encrypted with its key. This account keeps its own."
+            else "Qefto downloads each file to this phone, uploads it to $name's cloud encrypted with its key, and only then deletes it from this account.")
         if (plain) dev.nostafobic.qefto.design.WarningNote("The folder you picked keeps files as they are: they won't be encrypted in $name's cloud.")
-        if (files.isNotEmpty()) Note("${if (files.size == 1) "1 file" else "${files.size} files"}, ${android.text.format.Formatter.formatShortFileSize(context, files.sumOf { it.size })}: it takes about as long as downloading and uploading ${if (files.size == 1) "it" else "them"}. It carries on if you leave this screen or QEFTO.")
+        if (files.isNotEmpty()) Note("${if (files.size == 1) "1 file" else "${files.size} files"}, ${android.text.format.Formatter.formatShortFileSize(context, files.sumOf { it.size })}: it takes about as long as downloading and uploading ${if (files.size == 1) "it" else "them"}. It carries on if you leave this screen or Qefto.")
         Note("A file that can't go stays where it was. Folders come along with what's inside.")
     }
 }

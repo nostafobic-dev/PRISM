@@ -151,7 +151,7 @@ internal object SeekFix {
                 }
                 val stem = (original?.nameWithoutExtension ?: name.substringBeforeLast('.')).ifBlank { "video" }
                 val saved = GrabFiles.publish(context, output, Destination().forMedia(audio = false), "$stem (fixed).$ext")
-                QeftoLog.i("player", "Saved an indexed copy of a video QEFTO can't change in place")
+                QeftoLog.i("player", "Saved an indexed copy of a video Qefto can't change in place")
                 return saved.uri
             } finally { output.delete() }
         } finally { work.deleteRecursively() }

@@ -318,7 +318,7 @@ class Part5Test {
 
     @Test fun noTipOnTheFirstLaunchTheBackupTipOnTheSecond() {
         assertNull(Tips.choose(Tips.all, TipFacts(), TipBook(), 1, noon))
-        assertEquals("Did you know QEFTO can back up your files for you?", Tips.choose(Tips.all, TipFacts(), TipBook(), 2, noon)!!.text)
+        assertEquals("Did you know Qefto can back up your files for you?", Tips.choose(Tips.all, TipFacts(), TipBook(), 2, noon)!!.text)
         // Backing up already: the second launch gets another tip, never the backup one.
         repeat(20) { seed ->
             val other = Tips.choose(Tips.all, TipFacts(backupOn = true), TipBook(), 2, noon, kotlin.random.Random(seed))
@@ -380,13 +380,13 @@ class Part5Test {
                 dev.nostafobic.qefto.ui.shell.QeftoScaffold(dev.nostafobic.qefto.ui.shell.Side.Files, dev.nostafobic.qefto.ui.shell.Destination.Files,
                     listOf(dev.nostafobic.qefto.design.GlassTab("files", "Browse", R.drawable.ic_folder), dev.nostafobic.qefto.design.GlassTab("files-clean", "Clean", R.drawable.ic_clean)),
                     {}, dev.nostafobic.qefto.design.ToastState(), dev.nostafobic.qefto.ui.shell.TitleCollapse(), {}, {},
-                    tip = { m -> TipCard(Tips.of("backup")!!, "Did you know QEFTO can back up your files for you?", { said = "later" }, { said = "never" }, { said = "guide" }, m) }) { _ ->
+                    tip = { m -> TipCard(Tips.of("backup")!!, "Did you know Qefto can back up your files for you?", { said = "later" }, { said = "never" }, { said = "guide" }, m) }) { _ ->
                     Box(Modifier.fillMaxSize())
                 }
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithText("Did you know QEFTO can back up your files for you?").assertExists()
+        compose.onNodeWithText("Did you know Qefto can back up your files for you?").assertExists()
         save(shot(), "part5-tip-dark")
         compose.onNodeWithText("Guide").performClick(); assertEquals("guide", said)
         compose.onNodeWithText("Never show").performClick(); assertEquals("never", said)

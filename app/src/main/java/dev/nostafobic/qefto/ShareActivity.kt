@@ -59,7 +59,7 @@ class ShareActivity : ComponentActivity() {
             ?.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
         val url = normalizedLink(shared)
         if (url == null) {
-            Toast.makeText(this, "Share a video or audio link with QEFTO.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Share a video or audio link with Qefto.", Toast.LENGTH_SHORT).show()
             finish()
             return
         }
@@ -101,7 +101,7 @@ class ShareActivity : ComponentActivity() {
                         val job = store.enqueue(plan)
                         runCatching { DownloadService.start(this@ShareActivity) }.onSuccess {
                             fx.success()
-                            Toast.makeText(this@ShareActivity, "Queued in QEFTO", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@ShareActivity, "Queued in Qefto", Toast.LENGTH_SHORT).show()
                             finish()
                         }.onFailure { e ->
                             error = userError(e); fx.failure()

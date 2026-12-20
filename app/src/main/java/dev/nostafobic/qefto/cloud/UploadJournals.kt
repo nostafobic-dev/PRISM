@@ -125,7 +125,7 @@ internal class UploadJournals(
         return all().map { read ->
             when (read) {
                 is Read.Broken -> Step.Remove(read.file, "unreadable")
-                is Read.Newer -> Step.Leave(read.file, "from a newer QEFTO")
+                is Read.Newer -> Step.Leave(read.file, "from a newer Qefto")
                 is Read.Old -> if (read.state != null) Step.Abandon(read.file, read.space, read.state, "from before part hashes")
                     else Step.Remove(read.file, "unreadable")
                 is Read.Good -> {

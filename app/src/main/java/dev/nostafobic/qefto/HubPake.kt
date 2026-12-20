@@ -45,8 +45,8 @@ internal object HubPake {
 
     private val random = SecureRandom()
     private val curve = ECJPAKECurves.NIST_P256
-    private val CONFIRM = "QEFTO pake v1 confirm".toByteArray()
-    private val SEAL = "QEFTO pake v1 seal".toByteArray()
+    private val CONFIRM = "Qefto pake v1 confirm".toByteArray()
+    private val SEAL = "Qefto pake v1 seal".toByteArray()
 
     /** Codes may be typed loosely ("abcd 2345"); both sides use the same form. */
     fun normalize(code: String) = code.uppercase().filter { it in 'A'..'Z' || it in '0'..'9' }

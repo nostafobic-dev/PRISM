@@ -211,7 +211,7 @@ internal class BroadcastTracks(private val context: Context) {
             if (exit != 0 || !part.isFile || part.length() == 0L) {
                 part.delete()
                 QeftoLog.w("broadcast", "Audio track ${audio.n} of ${item.id} couldn't be prepared (FFmpeg exit $exit)")
-                throw HubError(409, if (item.path == null) "The host phone couldn't prepare this audio track. Giving QEFTO access to all files on the host phone can help."
+                throw HubError(409, if (item.path == null) "The host phone couldn't prepare this audio track. Giving Qefto access to all files on the host phone can help."
                     else "The host phone couldn't prepare this audio track.")
             }
             part.renameTo(target)
@@ -233,7 +233,7 @@ internal class BroadcastTracks(private val context: Context) {
     fun subtitle(b: Broadcast, item: BroadcastItem, n: Int): String {
         val tracks = probe(b, item)
         val track = tracks.subtitles.getOrNull(n) ?: throw HubError(404, "This video has no such subtitles.")
-        insist(track.text, 415, "These subtitles are pictures, which a browser can't show. QEFTO's own player can.")
+        insist(track.text, 415, "These subtitles are pictures, which a browser can't show. Qefto's own player can.")
         val dir = File(folder(b), "${item.id}-subs").apply { mkdirs() }
         fun out(t: MediaTrack) = File(dir, "s${t.n}.vtt")
         val lock = subtitles.getOrPut("${b.id}/${item.id}") { Any() }

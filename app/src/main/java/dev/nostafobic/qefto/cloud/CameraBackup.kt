@@ -379,7 +379,7 @@ object CameraBackup {
     private suspend fun runPass(context: Context, stopped: () -> Boolean, progress: (Pass) -> Unit): Int {
         val settings = settings(context)
         if (!settings.active) return 0
-        if (settings.on && !hasAccess(context)) { report(context, Status(System.currentTimeMillis(), 0, -1, "QEFTO needs access to your photos and videos.")); return 0 }
+        if (settings.on && !hasAccess(context)) { report(context, Status(System.currentTimeMillis(), 0, -1, "Qefto needs access to your photos and videos.")); return 0 }
         // rc34 (N-308): each folder goes to its own account (the camera roll, from before beta25, to the first); the
         // accounts with something to back up wake together.
         val ids = CloudAccounts.all(context)
@@ -410,7 +410,7 @@ object CameraBackup {
         if (stillWaking) retrySoon(context) else prefs(context).edit().putInt("retries", 0).apply()
         val waiting = targets.filter { it !in ready }.map { Cloud.of(context, it).named }
         val waitingNote = if (waiting.isEmpty()) null else "Waiting for ${waiting.joinToString(" and ")} to be signed in and unlocked."
-        if (ready.isEmpty()) { report(context, statusState.value.copy(message = if (ids.size > 1) waitingNote!! else "Waiting for QEFTO Cloud to be signed in and unlocked.", running = false)); return 0 }
+        if (ready.isEmpty()) { report(context, statusState.value.copy(message = if (ids.size > 1) waitingNote!! else "Waiting for Qefto Cloud to be signed in and unlocked.", running = false)); return 0 }
         for (id in ready) {
             val engine = Cloud.of(context, id).engine ?: continue
             runCatching { engine.sync() }
@@ -452,8 +452,8 @@ object CameraBackup {
         val left = (pending.size + folderFiles.size - uploaded).coerceAtLeast(0)
         report(context, Status(System.currentTimeMillis(), uploaded, left, when {
             left == 0 -> waitingNote ?: "Everything is backed up."
-            failed > 0 -> "$failed couldn't be uploaded. QEFTO tries again later."
-            else -> "Paused. QEFTO continues when the conditions allow."
+            failed > 0 -> "$failed couldn't be uploaded. Qefto tries again later."
+            else -> "Paused. Qefto continues when the conditions allow."
         }))
         return uploaded
     }
@@ -513,7 +513,7 @@ object CameraBackup {
         }
         used.forEach { it.sendPreviews() }
         if (files.isNotEmpty()) report(context, Status(System.currentTimeMillis(), uploaded, (files.size - uploaded).coerceAtLeast(0),
-            if (uploaded == files.size) waitingNote ?: "Everything is backed up." else "Paused. QEFTO continues when the conditions allow."))
+            if (uploaded == files.size) waitingNote ?: "Everything is backed up." else "Paused. Qefto continues when the conditions allow."))
         return uploaded
     }
 
@@ -537,7 +537,7 @@ object CameraBackup {
             .setProgress(100, notice.percent ?: 0, notice.percent == null)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(Notification.Builder(context, "qefto_camera").setSmallIcon(R.drawable.ic_cloud_upload)
-                .setContentTitle("Backing up to QEFTO Cloud").build())
+                .setContentTitle("Backing up to Qefto Cloud").build())
             .addAction(Notification.Action.Builder(null, "Stop", stop).build())
         notice.sub?.let { builder.setSubText(it) }
         // Only while files go up: the minute spent looking for new ones isn't worth a chip in the status bar.

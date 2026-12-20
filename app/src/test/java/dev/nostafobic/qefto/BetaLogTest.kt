@@ -43,8 +43,8 @@ class BetaLogTest {
         QeftoLog.i("hub", "Hub started on port 7743")
         val file = QeftoLog.export(context)
         val text = file.readText()
-        assertTrue(text.startsWith("QEFTO ${BuildConfig.VERSION_NAME}"))
-        assertTrue(text.contains("===== QEFTO =====") && text.contains("Hub started on port 7743"))
+        assertTrue(text.startsWith("Qefto ${BuildConfig.VERSION_NAME}"))
+        assertTrue(text.contains("===== Qefto =====") && text.contains("Hub started on port 7743"))
         assertTrue(text.contains("===== Telegram library (warnings) =====") && text.contains("===== Android (this process) ====="))
         assertTrue("shared from the cache folder the file provider serves", file.parentFile!!.name == "logs" && file.parentFile!!.parentFile == context.cacheDir)
     }

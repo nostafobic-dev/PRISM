@@ -117,7 +117,7 @@ class BroadcastTest {
 
     @Test fun onlyPairedDevicesJoinAndTheLimitHolds() {
         val b = hub.start("", listOf(item("a.mp4", "x")), maxViewers = 1)
-        assertEquals("QEFTO broadcast", b.title)
+        assertEquals("Qefto broadcast", b.title)
         hub.join(b.id, peer("One"), "c1")
         assertEquals(409, runCatching { hub.join(b.id, peer("Two"), "c2") }.exceptionOrNull().let { (it as HubError).status })
     }

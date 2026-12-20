@@ -31,7 +31,7 @@ import java.io.File
 class Beta73Test {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private val download = "Paste a link, choose the quality and QEFTO saves it on this phone."
+    private val download = "Paste a link, choose the quality and Qefto saves it on this phone."
     private val queue = "Track progress and open saved files."
 
     private fun leftOf(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.left

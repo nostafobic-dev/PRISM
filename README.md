@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="docs/screenshots/logo.png" width="96" alt="QEFTO logo">
+<img src="docs/screenshots/logo.png" width="96" alt="Qefto logo">
 
-# QEFTO
+# Qefto
 
 **Your media, files and cloud in one private Android app.**
 
@@ -19,9 +19,9 @@ Download videos and music · Keep your files in your own encrypted cloud · Shar
 
 ---
 
-## What is QEFTO?
+## What is Qefto?
 
-QEFTO (**P**rocessing, **R**etrieval, **I**ntegration, **S**torage & **M**anagement) puts four everyday tools in one app. Tap the side button in the top bar to move between its four **sides**:
+Qefto (**P**rocessing, **R**etrieval, **I**ntegration, **S**torage & **M**anagement) puts four everyday tools in one app. Tap the side button in the top bar to move between its four **sides**:
 
 | Side | What it does |
 |---|---|
@@ -39,12 +39,12 @@ And across the app:
 
 ## Private by design
 
-- **No QEFTO servers, no QEFTO accounts, no analytics, no ads.** The developer never receives your data.
+- **No Qefto servers, no Qefto accounts, no analytics, no ads.** The developer never receives your data.
 - **Your cloud is your own Telegram**, and encrypted folders use AES-256-GCM with a key made from your passphrase (Argon2id). Lose the passphrase *and* the recovery key, and nobody can open them, not even you.
 - **The hub stays on your network.** Only devices that pair with a short code from your phone can use it.
 - **Crash reports and the troubleshooting log stay on your phone.** Nothing is sent automatically; you decide if and with whom to share them.
 
-The full, plain-language **[privacy policy](PRIVACY.md)** explains every connection, permission and file QEFTO keeps.
+The full, plain-language **[privacy policy](PRIVACY.md)** explains every connection, permission and file Qefto keeps.
 
 ## Install
 
@@ -54,7 +54,7 @@ The full, plain-language **[privacy policy](PRIVACY.md)** explains every connect
 
 Requires **Android 11 or newer**. Step-by-step help, other APKs and fixes for install problems: **[INSTALL.md](INSTALL.md)**.
 
-> **Coming from PRISM?** QEFTO is PRISM's new name (2.1.0). It's a separate app (`dev.nostafobic.qefto`) that installs next to PRISM, and your cloud opens in it with the same passphrase. [Here's how to move over.](INSTALL.md#coming-from-prism)
+> **Coming from PRISM?** Qefto is PRISM's new name (2.1.0). It's a separate app (`dev.nostafobic.qefto`) that installs next to PRISM, and your cloud opens in it with the same passphrase. [Here's how to move over.](INSTALL.md#coming-from-prism)
 
 ## Getting started
 
@@ -71,7 +71,7 @@ Everything else is in the **[user guide](GUIDE.md)**.
 ## FAQ
 
 <details>
-<summary><b>Is QEFTO free?</b></summary>
+<summary><b>Is Qefto free?</b></summary>
 
 Yes. It's free, has no ads and no in-app purchases, and its source code is open under the GPL-3.0 license.
 </details>
@@ -103,7 +103,7 @@ Use your **recovery key** (shown once when you set up the cloud). If you've lost
 <details>
 <summary><b>Something went wrong. How do I report it?</b></summary>
 
-Open a [bug report](https://github.com/nostafobic-dev/QEFTO/issues/new/choose). In QEFTO, **You → Troubleshooting log → Share log** gives you a file to attach. It never contains passwords, codes or keys.
+Open a [bug report](https://github.com/nostafobic-dev/QEFTO/issues/new/choose). In Qefto, **You → Troubleshooting log → Share log** gives you a file to attach. It never contains passwords, codes or keys.
 </details>
 
 ## Build it yourself
@@ -128,7 +128,7 @@ Bug reports, ideas and pull requests are welcome. Please read **[CONTRIBUTING.md
 | Document | What's in it |
 |---|---|
 | [INSTALL.md](INSTALL.md) | Installing, updating and checking the APK |
-| [GUIDE.md](GUIDE.md) | How to use every part of QEFTO, troubleshooting |
+| [GUIDE.md](GUIDE.md) | How to use every part of Qefto, troubleshooting |
 | [PRIVACY.md](PRIVACY.md) | The privacy policy |
 | [CHANGELOG.md](CHANGELOG.md) | What changed in each version |
 | [SECURITY.md](SECURITY.md) | Reporting security problems |
@@ -138,9 +138,9 @@ Bug reports, ideas and pull requests are welcome. Please read **[CONTRIBUTING.md
 
 ## Credits
 
-Made by **nostafobic-dev** (AKA ISeeBlueZz). QEFTO Cloud uses [TDLib](https://core.telegram.org/tdlib); QEFTO isn't made by or affiliated with Telegram. The MP4Vault feature of V1 lives on in [MP4Vault](https://github.com/nostafobic-dev/mp4vault) (V2 format by Mr. Root).
+Made by **nostafobic-dev** (AKA ISeeBlueZz). Qefto Cloud uses [TDLib](https://core.telegram.org/tdlib); Qefto isn't made by or affiliated with Telegram. The MP4Vault feature of V1 lives on in [MP4Vault](https://github.com/nostafobic-dev/mp4vault) (V2 format by Mr. Root).
 
-QEFTO is built on these open-source projects:
+Qefto is built on these open-source projects:
 
 - [youtubedl-android](https://github.com/yausername/youtubedl-android) 0.18.1, [yt-dlp](https://github.com/yt-dlp/yt-dlp), FFmpeg and QuickJS
 - [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) v0.27.1 for YouTube links, with Mozilla Rhino, jsoup, nanojson and Protocol Buffers lite
@@ -155,6 +155,6 @@ QEFTO is built on these open-source projects:
 
 ## License
 
-QEFTO is free software, licensed under the **[GNU General Public License v3.0](LICENSE)**. You may use, study, share and modify it. If you distribute it or a modified version, you must do so under GPL-3.0 and make the corresponding source available.
+Qefto is free software, licensed under the **[GNU General Public License v3.0](LICENSE)**. You may use, study, share and modify it. If you distribute it or a modified version, you must do so under GPL-3.0 and make the corresponding source available.
 
 Copyright © 2026 nostafobic-dev (AKA ISeeBlueZz). Third-party components keep their own licenses; see [`licenses/`](licenses/).

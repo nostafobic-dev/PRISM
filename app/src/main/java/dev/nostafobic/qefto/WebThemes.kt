@@ -63,7 +63,7 @@ internal object WebThemes {
         if (!look.themed) { append(plainTextures()); return@buildString }
         val name = if (look.dark) "Night" else "Day"
         val (display, text) = faces[look.type] ?: return@buildString
-        append("/* QEFTO: the theme this phone shows, for the hub's pages (beta94). */\n")
+        append("/* Qefto: the theme this phone shows, for the hub's pages (beta94). */\n")
         display.forEach { fontFace("QEFTO $name Display", it) }
         text.forEach { fontFace("QEFTO $name Text", it) }
         append(":root{").append(vars(look, name)).append(texture(look.key)).append("}\n").append(rules.trim()).append("\n").append(TEXTURE_LAYER)
@@ -77,7 +77,7 @@ internal object WebThemes {
      * app does inside a card ([dev.nostafobic.qefto.design.OnCard]).
      */
     internal fun cardScope(c: dev.nostafobic.qefto.design.QeftoPalette): String =
-        "/* QEFTO: on this theme's light cards, the cards' own colours (2.1.0). */\n$CARD_ELEMENTS{" + listOf(
+        "/* Qefto: on this theme's light cards, the cards' own colours (2.1.0). */\n$CARD_ELEMENTS{" + listOf(
             "--ink" to hex(c.ink), "--muted" to hex(c.muted), "--dim" to hex(c.faint), "--title" to hex(c.ink),
             "--well" to hex(c.well), "--line" to hex(c.line), "--edge" to hex(c.line), "--error" to hex(c.fault), "--mint" to hex(c.success),
             "--caution" to hex(c.caution), "--lit" to hex(c.blue), "--silver" to hex(c.ink), "--faint" to hex(c.faint), "--fault" to hex(c.fault),
@@ -103,7 +103,7 @@ internal object WebThemes {
      * part 2 (N3) took Dark's away; the rc5 list, item 2 (Q3, N-345) gives it back.
      */
     private fun plainTextures(): String =
-        "/* QEFTO: Light's and Dark's textures, by the browser's mode (rc18; Dark's again since the rc5 list). */\n" +
+        "/* Qefto: Light's and Dark's textures, by the browser's mode (rc18; Dark's again since the rc5 list). */\n" +
             "@media (prefers-color-scheme: light){:root{${texture("light").removePrefix(";")}}}\n" +
             "@media (prefers-color-scheme: dark){:root{${texture("dark").removePrefix(";")}}}\n" + TEXTURE_LAYER
 

@@ -45,7 +45,7 @@ object StorageTidy {
                     }
                 if (freed > 0) QeftoLog.i("storage", "Removed ${size(freed)} that nothing used any more")
                 QeftoLog.i("storage", breakdown(app))
-            }.onFailure { QeftoLog.w("storage", "Couldn't tidy QEFTO's storage: ${it.javaClass.simpleName}") }
+            }.onFailure { QeftoLog.w("storage", "Couldn't tidy Qefto's storage: ${it.javaClass.simpleName}") }
         }, "qefto-storage").apply { priority = Thread.MIN_PRIORITY }.start()
     }
 
@@ -108,7 +108,7 @@ object StorageTidy {
             "files" to context.filesDir, "cache" to context.cacheDir, "no-backup" to context.noBackupFilesDir,
             "databases" to context.getDatabasePath("x").parentFile,
             context.getExternalFilesDir(null)?.let { "external" to it }, context.externalCacheDir?.let { "external cache" to it })
-        return "QEFTO's storage: " + places.joinToString(" · ") { (label, dir) ->
+        return "Qefto's storage: " + places.joinToString(" · ") { (label, dir) ->
             val parts = dir?.listFiles().orEmpty().map { it.name to it.walkTopDown().filter { f -> f.isFile }.sumOf { f -> f.length() } }
                 .sortedByDescending { it.second }
             // Only QEFTO's own folders are named; a loose file could carry the name of one of yours.

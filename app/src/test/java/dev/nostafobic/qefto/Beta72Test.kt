@@ -101,14 +101,14 @@ class Beta72Test {
         val context = compose.activity
         val safe = SafeMedia.metadata(context)
         assertEquals("From the Safe", safe.title.toString())
-        assertEquals("QEFTO", safe.artist.toString())
+        assertEquals("Qefto", safe.artist.toString())
         // Set, so the file's own tags and cover can't show through when the player merges them.
         assertEquals("", safe.albumTitle.toString())
         assertNotNull(safe.artworkData)
         val merged = MediaMetadata.Builder().setTitle("Secret song").setArtist("Someone").setAlbumTitle("Private").setArtworkData(byteArrayOf(1, 2, 3), null)
             .build().buildUpon().populate(safe).build()
         assertEquals("From the Safe", merged.title.toString())
-        assertEquals("QEFTO", merged.artist.toString())
+        assertEquals("Qefto", merged.artist.toString())
         assertEquals("", merged.albumTitle.toString())
         assertFalse(merged.artworkData!!.contentEquals(byteArrayOf(1, 2, 3)))
 

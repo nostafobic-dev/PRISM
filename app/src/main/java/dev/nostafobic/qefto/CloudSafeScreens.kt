@@ -126,7 +126,7 @@ internal fun SafeInfoDialog(close: () -> Unit) {
     GlassDialog(close, "About the Safe", actions = { GlassButton("Got it", close, kind = ButtonKind.Primary) }) {
         Feature(R.drawable.ic_key, "Its own PIN or password", "Different from your cloud's. Even someone who knows your cloud passphrase can't open the Safe.")
         Feature(R.drawable.ic_fingerprint, "Fingerprint on this phone", "After the first unlock, this phone opens the Safe with your fingerprint. The PIN or password always works too.")
-        Feature(R.drawable.ic_lock, "Stays private on the phone", "No screenshots while it's open. Photos open inside QEFTO only, and it locks when you leave.")
+        Feature(R.drawable.ic_lock, "Stays private on the phone", "No screenshots while it's open. Photos open inside Qefto only, and it locks when you leave.")
         Note("A PIN is quick but easier to guess than a password for someone who gets into your Telegram. Nobody can reset either: after setting one up you get a recovery key to keep.")
     }
 }
@@ -239,7 +239,7 @@ private fun ForgotSafe(cloud: Cloud, word: String) {
         GlassButton("Delete the Safe", { asking = false; deleting = true }, kind = ButtonKind.Danger)
     }) {
         Note("The recovery key you got when you set up the Safe opens it too: tap Recovery key.")
-        Note("Lost both? Then nobody can open the Safe, not even QEFTO. You can delete it and set up a new one.")
+        Note("Lost both? Then nobody can open the Safe, not even Qefto. You can delete it and set up a new one.")
     }
     if (deleting) DeleteSafeDialog(cloud) { deleting = false }
 }
@@ -293,7 +293,7 @@ internal fun SafeSettingsDialog(cloud: Cloud, close: () -> Unit) {
                     if (error != null) toast.show(error, error = true) else { cloud.setStrict(true); strict = true }
                 }
             })
-            Note("The Safe's key is kept sealed by Android's Keystore and opens only with a fingerprint, never the phone's screen lock. A new phone, or QEFTO after reinstalling, asks for the $word once.")
+            Note("The Safe's key is kept sealed by Android's Keystore and opens only with a fingerprint, never the phone's screen lock. A new phone, or Qefto after reinstalling, asks for the $word once.")
         } else Note("Fingerprint unlock needs a fingerprint set up in Android's settings. Until then the Safe asks for its $word.")
         }
         dev.nostafobic.qefto.design.SectionCard("The Safe", detail = if (cloud.safeUsesPin) "Opens with a 6-digit PIN" else "Opens with a password",
@@ -364,10 +364,10 @@ internal fun MoveAcross(cloud: Cloud, ids: List<String>, from: CloudSpace, to: C
             }
         }, kind = ButtonKind.Primary)
     }) {
-        Note(if (toSafe) "Telegram can't change how a file is locked where it is. So QEFTO downloads each file to this phone, uploads it again encrypted with the Safe's key, and only then deletes it from your cloud."
-            else "QEFTO downloads each file from the Safe to this phone, uploads it again into your cloud, and only then deletes it from the Safe.")
+        Note(if (toSafe) "Telegram can't change how a file is locked where it is. So Qefto downloads each file to this phone, uploads it again encrypted with the Safe's key, and only then deletes it from your cloud."
+            else "Qefto downloads each file from the Safe to this phone, uploads it again into your cloud, and only then deletes it from the Safe.")
         if (plain) WarningNote("The folder you picked keeps files as they are: they won't be encrypted in your cloud.")
-        if (files.isNotEmpty()) Note("${if (files.size == 1) "1 file" else "${files.size} files"}, ${Formatter.formatShortFileSize(context, files.sumOf { it.size })}: it takes about as long as downloading and uploading ${if (files.size == 1) "it" else "them"}. It carries on if you leave this screen or QEFTO.")
+        if (files.isNotEmpty()) Note("${if (files.size == 1) "1 file" else "${files.size} files"}, ${Formatter.formatShortFileSize(context, files.sumOf { it.size })}: it takes about as long as downloading and uploading ${if (files.size == 1) "it" else "them"}. It carries on if you leave this screen or Qefto.")
         Note("A file that can't move stays where it was. Folders come along with what's inside.")
     }
 }

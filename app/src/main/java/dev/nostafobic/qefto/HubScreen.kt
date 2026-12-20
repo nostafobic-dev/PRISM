@@ -297,7 +297,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                 }, label = "Connect") { hosting ->
                     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                         if (hosting) {
-                            SectionTitle("Connect a device", "Pairing happens once. On a QEFTO phone: Hub › Scan QR code. In a browser: open an address above, then type the code.")
+                            SectionTitle("Connect a device", "Pairing happens once. On a Qefto phone: Hub › Scan QR code. In a browser: open an address above, then type the code.")
                             dev.nostafobic.qefto.design.ButtonRow {
                                 GlassButton("Pairing code", { pairing = true }, Modifier.weight(1f), icon = R.drawable.ic_shield, kind = ButtonKind.Primary, enabled = snapshot.ready)
                                 GlassButton("Browser setup", { open(HubInner.Browsers) }, Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Link)
@@ -318,7 +318,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                     dev.nostafobic.qefto.design.StateDot(QeftoColors.Mint, true)
                     Column(Modifier.weight(1f)) {
                         QeftoText(peer.name, style = Qefto.type.headline)
-                        Note(if (peer.app) "QEFTO phone" else "Browser")
+                        Note(if (peer.app) "Qefto phone" else "Browser")
                     }
                     GlassButton("End", { ending = peer }, icon = dev.nostafobic.qefto.R.drawable.ic_stop, kind = ButtonKind.Danger)
                 }
@@ -333,7 +333,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                     dev.nostafobic.qefto.design.StateDot(QeftoColors.Mint, true)
                     Column(Modifier.weight(1f)) {
                         QeftoText(senderName(device.id, device.name), style = Qefto.type.headline)
-                        Note(when { device.host -> "Runs the hub"; device.app -> "QEFTO phone"; else -> "Browser" })
+                        Note(when { device.host -> "Runs the hub"; device.app -> "Qefto phone"; else -> "Browser" })
                     }
                 }
             }
@@ -392,9 +392,9 @@ internal fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 QrImage(PhoneLink.of(url, snapshot.fingerprint, ticket.code), "QR code to connect a phone to this hub", Modifier.fillMaxWidth(0.62f))
             }
-            Note("QEFTO phone: Hub › Scan QR code, or type " + (snapshot.nameUrl.ifBlank { url }).removePrefix("http://") +
+            Note("Qefto phone: Hub › Scan QR code, or type " + (snapshot.nameUrl.ifBlank { url }).removePrefix("http://") +
                 " and the code. Browser: open " + snapshot.nameUrl.ifBlank { url } + " and type the code.")
-            if (oldPhone) WarningNote("A phone with PRISM, QEFTO's old name, tried to connect. Install QEFTO on that phone.")
+            if (oldPhone) WarningNote("A phone with PRISM, Qefto's old name, tried to connect. Install Qefto on that phone.")
             else if (refused) WarningNote("A phone tried a code that didn't match, so this is a new one.")
             if (snapshot.urls.size > 1) GlassSelect("Network", url, snapshot.urls.map { it to it }, { chosen = it })
             dev.nostafobic.qefto.design.CodeBoxes(ticket.code, Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.control)))
@@ -424,7 +424,7 @@ private fun JoinForm(onReady: (Boolean) -> Unit) {
     val link = PhoneLink.parse(address)
     val scanner = rememberQrScanner(onText = { text ->
         val scanned = PhoneLink.parse(text)
-        if (scanned == null || scanned.ca == null) toast.show("That QR code isn't a QEFTO hub's pairing code.")
+        if (scanned == null || scanned.ca == null) toast.show("That QR code isn't a Qefto hub's pairing code.")
         else {
             address = scanned.hostPort; scannedCa = scanned.ca
             scanned.code?.let { code = it; PhoneSend.connect(context, scanned, it) }
@@ -466,7 +466,7 @@ private fun WatchPage(go: (Destination) -> Unit) {
     val room by Sharing.room.collectAsStateWithLifecycle()
     val live by Sharing.broadcast.collectAsStateWithLifecycle()
     QeftoPage {
-        LargeTitle("Broadcast", intro = PageIntro("hub.watch", "Watch the hub's videos or live screen, here in QEFTO."))
+        LargeTitle("Broadcast", intro = PageIntro("hub.watch", "Watch the hub's videos or live screen, here in Qefto."))
         val shown = live
         when {
             room == null -> EmptyState(R.drawable.ic_hub, "Connect to a hub first",
@@ -607,7 +607,7 @@ internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: 
             val prefs by store.settings.collectAsStateWithLifecycle()
             ToggleRow("Let browsers use https://",
                 if (prefs.browserTls) "On: browsers that trust this phone's certificate can use https://. Others may show a warning when they try https:// first."
-                else "Off: browsers always get http://, even when the address is typed without it, so there's no warning. QEFTO apps always encrypt.",
+                else "Off: browsers always get http://, even when the address is typed without it, so there's no warning. Qefto apps always encrypt.",
                 prefs.browserTls, { on -> store.setPreferences { it.copy(browserTls = on) } })
             Note(HubTrust.WHY)
             Note(HubTrust.PHONES)
@@ -621,7 +621,7 @@ internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: 
                         val uri = GrabFiles.uriFor(context, file)
                         val share = Intent(Intent.ACTION_SEND).apply {
                             type = "application/pkix-cert"; putExtra(Intent.EXTRA_STREAM, uri)
-                            clipData = ClipData.newRawUri("QEFTO public certificate", uri)
+                            clipData = ClipData.newRawUri("Qefto public certificate", uri)
                             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
                         }
                         context.startActivity(Intent.createChooser(share, "Share public certificate").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -640,7 +640,7 @@ internal fun BrowserSetupPage(snapshot: HubSnapshot, model: HubViewModel, back: 
                     }
                     GlassIconButton(R.drawable.ic_copy, "Copy fingerprint", {
                         context.getSystemService(android.content.ClipboardManager::class.java)
-                            ?.setPrimaryClip(ClipData.newPlainText("QEFTO certificate fingerprint", snapshot.fingerprint))
+                            ?.setPrimaryClip(ClipData.newPlainText("Qefto certificate fingerprint", snapshot.fingerprint))
                         toast.show("Fingerprint copied")
                     })
                 }
@@ -692,7 +692,7 @@ private fun ClipboardPage(snapshot: HubSnapshot, model: HubViewModel, back: (() 
                 dev.nostafobic.qefto.design.ButtonRow {
                     GlassButton("Copy", {
                         context.getSystemService(android.content.ClipboardManager::class.java)
-                            ?.setPrimaryClip(ClipData.newPlainText("QEFTO", clip.text))
+                            ?.setPrimaryClip(ClipData.newPlainText("Qefto", clip.text))
                         toast.show("Copied")
                     }, Modifier.weight(1f), icon = R.drawable.ic_copy)
                     normalizedLink(clip.text)?.takeIf { clip.text.trim().startsWith("http") }?.let { url ->

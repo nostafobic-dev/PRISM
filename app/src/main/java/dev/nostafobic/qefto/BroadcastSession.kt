@@ -135,7 +135,7 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
         insist(items.isNotEmpty(), 400, "Choose at least one video.")
         insist(items.size <= MAX_ITEMS, 400, "A broadcast can hold up to $MAX_ITEMS files.")
         stopLocked()
-        val label = title.filter { !it.isISOControl() }.trim().take(80).ifBlank { "QEFTO broadcast" }
+        val label = title.filter { !it.isISOControl() }.trim().take(80).ifBlank { "Qefto broadcast" }
         return Broadcast(token(12), label, items, maxViewers.coerceIn(1, MAX_VIEWERS)).also { current = it }
     }
 

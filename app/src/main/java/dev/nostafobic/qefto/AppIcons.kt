@@ -222,7 +222,7 @@ internal fun AppIconFollowDialog(dayLook: String, nightLook: String, done: () ->
     }) {
         // beta98 (owner: the sun, dot and moon emoji looked "very unprofessional"; chose one morphing tile).
         DayNightTile(dayLook, nightLook, 96.dp, Modifier.fillMaxWidth())
-        Note("In Auto, QEFTO follows the phone's dark mode. The icon can follow it too: your day theme's icon by day and your night theme's by night. It changes while QEFTO is open, so after the phone switches it catches up when you next open QEFTO. Turn it off any time in You → App icon.")
+        Note("In Auto, Qefto follows the phone's dark mode. The icon can follow it too: your day theme's icon by day and your night theme's by night. It changes while Qefto is open, so after the phone switches it catches up when you next open Qefto. Turn it off any time in You → App icon.")
     }
 }
 
@@ -302,7 +302,7 @@ internal fun AppIconDialog(key: String, every: Boolean = false, done: () -> Unit
             AppIcons.apply(context, key)
             if (every && always) AppIcons.setFollowing(context, true)
             done()
-            toast.show(if (restoring) "QEFTO has its default icon again." else "QEFTO's icon is now ${AppIcons.name(key)}.")
+            toast.show(if (restoring) "Qefto has its default icon again." else "Qefto's icon is now ${AppIcons.name(key)}.")
         }, kind = ButtonKind.Primary)
     }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.l, Alignment.CenterHorizontally),
@@ -311,7 +311,7 @@ internal fun AppIconDialog(key: String, every: Boolean = false, done: () -> Unit
             QeftoText("→", style = Qefto.type.title, color = QeftoColors.Muted)
             AppIconImage(key, 64.dp)
         }
-        Note("QEFTO stays open and the new icon shows in a few seconds. Some launchers take the old one off the home screen: add QEFTO again from the app drawer. Change it back any time in You → App icon.")
+        Note("Qefto stays open and the new icon shows in a few seconds. Some launchers take the old one off the home screen: add Qefto again from the app drawer. Change it back any time in You → App icon.")
         if (every) dev.nostafobic.qefto.design.ToggleRow("Do this every time", "Change the icon with Day and Night by itself, without asking.", always, { always = it })
     }
 }
@@ -340,7 +340,7 @@ internal fun AppIconSettings() {
     Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.l), verticalAlignment = Alignment.CenterVertically) {
         AppIconImage(current, 64.dp)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-            QeftoText(if (current == AppIcons.DEFAULT) "QEFTO" else AppIcons.name(current), style = Qefto.type.headline)
+            QeftoText(if (current == AppIcons.DEFAULT) "Qefto" else AppIcons.name(current), style = Qefto.type.headline)
             Note(when {
                 AppIcons.following -> "${AppIcons.name(prefs.dayLook)} by day, ${AppIcons.name(prefs.nightLook)} by night"
                 current == AppIcons.DEFAULT -> "The default icon, on your home screen"
@@ -367,7 +367,7 @@ internal fun AppIconSettings() {
     }
     // beta87: the icon can follow Day and Night by itself (asked when Auto is chosen, or "every time" after a tap).
     dev.nostafobic.qefto.design.GlassDivider()
-    dev.nostafobic.qefto.design.ToggleRow("Change with day and night", "Your day theme's icon by day, your night theme's by night, changed while QEFTO is open.",
+    dev.nostafobic.qefto.design.ToggleRow("Change with day and night", "Your day theme's icon by day, your night theme's by night, changed while Qefto is open.",
         AppIcons.following, { on -> AppIcons.setFollowing(context, on) }, icon = R.drawable.ic_theme_auto)
     if (current != AppIcons.DEFAULT) GlassButton("Restore default icon", { asking = AppIcons.DEFAULT }, Modifier.fillMaxWidth(),
         icon = R.drawable.ic_reset, kind = ButtonKind.Secondary)

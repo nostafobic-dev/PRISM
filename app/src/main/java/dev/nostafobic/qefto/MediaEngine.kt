@@ -382,7 +382,7 @@ object MediaEngine {
                 cover = art.companion
                 coverNote = when {
                     cover == null -> " · No cover art"
-                    !art.embedded -> " · Cover shown in QEFTO only"
+                    !art.embedded -> " · Cover shown in Qefto only"
                     else -> ""
                 }
             }
@@ -661,7 +661,7 @@ object MediaEngine {
         val attempts = MediaIndex.remuxAttempts(input.absolutePath, output.absolutePath)
         QeftoLog.i("index", "Adding an index: ${input.extension.lowercase()}, ${input.length() shr 20} MB, ${durationMs / 60_000} min, " +
             "${if (input.absolutePath.startsWith("/storage/emulated")) "phone storage" else if (input.absolutePath.startsWith("/storage/")) "memory card" else "app storage"}, " +
-            "writing ${if (output.parentFile == input.parentFile) "beside it" else "in QEFTO's cache"}")
+            "writing ${if (output.parentFile == input.parentFile) "beside it" else "in Qefto's cache"}")
         var last: Exception? = null
         for ((i, arguments) in attempts.withIndex()) {
             checkCancelled(id)

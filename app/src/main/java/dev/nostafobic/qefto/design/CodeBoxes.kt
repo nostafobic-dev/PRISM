@@ -37,7 +37,7 @@ import kotlinx.coroutines.delay
  * Copies [text] exactly (no spaces or formatting added) and says so. QEFTO has no press-and-hold copy anywhere
  * (owner, beta10): every copyable value has a [CopyButton]. [secret] hides it from the keyboard's clipboard preview.
  */
-fun copyText(context: Context, text: String, label: String = "QEFTO", secret: Boolean = false) {
+fun copyText(context: Context, text: String, label: String = "Qefto", secret: Boolean = false) {
     val clip = ClipData.newPlainText(label, text)
     if (secret && Build.VERSION.SDK_INT >= 33) clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)

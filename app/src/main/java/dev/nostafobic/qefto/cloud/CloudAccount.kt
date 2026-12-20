@@ -193,7 +193,7 @@ fun Cloud.startOver(keepOld: Boolean, done: (String?) -> Unit) {
         try {
             if (keepOld) {
                 client.send(TdApi.SetChatTitle(chat, OLD_CHANNEL_TITLE))
-                client.send(TdApi.SetChatDescription(chat, "An old QEFTO Cloud, replaced on ${java.time.LocalDate.now()}. QEFTO no longer opens it. " +
+                client.send(TdApi.SetChatDescription(chat, "An old Qefto Cloud, replaced on ${java.time.LocalDate.now()}. Qefto no longer opens it. " +
                     "Files from its normal folders can still be saved from here."))
             } else client.send(TdApi.DeleteChat(chat))
             QeftoLog.i("cloud", if (keepOld) "Started over: the old channel is kept, renamed" else "Started over: the old channel is deleted")

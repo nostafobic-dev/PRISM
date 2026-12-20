@@ -62,7 +62,7 @@ class Part4ScreensTest {
         compose.setContent { QeftoTheme(dark = true) { PairSheet(shown) {} } }
         compose.mainClock.advanceTimeBy(1_500)
         compose.onNodeWithText("or type qefto.local:31125 and the code", substring = true).assertExists()
-        compose.onNodeWithText("Install QEFTO on that phone", substring = true).assertExists()
+        compose.onNodeWithText("Install Qefto on that phone", substring = true).assertExists()
         val window = org.robolectric.shadows.ShadowDialog.getLatestDialog().window!!.decorView
         val bitmap = Bitmap.createBitmap(window.width, window.height, Bitmap.Config.ARGB_8888)
         compose.runOnIdle { window.draw(Canvas(bitmap)) }

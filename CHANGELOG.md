@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.1.0-rc6 · not built yet
 
-Your rc5 list (2026-12-20), in three parts, then one APK. **Part 1 (the kit):** buttons back to their old shapes with rc5's glass and press kept (item 1), no edge round the bold colour on the night sets (item 4), no press tint on the tab bar (item 5) or the segmented control (item 6), and the spotlight lights the thing itself (item 3). **Part 2:** slimmer buttons (your addition), the night themes' texture back (item 2), the player's page starting at the other videos (item 7) and the swipe up from full screen upright (item 8).
+Your rc5 list (2026-12-20), in three parts, then one APK. **Part 1 (the kit):** buttons back to their old shapes with rc5's glass and press kept (item 1), no edge round the bold colour on the night sets (item 4), no press tint on the tab bar (item 5) or the segmented control (item 6), and the spotlight lights the thing itself (item 3). **Part 2:** slimmer buttons (your addition), the night themes' texture back (item 2), the player's page starting at the other videos (item 7) and the swipe up from full screen upright (item 8). **Part 3:** the name written Qefto (item 10), then the cloud's labels (item 9).
 
 **Shapes (item 1)**
 - Buttons with words and chips are pills again (Start, Scan QR code, Screenshot, Connect, Analyze, Next, the profile button). Icon buttons, the day/night button, the floating + button, the PIN pad's keys, the fingerprint button, a call notice's Accept and Decline, and the player's round buttons (play/pause, the box's play and close) are circles again. The segmented control is a pill with a pill inside.
@@ -48,10 +48,27 @@ Your rc5 list (2026-12-20), in three parts, then one APK. **Part 1 (the kit):** 
 
 **Test this (part 2)**
 - Any tip with Got it (a page's first visit, or You → Tips → Show the walks again): Got it, Next and Skip are small pills; tap just above or below Got it's pill and it still counts.
-- Download: Analyze is 40 dp tall. Cloud → Settings: Sign out, Add account and Keep QEFTO connected run across the card at 44 dp, as do a dialog's buttons side by side (Cancel and Delete) and Join a hub's Screenshot. The sides hint (hold the logo) has a small Got it.
+- Download: Analyze is 40 dp tall. Cloud → Settings: Sign out, Add account and Keep Qefto connected run across the card at 44 dp, as do a dialog's buttons side by side (Cancel and Delete) and Join a hub's Screenshot. The sides hint (hold the logo) has a small Got it.
 - Dark, then each night set: the page shows the weave (look at an empty part of Files or Cloud), it doesn't move when you scroll, and the words read. Orchid, Cobalt, Espresso, Radar, Jade: the light cards are plain. The hub's page in a browser with a night set on (and plain Dark with the browser in dark mode): the weave is there.
 - Play a video from Files: under the picture the page starts with the other videos; no title, no grey line, no Audio & subtitles button. Show the controls: the subtitles button is on the picture.
 - A wide video: pull the page down by its top (full screen upright, the picture in the middle of black), then swipe up from the lower middle: the page comes back upright, the screen doesn't turn. Swipe up the picture on the page: full screen as before (sideways for a wide video).
+
+### Part 3
+
+**The name (item 10, your Q1 A: "like app name")**
+- The app is called **Qefto** wherever its name is a word: under the icon, in sentences, notifications, the share sheet (Qefto player, Send with Qefto Hub, Upload to Qefto Cloud), the media controls, the hub's pages and their tab titles, the privacy policy, and Telegram's list of your sessions ("Qefto · your phone").
+- The logo keeps its capitals: the opening's lettering, the small QEFTO above the side's name, and the hub page's heading. Their lettering has only those five letters.
+- Your cloud's channel becomes **Qefto Cloud**, once, the next time Qefto opens it, with its description in the new words; a name or description you gave it yourself stays. "QEFTO Cloud" and "PRISM Cloud" are still found. Start over's kept channel is now called "Qefto Cloud (old)".
+- The hub's certificate is named Qefto Local Hub when it's made (the file you share is Qefto-Local-Hub.cer). One you already installed keeps working under its old name.
+- Kept in capitals: the download folder, **Download/QEFTO**, and its name in Settings. Android finds files in it by the exact name, so a renamed folder would hide everything you've already downloaded from the Library.
+- The privacy policy has the new name and no new version: nothing about your data changed, so you aren't asked to agree again.
+
+**Test this (part 3)**
+- The icon on the home screen and in recent apps says Qefto. The opening still draws QEFTO in its lettering; so does the small mark above the side's name.
+- Share a video from another app: the sheet offers Qefto player and Upload to Qefto Cloud. Play a song: the notification's controls say Qefto.
+- Open Cloud: after it opens, the channel in Telegram is called Qefto Cloud and its description says Qefto (give it a minute). Rename it in Telegram, close and open Qefto: your name stays.
+- A computer's browser on the hub: the tab says Qefto · Local Hub, the heading still QEFTO, the button Connect to Qefto.
+- Download something: it's saved in Download/QEFTO as before, and the Library still shows your older downloads.
 
 ## 2.1.0-rc5 · 2026-12-20 · test build
 

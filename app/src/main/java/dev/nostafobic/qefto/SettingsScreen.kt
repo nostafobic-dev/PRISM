@@ -90,7 +90,7 @@ fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
             GlassButton("Change folder", { chooseFolder = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder)
         }
         SectionCard("Downloads", icon = R.drawable.ic_download) {
-            ToggleRow("Offer copied links", "When you open QEFTO after copying a link, offer to download it. Android shows a short notice when QEFTO reads the clipboard.",
+            ToggleRow("Offer copied links", "When you open Qefto after copying a link, offer to download it. Android shows a short notice when Qefto reads the clipboard.",
                 prefs.offerClipboard, { value -> store.setPreferences { it.copy(offerClipboard = value) } })
         }
         SectionCard("Download presets", icon = R.drawable.ic_video) {
@@ -210,7 +210,7 @@ fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Dest
             // one in use ticked (it was three buttons of three widths, with "Current · …" above them).
             val kind = current.kind.takeIf { it == "tree" || it == "direct" } ?: "downloads"
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
-                ChoiceRow(R.drawable.ic_download, "Downloads / QEFTO", "QEFTO's own folder in Downloads", kind == "downloads", { onChoose(Destination()) })
+                ChoiceRow(R.drawable.ic_download, "Downloads / QEFTO", "Qefto's own folder in Downloads", kind == "downloads", { onChoose(Destination()) })
                 ChoiceRow(R.drawable.ic_folder, "Pick a folder", if (kind == "tree") current.label else "Any folder, chosen in Android's folder picker",
                     kind == "tree", { folder.launch(null) }, opens = true)
                 ChoiceRow(R.drawable.ic_edit, "Custom path", if (kind == "direct") current.label else "A folder you type in shared storage. Uses Android's All files access.",

@@ -152,7 +152,7 @@ private fun noticeActions(notice: RoomNotices.Notice): List<BannerAction> {
             },
             BannerAction(R.drawable.ic_copy, "Copy", primary = true) {
                 context.getSystemService(android.content.ClipboardManager::class.java)
-                    ?.setPrimaryClip(android.content.ClipData.newPlainText("QEFTO", notice.text))
+                    ?.setPrimaryClip(android.content.ClipData.newPlainText("Qefto", notice.text))
                 dev.nostafobic.qefto.design.QeftoHaptics.confirm(view)
                 toast.show("Copied")
                 RoomNotices.dismiss(notice.key)
@@ -210,7 +210,7 @@ internal object IncomingNotice {
         val open = PendingIntent.getActivity(context, ID, Intent(context, QeftoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         manager.notify(ID, Notification.Builder(context, "qefto_incoming").setSmallIcon(R.drawable.ic_download)
-            .setContentTitle(title).setContentText("Open QEFTO to accept or decline.").setContentIntent(open)
+            .setContentTitle(title).setContentText("Open Qefto to accept or decline.").setContentIntent(open)
             .setAutoCancel(true).setCategory(Notification.CATEGORY_MESSAGE).build())
     }
 

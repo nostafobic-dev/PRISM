@@ -227,6 +227,6 @@ class Rc26Test {
         val big = copy("e", 2000, 4_000_000)
         StorageTidy.pruneOpened(opened, keep = 900, except = File(big, "a.mp4"))
         assertTrue(big.exists())
-        assertTrue(StorageTidy.breakdown(context).startsWith("QEFTO's storage: files "))
+        assertTrue(StorageTidy.breakdown(context).startsWith("Qefto's storage: files "))
     }
 }

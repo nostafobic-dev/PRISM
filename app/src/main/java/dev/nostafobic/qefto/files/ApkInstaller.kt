@@ -136,7 +136,7 @@ class InstallReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirm = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java) ?: return
                 runCatching { context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { ApkInstaller.report(ApkInstaller.State.Failed(name, "Android didn't show the install screen. Open QEFTO and try again.")) }
+                    .onFailure { ApkInstaller.report(ApkInstaller.State.Failed(name, "Android didn't show the install screen. Open Qefto and try again.")) }
             }
             PackageInstaller.STATUS_SUCCESS -> ApkInstaller.report(ApkInstaller.State.Done(name))
             else -> ApkInstaller.report(ApkInstaller.State.Failed(name, when (status) {

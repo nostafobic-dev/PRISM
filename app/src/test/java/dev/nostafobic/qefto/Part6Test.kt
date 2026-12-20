@@ -33,7 +33,7 @@ class Part6Test {
         val build = file("build.gradle.kts").readText()
         assertTrue(build.contains("namespace = \"dev.nostafobic.qefto\""))
         assertTrue(build.contains("applicationId = \"dev.nostafobic.qefto\""))
-        assertTrue(file("src/main/res/values/strings.xml").readText().contains("<string name=\"app_name\">QEFTO</string>"))
+        assertTrue(file("src/main/res/values/strings.xml").readText().contains("<string name=\"app_name\">Qefto</string>"))
         assertEquals("https://github.com/nostafobic-dev/qefto", About.REPO)
         assertTrue(file("src/main/java/dev/nostafobic/qefto").isDirectory)
         assertFalse(file("src/main/java/dev/nostafobic/prism").exists())
@@ -41,7 +41,7 @@ class Part6Test {
 
     /**
      * Nothing a person or another device reads says PRISM, except where it has to: the kept labels, the old cloud's
-     * name and marker, the old hello and header, and sentences that explain the rename (they name QEFTO too).
+     * name and marker, the old hello and header, and sentences that explain the rename (they name Qefto too).
      */
     @Test fun nothingShownStillSaysPrism() {
         val kept = setOf(
@@ -56,14 +56,14 @@ class Part6Test {
             source.readLines().forEachIndexed { i, line ->
                 if (line.trimStart().let { it.startsWith("*") || it.startsWith("//") || it.startsWith("/*") }) return@forEachIndexed
                 literal.findAll(line).map { it.groupValues[1] }
-                    .filter { it.contains("prism", ignoreCase = true) && it !in kept && !it.contains("QEFTO") }
+                    .filter { it.contains("prism", ignoreCase = true) && it !in kept && !it.contains("QEFTO", ignoreCase = true) }
                     .forEach { found += "${source.name}:${i + 1}: $it" }
             }
         }
         listOf("src/main/res", "src/main/assets").forEach { root ->
             file(root).walkTopDown().filter { it.isFile && it.extension in setOf("xml", "html", "js", "css", "md", "json", "txt") }.forEach { f ->
                 f.readLines().forEachIndexed { i, line ->
-                    if (line.contains("prism", ignoreCase = true) && !line.contains("QEFTO")) found += "${f.name}:${i + 1}: ${line.trim().take(120)}"
+                    if (line.contains("prism", ignoreCase = true) && !line.contains("QEFTO", ignoreCase = true)) found += "${f.name}:${i + 1}: ${line.trim().take(120)}"
                 }
             }
         }
@@ -90,8 +90,8 @@ class Part6Test {
     }
 
     @Test fun theCloudPrismMadeIsStillFound() {
-        assertEquals(listOf("QEFTO Cloud", "PRISM Cloud"), Cloud.CHANNEL_TITLES)
-        assertEquals("QEFTO Cloud (old)", Cloud.OLD_CHANNEL_TITLE)
+        assertEquals(listOf("Qefto Cloud", "QEFTO Cloud", "PRISM Cloud"), Cloud.CHANNEL_TITLES)
+        assertEquals("Qefto Cloud (old)", Cloud.OLD_CHANNEL_TITLE)
         assertTrue(Cloud.marked("Private storage for the QEFTO app. … [qefto-cloud:v1]"))
         assertTrue(Cloud.marked("Private storage for the PRISM app. Encrypted files and PRISM's folder list live here. [prism-cloud:v1]"))
         // A cloud put aside by Start over loses its marker and is never opened again, whichever app put it aside.
@@ -102,18 +102,18 @@ class Part6Test {
 
     /** Owner, after rc2: "rename the old PRISM Cloud channel to QEFTO Cloud too". Only PRISM's own words change. */
     @Test fun theCloudPrismMadeIsRenamed() {
-        assertEquals("QEFTO Cloud" to Cloud.RENAMED_DESCRIPTION, Cloud.renaming("PRISM Cloud", Cloud.LEGACY_DESCRIPTION))
+        assertEquals("Qefto Cloud" to Cloud.RENAMED_DESCRIPTION, Cloud.renaming("PRISM Cloud", Cloud.LEGACY_DESCRIPTION))
         assertEquals("Private storage for the PRISM app. Encrypted files and PRISM's folder list live here. " +
             "Please don't post or delete messages here. [prism-cloud:v1]", Cloud.LEGACY_DESCRIPTION)
         // The new words keep PRISM's marker: a phone still on PRISM finds the renamed channel, and so does QEFTO.
-        assertTrue(Cloud.RENAMED_DESCRIPTION.startsWith("Private storage for the QEFTO app."))
+        assertTrue(Cloud.RENAMED_DESCRIPTION.startsWith("Private storage for the Qefto app."))
         assertTrue(Cloud.RENAMED_DESCRIPTION.endsWith("[prism-cloud:v1]"))
         assertTrue(Cloud.marked(Cloud.RENAMED_DESCRIPTION))
         // Renamed already, or named by the user: left as it is.
-        assertEquals(null to null, Cloud.renaming("QEFTO Cloud", Cloud.RENAMED_DESCRIPTION))
+        assertEquals(null to null, Cloud.renaming("Qefto Cloud", Cloud.RENAMED_DESCRIPTION))
         assertEquals(null to null, Cloud.renaming("My backups", "My own words [prism-cloud:v1]"))
         assertEquals(null to Cloud.RENAMED_DESCRIPTION, Cloud.renaming("My backups", Cloud.LEGACY_DESCRIPTION))
-        assertEquals("QEFTO Cloud" to null, Cloud.renaming("PRISM Cloud", "My own words [prism-cloud:v1]"))
+        assertEquals("Qefto Cloud" to null, Cloud.renaming("PRISM Cloud", "My own words [prism-cloud:v1]"))
         // A cloud put aside by Start over is never opened, so never renamed; its title wouldn't match anyway.
         assertEquals(null to null, Cloud.renaming("PRISM Cloud (old)", "An old PRISM Cloud, replaced on 2026-12-01. PRISM no longer opens it."))
         // QEFTO's own new channels need nothing.
@@ -143,7 +143,7 @@ class Part6Test {
                 tls.outputStream.flush()
                 val answer = tls.inputStream.bufferedReader().readText()
                 assertTrue(answer.lineSequence().first(), answer.startsWith("HTTP/1.1 409"))
-                assertTrue(answer, answer.contains("Install QEFTO on this phone"))
+                assertTrue(answer, answer.contains("Install Qefto on this phone"))
             }
             assertTrue(access.oldPhoneAt > 0)
         }

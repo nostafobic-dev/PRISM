@@ -189,7 +189,7 @@ interface UploadJournal {
 
 /** A message holding part of a file is no longer in the channel (deleted in Telegram, or an upload stopped long ago). */
 class CloudPartMissingException(val id: Long) :
-    CloudTransferException("Part of this file is no longer in your QEFTO Cloud channel (it may have been deleted in Telegram), so it can't be downloaded. You can delete it from the list.")
+    CloudTransferException("Part of this file is no longer in your Qefto Cloud channel (it may have been deleted in Telegram), so it can't be downloaded. You can delete it from the list.")
 
 /**
  * One space of the cloud (the main cloud, or the Safe) on top of a [CloudBackend]: its tree, and the operations

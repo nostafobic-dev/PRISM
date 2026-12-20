@@ -69,7 +69,7 @@ class CloudDataSource(context: Context) : BaseDataSource(true) {
     override fun open(dataSpec: DataSpec): Long {
         uri = dataSpec.uri
         transferInitializing(dataSpec)
-        val (space, id) = CloudStreams.parse(dataSpec.uri) ?: throw IOException("Not a QEFTO Cloud address.")
+        val (space, id) = CloudStreams.parse(dataSpec.uri) ?: throw IOException("Not a Qefto Cloud address.")
         // rc32: read through the address's own account (it wakes if it was asleep).
         val cloud = CloudStreams.cloudFor(app, dataSpec.uri)
         val stream = blocking { cloud.streamReader(space, id) }

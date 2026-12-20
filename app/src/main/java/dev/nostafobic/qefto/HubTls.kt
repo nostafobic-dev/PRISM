@@ -52,7 +52,7 @@ internal data class HubTls(val ca: X509Certificate, val leaf: X509Certificate, v
 
         internal fun certificate(key: KeyPair, signer: KeyPair, ca: X509Certificate?, hosts: Set<String>): X509Certificate {
             val now = System.currentTimeMillis()
-            val subject = X500Name(if (ca == null) "CN=QEFTO Local Hub Root" else "CN=QEFTO Local Hub")
+            val subject = X500Name(if (ca == null) "CN=Qefto Local Hub Root" else "CN=Qefto Local Hub")
             val issuer = ca?.let { X500Name.getInstance(it.subjectX500Principal.encoded) } ?: subject
             val builder = JcaX509v3CertificateBuilder(issuer, BigInteger(155, random).add(BigInteger.ONE),
                 Date(now - 86_400_000L), Date(now + (if (ca == null) 3650L else 30L) * 86_400_000), subject, key.public)

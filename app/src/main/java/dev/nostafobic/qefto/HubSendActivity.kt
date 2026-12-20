@@ -92,7 +92,7 @@ class HubSendActivity : ComponentActivity() {
                 ) {
                     Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s + 2.dp), verticalAlignment = Alignment.CenterVertically) {
                         QeftoLogo(Modifier.size(34.dp))
-                        QeftoText("Send with QEFTO Hub", Modifier.weight(1f), style = Qefto.type.title)
+                        QeftoText("Send with Qefto Hub", Modifier.weight(1f), style = Qefto.type.title)
                         GlassIconButton(R.drawable.ic_close, "Dismiss", ::finish, tint = QeftoColors.Muted)
                     }
                     SendSheet(files, text, onDone = { message ->
@@ -122,8 +122,8 @@ class HubSendActivity : ComponentActivity() {
         }, style = Qefto.type.callout, color = QeftoColors.Muted, maxLines = 3)
         if (files.isNotEmpty() && total > 0) Note(Formatter.formatShortFileSize(this, total))
         if (room == null) {
-            Note("Connect first: start this phone's hub, or join the hub on another phone, in QEFTO › Hub. Then share again.")
-            GlassButton("Open QEFTO", openApp, Modifier.fillMaxWidth(), icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
+            Note("Connect first: start this phone's hub, or join the hub on another phone, in Qefto › Hub. Then share again.")
+            GlassButton("Open Qefto", openApp, Modifier.fillMaxWidth(), icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
             return
         }
         if (files.isEmpty()) {
@@ -139,7 +139,7 @@ class HubSendActivity : ComponentActivity() {
             return
         }
         if (devices.isEmpty()) {
-            Note("Nobody else is in the hub yet. Pair a device in QEFTO › Hub; it shows here once it's connected.")
+            Note("Nobody else is in the hub yet. Pair a device in Qefto › Hub; it shows here once it's connected.")
             return
         }
         val everyone = chosen.isEmpty() || devices.size == 1
@@ -162,8 +162,8 @@ class HubSendActivity : ComponentActivity() {
                 copying = null
                 ready.onSuccess { picked ->
                     Sharing.send(picked, to)
-                    onDone(if (to.size == 1) "Sending to ${senderName(to.first().id, to.first().name)}. Follow it in QEFTO › Share."
-                        else "Sending to ${to.size} devices. Follow it in QEFTO › Share.")
+                    onDone(if (to.size == 1) "Sending to ${senderName(to.first().id, to.first().name)}. Follow it in Qefto › Share."
+                        else "Sending to ${to.size} devices. Follow it in Qefto › Share.")
                 }.onFailure { e -> error = userError(e); onFailed() }
             }
         }, Modifier.fillMaxWidth(), icon = R.drawable.ic_share, kind = ButtonKind.Primary, enabled = copying == null)

@@ -168,7 +168,7 @@ class Beta71Test {
         val hub = File("src/main/assets/hub").takeIf { it.isDirectory } ?: File("app/src/main/assets/hub")
         val index = File(hub, "index.html").readText()
         assertTrue(index.contains("id=\"plain-note\""))
-        assertTrue(index.contains("use the QEFTO app"))
+        assertTrue(index.contains("use the Qefto app"))
         val ui = File(hub, "ui.js").readText()
         assertTrue(ui.contains("export function plainLink") && ui.contains("100\\.") && ui.contains("execCommand(\"copy\")"))
         // rc8: the note is held in `note` (it goes after 5 s, Rc8Test); still shown only on a plain link.

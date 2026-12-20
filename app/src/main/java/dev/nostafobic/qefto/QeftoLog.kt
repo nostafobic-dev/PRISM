@@ -46,7 +46,7 @@ object QeftoLog {
                 Thread({ while (true) { val batch = listOf(queue.take()) + drain(); write(batch); pending.addAndGet(-batch.size) } }, "qefto-log").apply { isDaemon = true; start() }
             }
         }
-        i("app", "QEFTO ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) started · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · " +
+        i("app", "Qefto ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) started · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · " +
             "${Build.MANUFACTURER} ${Build.MODEL} · process ${Process.myPid()}")
     }
 
@@ -124,8 +124,8 @@ object QeftoLog {
             .let { File(it, "qefto-beta-log-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".txt") }
         val folder = dir
         out.bufferedWriter().use { w ->
-            w.write("QEFTO ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}\n")
-            w.write("Exported ${LocalDateTime.now().format(stamp)}\n\n===== QEFTO =====\n")
+            w.write("Qefto ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}\n")
+            w.write("Exported ${LocalDateTime.now().format(stamp)}\n\n===== Qefto =====\n")
             if (folder != null) synchronized(lock) { for (name in listOf(OLD, FILE)) File(folder, name).takeIf { it.isFile }?.let { w.write(it.readText()) } }
             // beta26: the frame-time numbers that used to be You → Smoothness.
             w.write("\n===== Smoothness (frame times per section) =====\n")

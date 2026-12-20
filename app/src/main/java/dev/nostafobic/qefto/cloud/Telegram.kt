@@ -49,7 +49,7 @@ object TelegramLimits {
     /** Telegram said "retry after N": send more slowly from now on. */
     @Synchronized fun slowDown() {
         gapMs = minOf(MAX_GAP_MS, maxOf(SLOW_GAP_MS, gapMs * 2)); calm = 0
-        dev.nostafobic.qefto.QeftoLog.w("limits", "Telegram asked QEFTO to wait; gap between messages now ${gapMs} ms")
+        dev.nostafobic.qefto.QeftoLog.w("limits", "Telegram asked Qefto to wait; gap between messages now ${gapMs} ms")
     }
 
     /** A message went through: after a long calm run, speed up a little (never below the start). */

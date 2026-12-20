@@ -1,8 +1,8 @@
-# Installing QEFTO
+# Installing Qefto
 
-QEFTO isn't on the Play Store. You install it from an APK file (Android's app file) that you download from this repository. It takes about two minutes.
+Qefto isn't on the Play Store. You install it from an APK file (Android's app file) that you download from this repository. It takes about two minutes.
 
-**You need:** an Android phone or tablet with **Android 11 or newer**. QEFTO is built for Android 16, and everything works from Android 11 up.
+**You need:** an Android phone or tablet with **Android 11 or newer**. Qefto is built for Android 16, and everything works from Android 11 up.
 
 ---
 
@@ -24,18 +24,18 @@ If you pick the wrong one, Android says *"App not installed"* or *"problem parsi
 1. When the download finishes, tap the notification, or open the file from your **Downloads**.
 2. Android may say that your browser or file manager **isn't allowed to install unknown apps**. Tap **Settings**, turn on **Allow from this source**, and go back.
 3. Tap **Install**.
-4. If **Google Play Protect** asks about an unknown app, tap **More details → Install anyway**. It asks because QEFTO doesn't come from the Play Store, not because something was found.
+4. If **Google Play Protect** asks about an unknown app, tap **More details → Install anyway**. It asks because Qefto doesn't come from the Play Store, not because something was found.
 5. Tap **Open**.
 
 > Phone makers word these screens a little differently (Xiaomi/HyperOS, Samsung, Oppo/ColorOS…), but the steps are the same.
 
 ## 3. First start
 
-1. A short tour shows QEFTO's four sides: **Media**, **Hub**, **Cloud** and **Files**.
-2. Read the **privacy policy** and tap **Agree**. In short: QEFTO has no servers, no analytics and no ads, and nothing leaves your phone unless you use a feature that needs it. The full text is in [PRIVACY.md](PRIVACY.md).
+1. A short tour shows Qefto's four sides: **Media**, **Hub**, **Cloud** and **Files**.
+2. Read the **privacy policy** and tap **Agree**. In short: Qefto has no servers, no analytics and no ads, and nothing leaves your phone unless you use a feature that needs it. The full text is in [PRIVACY.md](PRIVACY.md).
 3. Allow **notifications** when Android asks, so you can see downloads and transfers.
 
-QEFTO asks for other permissions (camera for QR codes, all files access for the Files side…) only when you first use the feature that needs them. [PRIVACY.md › Permissions and why](PRIVACY.md#permissions-and-why) explains each one.
+Qefto asks for other permissions (camera for QR codes, all files access for the Files side…) only when you first use the feature that needs them. [PRIVACY.md › Permissions and why](PRIVACY.md#permissions-and-why) explains each one.
 
 Now see the **[user guide](GUIDE.md)** for how to use each part.
 
@@ -47,35 +47,35 @@ When a new version comes out, download its APK the same way and install it **ove
 
 ## Coming from PRISM
 
-QEFTO was called **PRISM** up to 2.0.0 (package `dev.nostafobic.prism`). The name and the package changed, so Android treats QEFTO as a different app:
+Qefto was called **PRISM** up to 2.0.0 (package `dev.nostafobic.prism`). The name and the package changed, so Android treats Qefto as a different app:
 
-- QEFTO installs **next to** PRISM; it doesn't replace it or take its data. It's signed with the same key.
-- In QEFTO, set things up again: your download folder, theme and Telegram sign-in. Then unlock your cloud with your **passphrase** (or **recovery key**): QEFTO opens the "PRISM Cloud" channel PRISM made and renames it "QEFTO Cloud". Your cloud files are safe in your Telegram; they don't depend on the app.
-- Pair hub devices again. Both phones need QEFTO: a phone still on PRISM is told to install it.
-- What PRISM downloaded stays in **Download/PRISM**; QEFTO saves to **Download/QEFTO**.
-- Once everything works in QEFTO, **uninstall PRISM**.
+- Qefto installs **next to** PRISM; it doesn't replace it or take its data. It's signed with the same key.
+- In Qefto, set things up again: your download folder, theme and Telegram sign-in. Then unlock your cloud with your **passphrase** (or **recovery key**): Qefto opens the "PRISM Cloud" channel PRISM made and renames it "Qefto Cloud". Your cloud files are safe in your Telegram; they don't depend on the app.
+- Pair hub devices again. Both phones need Qefto: a phone still on PRISM is told to install it.
+- What PRISM downloaded stays in **Download/PRISM**; Qefto saves to **Download/QEFTO**.
+- Once everything works in Qefto, **uninstall PRISM**.
 
 Before PRISM's 2.0.0, test builds were called `dev.nostafobic.prism.debug` and signed with a public test key: the same steps apply.
 
 ## Uninstalling
 
-Long-press QEFTO's icon → **App info** → **Uninstall**. This removes everything QEFTO kept on the phone. Files in your download folder stay, and files in your QEFTO Cloud stay in your Telegram account until you delete them there.
+Long-press Qefto's icon → **App info** → **Uninstall**. This removes everything Qefto kept on the phone. Files in your download folder stay, and files in your Qefto Cloud stay in your Telegram account until you delete them there.
 
 ---
 
 ## Check that the APK is genuine (optional)
 
-Only download QEFTO from this repository's **[Releases page](https://github.com/nostafobic-dev/QEFTO/releases)**. If you want to be sure a file wasn't changed:
+Only download Qefto from this repository's **[Releases page](https://github.com/nostafobic-dev/QEFTO/releases)**. If you want to be sure a file wasn't changed:
 
 - **Checksum.** Each release lists a **SHA-256** for every APK. On a computer, run `sha256sum QEFTO-2.0.0-arm64-v8a.apk` (Linux), `shasum -a 256 QEFTO-2.0.0-arm64-v8a.apk` (macOS) or `certutil -hashfile QEFTO-2.0.0-arm64-v8a.apk SHA256` (Windows), and compare the result with the release notes.
-- **Signing certificate.** The release notes also show the SHA-256 fingerprint of QEFTO's signing certificate. With the Android SDK installed, `apksigner verify --print-certs QEFTO-2.0.0-arm64-v8a.apk` prints it. Every genuine update has the same fingerprint, and Android refuses to install an "update" signed with a different key.
+- **Signing certificate.** The release notes also show the SHA-256 fingerprint of Qefto's signing certificate. With the Android SDK installed, `apksigner verify --print-certs QEFTO-2.0.0-arm64-v8a.apk` prints it. Every genuine update has the same fingerprint, and Android refuses to install an "update" signed with a different key.
 
 ## Problems installing?
 
 | What you see | What to do |
 |---|---|
 | *App not installed* / *problem parsing the package* | You picked the wrong APK for your phone. Use `…-universal.apk`. Also check that your phone has Android 11 or newer (Settings → About phone). |
-| *App not installed as package conflicts with an existing package* | An older QEFTO with a different signature is installed under the same name. Uninstall it first (your cloud files stay in Telegram). |
+| *App not installed as package conflicts with an existing package* | An older Qefto with a different signature is installed under the same name. Uninstall it first (your cloud files stay in Telegram). |
 | *Blocked by Play Protect* | Tap **More details → Install anyway**. |
 | The install button is greyed out | Another app is drawing over the screen (a screen filter, bubble or overlay). Turn it off for a moment. |
 | The download stops or the file is too small | Download it again on Wi-Fi. The arm64 APK is about 70 MB. |

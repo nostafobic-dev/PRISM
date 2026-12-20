@@ -242,9 +242,9 @@ class Beta80Test {
                 node.config.contains(SemanticsProperties.Text) && node.config[SemanticsProperties.Text].any { text -> text.text == "Start over" }
             })
         start.assertIsNotEnabled()
-        assertTrue(shows("Off: the QEFTO Cloud channel and everything in it is deleted"))
+        assertTrue(shows("Off: the Qefto Cloud channel and everything in it is deleted"))
         compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitUntil(5_000) { shows("renamed \"QEFTO Cloud (old)\"") }
+        compose.waitUntil(5_000) { shows("renamed \"Qefto Cloud (old)\"") }
         compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onLast().performTextInput("DELET")
         start.assertIsNotEnabled()
         compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).onLast().performTextInput("E")

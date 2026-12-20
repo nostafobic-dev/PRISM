@@ -95,7 +95,7 @@ class Rc20Test {
         assertNotNull("tapping it opens QEFTO", n.contentIntent)
         assertTrue("a Live Update while files go up", n.extras.getBoolean(LiveUpdate.REQUEST))
         assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
-        assertEquals("Backing up to QEFTO Cloud", n.publicVersion.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
+        assertEquals("Backing up to Qefto Cloud", n.publicVersion.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
         assertTrue((n.flags and Notification.FLAG_ONGOING_EVENT) != 0)
 
         val looking = CameraBackup.notification(context, backupNotice(null, 0, null))

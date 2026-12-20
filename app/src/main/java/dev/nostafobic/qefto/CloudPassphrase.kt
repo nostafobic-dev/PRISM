@@ -95,7 +95,7 @@ internal fun RecoveryStep(key: String, title: String = "Your recovery key", what
             style = Qefto.type.headline.copy(fontFamily = FontFamily.Monospace, letterSpacing = 1.sp, lineHeight = 26.sp))
         dev.nostafobic.qefto.design.ButtonRow {
             GlassButton("Copy", {
-                val clip = ClipData.newPlainText("QEFTO recovery key", key)
+                val clip = ClipData.newPlainText("Qefto recovery key", key)
                 // Android 13+: keep the key out of the clipboard preview.
                 if (Build.VERSION.SDK_INT >= 33) clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
                 context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
@@ -104,7 +104,7 @@ internal fun RecoveryStep(key: String, title: String = "Your recovery key", what
             GlassButton("Save as text", {
                 runCatching {
                     context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain")
-                        .putExtra(Intent.EXTRA_TEXT, "QEFTO Cloud recovery key: $key"), "Save recovery key"))
+                        .putExtra(Intent.EXTRA_TEXT, "Qefto Cloud recovery key: $key"), "Save recovery key"))
                 }
             }, Modifier.weight(1f), icon = R.drawable.ic_link)
         }
@@ -120,7 +120,7 @@ internal fun UnlockStep(cloud: Cloud, error: String) {
     var code by remember { mutableStateOf("") }
     GlassPanel {
         SectionTitle("Unlock your cloud")
-        Note("This Telegram account already has a QEFTO Cloud. Enter its passphrase to open it on this phone.")
+        Note("This Telegram account already has a Qefto Cloud. Enter its passphrase to open it on this phone.")
         if (!recovery) {
             GlassField(passphrase, { passphrase = it }, Modifier.fillMaxWidth(), label = "Passphrase", visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false))
@@ -157,7 +157,7 @@ private fun ForgotCloud(cloud: Cloud, useRecovery: () -> Unit) {
     }) {
         Note("The recovery key you got when you set up the cloud opens it too.")
         GlassButton("Use my recovery key", { asking = false; useRecovery() }, icon = dev.nostafobic.qefto.R.drawable.ic_key, kind = ButtonKind.Link)
-        Note("Lost both? Then nobody can open this cloud, not even QEFTO. You can start over with a new, empty cloud.")
+        Note("Lost both? Then nobody can open this cloud, not even Qefto. You can start over with a new, empty cloud.")
     }
     if (starting) StartOverDialog(cloud) { starting = false }
 }
@@ -177,18 +177,18 @@ private fun StartOverDialog(cloud: Cloud, close: () -> Unit) {
                 if (ok) {
                     close()
                     cloud.startOver(keep) { error ->
-                        toast.show(error ?: if (keep) "Old cloud kept in Telegram as \"QEFTO Cloud (old)\". Choose a passphrase for the new one."
+                        toast.show(error ?: if (keep) "Old cloud kept in Telegram as \"Qefto Cloud (old)\". Choose a passphrase for the new one."
                             else "Old cloud deleted. Choose a passphrase for the new one.", error = error != null)
                     }
                 }
             }
         }, kind = ButtonKind.Danger, enabled = typed.trim() == "DELETE")
     }) {
-        ErrorNote("This can't be undone. QEFTO loses every file in this cloud and in its Safe, on every phone. Encrypted files can't be opened by anyone without the passphrase or the recovery key.")
+        ErrorNote("This can't be undone. Qefto loses every file in this cloud and in its Safe, on every phone. Encrypted files can't be opened by anyone without the passphrase or the recovery key.")
         if (named != null) Note("Only $named's cloud starts over. Your other accounts and their clouds aren't touched.")
         ToggleRow("Keep the old channel in Telegram",
-            if (keep) "It's renamed \"QEFTO Cloud (old)\" and QEFTO stops opening it. Files from normal folders can still be saved from it in Telegram."
-            else "Off: the QEFTO Cloud channel and everything in it is deleted from your Telegram.", keep, { keep = it })
+            if (keep) "It's renamed \"Qefto Cloud (old)\" and Qefto stops opening it. Files from normal folders can still be saved from it in Telegram."
+            else "Off: the Qefto Cloud channel and everything in it is deleted from your Telegram.", keep, { keep = it })
         GlassField(typed, { typed = it.take(12) }, Modifier.fillMaxWidth(), label = "Type DELETE to confirm",
             keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Characters, autoCorrectEnabled = false))
     }

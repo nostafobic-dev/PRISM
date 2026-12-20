@@ -177,7 +177,7 @@ internal object SafeMedia {
 
     /** The details Android gets for every Safe item. */
     fun metadata(context: android.content.Context): androidx.media3.common.MediaMetadata = androidx.media3.common.MediaMetadata.Builder()
-        .setTitle(TITLE).setDisplayTitle(TITLE).setArtist("QEFTO").setAlbumTitle("").setAlbumArtist("").setSubtitle("").setDescription("")
+        .setTitle(TITLE).setDisplayTitle(TITLE).setArtist("Qefto").setAlbumTitle("").setAlbumArtist("").setSubtitle("").setDescription("")
         .setGenre("").setComposer("").setWriter("").setConductor("")
         .setArtworkData(brand(context), androidx.media3.common.MediaMetadata.PICTURE_TYPE_FRONT_COVER)
         .build()

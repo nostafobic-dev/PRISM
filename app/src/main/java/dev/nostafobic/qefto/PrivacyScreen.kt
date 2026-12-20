@@ -54,7 +54,7 @@ object PrivacyPolicy {
     const val VERSION = "2026-12-18.3"
 
     fun text(context: Context): String = runCatching { context.assets.open("privacy.md").bufferedReader().use { it.readText() } }
-        .getOrDefault("The privacy policy couldn't be loaded. It's in PRIVACY.md in QEFTO's source code.")
+        .getOrDefault("The privacy policy couldn't be loaded. It's in PRIVACY.md in Qefto's source code.")
 
     /**
      * rc28 (security check before stable): the share sheet's QEFTO windows open nothing before the policy is agreed to
@@ -63,7 +63,7 @@ object PrivacyPolicy {
      */
     fun askFirst(activity: android.app.Activity, link: String? = null): Boolean {
         if (accepted(activity)) return false
-        android.widget.Toast.makeText(activity, "Open QEFTO and agree to its privacy policy first.", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(activity, "Open Qefto and agree to its privacy policy first.", android.widget.Toast.LENGTH_SHORT).show()
         activity.startActivity(android.content.Intent(activity, QeftoActivity::class.java).apply {
             addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             if (link != null) { action = android.content.Intent.ACTION_SEND; type = "text/plain"; putExtra(android.content.Intent.EXTRA_TEXT, link) }
@@ -167,14 +167,14 @@ internal fun PrivacyAgreement(
                     modifier = Modifier.semantics { heading() })
                 if (full) PolicyText(text)
                 else {
-                    QeftoText("QEFTO is free and open source. Here's what it does with your data:", style = Qefto.type.body, color = QeftoColors.Muted)
+                    QeftoText("Qefto is free and open source. Here's what it does with your data:", style = Qefto.type.body, color = QeftoColors.Muted)
                     PrivacyPolicy.summary(text).forEach { Bullet(it) }
                     GlassButton("Read the full policy", { full = true }, icon = dev.nostafobic.qefto.R.drawable.ic_doc, kind = ButtonKind.Link)
                 }
             }
             Row(Modifier.fillMaxWidth().padding(QeftoSpace.l), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically) {
-                GlassButton("Close QEFTO", onDecline, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
+                GlassButton("Close Qefto", onDecline, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
                 GlassButton("Agree and continue", { if (!leaving) onAgree() }, kind = ButtonKind.Primary)
             }
         }

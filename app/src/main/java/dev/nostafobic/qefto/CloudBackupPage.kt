@@ -111,9 +111,9 @@ internal fun TransfersSummary(list: List<CloudTransfer>, clear: () -> Unit) {
             dev.nostafobic.qefto.design.TransferRateNote("all", done, size)
         }
         // Telegram's own limits: QEFTO waits them out and goes on by itself.
-        if (until > now) WarningNote("Telegram asked QEFTO to slow down. Uploads continue in ${((until - now) / 1000).let { "%d:%02d".format(it / 60, it % 60) }}, by themselves.")
+        if (until > now) WarningNote("Telegram asked Qefto to slow down. Uploads continue in ${((until - now) / 1000).let { "%d:%02d".format(it / 60, it % 60) }}, by themselves.")
         if (active.any { it.upload } && dev.nostafobic.qefto.cloud.TelegramLimits.slowedNow(now))
-            WarningNote("Telegram is limiting this account's upload speed. It does this to accounts without Telegram Premium once they have uploaded a lot; Premium lifts it. QEFTO keeps going at the speed Telegram allows.")
+            WarningNote("Telegram is limiting this account's upload speed. It does this to accounts without Telegram Premium once they have uploaded a lot; Premium lifts it. Qefto keeps going at the speed Telegram allows.")
     }
 }
 
@@ -241,7 +241,7 @@ internal fun BackupPage(cloud: Cloud) {
             BackupView.Active -> {
                 item(key = "auto") { AutomaticBackupPanel(status) }
                 if (running.isEmpty() && waiting.isEmpty()) item(key = "none") {
-                    EmptyState(R.drawable.ic_cloud_upload, "Nothing uploading", "Uploads and downloads show their progress here, and in a notification while QEFTO is in the background.")
+                    EmptyState(R.drawable.ic_cloud_upload, "Nothing uploading", "Uploads and downloads show their progress here, and in a notification while Qefto is in the background.")
                 } else {
                     item(key = "summary") { TransfersSummary(transfers) { Cloud.live().forEach { it.clearFinished() } } }
                     if (running.isNotEmpty()) {
@@ -353,8 +353,8 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
         if (on) { CameraBackup.runNow(context); toast.show("${java.io.File(path).name} will be backed up" + if (accounts.size > 1) " to ${onScreen.named}" else "") }
     }
     SectionCard("Folder backup", Modifier.tipAnchor("cloud.backup", dev.nostafobic.qefto.design.sectionShape()), detail = if (settings.folders.isEmpty()) "Off" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}", icon = R.drawable.ic_backup) {
-        Note(if (accounts.size > 1) "Pick folders on this phone and the account each goes to. QEFTO keeps each one in that account's cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once, to one account."
-            else "Pick folders on this phone. QEFTO keeps each one in your cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once.")
+        Note(if (accounts.size > 1) "Pick folders on this phone and the account each goes to. Qefto keeps each one in that account's cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once, to one account."
+            else "Pick folders on this phone. Qefto keeps each one in your cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once.")
         if (settings.folders.isNotEmpty()) {
             val line = when {
                 status.running -> "Backing up · ${status.waiting} left"
@@ -364,14 +364,14 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
             Note(line, if (status.running) QeftoColors.Cyan else QeftoColors.Muted)
             if (status.running) GlassProgress(null)
             if (!unrestricted) {
-                WarningNote("This phone limits QEFTO in the background, so new files may wait until you open QEFTO.")
-                GlassButton("Let QEFTO run in the background", { guide = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_battery,
+                WarningNote("This phone limits Qefto in the background, so new files may wait until you open Qefto.")
+                GlassButton("Let Qefto run in the background", { guide = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_battery,
                     kind = ButtonKind.Secondary)
             }
         }
         if (guide) BackgroundGuide { guide = false; unrestricted = BackgroundSteps.unrestricted(context) }
         if (!granted) {
-            WarningNote("Folder backup needs \"All files access\" for QEFTO.")
+            WarningNote("Folder backup needs \"All files access\" for Qefto.")
             GlassButton("Allow all files access", {
                 runCatching {
                     context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))

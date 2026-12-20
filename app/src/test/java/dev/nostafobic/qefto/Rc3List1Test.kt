@@ -56,7 +56,7 @@ class Rc3List1Test {
     @Test fun aboutHasTheOwnersLogoAndWords() {
         compose.setContent { QeftoTheme { Box(Modifier.fillMaxSize().qeftoField(true)) { QeftoPage { AboutCards() } } } }
         compose.onNodeWithText("Hi, I'm Farhan").assertExists()
-        compose.onNodeWithText("AKA ISeeBlueZz · I made QEFTO").assertExists()
+        compose.onNodeWithText("AKA ISeeBlueZz · I made Qefto").assertExists()
         assertTrue(About.BIO, About.BIO.startsWith("I'm currently 19. "))
         assertFalse("the name and AKA are in the header, not the paragraph", About.BIO.contains("Farhan") || About.BIO.contains("aka"))
         capture("rc3list1-about")
@@ -76,7 +76,7 @@ class Rc3List1Test {
             }
         }
         capture("rc3list1-about-narrow")
-        for (label in listOf("QEFTO's code ↗", "My projects ↗")) {
+        for (label in listOf("Qefto's code ↗", "My projects ↗")) {
             val layouts = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(label).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
             val layout = layouts.single()
