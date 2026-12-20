@@ -140,6 +140,8 @@ data class Preferences(
     val bar: String = "glass",
     /** beta82 (N-189): browsers may use https:// on the hub (Browser setup › Encrypted in a browser); off, they get http://. */
     val browserTls: Boolean = false,
+    /** 2.1.0 (N-341): You → Style → Effects: "auto", or "high", "balanced" or "basic" to lock it ([EffectsChoice]). */
+    val effects: String = "auto",
 ) {
     companion object {
         /** 2.0.1 part 4 (owner, item 18): 31125; 7743 until then ([OLD_HUB_PORT]). */
@@ -174,11 +176,12 @@ class GrabStore private constructor(context: Context) {
         dev.nostafobic.qefto.design.QeftoLooks.kept(prefs.getString("nightLook", "dark") ?: "dark", "dark"),
         prefs.getString("motion", "classic") ?: "classic", prefs.getString("bar", "glass") ?: "glass",
         prefs.getBoolean("browserTls", false),
+        EffectsChoice.of(prefs.getString("effects", null)).key,
     ))
     val settings = config.asStateFlow()
 
     init {
-        config.value.let { dev.nostafobic.qefto.design.QeftoStyle.set(it.motion, it.bar) }
+        config.value.let { dev.nostafobic.qefto.design.QeftoStyle.set(it.motion, it.bar); EffectQuality.choose(it.effects) }
         // 2.1.0 rc3 list, item 7: the icon style is no longer chosen; drop what was saved.
         if (prefs.contains("icons")) prefs.edit().remove("icons").apply()
         // MP4Vault was removed in beta07; drop what it kept.
@@ -197,9 +200,10 @@ class GrabStore private constructor(context: Context) {
             .putInt("largeMb", next.largeMb).putBoolean("toured", next.toured).putBoolean("sideHoldHint", next.sideHint)
             .putString("dayLook", next.dayLook).putString("nightLook", next.nightLook)
             .putString("motion", next.motion).putString("bar", next.bar).remove("icons")
-            .putBoolean("browserTls", next.browserTls).apply()
+            .putBoolean("browserTls", next.browserTls).putString("effects", next.effects).apply()
         config.value = next
         dev.nostafobic.qefto.design.QeftoStyle.set(next.motion, next.bar)
+        EffectQuality.choose(next.effects)
     }
 
     @Synchronized fun enqueue(plan: DownloadPlan): DownloadJob {

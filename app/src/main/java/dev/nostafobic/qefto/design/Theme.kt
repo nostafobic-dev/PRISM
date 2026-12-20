@@ -37,6 +37,11 @@ fun QeftoTheme(
     val typography = remember(shown.type) { shown.type.typography() }
     // beta70: the motion, icon and tab bar styles chosen in You → Style.
     val styles by QeftoStyle.current.collectAsState()
+    // 2.1.0 (N-341): the effect level the engine picked or You → Style → Effects locked. Basic draws the whole app
+    // without live blur, as Android 11 and low-RAM phones always have ([GlassQuality.Static]'s solid glass).
+    val level by QeftoEffects.current.collectAsState()
+    val effects = Effects.of(level)
+    val shownGlass = if (!effects.liveBlur && glass.quality == GlassQuality.Backdrop) glass.copy(quality = GlassQuality.Static) else glass
     val palette = shown.palette
     CompositionLocalProvider(
         LocalLook provides shown,
@@ -47,7 +52,8 @@ fun QeftoTheme(
         LocalQeftoTypography provides typography,
         LocalTextStyle provides typography.body.copy(color = palette.ink),
         LocalContentColor provides palette.ink,
-        LocalGlassStyle provides glass,
+        LocalGlassStyle provides shownGlass,
+        LocalEffects provides effects,
         LocalSpectrum provides spectrum,
         LocalIndication provides PressIndication,
         // QEFTO's own pull at the top of pages instead of Android's stretch.

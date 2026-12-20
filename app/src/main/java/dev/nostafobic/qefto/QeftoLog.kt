@@ -129,6 +129,8 @@ object QeftoLog {
             if (folder != null) synchronized(lock) { for (name in listOf(OLD, FILE)) File(folder, name).takeIf { it.isFile }?.let { w.write(it.readText()) } }
             // beta26: the frame-time numbers that used to be You → Smoothness.
             w.write("\n===== Smoothness (frame times per section) =====\n")
+            // 2.1.0 (N-341): the effect level these frames were drawn at.
+            runCatching { w.write("Effects: ${EffectQuality.describe()}\n") }
             runCatching { FrameStats.summaries().forEach { w.write(it.text() + "\n") } }
             w.write("\n===== Telegram library (warnings) =====\n")
             folder?.let { File(it, TDLIB_FILE) }?.takeIf { it.isFile }?.let { w.write(it.readText().takeLast(1_000_000)) }

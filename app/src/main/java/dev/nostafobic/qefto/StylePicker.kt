@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -51,7 +52,8 @@ import kotlinx.coroutines.launch
  * You → Style (beta70, owner: "make options for motion animation, icons, tab bars like themes"): chips like the theme
  * picker's. Motion shows its character on a little track as you pick it; tab bars show a small drawing of each bar.
  * QEFTO's own motion and the Glass bar stay the defaults. 2.1.0 rc3 list, item 7 (owner, N-332): the Icons choice is
- * gone; every icon is Phosphor Light.
+ * gone; every icon is Phosphor Light. 2.1.0 (N-341): Effects, Auto by default ([EffectQuality]); the other three lock
+ * the level.
  */
 
 @Composable
@@ -82,6 +84,20 @@ internal fun StylePicker(store: GrabStore, prefs: Preferences) {
                 }
             }
             QeftoText(bar.mood, style = Qefto.type.caption, color = QeftoColors.Muted)
+        }
+        // Effects (2.1.0, N-341, the owner: "Auto (default), High, Balanced, Basic"): Auto shows the level it's at now.
+        Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
+            val effects = EffectsChoice.of(prefs.effects)
+            val now by EffectQuality.autoLevel.collectAsState()
+            Header("Effects", if (effects == EffectsChoice.Auto) "Auto · ${now.label}" else effects.label)
+            Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
+                EffectsChoice.entries.forEach { e ->
+                    Chip(e.label, e == effects, Modifier.weight(1f).height(40.dp), "${e.label} effects. ${e.mood}") {
+                        QeftoHaptics.select(view); store.setPreferences { it.copy(effects = e.key) }
+                    }
+                }
+            }
+            QeftoText(effects.mood, style = Qefto.type.caption, color = QeftoColors.Muted)
         }
     }
 }

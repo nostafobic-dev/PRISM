@@ -364,7 +364,7 @@ fun GlassFab(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifie
     val shape = RoundedCornerShape(QeftoRadius.fab)
     Box(
         modifier.size(56.dp)
-            .glassShadow(shape, FAB_SHADOW_BLUR, FAB_SHADOW_DROP, FAB_SHADOW, alpha = { 1f - (1f - BUTTON_SHADOW_HELD) * press.share })
+            .buttonShadow(shape, FAB_SHADOW_BLUR, FAB_SHADOW_DROP, FAB_SHADOW, press)
             .buttonSurface(ButtonTone.Accent, shape, press, raised = false)
             .buttonFeedback(press, shape, QeftoColors.OnAccent)
             .clickable(source, null, onClickLabel = label, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }

@@ -101,6 +101,8 @@ class BroadcastActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 2.1.0 (N-341): opened on its own (a share, a notice), it starts the effect level's engine too.
+        EffectQuality.install(this)
         enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         setContent { dev.nostafobic.qefto.AppLockGate {
             val store = remember { GrabStore.get(this) }

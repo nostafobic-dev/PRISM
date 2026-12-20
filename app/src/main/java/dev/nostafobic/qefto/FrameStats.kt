@@ -56,6 +56,8 @@ internal object FrameStats {
             holder = PerformanceMetricsState.getHolderForHierarchy(activity.window.decorView)
             tracker = JankStats.createAndTrack(activity.window) { frame ->
                 synchronized(this) { counters.getOrPut(section) { Counter() }.add(duration(frame), frame.isJank) }
+                // 2.1.0 (N-341): the same frames tell Auto effects whether QEFTO keeps up.
+                EffectQuality.frame(frame)
             }
         }
     }

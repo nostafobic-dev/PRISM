@@ -65,6 +65,11 @@ import kotlin.math.max
  *   glow. A main action's small shadow lowers while held. Keyboard focus draws a ring. Remove animations: no ripple.
  *
  * All animated values are read while drawing, so a press never recomposes the button.
+ *
+ * Effects (N-341, the owner's adaptive quality prompt): what costs the GPU here follows [LocalEffects]: the live blur
+ * ([Effects.buttonBlur]), the frosted weave ([Effects.frostedWeave]), the top light ([Effects.highlight]), the shadows
+ * ([Effects.shadow], [buttonShadow]) and the light and shadow easing while held ([Effects.heldDepth]). The press tint, the
+ * ripple and the focus ring are the same at every level.
  */
 
 /** What a button's surface is. */
@@ -100,6 +105,11 @@ internal val BUTTON_FOCUS = 2.dp
 internal const val BUTTON_FROST_LIGHT = 0.72f
 internal const val BUTTON_FROST_DARK = 0.7f
 internal const val BUTTON_FROST_LIVE = 0.6f
+/**
+ * N-341: a glass button at [EffectLevel.Basic] on a theme with a weave: without the frosted tile the weave would show
+ * sharp through it, so the theme's surface covers nearly all of it (and its words read better still).
+ */
+internal const val BUTTON_FROST_BASIC = 0.9f
 /** The tint toward the theme's words that sets a glass button apart from its card (rc28's Secondary was 0.065/0.1). */
 internal const val BUTTON_TINT_LIGHT = 0.07f
 internal const val BUTTON_TINT_DARK = 0.1f
@@ -209,11 +219,15 @@ fun Modifier.buttonSurface(tone: ButtonTone, shape: Shape, press: ButtonPress? =
     if (tone == ButtonTone.Plain) this else composed {
         val page = LocalPalette.current
         val p = if (card) page.card else page
-        val held: () -> Float = { press?.held?.value ?: 0f }
-        if (tone == ButtonTone.Accent) return@composed accentSurface(shape, p, held, enabled, raised)
+        val fx = LocalEffects.current
+        // N-341: below High the light and the shadow stay where they are while held; only the press tint and ripple move.
+        val held: () -> Float = if (fx.heldDepth) { { press?.held?.value ?: 0f } } else NotHeld
+        if (tone == ButtonTone.Accent) return@composed accentSurface(shape, p, held, enabled, raised, fx)
         val onGlass = LocalOnGlass.current
-        val frost = if (live && !onGlass) rememberFrost(blur = BUTTON_BLUR) else null
-        val texture = frost == null && !onGlass && LocalLook.current.surface == SurfaceKind.Glass
+        // N-341: below High a floating button doesn't blur on its own; the scroll edge's blur under the top bar shows.
+        val frost = if (live && !onGlass && fx.buttonBlur) rememberFrost(blur = BUTTON_BLUR) else null
+        val weave = frost == null && !onGlass && LocalLook.current.surface == SurfaceKind.Glass
+        val texture = weave && fx.frostedWeave
         // On a pop-up's glass the sheet already frosts what's behind: only the tint and the edges.
         val plate = when {
             onGlass -> Color.Transparent
@@ -225,6 +239,7 @@ fun Modifier.buttonSurface(tone: ButtonTone, shape: Shape, press: ButtonPress? =
             // A light card's colour over the dark page stays solid: any share of it mixes to a muddy tone (N-339).
             card && page.cards != null -> 1f
             frost != null -> BUTTON_FROST_LIVE
+            weave && !texture -> BUTTON_FROST_BASIC
             p.dark -> BUTTON_FROST_DARK
             else -> BUTTON_FROST_LIGHT
         }
@@ -244,16 +259,18 @@ fun Modifier.buttonSurface(tone: ButtonTone, shape: Shape, press: ButtonPress? =
                         plate.alpha > 0f -> drawOutline(outline, plate, alpha = share)
                     }
                     drawOutline(outline, tint, alpha = tintShare)
-                    edges.draw(this, if (enabled) 1f - (1f - BUTTON_LIGHT_HELD) * held() else 0f)
+                    edges.draw(this, if (enabled && fx.highlight) 1f - (1f - BUTTON_LIGHT_HELD) * held() else 0f)
                 }
             }
     }
 
 /** The main action: solid bold colour (the well while it can't be used), its edge where the theme needs one, a top light. */
-private fun Modifier.accentSurface(shape: Shape, p: QeftoPalette, held: () -> Float, enabled: Boolean, raised: Boolean): Modifier = this
+private fun Modifier.accentSurface(shape: Shape, p: QeftoPalette, held: () -> Float, enabled: Boolean, raised: Boolean,
+    fx: Effects): Modifier = this
     // By day a small neutral shadow sets it on the card; it lowers while held. By night depth comes from the colour alone.
-    .then(if (raised && enabled && !p.dark) Modifier.glassShadow(shape, BUTTON_SHADOW_BLUR, BUTTON_SHADOW_DROP, BUTTON_SHADOW,
-        alpha = { 1f - (1f - BUTTON_SHADOW_HELD) * held() }) else Modifier)
+    // N-341: still below High, none in Basic.
+    .then(if (raised && enabled && !p.dark && fx.shadow) Modifier.glassShadow(shape, BUTTON_SHADOW_BLUR, BUTTON_SHADOW_DROP, BUTTON_SHADOW,
+        alpha = if (fx.heldDepth) { { 1f - (1f - BUTTON_SHADOW_HELD) * held() } } else null) else Modifier)
     .drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         val fill = if (enabled) p.accent else p.well
@@ -268,12 +285,28 @@ private fun Modifier.accentSurface(shape: Shape, p: QeftoPalette, held: () -> Fl
         onDrawBehind {
             drawOutline(outline, fill)
             if (edge != null && inner != null) translate(line / 2f, line / 2f) { drawOutline(inner, edge, style = edgeStroke) }
-            if (enabled) translate(px / 2f, px / 2f) { drawOutline(lit, light, alpha = 1f - (1f - BUTTON_LIGHT_HELD) * held(), style = litStroke) }
+            if (enabled && fx.highlight) translate(px / 2f, px / 2f) { drawOutline(lit, light, alpha = 1f - (1f - BUTTON_LIGHT_HELD) * held(), style = litStroke) }
         }
     }
 
 /** How bright the top light is along a main action's top edge. */
 internal const val ACCENT_LIGHT = 0.22f
+
+/** N-341: a press that never moves the light or the shadow (below [EffectLevel.High]). */
+private val NotHeld: () -> Float = { 0f }
+
+/**
+ * N-341: a floating button's own shadow ([glassShadow], the FAB's), as [LocalEffects] allows: lowering while [press] is
+ * held at High, still at Balanced (made once), none at Basic, where the button's solid colour sets it apart.
+ */
+fun Modifier.buttonShadow(shape: Shape, blur: Dp, drop: Dp, color: Color, press: ButtonPress? = null): Modifier = composed {
+    val fx = LocalEffects.current
+    when {
+        !fx.shadow -> Modifier
+        fx.heldDepth && press != null -> Modifier.glassShadow(shape, blur, drop, color, alpha = { 1f - (1f - BUTTON_SHADOW_HELD) * press.share })
+        else -> Modifier.glassShadow(shape, blur, drop, color)
+    }
+}
 
 /** [shape]'s outline [by] px smaller each way, to draw a hairline inside its edge (translate by [by] / 2). */
 private fun inset(shape: Shape, size: Size, direction: LayoutDirection, density: Density, by: Float): Outline =

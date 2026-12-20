@@ -63,6 +63,8 @@ class QeftoActivity : ComponentActivity() {
         // with QEFTO in front (back from a sideways player, or the phone turned), it cuts to the new side instead of
         // Android's turning picture over black, as the player's own window does.
         window.attributes = window.attributes.apply { rotationAnimation = android.view.WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT }
+        // 2.1.0 (N-341): the effect level's engine, once per process.
+        EffectQuality.install(this)
         receive(intent)
         resumeQueue()
         // beta28: while the opening plays, look at the phone (network, storage, savers) and quietly start the cloud, so

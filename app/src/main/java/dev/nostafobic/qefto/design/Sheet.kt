@@ -372,15 +372,17 @@ internal fun glassPalette(p: QeftoPalette): QeftoPalette = p.copy(
  * rc11: whether what's under this pop-up is blurred: Android 12+ (the first with render effects), a phone not low on
  * RAM, and Android's own switch for blurs on (off in battery saver, or where the phone turns blurs off). Part 4: read
  * once as the pop-up opens, so it never changes while it's open (rc11 followed Android's changes, and QEFTO blurs it
- * itself now, so a change while QEFTO is away has nothing to undo).
+ * itself now, so a change while QEFTO is away has nothing to undo). 2.1.0 (N-341): and the effects not at Basic.
  */
 @Composable
 private fun sheetBlur(window: Window?): Boolean {
     if (SheetBlurForTests.off) return false
     if (SheetBlurForTests.on) return true
     val context = androidx.compose.ui.platform.LocalContext.current
+    // 2.1.0 (N-341): not at Basic effects, where nothing blurs live.
+    val live = LocalEffects.current.liveBlur
     return remember(window) {
-        window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && liveBlurSupported(context) && window.windowManager.isCrossWindowBlurEnabled
+        live && window != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && liveBlurSupported(context) && window.windowManager.isCrossWindowBlurEnabled
     }
 }
 

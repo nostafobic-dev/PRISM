@@ -4,7 +4,7 @@ Newest first.
 
 ## 2.1.0-rc5 · not built yet
 
-Your rc3 bug list (2026-12-19), parts 4–7, then one APK after your bubble-effect prompt. **Part 4:** the blur behind pop-ups (item 2) and soft edges where content scrolls (item 4). **Part 5:** the spotlight's ring (item 3), the ring round a tab (item 15) and the jobs mark's motion (item 14). **Part 6:** Crema and Gallery removed, the theme change's grow (item 13) and Show the walks again. **Part 7:** your five night themes, with light cards (the rest of item 13). **Buttons (2026-12-20):** your button prompt (Material shapes, frosted glass, no bubble); the effect-quality control in You comes next, then the APK.
+Your rc3 bug list (2026-12-19), parts 4–7, then one APK after your bubble-effect prompt. **Part 4:** the blur behind pop-ups (item 2) and soft edges where content scrolls (item 4). **Part 5:** the spotlight's ring (item 3), the ring round a tab (item 15) and the jobs mark's motion (item 14). **Part 6:** Crema and Gallery removed, the theme change's grow (item 13) and Show the walks again. **Part 7:** your five night themes, with light cards (the rest of item 13). **Buttons (2026-12-20):** your button prompt (Material shapes, frosted glass, no bubble); **Effects (2026-12-20):** your adaptive quality prompt, as You → Style → Effects.
 
 **The blur behind pop-ups (item 2)**
 - QEFTO now blurs what's behind a pop-up itself, the whole time it's open, instead of asking Android to. Leave QEFTO with You open (home, recents) and come back: the page behind is still blurred. Open another app over QEFTO from a pop-up (Save location → Pick a folder) and come back: no flash.
@@ -65,6 +65,23 @@ Your rc3 bug list (2026-12-19), parts 4–7, then one APK after your bubble-effe
 - Share → Send/Receive: tap and drag the switch; the highlight glides without stretching.
 - Open the Safe: the PIN pad's keys are rounded squares; press one, it tints.
 - Turn on Remove animations (Android's developer or accessibility settings): pressing still tints, no ripple.
+
+**Effects (your adaptive quality prompt of 2026-12-20)**
+- You → Style has a new row under Tab bar: **Effects: Auto, High, Balanced, Basic**. Auto is the default and decides by itself; picking High, Balanced or Basic locks it there and nothing automatic changes it. On Auto the row's title shows where it is now (Auto · High).
+- **High:** the buttons as the part above made them: the top bar's buttons blur what scrolls under them, the frosted weave under buttons on Linen, Matcha and Murano, the light along their top edges, the main button's shadow by day, and the light and the shadow easing down while you hold a button.
+- **Balanced:** the top bar's buttons stop blurring on their own (one blur each) and show the blur the top bar already has under them. The light and the shadow stay but no longer move while you hold a button.
+- **Basic:** no live blur anywhere: the tab bar, the top bar's edge, notices, pop-ups and the sides menu take the solid glass Android 11 phones always have. Buttons are your theme's colours, nearly solid on Linen, Matcha and Murano, with their fine edge but no top light and no shadows.
+- At every level pressing still tints with a ripple, a keyboard still gets a focus ring, and words, icons and contrast are the same. The level never changes your theme, and your theme never changes the level.
+- How Auto decides: it starts from what the phone says about itself (its maker's performance class, the memory Android gives each app, the phone's memory and cores together, never memory alone, and no test run at start), or from the level it settled on last time. While you use QEFTO it watches the frames it already measures: when drawing them (not QEFTO's own work, such as a page opening) keeps them late in two stretches of about 120 frames in a row, it steps down one level. It steps back up one level only after ten smooth stretches and at least a minute at the lower level; if it has to come down again within three minutes, it waits twice as long the next time. One dropped frame never changes it.
+- It also steps down at once when the phone gets hot (moderate: Balanced, severe: Basic), when Android says memory is low, and to Balanced while battery saver is on, then climbs back one step at a time. These listeners run only while a QEFTO screen is open.
+- Not measured on a phone yet: no claim that anything got faster. The exported beta log's Smoothness part now says which level its frame numbers were drawn at, and each change Auto makes is in the log with why.
+
+**Test this (effects)**
+- You → Style: the Effects row under Tab bar, Auto chosen; its title says Auto · High (Auto · Balanced is possible on a mid-range phone; it should reach High within a few minutes of smooth use).
+- Pick **Basic**: the tab bar, the top bar and notices turn solid at once, buttons lose their shadow and top light, your theme stays. Open About: nothing blurred behind it. Pick **High**: all of it comes back.
+- Pick **Balanced** and scroll a page under the top bar: the day/night switch and the profile button show the top bar's blur, not a second one of their own. Hold Unlock or Start by day: its shadow stays put.
+- Back on **Auto**, turn on battery saver: the title says Auto · Balanced. Turn it off and use QEFTO for a couple of minutes: back to High. Lock **High** and turn battery saver on: it stays High.
+- Use QEFTO on Auto for a while, then export the beta log: its Smoothness part starts with an Effects line, and any change Auto made is listed with why. Exporting once at High and once at Basic after the same scrolling gives the numbers to compare.
 
 **Test this**
 - You → Themes → Night theme: six previews. Pick each of Orchid, Cobalt, Espresso, Radar and Jade at night (or switch to Night at the top): the page is your colour, the cards your second colour with dark words, the buttons your bold colour. Look at Settings pages, Files → Apps, the Cloud home (its storage card and the Safe card), Library and the Hub.
