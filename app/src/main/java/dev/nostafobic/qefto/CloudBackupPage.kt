@@ -352,7 +352,7 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
         update(if (on) settings.withFolder(path, onScreen.accountId) else settings.withoutFolder(path))
         if (on) { CameraBackup.runNow(context); toast.show("${java.io.File(path).name} will be backed up" + if (accounts.size > 1) " to ${onScreen.named}" else "") }
     }
-    SectionCard("Folder backup", Modifier.tipAnchor("cloud.backup"), detail = if (settings.folders.isEmpty()) "Off" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}", icon = R.drawable.ic_backup) {
+    SectionCard("Folder backup", Modifier.tipAnchor("cloud.backup", dev.nostafobic.qefto.design.sectionShape()), detail = if (settings.folders.isEmpty()) "Off" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}", icon = R.drawable.ic_backup) {
         Note(if (accounts.size > 1) "Pick folders on this phone and the account each goes to. QEFTO keeps each one in that account's cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once, to one account."
             else "Pick folders on this phone. QEFTO keeps each one in your cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once.")
         if (settings.folders.isNotEmpty()) {

@@ -190,7 +190,7 @@ private fun SafeLocked(cloud: Cloud, error: String, usePin: Boolean, choosePin: 
     val word = if (usePin) "PIN" else "password"
     // beta22: the fingerprint as on a Pixel's lock screen: thin ridges on the pad, no button around them.
     val fingerKey: @Composable () -> Unit = {
-        // 2.1.0 buttons (N-340): a press tints a rounded square round it, as the pad's keys.
+        // 2.1.0 buttons (N-340): a press tints the circle round it, as the pad's keys.
         Box(Modifier.size(56.dp).buttonClickable(RoundedCornerShape(QeftoRadius.fab), label = "Unlock with fingerprint") { finger?.invoke() },
             contentAlignment = Alignment.Center) { QeftoIcon(R.drawable.ic_fingerprint, null, size = 38.dp, tint = QeftoColors.White) }
     }

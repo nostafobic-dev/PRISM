@@ -85,7 +85,7 @@ fun CountdownButton(text: String, seconds: Int, onClick: () -> Unit, modifier: M
     }
     val source = remember { MutableInteractionSource() }
     val pressed = rememberButtonPress(source)
-    // 2.1.0 buttons (N-340): a main action's rounded rectangle and press, no ring or squish.
+    // 2.1.0 buttons (N-340): a main action's pill and press, no ring or squish.
     val shape = RoundedCornerShape(QeftoRadius.button)
     val ink = QeftoColors.OnAccent
     Row(

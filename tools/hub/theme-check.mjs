@@ -47,7 +47,7 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 const sizes = {phone: {width: 411, height: 891, deviceScaleFactor: 1}, zoomed: {width: 328, height: 600, deviceScaleFactor: 3.9}, desktop: {width: 1280, height: 800, deviceScaleFactor: 1}};
 const runs = [["light", "light"], ["zest", "light"], ["murano", "light"], ["pitlane", "light"], ["dark", "dark"],
   // 2.1.0 rc3 list part 7 (N-339): night sets with light cards (their words on the cards checked below): Orchid, Cobalt
-  // (a mid-tone page, the bold buttons edged) and Radar (steel cards, the narrowest contrast).
+  // (a mid-tone page; its bold buttons were edged until the rc5 list) and Radar (steel cards, the narrowest contrast).
   ["orchid", "dark"], ["cobalt", "dark"], ["radar", "dark"]];
 const browser = await chromium.launch();
 let failed = 0;

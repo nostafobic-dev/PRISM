@@ -52,9 +52,10 @@ data class QeftoPalette(
      */
     val title: Color = ink,
     /**
-     * 2.1.0 rc3 list part 7 (N-339): a thin edge round the bold fill (the main button, the chosen tab, a toggle that's on,
-     * a chosen chip) where the fill alone doesn't stand 3:1 from what's under it: the owner's bold colours on light cards
-     * (Q8 A, N-332). Null: no edge.
+     * 2.1.0 rc3 list part 7 (N-339): set where the bold fill alone doesn't stand 3:1 from what's under it (the owner's bold
+     * colours on light cards, Q8 A, N-332). It was drawn as a thin edge round the main button, the chosen tab and a toggle
+     * that's on; since the owner's rc5 list (item 4, N-343) nothing draws it, and it only says that a mark that is only a
+     * colour takes the readable shade ([mark], `safeKey`). Null: the bold colour reads on its own.
      */
     val accentEdge: Color? = null,
     /**
@@ -67,8 +68,8 @@ data class QeftoPalette(
 
 /**
  * 2.1.0 rc3 list part 7 (N-339): the bold colour as a mark that is only a colour (a progress bar's or a slider's fill):
- * the bold colour, or where it needs an edge to stand out ([QeftoPalette.accentEdge]), [QeftoPalette.blue], the shade
- * of it that reads.
+ * the bold colour, or where it doesn't stand out on its own ([QeftoPalette.accentEdge] set), [QeftoPalette.blue], the
+ * shade of it that reads.
  */
 val QeftoPalette.mark: Color get() = if (accentEdge != null) blue else accent
 
@@ -181,14 +182,16 @@ object QeftoRadius {
     val media = 16.dp
     val sheet = 32.dp
     /**
-     * 2.1.0 buttons (owner's prompt of 2026-12-20, N-340: Material geometry, no capsules). [control] stays for fields,
-     * selects and menus. A button with words: [button]; a chip, a link, a notice's answer: [buttonCompact]; an icon
-     * button (icon buttons, the player's, the top bar's): [iconButton]; the floating action button and a call button: [fab].
+     * Buttons' corners. 2.1.0 (N-340) made them rounded rectangles; the owner's rc5 list (item 1, 2026-12-20) brought the
+     * old shapes back with N-340's glass and press kept: fully round, so a button with words or a chip is a pill and a
+     * square one (an icon button, the FAB, a call button, the player's) a circle. [control] stays for fields, selects and
+     * menus. A button with words: [button]; a chip, a link, a notice's answer: [buttonCompact]; an icon button (icon
+     * buttons, the player's, the top bar's): [iconButton]; the floating action button and a call button: [fab].
      */
-    val button = 12.dp
-    val buttonCompact = 10.dp
-    val iconButton = 14.dp
-    val fab = 16.dp
+    val button = 999.dp
+    val buttonCompact = 999.dp
+    val iconButton = 999.dp
+    val fab = 999.dp
 }
 
 /** Minimum touch target for every interactive element. */

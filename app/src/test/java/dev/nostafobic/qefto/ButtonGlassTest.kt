@@ -54,7 +54,8 @@ import kotlin.math.abs
 
 /**
  * 2.1.0 buttons (STATUS › Bucket list 7, the owner's prompt of 2026-12-20): every kind of button in every theme, on a
- * card, on the page and over a picture. Pictures: app/build/screenshots/buttons-<theme>-<theme>.png.
+ * card, on the page and over a picture; pills and circles again since the owner's rc5 list (item 1). Pictures:
+ * app/build/screenshots/buttons-<theme>-<theme>.png.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -96,19 +97,17 @@ class ButtonGlassTest {
         return android.graphics.Rect(b.left.toInt(), b.top.toInt(), b.right.toInt(), b.bottom.toInt()) to QeftoLooks.of("light").palette.background.toArgb()
     }
 
-    @Test fun buttonsAreRoundedRectanglesNotCapsules() {
-        assertEquals(12.dp, QeftoRadius.button)
-        assertEquals(10.dp, QeftoRadius.buttonCompact)
-        assertEquals(14.dp, QeftoRadius.iconButton)
-        assertEquals(16.dp, QeftoRadius.fab)
+    @Test fun buttonsArePillsAndCirclesAgain() {
+        // The owner's rc5 list (item 1): N-340's rounded rectangles (12, 10, 14, 16 dp) went; every button is fully round.
+        listOf(QeftoRadius.button, QeftoRadius.buttonCompact, QeftoRadius.iconButton, QeftoRadius.fab).forEach { assertTrue(it >= 500.dp) }
         val (box, page) = mainAction()
         val bitmap = shot(null, 0)
         val accent = QeftoLooks.of("light").palette.accent.toArgb()
-        // 3 dp in and 8 dp down from the corner: inside a 12 dp corner, outside a capsule's 24 dp one.
+        // 3 dp in and 8 dp down from the corner: inside a 12 dp corner, outside a capsule's (half the button's height).
         val x = box.left + (3 * density).toInt(); val y = box.top + (8 * density).toInt()
-        assertTrue("the corner is a 12 dp one", near(bitmap.getPixel(x, y), accent, 40))
-        // And the very corner is rounded off.
-        assertTrue("the corner is rounded", !near(bitmap.getPixel(box.left + 1, box.top + 1), accent, 40))
+        assertTrue("the end is a capsule's", !near(bitmap.getPixel(x, y), accent, 40))
+        // The capsule's round end still reaches the edge halfway down.
+        assertTrue("the end reaches the edge", near(bitmap.getPixel(box.left + (2 * density).toInt(), box.centerY()), accent, 40))
         assertTrue(near(bitmap.getPixel(box.left - (6 * density).toInt(), box.centerY()), page))
     }
 

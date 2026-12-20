@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -55,14 +54,10 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawOutline
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -91,8 +86,8 @@ import kotlin.math.roundToInt
  *  - [TipBody]: mark, title, words, a close ✕ and actions; inside the bottom tip card, a bubble and a spotlight.
  *  - [TipBubble]: a floating glass tip (A) pointing at a spot on screen ([tipAnchor]), below it or above it.
  *  - [TipInline]: an inline card (B) that lives in a page until it's closed, with a stripe of its colour.
- *  - [TipSpotlight]: a coachmark (C): the screen dims but for one spot, ringed in a white line that glows in the accent
- *    (2.1.0 rc3 list, item 3; a circle round a tab, item 15), with a bubble, step dots, Skip and Next.
+ *  - [TipSpotlight]: a coachmark (C): the screen dims but for one spot, cut out in the spot's own shape with nothing
+ *    round it (the owner's rc5 list, item 3), with a bubble, step dots, Skip and Next.
  * Shape 24 dp, the theme's glass with its soft shadow, fade + slight rise in (none with reduced motion).
  */
 
@@ -177,7 +172,7 @@ private fun Modifier.tipAppear(appear: () -> Float) = graphicsLayer {
 /** A word button on a tip: the tip's colour when [strong] (Got it, Guide, Turn on), muted otherwise (Never show, Skip). */
 @Composable
 fun TipAction(text: String, onClick: () -> Unit, strong: Boolean = true, kind: TipKind = TipKind.Info) {
-    // 2.1.0 buttons (N-340): a compact rounded rectangle that tints under the finger (it was a squishing pill).
+    // 2.1.0 buttons (N-340): a pill that tints under the finger (it squished).
     Box(Modifier.defaultMinSize(minHeight = MinTouch)
         .buttonClickable(RoundedCornerShape(QeftoRadius.buttonCompact), label = text, ink = if (strong) tipInk(kind) else QeftoColors.Silver, onClick = onClick)
         .padding(horizontal = QeftoSpace.m), contentAlignment = Alignment.Center) {
@@ -220,23 +215,35 @@ fun TipBody(kind: TipKind, title: String?, text: String, onClose: (() -> Unit)?,
 @Stable
 class TipAnchors {
     private val rects = mutableStateMapOf<String, Rect>()
+    private val shapes = mutableStateMapOf<String, Shape>()
     /** Where [id] is on screen now, or null while it's not showing. */
     fun of(id: String): Rect? = rects[id]
-    internal fun put(id: String, rect: Rect?) {
-        if (rect == null) rects.remove(id) else if (rects[id] != rect) rects[id] = rect
+    /** [id]'s own outline ([tipAnchor]'s shape), which a spotlight cuts out. */
+    fun shapeOf(id: String): Shape = shapes[id] ?: SpotShape
+    internal fun put(id: String, rect: Rect?, shape: Shape = SpotShape) {
+        if (rect == null) { rects.remove(id); shapes.remove(id); return }
+        if (shapes[id] != shape) shapes[id] = shape
+        if (rects[id] != rect) rects[id] = rect
     }
 }
 
 val LocalTipAnchors = staticCompositionLocalOf<TipAnchors?> { null }
 
-/** Names this element [id] so a tip can point at it (a bubble or a spotlight). Costs nothing without a tip frame. */
-fun Modifier.tipAnchor(id: String): Modifier = composed {
+/** A spot whose caller names no shape: a tile's corners. */
+internal val SpotShape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(QeftoRadius.tile)
+
+/**
+ * Names this element [id] so a tip can point at it (a bubble or a spotlight). [shape] is the element's own outline as
+ * drawn over these bounds (its card's corners, a button's pill), which a spotlight cuts out exactly (the owner's rc5 list,
+ * item 3). Costs nothing without a tip frame.
+ */
+fun Modifier.tipAnchor(id: String, shape: Shape = SpotShape): Modifier = composed {
     val anchors = LocalTipAnchors.current
     if (anchors == null) this else {
         DisposableEffect(anchors, id) { onDispose { anchors.put(id, null) } }
         onGloballyPositioned { coordinates ->
             val r = coordinates.boundsInRoot()
-            anchors.put(id, if (r.width > 1f && r.height > 1f) r else null)
+            anchors.put(id, if (r.width > 1f && r.height > 1f) r else null, shape)
         }
     }
 }
@@ -337,92 +344,41 @@ fun TipInline(kind: TipKind, title: String, text: String, onClose: () -> Unit, m
 /** 2.1.0 rc3 list, item 3: how dark the screen goes round a spotlight (was 0.58: "the screen behind darker"). */
 const val SPOTLIGHT_DIM = 0.7f
 
-/** Item 3: how far the ring's glow reaches out from its white line, and how strong it starts. */
-val SPOTLIGHT_GLOW: Dp = 18.dp
-const val SPOTLIGHT_GLOW_ALPHA = 0.9f
-val SPOTLIGHT_GLOW_SPREAD: Dp = 3.dp
+/** The bubble keeps this far from its spot (the ring's 6 dp it kept before the owner's rc5 list, item 3). */
+val SPOTLIGHT_GAP: Dp = 6.dp
 
 /**
- * Item 3: the colour the ring glows in: the theme's bold colour, or white where that colour is a dark grey (Light's ink
- * black), which would glow black on the dim and not show.
+ * The hole a spotlight cuts for [target] (root coordinates): the element itself, [shape] (its own outline: a card's
+ * corners, a button's pill, a tab's lit pill) laid over its bounds, nothing added round it (the owner's rc5 list, item 3,
+ * N-343: rc5's hole was the spot and 6 dp with the tile's corners, ringed in a white line with a glow, and a tab's a
+ * 56 dp circle).
  */
-fun spotlightGlow(accent: Color): Color {
-    val spread = maxOf(accent.red, accent.green, accent.blue) - minOf(accent.red, accent.green, accent.blue)
-    return if (spread < 0.15f && accent.luminance() < 0.3f) Color.White else accent
-}
-
-/** Item 15: the ring round a tab is a circle this wide (the pill round a tab's whole slot was 76 dp tall). */
-val SPOTLIGHT_TAB_RING: Dp = 56.dp
+fun spotlightHole(target: Rect, shape: Shape, direction: LayoutDirection, density: Density): Path =
+    Path().apply { addOutline(shape.createOutline(target.size, direction, density)); translate(target.topLeft) }
 
 /**
- * The hole a spotlight cuts round [target] (root coordinates): the spot and 6 dp, its corners the tile's; [round] (a tab,
- * item 15) a circle [SPOTLIGHT_TAB_RING] wide round the spot's middle.
- */
-fun spotlightHole(target: Rect, round: Boolean, density: Density): Pair<Rect, Float> = with(density) {
-    if (round) {
-        val r = SPOTLIGHT_TAB_RING.toPx() / 2f
-        Rect(target.center.x - r, target.center.y - r, target.center.x + r, target.center.y + r) to r
-    } else {
-        val pad = 6.dp.toPx()
-        val hole = Rect(target.left - pad, target.top - pad, target.right + pad, target.bottom + pad)
-        hole to min(QeftoRadius.tile.toPx() + pad, hole.height / 2f)
-    }
-}
-
-/**
- * 2.1.0 rc3 list, item 3 (the owner's sheet, section C): the spotlight's ring: a white line, softened, with the theme's
- * bold colour [glow] glowing outward from it and fading out in a gradient. The glow is a blurred copy of the hole's shape
- * with the hole itself cut out again, so it only goes outward and the spot stays clear. Drawn into an offscreen layer
- * that already holds the dim (the cut needs it).
- */
-private fun DrawScope.spotlightRing(hole: Rect, radius: Float, glow: Color) {
-    val reach = SPOTLIGHT_GLOW.toPx()
-    drawIntoCanvas { canvas ->
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = glow.copy(alpha = SPOTLIGHT_GLOW_ALPHA).toArgb()
-            // A blurred edge: about 60 % along the line, fading to nothing about [reach] out.
-            maskFilter = android.graphics.BlurMaskFilter(reach, android.graphics.BlurMaskFilter.Blur.NORMAL)
-        }
-        // Grown by [SPOTLIGHT_GLOW_SPREAD] first, so the glow is at its strongest along the line rather than half.
-        val g = SPOTLIGHT_GLOW_SPREAD.toPx()
-        canvas.nativeCanvas.drawRoundRect(hole.left - g, hole.top - g, hole.right + g, hole.bottom + g, radius + g, radius + g, paint)
-    }
-    drawRoundRect(Color.Black, hole.topLeft, hole.size, CornerRadius(radius), blendMode = BlendMode.Clear)
-    // The line: a faint wide halo of white under a 2 dp core, so its edges are soft rather than cut.
-    val line = 2.dp.toPx()
-    drawIntoCanvas { canvas ->
-        val halo = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            style = android.graphics.Paint.Style.STROKE
-            strokeWidth = line * 2f
-            color = Color.White.copy(alpha = 0.45f).toArgb()
-            maskFilter = android.graphics.BlurMaskFilter(line, android.graphics.BlurMaskFilter.Blur.NORMAL)
-        }
-        canvas.nativeCanvas.drawRoundRect(hole.left, hole.top, hole.right, hole.bottom, radius, radius, halo)
-    }
-    drawRoundRect(Color.White, hole.topLeft, hole.size, CornerRadius(radius), style = Stroke(line))
-}
-
-/**
- * A coachmark: the screen dims but for [target] (root coordinates), ringed in a white line glowing in the theme's bold
- * colour (item 3), and a bubble says what it is. [round] rings a tab with a circle (item 15). Step dots when there are
- * several [steps]; Skip (and Back, or a tap on the dim) ends it, Next goes on.
+ * A coachmark: the screen dims but for [target] (root coordinates), cut out in its own [shape] ([tipAnchor]'s), with no
+ * line or glow round it (the owner's rc5 list, item 3), and a bubble says what it is. Step dots when there are several
+ * [steps]; Skip (and Back, or a tap on the dim) ends it, Next goes on.
  */
 @Composable
 fun TipSpotlight(target: Rect, step: Int, steps: Int, title: String, text: String, onNext: () -> Unit, onSkip: () -> Unit,
-    kind: TipKind = TipKind.Feature, keepClear: Dp = 0.dp, round: Boolean = false) {
+    kind: TipKind = TipKind.Feature, keepClear: Dp = 0.dp, shape: Shape = SpotShape) {
     val appear = rememberTipAppear()
     val accent = QeftoColors.Accent
     val density = LocalDensity.current
-    val (hole, radius) = remember(target, round, density) { spotlightHole(target, round, density) }
+    val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val hole = remember(target, shape, direction, density) { spotlightHole(target, shape, direction, density) }
+    val clear = remember(target, density) { with(density) { target.inflate(SPOTLIGHT_GAP.toPx()) } }
     BackHandler { onSkip() }
     Box(Modifier.fillMaxSize().semantics { paneTitle = "Guide" }) {
         Canvas(Modifier.fillMaxSize()
             .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = appear.value }
             .pointerInput(Unit) { detectTapGestures { onSkip() } }) {
             drawRect(Color.Black.copy(alpha = SPOTLIGHT_DIM))
-            spotlightRing(hole, radius, spotlightGlow(accent))
+            drawPath(hole, Color.Black, blendMode = BlendMode.Clear)
         }
-        TipBubble(hole, keepClear = keepClear, solid = true) {
+        TipBubble(clear, keepClear = keepClear, solid = true) {
             TipBody(kind, title, text, onClose = null) {
                 if (steps > 1) {
                     Row(Modifier.weight(1f).padding(start = QeftoSpace.xs).semantics { contentDescription = "Step ${step + 1} of $steps" }, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs),

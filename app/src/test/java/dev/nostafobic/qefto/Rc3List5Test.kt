@@ -33,15 +33,11 @@ import dev.nostafobic.qefto.design.GlassTab
 import dev.nostafobic.qefto.design.GlassTabBar
 import dev.nostafobic.qefto.design.LocalTipAnchors
 import dev.nostafobic.qefto.design.QeftoColors
-import dev.nostafobic.qefto.design.QeftoLook
 import dev.nostafobic.qefto.design.QeftoLooks
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoTheme
-import dev.nostafobic.qefto.design.SPOTLIGHT_DIM
-import dev.nostafobic.qefto.design.SPOTLIGHT_TAB_RING
 import dev.nostafobic.qefto.design.TipAnchors
 import dev.nostafobic.qefto.design.qeftoField
-import dev.nostafobic.qefto.design.spotlightGlow
 import dev.nostafobic.qefto.design.tipAnchor
 import dev.nostafobic.qefto.ui.shell.Destination
 import org.junit.After
@@ -59,10 +55,10 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 /**
- * 2.1.0 rc3 list, part 5 (the owner's items 3, 15 and 14; N-337). Item 3: the spotlight rings its spot with a white line,
- * softened, glowing outward in the theme's bold colour and fading out, over a darker screen, in every theme. Item 15: the
- * ring round a tab is a true circle, smaller than the pill round the tab's slot was. Item 14: the jobs mark grows in and
- * shrinks out in place (it popped in and was gone in about 90 ms). Pictures: rc3list5-*.png.
+ * 2.1.0 rc3 list, part 5 (the owner's items 3, 15 and 14; N-337). Items 3 and 15 (the spotlight's ring and a tab's
+ * circle) went with the owner's rc5 list (item 3, N-343: the hole is the element itself, Rc5List1Test); their walk
+ * pictures stay, to compare. Item 14: the jobs mark grows in and shrinks out in place (it popped in and was gone in about
+ * 90 ms). Pictures: rc3list5-*.png.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -97,99 +93,7 @@ class Rc3List5Test {
     private fun rgb(c: Int) = floatArrayOf(((c shr 16) and 0xFF).toFloat(), ((c shr 8) and 0xFF).toFloat(), (c and 0xFF).toFloat())
     private fun distance(a: Int, b: Int): Float = rgb(a).zip(rgb(b).toList()).map { (x, y) -> (x - y) * (x - y) }.sum().let { sqrt(it) }
 
-    // ---- Items 3 and 15: the ring ---------------------------------------------------------------------------------------
-
-    private val page = Color(0xFF808080)
-    private val spot = Color(0xFF2E7D5B)
-
-    private var sceneLook by mutableStateOf(QeftoLooks.Light)
-    private var sceneWalk by mutableStateOf<TipWalk?>(null)
-
-    /**
-     * A grey page with a card at (40, 200) dp, 240 × 100, and a tab-sized spot centred at (200, 700) dp, 96 × 64, under
-     * [sceneWalk] in [sceneLook] (composed once; the test changes them).
-     */
-    private fun spotlightScene() {
-        val anchors = TipAnchors()
-        compose.setContent {
-            key(sceneLook.key) {
-                QeftoTheme(look = sceneLook) {
-                    CompositionLocalProvider(LocalTipAnchors provides anchors) {
-                        Box(Modifier.fillMaxSize().background(page)) {
-                            Box(Modifier.offset(40.dp, 200.dp).size(240.dp, 100.dp).tipAnchor("card").background(spot))
-                            Box(Modifier.offset(152.dp, 668.dp).size(96.dp, 64.dp).tipAnchor("${TAB_SPOT}clean").background(spot))
-                            TipLayer(anchors, null, sceneWalk, onBubbleDone = {}, onWalk = { sceneWalk = it })
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    private fun show(look: QeftoLook, walk: TipWalk) {
-        compose.runOnIdle { sceneLook = look; sceneWalk = walk }
-        compose.mainClock.advanceTimeBy(1_000)
-        compose.waitForIdle()
-    }
-
-    @Test fun theRingIsAWhiteLineGlowingInTheThemesColourOverADarkerScreen() {
-        spotlightScene()
-        // Light's bold colour is its ink, a near-black grey: it glows white (black wouldn't show on the dim).
-        assertEquals(Color.White, spotlightGlow(QeftoLooks.Light.palette.accent))
-        assertEquals(QeftoLooks.Linen.palette.accent, spotlightGlow(QeftoLooks.Linen.palette.accent))
-        listOf(QeftoLooks.Light, QeftoLooks.Linen, QeftoLooks.Dark, QeftoLooks.Pitlane, QeftoLooks.Espresso).forEach { look ->
-            show(look, TipWalk("walk:test", listOf(TipStep("card", "Storage at a glance", "How much is used and free."))))
-            val glowColour = spotlightGlow(look.palette.accent)
-            val b = shot()
-            save(b, "rc3list5-ring-${look.key}")
-            // The screen away from the spot: the page under 70 % black (it was 58 %).
-            val dimmed = b.getPixel(dp(20f), dp(120f))
-            val expected = Color(page.red * (1 - SPOTLIGHT_DIM), page.green * (1 - SPOTLIGHT_DIM), page.blue * (1 - SPOTLIGHT_DIM)).toArgb()
-            assertTrue("${look.key}: dimmed to 30 %", distance(dimmed, expected) < 8f)
-            // The spot itself is untouched.
-            assertEquals("${look.key}: the spot stays clear", spot.toArgb(), b.getPixel(dp(160f), dp(250f)))
-            // The line, 6 dp outside the card's left edge: white.
-            val line = rgb(b.getPixel(dp(34f), dp(250f)))
-            assertTrue("${look.key}: a white line, was ${line.toList()}", line.all { it > 215f })
-            // Outside it, the glow: lighter than the dim, and leaning the theme's colour's way.
-            val glow = b.getPixel(dp(28f), dp(250f))
-            val toGlow = rgb(glow).zip(rgb(dimmed).toList()).map { (g, d) -> g - d }
-            val toAccent = rgb(glowColour.toArgb()).zip(rgb(dimmed).toList()).map { (a, d) -> a - d }
-            val cos = toGlow.zip(toAccent).sumOf { (x, y) -> (x * y).toDouble() } /
-                (sqrt(toGlow.sumOf { (it * it).toDouble() }) * sqrt(toAccent.sumOf { (it * it).toDouble() }))
-            assertTrue("${look.key}: the glow is there (${distance(glow, dimmed)})", distance(glow, dimmed) > 20f)
-            assertTrue("${look.key}: the glow is the theme's colour (cos $cos)", cos > 0.9)
-            // It fades out: weaker 10 dp further out, and gone 30 dp out.
-            assertTrue("${look.key}: fading", distance(b.getPixel(dp(18f), dp(250f)), dimmed) < distance(glow, dimmed))
-            assertTrue("${look.key}: gone further out", distance(b.getPixel(dp(4f), dp(250f)), dimmed) < 6f)
-        }
-    }
-
-    @Test fun aTabIsRingedWithASmallerTrueCircle() {
-        spotlightScene()
-        show(QeftoLooks.Dark, TipWalk("walk:test", listOf(TipStep("${TAB_SPOT}clean", "Clean", "Finds exact duplicates."))))
-        val b = shot()
-        save(b, "rc3list5-tab-circle")
-        val cx = 200f; val cy = 700f
-        val r = SPOTLIGHT_TAB_RING.value / 2f
-        assertEquals(28f, r)
-        // Inside the circle, the spot is clear; along it, the white line.
-        assertEquals(spot.toArgb(), b.getPixel(dp(cx + 18f), dp(cy)))
-        assertTrue(rgb(b.getPixel(dp(cx + r), dp(cy))).all { it > 215f })
-        assertTrue(rgb(b.getPixel(dp(cx), dp(cy - r))).all { it > 215f })
-        // The spot's own corners and its ends past the circle are dimmed: a circle, not a pill round the slot (the old
-        // ring left the whole 96 × 64 slot and 6 dp round it clear, 76 dp tall).
-        listOf(cx + 44f to cy, cx - 44f to cy, cx + 40f to cy - 28f, cx - 40f to cy + 28f).forEach { (x, y) ->
-            assertTrue("dimmed at $x, $y", distance(b.getPixel(dp(x), dp(y)), spot.toArgb()) > 30f)
-        }
-        // The square round the circle: its corners are outside the circle, so dimmed too.
-        assertTrue(distance(b.getPixel(dp(cx + 24f), dp(cy - 24f)), spot.toArgb()) > 30f)
-        // A spot that isn't a tab keeps its rounded card shape: its ends are clear.
-        show(QeftoLooks.Dark, TipWalk("walk:card", listOf(TipStep("card", "Storage at a glance", "How much is used and free."))))
-        val c = shot()
-        assertEquals(spot.toArgb(), c.getPixel(dp(44f), dp(250f)))
-        assertEquals(spot.toArgb(), c.getPixel(dp(276f), dp(250f)))
-    }
+    // ---- Items 3 and 15: the spotlight's walk (pictures) ---------------------------------------------------------------
 
     /** Pictures for the owner: the walk over a page and the real tab bar, in six themes, the card's step and a tab's step. */
     @Test fun ringPictures() {
@@ -204,7 +108,7 @@ class Rc3List5Test {
                     CompositionLocalProvider(LocalTipAnchors provides anchors) {
                         Box(Modifier.fillMaxSize().qeftoField(true)) {
                             Box(Modifier.padding(start = QeftoSpace.l, end = QeftoSpace.l, top = 140.dp).fillMaxWidth().height(132.dp)
-                                .tipAnchor("files.storage").background(QeftoColors.Surface, RoundedCornerShape(28.dp)))
+                                .tipAnchor("files.storage", RoundedCornerShape(28.dp)).background(QeftoColors.Surface, RoundedCornerShape(28.dp)))
                             GlassTabBar(tabs, "files", {}, Modifier.align(Alignment.BottomCenter).padding(24.dp).fillMaxWidth())
                             TipLayer(anchors, null, walk, onBubbleDone = {}, onWalk = { walk = it })
                         }

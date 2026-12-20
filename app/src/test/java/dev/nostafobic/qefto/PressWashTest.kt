@@ -31,7 +31,7 @@ class PressWashTest {
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    /** 2.1.0 buttons (N-340): the icon button is a rounded square (14 dp corners); its press stays inside them. */
+    /** The icon button is a circle again (the owner's rc5 list, item 1; N-340 had 14 dp corners); its press stays inside it. */
     @Test fun iconButtonWashStaysInsideItsCornersOnDark() {
         compose.setContent {
             QeftoTheme(dark = true) {
@@ -48,8 +48,8 @@ class PressWashTest {
         button.performTouchInput { down(center) }
         compose.mainClock.advanceTimeBy(400)
         val pressed = window()
-        // 4 px in from the corner of the 144 px (48 dp) touch box: outside the 42 px (14 dp) rounded corner.
-        assertEquals("the corner outside the rounded square keeps the page colour",
+        // 4 px in from the corner of the 144 px (48 dp) touch box: outside the circle.
+        assertEquals("the corner outside the circle keeps the page colour",
             idle.getPixel(corner.first, corner.second), pressed.getPixel(corner.first, corner.second))
         // The press still shows inside it.
         assertNotEquals("the button answers the press",

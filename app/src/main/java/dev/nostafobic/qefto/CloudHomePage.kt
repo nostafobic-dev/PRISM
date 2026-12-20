@@ -263,7 +263,7 @@ internal fun HeroCard(files: Long, folders: Int, size: String, onUpload: () -> U
 @Composable
 private fun HeroAction(@DrawableRes icon: Int, label: String, modifier: Modifier, onClick: () -> Unit) {
     val p = Qefto.palette
-    // 2.1.0 buttons (N-340): a glass button's rounded rectangle and press (it was a squishing pill on the well).
+    // 2.1.0 buttons (N-340): a glass button's pill and press (it was a squishing pill on the well).
     val shape = RoundedCornerShape(QeftoRadius.button)
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val press = dev.nostafobic.qefto.design.rememberButtonPress(source)

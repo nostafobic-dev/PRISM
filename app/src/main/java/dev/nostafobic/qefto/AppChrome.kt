@@ -375,7 +375,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                 // rc8: a red dot on the sides button while a tab on another side has one.
                 topStart = {
                     Box {
-                        Box(Modifier.tipAnchor("top.side")) { SideButton(side, page, sides, quiet) }
+                        Box(Modifier.tipAnchor("top.side", RoundedCornerShape(QeftoRadius.button))) { SideButton(side, page, sides, quiet) }
                         if (lit.any { it.side != side }) Box(Modifier.align(Alignment.TopEnd).size(9.dp)
                             .semantics { contentDescription = "Something new on another side" }
                             .background(QeftoColors.Critical, CircleShape))
@@ -392,7 +392,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                         // that ring became the mark for every job, all sides; a tap grows it into their window.
                         JobsMark(marked, jobsUi, gap = QeftoSpace.s)
                         // beta25: day, night or follow the phone, right in the top bar.
-                        ThemeSwitch(prefs.theme, Modifier.padding(end = QeftoSpace.s).tipAnchor("top.theme")) { value ->
+                        ThemeSwitch(prefs.theme, Modifier.padding(end = QeftoSpace.s).tipAnchor("top.theme", RoundedCornerShape(QeftoRadius.button))) { value ->
                             store.setPreferences { it.copy(theme = value) }
                             // beta87 (owner): the icon is offered for the theme now showing, or (Auto) asked to follow.
                             AppIcons.themeChosen(context, value, prefs.dayLook, prefs.nightLook)
@@ -527,7 +527,7 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quie
         // Holding opens the live sides menu, and the same finger keeps going: slide onto a side and let go to pick it.
         // A tap only reminds you to hold. While the menu is on screen this logo hides, so there's only one.
         var boxAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-        // 2.1.0 buttons (N-340): a press tints a rounded square round the logo (no squish).
+        // 2.1.0 buttons (N-340): a press tints a circle round the logo (no squish).
         val logoPress = dev.nostafobic.qefto.design.rememberButtonPress(source)
         Box(
             Modifier.size(48.dp).onGloballyPositioned { boxAt = it.positionInRoot() }
@@ -612,7 +612,7 @@ private fun ThemeSwitch(theme: String, modifier: Modifier = Modifier, set: (Stri
     val options = listOf("light" to R.drawable.ic_sun, "dark" to R.drawable.ic_moon, "system" to R.drawable.ic_theme_auto)
     val labels = mapOf("light" to "Day", "dark" to "Night", "system" to "Follow the phone")
     LaunchedEffect(open, theme) { if (open) { kotlinx.coroutines.delay(2_600); open = false } }
-    // 2.1.0 buttons (N-340): a rounded rectangle of glass; it opens and folds without a bounce, its symbols cross-fade.
+    // 2.1.0 buttons (N-340): a pill of glass; it opens and folds without a bounce, its symbols cross-fade.
     val pill = RoundedCornerShape(QeftoRadius.button)
     Row(
         modifier.height(44.dp).chromeTint(pill)
@@ -693,7 +693,7 @@ private fun SideHint(done: () -> Unit) {
 @Composable
 internal fun ProfileButton(profile: CloudProfile?, problem: CloudProblem?, ring: androidx.compose.ui.graphics.Color? = null,
     onStep: ((Int) -> Boolean)? = null, onClick: () -> Unit) {
-    // 2.1.0 buttons (N-340): a rounded rectangle of glass, the photo in it stays round.
+    // 2.1.0 buttons (N-340): a pill of glass, the photo in it round.
     val pill = RoundedCornerShape(QeftoRadius.button)
     // rc33 (owner: "swipe account bar (upper right corner) to switch accounts like google", N-305/N-307): with two or
     // more accounts a swipe on it, sideways or up and down, puts the next or previous account on screen: the photo

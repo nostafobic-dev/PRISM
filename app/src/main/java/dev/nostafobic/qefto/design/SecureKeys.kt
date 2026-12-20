@@ -104,7 +104,8 @@ private val padLetters = mapOf('2' to "ABC", '3' to "DEF", '4' to "GHI", '5' to 
 
 /**
  * A number pad, like a phone's lock screen: 1–9, then [corner] (for example a fingerprint button), 0 and delete.
- * Holding delete keeps deleting. 2.1.0 buttons (N-340): rounded square keys ([PadKeyShape]), were circles.
+ * Holding delete keeps deleting. Round keys ([PadKeyShape]): 2.1.0 (N-340) made them rounded squares, the owner's rc5 list
+ * (item 1) brought the circles back with N-340's press.
  */
 @Composable
 fun NumberPad(onDigit: (Char) -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier, corner: (@Composable () -> Unit)? = null,
@@ -124,8 +125,8 @@ fun NumberPad(onDigit: (Char) -> Unit, onDelete: () -> Unit, modifier: Modifier 
     }
 }
 
-/** The pad's keys: rounded squares whose corners keep their share of the key at every size ([padKeyFor]). */
-internal val PadKeyShape = RoundedCornerShape(26)
+/** The pad's keys: circles at every size ([padKeyFor]). */
+internal val PadKeyShape = CircleShape
 
 /** The pad's largest key; [padKeyFor] makes them smaller on short screens so a page with the pad needs no scrolling. */
 val PAD_KEY: Dp = 76.dp

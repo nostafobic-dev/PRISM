@@ -445,9 +445,10 @@ internal fun TipLayer(anchors: TipAnchors, bubble: PageTip?, walk: TipWalk?, onB
         val rect = anchors.of(step.anchor)
         if (rect != null) {
             androidx.compose.runtime.key(walk.id, walk.at) {
-                // 2.1.0 rc3 list, item 15: a tab is ringed with a circle round its icon, not a pill round its whole slot.
+                // The owner's rc5 list, item 3: the hole is the spot itself, in its own shape (a tab's is the pill it
+                // lights in; it was a 56 dp circle, rc3 list item 15).
                 TipSpotlight(rect, walk.at, walk.steps.size, step.title, step.text, onNext = { onWalk(walk.next()) }, onSkip = { onWalk(null) },
-                    round = step.anchor.startsWith(TAB_SPOT))
+                    shape = anchors.shapeOf(step.anchor))
             }
         } else LaunchedEffect(walk) { delay(walk.patience); if (anchors.of(step.anchor) == null) onWalk(walk.next()) }
         return

@@ -52,7 +52,8 @@ import kotlin.math.max
  * depth"; earlier, 2026-12-19: "remove the bubble effect from buttons and notifications entirely"). Every button's
  * surface and press is drawn here, so the kit's buttons and the hand-made ones answer alike:
  *
- * - Geometry: rounded rectangles ([QeftoRadius.button] and its siblings), no capsules; sizes and 48 dp targets as before.
+ * - Geometry: pills and circles ([QeftoRadius.button] and its siblings: N-340's rounded rectangles went with the owner's
+ *   rc5 list, item 1); sizes and 48 dp targets as before.
  * - Glass ([ButtonTone.Glass]): the theme's surface thinned over what's behind ([BUTTON_FROST_LIGHT]/[BUTTON_FROST_DARK]),
  *   tinted toward the theme's words so it stands apart from the card it sits on, a hairline edge and a top edge that
  *   catches the light (the signature: it dims while the button is held, as a key seating down). Where the page has a
@@ -181,13 +182,16 @@ fun rememberButtonPress(source: InteractionSource): ButtonPress {
 /**
  * The press drawn over a button in [shape]: a tint of [ink] (the button's word colour), a soft ripple from the finger
  * inside the shape, and a ring while it has keyboard focus. Put it before any clip, so the ring shows whole.
+ * [touch] false: only the focus ring, no tint, ripple or hover, for options whose sliding highlight is the answer (the
+ * tab bar and the segmented control; the owner's rc5 list, items 5 and 6, N-343).
  */
-fun Modifier.buttonFeedback(press: ButtonPress, shape: Shape, ink: Color): Modifier = this.drawWithCache {
+fun Modifier.buttonFeedback(press: ButtonPress, shape: Shape, ink: Color, touch: Boolean = true): Modifier = this.drawWithCache {
     val outline = shape.createOutline(size, layoutDirection, this)
     val path = Path().apply { addOutline(outline) }
     val ring = Stroke(BUTTON_FOCUS.toPx())
     onDrawWithContent {
         drawContent()
+        if (!touch) { if (press.focused) drawOutline(outline, ink, alpha = 0.85f, style = ring); return@onDrawWithContent }
         val held = press.held.value
         val tint = BUTTON_PRESSED * held + if (press.hovered) BUTTON_HOVER else 0f
         if (tint > 0.002f) drawOutline(outline, ink, alpha = tint.coerceAtMost(1f))
@@ -264,7 +268,10 @@ fun Modifier.buttonSurface(tone: ButtonTone, shape: Shape, press: ButtonPress? =
             }
     }
 
-/** The main action: solid bold colour (the well while it can't be used), its edge where the theme needs one, a top light. */
+/**
+ * The main action: solid bold colour (the well while it can't be used) and a top light. No edge round it on any theme
+ * (the owner's rc5 list, item 4: N-339's edge on the night sets' light cards is gone).
+ */
 private fun Modifier.accentSurface(shape: Shape, p: QeftoPalette, held: () -> Float, enabled: Boolean, raised: Boolean,
     fx: Effects): Modifier = this
     // By day a small neutral shadow sets it on the card; it lowers while held. By night depth comes from the colour alone.
@@ -274,17 +281,12 @@ private fun Modifier.accentSurface(shape: Shape, p: QeftoPalette, held: () -> Fl
     .drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         val fill = if (enabled) p.accent else p.well
-        val edge = p.accentEdge?.takeIf { enabled }
-        val line = ACCENT_EDGE.toPx()
-        val inner = edge?.let { inset(shape, size, layoutDirection, this, line) }
         val light = Brush.verticalGradient(0f to Color.White.copy(alpha = ACCENT_LIGHT), 0.45f to Color.Transparent)
         val px = 1.dp.toPx()
         val lit = inset(shape, size, layoutDirection, this, px)
-        val edgeStroke = Stroke(line)
         val litStroke = Stroke(px)
         onDrawBehind {
             drawOutline(outline, fill)
-            if (edge != null && inner != null) translate(line / 2f, line / 2f) { drawOutline(inner, edge, style = edgeStroke) }
             if (enabled && fx.highlight) translate(px / 2f, px / 2f) { drawOutline(lit, light, alpha = 1f - (1f - BUTTON_LIGHT_HELD) * held(), style = litStroke) }
         }
     }
@@ -362,7 +364,7 @@ fun Modifier.buttonClickable(
 }
 
 /**
- * A rounded rectangle drawn [inset] in from the top and bottom of its box: the Chip kind is drawn 36 dp tall inside the
+ * A rounded shape (a pill at [QeftoRadius.buttonCompact]) drawn [inset] in from the top and bottom of its box: the Chip kind is drawn 36 dp tall inside the
  * 48 dp it can be tapped in.
  */
 class InsetRoundedShape(private val radius: Dp, private val inset: Dp) : Shape {

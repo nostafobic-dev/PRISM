@@ -715,7 +715,7 @@ private fun UpNextCard(card: UpNext.Card?, actions: PlayerActions, modifier: Mod
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                // 2.1.0 buttons (N-340): rounded rectangles that tint when pressed (were squishing pills).
+                // 2.1.0 buttons (N-340): pills that tint when pressed (they squished).
                 val key = RoundedCornerShape(QeftoRadius.button)
                 Box(Modifier.weight(1f).background(Color.White.copy(alpha = 0.14f), key)
                     .buttonClickable(key, label = "Cancel up next", ink = Color.White) { actions.cancelNext() }
@@ -999,7 +999,7 @@ internal fun repeatLabel(mode: Int) = when (mode) {
     else -> "Repeat off"
 }
 
-/** A glass chip with an icon, for player settings that open the options sheet (2.1.0, N-340: a compact rounded rectangle). */
+/** A glass chip with an icon, for player settings that open the options sheet (2.1.0, N-340: a pill that tints when pressed). */
 @Composable
 internal fun PlayerChip(@DrawableRes icon: Int, text: String, active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(QeftoRadius.buttonCompact)

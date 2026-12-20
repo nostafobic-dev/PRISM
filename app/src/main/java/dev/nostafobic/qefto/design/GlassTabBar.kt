@@ -141,10 +141,9 @@ fun GlassTabBar(
             // rc11.1 (owner's shot: a box inside the glass): a shadow outside the bar only, as the bar is see-through.
             .glassShadow(pill, 18.dp, 6.dp, Color(0x2E000000))
             .chromeGlass(pill))
-        // 2.1.0 rc3 list part 7 (N-339): the bar is the card's colour, so its icons and words take the card's colours
-        // and the bold pill its thin edge where it needs one.
+        // 2.1.0 rc3 list part 7 (N-339): the bar is the card's colour, so its icons and words take the card's colours.
+        // The bold pill has no edge (the owner's rc5 list, item 4).
         OnCard {
-        val edge = Qefto.palette.accentEdge
         Row(
             Modifier
                 .fillMaxSize()
@@ -162,11 +161,6 @@ fun GlassTabBar(
                         if (z > 0.01f) drawRoundRect(Color.Black.copy(alpha = 0.16f * z.coerceAtMost(1f)), Offset(l - growX, -growY + 4.dp.toPx() * z),
                             Size(r - l + 2 * growX, height), CornerRadius(height / 2f))
                         drawRoundRect(accent, Offset(l - growX, -growY), Size(r - l + 2 * growX, height), CornerRadius(height / 2f))
-                        if (edge != null) {
-                            val w = ACCENT_EDGE.toPx()
-                            drawRoundRect(edge, Offset(l - growX + w / 2, -growY + w / 2), Size(r - l + 2 * growX - w, height - w),
-                                CornerRadius((height - w) / 2f), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
-                        }
                     }
                 }
                 .pointerInput(Unit) {
@@ -203,22 +197,24 @@ fun GlassTabBar(
                         // left, its label cut short with "…" if it must be, so an icon is never squeezed.
                         .then(if (active) Modifier.weight(1f, fill = false) else Modifier)
                         .fillMaxHeight()
-                        // 2.0.1 part 5b: a tip can point at a tab (TipKit.kt).
-                        .tipAnchor("tab:${tab.key}")
                         // rc25 (owner: "when I swipe to switch tabs, some buttons got smaller and curved … the broadcast
                         // tab logo in hub"; N-298): on two quick changes the tab left a moment ago is still wide, and the
                         // new lit one, given what was left, squeezed its icon and its pill clipped it round. A tab is never
                         // narrower than its icon and padding (for a moment it reaches over its neighbour instead), and
                         // inside it the label is what gives way.
                         .requiredWidthIn(min = TabIcon + (if (active) TabPadLit else TabPad) * 2)
+                        // 2.0.1 part 5b: a tip can point at a tab (TipKit.kt). The owner's rc5 list (item 3): measured
+                        // where the lit pill is ([places]), in the pill's shape, so a spotlight's hole is that pill.
+                        .tipAnchor("tab:${tab.key}", pill)
                         .onPlaced { places[tab.key] = it; if (tab.key == latestShown.value) aim() }
                         .semantics { contentDescription = tab.spoken }
                         .flyTarget(fly, "tab:${tab.key}")
                         // beta84: the tab in the grown pill grows with it.
                         .graphicsLayer { val g = if (tab.key == latestShown.value) 1f + 0.14f * zoom.value else 1f; scaleX = g; scaleY = g }
-                        // 2.1.0 buttons (N-340): a press tints the tab inside its pill instead of squishing it.
+                        // 2.1.0 buttons (N-340): no squish. The owner's rc5 list (item 5, N-343): no press tint either,
+                        // the pill gliding over is the answer; only a keyboard focus ring.
                         .clip(pill)
-                        .buttonFeedback(rememberButtonPress(source), pill, QeftoColors.White)
+                        .buttonFeedback(rememberButtonPress(source), pill, QeftoColors.White, touch = false)
                         .selectable(
                             selected = tab.key == selected,
                             onClick = { if (tab.key != selected) QeftoHaptics.select(view) else QeftoHaptics.tap(view); onSelect(tab.key) },

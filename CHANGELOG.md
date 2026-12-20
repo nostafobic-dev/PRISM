@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 2.1.0-rc6 · not built yet
+
+Your rc5 list (2026-12-20), in three parts, then one APK. **Part 1 (the kit):** buttons back to their old shapes with rc5's glass and press kept (item 1), no edge round the bold colour on the night sets (item 4), no press tint on the tab bar (item 5) or the segmented control (item 6), and the spotlight lights the thing itself (item 3).
+
+**Shapes (item 1)**
+- Buttons with words and chips are pills again (Start, Scan QR code, Screenshot, Connect, Analyze, Next, the profile button). Icon buttons, the day/night button, the floating + button, the PIN pad's keys, the fingerprint button, a call notice's Accept and Decline, and the player's round buttons (play/pause, the box's play and close) are circles again. The segmented control is a pill with a pill inside.
+- What rc5 gave them stays: the glass, the light along the top edge, the small shadow by day, the tint and ripple under your finger with no squish, and the Effects levels.
+
+**No edge (item 4)**
+- On Orchid, Cobalt, Espresso, Radar and Jade the bold colour has no thin edge round it any more: the main button, the chosen tab's pill, a switch that's on, and the bold buttons on the hub's pages. Progress bars keep the deeper shade that reads.
+
+**No press tint on tabs and segments (items 5, 6)**
+- Holding a tab in the tab bar no longer shows a grey round patch; the pill sliding over is the answer.
+- Holding an option in a segmented control (Video/Shorts/Audio, Send/Receive) shows no grey patch either, so nothing touches the highlight; a swipe across leaves nothing behind. With a keyboard, the focused tab or option still shows a ring.
+
+**The spotlight (item 3)**
+- A walk step or Guide lights the thing itself: the hole is exactly the storage card, the button or the tab, in its own shape, with no white line or glow round it. A tab's hole is its pill, as it looks when it's chosen. The rest of the screen is dimmed as in rc5 (70 %).
+
+**Test this**
+- Download in Dark and in a night set: Screenshot and Analyze are pills, the day/night and profile buttons circles, the Video/Shorts/Audio switch a pill in a pill. Hold Analyze: it tints and ripples, without shrinking.
+- The Hub card: Start and Scan QR code are pills; Join a hub: Connect is a pill. A PIN screen: the keys and the fingerprint button are circles. The video box: its play and close are circles.
+- Hold a tab you're not on (Jade, Files → Clean's neighbour, picture 5): no grey patch. Tap it: the pill slides over as before.
+- Download with Shorts chosen: hold Reels or Audio, no grey patch beside the highlight. Swipe from Shorts across to Audio and let go: nothing stays on Shorts.
+- Jade, Orchid, Espresso or Radar: the chosen tab's pill, a switch turned on (any Settings page) and Unlock/Start have no dark edge. Cobalt: the pink buttons on the blue page have no light edge. The hub's page in a browser with a night set on: Connect has no edge.
+- You → Tips → Show the walks again, then open Files (Cobalt, picture 4): the first step lights exactly the storage card, its rounded corners and nothing round it; a step on a tab lights that tab's pill. Try a Guide on a tip card too.
+
 ## 2.1.0-rc5 · 2026-12-20 · test build
 
 Your rc3 bug list (2026-12-19), parts 4–7, then one APK after your bubble-effect prompt. **Part 4:** the blur behind pop-ups (item 2) and soft edges where content scrolls (item 4). **Part 5:** the spotlight's ring (item 3), the ring round a tab (item 15) and the jobs mark's motion (item 14). **Part 6:** Crema and Gallery removed, the theme change's grow (item 13) and Show the walks again. **Part 7:** your five night themes, with light cards (the rest of item 13). **Buttons (2026-12-20):** your button prompt (Material shapes, frosted glass, no bubble); **Effects (2026-12-20):** your adaptive quality prompt, as You → Style → Effects.

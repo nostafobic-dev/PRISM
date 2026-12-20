@@ -366,7 +366,7 @@ private fun StorageCard(used: Long, total: Long) {
     val p = dev.nostafobic.qefto.design.Qefto.palette.card
     // beta79 (owner chose the Cloud card's new look for this one too): the theme's own tones.
     Column(
-        Modifier.entrance().fillMaxWidth().tipAnchor("files.storage").then(Modifier.toneCard(RoundedCornerShape(QeftoRadius.card))).padding(QeftoSpace.xl),
+        Modifier.entrance().fillMaxWidth().tipAnchor("files.storage", RoundedCornerShape(QeftoRadius.card)).then(Modifier.toneCard(RoundedCornerShape(QeftoRadius.card))).padding(QeftoSpace.xl),
         verticalArrangement = Arrangement.spacedBy(QeftoSpace.s),
     ) { OnCard {
         QeftoText("Phone storage", style = Qefto.type.callout, color = p.muted)

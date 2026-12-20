@@ -306,7 +306,7 @@ private fun dateLine(time: Long): String {
 
 @Composable
 private fun ViewerKey(@DrawableRes icon: Int, label: String, caption: String?, onClick: () -> Unit) {
-    // 2.1.0 buttons (N-340): a tap tints the key's rounded rectangle (beta27's ring, the squish and the pop are gone).
+    // 2.1.0 buttons (N-340): a tap tints the key's pill (beta27's ring, the squish and the pop are gone).
     val view = LocalView.current
     Column(Modifier.heightIn(min = 52.dp)
         .buttonClickable(RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.button), label = label, ink = Color.White, haptic = false) { QeftoHaptics.tick(view); onClick() }

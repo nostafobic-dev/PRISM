@@ -67,7 +67,6 @@ internal object WebThemes {
         display.forEach { fontFace("QEFTO $name Display", it) }
         text.forEach { fontFace("QEFTO $name Text", it) }
         append(":root{").append(vars(look, name)).append(texture(look.key)).append("}\n").append(rules.trim()).append("\n").append(TEXTURE_LAYER)
-        look.palette.accentEdge?.let { e -> append(BOLD_BUTTONS.joinToString(",") + "{border-color:${hex(e)}}\n") }
         look.palette.cards?.let { append(cardScope(it)) }
     }
 
@@ -83,14 +82,10 @@ internal object WebThemes {
             "--well" to hex(c.well), "--line" to hex(c.line), "--edge" to hex(c.line), "--error" to hex(c.fault), "--mint" to hex(c.success),
             "--caution" to hex(c.caution), "--lit" to hex(c.blue), "--silver" to hex(c.ink), "--faint" to hex(c.faint), "--fault" to hex(c.fault),
             "--cyan" to hex(c.blue), "--violet" to hex(c.ink), "color" to "var(--ink)",
-        ).joinToString(";") { (k, v) -> "$k:$v" } + "}\n::file-selector-button{color:${hex(c.ink)}}\n" +
-            (c.accentEdge?.let { e -> CARD_ELEMENTS.split(",").flatMap { el -> BOLD_BUTTONS.map { "$el $it" } }.joinToString(",") + "{border-color:${hex(e)}}\n" } ?: "")
+        ).joinToString(";") { (k, v) -> "$k:$v" } + "}\n::file-selector-button{color:${hex(c.ink)}}\n"
 
     /** 2.1.0 rc3 list part 7: the hub pages' elements drawn in the card colour (themed.css: --card, --surface). */
     internal const val CARD_ELEMENTS = ".mast,.glass,dialog,.empty,.rail,.tile"
-
-    /** 2.1.0 rc3 list part 7 (Q8 A): the pages' buttons in the bold colour (themed.css), edged where it needs it. */
-    private val BOLD_BUTTONS = listOf(".silver", ".button.silver", ".button.primary")
 
 
     /**

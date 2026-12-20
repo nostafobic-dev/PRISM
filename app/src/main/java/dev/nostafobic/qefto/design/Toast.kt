@@ -301,7 +301,7 @@ private fun CallBody(@DrawableRes icon: Int, error: Boolean, title: String, text
 
 /**
  * ColorOS's answer on a call card, named for TalkBack: its soft red to decline, its green to accept (rc9). 2.1.0 buttons
- * (N-340, owner: "remove the bubble effect from buttons and notifications entirely"): a rounded square ([QeftoRadius.fab])
+ * (N-340, owner: "remove the bubble effect from buttons and notifications entirely"): a circle ([QeftoRadius.fab])
  * with the buttons' press; rc10's glow and the line running round its edge are gone.
  */
 @Composable
@@ -439,7 +439,7 @@ private val NoticeBackEasing = Easing { (cos((it + 1f) * Math.PI) / 2.0 + 0.5).t
 
 /**
  * An answer on a notice card: as wide as its word, a light grey film over the glass with the word in the card's ink
- * (rc9; rc8's accent pills gave way to the reference's). 2.1.0 buttons (N-340): a compact rounded rectangle
+ * (rc9; rc8's accent pills gave way to the reference's). 2.1.0 buttons (N-340): a pill
  * ([QeftoRadius.buttonCompact]) with the buttons' press; rc10's glow and running edge line are gone.
  */
 @Composable

@@ -185,8 +185,9 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
                     .size(with(density) { slot.toDp() }, BarHeight)
                     .semantics { contentDescription = tab.spoken }
                     .flyTarget(fly, "tab:${tab.key}")
-                    // 2.0.1 part 5b: a tip can point at a tab (TipKit.kt).
-                    .tipAnchor("tab:${tab.key}")
+                    // 2.0.1 part 5b: a tip can point at a tab (TipKit.kt); a spotlight cuts out the tab's slot as a pill
+                    // (the owner's rc5 list, item 3).
+                    .tipAnchor("tab:${tab.key}", androidx.compose.foundation.shape.RoundedCornerShape(50))
                     .selectable(selected = active, onClick = { if (!active) QeftoHaptics.select(view) else QeftoHaptics.tap(view); onSelect(tab.key) },
                         role = Role.Tab, interactionSource = source, indication = null),
                 contentAlignment = Alignment.Center,

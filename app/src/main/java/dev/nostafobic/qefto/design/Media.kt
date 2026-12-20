@@ -191,11 +191,11 @@ fun MediaTime(ms: () -> Long, format: (Long) -> String, modifier: Modifier = Mod
 
 /**
  * The big play/pause button in the theme's bold colour like a primary button, the glyph swapping quickly. 2.1.0 buttons
- * (N-340): a rounded square ([TransportShape]; was a disc with a faint halo round it) that tints when pressed (it sank),
- * the glyph's swap eases in without a bounce.
+ * (N-340): it tints when pressed (it sank; the faint halo round it is gone), the glyph's swap eases in without a bounce.
+ * A disc again ([TransportShape]) since the owner's rc5 list (item 1; N-340 had made it a rounded square).
  */
-/** The big play/pause button's corners: a share of its size, so it stays the same shape at every size (16–20 dp). */
-internal val TransportShape = RoundedCornerShape(28)
+/** The big play/pause button's shape. */
+internal val TransportShape = CircleShape
 
 @Composable
 fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 74.dp, glass: Boolean = false) {
@@ -279,8 +279,8 @@ fun MediaButton(
     val color by androidx.compose.animation.animateColorAsState(
         when { !enabled -> disabledTint.takeOrElse { QeftoColors.Faint }; active == false -> QeftoColors.Muted; on -> QeftoColors.Cyan; else -> tint }, label = "Media tint",
     )
-    // 2.1.0 buttons (N-340): a tap tints a rounded square round the icon (beta27's ring, the squish and the icon's pop
-    // are gone); over a picture the scrim is that rounded square too.
+    // 2.1.0 buttons (N-340): a tap tints a circle round the icon (beta27's ring, the squish and the icon's pop are
+    // gone); over a picture the scrim is that circle too.
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val press = rememberButtonPress(source)
     val view = androidx.compose.ui.platform.LocalView.current

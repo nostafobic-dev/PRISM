@@ -68,7 +68,8 @@ import kotlin.math.abs
  * a phone wearing one opens in Dark with Dark's icon); the owner's five sets came as Orchid, Cobalt, Espresso, Radar and
  * Jade, so night has six like the day. Each is three exact colours: the page (60 %), cards and others (30 %) and the
  * buttons (10 %). The cards are light on a dark or deep page, so what's drawn on a card takes the cards' own colours
- * ([QeftoPalette.cards], [OnCard]), and a bold fill that doesn't stand 3:1 from what's under it gets a thin edge (Q8 A).
+ * ([QeftoPalette.cards], [OnCard]), and a bold fill that doesn't stand 3:1 from what's under it was edged (Q8 A; since
+ * the owner's rc5 list, item 4, nothing is edged and [QeftoPalette.accentEdge] only picks the readable mark).
  * Pictures: rc3list7-<theme>-<page>.png, rc3list7-intro-<theme>.png, rc3list7-gallery.png, rc3list7-card-<theme>.png.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -165,7 +166,8 @@ class Rc3List7Test {
             // The buttons: their words 4.5:1 on the bold colour, the same on page and card.
             assertTrue("$n button words", contrast(p.onAccent, p.accent) >= 4.5f)
             assertEquals("$n button words on cards", p.onAccent, c.onAccent)
-            // Q8 A: a thin edge exactly where the bold fill alone doesn't stand 3:1, in a colour that does.
+            // Q8 A: flagged exactly where the bold fill alone doesn't stand 3:1 (no longer drawn as an edge since the rc5
+            // list, item 4; the flag still picks the readable mark), in a colour that does.
             for ((where, palette, under) in listOf(Triple("page", p, p.background), Triple("cards", c, c.surface))) {
                 val needs = contrast(palette.accent, under) < 3f
                 assertEquals("$n edge on the $where", needs, palette.accentEdge != null)
@@ -286,11 +288,11 @@ class Rc3List7Test {
         assertTrue(orchid.contains("--ground:#2d1238")); assertTrue(orchid.contains("--card:#e6d9f7")); assertTrue(orchid.contains("--accent:#b0ff1a"))
         assertTrue("the cards' words inside the cards", orchid.contains(WebThemes.CARD_ELEMENTS + "{--ink:#2d1238"))
         assertTrue(orchid.contains("--well:#%06x".format(c.well.toArgb() and 0xFFFFFF)))
-        assertTrue("the buttons edged on the cards", orchid.contains(".glass .button.primary") && orchid.contains("{border-color:#2d1238}"))
-        // Cobalt's pink needs its edge on the page (on the cards it reads), in the page's words' colour.
+        // The owner's rc5 list (item 4): no edge round the bold buttons, on the cards (Orchid's were edged) or on the
+        // page (Cobalt's were); themed.css draws their border in the bold colour itself.
+        assertFalse("no edge on the cards", orchid.contains("border-color"))
         val cobalt = WebThemes.css(QeftoLooks.Cobalt, rules)
-        val edge = "%06x".format(QeftoLooks.Cobalt.palette.accentEdge!!.toArgb() and 0xFFFFFF)
-        assertTrue(cobalt.contains(".silver,.button.silver,.button.primary{border-color:#$edge}"))
+        assertFalse("no edge on the page", cobalt.contains("border-color"))
         assertFalse(cobalt.contains(".glass .button.primary"))
         // Themes with one palette: no card rules.
         listOf(QeftoLooks.Zest, QeftoLooks.Linen).forEach { assertFalse(it.name, WebThemes.css(it, rules).contains(WebThemes.CARD_ELEMENTS)) }

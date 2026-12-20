@@ -294,7 +294,7 @@ internal fun PlaceRow(@DrawableRes icon: Int, title: String, detail: String?, on
 @Composable
 internal fun androidx.compose.foundation.layout.RowScope.ActionKey(@DrawableRes icon: Int, label: String, enabled: Boolean, danger: Boolean = false, onClick: () -> Unit) {
     val shown by androidx.compose.animation.core.animateFloatAsState(if (enabled) 1f else 0.35f, label = "Action")
-    // 2.1.0 buttons (N-340): a tap tints the key's rounded rectangle (beta27's ring, the squish and the pop are gone).
+    // 2.1.0 buttons (N-340): a tap tints the key's pill (beta27's ring, the squish and the pop are gone).
     val view = androidx.compose.ui.platform.LocalView.current
     val ink = if (danger) QeftoColors.Fault else QeftoColors.White
     Column(
