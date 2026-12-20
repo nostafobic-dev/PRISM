@@ -23,6 +23,13 @@ class QeftoApplication : Application() {
         // rc26 (owner's 8.37 GB of Data): copies and work files nothing uses any more go, and the beta log says where
         // QEFTO's storage goes.
         runCatching { StorageTidy.run(this) }
+        // 2.1.0-rc7 (N-348): Download/QEFTO becomes Download/Qefto, once.
+        Thread({
+            runCatching {
+                val downloads = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
+                if (GrabFiles.renameOldFolder(downloads)) QeftoLog.i("storage", "Renamed Download/QEFTO to Download/Qefto")
+            }.onFailure { QeftoLog.w("storage", "Download/QEFTO not renamed: ${it.javaClass.simpleName}") }
+        }, "qefto-folder").apply { priority = Thread.MIN_PRIORITY }.start()
         dev.nostafobic.qefto.design.QeftoHaptics.load(this)
         // rc18: the day and night themes' textures are made in the background now, so the first screen has its texture.
         Thread({

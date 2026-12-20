@@ -190,14 +190,14 @@ class Rc29Test {
             }
         }
         compose.mainClock.advanceTimeBy(2_000)
-        val choices = listOf("Downloads / QEFTO", "Pick a folder", "Custom path")
+        val choices = listOf("Downloads / Qefto", "Pick a folder", "Custom path")
         fun rows() = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).fetchSemanticsNodes()
         assertEquals("three choices, each a radio row", 3, rows().size)
         val widths = rows().map { it.boundsInRoot.width }
         assertTrue("as wide as each other: $widths", widths.all { abs(it - widths[0]) < 1f })
         assertEquals("the one in use is ticked", listOf(true, false, false), rows().map { it.config.getOrNull(SemanticsProperties.Selected) })
         choices.forEach { compose.onNodeWithText(it).assertExists() }
-        compose.onNodeWithText("Current · Downloads / QEFTO").assertDoesNotExist()
+        compose.onNodeWithText("Current · Downloads / Qefto").assertDoesNotExist()
         shot("rc29-save-location-dark")
         compose.runOnUiThread {
             look.value = "linen"; current.value = Destination("tree", "content://x", "Movies")

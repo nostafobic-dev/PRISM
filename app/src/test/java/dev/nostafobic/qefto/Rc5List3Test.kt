@@ -22,8 +22,7 @@ import java.security.spec.ECGenParameterSpec
  * 2.1.0 rc5 list, part 3, item 10 (owner, N-342 Q1 A): the name is the word "Qefto", "like the app name". The lettering
  * keeps the capitals as the logo (the opening, the small mark above the side's name, the hub page's heading): the Inlay
  * face has only those five letters. Unchanged on purpose: the hub's hello and `X-QEFTO` header, log tags, the theme
- * fonts' CSS names, and the download folder (MediaStore matches `Download/QEFTO/` by case, so renaming it would hide
- * every download already there; N-346).
+ * fonts' CSS names. The download folder followed in rc7 (the owner, N-348): Download/Qefto, the old one renamed once.
  */
 class Rc5List3Test {
     @get:Rule val temp = TemporaryFolder()
@@ -43,8 +42,8 @@ class Rc5List3Test {
     /** Every string a person reads says "Qefto"; the capitals stay only where something other than a person reads them. */
     @Test fun nothingShownSaysQeftoInCapitals() {
         val kept = listOf("X-QEFTO", "~QEFTO/", "QEFTO/\$tag", "QEFTO-Frames", "QEFTO \$name Display", "QEFTO \$name Text",
-            "Downloads / QEFTO", "Movies/QEFTO")
-        val folderFiles = setOf("Storage.kt", "LibraryScreen.kt")
+            "Download/QEFTO", // the old folder, named in the beta log when it's renamed
+        )
         val literal = Regex("\"((?:[^\"\\\\\\n]|\\\\.)*)\"")
         val found = mutableListOf<String>()
         file("src/main/java").walkTopDown().filter { it.isFile && it.extension == "kt" }.forEach { source ->
@@ -54,7 +53,8 @@ class Rc5List3Test {
                 if (source.name == "QeftoIntro.kt" && line.contains("QEFTO_LOGO = ")) return@forEachIndexed
                 literal.findAll(line.substringBefore(" // ")).map { it.groupValues[1] }
                     .filter { Regex("QEFTO(?![_A-Za-z0-9])").containsMatchIn(it) && kept.none(it::contains) }
-                    .filter { !(it == "QEFTO" && source.name in folderFiles) } // the folder in Download
+                    .filter { !(source.name == "Storage.kt" && line.contains("OLD_FOLDER = ")) } // the old folder, to rename
+                    .filter { !(source.name == "Models.kt" && it == "Downloads / QEFTO") } // a choice saved up to rc6
                     .forEach { found += "${source.name}:${i + 1}: $it" }
             }
         }
@@ -85,7 +85,7 @@ class Rc5List3Test {
         val policy = file("src/main/assets/privacy.md").readText()
         assertTrue(policy.startsWith("# Qefto privacy policy"))
         assertEquals("nothing about data changed, so nobody is asked to agree again", "2026-12-18.3", PrivacyPolicy.VERSION)
-        val rest = policy.replace("\"QEFTO\" hello", "").replace("Downloads / QEFTO", "").replace("\"QEFTO Cloud\" channel the app made", "")
+        val rest = policy.replace("\"QEFTO\" hello", "").replace("\"QEFTO Cloud\" channel the app made", "")
         assertFalse(rest.contains("QEFTO"))
         assertTrue(policy.contains("renames it \"Qefto Cloud\""))
         assertEquals("PRIVACY.md is the same text", policy, (File("../PRIVACY.md").takeIf { it.exists() } ?: File("PRIVACY.md")).readText())
@@ -248,6 +248,35 @@ class Rc5List3Test {
         assertEquals(3_000L, Cloud.RELABEL_GAP_MS)
         val telegram = file("src/main/java/dev/nostafobic/qefto/cloud/Telegram.kt").readText()
         assertTrue(telegram.contains("TdApi.EditMessageCaption(chatId, id, null, words, false)") && telegram.contains("content.caption?.text == text"))
+    }
+
+    /** 2.1.0-rc7 (owner: "rename the download folder to Qefto too", N-348). */
+    @Test fun theDownloadFolderIsQeftoAndTheOldOneIsRenamedOnce() {
+        assertEquals("Qefto", GrabFiles.FOLDER)
+        assertEquals("Qefto", GrabFiles.folderOf(Destination()))
+        assertEquals("Grab", GrabFiles.folderOf(Destination(label = "Downloads / Grab")))
+        assertEquals("Downloads / Qefto / Video", Destination().forMedia(false).display)
+        assertEquals("a choice saved up to rc6 shows the new name", "Downloads / Qefto",
+            Destination.read(org.json.JSONObject().put("kind", "downloads").put("label", "Downloads / QEFTO")).label)
+
+        val downloads = temp.newFolder("Download")
+        File(downloads, "QEFTO/Video").mkdirs(); File(downloads, "QEFTO/Video/song.mp4").writeText("x")
+        assertTrue(GrabFiles.renameOldFolder(downloads))
+        assertEquals(setOf("Qefto"), downloads.list()!!.toSet())
+        assertEquals("x", File(downloads, "Qefto/Video/song.mp4").readText())
+        assertFalse("once", GrabFiles.renameOldFolder(downloads))
+        // Both there (storage that minds case): neither is touched.
+        File(downloads, "QEFTO").mkdirs()
+        assertFalse(GrabFiles.renameOldFolder(downloads))
+        assertEquals(setOf("Qefto", "QEFTO"), downloads.list()!!.toSet())
+
+        // MediaStore keeps a folder's case as it was: the lookups ignore it, and match nothing but the path itself.
+        assertEquals("Download/Qefto/a\\_b\\%/", GrabFiles.likeExactly("Download/Qefto/a_b%/"))
+        val storage = file("src/main/java/dev/nostafobic/qefto/Storage.kt").readText()
+        assertTrue(storage.contains("RELATIVE_PATH} LIKE ? ESCAPE") && !storage.contains("RELATIVE_PATH} = ?"))
+        val library = file("src/main/java/dev/nostafobic/qefto/LibraryScreen.kt").readText()
+        assertTrue(library.contains("startsWith(base, ignoreCase = true)"))
+        assertTrue(file("src/main/java/dev/nostafobic/qefto/CrashLog.kt").readText().contains("GrabFiles.renameOldFolder(downloads)"))
     }
 }
 

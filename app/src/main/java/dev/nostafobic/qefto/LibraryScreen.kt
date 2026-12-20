@@ -119,7 +119,7 @@ object MediaLibrary {
             }
         }
         else -> {
-            val folder = if (destination.label == "Downloads / Grab") "Grab" else "QEFTO"
+            val folder = GrabFiles.folderOf(destination)
             val base = "${Environment.DIRECTORY_DOWNLOADS}/$folder/"
             val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
             val columns = arrayOf(MediaStore.Downloads._ID, MediaStore.Downloads.DISPLAY_NAME, MediaStore.Downloads.MIME_TYPE,
@@ -131,7 +131,7 @@ object MediaLibrary {
                     while (c.moveToNext()) {
                         val name = c.getString(1).orEmpty()
                         add(LibraryItem(ContentUris.withAppendedId(collection, c.getLong(0)), name, c.getString(2) ?: GrabFiles.mimeType(name),
-                            c.getLong(3), c.getLong(4) * 1000, c.getString(5).orEmpty().removePrefix(base).trimEnd('/'),
+                            c.getLong(3), c.getLong(4) * 1000, c.getString(5).orEmpty().let { if (it.startsWith(base, ignoreCase = true)) it.substring(base.length) else it }.trimEnd('/'),
                             c.getInt(6), c.getInt(7), c.getLong(8)))
                     }
                 }
@@ -568,7 +568,7 @@ private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Uni
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
             QeftoText(item.name, style = Qefto.type.body, maxLines = 2)
-            Note(listOf(item.section.ifBlank { "QEFTO" }, Formatter.formatFileSize(context, item.size),
+            Note(listOf(item.section.ifBlank { GrabFiles.FOLDER }, Formatter.formatFileSize(context, item.size),
                 DateUtils.getRelativeTimeSpanString(item.modified).toString()).joinToString(" · "))
         }
         if (selected == null) GlassIconButton(R.drawable.ic_link, "Share ${item.name}", onShare, tint = QeftoColors.Muted)

@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 2.1.0-rc7 · not built yet
+
+**The download folder is called Qefto (your ask after rc6)**
+- New downloads go to **Download/Qefto**. The folder you have, Download/QEFTO, is renamed once when Qefto starts, with everything in it. Settings shows "Downloads / Qefto", also if you chose it before.
+- If Android won't let Qefto rename it (for example without All files access), it keeps its old name on disk, and Qefto still finds and shows everything in it: every lookup ignores capitals.
+- README's first lines no longer spell PRISM's old acronym.
+
+**Test this**
+- Install over rc6 and open Qefto once. In a file manager, Download has **Qefto**, holding everything that was in QEFTO, and no QEFTO beside it.
+- Media → Library still lists your older downloads and plays them. Download something new: it lands in Download/Qefto and shows at the top of the Library.
+- Download a video you already have: Qefto says it's already there instead of saving a second copy.
+- Where you choose the download folder, the first choice reads "Downloads / Qefto" and is ticked if it was yours.
+
 ## 2.1.0-rc6 · 2026-12-20 · test build
 
 Your rc5 list (2026-12-20), in three parts, then one APK. **Part 1 (the kit):** buttons back to their old shapes with rc5's glass and press kept (item 1), no edge round the bold colour on the night sets (item 4), no press tint on the tab bar (item 5) or the segmented control (item 6), and the spotlight lights the thing itself (item 3). **Part 2:** slimmer buttons (your addition), the night themes' texture back (item 2), the player's page starting at the other videos (item 7) and the swipe up from full screen upright (item 8). **Part 3:** the name written Qefto (item 10), then the cloud's labels (item 9).

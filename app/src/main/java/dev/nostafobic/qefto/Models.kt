@@ -16,13 +16,15 @@ enum class MediaTab(val label: String, val example: String) {
     PLAYLIST("Playlist", "Paste a playlist or channel link")
 }
 
-data class Destination(val kind: String = "downloads", val path: String = "", val label: String = "Downloads / QEFTO", val section: String = "") {
+data class Destination(val kind: String = "downloads", val path: String = "", val label: String = "Downloads / Qefto", val section: String = "") {
     fun forMedia(audio: Boolean) = copy(section = if (audio) "Audio" else "Video")
     val display get() = if (section.isEmpty()) label else "$label / $section"
     fun json() = JSONObject().put("kind", kind).put("path", path).put("label", label).put("section", section)
     companion object {
         fun read(json: JSONObject?) = if (json == null) Destination()
-        else Destination(json.optString("kind"), json.optString("path"), json.optString("label"), json.optString("section"))
+        else Destination(json.optString("kind"), json.optString("path"),
+            // 2.1.0-rc7 (N-348): a choice saved up to rc6 still says the folder's old name.
+            json.optString("label").let { if (it == "Downloads / QEFTO") "Downloads / Qefto" else it }, json.optString("section"))
     }
 }
 

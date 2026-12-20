@@ -74,7 +74,7 @@ Off unless you pick folders (Cloud → Settings → Folder backup). Qefto then r
 
 - **Files** shows, sorts, searches and cleans the files on your phone. It reads file names, sizes and dates from Android's file index and your folders, and compares files' contents on the phone to find duplicates. Starred files are a list of paths in Qefto's private storage. Nothing is sent anywhere unless you upload a file to your Cloud or share it.
 - **Folder backup** (only for folders you pick) uploads their files to your Cloud, as described above.
-- **App backup** sees the list of apps that appear in your launcher, to copy the install files of the apps you pick into Downloads / QEFTO / Apps or your Cloud. The list stays on the phone.
+- **App backup** sees the list of apps that appear in your launcher, to copy the install files of the apps you pick into Downloads / Qefto / Apps or your Cloud. The list stays on the phone.
 
 ## Photo albums
 

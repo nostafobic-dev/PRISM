@@ -38,6 +38,34 @@ internal fun java.io.InputStream.readUpTo(limit: Int): ByteArray {
 
 object GrabFiles {
     private val publishLock = Any()
+    /** Qefto's own folder in Downloads. 2.1.0-rc7 (owner, N-348): it was "QEFTO" up to rc6; [renameOldFolder]. */
+    const val FOLDER = "Qefto"
+    const val OLD_FOLDER = "QEFTO"
+
+    /** The folder in Downloads that [choice] saves into. */
+    fun folderOf(choice: Destination) = if (choice.label == "Downloads / Grab") "Grab" else FOLDER
+
+    /**
+     * 2.1.0-rc7 (N-348): Download/QEFTO becomes Download/Qefto, once, at start. Phone storage ignores case, so a
+     * straight rename may change nothing: then it goes by a temporary name, and back as it was if the last step fails.
+     * Both folders there (storage that minds case): left alone. Every lookup ignores case, so the files are found
+     * either way. True when renamed.
+     */
+    internal fun renameOldFolder(downloads: File): Boolean {
+        val names = downloads.list()?.toSet() ?: return false
+        if (OLD_FOLDER !in names || FOLDER in names) return false
+        val old = File(downloads, OLD_FOLDER)
+        if (!old.isDirectory) return false
+        if (old.renameTo(File(downloads, FOLDER)) && FOLDER in downloads.list().orEmpty()) return true
+        val step = File(downloads, ".qefto-renaming")
+        if (step.exists() || !File(downloads, OLD_FOLDER).renameTo(step)) return false
+        if (step.renameTo(File(downloads, FOLDER))) return true
+        step.renameTo(old)
+        return false
+    }
+
+    /** [path] as a LIKE pattern that matches only itself, ignoring case (MediaStore keeps the folder's case as it was). */
+    internal fun likeExactly(path: String) = path.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     val sharedGranted get() = Environment.isExternalStorageManager()
 
     fun lookupDirect(context: Context, path: String): File {
@@ -149,7 +177,7 @@ object GrabFiles {
             put(MediaStore.Downloads.DISPLAY_NAME, name)
             put(MediaStore.Downloads.MIME_TYPE, mime)
             put(MediaStore.Downloads.RELATIVE_PATH, (listOf(Environment.DIRECTORY_DOWNLOADS,
-                if (choice.label == "Downloads / Grab") "Grab" else "QEFTO", choice.section) + parts)
+                folderOf(choice), choice.section) + parts)
                 .filter(String::isNotBlank).joinToString("/", postfix = "/"))
             put(MediaStore.Downloads.IS_PENDING, 1)
         }) ?: error("Downloads couldn't create this file.")
@@ -255,12 +283,12 @@ object GrabFiles {
                 folder.findFile(name)?.takeIf { it.isFile && it.length() == size }?.let { SavedFile(it.uri, name, existed = true) }
             }
             else -> {
-                val path = (listOf(Environment.DIRECTORY_DOWNLOADS, if (choice.label == "Downloads / Grab") "Grab" else "QEFTO", choice.section) + parts)
+                val path = (listOf(Environment.DIRECTORY_DOWNLOADS, folderOf(choice), choice.section) + parts)
                     .filter(String::isNotBlank).joinToString("/", postfix = "/")
                 val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
                 context.contentResolver.query(collection, arrayOf(MediaStore.Downloads._ID),
-                    "${MediaStore.Downloads.RELATIVE_PATH} = ? AND ${MediaStore.Downloads.DISPLAY_NAME} = ? AND ${MediaStore.Downloads.SIZE} = ?",
-                    arrayOf(path, name, size.toString()), null)?.use { c ->
+                    "${MediaStore.Downloads.RELATIVE_PATH} LIKE ? ESCAPE '\\' AND ${MediaStore.Downloads.DISPLAY_NAME} = ? AND ${MediaStore.Downloads.SIZE} = ?",
+                    arrayOf(likeExactly(path), name, size.toString()), null)?.use { c ->
                     if (c.moveToFirst()) SavedFile(android.content.ContentUris.withAppendedId(collection, c.getLong(0)), name, existed = true) else null
                 }
             }

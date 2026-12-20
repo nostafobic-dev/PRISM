@@ -160,6 +160,6 @@ class LocalHubTest {
         val dest = Destination.read(obj("kind" to "downloads","path" to "","label" to "Downloads / Grab"))
         assertEquals("",dest.section)
         assertEquals("Downloads / Grab / Audio",dest.forMedia(true).display)
-        assertEquals("Downloads / QEFTO / Video",Destination().forMedia(false).display)
+        assertEquals("Downloads / Qefto / Video",Destination().forMedia(false).display)
     }
 }

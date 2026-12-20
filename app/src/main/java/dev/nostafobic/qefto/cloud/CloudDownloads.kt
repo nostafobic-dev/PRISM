@@ -173,13 +173,13 @@ suspend fun Cloud.safeImage(node: CloudNode): Bitmap? {
     return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample }).also { bytes.fill(0) }
 }
 
-/** Saves [node] to the phone (Downloads / QEFTO / Cloud, or the chosen folder). */
+/** Saves [node] to the phone (Downloads / Qefto / Cloud, or the chosen folder). */
 /** Downloads [node] and saves it in the phone's Cloud folder; finishes even if the screen that asked is left. */
 suspend fun Cloud.save(node: CloudNode, destination: dev.nostafobic.qefto.Destination, space: CloudSpace = CloudSpace.Cloud,
     inside: List<String> = emptyList()): dev.nostafobic.qefto.SavedFile =
     scope.async {
         // beta94 (owner: saving from the cloud made a second copy of a file already on the phone): the same name and
-        // size already in Downloads / QEFTO / Cloud is that file; nothing is downloaded.
+        // size already in Downloads / Qefto / Cloud is that file; nothing is downloaded.
         // rc2: [inside] is the path of a saved folder's file under Cloud (the folder's own name first).
         withContext(Dispatchers.IO) { GrabFiles.existing(context, destination.copy(section = "Cloud"), node.name, node.size, inside) }?.let { return@async it }
         val file = fetchToCache(node, space)

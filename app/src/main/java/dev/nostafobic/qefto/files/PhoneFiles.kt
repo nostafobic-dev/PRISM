@@ -461,7 +461,7 @@ data class InstalledApp(val pkg: String, val label: String, val version: String,
 
 /**
  * Backs up installed apps (N-41): each app's APK (or its base and split APKs together as an .apks file) is copied to
- * Downloads / QEFTO / Apps. QEFTO sees the apps that show in the launcher, and nothing about them leaves the phone.
+ * Downloads / Qefto / Apps. QEFTO sees the apps that show in the launcher, and nothing about them leaves the phone.
  */
 object AppBackup {
     private val icons = LruCache<String, Bitmap>(6 * 1024 * 1024)
@@ -496,7 +496,7 @@ object AppBackup {
 
     /**
      * Writes the app's APK, or an .apks bundle with its split parts, to a temporary file and returns it. The caller
-     * publishes it (Downloads / QEFTO / Apps) or uploads it to QEFTO Cloud, then deletes it.
+     * publishes it (Downloads / Qefto / Apps) or uploads it to QEFTO Cloud, then deletes it.
      */
     suspend fun export(context: Context, app: InstalledApp): File = withContext(Dispatchers.IO) {
         val folder = File(context.cacheDir, "app-backup").apply { mkdirs() }

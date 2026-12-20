@@ -153,7 +153,7 @@ fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
     }
 }
 
-/** Save-location picker: Downloads/QEFTO, a picked folder, or a custom shared-storage path. */
+/** Save-location picker: Downloads/Qefto, a picked folder, or a custom shared-storage path. */
 @Composable
 fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Destination) -> Unit) {
     val context = LocalContext.current
@@ -210,7 +210,7 @@ fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Dest
             // one in use ticked (it was three buttons of three widths, with "Current · …" above them).
             val kind = current.kind.takeIf { it == "tree" || it == "direct" } ?: "downloads"
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
-                ChoiceRow(R.drawable.ic_download, "Downloads / QEFTO", "Qefto's own folder in Downloads", kind == "downloads", { onChoose(Destination()) })
+                ChoiceRow(R.drawable.ic_download, "Downloads / Qefto", "Qefto's own folder in Downloads", kind == "downloads", { onChoose(Destination()) })
                 ChoiceRow(R.drawable.ic_folder, "Pick a folder", if (kind == "tree") current.label else "Any folder, chosen in Android's folder picker",
                     kind == "tree", { folder.launch(null) }, opens = true)
                 ChoiceRow(R.drawable.ic_edit, "Custom path", if (kind == "direct") current.label else "A folder you type in shared storage. Uses Android's All files access.",
@@ -226,7 +226,7 @@ fun DestinationDialog(current: Destination, onClose: () -> Unit, onChoose: (Dest
                     }, opens = true)
             }
         } else {
-            GlassField(path, { path = it }, Modifier.fillMaxWidth(), label = "Shared-storage folder", placeholder = "Movies/QEFTO")
+            GlassField(path, { path = it }, Modifier.fillMaxWidth(), label = "Shared-storage folder", placeholder = "Movies/Qefto")
             if (listedPath.isNotBlank()) {
                 Note(listedPath)
                 GlassButton("Storage roots", { browse(null) }, icon = dev.nostafobic.qefto.R.drawable.ic_storage, kind = ButtonKind.Link)
