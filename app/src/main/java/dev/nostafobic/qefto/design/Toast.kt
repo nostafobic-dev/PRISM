@@ -332,8 +332,8 @@ internal fun GlyphTile(@DrawableRes icon: Int, error: Boolean, modifier: Modifie
  * through, a hairline of light along the top and bottom edges, a soft grey shadow, 24 dp corners and a handle at the
  * bottom. Drag it sideways with the finger; let go past the line (to either side) and it flies off and [onDismiss]
  * runs; otherwise it eases back (rc10: as ColorOS's heads-up does in the owner's recording, [dragToDismiss]). rc8 (owner's recording: a tap meant to swipe it away dragged it up and down): it only
- * ever moves left or right, and a drag up or down isn't taken by the card at all. Each new [bounceKey] gives it a small
- * settle (rc9: no bounce), the newest taking the place of the one showing.
+ * ever moves left or right, and a drag up or down isn't taken by the card at all. Each new [bounceKey] puts the card back
+ * in its place, the newest taking the place of the one showing (N-351: without the small shrink and grow it gave).
  */
 @Composable
 internal fun FloatingCard(bounceKey: Any?, onDismiss: () -> Unit, modifier: Modifier = Modifier,
@@ -344,13 +344,9 @@ internal fun FloatingCard(bounceKey: Any?, onDismiss: () -> Unit, modifier: Modi
     val view = LocalView.current
     val dismiss by rememberUpdatedState(onDismiss)
     val drag = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
-    val pop = remember { Animatable(1f) }
-    val first = remember { booleanArrayOf(true) }
-    LaunchedEffect(bounceKey) {
-        drag.snapTo(Offset.Zero)
-        if (first[0]) { first[0] = false; return@LaunchedEffect }
-        pop.snapTo(0.98f); pop.animateTo(1f, fineSpring(dampingRatio = 1f, stiffness = 600f))
-    }
+    // N-351 (the owner after rc9: "remove the bounce from notifications too"): a new message no longer shrinks the card
+    // to 98 % and grows it back; its words cross-fade ([noticeSwap]) and the card stays put.
+    LaunchedEffect(bounceKey) { drag.snapTo(Offset.Zero) }
     // The card's own icons and words, whatever the theme and icon style.
     androidx.compose.runtime.CompositionLocalProvider(LocalNotice provides n, LocalIconStyle provides IconStyle.Qefto) {
         Column(
@@ -360,10 +356,7 @@ internal fun FloatingCard(bounceKey: Any?, onDismiss: () -> Unit, modifier: Modi
                 .pointerInput(Unit) { dragToDismiss(drag, scope, view) { dismiss() } }
                 // rc10 (owner's recording): the card moves with the finger whole, never fading; a fade here made the
                 // layer draw offscreen, which cut its soft shadow to a sharp-cornered box (the owner's shot).
-                .graphicsLayer {
-                    translationX = drag.value.x
-                    scaleX = pop.value; scaleY = pop.value
-                }
+                .graphicsLayer { translationX = drag.value.x }
                 // rc11.1 (owner's shot of a pop-up: Android's elevation shadow shows as a box inside see-through glass):
                 // the card's soft grey shadow is drawn outside it only.
                 .glassShadow(shape, NOTICE_SHADOW, NOTICE_SHADOW_DROP, NOTICE_SHADOW_INK)
@@ -381,12 +374,13 @@ internal fun FloatingCard(bounceKey: Any?, onDismiss: () -> Unit, modifier: Modi
 
 /**
  * rc10, from the owner's recording of ColorOS's heads-up (tracked frame by frame): the card drops from two of its own
- * heights above, whole (no fade, no shrink), and settles with ColorOS's slight give, about 10 dp past its place and
- * back ([NOTICE_ENTER_DAMPING], [NOTICE_ENTER_STIFFNESS]); it leaves the same way up, gathering speed. With reduced
- * motion it just appears and goes.
+ * heights above, whole (no fade, no shrink); it leaves the same way up, gathering speed. N-351 (the owner after rc9:
+ * "remove the bounce from notifications too"): it no longer goes about 10 dp past its place and back (rc10's spring,
+ * damping 0.7); it slows into its place on the buttons' curve ([ButtonEase]) in [NOTICE_ENTER_MS] and stops there. With
+ * reduced motion it just appears and goes.
  */
 internal fun noticeEnter(reduced: Boolean): EnterTransition = if (reduced) fadeIn(snap()) else
-    slideInVertically(spring(dampingRatio = NOTICE_ENTER_DAMPING, stiffness = NOTICE_ENTER_STIFFNESS)) { -it * 2 }
+    slideInVertically(tween(NOTICE_ENTER_MS, easing = ButtonEase)) { -it * 2 }
 
 internal fun noticeExit(reduced: Boolean): ExitTransition = if (reduced) fadeOut(snap()) else
     slideOutVertically(tween(NOTICE_LEAVE_MS, easing = FastOutLinearInEasing)) { -it * 2 }
@@ -525,8 +519,8 @@ internal val NOTICE_SHADOW_DROP = 4.dp
 internal val NOTICE_SHADOW_INK = Color(0x2E000000)
 
 /** rc10: the card's motion, from the owner's recording of ColorOS's heads-up ([noticeEnter], [dragToDismiss]). */
-internal const val NOTICE_ENTER_DAMPING = 0.7f
-internal const val NOTICE_ENTER_STIFFNESS = 150f
+/** N-351: how long a notice takes to drop into its place (rc10's spring took about as long, then went past it). */
+internal const val NOTICE_ENTER_MS = 420
 internal const val NOTICE_LEAVE_MS = 260
 internal val NOTICE_FLING = 500.dp
 internal const val NOTICE_FAR = 0.6f

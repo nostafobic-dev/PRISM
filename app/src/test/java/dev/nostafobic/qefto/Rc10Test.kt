@@ -138,6 +138,8 @@ class Rc10Test {
     private var scene by mutableStateOf(Scene.FilesDark)
     private var call by mutableStateOf(false)
     private var shown by mutableStateOf(true)
+    /** N-351: the notice's key; a new one is a new message taking the card's place. */
+    private var noticeKey by mutableStateOf("install")
     private var later = 0
     private var installs = 0
 
@@ -150,7 +152,7 @@ class Rc10Test {
                         if (call) TopBanner("call", R.drawable.ic_download, "Pixel 8", "Sends 2 files", onLater = { later++ }, framed = false,
                             actions = listOf(BannerAction(R.drawable.ic_close, "Decline", danger = true) {},
                                 BannerAction(R.drawable.ic_download, "Accept", primary = true) {}))
-                        else TopBanner(if (shown) "install" else null, R.drawable.ic_download, "QEFTO", "Are you sure you want to install?", onLater = { later++ }, framed = false,
+                        else TopBanner(if (shown) noticeKey else null, R.drawable.ic_download, "QEFTO", "Are you sure you want to install?", onLater = { later++ }, framed = false,
                             actions = listOf(BannerAction(R.drawable.ic_download, "Install") { installs++ }, BannerAction(R.drawable.ic_close, "Cancel") {}))
                     }
                 }
@@ -217,8 +219,11 @@ class Rc10Test {
         compose.onNodeWithText("QEFTO").performTouchInput { up() }
     }
 
-    /** The owner's recording: the card drops in whole from above and settles about 10 dp past its place and back. */
-    @Test fun theCardDropsInAndSettlesLikeColorOs() {
+    /**
+     * The owner's recording: the card drops in whole from above (rc10 then settled about 10 dp past its place and back,
+     * as ColorOS's does). N-351 (the owner after rc9: "remove the bounce from notifications too"): it never goes past it.
+     */
+    @Test fun theCardDropsInAndStopsInItsPlace() {
         shown = false
         setUp()
         compose.mainClock.autoAdvance = false
@@ -233,7 +238,47 @@ class Rc10Test {
         val deepest = tops.filter { !it.isNaN() }.max()
         println("rc10 entrance: " + tops.joinToString { "%.0f".format(it) })
         assertTrue("it starts above the screen (first $first)", first < 0f)
-        assertEquals("it settles a little past its place, as ColorOS's does", 10f, deepest - rest, 6f)
+        assertTrue("it never goes past its place (deepest ${"%.1f".format(deepest)}, rest ${"%.1f".format(rest)})", deepest - rest < 0.5f)
+        // And it only ever moves down, slowing into its place.
+        val seen = tops.filter { !it.isNaN() }
+        assertTrue("it only moves down: $seen", seen.zipWithNext().all { (a, b) -> b >= a - 0.05f })
+        compose.mainClock.autoAdvance = true
+    }
+
+    /** N-351: a new message takes the card's place without rc4's small shrink and grow (to 98 % and back). */
+    @Test fun aNewMessageDoesntPopTheCard() {
+        setUp()
+        compose.mainClock.autoAdvance = false
+        compose.mainClock.advanceTimeBy(1_500)
+        fun width() = compose.onAllNodesWithText("QEFTO").fetchSemanticsNodes().first().boundsInRoot.let { it.right - it.left }
+        val rest = width()
+        noticeKey = "install-again"
+        repeat(20) {
+            compose.mainClock.advanceTimeBy(16)
+            assertEquals("frame $it: the card keeps its size", rest, width(), 0.3f)
+        }
+        compose.mainClock.autoAdvance = true
+    }
+
+    /** N-351: the task pop-up grows in and stops at its size (its 0.72-damped spring went past it). */
+    @Test fun theTaskPopUpGrowsInWithoutOvershooting() {
+        var visible by mutableStateOf(false)
+        compose.setContent {
+            QeftoTheme(look = QeftoLooks.of("dark")) {
+                Box(Modifier.fillMaxSize()) {
+                    dev.nostafobic.qefto.design.PopCard(visible, null, {}, "Copying") { QeftoText("Copying 3 files") }
+                }
+            }
+        }
+        compose.mainClock.autoAdvance = false
+        visible = true
+        val widths = ArrayList<Float>()
+        repeat(40) {
+            compose.mainClock.advanceTimeBy(16)
+            compose.onAllNodesWithText("Copying 3 files").fetchSemanticsNodes().firstOrNull()?.boundsInRoot?.let { widths += it.right - it.left }
+        }
+        val rest = widths.last()
+        assertTrue("never wider than at rest (${widths.max()} vs $rest)", widths.max() <= rest + 0.3f)
         compose.mainClock.autoAdvance = true
     }
 

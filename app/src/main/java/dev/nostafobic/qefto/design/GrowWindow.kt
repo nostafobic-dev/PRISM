@@ -140,7 +140,8 @@ fun PopCard(visible: Boolean, into: Rect?, onOutside: () -> Unit, label: String,
     LaunchedEffect(visible) {
         if (visible) {
             away.snapTo(0f)
-            if (reduced) shown.snapTo(1f) else shown.animateTo(1f, fineSpring(dampingRatio = 0.72f, stiffness = 420f))
+            // N-351 (the owner: no bounce on notifications): it grows in and stops (its spring was 0.72-damped, past full size).
+            if (reduced) shown.snapTo(1f) else shown.animateTo(1f, fineSpring(dampingRatio = 1f, stiffness = 420f))
         } else if (reduced) { shown.snapTo(0f) }
         else if (target != null) { away.animateTo(1f, tween(380, easing = androidx.compose.animation.core.FastOutSlowInEasing)); shown.snapTo(0f); away.snapTo(0f) }
         else shown.animateTo(0f, tween(180, easing = FastOutLinearInEasing))

@@ -2,6 +2,19 @@
 
 Newest first.
 
+## 2.1.0 · not built yet
+
+**No bounce on notifications (your ask after rc9)**
+- A notification (a message at the top, a question such as Install, a call from another phone) still drops in from above, but slows into its place and stops there: it no longer goes past it and springs back.
+- When a new message takes the place of the one showing, the card stays still and only its words change: no small shrink and grow.
+- The pop-up a task shows when it starts (its progress, Hide and Cancel) grows in and stops, without going past its size.
+- Unchanged: swiping a notification away, it easing back after a short drag, it leaving upwards.
+
+**Test this**
+- Copy a video's link in another app, then open Qefto: the "Copied link from …" message drops in and stops in its place, no bounce. If another message comes while it shows, the card stays still while its words change.
+- Start a download or a copy for the first time in a while: the pop-up with Hide and Cancel grows in without overshooting.
+- Pair another phone and send files: the Accept / Decline card drops in without a bounce.
+
 ## 2.1.0-rc9 · 2026-12-21 · test build
 
 **No squish on cards and rows (your ask after rc8, after the before/after pictures)**
