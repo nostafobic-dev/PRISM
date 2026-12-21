@@ -1,6 +1,6 @@
 # Qefto 2.1.0 release notes
 
-> **Draft, as of 2.1.0-rc10 (2026-12-21).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc10). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.1.0-rc11 (2026-12-21).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc11). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now Qefto.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so Qefto installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: Qefto opens the "PRISM Cloud" channel with the same passphrase and renames it "Qefto Cloud". A phone still on PRISM can't join a Qefto hub (it's told to install Qefto), and the other way round.
 
@@ -73,15 +73,15 @@ Download `QEFTO-2.1.0-…-arm64-v8a.apk` (or the universal APK if you're not sur
 
 ## Check your download
 
-SHA-256 of each APK of **2.1.0-rc10** (versionCode 361). These change with every build: the final release lists its own.
+SHA-256 of each APK of **2.1.0-rc11** (versionCode 362). These change with every build: the final release lists its own.
 
 | File | SHA-256 |
 |---|---|
-| `QEFTO-2.1.0-rc10-arm64-v8a.apk` | `b6059cb2ebb71cf699a6c5ca7b47627ef5cab0b21d1e93d238a2e376b174adc5` |
-| `QEFTO-2.1.0-rc10-armeabi-v7a.apk` | `ac796b8421a422a18793e08aef7d22f7243e3818a9023721bf9983175b2f2616` |
-| `QEFTO-2.1.0-rc10-x86.apk` | `366011cb3542c87741a091a8696bbe015759d633f5e4eadcb8ab09d9ff6c7011` |
-| `QEFTO-2.1.0-rc10-x86_64.apk` | `8ed1a53cf0b97379a99f32f1af313fac9322007babc4df8f18deba5172114334` |
-| `QEFTO-2.1.0-rc10-universal.apk` | `2b6bc676bffb70d3ad33a0856bf45e1bc5ef6ac00b64e37400845fc9a435b43d` |
+| `QEFTO-2.1.0-rc11-arm64-v8a.apk` | `0e60af70d07e079ac93ec5989f7f3d17acd08ce8827c33ee828ca6910257550e` |
+| `QEFTO-2.1.0-rc11-armeabi-v7a.apk` | `9b4d4c7c36a815da2920e2574c4b86c76b498247d5fbb6bf702eb3c11cb64f79` |
+| `QEFTO-2.1.0-rc11-x86.apk` | `cf019dacf63a65c697c4539865a8c2fd603849692222f2fab1f3c4e5d4e45415` |
+| `QEFTO-2.1.0-rc11-x86_64.apk` | `47e4b78d57fe16b8ae23d8151f87e2f08543ecc3fc9aa80ce3d1161df1a8f43a` |
+| `QEFTO-2.1.0-rc11-universal.apk` | `f0311ff6f8030d9dd8eb4382aee21ca6d048b3318a37bd9cd31c2952eb407cea` |
 
 Every APK is signed with the same key as PRISM 2.0.0. Its certificate's SHA-256:
 

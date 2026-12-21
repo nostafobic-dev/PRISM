@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2.1.0 · not built yet
+## 2.1.0-rc11 · 2026-12-21 · test build
 
 **A photo closes back into its tile without a jump (your recording after rc10, with your gallery's for comparison)**
 - Pulled down and let go, a photo now shrinks back into its own tile exactly. Before, it landed 16 dp to the left of it (the page's side margin wasn't counted), its tile then stayed empty for about a fifth of a second, and the tile came back in its real place: the misplace, blink and replace you saw.
@@ -17,7 +17,7 @@ Newest first.
 - Swipe to another photo in the viewer and pull it down: it lands in that photo's tile.
 - Files → Images: the same.
 
-**Your list after rc10, part 1 of 2 (the player is part 2, in the next session)**
+**Your list after rc10, part 1 of 2 (the player is part 2, below)**
 - **The Safe's fingerprint unlock is off until you turn it on.** Opening the Safe with its PIN or password no longer turns it on by itself: Safe settings → Unlock with fingerprint, when you want it. If it came on by itself before, it's off after this update and the Safe asks for its PIN or password once; "Ask for both", which you'd have turned on yourself, stays on.
 - **Changing the theme no longer brings You back.** The picked theme still lifts and opens over the screen; then you're on the page you were on. If the theme has its own app icon, the "Use the … icon too?" question comes up over the page.
 - **A photo you close while zoomed in swipes again next time.** Pressing Back while zoomed in on a photo left that photo unable to swipe to the next one the next time you opened it.
