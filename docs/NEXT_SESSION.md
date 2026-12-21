@@ -94,6 +94,7 @@ Codex and Claude sessions may overlap. This log is how they stay in step, and ho
 
 ### Entries
 
+- 2026-12-21 UTC · `011tLBP5621a8hRMnVP7x9Qz` · 2.1.0-rc12 · **Started** on `main` (the owner: "build rc12 and send the APK"): version 363 `2.1.0-rc12`, `:app:lintDebug :app:assembleRelease` signed with the owner's key, arm64 APK to the owner. Full suite as of M365/M366 (954 tests, the 1 failure fixed and rerun green).
 - 2026-12-21 UTC · `011tLBP5621a8hRMnVP7x9Qz` · bucket list 7 · **Done and pushed** on `main` (M366): full suite 954 tests, 1 failure (`Rc30Test`'s source check named the old 0.9 damping; fixed, rerun green), 1 skipped. Not built. Nothing in progress here; the motion files are free. Next: the owner's answer on `2.1.0-rc12` (363) or the final 2.1.0, and on Share › Send (N-355 (1)).
 - 2026-12-21 UTC · `011tLBP5621a8hRMnVP7x9Qz` · bucket list 7 · **Built and pushed** on `main` (M365, N-355): all nine steps (see Now). `NoBounceTest` (6) and the focused tests pass; the full suite is running. The Light/Dark Sent frames went to the owner. The full suite followed (see the entry above).
 - 2026-12-21 UTC · `011tLBP5621a8hRMnVP7x9Qz` · bucket list 7 · **Started** on `main` (the owner: "Build the 2.1.0 no-bounce plan from NEXT_SESSION."): N-354, all nine steps of › 2.1.0 no-bounce plan. **In progress here: please leave the motion files (`design/Style.kt`, `GlassTabBar.kt`, `MeniscusTabBar.kt`, `Alerts.kt`, `Effects.kt`, the share sheets and every file in the plan's step 6) to this session.**
