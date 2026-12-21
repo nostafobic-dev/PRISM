@@ -117,13 +117,13 @@ Details: `CHANGELOG.md` (user-facing, with a **Test this** list per version) and
 
 Not scheduled; after the plan's steps unless the owner picks one sooner.
 
-Checked against 2.1.0-rc11 (362) on 2026-12-21: items 1–4 are still in the app (the Meniscus ball's per-tab colours; pop-ups growing from the tap, rolling digits, loading shapes, progress bars that speed up near the end; the background guide's Allow; the split files); 5 and 6 aren't started; 7 is mostly done.
+Checked against 2.1.0-rc11 (362) on 2026-12-21: items 2–4 are still in the app (pop-ups growing from the tap, rolling digits, loading shapes, progress bars that speed up near the end; the background guide's Allow; the split files); item 1 was changed on the owner's word in beta94 (one colour, the theme's accent, on every tab: `meniscusColours`), so it's history now; 5 and 6 aren't started; 7 is mostly done.
 
 1. **Meniscus ball in each tab's colour:** the ball blends to the tab's accent as it rolls.
 2. **More from the owner's motion video:** menus and pop-ups grow from the button that opened them; rolling digits for numbers that change; loading skeletons shaped like the content; a progress bar that speeds up near the end (drawn from real progress, never finishing early).
 3. ~~One-tap "let PRISM run in the background"~~: done in beta88 (N-198).
 
-Items 1 and 2: done in beta89 (the ball takes each theme's own colours per tab).
+Items 1 and 2: done in beta89 (the ball takes each theme's own colours per tab). Item 1 reversed in beta94 (owner: "make them all same colour"): every tab the theme's accent, as on the Glass tab bar.
 
 4. ~~**Split the biggest files**~~: done 2026-12-12 (N-265; `CloudScreen.kt` into 12 files, `cloud/Cloud.kt` into 11, mapped in `docs/SKELETON.md` › 4; phone test with the next release candidate). The owner's note (2026-12-11, for later, in a session of its own): `CloudScreen.kt` (about 2,700 lines) and `cloud/Cloud.kt` (about 2,450) into files of a few hundred lines, one part each (for example the Backup list, the Upload picker, Cloud settings, sign-in; the transfer engine, the Safe, sharing), each with a header saying what it covers, mapped in `docs/SKELETON.md`. No behaviour change; tested on the phone with the next release candidate.
 
