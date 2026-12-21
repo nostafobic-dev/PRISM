@@ -70,7 +70,9 @@ data class GlassStyle(
  * frost it) or nearly covered ([SurfaceKind.Flat]'s). Other cards keep their theme's kind.
  */
 fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: Boolean = false, raised: Boolean = true,
-    button: Boolean = false): Modifier = composed {
+    button: Boolean = false,
+    /** The calmer night (N-361): a control drawn as a block ([raised] false: a chip, a select) is the well at night. */
+    control: Boolean = false): Modifier = composed {
     val p = LocalPalette.current
     val well = style.intensity >= 0.99f
     val fill = if (well) p.well else p.surface
@@ -85,6 +87,11 @@ fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: 
         if (!well) return@composed if (card) Modifier.raisedCard(shape, cards, 1f, CARD_SHADOW_DARK)
             else Modifier.clip(shape).background(cards.surface, shape)
     }
+    // The calmer night plan (the owner after rc14: the night sets' light cards "hurt the eyes in a dark environment"; N-359,
+    // N-361): at night every card, tile and control is solid, a step of the page ([nightBlock]), as unslop draws depth on
+    // dark: no shadow, no sheen, no weave through it (Dark's cards let it through at [CARD_FILL_DARK] until then).
+    if (p.dark) return@composed if (well) Modifier.clip(shape).background(p.well, shape)
+        else Modifier.nightBlock(shape, p, if (control && !raised) p.well else p.surface)
     if (button && card && !solid) return@composed Modifier.raisedCard(shape, p, buttonFill(p, LocalLook.current.key))
     when (LocalLook.current.surface) {
         SurfaceKind.Classic -> if (card) Modifier.raisedCard(shape, p, if (solid) 1f else if (p.dark) CARD_FILL_DARK else CARD_FILL_LIGHT)
@@ -103,6 +110,17 @@ fun Modifier.glass(shape: Shape, style: GlassStyle = GlassStyle.Default, solid: 
             .border(1.dp, Brush.verticalGradient(listOf(p.ink.copy(alpha = if (p.dark) 0.18f else 0.12f), p.ink.copy(alpha = 0.03f))), shape)
     }
 }
+
+/**
+ * The calmer night (N-359, N-361): a night card, tile or control: [fill] (a step of the page: [QeftoPalette.surface] for
+ * cards, tiles and floating bars, [QeftoPalette.well] for buttons, fields and chips), solid, with a hairline of the words
+ * at [NIGHT_HAIRLINE] all round. unslop (references/tokens.md › Depth): "Dark: surface steps plus a hairline".
+ */
+internal fun Modifier.nightBlock(shape: Shape, p: QeftoPalette, fill: Color): Modifier =
+    this.clip(shape).background(fill, shape).border(1.dp, p.ink.copy(alpha = NIGHT_HAIRLINE), shape)
+
+/** The calmer night: a night card's or button's hairline, the words at this share (unslop's `rgba(255,255,255,0.08)`). */
+internal const val NIGHT_HAIRLINE = 0.08f
 
 /**
  * rc27 (owner: the cards look cheap over the texture; "they need to seamlessly adopt the bg"): a Light or Dark card is
@@ -240,7 +258,7 @@ fun GlassChip(
     Row(
         modifier
             .heightIn(min = 28.dp)
-            .glass(RoundedCornerShape(QeftoRadius.chip), Qefto.glass, raised = false)
+            .glass(RoundedCornerShape(QeftoRadius.chip), Qefto.glass, raised = false, control = true)
             .padding(horizontal = QeftoSpace.m - 2.dp, vertical = QeftoSpace.xs + 1.dp),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp),
         verticalAlignment = Alignment.CenterVertically,

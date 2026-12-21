@@ -45,6 +45,7 @@ import dev.nostafobic.qefto.design.TipAnchors
 import dev.nostafobic.qefto.design.tipAnchor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -102,7 +103,8 @@ class Rc5List1Test {
             key(edgeLook.key) {
                 QeftoTheme(look = edgeLook) {
                     Column(Modifier.fillMaxSize().background(QeftoColors.Background).padding(24.dp)) {
-                        // On the page (Cobalt's pink was edged there) and on a light card (Orchid's and Jade's were).
+                        // On the page (Cobalt's pink was edged there) and on a card (Orchid's and Jade's light cards were;
+                        // since the calmer night, N-361, a card is a step of the page and the main button off-white).
                         GlassButton("Unlock", {}, Modifier.fillMaxWidth().testTag("page"), kind = ButtonKind.Primary)
                         Box(Modifier.padding(top = 24.dp).testTag("pageToggle")) { GlassToggle(true, {}) }
                         Box(Modifier.padding(top = 24.dp).fillMaxWidth().background(QeftoColors.Surface).padding(24.dp)) {
@@ -122,9 +124,12 @@ class Rc5List1Test {
             compose.mainClock.advanceTimeBy(1_000)
             val b = shot()
             save(b, "rc5list1-edge-${look.key}")
-            val palette = if (where == "card") look.palette.cards!! else look.palette
-            assertNotNull("${look.key} needed the edge on the $where", palette.accentEdge)
-            val accent = palette.accent.toArgb()
+            // The calmer night (N-361): no light cards and no edge flag; the main button is the off-white primary fill,
+            // the switch the toned bold colour.
+            val palette = look.palette
+            assertNull("${look.key}: no light cards", palette.cards)
+            assertNull("${look.key}: no edge needed", palette.accentEdge)
+            val accent = palette.primaryFill.toArgb()
             val main = compose.onNodeWithTag(where).fetchSemanticsNode().boundsInRoot
             // Inside the button's top edge, over its middle: the bold colour itself (the 1.5 dp edge was there; the
             // top light is a 1 dp hairline fading down, so 1.4 dp in is under it). N-344: a full-width button is drawn
@@ -136,7 +141,8 @@ class Rc5List1Test {
             val toggle = compose.onNodeWithTag("${where}Toggle").fetchSemanticsNode().boundsInRoot
             // The switch's track, on: 1 dp inside its bottom edge, left of the knob.
             val track = b.getPixel(toggle.left.toInt() + dp(14f), toggle.bottom.toInt() - dp(1f))
-            assertTrue("${look.key}: no edge on the switch (${distance(track, accent)})", distance(track, accent) < 12f)
+            val on = palette.accent.toArgb()
+            assertTrue("${look.key}: no edge on the switch (${distance(track, on)})", distance(track, on) < 12f)
         }
     }
 

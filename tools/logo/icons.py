@@ -31,7 +31,8 @@ themes = {
     # night sets, each in the colours its intro ends on (the bold colour, the cards' or the page's as the tile; the
     # page's or the bold colour as the mark, 5.6:1 or more).
     "orchid":     ("#B0FF1A", "#2D1238", None),
-    "cobalt":     ("#EAF1FF", "#0130D8", None),
+    # The calmer night (N-361): Cobalt's page is the near-black navy now, and its mark with it.
+    "cobalt":     ("#EAF1FF", "#14151C", None),
     "espresso":   ("#F3E4D0", "#3A1D12", None),
     "radar":      ("#1A2538", "#3DFF8B", None),
     "jade":       ("#FFD60A", "#0F5B4A", None),

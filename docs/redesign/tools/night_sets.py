@@ -1,225 +1,192 @@
-"""Night themes, 2.1.0 rc3 list part 7: the owner's five sets i-v, worked out into the app's colour roles.
+"""The night sets, calmer (2.1.0 calmer night plan part 2, N-359/N-361): the five night sets and Dark by unslop's rules.
 
-Run: python3 night_sets.py [out.json]   (prints every set's roles, its checks and the Kotlin for design/Looks.kt)
+Run: python3 docs/redesign/tools/night_sets.py   (needs: pip install materialyoucolor)
+Prints every theme's roles, a check table and the Kotlin for design/Looks.kt.
 
-The owner (2026-12-19): "as the day themes has 6 themes now, you don't need to add 7 night theme, only add these" and
-"you name them". Each set is three exact colours: (a) the page, 60 %; (b) "cards and others", 30 %; (c) the buttons,
-10 %. Night is Dark and these five, six like the day.
+The owner, 2026-12-21, after rc14 and two demos: the night sets' light cards and bright colours "hurt the eyes in a dark
+environment"; of the demo's looks they chose "Unslop with the darker Cobalt page (unslop strict)". Started from
+night_unslop.py (the demo's numbers); this solves what it left failing. Unslop's rules (.claude/skills/unslop/references/
+signs.md, tokens.md): on a dark screen depth comes from surface steps and hairlines, not light blocks, glass or
+shadows; one accent, kept to the selection and one key figure; the main button on dark off-white with dark words.
 
-The cards are light on a dark (or deep) page, so one text colour can't serve both. Each theme has two palettes:
-  page   what's drawn on the page: titles, rows and wells on it, light words; `surface` is the card colour so every
-         card, pop-up, menu, chip and field is drawn in it.
-  cards  what's drawn on a card ([OnCard] swaps it in): the card's own wells and lines, dark words in a deep shade of
-         the page's hue, status colours dark enough to read on the light card.
-The buttons are the owner's bold colour on both. Where the bold colour alone doesn't stand 3:1 from what's under it
-(on the light cards, mostly), a button, the chosen tab, a toggle or a chip gets a thin edge in that palette's text
-colour (Q8 A, N-332). Marks that are only a colour (a check, a live dot, a progress bar) use `blue`, the bold colour
-where it reads 3:1, else a deep shade of its hue that does.
+  page        the set's page (N-339's), except Cobalt's: the strict look's near-black navy (HCT chroma 8, tone 7)
+  surface     cards, the tab bar: one step above the page in its own hue (HCT tone +5, chroma x0.8)
+  well        buttons, fields, chips, icon wells: one more step (tone +10, chroma x0.7)
+  heroRaised  the top step (tone +15, chroma x0.6)
+  hero        = surface; onHero = ink
+  line        the words at 8 % over the card (solid): dividers and outlines mostly lie on cards, and over the page
+              it was the card's own tone, so they vanished there (N-361)
+  accent      the bold colour toned: its hue, chroma at most 40, tone 80; blue and rose (colour-only marks) the same
+  onAccent    a deep shade of the page's hue (tone 10), also the words on the off-white main button (primaryFill = ink)
+  violet      = ink; green, orange = success, caution
+
+Jade's page is a mid tone (HCT ~34), so steps upward cost contrast: its cards step down instead (-3, -6, -9). Then every word
+colour (ink, secondary, muted, success, fault, caution) is lifted in HCT tone, hue and chroma kept, only as far as it
+takes to read 4.5:1 (solved to 4.6) on page, surface and well; a colour that already reads stays exactly as it was.
+faint (the control outline, disabled words) 3:1 on page and well. Beta67Test's distances (a status colour apart from
+the words and the accent, the three apart from one another) are checked too.
 """
-import json, math, os, sys
+from materialyoucolor.hct import Hct
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from night_palettes import oklch, to_oklch, cr, dist  # noqa: E402
-
-# The owner's sets, in their order, with the names given here.
-SETS = {
-    'Orchid':   dict(page='#2D1238', cards='#E6D9F7', bold='#B0FF1A', names=('Plum night', 'Lilac', 'Lime'),
-                     mood='Plum night, lilac cards and a lime spark'),
-    'Cobalt':   dict(page='#0130D8', cards='#EAF1FF', bold='#FF2E86', names=('Cobalt blue', 'Ice', 'Hot pink'),
-                     mood='Cobalt blue, ice cards and hot pink'),
-    'Espresso': dict(page='#3A1D12', cards='#F3E4D0', bold='#19D3E6', names=('Espresso', 'Crema', 'Cyan'),
-                     mood='Espresso, cream cards and a cyan spark'),
-    'Radar':    dict(page='#111A2B', cards='#9AA4B2', bold='#3DFF8B', names=('Midnight navy', 'Steel', 'Radar green'),
-                     mood='Midnight navy, steel cards and radar green'),
-    'Jade':     dict(page='#0F5B4A', cards='#F3EAD8', bold='#FFD60A', names=('Deep jade', 'Parchment', 'Sun yellow'),
-                     mood='Deep jade, parchment cards and sun yellow'),
+# name: page, ink, secondary, muted, faint, accent, (success, fault, caution), names (page, words, accent), mood
+T = {
+    'Dark': ('#0B0B0D', '#F4F4F7', '#C9C9CF', '#9A9AA2', '#6E6E76', '#F4F4F7', ('#65D68A', '#F9736F', '#FAAF58'), None, None),
+    'Orchid': ('#2D1238', '#F6F1FC', '#B0ACB6', '#9A96A0', '#7A7680', '#B0FF1A', ('#65D68A', '#FB716D', '#F8B05D'),
+               ('Plum night', 'Lilac white', 'Soft lime'), 'Plum night and a soft lime'),
+    # Cobalt's page, words and status colours are new (the strict look's near-black navy; its orange error and yellow
+    # caution were for the blue page): the words from night_unslop.py, the status colours the night's toned set.
+    'Cobalt': (None, None, None, None, None, '#FF2E86', ('#65D68A', '#FB716D', '#F8B05D'),
+               ('Ink navy', 'Mist', 'Soft pink'), 'Ink navy, soft pink spark'),
+    'Espresso': ('#3A1D12', '#FAF2E9', '#BEB6AC', '#A69F95', '#857E75', '#19D3E6', ('#65D68A', '#FD736F', '#F8B05D'),
+                 ('Espresso', 'Cream', 'Soft cyan'), 'Espresso and a soft cyan'),
+    'Radar': ('#111A2B', '#EDF4FE', '#A3A9B3', '#8D949D', '#6D747D', '#3DFF8B', ('#9ADA5E', '#FB716D', '#F8B05D'),
+              ('Midnight navy', 'Ice', 'Soft green'), 'Midnight navy and soft green'),
+    # Jade: its peach caution (#FFB189), lifted the little it needs, comes too near its error pink (Beta67Test's
+    # distances), so it is amber (HCT hue 78), still apart from the gold.
+    'Jade': ('#0F5B4A', '#F8F3E8', '#E4DFD4', '#C9C4B9', '#A39E93', '#FFD60A', ('#69D98D', '#FFB0AA', '#F5AA00'),
+             ('Deep jade', 'Parchment', 'Soft gold'), 'Deep jade and soft gold'),
 }
-
-# Status hues (OKLCH hue, chroma). On the page: part 1's toned light set (night_palettes.TONES); on the cards: the same
-# hues, dark enough to read 4.5:1 on the light card. A status whose hue the bold colour takes uses its neighbour.
-HUES = dict(green=(152, 0.15), lime=(132, 0.17), amber=(68, 0.13), orange=(48, 0.15), yellow=(103, 0.13), red=(24, 0.17))
-PAGE_TONES = dict(green=0.790, lime=0.820, amber=0.810, orange=0.770, yellow=0.865, red=0.715)
-STATUS = dict(success='green', caution='amber', fault='red')
-LEAN = {
-    'Cobalt': dict(fault='orange', caution='yellow'),  # hot pink sits on red
-    'Radar':  dict(success='lime'),                     # radar green sits on green
-    'Jade':   dict(caution='orange'),                   # sun yellow sits on amber
-}
+COBALT_BLUE = '#0130D8'   # the old page, whose hue the new one keeps
+# Jade's page is a mid tone (HCT ~34): steps upward (the plan's first try, then +3/+6/+9) left no room for a red error
+# that both reads 4.5:1 on a card and stands apart from the words (Beta80Test: the owner's "catch the eye"); its
+# words and notes all went pale. Its cards step down instead, so its own colours read better on them (N-361).
+STEPS = {'Jade': (-3, -6, -9)}
+WORDS, OUTLINE = 4.6, 3.05
 
 
-def lch(h):
-    return to_oklch(h)
+def argb(h): return int('FF' + h[1:], 16)
+def hx(n): return '#%06X' % (n & 0xFFFFFF)
+def hct(h): return Hct.from_int(argb(h))
+def mk(hue, chroma, tone): return hx(Hct.from_hct(hue, chroma, tone).to_int())
 
 
-def worst(c, backs):
-    return min(cr(c, b) for b in backs)
+def lin(v):
+    v /= 255
+    return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
 
 
-def text_ramp(h, c, backs, dark_words):
-    """ink, secondary, muted and faint on [backs]: 9 (or the most there is), 6, 4.6 and 3 to 1."""
-    out = {}
-    for role, target in (('ink', 9.0), ('secondary', 6.0), ('muted', 4.6), ('faint', 3.0)):
-        cc = c if role == 'ink' else c * 0.8
-        if dark_words:  # from the card's lightness down to near-black: the lightest that still reads
-            col = None
-            for i in range(0, 401):
-                L = 0.70 - 0.55 * i / 400
-                cand = oklch(L, cc, h)
-                if worst(cand, backs) >= target:
-                    col = cand
-                    break
-            out[role] = col or oklch(0.15, cc, h)
-        else:  # from the page's lightness up to near-white: the darkest that still reads
-            col = None
-            for i in range(0, 401):
-                L = 0.55 + 0.43 * i / 400
-                cand = oklch(L, cc, h)
-                if worst(cand, backs) >= target:
-                    col = cand
-                    break
-            out[role] = col or oklch(0.98, cc, h)
-    return out
+def rgb(h): return [int(h[k:k + 2], 16) for k in (1, 3, 5)]
+def lum(h): r, g, b = rgb(h); return .2126 * lin(r) + .7152 * lin(g) + .0722 * lin(b)
 
 
-def lift(L, dL):
-    return max(0.0, min(1.0, L + dL))
+def cr(a, b):
+    x, y = sorted([lum(a), lum(b)])
+    return (y + .05) / (x + .05)
+
+
+def dist(a, b): return sum((x / 255 - y / 255) ** 2 for x, y in zip(rgb(a), rgb(b))) ** .5
+def over(fg, alpha, bg): return '#%02X%02X%02X' % tuple(round(f * alpha + b * (1 - alpha)) for f, b in zip(rgb(fg), rgb(bg)))
+def worst(c, backs): return min(cr(c, b) for b in backs)
+
+
+def lift(c, backs, target):
+    """[c] as it is if it reads [target] on every one of [backs]; else lighter in HCT tone, its hue and chroma kept."""
+    if worst(c, backs) >= target: return c
+    h = hct(c)
+    tone = h.tone
+    while tone < 99:
+        tone += 0.25
+        x = mk(h.hue, h.chroma, tone)
+        if worst(x, backs) >= target: return x
+    raise ValueError(f'{c} cannot reach {target}')
+
+
+def toned(accent):
+    a = hct(accent)
+    return accent if a.chroma < 8 else mk(a.hue, min(a.chroma, 40), 80)
 
 
 def build(name):
-    s = SETS[name]
-    page, card, bold = s['page'], s['cards'], s['bold']
-    Lp, Cp, Hp = lch(page)
-    Lc, Cc, Hc = lch(card)
-    status = dict(STATUS, **LEAN.get(name, {}))
-
-    # ---- the page's palette ------------------------------------------------------------------------------------------
-    P = dict(background=page, surface=card)
-    # icon wells, tracks and selected rows on the page: a lighter dark, or on the two mid-tone pages (Cobalt, Jade) a
-    # deeper tone, so the light words keep their contrast on them; hairlines a step lighter than the page
-    mid = Lp > 0.35
-    P['well'] = oklch(Lp - 0.06, Cp, Hp) if mid else oklch(lift(Lp, 0.07), Cp * 0.85, Hp)
-    P['line'] = oklch(lift(Lp, 0.10 if mid else 0.13), Cp * 0.7, Hp)
-    ramp = text_ramp(Hc, min(Cc, 0.02), [page, P['well']], dark_words=False)
-    P.update(ramp)
-    # the main words: near-white with a hint of the cards' hue (the dimmest that passes would read grey)
-    P['ink'] = oklch(0.965, min(Cc, 0.015), Hc)
-    # the hero (the Meniscus bar, the Cloud's storage card): a deeper or raised tone of the page, its words the page's
-    P['hero'] = oklch(Lp - 0.07, Cp, Hp) if Lp > 0.35 else oklch(lift(Lp, 0.045), Cp * 1.1, Hp)
-    P['heroRaised'] = oklch(lch(P['hero'])[0] + 0.06, Cp, Hp)
-    P['onHero'] = P['ink']
-    P['accent'] = bold
-
-    # ---- the cards' palette ------------------------------------------------------------------------------------------
-    C = dict(background=card, surface=card)
-    C['well'] = oklch(Lc + 0.06, Cc * 0.8, Hc) if Lc < 0.8 else oklch(Lc - 0.05, Cc * 1.25, Hc)
-    C['line'] = oklch(Lc - 0.09, Cc * 1.1, Hc)
-    cramp = text_ramp(Hp, min(Cp, 0.09), [card, C['well']], dark_words=True)
-    C.update(cramp)
-    # the main words on a card: the owner's page colour where it reads 9:1 there (plum on lilac, espresso on crema),
-    # else a deeper shade of its hue ([text_ramp]'s, or as dark as the hue goes: Radar's steel card allows 7.8:1)
-    if worst(page, [card, C['well']]) >= 9.0:
-        C['ink'] = page
-    C['accent'] = bold
-    C['hero'], C['heroRaised'], C['onHero'] = P['hero'], P['heroRaised'], P['onHero']
-
-    # words on the bold colour: the cards' deep ink (it reads 4.5:1 on every set's bold colour), on both palettes
-    for X in (P, C):
-        X['onAccent'] = C['ink'] if cr(C['ink'], bold) >= 4.5 else '#0B0B0F'
-    # the thin edge where the bold fill alone doesn't stand 3:1 from what's under it
-    P['accentEdge'] = P['ink'] if cr(bold, page) < 3.0 else None
-    C['accentEdge'] = C['ink'] if cr(bold, card) < 3.0 else None
-    # colour-only marks (checks, live dots, progress): the bold colour where it reads, else a deep shade of its hue
-    Lb, Cb, Hb = lch(bold)
-    P['blue'] = bold if worst(bold, [page, P['well']]) >= 3.0 else oklch(0.9, Cb, Hb)
-    if worst(bold, [card, C['well']]) >= 3.0:
-        C['blue'] = bold
+    page, ink, sec, mut, faint, accent, status, names, mood = T[name]
+    if name == 'Cobalt':
+        p = hct(COBALT_BLUE)
+        page = mk(p.hue, 8, 7)
+        ink, sec, mut, faint = mk(p.hue, 4, 94), mk(p.hue, 6, 70), mk(p.hue, 6, 56), mk(p.hue, 6, 42)
+    p = hct(page)
+    if name == 'Dark':
+        surface, well, top, acc, on = '#17171A', '#242428', '#2C2C31', accent, '#0E0E10'
     else:
-        C['blue'] = next(oklch(L, Cb, Hb) for L in [Lb - 0.005 * i for i in range(200)]
-                         if worst(oklch(L, Cb, Hb), [card, C['well']]) >= 3.0)
-
-    # status colours: light tones on the page, dark ones on the cards, each 4.5:1
-    for role, tone in status.items():
-        h, c = HUES[tone]
-        P[role] = next(oklch(L, c, h) for L in [PAGE_TONES[tone] + 0.005 * i for i in range(60)]
-                       if worst(oklch(L, c, h), [page, P['well']]) >= 4.5 or L >= 0.97)
-        C[role] = next(oklch(L, c * 0.95, h) for L in [0.62 - 0.004 * i for i in range(120)]
-                       if worst(oklch(L, c * 0.95, h), [card, C['well']]) >= 4.5)
-        P[role + 'Tone'] = C[role + 'Tone'] = tone
-    for X in (P, C):
-        X['violet'] = X['ink']
-        X['green'] = X['success']
-        X['orange'] = X['caution']
-        X['rose'] = X['blue']
-        X['title'] = X['ink']
-    return P, C
-
-
-def checks(P, C):
-    page, card = P['background'], C['surface']
-    return {
-        'page: ink': worst(P['ink'], [page, P['well']]),
-        'page: secondary': worst(P['secondary'], [page, P['well']]),
-        'page: muted': worst(P['muted'], [page, P['well']]),
-        'page: faint': worst(P['faint'], [page, P['well']]),
-        'page: success': worst(P['success'], [page, P['well']]),
-        'page: caution': worst(P['caution'], [page, P['well']]),
-        'page: fault': worst(P['fault'], [page, P['well']]),
-        'page: bold': cr(P['accent'], page),
-        'page: mark': worst(P['blue'], [page, P['well']]),
-        'page: words on bold': cr(P['onAccent'], P['accent']),
-        'page: hero words': cr(P['onHero'], P['hero']),
-        'page: edge on page': cr(P['accentEdge'], page) if P['accentEdge'] else None,
-        'card: ink': worst(C['ink'], [card, C['well']]),
-        'card: secondary': worst(C['secondary'], [card, C['well']]),
-        'card: muted': worst(C['muted'], [card, C['well']]),
-        'card: faint': worst(C['faint'], [card, C['well']]),
-        'card: success': worst(C['success'], [card, C['well']]),
-        'card: caution': worst(C['caution'], [card, C['well']]),
-        'card: fault': worst(C['fault'], [card, C['well']]),
-        'card: bold': cr(C['accent'], card),
-        'card: mark': worst(C['blue'], [card, C['well']]),
-        'card: edge on card': cr(C['accentEdge'], card) if C['accentEdge'] else None,
-        'card on page': cr(card, page),
-        'apart: success-bold': dist(P['success'], P['accent']),
-        'apart: caution-bold': dist(P['caution'], P['accent']),
-        'apart: fault-bold': dist(P['fault'], P['accent']),
-    }
+        a, b, c = STEPS.get(name, (5, 10, 15))
+        surface = mk(p.hue, min(p.chroma * .8, 40), p.tone + a)
+        well = mk(p.hue, min(p.chroma * .7, 36), p.tone + b)
+        top = mk(p.hue, min(p.chroma * .6, 30), p.tone + c)
+        acc = toned(accent)
+        on = mk(p.hue, min(p.chroma, 24), 10)
+    backs = (page, surface, well)
+    R = dict(background=page, surface=surface, well=well, heroRaised=top, hero=surface, accent=acc, onAccent=on,
+             primaryFill=ink, onPrimaryFill=on)
+    R['ink'] = lift(ink, backs, WORDS)
+    R['secondary'] = lift(sec, backs, WORDS)
+    R['muted'] = lift(mut, backs, WORDS)
+    R['faint'] = lift(faint, (page, well), OUTLINE)
+    R['success'], R['fault'], R['caution'] = (lift(s, backs, WORDS) for s in status)
+    R['line'] = over(R['ink'], .08, surface)
+    R['blue'] = R['rose'] = acc
+    R['violet'] = R['title'] = R['onHero'] = R['ink']
+    R['green'], R['orange'] = R['success'], R['caution']
+    R['primaryFill'] = R['ink']
+    if name == 'Dark':  # Dark keeps every colour it has (Tokens.kt); only its cards and buttons become solid
+        R.update(line='#2A2A2F', hero='#1F1F23', heroRaised='#2C2C31', onHero='#FFFFFF', blue='#7B9BFF', violet='#9B8CFF',
+                 green='#6FD39A', orange='#FFA36B', rose='#FF80AB', title=R['ink'])
+    return R, names, mood
 
 
-ROLES = ['background', 'surface', 'well', 'line', 'ink', 'secondary', 'muted', 'faint', 'accent', 'onAccent', 'hero',
-         'heroRaised', 'onHero', 'success', 'fault', 'caution', 'blue', 'violet', 'green', 'orange', 'rose', 'title']
+def checks(name, R):
+    backs = [R['background'], R['surface'], R['well']]
+    rows, bad = [], []
+    for role in ('ink', 'secondary', 'muted', 'success', 'fault', 'caution'):
+        v = [cr(R[role], b) for b in backs]
+        rows.append(f"    {role:9} page {v[0]:4.1f}  surface {v[1]:4.1f}  well {v[2]:4.1f}")
+        if min(v) < 4.5: bad.append(f'{role} < 4.5')
+    fv = [cr(R['faint'], b) for b in (R['background'], R['well'])]
+    rows.append(f"    {'faint':9} page {fv[0]:4.1f}  well {fv[1]:4.1f}")
+    if min(fv) < 3: bad.append('faint < 3')
+    a = [cr(R['accent'], b) for b in backs]
+    rows.append(f"    accent    page {a[0]:4.1f}  surface {a[1]:4.1f}  well {a[2]:4.1f}   words on it {cr(R['onAccent'], R['accent']):.1f}"
+                f"   off-white button words {cr(R['onPrimaryFill'], R['primaryFill']):.1f}")
+    if min(a) < 3: bad.append('accent mark < 3')
+    if cr(R['onAccent'], R['accent']) < 4.5 or cr(R['onPrimaryFill'], R['primaryFill']) < 4.5: bad.append('button words')
+    acc = hct(R['accent'])
+    rows.append(f"    accent HCT chroma {acc.chroma:.0f} tone {acc.tone:.0f};  steps (tone) page {hct(R['background']).tone:.1f} "
+                f"surface {hct(R['surface']).tone:.1f} well {hct(R['well']).tone:.1f} top {hct(R['heroRaised']).tone:.1f}")
+    for s in ('success', 'fault', 'caution'):
+        if dist(R[s], R['title']) <= .18: bad.append(f'{s} near the words')
+        if dist(R[s], R['accent']) <= .18: bad.append(f'{s} near the accent')
+    if not (dist(R['success'], R['fault']) > .25 and dist(R['success'], R['caution']) > .2 and dist(R['caution'], R['fault']) > .12):
+        bad.append('status colours too alike')
+    return rows, bad
 
 
-def kt(X, dark, indent, cards=None):
-    def c(h):
-        return 'Color(0xFF%s)' % h.lstrip('#').upper()
-    pad = ' ' * indent
-    lines = [f"{pad}dark = {'true' if dark else 'false'},",
-             f"{pad}background = {c(X['background'])}, surface = {c(X['surface'])}, well = {c(X['well'])}, line = {c(X['line'])},",
-             f"{pad}ink = {c(X['ink'])}, secondary = {c(X['secondary'])}, muted = {c(X['muted'])}, faint = {c(X['faint'])},",
-             f"{pad}accent = {c(X['accent'])}, onAccent = {c(X['onAccent'])},",
-             f"{pad}hero = {c(X['hero'])}, heroRaised = {c(X['heroRaised'])}, onHero = {c(X['onHero'])},",
-             f"{pad}success = {c(X['success'])}, fault = {c(X['fault'])}, caution = {c(X['caution'])},",
-             f"{pad}blue = {c(X['blue'])}, violet = {c(X['violet'])}, green = {c(X['green'])}, orange = {c(X['orange'])}, rose = {c(X['rose'])},",
-             f"{pad}title = {c(X['title'])},"]
-    if X.get('accentEdge'):
-        lines.append(f"{pad}accentEdge = {c(X['accentEdge'])},")
-    if cards:
-        lines.append(f"{pad}cards = QeftoPalette(\n{cards}\n{pad}),")
-    return '\n'.join(lines)
+ORDER = ('background', 'surface', 'well', 'line', 'ink', 'secondary', 'muted', 'faint', 'accent', 'onAccent',
+         'primaryFill', 'onPrimaryFill', 'hero', 'heroRaised', 'onHero', 'success', 'fault', 'caution',
+         'blue', 'violet', 'green', 'orange', 'rose', 'title')
+
+
+def kt(R):
+    c = lambda k: f"Color(0xFF{R[k][1:]})"
+    return '\n'.join([
+        '            dark = true,',
+        f"            background = {c('background')}, surface = {c('surface')}, well = {c('well')}, line = {c('line')},",
+        f"            ink = {c('ink')}, secondary = {c('secondary')}, muted = {c('muted')}, faint = {c('faint')},",
+        f"            accent = {c('accent')}, onAccent = {c('onAccent')},",
+        f"            primaryFill = {c('primaryFill')}, onPrimaryFill = {c('onPrimaryFill')},",
+        f"            hero = {c('hero')}, heroRaised = {c('heroRaised')}, onHero = {c('onHero')},",
+        f"            success = {c('success')}, fault = {c('fault')}, caution = {c('caution')},",
+        f"            blue = {c('blue')}, violet = {c('violet')}, green = {c('green')}, orange = {c('orange')}, rose = {c('rose')},",
+        f"            title = {c('title')},"])
 
 
 if __name__ == '__main__':
-    out = {}
-    for n in SETS:
-        P, C = build(n)
-        ch = checks(P, C)
-        out[n] = dict(owner=SETS[n], page=P, cards=C, checks=ch,
-                      oklch={k: [round(x, 3) for x in lch(P[k])] for k in ('background', 'surface', 'accent', 'hero')})
-        print(f"== {n}: page {P['background']} cards {C['surface']} bold {P['accent']}")
-        print('   page ', {k: P[k] for k in ROLES if k not in ('violet', 'green', 'orange', 'rose', 'title')}, 'edge', P['accentEdge'])
-        print('   cards', {k: C[k] for k in ROLES if k not in ('violet', 'green', 'orange', 'rose', 'title', 'hero', 'heroRaised', 'onHero')}, 'edge', C['accentEdge'])
-        print('   ', '  '.join(f"{k}={v:.2f}" for k, v in ch.items() if v is not None))
-        print(kt(P, True, 12, cards=kt(C, False, 16)))
-    if len(sys.argv) > 1:
-        json.dump(out, open(sys.argv[1], 'w'), indent=1)
+    failing = False
+    for name in T:
+        R, names, mood = build(name)
+        rows, bad = checks(name, R)
+        changed = [k for k, v in zip(('ink', 'secondary', 'muted', 'faint'), T[name][1:5]) if v and R[k] != v]
+        changed += [k for k, v in zip(('success', 'fault', 'caution'), T[name][6]) if R[k] != v]
+        print(f"== {name}: " + '  '.join(f'{k} {R[k]}' for k in ORDER if k not in ('violet', 'green', 'orange', 'rose', 'title', 'hero', 'onHero', 'primaryFill')))
+        print('\n'.join(rows))
+        print(f"    lifted: {', '.join(changed) or 'nothing'}" + (f"   FAILS: {', '.join(bad)}" if bad else '   all ok'))
+        failing |= bool(bad)
+        if names: print(f"    mood \"{mood}\"; swatches " + ', '.join(f'"{n}" {R[k]}' for n, k in zip(names, ('background', 'ink', 'accent'))))
+        print(kt(R))
+    raise SystemExit(1 if failing else 0)

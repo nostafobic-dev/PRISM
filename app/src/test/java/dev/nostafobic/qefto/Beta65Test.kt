@@ -59,10 +59,9 @@ class Beta65ThemesTest {
             // rc12: from the owner's palette shots.
             "zest" to Triple(0xFFFCDA25, 0xFF2A272C, 0xFF954BF6), "murano" to Triple(0xFFDCA997, 0xFF5C1310, 0xFF23B781),
             "pitlane" to Triple(0xFFC6C6D2, 0xFF121216, 0xFF7C23EB),
-            // 2.1.0 rc3 list part 7 (N-339): the owner's night sets, as they sent them: page, cards and others, buttons.
-            "orchid" to Triple(0xFF2D1238, 0xFFE6D9F7, 0xFFB0FF1A), "cobalt" to Triple(0xFF0130D8, 0xFFEAF1FF, 0xFFFF2E86),
-            "espresso" to Triple(0xFF3A1D12, 0xFFF3E4D0, 0xFF19D3E6), "radar" to Triple(0xFF111A2B, 0xFF9AA4B2, 0xFF3DFF8B),
-            "jade" to Triple(0xFF0F5B4A, 0xFFF3EAD8, 0xFFFFD60A))
+            // 2.1.0 rc3 list part 7 (N-339) added the owner's night sets here as sent; since the calmer night (N-361) their
+            // pages and toned bold colours are checked in Rc3List7Test and CalmNightTest.
+            )
         // rc25 (N-295): Matcha, Zest, Murano and Pitlane take their page and accent from docs/redesign/theme-roles.json
         // (checked in Rc25Test); their three named colours stay these, the roles' seeds.
         val generated = setOf("matcha", "zest", "murano", "pitlane")

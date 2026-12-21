@@ -8,7 +8,7 @@
         <item name="windowSplashScreenBackground">#2D1238</item>
     </style>
     <style name="Theme.Qefto.Starting.LightCobalt" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#0130D8</item>
+        <item name="windowSplashScreenBackground">#14151C</item>
     </style>
     <style name="Theme.Qefto.Starting.LightEspresso" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#3A1D12</item>
@@ -26,7 +26,7 @@
         <item name="windowSplashScreenBackground">#2D1238</item>
     </style>
     <style name="Theme.Qefto.Starting.LinenCobalt" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#0130D8</item>
+        <item name="windowSplashScreenBackground">#14151C</item>
     </style>
     <style name="Theme.Qefto.Starting.LinenEspresso" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#3A1D12</item>
@@ -44,7 +44,7 @@
         <item name="windowSplashScreenBackground">#2D1238</item>
     </style>
     <style name="Theme.Qefto.Starting.MatchaCobalt" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#0130D8</item>
+        <item name="windowSplashScreenBackground">#14151C</item>
     </style>
     <style name="Theme.Qefto.Starting.MatchaEspresso" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#3A1D12</item>
@@ -62,7 +62,7 @@
         <item name="windowSplashScreenBackground">#2D1238</item>
     </style>
     <style name="Theme.Qefto.Starting.ZestCobalt" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#0130D8</item>
+        <item name="windowSplashScreenBackground">#14151C</item>
     </style>
     <style name="Theme.Qefto.Starting.ZestEspresso" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#3A1D12</item>
@@ -80,7 +80,7 @@
         <item name="windowSplashScreenBackground">#2D1238</item>
     </style>
     <style name="Theme.Qefto.Starting.MuranoCobalt" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#0130D8</item>
+        <item name="windowSplashScreenBackground">#14151C</item>
     </style>
     <style name="Theme.Qefto.Starting.MuranoEspresso" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#3A1D12</item>
@@ -98,7 +98,7 @@
         <item name="windowSplashScreenBackground">#2D1238</item>
     </style>
     <style name="Theme.Qefto.Starting.PitlaneCobalt" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#0130D8</item>
+        <item name="windowSplashScreenBackground">#14151C</item>
     </style>
     <style name="Theme.Qefto.Starting.PitlaneEspresso" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#3A1D12</item>

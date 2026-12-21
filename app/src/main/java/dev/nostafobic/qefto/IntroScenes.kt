@@ -86,6 +86,24 @@ internal enum class IntroStyle(val wordSize: TextUnit, val tracking: TextUnit) {
     }
 }
 
+/**
+ * The calmer night (N-359, N-361): an opening ends on its theme's app icon (tools/logo/icons.py), and the night sets'
+ * icons keep the owner's colours as sent (the bold colour, the cards' colour), which the palettes no longer have (the
+ * bold colour is toned, the cards a step of the page). For the opening only, those are swapped back in; keep this in
+ * step with icons.py. Cobalt's icon took its new page as the mark (its tile stays the ice).
+ */
+internal fun introPalette(look: QeftoLook): QeftoPalette {
+    val p = look.palette
+    return when (look.key) {
+        "orchid" -> p.copy(accent = Color(0xFFB0FF1A))
+        "cobalt" -> p.copy(surface = Color(0xFFEAF1FF))
+        "espresso" -> p.copy(surface = Color(0xFFF3E4D0))
+        "radar" -> p.copy(hero = Color(0xFF1A2538), accent = Color(0xFF3DFF8B))
+        "jade" -> p.copy(accent = Color(0xFFFFD60A))
+        else -> p
+    }
+}
+
 /** What an opening draws with: the theme's colours and the name's letters measured in its face. */
 internal class IntroKit(
     val style: IntroStyle,

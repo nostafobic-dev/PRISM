@@ -130,7 +130,7 @@ internal fun QeftoIntro(look: QeftoLook, onPrepare: () -> Unit, onFinish: () -> 
             val classic = style == IntroStyle.Light || style == IntroStyle.Dark
             val face = if (classic) TextStyle(fontFamily = QeftoLettering, fontSize = style.wordSize)
                 else TextStyle(fontFamily = look.type.display, fontWeight = look.type.weight, fontSize = style.wordSize)
-            IntroKit(style, look.palette, name.map { measurer.measure(it.toString(), face, softWrap = false, maxLines = 1) },
+            IntroKit(style, introPalette(look), name.map { measurer.measure(it.toString(), face, softWrap = false, maxLines = 1) },
                 with(density) { style.tracking.toPx() })
         }
         Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = opacity.value }.semantics { contentDescription = "Qefto opening animation" }) {

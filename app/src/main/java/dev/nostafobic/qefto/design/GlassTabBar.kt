@@ -133,6 +133,7 @@ fun GlassTabBar(
         if (x in b.left..b.right) 0f else kotlin.math.min(kotlin.math.abs(x - b.left), kotlin.math.abs(x - b.right))
     }?.key
     val accent = QeftoColors.Accent
+    val night = Qefto.palette.dark
     Box(modifier.height(68.dp)) {
         // The bar's glass, on its own: glass() clips to the bar, and the pill must be free to grow past it. rc7 (owner:
         // frosted glass "isn't a good idea", only the notification keeps it): the bar was solid again. rc11 (owner:
@@ -189,7 +190,8 @@ fun GlassTabBar(
                 // rc25 (owner: "I can still notice some stuttering while switching tabs/sides"; N-297): measured, this
                 // colour was the one thing recomposing the app on every frame of a tab change and a side turn (about ten
                 // frames of the bar); it's now read only where the icon and the label are drawn.
-                val tint = animateColorAsState(if (active) QeftoColors.OnAccent else QeftoColors.Muted, label = "Tab tint")
+                // The calmer night (N-361): the quiet tabs in the secondary words on the solid bar.
+                val tint = animateColorAsState(if (active) QeftoColors.OnAccent else if (night) QeftoColors.Silver else QeftoColors.Muted, label = "Tab tint")
                 Row(
                     Modifier
                         // beta94 (owner: "while swiping the tab bar in glass mode, the icons got smaller… the setting button

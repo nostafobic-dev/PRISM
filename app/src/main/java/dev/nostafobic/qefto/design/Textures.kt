@@ -95,7 +95,8 @@ object Textures {
      * tools/textures/textures.py reads this table for its previews: keep each line in this form. 2.1.0 part 2 (N3,
      * N-326): the day themes' texture is at half rc22's strengths, over a finer tile. The rc5 list, item 2 (Q3, N-345):
      * the night themes have rc22's again, its tile and Dark's strengths; the five sets' strengths are solved by rc22's
-     * rule (the tile changes the page by the same mean CIE L* as Dark's, 2.73, light and shade 1 : 3).
+     * rule (the tile changes the page by the same mean CIE L* as Dark's, 2.73, light and shade 1 : 3). The calmer night
+     * (N-361): Cobalt's again for its near-black page (2.72; it was 0.11 and 0.33 on the cobalt blue).
      */
     val all: Map<String, ThemeTexture> = mapOf(
         "light" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.355f, shade = 0.055f),
@@ -106,7 +107,7 @@ object Textures {
         "pitlane" to ThemeTexture(R.raw.texture_linen, tileDp = 360, light = 0.25f, shade = 0.035f),
         "dark" to ThemeTexture(R.raw.texture_linen_night, tileDp = 360, light = 0.21f, shade = 0.63f),
         "orchid" to ThemeTexture(R.raw.texture_linen_night, tileDp = 360, light = 0.14f, shade = 0.41f),
-        "cobalt" to ThemeTexture(R.raw.texture_linen_night, tileDp = 360, light = 0.11f, shade = 0.33f),
+        "cobalt" to ThemeTexture(R.raw.texture_linen_night, tileDp = 360, light = 0.15f, shade = 0.45f),
         "espresso" to ThemeTexture(R.raw.texture_linen_night, tileDp = 360, light = 0.13f, shade = 0.38f),
         "radar" to ThemeTexture(R.raw.texture_linen_night, tileDp = 360, light = 0.14f, shade = 0.42f),
         "jade" to ThemeTexture(R.raw.texture_linen_night, tileDp = 360, light = 0.10f, shade = 0.30f),

@@ -23,7 +23,7 @@
         <item name="windowSplashScreenBackground">#2D1238</item>
     </style>
     <style name="Theme.Qefto.Starting.Cobalt" parent="Theme.Qefto.Starting">
-        <item name="windowSplashScreenBackground">#0130D8</item>
+        <item name="windowSplashScreenBackground">#14151C</item>
     </style>
     <style name="Theme.Qefto.Starting.Espresso" parent="Theme.Qefto.Starting">
         <item name="windowSplashScreenBackground">#3A1D12</item>

@@ -242,6 +242,9 @@ fun Modifier.frost(shape: Shape, tint: Color, live: Float = FROST_LIVE, still: F
  */
 fun Modifier.chromeGlass(shape: Shape, tint: Color? = null): Modifier = composed {
     val p = LocalPalette.current
+    // The calmer night (N-359, N-361): at night floating chrome (the tab bar, the mini player) is solid like the cards, a
+    // step above the page with the hairline; no blur or wash under it.
+    if (p.dark) return@composed this.nightBlock(shape, p, tint ?: p.surface)
     val frost = rememberFrost(blur = CHROME_BLUR, saturation = CHROME_VIVID) ?: return@composed this.glass(shape, Qefto.glass, raised = false)
     val wash = (tint ?: p.surface).let { it.copy(alpha = chromeWash(p) * it.alpha) }
     // 2.1.0 rc3 list part 7: a light card's colour over a dark page is lit like a light theme's.

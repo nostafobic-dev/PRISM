@@ -52,16 +52,27 @@ data class QeftoPalette(
      */
     val title: Color = ink,
     /**
+     * The main action's fill and its words (the calmer night plan, N-359/N-361): [ButtonKind.Primary], the floating
+     * button, a dialog's main answer. By day the bold colour ([accent], [onAccent]); at night off-white with dark words
+     * (unslop: on dark, the main button may be the words' colour), so the toned [accent] is left to the selection (the tab
+     * pill, a toggle that's on, a chosen chip, the segmented pill) and one key figure.
+     */
+    val primaryFill: Color = accent,
+    val onPrimaryFill: Color = onAccent,
+    /**
      * 2.1.0 rc3 list part 7 (N-339): set where the bold fill alone doesn't stand 3:1 from what's under it (the owner's bold
      * colours on light cards, Q8 A, N-332). It was drawn as a thin edge round the main button, the chosen tab and a toggle
      * that's on; since the owner's rc5 list (item 4, N-343) nothing draws it, and it only says that a mark that is only a
-     * colour takes the readable shade ([mark], `safeKey`). Null: the bold colour reads on its own.
+     * colour takes the readable shade ([mark], `safeKey`). Null: the bold colour reads on its own. Since the calmer night
+     * plan (N-361) no theme sets it: every toned night accent reads on its page and cards.
      */
     val accentEdge: Color? = null,
     /**
      * 2.1.0 rc3 list part 7 (N-339): a theme whose cards are light on a dark page (the owner's night sets: "cards and
      * others" 30 %). This palette is the page's ([surface] is the card colour, so every card, pop-up, menu, chip and field
-     * is drawn in it); what's drawn on a card takes [cards] ([OnCard], [onCard]). Null: one palette serves both.
+     * is drawn in it); what's drawn on a card takes [cards] ([OnCard], [onCard]). Null: one palette serves both. Since the
+     * calmer night plan (N-361) no theme sets it (the night sets' cards are a step of the page, not light); the machinery
+     * stays, a no-op, so the screens that put their content in [OnCard] need no change.
      */
     val cards: QeftoPalette? = null,
 )
@@ -134,6 +145,9 @@ object QeftoColors {
     val Line: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.line
     val Accent: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.accent
     val OnAccent: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.onAccent
+    /** The main action's fill and words ([QeftoPalette.primaryFill]): the accent by day, off-white at night. */
+    val PrimaryFill: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.primaryFill
+    val OnPrimaryFill: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.onPrimaryFill
 
     val Black: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.background
     val White: Color @Composable @ReadOnlyComposable get() = LocalPalette.current.ink

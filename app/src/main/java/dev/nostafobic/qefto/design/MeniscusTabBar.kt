@@ -79,9 +79,13 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
     val view = LocalView.current
     val fly = LocalFlyFx.current
     val density = LocalDensity.current
-    // A dark bar: the theme's hero colour where it's dark (Zest's charcoal, Crema's espresso…), else near-black.
-    val bar = if (p.hero.luminance() < 0.3f) p.hero else Color(0xFF141518)
-    val ink = if (p.hero.luminance() < 0.3f) p.onHero else Color.White
+    // A dark bar: the theme's hero colour where it's dark (Zest's charcoal, Crema's espresso…), else near-black. The calmer
+    // night (N-359, N-361): at night the bar is the cards' step ([QeftoPalette.surface]), solid, with the night hairline,
+    // its quiet icons in the secondary words; no glow under it and no coloured shadow round the ball.
+    val night = p.dark
+    val bar = if (night) p.surface else if (p.hero.luminance() < 0.3f) p.hero else Color(0xFF141518)
+    val ink = if (night) p.ink else if (p.hero.luminance() < 0.3f) p.onHero else Color.White
+    val quiet = if (night) p.secondary else ink
     val colours = remember(p, bar) { meniscusColours(p, bar) }
     BoxWithConstraints(modifier.fillMaxWidth().height(BarHeight + Rise).selectableGroup()) {
         val width = with(density) { maxWidth.toPx() }
@@ -150,13 +154,14 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
         }) {
         // rc7 (owner): the dark bar is solid again (rc5 frosted it). rc11 (owner: "increase this blur effect in tab bar
         // too"): frosted again, the chrome's blur under a dark wash thick enough that the white icons always read.
-        val frost = rememberFrost(blur = CHROME_BLUR, saturation = CHROME_VIVID)
+        val frost = if (night) null else rememberFrost(blur = CHROME_BLUR, saturation = CHROME_VIVID)
         val (rimTop, rimBottom) = chromeRim(p.copy(dark = true))
+        val hairline = p.ink.copy(alpha = NIGHT_HAIRLINE)
         Canvas(Modifier.fillMaxSize().frostPin(frost)) {
             val bx = x.value
             val ball = colourAt(bx)
-            // The glow under the bar, where the ball is.
-            drawCircle(Brush.radialGradient(listOf(ball.copy(alpha = 0.32f), Color.Transparent), Offset(bx, top + barH), ballR * 3.2f),
+            // The glow under the bar, where the ball is (by day).
+            if (!night) drawCircle(Brush.radialGradient(listOf(ball.copy(alpha = 0.32f), Color.Transparent), Offset(bx, top + barH), ballR * 3.2f),
                 ballR * 3.2f, Offset(bx, top + barH))
             val shape = meniscus(width, top, barH, bx, ballR)
             if (frost != null) {
@@ -165,7 +170,10 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
                     drawPath(shape, Brush.verticalGradient(listOf(rimTop, rimBottom), top, top + barH),
                         style = androidx.compose.ui.graphics.drawscope.Stroke(CHROME_RIM.toPx() * 2f))
                 }
-            } else drawPath(shape, bar)
+            } else {
+                drawPath(shape, bar)
+                if (night) clipPath(shape) { drawPath(shape, hairline, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx() * 2f)) }
+            }
             if (reduced) return@Canvas
             // The drop's tail, behind the ball as it goes. beta79 (owner: "it lags and jitters"): it grows out of the ball from
             // nothing and back into it, with no step where it appears or vanishes.
@@ -188,8 +196,8 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
                         role = Role.Tab, interactionSource = source, indication = null),
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.graphicsLayer { alpha = (abs(x.value - centre(i)) / (slot * 0.6f)).coerceIn(0f, 1f) * 0.62f }) {
-                    QeftoIcon(tab.icon, null, size = 22.dp, tint = ink)
+                Box(Modifier.graphicsLayer { alpha = (abs(x.value - centre(i)) / (slot * 0.6f)).coerceIn(0f, 1f) * if (night) 1f else 0.62f }) {
+                    QeftoIcon(tab.icon, null, size = 22.dp, tint = quiet)
                 }
                 // rc8: red while something new is running or waiting there (TabDots).
                 if (tab.badge > 0 || tab.dot) Box(Modifier.align(Alignment.Center).offset(x = 11.dp, y = (-10).dp).size(8.dp).clip(CircleShape)
@@ -212,7 +220,7 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
                 .graphicsLayer {
                     val c = colourAt(x.value)
                     shadowElevation = 10.dp.toPx(); shape = CircleShape; clip = true
-                    ambientShadowColor = c; spotShadowColor = c
+                    if (!night) { ambientShadowColor = c; spotShadowColor = c }
                 }
                 .drawBehind { drawRect(colourAt(x.value)) },
             contentAlignment = Alignment.Center,

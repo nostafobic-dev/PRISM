@@ -139,8 +139,9 @@ class Rc27Test {
         Textures.all.keys.forEach { key ->
             val look = QeftoLooks.of(key)
             val p = look.palette
-            // The night sets' light cards are solid (N-339): nothing shows through them (Rc5List2Test).
-            if (p.cards != null) return@forEach
+            // The night sets' light cards were solid (N-339); since the calmer night (N-361) every night theme's cards are,
+            // Dark's too: nothing shows through them (Rc5List2Test, CalmNightTest).
+            if (p.dark) return@forEach
             val fill = when (look.surface) {
                 SurfaceKind.Classic -> if (p.dark) CARD_FILL_DARK else CARD_FILL_LIGHT
                 SurfaceKind.Flat -> CARD_FILL_FLAT
@@ -157,8 +158,9 @@ class Rc27Test {
             checked++
         }
         // 2.1.0 part 2 (N3): no texture at night, so only the day themes' cards lay over one; the rc5 list (Q3, N-345)
-        // gave the night themes theirs again: Dark's cards too (the five sets' light cards are solid).
-        assertEquals("Light, the two bold day themes (Crema and Gallery went in 2.1.0, N-338) and Dark", 4, checked)
+        // gave the night themes theirs again: Dark's cards too (the five sets' light cards are solid); the calmer night
+        // (N-361): every night card is solid.
+        assertEquals("Light and the two bold day themes (Crema and Gallery went in 2.1.0, N-338)", 3, checked)
     }
 
     /** How much the picture changes from one pixel to the next across [dp] (left, top, right, bottom): the weave. */

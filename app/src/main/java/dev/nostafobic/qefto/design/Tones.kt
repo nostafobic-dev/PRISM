@@ -33,6 +33,8 @@ fun Modifier.toneCard(shape: Shape): Modifier = composed {
             .clip(shape).background(lerp(c.surface, c.well, 0.45f), shape).border(1.dp, litEdge(c), shape)
     }
     val base = if (p.dark) lerp(p.surface, p.background, 0.35f) else lerp(p.surface, p.well, 0.45f)
+    // The calmer night (N-361): solid, with the night cards' hairline, no shadow ([nightBlock]).
+    if (p.dark) return@composed Modifier.nightBlock(shape, p, base)
     val fill = when (LocalLook.current.surface) {
         SurfaceKind.Classic -> if (p.dark) CARD_FILL_DARK else CARD_FILL_LIGHT
         SurfaceKind.Flat -> CARD_FILL_FLAT

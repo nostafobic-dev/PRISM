@@ -41,6 +41,7 @@ import dev.nostafobic.qefto.design.SectionCard
 import dev.nostafobic.qefto.design.SurfaceKind
 import dev.nostafobic.qefto.design.Textures
 import dev.nostafobic.qefto.design.card
+import dev.nostafobic.qefto.design.Oklab
 import dev.nostafobic.qefto.design.mark
 import dev.nostafobic.qefto.design.onCard
 import dev.nostafobic.qefto.ui.shell.Destination
@@ -69,7 +70,8 @@ import kotlin.math.abs
  * Jade, so night has six like the day. Each is three exact colours: the page (60 %), cards and others (30 %) and the
  * buttons (10 %). The cards are light on a dark or deep page, so what's drawn on a card takes the cards' own colours
  * ([QeftoPalette.cards], [OnCard]), and a bold fill that doesn't stand 3:1 from what's under it was edged (Q8 A; since
- * the owner's rc5 list, item 4, nothing is edged and [QeftoPalette.accentEdge] only picks the readable mark).
+ * the owner's rc5 list, item 4, nothing is edged and [QeftoPalette.accentEdge] only picks the readable mark). The calmer
+ * night (the owner after rc14, N-359, N-361): no light cards; cards are a step of the page, the bold colour toned.
  * Pictures: rc3list7-<theme>-<page>.png, rc3list7-intro-<theme>.png, rc3list7-gallery.png, rc3list7-card-<theme>.png.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -125,82 +127,62 @@ class Rc3List7Test {
         }
     }
 
-    @Test fun theOwnersExactColours() {
+    /**
+     * The owner's pages and bold colours. The calmer night (the owner after rc14, N-359, N-361): the pages stay (Cobalt's
+     * became the strict look's near-black navy), the "cards and others" colour went (cards are a step of the page), the
+     * bold colour is toned: its hue kept within a few degrees, lighter and calmer. The gallery shows page, words, accent.
+     */
+    @Test fun theOwnersPagesAndBoldHues() {
         owners.forEach { (key, colours) ->
             val look = QeftoLooks.of(key)
             val p = look.palette
-            val (page, cards, bold) = colours.toList().map { Color(it) }.let { Triple(it[0], it[1], it[2]) }
-            assertEquals("$key page", page, p.background)
-            assertEquals("$key cards", cards, p.surface)
-            val c = p.cards!!
-            assertEquals("$key cards' own", cards, c.surface)
-            assertEquals("$key cards' background", cards, c.background)
-            assertEquals("$key buttons", bold, p.accent)
-            assertEquals("$key buttons on cards", bold, c.accent)
-            assertEquals("$key gallery colours", listOf(page, cards, bold), look.swatches.map { it.second })
-            assertFalse("$key page is dark", c.dark)
+            val (page, _, bold) = colours.toList().map { Color(it) }.let { Triple(it[0], it[1], it[2]) }
+            assertEquals("$key page", if (key == "cobalt") Color(0xFF14151C) else page, p.background)
+            fun hue(c: Color) = Oklab.of(c).let { Math.toDegrees(kotlin.math.atan2(it.third, it.second)) }
+            val turn = abs(hue(bold) - hue(p.accent)).let { minOf(it, 360 - it) }
+            assertTrue("$key: the bold colour's hue kept ($turn°)", turn < 4.0)
+            assertTrue("$key: toned, calmer than the owner's", Oklab.chroma(p.accent) < Oklab.chroma(bold))
+            assertEquals("$key gallery colours", listOf(p.background, p.ink, p.accent), look.swatches.map { it.second })
+            assertNull("$key has no light cards", p.cards)
         }
     }
 
-    @Test fun eachSetReadsOnItsPageAndItsCards() {
+    @Test fun eachSetReadsOnItsPageItsCardsAndItsWells() {
         added.map { QeftoLooks.of(it) }.forEach { look ->
             val p = look.palette
-            val c = p.cards!!
             val n = look.name
-            // The page: light words, 7:1 or better for the main ones; the quieter ones 4.5:1, also on the page's wells.
-            assertTrue("$n words on the page", worst(p.ink, p.background, p.well) >= 7f)
-            listOf("secondary" to p.secondary, "helper" to p.muted, "success" to p.success, "error" to p.fault, "caution" to p.caution).forEach { (what, col) ->
-                assertTrue("$n $what on the page ${worst(col, p.background, p.well)}", worst(col, p.background, p.well) >= 4.5f)
+            val backs = listOf(p.background, p.surface, p.well)
+            fun worst(c: Color) = backs.minOf { contrast(c, it) }
+            // The main words 7:1 or better on the page; every word colour 4.5:1 on page, card and well (the calmer night,
+            // N-361: cards and wells are steps of the page, so one set of words serves all three).
+            assertTrue("$n words on the page", contrast(p.ink, p.background) >= 7f)
+            listOf("words" to p.ink, "secondary" to p.secondary, "helper" to p.muted, "success" to p.success, "error" to p.fault, "caution" to p.caution).forEach { (what, col) ->
+                assertTrue("$n $what on page, card and well ${worst(col)}", worst(col) >= 4.5f)
             }
             assertTrue("$n control outline on the page", worst(p.faint, p.background, p.well) >= 3f)
             assertTrue("$n titles are the words' colour", p.title == p.ink)
             assertTrue("$n hero words", contrast(p.onHero, p.hero) >= 4.5f)
-            // The cards: dark words in a deep shade of the page's hue, 7:1 or better (Radar's steel card allows 7.8:1).
-            assertTrue("$n words on the cards ${worst(c.ink, c.surface, c.well)}", worst(c.ink, c.surface, c.well) >= 7f)
-            listOf("secondary" to c.secondary, "helper" to c.muted, "success" to c.success, "error" to c.fault, "caution" to c.caution).forEach { (what, col) ->
-                assertTrue("$n $what on the cards ${worst(col, c.surface, c.well)}", worst(col, c.surface, c.well) >= 4.5f)
-            }
-            assertTrue("$n control outline on the cards", worst(c.faint, c.surface, c.well) >= 3f)
-            assertTrue("$n marks on the cards", worst(c.blue, c.surface, c.well) >= 3f)
-            assertTrue("$n marks on the page", worst(p.blue, p.background, p.well) >= 3f)
-            assertTrue("$n the cards stand off the page", contrast(c.surface, p.background) >= 3f)
-            // The buttons: their words 4.5:1 on the bold colour, the same on page and card.
-            assertTrue("$n button words", contrast(p.onAccent, p.accent) >= 4.5f)
-            assertEquals("$n button words on cards", p.onAccent, c.onAccent)
-            // Q8 A: flagged exactly where the bold fill alone doesn't stand 3:1 (no longer drawn as an edge since the rc5
-            // list, item 4; the flag still picks the readable mark), in a colour that does.
-            for ((where, palette, under) in listOf(Triple("page", p, p.background), Triple("cards", c, c.surface))) {
-                val needs = contrast(palette.accent, under) < 3f
-                assertEquals("$n edge on the $where", needs, palette.accentEdge != null)
-                palette.accentEdge?.let { assertTrue("$n edge reads on the $where", contrast(it, under) >= 3f) }
-                assertEquals("$n a progress fill on the $where", if (needs) palette.blue else palette.accent, palette.mark)
-            }
-            assertNull("$n the cards have no cards of their own", c.cards)
+            assertTrue("$n marks", worst(p.blue) >= 3f)
+            // The buttons: the selection's words on the bold colour, the main button's on its off-white.
+            assertTrue("$n words on the bold colour", contrast(p.onAccent, p.accent) >= 4.5f)
+            assertTrue("$n words on the main button", contrast(p.onPrimaryFill, p.primaryFill) >= 4.5f)
+            // Nothing needs an edge or a readable shade any more: a progress fill is the bold colour.
+            assertNull("$n needs no edge", p.accentEdge)
+            assertEquals("$n a progress fill", p.accent, p.mark)
         }
-        // The owner's sets on light cards: four need the edge there (Cobalt's pink reads 3.09:1 on ice), only Cobalt's on
-        // its page (pink on blue, 2.48:1).
-        assertEquals(listOf("orchid", "espresso", "radar", "jade"), added.filter { QeftoLooks.of(it).palette.cards!!.accentEdge != null })
-        assertEquals(listOf("cobalt"), added.filter { QeftoLooks.of(it).palette.accentEdge != null })
     }
 
-    @Test fun aColourOfThePageBecomesTheSameRoleOnItsCards() {
-        val p = QeftoLooks.Orchid.palette
-        val c = p.cards!!
-        assertEquals(c.ink, p.onCard(p.ink))
-        assertEquals(c.muted, p.onCard(p.muted))
-        assertEquals(c.fault, p.onCard(p.fault))
-        // The bold colour as a mark: the cards' shade that reads.
-        assertEquals(c.blue, p.onCard(p.accent))
-        // Not a role: as it is. And in a theme without light cards nothing changes.
-        assertEquals(Color(0xFF123456), p.onCard(Color(0xFF123456)))
-        val light = QeftoLooks.Light.palette
-        assertEquals(light.ink, light.onCard(light.ink))
-        assertSame(light, light.card)
-        assertSame(c, p.card)
-        QeftoLooks.all.filter { it.key !in added }.forEach { assertNull("${it.name} has one palette", it.palette.cards) }
+    /** The calmer night (N-361): no theme has light cards, so [onCard] hands every colour back as it is. */
+    @Test fun noThemeHasLightCardsAndOnCardChangesNothing() {
+        QeftoLooks.all.forEach { look ->
+            val p = look.palette
+            assertNull("${look.name} has one palette", p.cards)
+            assertSame(p, p.card)
+            listOf(p.ink, p.muted, p.fault, p.accent, Color(0xFF123456)).forEach { assertEquals(look.name, it, p.onCard(it)) }
+        }
     }
 
-    @Test fun onCardSwapsTheColoursInsideACardOnly() {
+    @Test fun onCardChangesNothingNow() {
         var outside: Pair<QeftoPalette, Color>? = null
         var inside: Pair<QeftoPalette, Color>? = null
         var twice: QeftoPalette? = null
@@ -219,10 +201,11 @@ class Rc3List7Test {
             }
         }
         compose.waitForIdle()
+        // The calmer night (N-361): Orchid's cards are a step of its page, so OnCard changes nothing there either.
         val p = QeftoLooks.Orchid.palette
         assertEquals(p to p.ink, outside)
-        assertEquals(p.cards!! to p.cards!!.ink, inside)
-        assertSame("a card inside a card keeps the card's colours", p.cards, twice)
+        assertEquals(p to p.ink, inside)
+        assertSame(p, twice)
         assertEquals("no light cards: nothing changes", plain!!.first, plain!!.second)
     }
 
@@ -282,20 +265,19 @@ class Rc3List7Test {
 
     // ---- The hub's pages ---------------------------------------------------------------------------------------------
 
-    @Test fun theHubsCardsTakeTheCardsColours() {
+    /** The calmer night (N-361): the hub's pages draw the night steps; no card rules of their own (part 3 checks the pages). */
+    @Test fun theHubsPagesTakeTheNightSteps() {
         val rules = "body{}"
         val orchid = WebThemes.css(QeftoLooks.Orchid, rules)
-        val c = QeftoLooks.Orchid.palette.cards!!
-        assertTrue(orchid.contains("--ground:#2d1238")); assertTrue(orchid.contains("--card:#e6d9f7")); assertTrue(orchid.contains("--accent:#b0ff1a"))
-        assertTrue("the cards' words inside the cards", orchid.contains(WebThemes.CARD_ELEMENTS + "{--ink:#2d1238"))
-        assertTrue(orchid.contains("--well:#%06x".format(c.well.toArgb() and 0xFFFFFF)))
-        // The owner's rc5 list (item 4): no edge round the bold buttons, on the cards (Orchid's were edged) or on the
-        // page (Cobalt's were); themed.css draws their border in the bold colour itself.
-        assertFalse("no edge on the cards", orchid.contains("border-color"))
+        val p = QeftoLooks.Orchid.palette
+        fun hex(c: Color) = "#%06x".format(c.toArgb() and 0xFFFFFF)
+        assertTrue(orchid.contains("--ground:#2d1238")); assertTrue(orchid.contains("--card:${hex(p.surface)}")); assertTrue(orchid.contains("--accent:${hex(p.accent)}"))
+        assertTrue(orchid.contains("--well:${hex(p.well)}"))
+        assertFalse("no card scope", orchid.contains(WebThemes.CARD_ELEMENTS))
+        assertFalse("no edge", orchid.contains("border-color"))
         val cobalt = WebThemes.css(QeftoLooks.Cobalt, rules)
-        assertFalse("no edge on the page", cobalt.contains("border-color"))
-        assertFalse(cobalt.contains(".glass .button.primary"))
-        // Themes with one palette: no card rules.
+        assertTrue(cobalt.contains("--ground:#14151c"))
+        assertFalse(cobalt.contains("border-color"))
         listOf(QeftoLooks.Zest, QeftoLooks.Linen).forEach { assertFalse(it.name, WebThemes.css(it, rules).contains(WebThemes.CARD_ELEMENTS)) }
     }
 
@@ -349,7 +331,8 @@ class Rc3List7Test {
             // Settled: the icon's tile and mark colours are both on screen (tools/logo/icons.py).
             val settled = frames.last()
             val tile = context.getColor(AppIcons.tiles.getValue(name))
-            val p = QeftoLooks.of(name).palette
+            // The calmer night (N-361): the opening draws the icon's colours (the owner's, as sent), not the toned palette.
+            val p = introPalette(QeftoLooks.of(name))
             val mark = (if (name == "radar") p.accent else p.background).toArgb()
             // Above the name only: the page around the tile can be the mark's colour (Cobalt's, Jade's, Orchid's).
             val top = (settled.height * 0.47f).toInt()
@@ -375,8 +358,11 @@ class Rc3List7Test {
             .fetchSemanticsNodes().isNotEmpty()) }
     }
 
-    /** A section card on the page: the owner's card colour, solid (not mixed with the page), and its words the cards'. */
-    @Test fun aCardIsTheOwnersColourWithTheCardsWords() {
+    /**
+     * A section card on the page: solid (not mixed with the page). The calmer night (N-361): the card is a step of the
+     * page ([QeftoPalette.surface]) and its words the page's own.
+     */
+    @Test fun aCardIsASolidStepWithThePagesWords() {
         var name by mutableStateOf("orchid")
         compose.mainClock.autoAdvance = false
         compose.setContent {
@@ -399,20 +385,14 @@ class Rc3List7Test {
             val b = shoot()
             save(b, "rc3list7-card-$key")
             val p = QeftoLooks.of(key).palette
-            val c = p.cards!!
             val box = compose.onNodeWithTag("card").fetchSemanticsNode().boundsInRoot
-            // Below its top sheen, at its right end (no words there): the owner's card colour.
+            // At its right end (no words there): the card's step, not mixed with the page.
             val fill = b.getPixel((box.right - 10f).toInt(), (box.top + box.height * 0.6f).toInt())
-            assertTrue("$key: the card is ${Integer.toHexString(c.surface.toArgb())}, not mixed with the page (${Integer.toHexString(fill)})",
-                near(fill, c.surface.toArgb(), 4))
-            // The words on it are the cards' ink, none the page's.
-            val inside = countIn(b, box, c.ink.toArgb())
-            assertTrue("$key: the cards' words on the card ($inside)", inside > 200)
-            // (Below its lit top half and inside its edge: the sheen and the lit edge are near-white too.)
-            val body = androidx.compose.ui.geometry.Rect(box.left + 12f, box.top + box.height * 0.5f, box.right - 12f, box.bottom - 12f)
-            // (Where the page's words are about the card's own colour, Cobalt's ice white, there's nothing to tell apart.)
-            if (contrast(p.ink, c.surface) > 1.3f) assertEquals("$key: no page words on the card", 0, countIn(b, body, p.ink.toArgb(), by = 8))
-            // On the page beside it, the page's words.
+            assertTrue("$key: the card is ${Integer.toHexString(p.surface.toArgb())}, not mixed with the page (${Integer.toHexString(fill)})",
+                near(fill, p.surface.toArgb(), 4))
+            // The words on it are the page's ink.
+            val inside = countIn(b, box, p.ink.toArgb())
+            assertTrue("$key: the words on the card ($inside)", inside > 200)
             val page = compose.onNodeWithTag("page").fetchSemanticsNode().boundsInRoot
             assertTrue("$key: the page's words on the page", countIn(b, page, p.ink.toArgb()) > 200)
         }

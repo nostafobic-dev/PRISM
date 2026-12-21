@@ -363,8 +363,9 @@ class Rc11Test {
             compose.waitForIdle()
             compose.mainClock.advanceTimeBy(1_200)
             val picture = shoot("rc11-notice-tile-${text.length}")
-            // The card: what's lighter than the page; the tile: the dark square inside it (rc19: Tide's cyan is too light for
-            // the light card, so the tile takes its ink, with the cyan tick on it; Kiln's lime before; 2.1.0: Orchid's lime).
+            // The card: what's lighter than the page; the tile: the square inside it that isn't the card's near-white (rc19:
+            // Tide's cyan is too light for the light card, so the tile takes its ink, with the cyan tick on it; Kiln's lime
+            // before; 2.1.0: Orchid's lime; the calmer night, N-361: Orchid's toned lime stands out, so the tile is the lime).
             var top = -1; var bottom = -1; var tileTop = -1; var tileBottom = -1
             val x = picture.width / 2
             for (y in 0 until picture.height / 2) {
@@ -374,7 +375,7 @@ class Rc11Test {
             val tileX = (60 * context.resources.displayMetrics.density).toInt()
             for (y in top.coerceAtLeast(0)..bottom.coerceAtLeast(0)) {
                 val c = picture.getPixel(tileX, y)
-                if (((c shr 16) and 255) < 60 && ((c shr 8) and 255) < 60 && (c and 255) < 60) { if (tileTop < 0) tileTop = y; tileBottom = y }
+                if (((c shr 16) and 255) < 200 || (c and 255) < 200) { if (tileTop < 0) tileTop = y; tileBottom = y }
             }
             val density = context.resources.displayMetrics.density
             val off = ((tileTop + tileBottom) / 2f - (top + bottom) / 2f) / density

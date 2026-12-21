@@ -86,8 +86,17 @@ import kotlin.math.max
 enum class ButtonTone {
     /** Frosted glass in the theme's colours (Copy, Sort again, icon buttons). */
     Glass,
-    /** The main action: the theme's bold colour, solid and flat, so its words always read; a hairline shadow by day. */
+    /**
+     * The main action: solid and flat, so its words always read; a hairline shadow by day. Its fill is the theme's
+     * [QeftoPalette.primaryFill]: the bold colour by day, off-white with dark words at night (the calmer night, N-361).
+     */
     Accent,
+    /**
+     * The calmer night (N-361): a chosen option drawn as a button (a chosen chip): the theme's bold colour ([accent]), solid
+     * and flat like [Accent]. By day the two look alike; at night the main action is off-white and the toned bold
+     * colour stays on the selection.
+     */
+    Chosen,
     /** Risky (Delete, Sign out): frosted glass tinted with the theme's error colour. */
     Danger,
     /** No surface (Cancel, links, icons in a field, the player's controls): only the press shows. */
@@ -145,9 +154,10 @@ internal const val BUTTON_LIGHT_HELD = 0.3f
 /**
  * N-349: the night glass's top light: white at this share along the straight part of the top edge only, fading out
  * before the round ends (unslop's `inset 0 1px 0 rgba(255,255,255,0.12)` for dark buttons, a touch quieter). By day
- * there's none: white on light glass only ever read as a shine.
+ * there's none: white on light glass only ever read as a shine. The calmer night (N-361): 8 %, the kit's top light on
+ * the solid night buttons (was 10 % over the night glass).
  */
-internal const val BUTTON_LIGHT_NIGHT = 0.1f
+internal const val BUTTON_LIGHT_NIGHT = 0.08f
 /** N-349: a risky button's hairline of the error colour (was 0.2, a pink ring round a pink pill). */
 internal const val BUTTON_DANGER_EDGE = 0.14f
 
@@ -249,15 +259,21 @@ fun Modifier.buttonSurface(tone: ButtonTone, shape: Shape, press: ButtonPress? =
         val fx = LocalEffects.current
         // N-341: below High the light and the shadow stay where they are while held; only the press tint and ripple move.
         val held: () -> Float = if (fx.heldDepth) { { press?.held?.value ?: 0f } } else NotHeld
-        if (tone == ButtonTone.Accent) return@composed accentSurface(shape, p, held, enabled, raised, fx)
+        if (tone == ButtonTone.Accent) return@composed accentSurface(shape, p, p.primaryFill, held, enabled, raised, fx)
+        if (tone == ButtonTone.Chosen) return@composed accentSurface(shape, p, p.accent, held, enabled, raised, fx)
         val onGlass = LocalOnGlass.current
+        // The calmer night (the owner after rc14; N-359, N-361): at night a button is a solid block one step above the
+        // card ([QeftoPalette.well]) with the hairline and the top light: no live blur, no frosted weave, no tint, no
+        // shadow (unslop: "Secondary: the raised surface with a hairline"). A pop-up's glass keeps its film (part 3).
+        val night = p.dark
         // N-341: below High a floating button doesn't blur on its own; the scroll edge's blur under the top bar shows.
-        val frost = if (live && !onGlass && fx.buttonBlur) rememberFrost(blur = BUTTON_BLUR) else null
-        val weave = frost == null && !onGlass && LocalLook.current.surface == SurfaceKind.Glass
+        val frost = if (live && !onGlass && fx.buttonBlur && !night) rememberFrost(blur = BUTTON_BLUR) else null
+        val weave = frost == null && !onGlass && !night && LocalLook.current.surface == SurfaceKind.Glass
         val texture = weave && fx.frostedWeave
         // On a pop-up's glass the sheet already frosts what's behind: only the tint and the edges.
         val plate = when {
             onGlass -> Color.Transparent
+            night -> p.well
             // 2.1.0 rc3 list part 7: on the dark page of a light-card theme the page's raised dark, so its light words read.
             p.cards != null -> p.well
             else -> p.surface
@@ -265,6 +281,7 @@ fun Modifier.buttonSurface(tone: ButtonTone, shape: Shape, press: ButtonPress? =
         val share = when {
             // A light card's colour over the dark page stays solid: any share of it mixes to a muddy tone (N-339).
             card && page.cards != null -> 1f
+            night -> 1f
             frost != null -> BUTTON_FROST_LIVE
             weave && !texture -> BUTTON_FROST_BASIC
             p.dark -> BUTTON_FROST_DARK
@@ -272,7 +289,9 @@ fun Modifier.buttonSurface(tone: ButtonTone, shape: Shape, press: ButtonPress? =
         }
         val danger = tone == ButtonTone.Danger
         val tint = if (danger) p.fault else p.ink
-        val tintShare = (if (danger) (if (p.dark) BUTTON_DANGER_DARK else BUTTON_DANGER_LIGHT) else if (p.dark) BUTTON_TINT_DARK else BUTTON_TINT_LIGHT) *
+        // At night (not on a pop-up's glass) the well is the step: no tint over it, and a risky button is told by its red
+        // words and hairline, which keep 4.5:1 on the well (a red tint under them would take that away).
+        val tintShare = if (night && !onGlass) 0f else (if (danger) (if (p.dark) BUTTON_DANGER_DARK else BUTTON_DANGER_LIGHT) else if (p.dark) BUTTON_TINT_DARK else BUTTON_TINT_LIGHT) *
             if (enabled) 1f else 0.55f
         (if (texture) Modifier.frostedSpot(shape) else Modifier)
             .then(if (frost != null) Modifier.frostPin(frost) else Modifier)
@@ -285,17 +304,18 @@ fun Modifier.buttonSurface(tone: ButtonTone, shape: Shape, press: ButtonPress? =
                         frost != null -> drawFrost(frost, path, plate.copy(alpha = share * plate.alpha))
                         plate.alpha > 0f -> drawOutline(outline, plate, alpha = share)
                     }
-                    drawOutline(outline, tint, alpha = tintShare)
+                    if (tintShare > 0f) drawOutline(outline, tint, alpha = tintShare)
                     edges.draw(this, if (enabled && fx.highlight) 1f - (1f - BUTTON_LIGHT_HELD) * held() else 0f)
                 }
             }
     }
 
 /**
- * The main action: solid bold colour (the well while it can't be used), flat: no top light since N-349, no edge round it
- * on any theme (the owner's rc5 list, item 4: N-339's edge on the night sets' light cards is gone).
+ * The main action ([fill]: [QeftoPalette.primaryFill]) or a chosen option ([QeftoPalette.accent]): solid (the well while it
+ * can't be used), flat: no top light since N-349, no edge round it on any theme (the owner's rc5 list, item 4: N-339's
+ * edge on the night sets' light cards is gone).
  */
-private fun Modifier.accentSurface(shape: Shape, p: QeftoPalette, held: () -> Float, enabled: Boolean, raised: Boolean,
+private fun Modifier.accentSurface(shape: Shape, p: QeftoPalette, fill: Color, held: () -> Float, enabled: Boolean, raised: Boolean,
     fx: Effects): Modifier = this
     // By day a hairline neutral shadow sets its edge on the card; it lowers while held. By night depth comes from the
     // colour alone. N-341: still below High, none in Basic.
@@ -303,8 +323,8 @@ private fun Modifier.accentSurface(shape: Shape, p: QeftoPalette, held: () -> Fl
         alpha = if (fx.heldDepth) { { 1f - (1f - BUTTON_SHADOW_HELD) * held() } } else null) else Modifier)
     .drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
-        val fill = if (enabled) p.accent else p.well
-        onDrawBehind { drawOutline(outline, fill) }
+        val shown = if (enabled) fill else p.well
+        onDrawBehind { drawOutline(outline, shown) }
     }
 
 /** N-341: a press that never moves the light or the shadow (below [EffectLevel.High]). */

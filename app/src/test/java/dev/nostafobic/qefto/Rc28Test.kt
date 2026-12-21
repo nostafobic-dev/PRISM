@@ -272,8 +272,9 @@ class Rc28Test {
         var checked = 0
         Textures.all.keys.forEach { key ->
             val p = QeftoLooks.of(key).palette
-            // The night sets' button tiles are their light cards' colour, solid (N-339): nothing shows through them.
-            if (p.cards != null) return@forEach
+            // The night sets' button tiles were their light cards' colour, solid (N-339); since the calmer night (N-361)
+            // every night theme's tiles are solid steps of the page, Dark's too: nothing shows through them.
+            if (p.dark) return@forEach
             val (darkest, lightest) = extremes(key, p.background)
             val mutedNeed = if (contrast(p.muted, p.surface) >= 4.5) 4.5 else 3.0
             listOf(darkest, lightest).forEach { page ->
@@ -286,7 +287,7 @@ class Rc28Test {
         }
         // 2.1.0 part 2 (N3): the day themes (six since Crema and Gallery went, N-338); Dark again since the rc5 list
         // (Q3, N-345); the five night sets' tiles are solid.
-        assertEquals(Textures.all.count { QeftoLooks.of(it.key).palette.cards == null }, checked)
-        assertEquals(7, checked)
+        assertEquals(Textures.all.count { !QeftoLooks.of(it.key).dark }, checked)
+        assertEquals(6, checked)
     }
 }

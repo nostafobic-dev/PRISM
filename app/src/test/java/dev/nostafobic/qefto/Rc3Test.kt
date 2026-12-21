@@ -159,7 +159,9 @@ class Rc3Test {
         // 2.1.0 rc3 list part 7 (N-339): the night sets.
         assertEquals("Radar: its green, deepened", deepenForWhite(QeftoLooks.Radar.palette.accent), onWhite(QeftoLooks.Radar.palette))
         assertNotEquals("Radar: not its page", QeftoLooks.Radar.palette.background, onWhite(QeftoLooks.Radar.palette))
-        assertEquals("Cobalt: its pink", QeftoLooks.Cobalt.palette.accent, onWhite(QeftoLooks.Cobalt.palette))
+        // The calmer night (N-361): Cobalt's pink is toned (tone 80) and so too light for white as it is: deepened too.
+        assertEquals("Cobalt: its pink, deepened", deepenForWhite(QeftoLooks.Cobalt.palette.accent), onWhite(QeftoLooks.Cobalt.palette))
+        assertNotEquals("Cobalt: not its page", QeftoLooks.Cobalt.palette.background, onWhite(QeftoLooks.Cobalt.palette))
         assertEquals("Orchid: its lime, deepened", deepenForWhite(QeftoLooks.Orchid.palette.accent), onWhite(QeftoLooks.Orchid.palette))
         assertNotEquals("Orchid: not its plum", QeftoLooks.Orchid.palette.background, onWhite(QeftoLooks.Orchid.palette))
         assertEquals("Murano: its jade", QeftoLooks.Murano.palette.accent, onWhite(QeftoLooks.Murano.palette))

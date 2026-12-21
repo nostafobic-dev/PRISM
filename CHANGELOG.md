@@ -19,6 +19,24 @@ Newest first.
 - Open and close the picker a few times: about as quick as rc11, with no bounce.
 - You → About: the icon's head is a whole circle, in a day theme and a night theme.
 
+**Calmer night themes (your words after rc14: the night sets' light cards and bright colours "hurt the eyes in a dark environment"; you chose "Unslop with the darker Cobalt page (unslop strict)"). Part 2 of 3: the colours and the controls; part 3 checks every screen and the hub's pages**
+- **No more light cards at night.** In Orchid, Cobalt, Espresso, Radar and Jade a card is now one step lighter than the page (Jade's a step darker, see below), in the page's own colour, with a faint edge. Buttons, fields, chips and icon circles are one step lighter again. Nothing is see-through and nothing casts a shadow; depth comes from those steps.
+- **The bright colour is calmer and kept for what's chosen.** Each set keeps its colour but softer and lighter (Orchid's lime, Cobalt's pink, Espresso's cyan, Radar's green, Jade's yellow): the lit tab, a switch that's on, a chosen chip, the lit option of a two-way switch, a progress bar. Their dark words on it read easily.
+- **The main button is off-white with dark words** (Start hub, Save, the round + button, a dialog's main answer), in the five sets and in Dark. By day nothing changes.
+- **Cobalt is now ink navy** (near-black with a blue tint) with the soft pink, as in the demo. Its weave was re-tuned for the darker page, its launch screen and app icon follow it (the icon keeps its ice tile, its mark is the navy now). The theme list calls the moods "Ink navy, soft pink spark", "Plum night and a soft lime", "Espresso and a soft cyan", "Midnight navy and soft green" and "Deep jade and soft gold"; the names stay.
+- **Dark's cards and buttons are solid** (the weave no longer shows through them), with the same faint edge and no shadow. Its colours are as they were.
+- **The tab bars at night** are a solid step above the page with a faint edge: the Glass bar keeps its soft shadow, the drop bar (Espresso, Jade) loses the glow under the ball. The tabs you're not on are a little brighter.
+- **Every word reads.** Every text colour, the quieter grey words and the green, amber and red notes included, reads 4.5:1 or better on the page, on a card and on a button. Jade's page is a mid green, so its cards are a step darker than the page instead of lighter: lighter cards would have turned all its words and notes pale, its error pink almost the colour of ordinary text. Now they keep their colours and read better than on the page. Its warning colour is amber now (its peach sat too close to its error pink).
+- A risky button at night (Delete, Sign out) is a normal button with red words and a red edge; a red tint under the words made them harder to read.
+- The opening of each night theme still ends on its app icon in the icon's colours.
+
+**Test this (calmer night, part 2)**
+- Pick each night theme (Orchid, Cobalt, Espresso, Radar, Jade, then Dark) and look at Files → Browse and Hub in a dark room: cards a little lighter than the page, buttons a little lighter again, a thin faint edge round them, no light cards, nothing glowing. Compare with the demo's Unslop look.
+- The main buttons (Start hub, the round + in Share → Receive, a dialog's main answer) are off-white with dark words; the lit tab, switches that are on and chosen chips are the softer colour.
+- Read the small grey words on a card and inside a button in Jade and Espresso: still clear. In Jade, say whether the darker cards look right to you (the other way, lighter cards, made its text pale).
+- Cobalt: ink navy page, the launch screen the same navy, the app icon (if you use Cobalt's) an ice tile with a navy mark.
+- Dark: cards solid (no weave through them), buttons too. Light and the day themes look exactly as before.
+
 ## 2.1.0-rc14 · 2026-12-21 · test build
 
 **The player (your recording and screenshot after rc13)**

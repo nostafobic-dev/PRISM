@@ -233,7 +233,8 @@ class Design3Test {
             }
             compose.mainClock.advanceTimeBy(1_500)
             compose.waitForIdle()
-            val accent = look.palette.accent.toArgb()
+            // The calmer night (N-361): the main action's fill is the primary fill (the bold colour by day, off-white at night).
+            val accent = look.palette.primaryFill.toArgb()
             val b = shot("design3-hub-$k")
             assertTrue("$k: Start is filled", near(fill(b, "Start"), accent, 6))
             assertFalse("$k: Scan QR code isn't", near(fill(b, "Scan QR code"), accent, 40))
@@ -245,7 +246,7 @@ class Design3Test {
         fields[1].performTextInput("ABCD2345")
         compose.mainClock.advanceTimeBy(1_500)
         compose.waitForIdle()
-        val accent = QeftoLooks.of("cobalt").palette.accent.toArgb()
+        val accent = QeftoLooks.of("cobalt").palette.primaryFill.toArgb()
         val b = shot("design3-hub-cobalt-ready")
         assertTrue("Connect is filled", near(fill(b, "Connect"), accent, 6))
         assertFalse("Start steps back", near(fill(b, "Start"), accent, 40))
