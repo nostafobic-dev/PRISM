@@ -265,7 +265,12 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
     var pageTip by remember { mutableStateOf<PageTip?>(null) }
     var autoTipped by remember { mutableStateOf(false) }
     val tipsSeen by remember { Tips.seen(context) }.collectAsState()
-    fun tipQuiet() = tipsOn == true && !you && !tour && !viewer.open && !playing && prefs.toured && prefs.sideHint
+    // 2.1.0 (owner after rc13, the Media walk's Queue tip over the sides menu): something over the app. A tip doesn't
+    // start, or waits out of sight, while the sides menu (until it's fully gone), a pop-up, the hub's or the jobs' window,
+    // the theme grow, You, the tour or the picture viewer is up.
+    fun tipCovered() = you || tour || viewer.open || sides.open || sides.visible || jobsUi.open || hubUi.open ||
+        themeGrow.running || dev.nostafobic.qefto.design.SheetStack.showing
+    fun tipQuiet() = tipsOn == true && !tipCovered() && !playing && prefs.toured && prefs.sideHint
     LaunchedEffect(Unit) {
         if (!Tips.considerOnce()) return@LaunchedEffect
         val launch = Tips.launched(context)
@@ -297,9 +302,15 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
         }.collectLatest { next ->
             if (next == null) return@collectLatest
             kotlinx.coroutines.delay(1_200)
+            // 2.1.0 (owner after rc13): what changed in the wait is asked again (the spot measured where it is now, the
+            // app still quiet), not taken from before it.
+            val spot = when (next) { is TipWalk -> next.steps.first().anchor; is PageTip -> next.step.anchor; else -> return@collectLatest }
+            tipAnchors.refresh(spot)
+            if (!tipQuiet() || tip != null || tipWalk != null || pageTip != null || tipAnchors.of(spot) == null) return@collectLatest
+            autoTipped = true
             when (next) {
-                is TipWalk -> if (tipAnchors.of(next.steps.first().anchor) != null) { Tips.markSeen(context, next.id); autoTipped = true; tipWalk = next }
-                is PageTip -> if (tipAnchors.of(next.step.anchor) != null) { Tips.markSeen(context, next.id); autoTipped = true; pageTip = next }
+                is TipWalk -> { Tips.markSeen(context, next.id); tipWalk = next }
+                is PageTip -> { Tips.markSeen(context, next.id); pageTip = next }
             }
         }
     }
@@ -438,7 +449,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
             ImageViewer(viewer)
             dev.nostafobic.qefto.design.FlyFxHost(fly)
             // 2.0.1 part 5b: the spotlight and the floating tips, over the frame.
-            TipLayer(tipAnchors, pageTip, tipWalk, onBubbleDone = { pageTip = null }, onWalk = { tipWalk = it })
+            TipLayer(tipAnchors, pageTip, tipWalk, onBubbleDone = { pageTip = null }, onWalk = { tipWalk = it }, quiet = !tipCovered())
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalThemeGrow provides themeGrow) {
             if (you) YouSheet(store, prefs, profile, problem, side, { you = false },

@@ -13,11 +13,12 @@
     </style>
 
 
-    <!-- beta89 (owner: minimizing "flashes"): the player can be see-through while it shrinks into the floating box or
-         grows out of it, so the real page shows behind it; it's opaque the rest of the time (Activity.setTranslucent). -->
+    <!-- 2.1.0 (owner after rc13: the Library page showed beside a sideways video once ⋯ opened): the player's window is
+         solid black. beta89 made it see-through for the floating box, which went in N-352, and the page behind kept
+         showing wherever the player's window let it through. No preview window: the player appears with its first frame. -->
     <style name="Theme.Qefto.Player" parent="Theme.Qefto">
-        <item name="android:windowIsTranslucent">true</item>
-        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowDisablePreview">true</item>
     </style>
 
     <style name="Theme.Qefto.Starting" parent="Theme.SplashScreen">

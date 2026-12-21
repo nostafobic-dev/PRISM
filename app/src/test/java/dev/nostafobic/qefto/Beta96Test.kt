@@ -155,7 +155,7 @@ class Beta96Test {
         compose.setContent {
             QeftoTheme {
                 Column(Modifier.fillMaxSize().background(QeftoColors.Background).padding(QeftoSpace.l), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                    TransfersSummary(list) {}
+                    TransfersSummary(list)
                     TransferGroupTitle("Now", 1)
                     TransferCard(list[0])
                     TransferGroupTitle("Waiting", 8)
@@ -182,7 +182,7 @@ class Beta96Test {
         val list = listOf(CloudTransfer("r", "Holiday.mkv", upload = true, done = 1_000_000_000, total = 9_400_000_000, state = CloudTransfer.State.Running))
         TelegramLimits.slowed.value = System.currentTimeMillis()
         try {
-            compose.setContent { QeftoTheme { Column(Modifier.fillMaxSize().background(QeftoColors.Background).padding(QeftoSpace.l)) { TransfersSummary(list) {} } } }
+            compose.setContent { QeftoTheme { Column(Modifier.fillMaxSize().background(QeftoColors.Background).padding(QeftoSpace.l)) { TransfersSummary(list) } } }
             compose.waitForIdle()
             assertTrue(compose.onAllNodesWithText("once they have uploaded a lot; Premium lifts it", substring = true).fetchSemanticsNodes().isNotEmpty())
             assertTrue(compose.onAllNodesWithText("from time to time", substring = true).fetchSemanticsNodes().isEmpty())

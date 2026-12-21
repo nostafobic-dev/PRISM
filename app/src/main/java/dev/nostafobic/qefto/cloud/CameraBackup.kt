@@ -32,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
@@ -83,6 +84,37 @@ object CameraBackup {
         private var before = 0L
         fun start(name: String, size: Long) = report(Pass(index, count, name, size.coerceAtLeast(0), before, bytes))
         fun done(size: Long) { index++; before += size.coerceAtLeast(0) }
+    }
+
+    /**
+     * 2.1.0 (owner after rc13: "It should show all pending back up files too as a list, with a stop icon"): a file of
+     * the pass going now that hasn't started yet ([key] as the pass knows it, [account] it goes to), listed on Backup →
+     * Active under Waiting.
+     */
+    data class Queued(val key: String, val name: String, val size: Long, val account: String)
+
+    internal val queueState = MutableStateFlow<List<Queued>>(emptyList())
+    /** The pass's files still to start, in their order ([Queued]); empty between passes. */
+    val queue: StateFlow<List<Queued>> = queueState.asStateFlow()
+    /** Files left out of the pass going now ([skip]); forgotten when it ends, so the next check backs them up. */
+    private val skipped: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /**
+     * 2.1.0 (owner after rc13): a waiting file's Stop on Backup: the pass going now passes it over and carries on with
+     * the next one. Like a running file's Stop, it isn't forgotten: the next check (or Back up now) tries it again.
+     */
+    fun skip(key: String) {
+        skipped += key
+        queueState.update { list -> list.filterNot { it.key == key } }
+    }
+
+    /** [all] of a pass; [at] the index going now (counted over the whole pass), so the queue is what comes after it. */
+    private class PassQueue(val all: List<Queued>, val state: MutableStateFlow<List<Queued>>, val skipped: Set<String>) {
+        fun at(index: Int) {
+            val rest = all.subList((index + 1).coerceAtMost(all.size), all.size)
+            state.value = if (skipped.isEmpty()) rest else rest.filterNot { it.key in skipped }
+        }
+        val left: Int get() = state.value.size
     }
 
     /** One photo or video on the phone. */
@@ -372,7 +404,9 @@ object CameraBackup {
     suspend fun run(context: Context, stopped: () -> Boolean, progress: (Pass) -> Unit = {}): Int =
         // 2.0.1: passes take turns (the hourly check, a new file's wake-up, Back up now and a retry could overlap and
         // send the same file twice); the next one looks again once the last is done.
-        passes.withLock { runPass(context, stopped, progress) }
+        passes.withLock {
+            try { runPass(context, stopped, progress) } finally { queueState.value = emptyList(); skipped.clear() }
+        }
 
     private val passes = kotlinx.coroutines.sync.Mutex()
 
@@ -426,8 +460,13 @@ object CameraBackup {
             ready.flatMap { id -> folderAccounts[id].orEmpty().map(::File).filter { it.isDirectory }.flatMap { folder -> walk(folder).map { FolderFile(id, folder, it) } } }
                 .filter { folderKey(it.folder, it.file) !in done }
         else emptyList()
-        val pass = PassCounter(pending.size + folderFiles.size, pending.sumOf { it.size.coerceAtLeast(0) } + folderFiles.sumOf { it.file.length() }, progress)
-        if (pending.isEmpty() && folderFiles.isNotEmpty()) return runFolders(context, settings, folderFiles, indexes, stopped, pass, waitingNote)
+        val sizes = folderFiles.map { it.file.length() }
+        val pass = PassCounter(pending.size + folderFiles.size, pending.sumOf { it.size.coerceAtLeast(0) } + sizes.sum(), progress)
+        // 2.1.0 (owner after rc13): every file of the pass, listed on Backup until its turn comes.
+        val queue = PassQueue(pending.map { Queued(it.key, it.name, it.size.coerceAtLeast(0), first) } +
+            folderFiles.mapIndexed { i, f -> Queued(folderKey(f.folder, f.file), f.file.name, sizes[i], f.account) }, queueState, skipped)
+        queue.at(-1)
+        if (pending.isEmpty() && folderFiles.isNotEmpty()) return runFolders(context, settings, folderFiles, indexes, stopped, pass, waitingNote, queue, 0)
         report(context, Status(System.currentTimeMillis(), 0, pending.size, if (pending.isEmpty()) waitingNote ?: "Everything is backed up." else "Backing up…", running = pending.isNotEmpty()))
         if (pending.isEmpty()) return 0
         val cloud = Cloud.of(context, first)
@@ -438,15 +477,17 @@ object CameraBackup {
         var failed = 0
         for ((i, item) in pending.withIndex()) {
             if (stopped() || !settings(context).on) break
+            queue.at(i)
+            if (item.key in skipped) { pass.done(item.size); continue }
             pass.start(item.name, item.size)
             val month = folder(engine, root, month(item.taken), settings.encrypt)
             val source = cloud.source(item.uri, item.name, item.key, item.taken)
             var stoppedOne = false
             if (cloud.uploadSources(listOf(source), month, stopped = { stoppedOne = true }, elsewhere = others) == 1) uploaded++ else if (!stoppedOne) failed++
             pass.done(item.size)
-            report(context, Status(System.currentTimeMillis(), uploaded, pending.size - i - 1, "Backing up…", running = true))
+            report(context, Status(System.currentTimeMillis(), uploaded, queue.left, "Backing up…", running = true))
         }
-        if (folderFiles.isNotEmpty() && !stopped()) uploaded += runFolders(context, settings, folderFiles, indexes, stopped, pass, waitingNote)
+        if (folderFiles.isNotEmpty() && !stopped()) uploaded += runFolders(context, settings, folderFiles, indexes, stopped, pass, waitingNote, queue, pending.size)
         // The last few photos' previews go out together now, not after the quiet wait (beta14).
         cloud.sendPreviews()
         val left = (pending.size + folderFiles.size - uploaded).coerceAtLeast(0)
@@ -491,13 +532,15 @@ object CameraBackup {
      * their subfolders (beta43). A file whose content another account already has is skipped there (rc34).
      */
     private suspend fun runFolders(context: Context, settings: Settings, files: List<FolderFile>, indexes: List<Pair<Cloud, CloudIndex>>,
-        stopped: () -> Boolean, pass: PassCounter, waitingNote: String?): Int {
+        stopped: () -> Boolean, pass: PassCounter, waitingNote: String?, queue: PassQueue, offset: Int): Int {
         var uploaded = 0
         val used = LinkedHashSet<Cloud>()
         for ((i, item) in files.withIndex()) {
             if (stopped()) break
             val (account, folder, file) = item
             val size = file.length()
+            queue.at(offset + i)
+            if (folderKey(folder, file) in skipped) { pass.done(size); continue }
             // Turned off, or sent to another account, since the pass began.
             val now = settings(context)
             if (folder.path !in now.folders || now.accountOf(folder.path, CloudAccounts.all(context)) != account) { pass.done(size); continue }
@@ -509,7 +552,7 @@ object CameraBackup {
             if (parent == null) { pass.done(size); continue }
             if (cloud.uploadSources(listOf(cloud.fileSource(file, folderKey(folder, file))), parent, elsewhere = indexes.filter { it.first !== cloud }) == 1) uploaded++
             pass.done(size)
-            report(context, Status(System.currentTimeMillis(), uploaded, files.size - i - 1, "Backing up folders…", running = true))
+            report(context, Status(System.currentTimeMillis(), uploaded, queue.left, "Backing up folders…", running = true))
         }
         used.forEach { it.sendPreviews() }
         if (files.isNotEmpty()) report(context, Status(System.currentTimeMillis(), uploaded, (files.size - uploaded).coerceAtLeast(0),

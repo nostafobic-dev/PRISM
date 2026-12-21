@@ -190,12 +190,14 @@ class Rc29Test {
             }
         }
         compose.mainClock.advanceTimeBy(2_000)
-        val choices = listOf("Downloads / Qefto", "Pick a folder", "Custom path")
+        // 2.1.0 (owner after rc13): Pick a folder is gone; a folder picked with it before shows only while it's in use.
+        val choices = listOf("Downloads / Qefto", "Custom path")
         fun rows() = compose.onAllNodes(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).fetchSemanticsNodes()
-        assertEquals("three choices, each a radio row", 3, rows().size)
+        assertEquals("two choices, each a radio row", 2, rows().size)
         val widths = rows().map { it.boundsInRoot.width }
         assertTrue("as wide as each other: $widths", widths.all { abs(it - widths[0]) < 1f })
-        assertEquals("the one in use is ticked", listOf(true, false, false), rows().map { it.config.getOrNull(SemanticsProperties.Selected) })
+        assertEquals("the one in use is ticked", listOf(true, false), rows().map { it.config.getOrNull(SemanticsProperties.Selected) })
+        compose.onNodeWithText("Pick a folder").assertDoesNotExist()
         choices.forEach { compose.onNodeWithText(it).assertExists() }
         compose.onNodeWithText("Current · Downloads / Qefto").assertDoesNotExist()
         shot("rc29-save-location-dark")
@@ -204,7 +206,7 @@ class Rc29Test {
             androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
         }
         compose.mainClock.advanceTimeBy(2_000)
-        assertEquals(listOf(false, true, false), rows().map { it.config.getOrNull(SemanticsProperties.Selected) })
+        assertEquals("the folder picked before, ticked between the two", listOf(false, true, false), rows().map { it.config.getOrNull(SemanticsProperties.Selected) })
         compose.onNodeWithText("Movies").assertExists()
         shot("rc29-save-location-linen")
     }

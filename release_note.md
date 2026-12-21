@@ -1,6 +1,6 @@
 # Qefto 2.1.0 release notes
 
-> **Draft, as of 2.1.0-rc13 (2026-12-21).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc13). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.1.0-rc14 (2026-12-21).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc14). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now Qefto.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so Qefto installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: Qefto opens the "PRISM Cloud" channel with the same passphrase and renames it "Qefto Cloud". A phone still on PRISM can't join a Qefto hub (it's told to install Qefto), and the other way round.
 
@@ -68,6 +68,10 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Deleting shows its progress:** deleting a big folder on the phone, or many items in the cloud, shows how far it is and can be cancelled. Cloud deletes are slow on purpose (Telegram's limits); before, nothing showed them.
 - **Photo viewer:** pulling a photo down leaves an empty spot in the grid behind and the photo lands back in it, as in a gallery app, exactly in its tile and without a blink; a photo grows out of its own tile when opened; a photo closed while zoomed in swipes again the next time.
 - **The Safe's fingerprint unlock is off until you turn it on** (Safe settings → Unlock with fingerprint). Opening the Safe with its PIN or password no longer turns it on.
+- **Video player:** Back from a video closes it without the song screen flashing, and the page you came from no longer shows beside a sideways video when ⋯ opens.
+- **Cloud → Backup:** one **Backing up** card (it was two, Backing up and Transfers), slimmer, and every file the backup still has to send listed under Waiting, each with its own Stop.
+- **Tips** no longer show over the side picker or a pop-up after you've moved on, and the spotlight fits the tab or card exactly.
+- **Media → Save location:** Pick a folder is gone (Custom path does the same). Choosing the top of internal storage or an SD card saves into a Qefto folder there.
 - **Video player:** swiping sideways moves through a video by its length and how fast you swipe (a slow swipe for fine steps, a quick one goes further, never more than 8 minutes a swipe), instead of 90 seconds for every video.
 
 ## Install

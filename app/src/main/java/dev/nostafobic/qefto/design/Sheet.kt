@@ -400,6 +400,9 @@ internal object SheetStack {
     fun opened(view: android.view.View, host: android.view.View) { if (open.none { it.view === view }) open += Open(view, activityOf(host)) }
     fun closed(view: android.view.View) { open.removeAll { it.view === view } }
 
+    /** 2.1.0 (owner after rc13): whether a pop-up is open now (tips wait for it to close). */
+    val showing: Boolean get() = open.isNotEmpty()
+
     /** What the pop-up drawn in [me] blurs: the newest pop-up below it over [host]'s activity, or [host]. */
     fun under(host: android.view.View, me: android.view.View): android.view.View {
         val activity = activityOf(host)

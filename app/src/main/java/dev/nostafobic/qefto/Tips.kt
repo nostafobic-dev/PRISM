@@ -29,6 +29,7 @@ import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.TipAction
+import dev.nostafobic.qefto.design.FollowTipSpot
 import dev.nostafobic.qefto.design.TipAnchors
 import dev.nostafobic.qefto.design.TipBody
 import dev.nostafobic.qefto.design.TipBubble
@@ -439,7 +440,13 @@ internal data class TipWalk(val id: String, val steps: List<TipStep>, val at: In
  * places line up. A step whose spot isn't on screen is passed over; a floating tip goes when its spot does.
  */
 @Composable
-internal fun TipLayer(anchors: TipAnchors, bubble: PageTip?, walk: TipWalk?, onBubbleDone: () -> Unit, onWalk: (TipWalk?) -> Unit) {
+internal fun TipLayer(anchors: TipAnchors, bubble: PageTip?, walk: TipWalk?, onBubbleDone: () -> Unit, onWalk: (TipWalk?) -> Unit,
+    quiet: Boolean = true) {
+    // 2.1.0 (owner after rc13, a walk's Queue tip over the sides menu): a tip waits, out of sight, while something else is
+    // over the app (the sides menu, a pop-up, the hub's or the jobs' window), and shows again once it's gone.
+    if (!quiet) return
+    // 2.1.0 (owner after rc13): its spot is measured again while whatever holds it still moves (TipAnchors.refresh).
+    (walk?.let { it.steps[it.at].anchor } ?: bubble?.step?.anchor)?.let { androidx.compose.runtime.key(it) { FollowTipSpot(anchors, it) } }
     if (walk != null) {
         val step = walk.steps[walk.at]
         val rect = anchors.of(step.anchor)

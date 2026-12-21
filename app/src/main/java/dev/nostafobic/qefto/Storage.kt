@@ -81,6 +81,18 @@ object GrabFiles {
         return file
     }
 
+    /**
+     * 2.1.0 (owner after rc13: "if I select the internal storage, qefto doesn't make a Qefto folder"): a typed or
+     * browsed folder that is a storage volume's top ([roots]: internal storage, an SD card) saves into [FOLDER] inside
+     * it, made when it's chosen, not loose at its top. Any folder below a top is used as it is.
+     */
+    internal fun ownFolderIn(file: File, roots: List<File>): File =
+        if (roots.any { it.path == file.path }) File(file, FOLDER) else file
+
+    /** The storage volumes' tops, for [ownFolderIn]. */
+    fun storageRoots(context: Context): List<File> =
+        context.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { it.directory?.canonicalFile }
+
     fun directFolders(context: Context, path: String?): List<File> = if (path == null) {
         if (!sharedGranted) emptyList() else context.getSystemService(StorageManager::class.java).storageVolumes.mapNotNull { it.directory }
     } else lookupDirect(context, path).listFiles()?.filter { it.isDirectory && !it.name.startsWith('.') }

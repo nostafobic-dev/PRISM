@@ -2,6 +2,35 @@
 
 Newest first.
 
+## 2.1.0-rc14 · 2026-12-21 · test build
+
+**The player (your recording and screenshot after rc13)**
+- Back (or ×) from a video no longer flashes the song screen. Closing stopped the player first, and for a split second it read the stopped video as a song while the window was still leaving. Now the screen keeps showing the video, and the time bar keeps its place, until the window is gone.
+- Opening ⋯ on a sideways video no longer shows the page underneath (the Library's back button, "items", "Name") in the strip beside the picture, with ambient mode on or off. The player's window was see-through, left over from the floating video box that went in rc11, so the page you came from showed wherever the player let it. The window is solid black now. The page underneath also stops drawing while a video plays, which saves a little battery.
+
+**Cloud → Backup: one card, every waiting file, slimmer (your words: "merge Transfers and Backing up … show all pending back up files too as a list, with a stop icon")**
+- **One card.** "Backing up" and "Transfers" are now one card. It says **Backing up** while folder backup runs (with "9 uploaded · 2 to go"), **Transfers** for uploads and downloads you started yourself, and **Automatic backup** with its last check when nothing is moving. It has one bar, the bytes ("858 MB of 0.94 GB"), the speed and time left, **Stop all** and Telegram's notes. The bytes and the time left now count the files still to start, not only the one going.
+- **Every waiting file.** Under **Waiting** you now see every file the backup still has to send, each with its size and a red square **Stop**, not only the file going now (under **Now**). Stop on a waiting file skips it this time round. Like Stop on the running file, it isn't forgotten: the next check (every hour, a new file, or Back up now) tries it again.
+- **Slimmer.** The cards have less padding (12 dp top and bottom) and closer lines, the backup's mark is smaller, and waiting rows sit closer together.
+
+**Tips (your screenshot of the Queue tip over the side picker)**
+- A tip that was about to show no longer appears after you've gone somewhere else. It waits while the side picker, a pop-up, the hub's or the tasks' window, a theme change, You or the photo viewer is open, then checks again before it shows. One already showing hides while one of those is open and comes back after.
+- The spotlight now cuts out the tab or card as it's drawn. A spot measured in the middle of a move (a side turning, a tab growing into its pill) kept that smaller size, so you saw a small circle under a bigger tab. A tip now measures its spot again until it stops moving.
+
+**Media → Settings → Change folder (your words: "Both does the same thing, so remove pick a folder option")**
+- **Pick a folder** is gone. **Downloads / Qefto** and **Custom path** are left. If you picked a folder with it before, Qefto still saves there, and it shows ticked in the list until you choose another.
+- In Custom path, choosing the top of internal storage (or of an SD card) now saves into a new **Qefto** folder there, made when you tap Use folder. Before, files landed loose at the top. The sheet says so before you tap. A folder you go into or type (like Movies) is used as it is.
+
+**Test this**
+- Play a video, then press Back: it closes straight to the page, without the song screen flashing. Try it upright and sideways, and with × at the top left. A song still goes to the song bar.
+- Turn a wide video sideways and open ⋯, with ambient mode on, then off: the strip beside the picture stays black.
+- Open a video from the Library and come back: the Library is where you left it. Do the same with something playing in the song bar, and with Pop out.
+- Cloud → Backup while folder backup runs: one **Backing up** card with "uploaded · to go", the bar, the bytes, speed and time left, and Stop all. Under Now, the file going; under Waiting, every other file with its size and a red square. Tap one waiting file's square: it leaves the list and the backup carries on with the next. Stop all stops everything.
+- Upload a file yourself from Cloud → Files while no backup runs: the card says **Transfers**. When nothing moves: **Automatic backup** with its last check.
+- Show the walks again (You → Tips), go to a side, then open the side picker right away (hold the logo) before the walk shows: no tip over the side picker. Close it and stay: the walk comes after a moment.
+- Same, but tap another tab, or turn to another side, during the wait: the walk shows only where it belongs, and its spotlight fits the tab or card exactly.
+- Media → Settings → Change folder: two choices, no Pick a folder. Custom path → Storage roots → Internal storage: the sheet says it saves in a new Qefto folder there. Tap Use folder and download something: it lands in Internal storage/Qefto. Pick Movies instead: it lands in Movies.
+
 ## 2.1.0-rc13 · 2026-12-21 · test build
 
 **Share → Send stays until your files are delivered (your words after rc12: "Keep Share's Send bar until delivered")**

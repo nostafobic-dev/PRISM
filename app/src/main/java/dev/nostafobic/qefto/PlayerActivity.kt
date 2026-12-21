@@ -80,6 +80,8 @@ class PlayerActivity : ComponentActivity() {
     private val clock = PlayerClock()
     private var orientationWatch: OrientationEventListener? = null
     private var secure = false
+    /** 2.1.0 (owner after rc13): stopped and closing; nothing the stopped player says reaches the screen. */
+    private var leaving = false
     /** The item whose own shape (wide or upright) the screen was last turned to. */
     private var fitted: String? = null
     /** beta46: the rotate lock (kept between videos): no switching between upright and full screen by itself. */
@@ -331,6 +333,8 @@ class PlayerActivity : ComponentActivity() {
     private fun tick(c: MediaController) = lifecycleScope.launch {
         repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
+                // Leaving (stop): the bar keeps its place while the window goes, not the stopped player's 0.
+                if (leaving) break
                 clock.position = c.currentPosition
                 clock.duration = c.duration.takeIf { it != C.TIME_UNSET }?.coerceAtLeast(0) ?: 0
                 clock.buffered = c.bufferedPosition
@@ -391,7 +395,11 @@ class PlayerActivity : ComponentActivity() {
             finish(); leave(R.anim.player_minimize)
         }
         override fun stop() {
-            controller?.run { stop(); clearMediaItems() }
+            // 2.1.0 (owner after rc13, a recording: the song screen flashed as a video closed): the stopped player has no
+            // tracks, so the next refresh read the video as a song while the window was still leaving. The screen keeps
+            // what it shows until it's gone: no more refreshes from here.
+            leaving = true
+            controller?.run { removeListener(listener); stop(); clearMediaItems() }
             finish()
             leave(R.anim.player_minimize)
         }

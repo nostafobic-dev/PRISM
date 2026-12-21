@@ -220,14 +220,53 @@ fun TipBody(kind: TipKind, title: String?, text: String, onClose: (() -> Unit)?,
 class TipAnchors {
     private val rects = mutableStateMapOf<String, Rect>()
     private val shapes = mutableStateMapOf<String, Shape>()
+    private val places = HashMap<String, androidx.compose.ui.layout.LayoutCoordinates>()
     /** Where [id] is on screen now, or null while it's not showing. */
     fun of(id: String): Rect? = rects[id]
     /** [id]'s own outline ([tipAnchor]'s shape), which a spotlight cuts out. */
     fun shapeOf(id: String): Shape = shapes[id] ?: SpotShape
-    internal fun put(id: String, rect: Rect?, shape: Shape = SpotShape) {
-        if (rect == null) { rects.remove(id); shapes.remove(id); return }
+    internal fun put(id: String, rect: Rect?, shape: Shape = SpotShape, place: androidx.compose.ui.layout.LayoutCoordinates? = null) {
+        if (rect == null) { rects.remove(id); shapes.remove(id); places.remove(id); return }
+        if (place != null) places[id] = place
         if (shapes[id] != shape) shapes[id] = shape
         if (rects[id] != rect) rects[id] = rect
+    }
+
+    /**
+     * 2.1.0 (owner after rc13: a tip pointing at a small circle where its tab had grown into the lit pill): [id] measured
+     * again where it is now. A spot is told it moved only when its own layout changes, not when something it sits in is
+     * turned, slid or scaled (a side's turn, a page's glide), so one taken in the middle of a move stayed there. True when
+     * it had moved; a spot gone, or with no size left, is let go.
+     */
+    fun refresh(id: String): Boolean {
+        val place = places[id] ?: return false
+        val now = if (place.isAttached) place.boundsInRoot().takeIf { it.width > 1f && it.height > 1f } else null
+        if (now == null) { val had = id in rects; rects.remove(id); shapes.remove(id); places.remove(id); return had }
+        if (rects[id] == now) return false
+        rects[id] = now
+        return true
+    }
+}
+
+/**
+ * 2.1.0 (owner after rc13): how long a tip on screen keeps measuring its spot again ([TipAnchors.refresh]) each frame:
+ * until it has stood still for [TIP_SETTLE_FRAMES] frames running, and never past [TIP_WATCH_FRAMES] (a side's turn and a
+ * page's glide are over well inside it).
+ */
+internal const val TIP_SETTLE_FRAMES = 12
+internal const val TIP_WATCH_FRAMES = 240
+
+/** Follows [id] for a tip that has just come up, while what it sits in may still be moving ([TIP_SETTLE_FRAMES]). */
+@Composable
+fun FollowTipSpot(anchors: TipAnchors, id: String) {
+    LaunchedEffect(anchors, id) {
+        var still = 0
+        var frames = 0
+        while (still < TIP_SETTLE_FRAMES && frames < TIP_WATCH_FRAMES) {
+            androidx.compose.runtime.withFrameNanos { }
+            frames++
+            if (anchors.refresh(id)) still = 0 else still++
+        }
     }
 }
 
@@ -247,7 +286,7 @@ fun Modifier.tipAnchor(id: String, shape: Shape = SpotShape): Modifier = compose
         DisposableEffect(anchors, id) { onDispose { anchors.put(id, null) } }
         onGloballyPositioned { coordinates ->
             val r = coordinates.boundsInRoot()
-            anchors.put(id, if (r.width > 1f && r.height > 1f) r else null, shape)
+            anchors.put(id, if (r.width > 1f && r.height > 1f) r else null, shape, coordinates)
         }
     }
 }
