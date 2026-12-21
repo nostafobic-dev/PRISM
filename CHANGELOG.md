@@ -2,6 +2,17 @@
 
 Newest first.
 
+## 2.1.0-rc16 · 2026-12-21 · test build
+
+**Every choice filled with the theme's colour (your screenshots of You → Style: "why some new option's selection ui are different? There's only white border … make them all same")**
+- **You → Style:** the chosen Motion (Classic, Calm, Crisp), Tab bar (Glass, Meniscus) and Effects (Auto, High, Balanced, Basic) are now filled with the theme's colour, with dark words, like every other chip (Lock after, a player's speed). They had only a white ring round them. The others look like the other chips too.
+- **Themes and App icon:** a picture can't be filled, so the chosen theme preview and the app icon in use now sit a little smaller on a plate of the theme's colour, in place of the white ring. The theme's own check stays in its corner.
+- Jade keeps its darker cards (your word after rc15).
+
+**Test this**
+- You → Style in a night theme and a day theme: the chosen Motion, Tab bar and Effects are filled with the theme's colour; tap another and the fill moves to it.
+- You → Themes: the chosen day and night themes sit on a plate of the theme's colour; App icon: the icon in use does too.
+
 ## 2.1.0-rc15 · 2026-12-21 · test build
 
 **The side picker (your recording and words after rc14: "fix the mistouch of sides switching … the side option showing animation was a little bit faster before, now it feels slow and sloppy")**

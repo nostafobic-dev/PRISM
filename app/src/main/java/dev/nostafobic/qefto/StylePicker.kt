@@ -1,8 +1,7 @@
 package dev.nostafobic.qefto
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -23,8 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -36,12 +35,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.nostafobic.qefto.design.BarStyle
+import dev.nostafobic.qefto.design.ButtonTone
 import dev.nostafobic.qefto.design.MotionStyle
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoHaptics
+import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.buttonSurface
+import dev.nostafobic.qefto.design.card
 import dev.nostafobic.qefto.design.meniscus
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.rememberReducedMotion
@@ -106,30 +109,32 @@ internal fun StylePicker(store: GrabStore, prefs: Preferences) {
 @Composable
 private fun Header(label: String, chosen: String) = dev.nostafobic.qefto.design.SectionLabel(label, chosen)
 
-/** A chip's frame: a ring that springs in when chosen, like the theme chips. */
+/**
+ * A chip's frame. The owner after rc15 ("why some new option's selection ui are different? There's only white border
+ * … it should be filled with theme colour … make them all same"; N-363): the chosen one is filled with the theme's
+ * colour and the others are the kit's chip, as every chip in the app ([dev.nostafobic.qefto.design.GlassChoiceChip]);
+ * until then a white ring sprang round the chosen one. [content] gets the words' colour.
+ */
 @Composable
-private fun Frame(chosen: Boolean, modifier: Modifier, description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
-    val ring by animateFloatAsState(if (chosen) 1f else 0f, spring(dampingRatio = 1f, stiffness = 600f), label = "Chosen")
-    val edge = QeftoColors.White
-    val shape = RoundedCornerShape(16.dp)
+private fun Frame(chosen: Boolean, modifier: Modifier, description: String, onClick: () -> Unit, shape: Shape = ChipShape,
+    content: @Composable (Color) -> Unit) {
+    val ink by animateColorAsState(if (chosen) QeftoColors.OnAccent else Qefto.palette.card.ink, label = "Chosen")
     Box(
         modifier
             .qeftoClickable(label = description, shape = shape, onClick = onClick)
             .semantics { selected = chosen; contentDescription = description }
-            .drawBehind {
-                if (ring > 0.01f) drawRoundRect(edge.copy(alpha = ring.coerceIn(0f, 1f)), cornerRadius = CornerRadius(16.dp.toPx()),
-                    style = Stroke(width = 2.dp.toPx() * ring.coerceIn(0f, 1.2f)))
-            }
             .padding(3.dp)
-            .clip(RoundedCornerShape(13.dp))
-            .background(QeftoColors.Well),
+            .buttonSurface(if (chosen) ButtonTone.Chosen else ButtonTone.Glass, shape, card = true),
         contentAlignment = Alignment.Center,
-    ) { content() }
+    ) { content(ink) }
 }
+
+/** A text chip's shape: a pill, as the app's chips. */
+private val ChipShape = RoundedCornerShape(QeftoRadius.buttonCompact)
 
 @Composable
 private fun Chip(label: String, chosen: Boolean, modifier: Modifier, description: String, onClick: () -> Unit) =
-    Frame(chosen, modifier, description, onClick) { QeftoText(label, style = Qefto.type.caption.copy(fontSize = 12.sp), maxLines = 1) }
+    Frame(chosen, modifier, description, onClick) { ink -> QeftoText(label, style = Qefto.type.caption.copy(fontSize = 12.sp), color = ink, maxLines = 1) }
 
 /**
  * The chosen motion's character: a dot crosses a track on that style's spring each time a style is picked (and once
@@ -164,7 +169,7 @@ private fun MotionPreview(motion: MotionStyle) {
 @Composable
 private fun BarChip(style: BarStyle, chosen: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val p = Qefto.palette
-    Frame(chosen, modifier.height(72.dp), "${style.label} tab bar. ${style.mood}", onClick) {
+    Frame(chosen, modifier.height(72.dp), "${style.label} tab bar. ${style.mood}", onClick, RoundedCornerShape(16.dp)) { ink ->
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Canvas(Modifier.size(width = 120.dp, height = 34.dp)) {
                 when (style) {
@@ -179,12 +184,14 @@ private fun BarChip(style: BarStyle, chosen: Boolean, modifier: Modifier, onClic
                         val h = 22.dp.toPx(); val top = size.height - h; val r = 8.dp.toPx(); val bx = size.width * 0.35f
                         val bar = if (p.hero.luminance() < 0.3f) p.hero else Color(0xFF141518)
                         drawPath(meniscus(size.width, top, h, bx, r), bar)
+                        // N-363: on the chosen tile (the theme's colour) the ball keeps a rim of the bar so it still shows.
+                        if (chosen) drawCircle(bar, r + 1.5.dp.toPx(), Offset(bx, top + 1.dp.toPx()))
                         drawCircle(p.accent, r, Offset(bx, top + 1.dp.toPx()))
                         for (i in 0 until 3) drawCircle(Color.White.copy(alpha = 0.6f), 2.5.dp.toPx(), Offset(size.width * (0.58f + i * 0.14f), top + h / 2))
                     }
                 }
             }
-            QeftoText(style.label, style = Qefto.type.caption.copy(fontSize = 11.sp), maxLines = 1)
+            QeftoText(style.label, style = Qefto.type.caption.copy(fontSize = 11.sp), color = ink, maxLines = 1)
         }
     }
 }

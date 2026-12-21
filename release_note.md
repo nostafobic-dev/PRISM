@@ -1,6 +1,6 @@
 # Qefto 2.1.0 release notes
 
-> **Draft, as of 2.1.0-rc15 (2026-12-21).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc15). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.1.0-rc16 (2026-12-21).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc16). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now Qefto.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so Qefto installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: Qefto opens the "PRISM Cloud" channel with the same passphrase and renames it "Qefto Cloud". A phone still on PRISM can't join a Qefto hub (it's told to install Qefto), and the other way round.
 
@@ -43,6 +43,7 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **The spotlight** in walks and Guide lights the thing itself, in its own shape, with no ring or glow; **the jobs mark** grows in and fades out where it stands.
 - **Still pages.** No more moving glows or sheen behind the pages, in any theme. Night themes keep their woven texture as before; by day it's finer and fainter.
 - **Titles as they're spelled,** in the text colour: no more capitals in Crema, Zest, Pitlane, Gallery, Obsidian and Slate.
+- **Every choice filled with the theme's colour:** chips, You → Style's choices, and a plate of it under the chosen theme and app icon (no white rings).
 - **One filled button per card,** so the main action is clear (on the Hub card: Start, or Connect once you've typed an address and code).
 - **Page explanations once.** The grey line under a page's title shows on your first visit, then only the title is left. Counts, paths and other live lines always show.
 - **One text face, Host Grotesk,** in every theme and on the hub's pages in a browser. Each theme keeps its own face for titles. Numbers line up in columns, and Latin accents (ą, ł, ő, ş, ř…) match the rest of the text.
@@ -83,15 +84,15 @@ Download `QEFTO-2.1.0-…-arm64-v8a.apk` (or the universal APK if you're not sur
 
 ## Check your download
 
-SHA-256 of each APK of **2.1.0-rc15** (versionCode 366). These change with every build: the final release lists its own.
+SHA-256 of each APK of **2.1.0-rc16** (versionCode 367). These change with every build: the final release lists its own.
 
 | File | SHA-256 |
 |---|---|
-| `QEFTO-2.1.0-rc15-arm64-v8a.apk` | `3147aeb46fee7d9ee4b0edd58130df8d06a0e5f2c3f8d0cdfb5e81ef7bd91fa4` |
-| `QEFTO-2.1.0-rc15-armeabi-v7a.apk` | `649e73ad3d7c65e80e0bfdeff57bc939b981b1f19cf02dbff9460c3dd16183a5` |
-| `QEFTO-2.1.0-rc15-x86.apk` | `3f5cb63134a94a6d1807b5eb0d61ef23fa9af59e76045a4b9b67472d3472b1f3` |
-| `QEFTO-2.1.0-rc15-x86_64.apk` | `4bb9ca402338a9e7aaa43a4a3e29c7070d426c1fe181e17f5aee86a34d45f8d7` |
-| `QEFTO-2.1.0-rc15-universal.apk` | `e6ae62a97e9bfdcd83c69658c1907b8d1c6504bb448961b238f17c84786c8a12` |
+| `QEFTO-2.1.0-rc16-arm64-v8a.apk` | `cdb4bf83441164ccefb2e6448bfe88c8c83cdbd3e7dff0a0ebf1634df3719704` |
+| `QEFTO-2.1.0-rc16-armeabi-v7a.apk` | `302343f4ed5f0b39a0a834969a7332f9b9517c6ef881852afe0afc3eeeea5545` |
+| `QEFTO-2.1.0-rc16-x86.apk` | `aac3161f9f6956400cea2ba38f5e584671a3f389f3b849bedc45ecbb4bfc0ac0` |
+| `QEFTO-2.1.0-rc16-x86_64.apk` | `72d3aa38d64c86312343bc1e8f956435d5c474e66a0fe35035b60425d8d13cd5` |
+| `QEFTO-2.1.0-rc16-universal.apk` | `a9ac3608ef277a9d5515a0851a4a1a7fe6998a94e17c7dbb485e1bbcac3b3853` |
 
 Every APK is signed with the same key as PRISM 2.0.0. Its certificate's SHA-256:
 

@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -374,7 +373,10 @@ internal fun AppIconSettings() {
     asking?.let { key -> AppIconDialog(key) { asking = null } }
 }
 
-/** rc16: one icon's cell: the icon, a ring round the one in use. */
+/**
+ * rc16: one icon's cell: the icon; the one in use a little smaller on a plate of the theme's colour (the owner after
+ * rc15, N-363: every choice filled with the theme's colour; it had a white ring).
+ */
 @Composable
 private fun IconCell(key: String, chosen: Boolean, cell: Dp, onClick: () -> Unit) {
     val tile = cell * 0.82f
@@ -383,7 +385,7 @@ private fun IconCell(key: String, chosen: Boolean, cell: Dp, onClick: () -> Unit
         .qeftoClickable(label = "${AppIcons.name(key)} icon", shape = corner, onClick = onClick)
         .semantics { selected = chosen; contentDescription = "${AppIcons.name(key)} icon" + if (chosen) ", in use" else "" },
         contentAlignment = Alignment.Center) {
-        Box(Modifier.size(tile).then(if (chosen) Modifier.border(2.dp, QeftoColors.White, corner) else Modifier), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(tile).then(if (chosen) Modifier.clip(corner).background(QeftoColors.Accent) else Modifier), contentAlignment = Alignment.Center) {
             AppIconImage(key, tile * if (chosen) 0.84f else 1f)
         }
     }

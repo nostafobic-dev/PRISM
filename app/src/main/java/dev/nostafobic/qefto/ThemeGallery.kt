@@ -144,8 +144,10 @@ internal const val THEME_PREVIEW_RATIO = 1.4f
 
 /**
  * One theme as a small preview of its screen (rc16): its page colour, "Aa" in its display face and title colour, and
- * a little tab bar in its card colour with its accent, all sized from the preview's height. Chosen: a ring round it and
- * a check in its corner (in the theme's own accent, so it reads on the preview).
+ * a little tab bar in its card colour with its accent, all sized from the preview's height. Chosen: a check in its corner
+ * (in the theme's own accent, so it reads on the preview) and, since the owner's ask after rc15 (N-363: every choice
+ * filled with the theme's colour, no white ring), the preview a little smaller on a plate of the app's theme colour,
+ * as the chosen app icon sits on one ([IconCell]).
  */
 @Composable
 internal fun ThemeChip(look: QeftoLook, chosen: Boolean, modifier: Modifier = Modifier,
@@ -154,21 +156,20 @@ internal fun ThemeChip(look: QeftoLook, chosen: Boolean, modifier: Modifier = Mo
     val ring by animateFloatAsState(if (chosen) 1f else 0f, spring(dampingRatio = 1f, stiffness = 600f), label = "Chosen")
     val outer = RoundedCornerShape(THEME_PREVIEW_CORNER + 3.dp)
     val inner = RoundedCornerShape(THEME_PREVIEW_CORNER)
-    val edge = QeftoColors.White
+    val plate = QeftoColors.Accent
     val line = QeftoColors.Line
     Box(
         modifier
             .aspectRatio(THEME_PREVIEW_RATIO)
             .qeftoClickable(label = "Use ${look.name}", shape = outer, onClick = onClick)
             .semantics { selected = chosen; contentDescription = "${look.name}. ${look.mood}" }
-            // The chosen ring sits just outside the preview and springs in.
+            // N-363: the chosen one's plate, the theme's colour, fades in round the preview as the preview settles smaller.
             .drawBehind {
-                if (ring > 0.01f) drawRoundRect(edge.copy(alpha = ring.coerceIn(0f, 1f)),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius((THEME_PREVIEW_CORNER + 3.dp).toPx()),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx() * ring.coerceIn(0f, 1.2f)))
+                if (ring > 0.01f) drawRoundRect(plate.copy(alpha = ring.coerceIn(0f, 1f)),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius((THEME_PREVIEW_CORNER + 3.dp).toPx()))
             }
             .padding(3.dp)
-            .graphicsLayer { val s = 0.96f + 0.04f * ring; scaleX = s; scaleY = s }
+            .graphicsLayer { val s = 0.96f - (0.96f - THEME_CHOSEN_SCALE) * ring; scaleX = s; scaleY = s }
             // 2.1.0 rc3 list part 6: where the preview itself is on screen, for the theme grow's card.
             .then(if (onFace != null) Modifier.onGloballyPositioned(onFace) else Modifier)
             .clip(inner)
@@ -218,6 +219,9 @@ internal fun androidx.compose.foundation.layout.BoxScope.ThemeFaceMarks(look: Qe
         repeat(2) { Box(Modifier.size(bar * 0.26f).clip(CircleShape).background(p.ink.copy(alpha = 0.45f))) }
     }
 }
+
+/** N-363: how big the chosen preview is on its plate (the chosen app icon's 0.84 would leave a band too wide here). */
+internal const val THEME_CHOSEN_SCALE = 0.88f
 
 /** rc16: a theme preview's corners. */
 internal val THEME_PREVIEW_CORNER = 12.dp
