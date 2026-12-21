@@ -2,6 +2,27 @@
 
 Newest first.
 
+## 2.1.0 · not built yet
+
+**Share → Send stays until your files are delivered (your words after rc12: "Keep Share's Send bar until delivered")**
+- After you tap Send in Share, the Send bar stays where the tab bar goes and says what's happening: "Waiting for Pixel to accept" until they say yes, then "Sending 3 files to Pixel" with how far it is, and a thin line along the bottom of the bar fills as it goes. Send stays on the bar but can't be tapped again.
+- When every device you sent to has every file, the colour sweep crosses Send, Send turns into a check and "Sent", and the bar says "Sent to Pixel". About a second and a half later the tab bar comes back. The buzz comes then, not at the tap.
+- If a device says no or the files don't get there, the bar stays: "Pixel declined", or "Didn't reach Pixel" with the reason, or "Sent to 1 of 2" with why the other didn't get them. A short red shimmer runs over it once. **Retry**, in Send's place, sends what failed or was stopped again. A declined file has no Retry, as in the Sending list. The bar stays until you tap Retry or ×.
+- **×** hides the bar at any time. The tab bar comes back and the files carry on in the Sending list, as before. If you stop the files from the list (Stop, Stop all), the bar goes too.
+- Picking more files while some are still sending brings back the plain Send bar for the new ones. The others carry on in the list.
+- The "Sending … to …" message at the tap is gone (the bar says it now).
+- On a narrow screen or with larger text, the bar's first line can take two lines so the device's name shows. The line along the bottom still shows how far it is.
+
+**Test this**
+- Share → Send: pick two files and send them to one device. The bar says "Waiting for (device) to accept". Accept on the other device: "Sending 2 files to (device)" and the line fills. When both are there: the sweep, the check and "Sent", then the tab bar.
+- Send again and decline on the other device: "(device) declined", a red shimmer, no Retry. × hides it.
+- Send and leave the question unanswered on the other device for 5 minutes: "Didn't reach (device)" and "Not accepted within 5 minutes", with Retry. Tap Retry and accept this time: back to Sending, then Sent.
+- With two devices connected, send to Everyone; accept on one and decline on the other: "Sent to 1 of 2" and "(device) declined".
+- Send a big file and tap × while it's sending: the tab bar is back and the file carries on in the list. Send another and tap Stop in the list: the bar goes.
+- While something is sending, pick another file: the plain Send bar is back for it.
+- With TalkBack on: it reads Waiting, Sending, then Sent (or declined) as they change.
+- In a light and a dark theme, and on your phone's larger display size: the device's name shows on the bar.
+
 ## 2.1.0-rc12 · 2026-12-21 · test build
 
 **No bounce anywhere (your final prompt before 2.1.0, after the motion preview: "Loved your picks"; bucket list 7)**

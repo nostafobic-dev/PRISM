@@ -30,6 +30,21 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
+import dev.nostafobic.qefto.design.SENT_HOLD_MS
+import dev.nostafobic.qefto.design.mark
+import dev.nostafobic.qefto.design.qeftoFx
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -193,9 +208,17 @@ private fun SendPage(onBack: (() -> Unit)?) {
     var granted by remember { mutableStateOf(PhoneFiles.granted) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { granted = PhoneFiles.granted; onPauseOrDispose { } }
     BackHandler(place != HOME) { place = parentPlace(place) }
+    // N-356 (the owner: "Keep Share's Send bar until delivered"): the batches the last Send made, and whether the bar
+    // still follows them. × hides it ([following] false) and keeps [sent], so the bar slides out as it was.
+    var sent by rememberSaveable { mutableStateOf<List<Long>?>(null) }
+    var following by rememberSaveable { mutableStateOf(false) }
     fun toggle(pick: Pick) {
         if (picks.remove(pick.key) != null) dev.nostafobic.qefto.design.QeftoHaptics.tick(view)
-        else { picks[pick.key] = pick; dev.nostafobic.qefto.design.QeftoHaptics.select(view) }
+        else {
+            // Picking something new while it's sending puts the plain Send bar back; the sending carries on in the list.
+            sent = null; following = false
+            picks[pick.key] = pick; dev.nostafobic.qefto.design.QeftoHaptics.select(view)
+        }
     }
     val currentTargets by rememberUpdatedState(targets)
     fun send() {
@@ -205,18 +228,22 @@ private fun SendPage(onBack: (() -> Unit)?) {
         scope.launch {
             val shares = withContext(Dispatchers.IO) { list.flatMap { shareFiles(context, it) } }
             if (shares.isEmpty()) { toast.show("Those folders are empty", error = true); return@launch }
-            Sharing.send(shares, to)
+            // N-356: the bar says what happens now, and buzzes when it's delivered (not on the tap).
+            val batches = Sharing.send(shares, to)
+            if (batches.isNotEmpty()) { sent = batches; following = true }
             picks.clear()
-            dev.nostafobic.qefto.design.QeftoHaptics.confirm(view)
-            toast.show("Sending ${if (shares.size == 1) shares.first().name else "${shares.size} files"} to " +
-                if (to.size == 1) senderName(to.first().id, to.first().name) else "${to.size} devices")
         }
     }
-    // While something is picked, the Send bar takes the tab bar's place.
+    // While something is picked, the Send bar takes the tab bar's place; after Send it stays until the files are
+    // delivered (N-356). One bar for both, so the shell doesn't slide one out and another in at the tap.
     val bars = dev.nostafobic.qefto.ui.shell.LocalShellBars.current
     val picking = picks.isNotEmpty()
-    DisposableEffect(picking) {
-        if (picking) bars.bottom = { SendBar(picks.size, picks.values.toList(), currentTargets, clear = { picks.clear() }, send = ::send) }
+    DisposableEffect(picking || following) {
+        if (picking || following) bars.bottom = {
+            val batches = sent
+            if (batches == null || picks.isNotEmpty()) SendBar(picks.size, picks.values.toList(), currentTargets, clear = { picks.clear() }, send = ::send)
+            else FollowingBar(batches, hide = { following = false })
+        }
         onDispose { bars.bottom = null }
     }
 
@@ -346,14 +373,7 @@ private fun SendBar(count: Int, picks: List<Pick>, to: List<ShareDevice>, clear:
             picks.sumOf { p -> when (p) { is Pick.App -> p.app.size; is Pick.OnPhone -> if (p.file.folder) PhoneFiles.sizeOf(listOf(p.file.file)) else p.file.size } }
         }
     }
-    val pill = RoundedCornerShape(50)
-    Row(
-        Modifier.fillMaxWidth().height(68.dp)
-            // rc11.1: in glass themes the bar is see-through, so its shadow is drawn outside it only.
-            .glassShadow(pill, 18.dp, 6.dp, Color(0x2E000000))
-            .glass(pill, Qefto.glass, raised = false).padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically,
-    ) { dev.nostafobic.qefto.design.OnCard {
+    SendBarPill {
         GlassIconButton(R.drawable.ic_close, "Clear the picks", clear)
         Column(Modifier.weight(1f)) {
             QeftoText("$count picked", style = Qefto.type.headline, maxLines = 1)
@@ -361,7 +381,164 @@ private fun SendBar(count: Int, picks: List<Pick>, to: List<ShareDevice>, clear:
                 when (to.size) { 0 -> "nobody chosen"; 1 -> "to ${senderName(to.first().id, to.first().name)}"; else -> "to ${to.size} devices" }).joinToString(" · "))
         }
         GlassButton("Send", send, icon = R.drawable.ic_share, kind = ButtonKind.Primary, enabled = to.isNotEmpty())
-    }}
+    }
+}
+
+/** The Send bar's pill, 68 dp tall in the tab bar's place; [modifier] draws over its glass, under what's on it. */
+@Composable
+private fun SendBarPill(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().height(68.dp)
+            // rc11.1: in glass themes the bar is see-through, so its shadow is drawn outside it only.
+            .glassShadow(SendPill, 18.dp, 6.dp, Color(0x2E000000))
+            .glass(SendPill, Qefto.glass, raised = false).then(modifier).padding(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically,
+    ) { dev.nostafobic.qefto.design.OnCard { content() } }
+}
+
+private val SendPill = RoundedCornerShape(50)
+
+/** N-356: the bar after Send, following [batches] in the Sending list until they're delivered. */
+@Composable
+private fun FollowingBar(batches: List<Long>, hide: () -> Unit) {
+    val outgoing by Sharing.outgoing.collectAsStateWithLifecycle()
+    val rows = outgoing.filter { it.batch in batches }
+    val state = sendState(rows)
+    val again = if (state.kind == SendKind.Partial || state.kind == SendKind.Failed)
+        batches.filter { b -> Sharing.canRetry(rows.filter { it.batch == b }) } else emptyList()
+    SendFollowBar(state, retry = if (again.isEmpty()) null else ({ again.forEach { Sharing.retry(it) } }), hide = hide)
+}
+
+/**
+ * N-356 (the owner, 2026-12-21: "Keep Share's Send bar until delivered"): the Send bar once the files are on their way.
+ * Sending: what's happening, a thin progress line along its bottom, Send not tappable. Sent (every device has them):
+ * the sweep and the check with "Sent" on Send, then [hide] after [SENT_HOLD_MS]. Partial or Failed: the red shimmer
+ * once, the reason, and Retry in Send's place ([retry], when anything can go again) until Retry or ×. Stopped from the
+ * list: [hide] at once. × hides it in every state; sending carries on in the list.
+ */
+@Composable
+internal fun SendFollowBar(state: SendState, retry: (() -> Unit)?, hide: () -> Unit) {
+    val context = LocalContext.current
+    val fx = dev.nostafobic.qefto.design.rememberQeftoFx()
+    val sentFx = dev.nostafobic.qefto.design.rememberSentFx("Sent")
+    val hideNow by rememberUpdatedState(hide)
+    // Once per change of state, not on every progress step.
+    LaunchedEffect(state.kind) {
+        when (state.kind) {
+            SendKind.Sent -> { sentFx.sent(keep = true); delay(SENT_HOLD_MS); hideNow() }
+            SendKind.Partial, SendKind.Failed -> fx.failure()
+            SendKind.Stopped -> hideNow()
+            SendKind.Sending -> Unit
+        }
+    }
+    val moving = state.kind == SendKind.Sending || state.kind == SendKind.Sent
+    val target = if (state.kind == SendKind.Sent) 1f else state.progress
+    val shown = animateFloatAsState(target, dev.nostafobic.qefto.design.progressSpring(target), label = "Sending")
+    val track = QeftoColors.Well
+    val mark = Qefto.palette.mark
+    SendBarPill(
+        Modifier
+            // The progress line, read in draw: a step forward redraws it, nothing recomposes for it.
+            .drawBehind {
+                if (!moving) return@drawBehind
+                val stroke = 3.dp.toPx()
+                val y = size.height - 5.dp.toPx()
+                val inset = size.height / 2
+                val length = (size.width - inset * 2).coerceAtLeast(0f)
+                val rtl = layoutDirection == LayoutDirection.Rtl
+                fun at(f: Float) = Offset(if (rtl) size.width - inset - length * f else inset + length * f, y)
+                drawLine(track, at(0f), at(1f), stroke, StrokeCap.Round)
+                val p = minOf(shown.value, target)
+                if (p > 0f) drawLine(mark, at(0f), at(p), stroke, StrokeCap.Round)
+            }
+            .qeftoFx(fx, SendPill),
+    ) {
+        GlassIconButton(R.drawable.ic_close, if (state.kind == SendKind.Sending) "Hide; sending carries on in the list" else "Hide", hide)
+        Column(Modifier.weight(1f).semantics { if (state.kind == SendKind.Sending) progressBarRangeInfo = ProgressBarRangeInfo(state.progress, 0f..1f) }) {
+            // On a narrow screen or with larger text the state line takes two lines (the device's name is what matters)
+            // and the note gives way: the progress line still shows how far, the Sending list has the rest.
+            var twoLines by remember(state.line) { mutableStateOf(false) }
+            // TalkBack hears Waiting → Sending → Sent, or that it was declined.
+            QeftoText(state.line, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = Qefto.type.headline, maxLines = 2,
+                onTextLayout = { twoLines = it.lineCount > 1 })
+            val size = state.bytes.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(context, it) }
+            val what = listOfNotNull(filesWord(state.files), size).joinToString(" · ")
+            if (!twoLines) when (state.kind) {
+                // How far once bytes move; until then (waiting for a yes) what's going.
+                SendKind.Sending -> Note(if (state.progress > 0f) listOfNotNull(size, "${(state.progress * 100).toInt()}%").joinToString(" · ") else what)
+                SendKind.Partial, SendKind.Failed -> QeftoText(state.reason.ifBlank { what }, style = Qefto.type.callout,
+                    color = if (state.reason.isBlank()) QeftoColors.Muted else QeftoColors.Fault, maxLines = 1)
+                else -> Note(what)
+            }
+        }
+        if (retry != null) GlassButton("Retry", retry, icon = R.drawable.ic_share, kind = ButtonKind.Primary)
+        else if (moving) GlassButton("Send", {}, icon = R.drawable.ic_share, kind = ButtonKind.Primary, enabled = false, sent = sentFx)
+    }
+}
+
+/** N-356: where the files the Send bar follows are. */
+internal enum class SendKind { Sending, Sent, Partial, Failed, Stopped }
+
+/**
+ * N-356: what the Send bar says about the files it follows: [line] the state ("Sending 3 files to Pixel"), [reason] why
+ * some didn't go (Partial and Failed; blank when the line says it all), [progress] 0–1 over the files still going and
+ * done, [files] and [bytes] in all.
+ */
+internal data class SendState(val kind: SendKind, val line: String, val reason: String = "", val progress: Float = 0f,
+    val files: Int = 0, val bytes: Long = 0)
+
+private fun filesWord(n: Int) = if (n == 1) "1 file" else "$n files"
+
+/**
+ * N-356: the Send bar's state from the Sending list's [rows] for the files it follows (one per file and device), as a
+ * pure function. Any still going: Sending ("Waiting for X to accept" while a device hasn't accepted any yet). None going: Sent
+ * when every row is delivered; Partial when some are and some were declined or failed ("Sent to 1 of 2", the first
+ * reason); Failed when none are ("Pixel declined", "Didn't reach Pixel" and the hub's reason); Stopped when the rest were
+ * stopped from the list (or the rows were cleared): the bar just goes.
+ */
+internal fun sendState(rows: List<Sharing.Outgoing>): SendState {
+    val files = rows.map { it.batch }.distinct().size
+    val bytes = rows.distinctBy { it.batch }.sumOf { it.size.coerceAtLeast(0) }
+    val devices = rows.map { it.to }.distinctBy { it.id }
+    fun who(of: List<ShareDevice>) = of.singleOrNull()?.let { senderName(it.id, it.name) } ?: "${of.size} devices"
+    if (rows.isEmpty()) return SendState(SendKind.Stopped, "Stopped")
+    if (rows.any { it.phase.active }) {
+        // As the top bar's jobs mark counts it (Jobs.kt): to a QEFTO phone the upload is the first half and their
+        // download the second; to a browser the upload is all. Weighed by size when every size is known.
+        fun share(row: Sharing.Outgoing) = when (row.phase) {
+            Sharing.Phase.Done -> 1f
+            Sharing.Phase.Sending -> if (row.to.app) row.progress * 0.5f else row.progress
+            Sharing.Phase.Delivering -> if (row.to.app) 0.5f + row.progress * 0.5f else row.progress
+            else -> 0f
+        }
+        val counted = rows.filter { it.phase.active || it.phase == Sharing.Phase.Done }
+        val bySize = counted.all { it.size > 0 }
+        val total = counted.sumOf { if (bySize) it.size.toDouble() else 1.0 }
+        val progress = if (total > 0) (counted.sumOf { (if (bySize) it.size.toDouble() else 1.0) * share(it) } / total).toFloat().coerceIn(0f, 1f) else 0f
+        // A device waits for a yes until it has accepted anything (at first the offers aren't even made yet).
+        fun started(row: Sharing.Outgoing) = row.phase == Sharing.Phase.Sending || row.phase == Sharing.Phase.Delivering ||
+            row.phase == Sharing.Phase.Done || (row.phase == Sharing.Phase.Asking && !row.asking)
+        val asking = devices.filter { d -> rows.filter { it.to.id == d.id }.let { mine -> mine.none(::started) && mine.any { it.phase.active } } }
+        val line = if (asking.isNotEmpty()) "Waiting for ${who(asking)} to accept" else "Sending ${filesWord(files)} to ${who(devices)}"
+        return SendState(SendKind.Sending, line, progress = progress, files = files, bytes = bytes)
+    }
+    val done = rows.filter { it.phase == Sharing.Phase.Done }
+    if (done.size == rows.size) return SendState(SendKind.Sent, "Sent to ${who(devices)}", progress = 1f, files = files, bytes = bytes)
+    val problem = rows.firstOrNull { it.phase == Sharing.Phase.Declined || it.phase == Sharing.Phase.Failed }
+        ?: return SendState(SendKind.Stopped, "Stopped", files = files, bytes = bytes)
+    val name = senderName(problem.to.id, problem.to.name)
+    val who = if (problem.phase == Sharing.Phase.Declined) "$name declined" else "Didn't reach $name"
+    // The hub's words, without their closing full stop on the one-line note.
+    val why = if (problem.phase == Sharing.Phase.Failed) problem.message.trim().trimEnd('.') else ""
+    if (done.isEmpty()) return SendState(SendKind.Failed, who, why, files = files, bytes = bytes)
+    val reason = who + (why.takeIf { it.isNotBlank() }?.let { ": $it" } ?: "")
+    val whole = devices.filter { d -> rows.filter { it.to.id == d.id }.all { it.phase == Sharing.Phase.Done } }
+    val line = when {
+        devices.size == 1 -> "Sent ${done.size} of ${filesWord(rows.size)}"
+        whole.isNotEmpty() -> "Sent to ${whole.size} of ${devices.size}"
+        else -> "Partly sent"
+    }
+    return SendState(SendKind.Partial, line, reason, progress = 1f, files = files, bytes = bytes)
 }
 
 /** What's being sent: one row per file, with each recipient's progress, or that they declined. */

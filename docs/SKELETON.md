@@ -121,7 +121,7 @@ QEFTO's own FFmpeg runs Python's library folder first, as youtubedl-android does
 | Tab | Screen (in `HubScreen.kt` unless named) | Helpers |
 |---|---|---|
 | Hub | `HubHome` (start/stop, devices, connect), `JoinForm`, `PairSheet`, `QrDialog`/`QrImage`, `NoWifiCard`, `RemotePage` (Remote access), `BrowserSetupPage` | `HubViewModel.kt` (snapshot every 1.5 s while changing), `QrScan.kt` (live camera scanner, photo fallback), `HubTrust.kt` (certificate trust), `RemoteAccess.kt` (VPN/Tailscale only), `PhoneSend.kt` (joining: `connect` → `HubName.reach` → `pake`) |
-| Share | `ShareScreen.kt` (`ShareTab`: views Send explorer (rc6: each place a page of its own in a `PageSwitch`, Send to pinned still) · Receive list (Retry) · Clipboard (beta94: `ClipboardPage` from `HubScreen.kt`, passed in)) | `Sharing.kt` (rooms: `HostRoom`, `JoinedRoom`, `ShareRoom`), `PhoneSend.kt` (HTTPS client to another QEFTO phone), `IncomingFiles.kt` (accept/decline notice), `ShareNotices.kt` (`TransferRing`, `RoomNotices`, `ReceivedNotice`, `ShareActionReceiver`, `ShareNav`), `design/TransferRate.kt`, `HubBoard.kt` (the clipboard view's in-memory board) |
+| Share | `ShareScreen.kt` (`ShareTab`: views Send explorer (rc6: each place a page of its own in a `PageSwitch`, Send to pinned still; N-356/N-357: after Send its bar follows the batches until delivered, `SendFollowBar` from the pure `sendState`) · Receive list (Retry) · Clipboard (beta94: `ClipboardPage` from `HubScreen.kt`, passed in)) | `Sharing.kt` (rooms: `HostRoom`, `JoinedRoom`, `ShareRoom`), `PhoneSend.kt` (HTTPS client to another QEFTO phone), `IncomingFiles.kt` (accept/decline notice), `ShareNotices.kt` (`TransferRing`, `RoomNotices`, `ReceivedNotice`, `ShareActionReceiver`, `ShareNav`), `design/TransferRate.kt`, `HubBoard.kt` (the clipboard view's in-memory board) |
 | Broadcast | `SubTabs` Go live / Watch, `WatchPage` | `BroadcastActivity.kt` (studio), `BroadcastSession.kt` (items, viewers, watch party), `BroadcastMedia.kt` (picked files → items), `BroadcastTracks.kt` (FFmpeg audio/subtitle prep for browsers), screen cast: `ScreenCaster.kt` → `ScreenFeed.kt` → `ScreenCastService.kt`; watching in the app: `watch/WatchActivity.kt`, `watch/WatchClient.kt`, `watch/LiveDecoder.kt` |
 | Settings | `HubSettingsPage` (port, privacy, access) | `Models.kt` (`hubPort`, `browserTls`, …) |
 
@@ -171,7 +171,7 @@ notices on every side via `IncomingFiles`/`ShareNotices`; rc4: send/receive noti
 `PhoneTransferTest`, `WatchTest`, `Beta53Test`, `Beta55Test`, `Beta59Test`, `Beta60RemoteTest`, `Beta62Test`,
 `Beta68Test`, `Beta69Test`, `Beta71Test`, `Beta75Test`, `Beta81Test`, `Beta82Test`, `Beta83Test`, `Beta84Test`,
 `Beta91Test`, `Rc4Test` (sending/receiving notifications), `Rc17Test` + `Rc17SaveTest` (space check and message, files over 8 GiB, straight into Received, clean-up),
-`Part4Test` (J-PAKE pairing over real TLS, a wrong code, someone in the middle, old phones and hubs, the name's Host, mDNS answers and lookup; plain JVM: under Robolectric HubHttp takes its Android path), `Part4PortTest`, `Part4ScreensTest` (`part4-pair.png`, `part4-browsers.png`).
+`SendBarTest` (N-356: Share › Send's bar after Send, `sendbar-*.png`), `Part4Test` (J-PAKE pairing over real TLS, a wrong code, someone in the middle, old phones and hubs, the name's Host, mDNS answers and lookup; plain JVM: under Robolectric HubHttp takes its Android path), `Part4PortTest`, `Part4ScreensTest` (`part4-pair.png`, `part4-browsers.png`).
 
 ---
 

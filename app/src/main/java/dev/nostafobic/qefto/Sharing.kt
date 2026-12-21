@@ -208,6 +208,8 @@ internal object Sharing {
     data class Outgoing(val key: Long, val batch: Long, val name: String, val size: Long, val to: ShareDevice, val phase: Phase = Phase.Waiting,
         val done: Long = 0, val message: String = "", val offer: String = "") {
         val progress get() = if (size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else if (phase == Phase.Done) 1f else 0f
+        /** N-356: offered and still waiting for a yes (an accepted one waits for its turn to upload). */
+        val asking get() = phase == Phase.Asking && message != READY
     }
 
     enum class InPhase { Asking, Receiving, Saving, Saved, Declined, Failed;
@@ -303,9 +305,12 @@ internal object Sharing {
     // Sending
     // ---------------------------------------------------------------------------------------------------------------
 
-    /** Sends [files] to each of [to], after anything already going. */
-    fun send(files: List<ShareFile>, to: List<ShareDevice>) {
-        if (files.isEmpty() || to.isEmpty() || roomFlow.value == null) return
+    /**
+     * Sends [files] to each of [to], after anything already going. Returns the batches it made (one per file; N-356:
+     * Share › Send's bar follows them until they're delivered), none when there was nothing to send or no hub.
+     */
+    fun send(files: List<ShareFile>, to: List<ShareDevice>): List<Long> {
+        if (files.isEmpty() || to.isEmpty() || roomFlow.value == null) return emptyList()
         val rows = synchronized(this) {
             files.flatMap { file ->
                 val batch = next++
@@ -316,6 +321,7 @@ internal object Sharing {
         outgoingFlow.update { it + rows }
         QeftoLog.i("share", "Sending ${files.size} file(s) to ${to.size} device(s)")
         if (sender?.isActive != true) sender = scope.launch { run() }
+        return rows.map { it.batch }.distinct()
     }
 
     /**
@@ -603,7 +609,7 @@ internal object Sharing {
     private val RETRY = setOf(Phase.Failed, Phase.Stopped)
 
     /** A row whose offer was accepted and waits for its upload. */
-    private const val READY = "ready"
+    internal const val READY = "ready"
     /** Sent to a browser: it's theirs to save. */
     internal const val BROWSER = "browser"
 }

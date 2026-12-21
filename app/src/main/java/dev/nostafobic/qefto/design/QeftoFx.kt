@@ -86,11 +86,15 @@ class SentFx internal constructor(val fx: QeftoFx, val word: String, private val
         private set
     private var hold: Job? = null
 
-    fun sent() {
+    /**
+     * [keep] (N-356): the check stays until the button leaves, for a button whose bar goes away after [SENT_HOLD_MS]
+     * (Share › Send's), so it doesn't turn back into its label while the bar slides out.
+     */
+    fun sent(keep: Boolean = false) {
         fx.success()
         hold?.cancel()
         showing = true
-        hold = scope.launch { delay(SENT_HOLD_MS); showing = false }
+        hold = if (keep) null else scope.launch { delay(SENT_HOLD_MS); showing = false }
     }
 
     fun failure() = fx.failure()

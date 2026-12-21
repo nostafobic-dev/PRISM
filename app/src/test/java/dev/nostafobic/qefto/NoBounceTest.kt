@@ -102,7 +102,7 @@ class NoBounceTest {
             .filter { "fx.success()" in it.readText() }.map { it.name }.toList()
         assertTrue("success sweeps outside a send-like button: $sweeps", sweeps.isEmpty())
         mapOf("HubSendActivity.kt" to "rememberSentFx(\"Sent\")", "ShareActivity.kt" to "rememberSentFx(\"Queued\")",
-            "HubScreen.kt" to "rememberSentFx(\"Sent\")").forEach { (file, made) ->
+            "HubScreen.kt" to "rememberSentFx(\"Sent\")", "ShareScreen.kt" to "rememberSentFx(\"Sent\")").forEach { (file, made) ->
             val code = File(main, file).readText()
             assertTrue("$file makes its button's SentFx", made in code && "sent = " in code)
         }
