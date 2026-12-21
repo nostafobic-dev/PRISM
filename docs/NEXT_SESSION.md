@@ -89,6 +89,7 @@ Codex and Claude sessions may overlap. This log is how they stay in step, and ho
 
 ### Entries
 
+- 2026-12-21 UTC · `011tLBP4V54pvofYEwbih3g2` · 2.1.0-rc10 · **Started** on `main` (the owner: "build rc10 and send the apk"): version 361 `2.1.0-rc10`, `:app:lintDebug :app:assembleRelease` signed, arm64 APK to the owner. **In progress here: please leave `app/build.gradle.kts`, CHANGELOG's top entry, `release_note.md` alone.**
 - 2026-12-21 UTC · `011tLBP4V54pvofYEwbih3g2` · after rc9 · **Done and pushed** on `main` (N-351): no bounce on notifications (drop-in, new-message pop, task pop-up). Full suite 971 tests, 0 failures. Not built. Nothing in progress here.
 - 2026-12-21 UTC · `011tLBP4V54pvofYEwbih3g2` · 2.1.0-rc9 · **Built and sent** on `main`: versionCode 360, `2.1.0-rc9`, signed with the owner's key; lint and release build pass; full suite as of M346 (969 tests, 1 failure under load, alone green); CHANGELOG dated, release note as of rc9 with its SHA-256s. Nothing in progress here.
 - 2026-12-21 UTC · `011tLBP4V54pvofYEwbih3g2` · 2.1.0-rc9 · **Started** on `main` (the owner: "Great", to building rc9): version 360 `2.1.0-rc9`, `:app:lintDebug :app:assembleRelease` signed, arm64 APK to the owner. (done: see the entry above)
