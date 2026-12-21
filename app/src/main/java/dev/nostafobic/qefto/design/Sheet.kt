@@ -125,7 +125,7 @@ fun QeftoSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val dismiss by rememberUpdatedState(onDismiss)
-    // rc11: the app's own window, whose brightness behind the card is checked ([behindLight]).
+    // rc11: the app's own window, the page this pop-up opens over.
     val host = LocalView.current
     val shown = remember { Animatable(0f) }
     var pull by remember { mutableFloatStateOf(0f) }
@@ -220,12 +220,11 @@ fun QeftoSheet(
                 }
                 .pointerInput(Unit) { detectTapGestures { close() } })
             val shape = RoundedCornerShape(SHEET_RADIUS)
-            // rc11: how dark the glass must be under a dark theme's white words, band by band from the card's top, from how
-            // bright the app is behind each band.
-            val wanted = if (blurred && palette.dark) behindLight(host, card) else NO_FILM
-            val films = List(SHEET_BANDS) { i ->
-                androidx.compose.animation.core.animateFloatAsState(wanted[i], androidx.compose.animation.core.tween(240), label = "Sheet film")
-            }
+            // The calmer night (the owner after rc14; N-359, N-362): at night the card is no glass but a solid step of the
+            // page with the hairline, like the page's cards ([sheetGlass] → [nightBlock]), over the app blurred and shaded
+            // as before: no film, veil, rim, faint texture or shadow, and what's on it draws as it does on the page
+            // ([LocalOnGlass] false). rc11's dark glass, a black film thickened over bright parts of the app behind, went.
+            val night = palette.dark
             val handleInk = palette.ink.copy(alpha = if (blurred) 0.32f else 0.18f)
             val drag = rememberDraggableState { d -> pull = (pull + d).coerceAtLeast(0f) }
             val handle = Modifier.draggable(drag, if (side) Orientation.Horizontal else Orientation.Vertical, onDragStopped = { v -> settle(v) })
@@ -245,11 +244,14 @@ fun QeftoSheet(
                     .then(if (side) handle else Modifier)
                     .nestedScroll(pulling)
                     // rc11.1 (owner's shot): Android's elevation shadow showed as a box inside the glass; glass gets one outside it only.
-                    .then(if (blurred) Modifier.glassShadow(shape, 22.dp, 8.dp, Color(0x38000000))
-                        else Modifier.shadow(28.dp, shape, clip = false, ambientColor = Color(0x33000000), spotColor = Color(0x44000000)))
-                    .sheetGlass(shape, blurred, palette, { i -> films[i].value }, Qefto.glass, tinted = page.cards != null)
-                    // rc18 (N-286): a faint copy of the theme's texture on the glass.
-                    .faintTexture(shape)
+                    .then(when {
+                        night -> Modifier
+                        blurred -> Modifier.glassShadow(shape, 22.dp, 8.dp, Color(0x38000000))
+                        else -> Modifier.shadow(28.dp, shape, clip = false, ambientColor = Color(0x33000000), spotColor = Color(0x44000000))
+                    })
+                    .sheetGlass(shape, blurred, palette, Qefto.glass, tinted = page.cards != null)
+                    // rc18 (N-286): a faint copy of the theme's texture on the glass (by day).
+                    .then(if (night) Modifier else Modifier.faintTexture(shape))
                     .then(if (side) Modifier.drawWithContent {
                         drawContent()
                         val w = 5.dp.toPx(); val h = 36.dp.toPx()
@@ -262,7 +264,8 @@ fun QeftoSheet(
                 verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
             ) {
                 // rc11: on the glass, the theme's quieter greys are raised so they read over whatever is blurred behind.
-                OnCard { CompositionLocalProvider(LocalPalette provides if (blurred) glassPalette(palette) else palette, LocalOnGlass provides true) {
+                OnCard { CompositionLocalProvider(LocalPalette provides if (blurred && !night) glassPalette(palette) else palette,
+                    LocalOnGlass provides !night, LocalInSheet provides true) {
                 // The handle and the title: drag here to close.
                 Column(Modifier.fillMaxWidth().then(if (side) Modifier else handle).padding(top = QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                     // In landscape the handle stands on its left edge instead (it drags away to the right).
@@ -297,8 +300,14 @@ fun QeftoSheet(
  */
 val LocalSheetClose = staticCompositionLocalOf<(() -> Unit)?> { null }
 
-/** rc11: true on a pop-up's glass card, where chips, fields, wells and cards are see-through ([glass], [GlassChoiceChip]). */
+/**
+ * rc11: true on a pop-up's glass card, where chips, fields, wells and cards are see-through ([glass], [GlassChoiceChip]).
+ * The calmer night (N-362): false on a night pop-up, which is solid: what's on it draws as on the page.
+ */
 val LocalOnGlass = staticCompositionLocalOf { false }
+
+/** The calmer night (N-362): true anywhere in a [QeftoSheet], glass or not (its section cards' corners and entrance). */
+val LocalInSheet = staticCompositionLocalOf { false }
 
 /**
  * rc28: QEFTO is covered by the app lock. A pop-up is a window of its own, above the lock cover, so [QeftoSheet] (and
@@ -317,44 +326,32 @@ internal val SHEET_BLUR = 48.dp
 internal const val SHEET_SHADE_DARK = 0.5f
 internal const val SHEET_SHADE_LIGHT = 0.3f
 /**
- * rc11, measured on the owner's example (dark: the page outside about half as bright as inside, which keeps its hue):
- * white over the blur inside a dark theme's card, and a light theme's card. The light card's dark words read over
- * anything; the dark card's white ones get a black film under the white when the app behind is bright ([behindLight]).
+ * rc11, measured on the owner's example: white over the blur inside a light theme's card; its dark words read over
+ * anything. (A dark theme's card was a black film under 12 % white until the calmer night made it solid, N-362.)
  */
-internal const val SHEET_VEIL_DARK = 0.12f
 internal const val SHEET_VEIL_LIGHT = 0.66f
 /** 2.1.0 rc3 list part 7: a light-card theme's pop-up glass: its card colour over the blur, enough for its dark words. */
 internal const val SHEET_VEIL_CARDS = 0.86f
-/** rc11: the dark card's film: at least this, and at most [SHEET_FILM_MAX]; [SHEET_FILM_UNKNOWN] when the app can't be read. */
-internal const val SHEET_FILM_MIN = 0.18f
-internal const val SHEET_FILM_MAX = 0.78f
-internal const val SHEET_FILM_UNKNOWN = 0.45f
-/** rc11: the brightest the dark card's glass may get (sRGB 0–255): white words read at about 6:1 on it, its greys at 4.5:1. */
-internal const val SHEET_GLASS_MAX = 96f
-
 /**
- * rc11: the pop-up card's glass: over Android's blur, a dark theme's card is a film of black (band [i] from the top as
- * thick as [film] of i, blended between bands) under [SHEET_VEIL_DARK] white, a light theme's [SHEET_VEIL_LIGHT]
- * white; then a hairline of light round the edge, brighter at the top. Without the blur, the theme's surface, solid as
- * before.
+ * rc11: the pop-up card's glass: over the blur, a light theme's card is [SHEET_VEIL_LIGHT] white, then a hairline of
+ * light round the edge, brighter at the top. Without the blur, the theme's surface, solid as before. The calmer night
+ * (N-359, N-362): a night card is a solid step of the page with the hairline ([nightBlock]), blurred behind or not.
  */
-internal fun Modifier.sheetGlass(shape: Shape, blurred: Boolean, p: QeftoPalette, film: (Int) -> Float, style: GlassStyle,
+internal fun Modifier.sheetGlass(shape: Shape, blurred: Boolean, p: QeftoPalette, style: GlassStyle,
     /** 2.1.0 rc3 list part 7: [p] is a light card's on a dark page: the glass is the card's colour, not white. */
-    tinted: Boolean = false): Modifier =
-    if (!blurred) this.glass(shape, style, solid = true, raised = false) else this.drawWithCache {
+    tinted: Boolean = false): Modifier = when {
+    p.dark -> this.nightBlock(shape, p, p.surface)
+    !blurred -> this.glass(shape, style, solid = true, raised = false)
+    else -> this.drawWithCache {
         val outline = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
-        val rim = Brush.verticalGradient(if (p.dark) listOf(Color.White.copy(alpha = 0.26f), Color.White.copy(alpha = 0.08f))
-            else listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.45f)))
+        val rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.95f), Color.White.copy(alpha = 0.45f)))
         val line = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx() * 2f)
         onDrawBehind {
-            if (p.dark) {
-                drawPath(outline, Brush.verticalGradient(*Array(SHEET_BANDS) { i -> (i + 0.5f) / SHEET_BANDS to Color.Black.copy(alpha = film(i)) },
-                    startY = 0f, endY = size.height))
-                drawPath(outline, Color.White.copy(alpha = SHEET_VEIL_DARK))
-            } else drawPath(outline, if (tinted) p.surface.copy(alpha = SHEET_VEIL_CARDS) else Color.White.copy(alpha = SHEET_VEIL_LIGHT))
+            drawPath(outline, if (tinted) p.surface.copy(alpha = SHEET_VEIL_CARDS) else Color.White.copy(alpha = SHEET_VEIL_LIGHT))
             clipPath(outline) { drawPath(outline, rim, style = line) }
         }
     }
+}
 
 /**
  * rc11: the theme's palette on the glass card: its quieter greys (secondary, muted, faint) and lines become the ink at
@@ -454,82 +451,8 @@ internal object OwnBlur {
     fun radius(view: android.view.View): Int = radii[view]?.values?.maxOrNull() ?: 0
 }
 
-/**
- * rc11: how thick the dark card's black film must be over what's behind it, in [SHEET_BANDS] bands from its top: the
- * app's window under the [card] is read small (each pixel about 10 dp), averaged over about the blur's reach, and each
- * band's brightest patch decides its film, so the glass stays at most [SHEET_GLASS_MAX] there (white words at about
- * 6:1) while bands over a dark part keep the owner's example's lighter glass. Read again every [SHEET_LOOK_MS] while
- * open (a video changes); [SHEET_FILM_UNKNOWN] where it can't be read (a secure screen).
- */
-@Composable
-private fun behindLight(host: android.view.View, card: Array<androidx.compose.ui.geometry.Rect>): FloatArray {
-    var film by remember { androidx.compose.runtime.mutableStateOf(FloatArray(SHEET_BANDS) { SHEET_FILM_UNKNOWN }) }
-    LaunchedEffect(host) {
-        val activity = generateSequence(host.context) { (it as? android.content.ContextWrapper)?.baseContext }
-            .filterIsInstance<android.app.Activity>().firstOrNull() ?: return@LaunchedEffect
-        while (true) {
-            val box = card[0]
-            if (box.width > 1f && box.height > 1f) {
-                val area = android.graphics.Rect(box.left.toInt(), box.top.toInt(), box.right.toInt(), box.bottom.toInt())
-                val step = 10f * host.resources.displayMetrics.density
-                val w = (area.width() / step).toInt().coerceIn(4, 64); val h = (area.height() / step).toInt().coerceIn(4, 96)
-                val small = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-                val result = kotlinx.coroutines.suspendCancellableCoroutine<Int> { done ->
-                    runCatching {
-                        android.view.PixelCopy.request(activity.window, area, small, { done.resumeWith(Result.success(it)) },
-                            android.os.Handler(android.os.Looper.getMainLooper()))
-                    }.onFailure { done.resumeWith(Result.success(-1)) }
-                }
-                film = if (result == android.view.PixelCopy.SUCCESS)
-                    brightestBands(small, (SHEET_BLUR.value / 10f).toInt().coerceAtLeast(1), SHEET_BANDS).map(::filmFor).toFloatArray()
-                    else FloatArray(SHEET_BANDS) { SHEET_FILM_UNKNOWN }
-                small.recycle()
-            }
-            kotlinx.coroutines.delay(SHEET_LOOK_MS)
-        }
-    }
-    return film
-}
-
-internal const val SHEET_LOOK_MS = 1_500L
-
 /** Part 4: how long the blur under a pop-up takes to ease away when the pop-up is gone without its closing move. */
 internal const val SHEET_HAND_BACK_MS = 200L
-
-/** rc11: how many bands, top to bottom, the dark card's film is worked out for. */
-internal const val SHEET_BANDS = 8
-private val NO_FILM = FloatArray(SHEET_BANDS)
-
-/**
- * The brightest patch of [b] (sRGB 0–255) in each of [bands] bands from its top, each pixel averaged with those up to
- * [reach] away, as the blur mixes them.
- */
-internal fun brightestBands(b: android.graphics.Bitmap, reach: Int, bands: Int): FloatArray {
-    val w = b.width; val h = b.height
-    val lum = FloatArray(w * h)
-    for (y in 0 until h) for (x in 0 until w) {
-        val c = b.getPixel(x, y)
-        lum[y * w + x] = 0.2126f * ((c shr 16) and 255) + 0.7152f * ((c shr 8) and 255) + 0.0722f * (c and 255)
-    }
-    val top = FloatArray(bands)
-    for (y in 0 until h) for (x in 0 until w) {
-        var sum = 0f; var n = 0
-        for (dy in -reach..reach) for (dx in -reach..reach) {
-            val xx = x + dx; val yy = y + dy
-            if (xx in 0 until w && yy in 0 until h) { sum += lum[yy * w + xx]; n++ }
-        }
-        val band = (y * bands / h).coerceIn(0, bands - 1)
-        top[band] = maxOf(top[band], sum / n)
-    }
-    return top
-}
-
-/** The dark card's black film over a patch of brightness [bright] (sRGB 0–255) that keeps its glass at [SHEET_GLASS_MAX]. */
-internal fun filmFor(bright: Float): Float {
-    val room = SHEET_GLASS_MAX - 255f * SHEET_VEIL_DARK
-    val keep = if (bright <= 1f) 1f else room / (bright * (1f - SHEET_VEIL_DARK))
-    return (1f - keep).coerceIn(SHEET_FILM_MIN, SHEET_FILM_MAX)
-}
 
 /** How dark the shade behind a sheet is (rc7: nothing behind is blurred any more, so a little deeper than rc5's; rc11: where Android can't blur it). */
 internal const val SHEET_SHADE = 0.42f

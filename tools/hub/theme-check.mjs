@@ -7,7 +7,8 @@
 // night themes had no texture (theirs is back since the rc5 list, Q3, N-345) and the named themes' pages no glows. 2.1.0 part 3 (N4): titles in sentence case and the
 // text colour in every theme. 2.1.0 part 4 (N9): every page's text is Host Grotesk, loaded (the plain pages' own
 // host-grotesk.woff2, a theme's /font/theme_host_grotesk_*.ttf). 2.1.0 rc3 list: the "Not encrypted" note's words on its
-// band, 4.5:1 in every look. Pictures go to the out folder.
+// band, 4.5:1 in every look. The calmer night (N-361, N-362): a night set's cards are solid, without a shadow, and its
+// main button off-white with dark words. Pictures go to the out folder.
 //
 //   ./gradlew … :app:testDebugUnitTest --tests '*Rc18TextureTest*'   (once, to write the themes)
 //   node tools/hub/theme-check.mjs [out-dir]
@@ -46,9 +47,10 @@ const origin = `http://127.0.0.1:${server.address().port}`;
 
 const sizes = {phone: {width: 411, height: 891, deviceScaleFactor: 1}, zoomed: {width: 328, height: 600, deviceScaleFactor: 3.9}, desktop: {width: 1280, height: 800, deviceScaleFactor: 1}};
 const runs = [["light", "light"], ["zest", "light"], ["murano", "light"], ["pitlane", "light"], ["dark", "dark"],
-  // 2.1.0 rc3 list part 7 (N-339): night sets with light cards (their words on the cards checked below): Orchid, Cobalt
-  // (a mid-tone page; its bold buttons were edged until the rc5 list) and Radar (steel cards, the narrowest contrast).
-  ["orchid", "dark"], ["cobalt", "dark"], ["radar", "dark"]];
+  // 2.1.0 rc3 list part 7 (N-339): night sets, then with light cards (their words on the cards checked below): Orchid,
+  // Cobalt and Radar. The calmer night (N-362): their cards a solid step of the page; Cobalt's page the near-black navy;
+  // Jade, the one set whose page is a mid tone (its cards step down).
+  ["orchid", "dark"], ["cobalt", "dark"], ["radar", "dark"], ["jade", "dark"]];
 const browser = await chromium.launch();
 let failed = 0;
 const ok = (good, what) => { console.log((good ? "ok   " : "FAIL ") + what); if (!good) failed++; };
@@ -154,6 +156,26 @@ for (const [key, scheme] of runs) {
           return {fill, worst, count: words.length};
         });
         if (named) ok(card.count > 0 && card.worst.ratio >= 4.5, `${tag}: the pairing card's words read on it (${card.worst?.ratio.toFixed(2)}:1, "${card.worst?.text}" on ${card.fill})`);
+        // The calmer night (N-361, N-362): a night set's card is solid and casts no shadow, and the main button (Pair) is
+        // the off-white main fill with its dark words at 4.5:1 or more, not the bold colour.
+        if (named && scheme === "dark") {
+          const night = await page.evaluate(() => {
+            const rgb = (c) => (c.match(/[\d.]+/g) || []).slice(0, 3).map(Number).map((v) => c.startsWith("color(") ? v * 255 : v);
+            const lum = ([r, g, b]) => [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; })
+              .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+            const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+            const probe = (c) => { const i = document.createElement("i"); i.style.color = c; document.body.append(i); const v = getComputedStyle(i).color; i.remove(); return v; };
+            const root = getComputedStyle(document.documentElement);
+            const box = getComputedStyle(document.querySelector(".pairing"));
+            const button = getComputedStyle(document.querySelector("#pair-form button[type=submit]"));
+            return {card: root.getPropertyValue("--card").trim(), shadow: box.boxShadow, fill: button.backgroundColor,
+              primary: probe(root.getPropertyValue("--primary").trim()), accent: probe(root.getPropertyValue("--accent").trim()),
+              words: ratio(rgb(button.color), rgb(button.backgroundColor)), light: lum(rgb(button.backgroundColor))};
+          });
+          ok(night.card.startsWith("#") && night.shadow === "none", `${tag}: the cards solid, no shadow (${night.card}, ${night.shadow})`);
+          ok(night.fill === night.primary && night.fill !== night.accent && night.light > 0.8 && night.words >= 4.5,
+            `${tag}: Pair is the off-white main fill (${night.fill}, its words ${night.words.toFixed(2)}:1; the accent ${night.accent})`);
+        }
       }
       // Scrolling: make room to scroll, then the layer is where it was, at the top of the window, its tile unmoved.
       const before = await page.evaluate(() => getComputedStyle(document.querySelector(".qefto-texture")).backgroundPosition);

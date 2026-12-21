@@ -178,8 +178,9 @@ private fun OrbitArt(@DrawableRes center: Int, @DrawableRes around: List<Int>, a
             drawCircle(ring, radius = radius.toPx(), style = Stroke(1.5.dp.toPx()))
             drawCircle(ring, radius = radius.toPx() * 0.62f, style = Stroke(1.dp.toPx()))
         }
-        Box(Modifier.size(92.dp).clip(RoundedCornerShape(28.dp)).background(QeftoColors.Accent), contentAlignment = Alignment.Center) {
-            QeftoIcon(center, null, size = 42.dp, tint = QeftoColors.OnAccent)
+        // The calmer night (N-362): the centre piece is the main fill (the bold colour by day, off-white at night).
+        Box(Modifier.size(92.dp).clip(RoundedCornerShape(28.dp)).background(QeftoColors.PrimaryFill), contentAlignment = Alignment.Center) {
+            QeftoIcon(center, null, size = 42.dp, tint = QeftoColors.OnPrimaryFill)
         }
         around.forEachIndexed { i, icon ->
             Box(Modifier.size(54.dp).graphicsLayer {
@@ -208,8 +209,9 @@ private fun PulseArt(@DrawableRes center: Int, @DrawableRes around: List<Int>, a
                 drawCircle(ink, radius = 46.dp.toPx() + t * (reach.toPx() - 46.dp.toPx()), alpha = (1f - t) * 0.25f, style = Stroke(2.dp.toPx()))
             }
         }
-        Box(Modifier.size(92.dp).clip(RoundedCornerShape(28.dp)).background(QeftoColors.Accent), contentAlignment = Alignment.Center) {
-            QeftoIcon(center, null, size = 42.dp, tint = QeftoColors.OnAccent)
+        // The calmer night (N-362): the centre piece is the main fill (the bold colour by day, off-white at night).
+        Box(Modifier.size(92.dp).clip(RoundedCornerShape(28.dp)).background(QeftoColors.PrimaryFill), contentAlignment = Alignment.Center) {
+            QeftoIcon(center, null, size = 42.dp, tint = QeftoColors.OnPrimaryFill)
         }
         around.forEachIndexed { i, icon ->
             val angle = 2 * PI * i / around.size + PI / 6

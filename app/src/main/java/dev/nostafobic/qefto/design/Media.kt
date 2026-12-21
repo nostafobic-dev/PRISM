@@ -212,14 +212,15 @@ fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = 
     val label = if (playing) "Pause" else "Play"
     val iconStyle = LocalIconStyle.current
     // On the page: the theme's solid pill colour (black on light, white on dark). Over video: dark glass, any theme.
-    // N-349: its edge a hairline (white at 12 %; at 20 % the ring round the circle read as a bubble's rim).
-    val accent = QeftoColors.Accent
+    // N-349: its edge a hairline (white at 12 %; at 20 % the ring round the circle read as a bubble's rim). The calmer
+    // night (N-362): the song screen's main action, so the main fill (the bold colour by day, off-white at night).
+    val accent = QeftoColors.PrimaryFill
     val shape = TransportShape
     val surface = if (glass) Modifier.background(Color(0x59000000), shape).border(1.dp, Color(0x1FFFFFFF), shape)
     else Modifier.background(accent, shape)
     Box(
         modifier.size(size)
-            .buttonClickable(shape, label = label, ink = if (glass) Color.White else QeftoColors.OnAccent, onClick = onClick)
+            .buttonClickable(shape, label = label, ink = if (glass) Color.White else QeftoColors.OnPrimaryFill, onClick = onClick)
             .then(surface)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
@@ -228,7 +229,7 @@ fun TransportButton(playing: Boolean, onClick: () -> Unit, modifier: Modifier = 
             if (shown) dev.nostafobic.qefto.R.drawable.ic_pause else dev.nostafobic.qefto.R.drawable.ic_play, null,
             Modifier.graphicsLayer { val s = 0.6f + 0.4f * swap.value; scaleX = s; scaleY = s; alpha = swap.value }
                 .then(if (!shown) Modifier.offset(x = size * 0.4f * playGlyphShift(iconStyle)) else Modifier),
-            size = size * 0.4f, tint = if (glass) Color.White else QeftoColors.OnAccent,
+            size = size * 0.4f, tint = if (glass) Color.White else QeftoColors.OnPrimaryFill,
         )
     }
 }

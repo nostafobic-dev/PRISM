@@ -226,8 +226,9 @@ internal fun HeroCard(files: Long, folders: Int, size: String, onUpload: () -> U
         verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
     ) { OnCard {
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).background(p.accent, CircleShape), contentAlignment = Alignment.Center) {
-                QeftoIcon(R.drawable.ic_cloud, null, size = 20.dp, tint = p.onAccent)
+            // The calmer night (N-362): an icon well at night (the bold colour is kept to the selection).
+            Box(Modifier.size(40.dp).background(if (p.dark) p.well else p.accent, CircleShape), contentAlignment = Alignment.Center) {
+                QeftoIcon(R.drawable.ic_cloud, null, size = 20.dp, tint = if (p.dark) p.ink else p.onAccent)
             }
             QeftoText("Telegram Cloud", style = Qefto.type.headline, color = p.ink.copy(alpha = 0.85f))
             Box(Modifier.weight(1f))

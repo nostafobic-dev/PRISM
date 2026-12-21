@@ -61,7 +61,7 @@ fun SectionCard(
 ) {
     val shape = sectionShape()
     Column(
-        modifier.then(if (LocalOnGlass.current) Modifier else Modifier.entrance()).fillMaxWidth().sectionSurface(shape).padding(QeftoSpace.l),
+        modifier.then(if (LocalInSheet.current) Modifier else Modifier.entrance()).fillMaxWidth().sectionSurface(shape).padding(QeftoSpace.l),
         verticalArrangement = Arrangement.spacedBy(spacing),
     ) {
         // 2.1.0 rc3 list part 7: on a light card, the card's colours.
@@ -137,7 +137,7 @@ internal fun Modifier.atMostShare(share: Float): Modifier = layout { measurable,
  * corners run parallel to its edge.
  */
 @Composable
-fun sectionShape(): Shape = RoundedCornerShape(if (LocalOnGlass.current) SHEET_RADIUS - SHEET_SECTIONED_SIDE else QeftoRadius.card)
+fun sectionShape(): Shape = RoundedCornerShape(if (LocalInSheet.current) SHEET_RADIUS - SHEET_SECTIONED_SIDE else QeftoRadius.card)
 
 /**
  * A section card's surface: on a page, QEFTO's card ([glass]); on a pop-up's glass ([LocalOnGlass]), where a card would

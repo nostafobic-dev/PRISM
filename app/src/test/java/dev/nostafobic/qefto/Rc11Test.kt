@@ -32,10 +32,6 @@ import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassChoiceChip
 import dev.nostafobic.qefto.design.GlassDialog
 import dev.nostafobic.qefto.design.SheetBlurForTests
-import dev.nostafobic.qefto.design.SHEET_GLASS_MAX
-import dev.nostafobic.qefto.design.filmFor
-import dev.nostafobic.qefto.design.brightestBands
-import dev.nostafobic.qefto.design.contrastRatio
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import org.junit.Assert.assertEquals
@@ -326,22 +322,8 @@ class Rc11Test {
         assertTrue("on the right", title.left > context.resources.displayMetrics.widthPixels * 0.5f)
     }
 
-    /** The dark card's film keeps white words readable over anything: glass at most [SHEET_GLASS_MAX]. */
-    @Test fun theDarkCardsFilmKeepsWhiteWordsReadable() {
-        for (bright in listOf(20f, 60f, 95f, 140f, 200f, 255f)) {
-            val film = filmFor(bright)
-            val glass = bright * (1f - film) * (1f - 0.12f) + 255f * 0.12f
-            val grey = Color(glass / 255f, glass / 255f, glass / 255f)
-            assertTrue("white on the glass over $bright reads (glass $glass, film $film)", contrastRatio(Color.White, grey) >= 4.5f)
-        }
-        assertTrue("over a dark page the film stays thin, as in the owner's example", filmFor(80f) < 0.2f)
-        // A bright video frame behind the card's top, a dark page behind the rest: only the top bands darken.
-        val behind = Bitmap.createBitmap(36, 40, Bitmap.Config.ARGB_8888)
-        for (y in 0 until 40) for (x in 0 until 36) behind.setPixel(x, y, if (y < 8) android.graphics.Color.rgb(235, 228, 236) else android.graphics.Color.rgb(60, 45, 52))
-        val films = brightestBands(behind, 4, 8).map(::filmFor)
-        assertTrue("the top band is darkened (${films.first()})", films.first() > 0.55f)
-        assertTrue("the bottom band keeps the example's light glass (${films.last()})", films.last() < 0.2f)
-    }
+    // The dark card's film (theDarkCardsFilmKeepsWhiteWordsReadable) went with the calmer night (N-362): a night pop-up is
+    // solid, its words' contrast checked in CalmNightTest and CalmNightScreensTest.
 
     // -----------------------------------------------------------------------------------------------------------------
     // D: icons in the middle of what holds them

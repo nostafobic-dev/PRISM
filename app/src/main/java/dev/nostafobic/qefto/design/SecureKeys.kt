@@ -234,8 +234,9 @@ fun SecureKeyboard(
                 QeftoText("Qefto keyboard", style = Qefto.type.caption, color = QeftoColors.Muted)
             }
             CharKey('.', false, keyShape, letterColor) { onKey('.') }
-            Key(doneLabel, Modifier.weight(1.5f).height(KEY_HEIGHT), keyShape, if (doneEnabled) QeftoColors.Accent else sideColor, { if (doneEnabled) onDone() }) {
-                QeftoText(doneLabel, style = Qefto.type.callout, color = if (doneEnabled) QeftoColors.OnAccent else QeftoColors.Muted)
+            // The calmer night (N-362): Done is the main action, so it takes the main fill (off-white at night).
+            Key(doneLabel, Modifier.weight(1.5f).height(KEY_HEIGHT), keyShape, if (doneEnabled) QeftoColors.PrimaryFill else sideColor, { if (doneEnabled) onDone() }) {
+                QeftoText(doneLabel, style = Qefto.type.callout, color = if (doneEnabled) QeftoColors.OnPrimaryFill else QeftoColors.Muted)
             }
         }
     }

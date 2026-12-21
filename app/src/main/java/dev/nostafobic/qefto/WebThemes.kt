@@ -127,6 +127,8 @@ internal object WebThemes {
             "--ground" to hex(p.background), "--surface" to hex(p.surface), "--well" to hex(p.well), "--line" to hex(p.line), "--edge" to hex(p.line),
             "--ink" to hex(p.ink), "--muted" to hex(p.muted), "--dim" to hex(p.faint), "--title" to hex(p.title),
             "--accent" to hex(p.accent), "--on-accent" to hex(p.onAccent), "--hero" to hex(p.hero), "--on-hero" to hex(p.onHero),
+            // The calmer night (N-361, N-362): the main button's fill and words, the accent by day, off-white at night.
+            "--primary" to hex(p.primaryFill), "--on-primary" to hex(p.onPrimaryFill),
             "--error" to hex(p.fault), "--error-on-hero" to hex(p.onHero), "--mint" to hex(p.success), "--caution" to hex(p.caution), "--lit" to hex(lit),
             // Glass themes: the page's glow shows through a tinted card; flat ones: solid blocks without shadows.
             "--card" to if (glass) rgba(p.surface, 0.78f) else hex(p.surface),

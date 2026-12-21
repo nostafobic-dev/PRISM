@@ -37,6 +37,22 @@ Newest first.
 - Cobalt: ink navy page, the launch screen the same navy, the app icon (if you use Cobalt's) an ice tile with a navy mark.
 - Dark: cards solid (no weave through them), buttons too. Light and the day themes look exactly as before.
 
+**Calmer night themes, part 3 of 3: every screen, the pop-ups and the hub's pages**
+- **Pop-ups are solid at night too.** Menus, dialogs, pickers and the You sheet were dark glass: a black film over the blurred app, made thicker wherever something bright was behind it. In the five sets and Dark they're now a solid step above the page with the same faint edge as the cards, so they look the same over a bright video or a dark page. The app behind is still blurred and shaded. What's on them matches the page: buttons, fields and chips a step lighter again, the chosen chip in the softer colour, the main answer off-white. By day pop-ups stay glass.
+- **The other main buttons are off-white at night too:** Done on the Qefto keyboard (where you type a passphrase), the big play button on the song screen, and the two centre pictures of the welcome tour.
+- **Quiet circles at night:** your account's initials (top right and in You) and the cloud mark on Cloud's big card are a quiet circle with light letters, not the bright colour, which stays for what's chosen.
+- A field's grey hint ("Paste a video link", "Find an app") is a little brighter at night so it reads on the field.
+- **The hub's web pages:** in Orchid, Cobalt, Espresso, Radar and Jade the main buttons (Connect to Qefto, the broadcast page's buttons) are off-white with dark words, like the app. Cards, the header and the tabs were already solid steps, and the lit tab keeps the softer colour. With plain Dark the pages keep their own dark look, as before.
+- Every side's tabs, the theme list and its grow card were checked in all six night themes: no light or see-through cards left.
+
+**Test this (calmer night, part 3)**
+- At night (each of the five sets and Dark), open a pop-up over a video and over a page: Playback (⋯ on the song screen), a menu (⋯ on a file), You, Themes. Solid, a step lighter than the page, a faint edge, no dark glass, and the same over the video as over the page. Chips, fields and the main answer as on the page.
+- A day theme: pop-ups are glass as before.
+- Signed in to Cloud, at night: your initials (top right, You) and the cloud mark on Cloud's big card are quiet circles with light letters.
+- Type a passphrase with the Qefto keyboard at night: Done is off-white with dark words. Play a song: the big play button is off-white.
+- Media → Download at night: the link field's hint reads easily.
+- The hub's page on a computer or another phone, in Cobalt and Jade: Connect to Qefto is off-white; Cobalt's page is the navy.
+
 ## 2.1.0-rc14 · 2026-12-21 · test build
 
 **The player (your recording and screenshot after rc13)**

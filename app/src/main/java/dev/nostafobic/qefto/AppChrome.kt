@@ -748,13 +748,15 @@ internal fun CloudProblem.detail(): String = when (this) {
 @Composable
 internal fun Avatar(profile: CloudProfile?, size: Dp, problem: CloudProblem? = null, ring: androidx.compose.ui.graphics.Color? = null) {
     val photo = profile?.photo
+    // The calmer night (N-362): the initials' circle is an icon well at night (the bold colour is kept to the selection).
+    val night = Qefto.palette.dark
     Box(Modifier.size(size)) {
-        Box(Modifier.fillMaxSize().accountRing(ring).clip(CircleShape).background(if (photo == null && profile != null) QeftoColors.Accent else QeftoColors.Well),
+        Box(Modifier.fillMaxSize().accountRing(ring).clip(CircleShape).background(if (photo == null && profile != null && !night) QeftoColors.Accent else QeftoColors.Well),
             contentAlignment = Alignment.Center) {
             when {
                 photo != null -> Image(remember(photo) { photo.asImageBitmap() }, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 profile != null -> QeftoText(profile.name.split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() }.ifBlank { "?" },
-                    style = Qefto.type.label, color = QeftoColors.OnAccent)
+                    style = Qefto.type.label, color = if (night) QeftoColors.White else QeftoColors.OnAccent)
                 else -> QeftoIcon(R.drawable.ic_person, null, size = size * 0.5f, tint = QeftoColors.Muted)
             }
         }

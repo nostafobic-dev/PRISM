@@ -594,7 +594,8 @@ fun GlassField(
                     OnCard {
                         if (leading != null) QeftoIcon(leading, null, size = 19.dp, tint = QeftoColors.Muted)
                         Box(Modifier.weight(1f).padding(vertical = QeftoSpace.m)) {
-                            if (value.isEmpty()) QeftoText(placeholder, style = textStyle, color = QeftoColors.Faint, maxLines = 1)
+                            // The calmer night (N-362): at night the hint is the muted words (4.5:1 on the well; faint is 3:1).
+                            if (value.isEmpty()) QeftoText(placeholder, style = textStyle, color = if (inField.dark) QeftoColors.Muted else QeftoColors.Faint, maxLines = 1)
                             field()
                         }
                         trailing?.invoke()

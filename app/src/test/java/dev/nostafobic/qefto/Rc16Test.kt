@@ -249,9 +249,10 @@ class Rc16Test {
                 val p = look.palette
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(p.background, p.accent.copy(alpha = 0.5f), p.background)))) {
                     val shape = RoundedCornerShape(28.dp)
-                    Column(Modifier.padding(16.dp).fillMaxWidth().sheetGlass(shape, true, p, { 0.45f }, GlassStyle.Default).padding(12.dp),
+                    Column(Modifier.padding(16.dp).fillMaxWidth().sheetGlass(shape, true, p, GlassStyle.Default).padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-                        CompositionLocalProvider(LocalPalette provides glassPalette(p), LocalOnGlass provides true) {
+                        // The calmer night (N-362): a night pop-up is solid, and what's on it draws as on the page.
+                        CompositionLocalProvider(LocalPalette provides if (p.dark) p else glassPalette(p), LocalOnGlass provides !p.dark) {
                             YouCards(store, prefs, profile, null, Side.Media, {}, {}, {}, {}, {})
                         }
                     }
