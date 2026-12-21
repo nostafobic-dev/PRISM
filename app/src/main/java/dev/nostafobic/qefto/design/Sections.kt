@@ -76,8 +76,10 @@ fun SectionCard(
 @Composable
 fun SectionHeader(title: String, detail: String? = null, @DrawableRes icon: Int? = null, value: String? = null, onClick: (() -> Unit)? = null,
                   @DrawableRes picture: Int? = null) {
+    // N-360 (the owner: You › About's icon "left side of its head it cut"): no clip round the row. QeftoRadius.control
+    // is 999 dp, so this shape is a pill as tall as the row, and on a row with two lines its round end cut the top left
+    // off the icon. The press tint and ripple already stay inside the shape (buttonFeedback), so nothing else changes.
     val tap = if (onClick == null) Modifier else Modifier
-        .clip(RoundedCornerShape(QeftoRadius.control / 4))
         .qeftoClickable(label = title, shape = RoundedCornerShape(QeftoRadius.control / 4), onClick = onClick)
     Row(
         Modifier.fillMaxWidth().then(tap).heightIn(min = if (onClick != null) MinTouch else 0.dp),

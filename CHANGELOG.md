@@ -2,6 +2,23 @@
 
 Newest first.
 
+## 2.1.0 · not built yet
+
+**The side picker (your recording and words after rc14: "fix the mistouch of sides switching … the side option showing animation was a little bit faster before, now it feels slow and sloppy")**
+- Holding the logo and letting go without sliding no longer switches sides. Your thumb was still on the logo when the picker opened, and the piece under it counted as chosen, so letting go picked it: a side you didn't want, or the picker flashing open and shut when it was the side you were on. Now your finger picks nothing until the picker is fully open and you then slide it on purpose. Let go without sliding and the picker stays open: tap a side, slide to one, or tap outside (or Back) to close it.
+- Sliding onto a side and letting go still picks it, once the picker is open. A slide made while it's still flying out doesn't count.
+- The picker opens and folds about as quickly as before rc12 again: open in about a quarter of a second (it took nearly half a second since rc12), folded in about a fifth. It still settles without bouncing.
+
+**You → About's icon (your screenshot: "left side of its head it cut")**
+- The person's head is whole again. The card's tappable row was cut to a pill shape, and on a row with two lines the pill's round end clipped the top left of the icon. The row isn't cut any more, and pressing it looks the same.
+
+**Test this**
+- Hold the logo and keep your thumb still until the picker is open, then let go: nothing changes and the picker stays open. Try it from each side, with your thumb on different parts of the logo. Then tap a side: it switches.
+- Hold the logo, wait for it to open, slide onto another side and let go: that side. Slide onto the side you're on and let go: the picker folds.
+- Hold the logo and let go at once, while it's still flying out: it stays open and nothing changes.
+- Open and close the picker a few times: about as quick as rc11, with no bounce.
+- You → About: the icon's head is a whole circle, in a day theme and a night theme.
+
 ## 2.1.0-rc14 · 2026-12-21 · test build
 
 **The player (your recording and screenshot after rc13)**

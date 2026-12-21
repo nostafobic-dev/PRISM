@@ -53,6 +53,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -126,6 +127,55 @@ internal fun Modifier.sidesFrame(state: SidesMenuState, live: Boolean): Modifier
     }
 }
 
+/**
+ * N-359 (the owner after rc14: the menu "was a little bit faster before, now it feels slow and sloppy"): N-354 made
+ * every spring critically damped but kept their stiffness, so the opening reached open at about 0.43 s instead of rc11's
+ * 0.23 s. A critically damped spring is at 97 % when ω·t ≈ 5.35 (ω = √stiffness), so these are stiffer: open (the
+ * tick) at about 0.24 s, folded home (the landing tick, 5 %) at about 0.19 s, still without overshoot. The lifts (420)
+ * and the grow after a pick ([SIDES_GROW_MS]) stay as they were.
+ */
+internal const val SIDES_OPEN_STIFFNESS = 500f      // was 150
+internal const val SIDES_FOLD_STIFFNESS = 600f      // was 210
+/** A drag on the open menu let go of early: back open. */
+internal const val SIDES_REOPEN_STIFFNESS = 500f    // was 220
+/** The drag's pull towards the finger, sprung back to nothing. */
+internal const val SIDES_PULL_STIFFNESS = 600f      // was 260 and 300
+/** The whole logo leaning towards the finger. */
+internal const val SIDES_LEAN_STIFFNESS = 400f      // was 260
+
+/**
+ * N-359/N-360 (the owner's recording of wrong side switches): holding the logo opens the menu with the finger still on
+ * the logo. The menu's logo starts there, small, right under it, so the piece under the thumb was hovered at once; a
+ * still finger sends no more moves, so it stayed hovered while the logo flew away, and letting go picked it: a side the
+ * owner never chose, or the menu flashing shut when it was the current side. Now the holding finger hovers nothing
+ * until the menu is open ([open], at the opening's tick) and has then slid more than the touch slop ([slop]) from where
+ * it was at that moment: a deliberate slide. Only a piece hovered by that slide is picked on letting go; otherwise the
+ * menu stays open for a tap or a slide.
+ */
+internal class ArmedSlide(private val slop: Float) {
+    private var from: Offset? = null
+    /** Whether the menu has come open since the finger went down. */
+    var opened = false
+        private set
+    /** Whether the finger has slid on purpose since: only then does it hover and pick. */
+    var armed = false
+        private set
+
+    fun reset() { from = null; opened = false; armed = false }
+
+    /** The menu has just come open with the holding finger at [finger] (null: it's off the screen, or not known yet). */
+    fun open(finger: Offset?) { opened = true; from = finger }
+
+    /** The holding finger is at [finger]: true once it has slid on purpose, and from then on. */
+    fun follow(finger: Offset): Boolean {
+        if (armed) return true
+        if (!opened) return false
+        val start = from ?: finger.also { from = it }
+        if ((finger - start).getDistance() > slop) armed = true
+        return armed
+    }
+}
+
 /** rc11: the sides menu's blur radius over the app (owner: "much more" than the notice card's 24 dp). */
 internal val SIDES_BLUR = 64.dp
 
@@ -192,9 +242,10 @@ private fun easeOutBack(t: Float): Float {
  *
  * - **Opening** (hold the logo): the glyph leaves the top bar on a swinging curve with a twirl and unfolds piece by
  *   piece, each twisting into place (N-354: settling without overshooting).
- * - **Choosing**: keep the finger down and slide onto a side, or touch the open logo and slide: the piece under the
- *   finger lifts out and grows while the others make way, with a tick per piece; letting go on it picks it. A plain
- *   tap on a piece or its name picks it too. The grey mark travels to the chosen piece, ticking at each step.
+ * - **Choosing**: keep the finger down and, once the menu is open, slide onto a side (N-359: a deliberate slide, see
+ *   [ArmedSlide]), or touch the open logo and slide: the piece under the finger lifts out and grows while the others
+ *   make way, with a tick per piece; letting go on it picks it. A plain tap on a piece or its name picks it too. The
+ *   grey mark travels to the chosen piece, ticking at each step.
  * - **While open**: the pieces drift gently, and the whole logo leans towards the finger.
  * - **Closing**: drag anywhere off the logo and it shrinks back towards the top bar under the finger, in real time;
  *   let go early and it springs open again, go far enough and it folds home. A tap outside or Back folds it home too.
@@ -228,14 +279,19 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
     var chosen by remember { mutableStateOf<Side?>(null) }
     var hovered by remember { mutableStateOf<Int?>(null) }
     val seenLift = remember { intArrayOf(state.lifted) }
+    val slop = LocalViewConfiguration.current.touchSlop
+    val slide = remember(slop) { ArmedSlide(slop) }
 
     LaunchedEffect(state.open) {
         if (state.open) {
             from = current.ordinal; chosen = null; hovered = null; travel.snapTo(0f); pull.snapTo(Offset.Zero)
+            slide.reset()
             var locked = false
-            progress.animateTo(1f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 150f)) {
-                if (!locked && value > 0.97f) { locked = true; QeftoHaptics.tick(view) }
+            progress.animateTo(1f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = SIDES_OPEN_STIFFNESS)) {
+                // N-359: open: from here on the holding finger may slide onto a side.
+                if (!locked && value > 0.97f) { locked = true; QeftoHaptics.tick(view); slide.open(state.finger) }
             }
+            if (!slide.opened) slide.open(state.finger)
         } else {
             hovered = null
             // rc11: a side picked with the grow is already on screen: nothing folds home.
@@ -244,8 +300,8 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             // no landing tick (it buzzed under the opening's end).
             if (progress.value == 0f && pull.value == Offset.Zero) return@LaunchedEffect
             var home = false
-            launch { pull.animateTo(Offset.Zero, spring(dampingRatio = 1f, stiffness = 300f)) }
-            progress.animateTo(0f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 210f)) {
+            launch { pull.animateTo(Offset.Zero, spring(dampingRatio = 1f, stiffness = SIDES_PULL_STIFFNESS)) }
+            progress.animateTo(0f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = SIDES_FOLD_STIFFNESS)) {
                 if (!home && value < 0.05f) { home = true; QeftoHaptics.land(view) }
             }
         }
@@ -359,7 +415,7 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                 val max = big * 0.06f
                 if (o.getDistance() > max) o * (max / o.getDistance()) else o
             }
-            scope.launch { lean.animateTo(target, spring(dampingRatio = 1f, stiffness = 260f)) }
+            scope.launch { lean.animateTo(target, spring(dampingRatio = 1f, stiffness = SIDES_LEAN_STIFFNESS)) }
         }
         fun choose(k: Int) {
             if (chosen != null || !state.open) return
@@ -404,10 +460,12 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             }
         }
 
-        // The finger that held the logo: slide onto a side, let go to pick it.
+        // The finger that held the logo: once the menu is open, slide onto a side and let go to pick it (N-359: not
+        // before, and not without a deliberate slide; see ArmedSlide).
         LaunchedEffect(Unit) {
             snapshotFlow { state.finger }.collect { f ->
                 if (f == null || chosen != null) return@collect
+                if (!slide.follow(f)) return@collect
                 val at = f - origin
                 hover(pieceAt(at)); leanTo(at)
             }
@@ -415,7 +473,9 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
         LaunchedEffect(state.lifted) {
             if (state.lifted == seenLift[0]) return@LaunchedEffect
             seenLift[0] = state.lifted
-            hovered?.let(::choose) ?: leanTo(null)
+            val slid = slide.armed
+            slide.reset()
+            if (slid) hovered?.let(::choose) ?: leanTo(null) else leanTo(null)
         }
 
         /** rc11: how far the grow has gone, 0 → 1. */
@@ -494,8 +554,8 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                                 // Let go of the real-time zoom: far enough folds it home, otherwise it springs open.
                                 progress.value < 0.72f -> state.open = false
                                 else -> scope.launch {
-                                    launch { pull.animateTo(Offset.Zero, spring(dampingRatio = 1f, stiffness = 260f)) }
-                                    progress.animateTo(1f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 220f))
+                                    launch { pull.animateTo(Offset.Zero, spring(dampingRatio = 1f, stiffness = SIDES_PULL_STIFFNESS)) }
+                                    progress.animateTo(1f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = SIDES_REOPEN_STIFFNESS))
                                 }
                             }
                             break
