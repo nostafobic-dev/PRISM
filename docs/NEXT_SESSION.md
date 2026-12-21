@@ -96,6 +96,7 @@ Codex and Claude sessions may overlap. This log is how they stay in step, and ho
 
 ### Entries
 
+- 2026-12-21 UTC · `011tLBP1po59Gp53u1cXou` · Send bar (N-356) · **Started** on `main` (the owner: "Build the 2.1.0 Send bar plan from NEXT_SESSION"): › 2.1.0 Send bar plan, steps 1–6. In progress here: `ShareScreen.kt`, `Sharing.kt`, a new `SendBarTest`. Don't take these files.
 - 2026-12-21 UTC · `011tLBP5621a8hRMnVP7x9Qz` · after rc12 · **Planned and pushed** on `main` (the owner: "Keep Share's Send bar until delivered, sweep strength is fine", then four answers: × hides it, Sent when all have it, declined/failed stays with Retry, build in a new session): N-356, NEXT_SESSION › 2.1.0 Send bar plan, the Now line. Docs only. Nothing in progress here; a new session builds it.
 - 2026-12-21 UTC · `011tLBP5621a8hRMnVP7x9Qz` · 2.1.0-rc12 · **Built and sent** on `main`: versionCode 363, `2.1.0-rc12`, signed with the owner's key; lint and release build pass; full suite as of M365/M366; CHANGELOG dated, release note as of rc12 with its SHA-256s. Nothing in progress here.
 - 2026-12-21 UTC · `011tLBP5621a8hRMnVP7x9Qz` · 2.1.0-rc12 · **Started** on `main` (the owner: "build rc12 and send the APK"): version 363 `2.1.0-rc12`, `:app:lintDebug :app:assembleRelease` signed with the owner's key, arm64 APK to the owner. Full suite as of M365/M366 (954 tests, the 1 failure fixed and rerun green).
