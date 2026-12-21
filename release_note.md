@@ -1,6 +1,6 @@
 # Qefto 2.1.0 release notes
 
-> **Draft, as of 2.1.0-rc14 (2026-12-21).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc14). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.1.0-rc15 (2026-12-21).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc15). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now Qefto.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so Qefto installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: Qefto opens the "PRISM Cloud" channel with the same passphrase and renames it "Qefto Cloud". A phone still on PRISM can't join a Qefto hub (it's told to install Qefto), and the other way round.
 
@@ -30,13 +30,14 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 
 ### A calmer, more consistent look
 
-- **New night themes.** Night has six themes, like the day: Dark and five new ones, **Orchid**, **Cobalt**, **Espresso**, **Radar** and **Jade**, each a dark page with light cards (dark words on them) and one bold colour for buttons. Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate are gone (Qefto opens in Dark if one was yours). Calmer status colours, and the Safe card is a plain card with a coloured lock in every theme.
+- **New night themes.** Night has six themes, like the day: Dark and five new ones, **Orchid**, **Cobalt**, **Espresso**, **Radar** and **Jade**, each a dark page with calm cards a step lighter than it (Jade's a step darker), a softer colour for what's chosen and an off-white main button; Cobalt is an ink navy with a soft pink. Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate are gone (Qefto opens in Dark if one was yours). Calmer status colours, and the Safe card is a plain card with a coloured lock in every theme.
 - **Fewer day themes:** Crema and Gallery are gone (Qefto opens in Light if one was yours). Day has Light, Linen, Matcha, Zest, Murano and Pitlane.
 - **Changing the theme:** the theme's card lifts out of You and opens over the screen into the new theme, and leaves you on your page.
 - **Buttons in frosted glass:** pills with words and circles with icons, as before, slimmer (40 dp; the space you can tap is still 48 dp); pressing tints them with a ripple from your finger instead of a squish and a pop; one thin edge with no shine (by night a faint line along the flat of the top); the main button stays solid and flat in your theme's bold colour, with no edge round it and only a hairline shadow. Switches slide across without bouncing. Cards, rows and tiles don't shrink under your finger any more: they tint as buttons do (photos darken a little). Notifications slide in and stop in their place, without a bounce.
 - **No bounce anywhere.** Everything that moves slows into its place and stops there, at the speed it had: pages, sheets, rows arriving, the side menu, the theme change, the viewer, the player. The Glass tab bar's pill still glides, without the icon swelling; the Meniscus ball still rolls and stretches, without the splash. The red "something's wrong" mark rings once and holds still. **Motion styles:** Classic, Calm and Crisp (Playful and Electric are gone: Playful becomes Classic, Electric Crisp).
 - **Sent.** Hub → Clipboard → Send, Send to devices in the share sheet and Add to queue answer once they've worked: a colour sweep across the button and a check with "Sent" ("Queued"), then back.
 - **Share → Send stays until your files are delivered.** After Send the bar says "Waiting for Pixel to accept", then "Sending 3 files to Pixel" with a thin line filling along it, and "Sent" with the sweep and the check once every device has every file; then the tab bar comes back. If a device declines or the files don't get there, the bar stays and says why, with Retry for files that failed (not after a decline). × hides it; the files carry on in the Sending list.
+- **Calm at night.** In the night themes, cards, buttons and pop-ups are solid steps of the page with a faint edge: nothing see-through, no shadows or glow, and every word reads at 4.5:1 or better. Dark's cards and buttons are solid too. The hub's pages in a browser follow.
 - **Blur behind pop-ups** stays while you're away from Qefto and comes back without a flash; a pop-up over another blurs that one.
 - **Soft edges** where content scrolls inside a box (pop-ups, the hub and jobs windows, folder lists).
 - **The spotlight** in walks and Guide lights the thing itself, in its own shape, with no ring or glow; **the jobs mark** grows in and fades out where it stands.
@@ -72,6 +73,8 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Cloud → Backup:** one **Backing up** card (it was two, Backing up and Transfers), slimmer, and every file the backup still has to send listed under Waiting, each with its own Stop.
 - **Tips** no longer show over the side picker or a pop-up after you've moved on, and the spotlight fits the tab or card exactly.
 - **Media → Save location:** Pick a folder is gone (Custom path does the same). Choosing the top of internal storage or an SD card saves into a Qefto folder there.
+- **The side picker** no longer switches sides when you hold the logo and let go without sliding, and it opens and folds quickly again.
+- **You → About:** the person icon's head is whole again.
 - **Video player:** swiping sideways moves through a video by its length and how fast you swipe (a slow swipe for fine steps, a quick one goes further, never more than 8 minutes a swipe), instead of 90 seconds for every video.
 
 ## Install
@@ -80,15 +83,15 @@ Download `QEFTO-2.1.0-…-arm64-v8a.apk` (or the universal APK if you're not sur
 
 ## Check your download
 
-SHA-256 of each APK of **2.1.0-rc14** (versionCode 365). These change with every build: the final release lists its own.
+SHA-256 of each APK of **2.1.0-rc15** (versionCode 366). These change with every build: the final release lists its own.
 
 | File | SHA-256 |
 |---|---|
-| `QEFTO-2.1.0-rc14-arm64-v8a.apk` | `cddc76e34e08367a216efc75a35887fd003017dd46878011932529d07d5c8da1` |
-| `QEFTO-2.1.0-rc14-armeabi-v7a.apk` | `a5fe86ae7720fb4ade482464ff9b76996d2893d6915bae11f56c37cb678821d4` |
-| `QEFTO-2.1.0-rc14-x86.apk` | `4f9b02e83ed3c25b5430a0a565c4866a1c5d22e7d3efbf008184c47c3434c13d` |
-| `QEFTO-2.1.0-rc14-x86_64.apk` | `c98d1decdad6e230a4b9b5b0b646b39d63636266e5fc904ac9e90860eb7c92c9` |
-| `QEFTO-2.1.0-rc14-universal.apk` | `09600ca080b4065e868635fb4d9d11054907839c2a137da524ceaabe25370907` |
+| `QEFTO-2.1.0-rc15-arm64-v8a.apk` | `3147aeb46fee7d9ee4b0edd58130df8d06a0e5f2c3f8d0cdfb5e81ef7bd91fa4` |
+| `QEFTO-2.1.0-rc15-armeabi-v7a.apk` | `649e73ad3d7c65e80e0bfdeff57bc939b981b1f19cf02dbff9460c3dd16183a5` |
+| `QEFTO-2.1.0-rc15-x86.apk` | `3f5cb63134a94a6d1807b5eb0d61ef23fa9af59e76045a4b9b67472d3472b1f3` |
+| `QEFTO-2.1.0-rc15-x86_64.apk` | `4bb9ca402338a9e7aaa43a4a3e29c7070d426c1fe181e17f5aee86a34d45f8d7` |
+| `QEFTO-2.1.0-rc15-universal.apk` | `e6ae62a97e9bfdcd83c69658c1907b8d1c6504bb448961b238f17c84786c8a12` |
 
 Every APK is signed with the same key as PRISM 2.0.0. Its certificate's SHA-256:
 

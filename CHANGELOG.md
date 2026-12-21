@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2.1.0 · not built yet
+## 2.1.0-rc15 · 2026-12-21 · test build
 
 **The side picker (your recording and words after rc14: "fix the mistouch of sides switching … the side option showing animation was a little bit faster before, now it feels slow and sloppy")**
 - Holding the logo and letting go without sliding no longer switches sides. Your thumb was still on the logo when the picker opened, and the piece under it counted as chosen, so letting go picked it: a side you didn't want, or the picker flashing open and shut when it was the side you were on. Now your finger picks nothing until the picker is fully open and you then slide it on purpose. Let go without sliding and the picker stays open: tap a side, slide to one, or tap outside (or Back) to close it.
