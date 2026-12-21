@@ -116,7 +116,7 @@ class Rc30Test {
         fun src(path: String) = File("src/main/java/dev/nostafobic/qefto/$path").readText()
         assertTrue("the page share", "transitionSpec = { if (reduced) snap() else pageShare }" in src("design/PageMotion.kt"))
         assertTrue("the sheet's rise", "shown.animateTo(1f, fineSpring(" in src("design/Sheet.kt"))
-        assertTrue("the sides' turn", "else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.9f, stiffness = 230f)" in src("ui/shell/QeftoShell.kt"))
+        assertTrue("the sides' turn", "else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 230f)" in src("ui/shell/QeftoShell.kt"))
         assertTrue("the picture viewer", src("ImageViewer.kt").split("appear.animateTo(").drop(1).all { it.contains("fineSpring") })
         assertTrue("the sides menu", src("SidesMenu.kt").split("progress.animateTo(").drop(1).all { it.substringBefore('\n').contains("fineSpring") })
         val files = src("FilesScreen.kt").substringAfter("private fun StorageCard(")
