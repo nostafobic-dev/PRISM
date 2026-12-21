@@ -91,7 +91,7 @@ fun Modifier.swipeToSwitch(state: SwipeSwitch, enabled: Boolean, onStep: (Int) -
     val step = with(density) { SWIPE_STEP.toPx() }
     val travel = with(density) { SWIPE_TRAVEL.toPx() }
     val stepNow by rememberUpdatedState(onStep)
-    val settle = spring(dampingRatio = 0.82f, stiffness = 520f, visibilityThreshold = Offset(0.1f, 0.1f))
+    val settle = spring(dampingRatio = 1f, stiffness = 520f, visibilityThreshold = Offset(0.1f, 0.1f))
     this.semantics {
         customActions = listOf(
             CustomAccessibilityAction("Next account") { stepNow(1) },

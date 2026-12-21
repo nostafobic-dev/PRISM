@@ -1,5 +1,7 @@
 package dev.nostafobic.qefto.design
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
@@ -17,7 +19,10 @@ import kotlinx.coroutines.flow.asStateFlow
 
 /**
  * How QEFTO moves. Every press, entrance, pulse, pop, page change and tab change reads its springs and timings from
- * here, so one choice changes the feel everywhere. [Classic] is QEFTO's motion until beta69, unchanged.
+ * here, so one choice changes the feel everywhere. [Classic] keeps the speeds QEFTO had until beta69.
+ *
+ * N-354 (2.1.0, the owner's "no bounce anywhere"): every spring here is critically damped (damping 1), so nothing
+ * overshoots; the three styles differ in speed and press depth only. Playful and Electric are retired.
  */
 enum class MotionStyle(
     val key: String,
@@ -46,16 +51,12 @@ enum class MotionStyle(
     val tabDamping: Float,
     val tabStiffness: Float,
 ) {
-    Classic("classic", "Classic", "Qefto's own: quick, a light bounce",
-        1f, 1_600f, 0.48f, 520f, 45, 0.86f, 300f, 18f, 460, 0.82f, 0.38f, 520f, 1f, 340f, 0.78f, 420f),
-    Playful("playful", "Playful", "Bouncy, a deeper press, springs that overshoot",
-        1.6f, 1_400f, 0.32f, 420f, 60, 0.6f, 260f, 28f, 560, 0.7f, 0.28f, 420f, 0.78f, 300f, 0.52f, 360f),
-    Calm("calm", "Calm", "Slow and soft, nothing bounces",
-        0.55f, 900f, 0.95f, 240f, 75, 1f, 140f, 12f, 720, 0.94f, 0.9f, 240f, 1f, 190f, 1f, 200f),
-    Crisp("crisp", "Crisp", "Fast and precise, settles at once",
-        0.8f, 2_600f, 0.82f, 1_000f, 26, 1f, 650f, 10f, 300, 0.9f, 0.75f, 900f, 1f, 620f, 0.92f, 820f),
-    Electric("electric", "Electric", "Snappy with a jolt, quick springs that buzz",
-        1.35f, 2_800f, 0.26f, 950f, 22, 0.48f, 720f, 22f, 280, 0.68f, 0.24f, 950f, 0.72f, 520f, 0.42f, 900f);
+    Classic("classic", "Classic", "Qefto's own: quick and smooth",
+        1f, 1_600f, 1f, 520f, 45, 1f, 300f, 18f, 460, 0.82f, 1f, 520f, 1f, 340f, 1f, 420f),
+    Calm("calm", "Calm", "Slower and softer",
+        0.55f, 900f, 1f, 240f, 75, 1f, 140f, 12f, 720, 0.94f, 1f, 240f, 1f, 190f, 1f, 200f),
+    Crisp("crisp", "Crisp", "Fast and precise",
+        0.8f, 2_600f, 1f, 1_000f, 26, 1f, 650f, 10f, 300, 0.9f, 1f, 900f, 1f, 620f, 1f, 820f);
 
     fun <T> release(): FiniteAnimationSpec<T> = spring(dampingRatio = releaseDamping, stiffness = releaseStiffness)
     fun <T> press(): FiniteAnimationSpec<T> = spring(dampingRatio = 1f, stiffness = pressStiffness)
@@ -75,7 +76,10 @@ enum class MotionStyle(
     /** A pressed control's resting scale for a [depth] tuned for Classic. */
     fun depth(depth: Float): Float = (1f - (1f - depth) * depthScale).coerceIn(0.8f, 1.05f)
 
-    companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Classic }
+    companion object {
+        /** N-354: Playful and Electric are retired; a saved "electric" reads as Crisp, anything else unknown as Classic. */
+        fun of(key: String?) = entries.firstOrNull { it.key == key } ?: if (key == "electric") Crisp else Classic
+    }
 }
 
 /**
@@ -91,6 +95,12 @@ const val FINE_SETTLE = 0.0002f
 /** A spring for a scale or a 0…1 share of a long way that settles without a last-frame jump ([FINE_SETTLE]). */
 fun fineSpring(dampingRatio: Float = 1f, stiffness: Float = androidx.compose.animation.core.Spring.StiffnessMedium): SpringSpec<Float> =
     spring(dampingRatio = dampingRatio, stiffness = stiffness, visibilityThreshold = FINE_SETTLE)
+
+/**
+ * N-354: the one ease-out curve for timed motion that has no spring (unslop's `references/tokens.md` › Motion,
+ * `cubic-bezier(0.22, 1, 0.36, 1)`): 120–180 ms for feedback, 160–220 ms for menus, 300–500 ms for entrances.
+ */
+val QeftoEase: Easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
 /**
  * Which icons QEFTO draws: its own, or Phosphor's (licenses/Phosphor-MIT.txt). 2.1.0 rc3 list, item 7 (owner, N-332):

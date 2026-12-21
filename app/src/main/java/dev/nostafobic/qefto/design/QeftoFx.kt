@@ -28,7 +28,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.max
 
@@ -54,6 +58,8 @@ class QeftoFx internal constructor(
     fun start() = play(FxKind.Sweep, 750, null)
     fun success() = play(FxKind.Success, 650, HapticFeedbackConstants.CONFIRM)
     fun failure() = play(FxKind.Failure, 400, HapticFeedbackConstants.REJECT)
+    /** N-354: success's buzz without its sweep, for a card that did something (the sweep is a send-like button's now, [SentFx]). */
+    fun confirm() = haptic(HapticFeedbackConstants.CONFIRM)
 
     private fun play(next: FxKind, millis: Int, feedback: Int?) {
         kind = next
@@ -67,6 +73,43 @@ class QeftoFx internal constructor(
     internal val isReduced get() = reduced
 }
 
+/**
+ * N-354 (5) (the owner, 2026-12-21, after the motion preview: "combine this effetcs, for buttons that are similar to
+ * send"): a send-like button's answer once the other side has it. [sent] plays [QeftoFx.success]'s sweep across the
+ * button and turns its label into a drawn check and [word] for [SENT_HOLD_MS], then back. Call it on the confirmed
+ * result only, never on the tap (`personal-app-standards`' rule on transfers). Hand it to [GlassButton]'s `sent`.
+ */
+@Stable
+class SentFx internal constructor(val fx: QeftoFx, val word: String, private val scope: CoroutineScope) {
+    /** Whether the button shows the check and [word] now. */
+    var showing by mutableStateOf(false)
+        private set
+    private var hold: Job? = null
+
+    fun sent() {
+        fx.success()
+        hold?.cancel()
+        showing = true
+        hold = scope.launch { delay(SENT_HOLD_MS); showing = false }
+    }
+
+    fun failure() = fx.failure()
+}
+
+@Composable
+fun rememberSentFx(word: String = "Sent"): SentFx {
+    val fx = rememberQeftoFx()
+    val scope = rememberCoroutineScope()
+    return remember(fx, scope, word) { SentFx(fx, word, scope) }
+}
+
+/** N-354: how long a sent button shows its check and word. */
+const val SENT_HOLD_MS = 1_500L
+/** N-354: how long a share sheet stays open after [SentFx.sent], so its sweep and check are seen (Back still closes it). */
+const val SENT_SHEET_MS = 1_200L
+/** N-354: the label's crossfade to the check and back. */
+internal const val SENT_FADE_MS = 150
+
 @Composable
 fun rememberQeftoFx(): QeftoFx {
     val scope = rememberCoroutineScope()
@@ -77,13 +120,21 @@ fun rememberQeftoFx(): QeftoFx {
 
 /**
  * Draws [fx] over this element, inside [shape] (beta35: it was drawn as a rectangle, so its corners showed past a
- * rounded card). Animated values are read in draw/layer lambdas only.
+ * rounded card). Animated values are read in draw/layer lambdas only. [button]: the fill it's drawn on, for a filled
+ * button ([SentFx] on [GlassButton]).
  */
-fun Modifier.qeftoFx(fx: QeftoFx, shape: Shape = RectangleShape): Modifier = composed {
+fun Modifier.qeftoFx(fx: QeftoFx, shape: Shape = RectangleShape, button: Color? = null): Modifier = composed {
     val p = LocalPalette.current
-    // Screen lightens; on the light theme effects are painted over instead, more softly.
-    val blend = if (p.dark) BlendMode.Screen else BlendMode.SrcOver
-    val spectrum = listOf(p.rose, p.violet, p.blue, p.green)
+    // Screen lightens; on the light theme effects are painted over instead, more softly. N-354: on a filled button
+    // they're always painted over: Screen shows nothing on a white button (Dark's) and little on a mid-tone one
+    // (Linen's blue). On a mid-tone fill the colours are lifted toward white first, so the band reads as light passing
+    // over (the light themes' own rose, violet, blue and green are deep, and looked like a shadow there); on black
+    // they keep their colour, and on a light fill they tint it.
+    val blend = if (p.dark && button == null) BlendMode.Screen else BlendMode.SrcOver
+    val spectrum = listOf(p.rose, p.violet, p.blue, p.green).let { colours ->
+        val lift = button?.luminance()?.let { if (it >= BUTTON_LIGHT) 0f else (it / BUTTON_MID).coerceAtMost(1f) * BAND_LIFT } ?: 0f
+        if (lift > 0f) colours.map { lerp(it, Color.White, lift) } else colours
+    }
     Modifier.qeftoFxDraw(fx, p, blend, spectrum, shape)
 }
 
@@ -123,7 +174,8 @@ private fun DrawScope.effect(fx: QeftoFx, p: QeftoPalette, blend: BlendMode, spe
                 val band = max(w, h) * 0.45f
                 val x = -band + (w + band * 2) * t
                 val colors = if (fx.kind == FxKind.Success) spectrum else listOf(p.ink, p.secondary)
-                val peak = if (fx.kind == FxKind.Success) (if (p.dark) 0.34f else 0.14f) else (if (p.dark) 0.22f else 0.10f)
+                // N-354: Success is only a send-like button's now ([SUCCESS_ON_BUTTON]); rc11's card-wide one was 0.34 / 0.14.
+                val peak = if (fx.kind == FxKind.Success) SUCCESS_ON_BUTTON else (if (p.dark) 0.22f else 0.10f)
                 // Soft edges: the band fades in from clear and back out on both sides.
                 drawRect(
                     Brush.linearGradient(
@@ -147,6 +199,16 @@ private fun DrawScope.effect(fx: QeftoFx, p: QeftoPalette, blend: BlendMode, spe
             }
         }
 }
+
+/** N-354: the success sweep's peak, painted over a send-like button in every theme (NoBounceTest checks it reads). */
+internal const val SUCCESS_ON_BUTTON = 0.4f
+/**
+ * N-354: a button fill at least [BUTTON_LIGHT] light keeps the band's own colours; a darker one gets them lifted toward
+ * white, [BAND_LIFT] of the way from a luminance of [BUTTON_MID] up, less on darker fills, none on black.
+ */
+private const val BUTTON_LIGHT = 0.6f
+private const val BUTTON_MID = 0.12f
+private const val BAND_LIFT = 0.55f
 
 /**
  * A fade for AnimatedVisibility / AnimatedContent content that keeps shadows whole (beta37). Their own fadeIn and

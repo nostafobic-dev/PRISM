@@ -73,7 +73,7 @@ object QeftoMotion {
      * to FINE_SETTLE: with Compose's 0.01 a 0.97 press stopped its bounce back a third of the way into it and jumped.
      */
     val pressIn get() = QeftoStyle.motion.finePress()
-    /** …coming back overshoots a touch, like iOS 27's liquid glass. */
+    /** …coming back on the style's release spring (it overshot a touch until N-354; now it settles without). */
     val pressOut get() = QeftoStyle.motion.fineRelease()
 }
 

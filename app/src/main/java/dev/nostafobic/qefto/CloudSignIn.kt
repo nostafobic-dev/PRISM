@@ -146,10 +146,10 @@ internal fun CloudSetup(cloud: Cloud, phase: CloudPhase) {
             contentKey = { it::class },
             transitionSpec = {
                 val forward = stepOrder(targetState) >= stepOrder(initialState)
-                (slideInHorizontally(spring(dampingRatio = 0.86f, stiffness = 380f)) { if (forward) it / 3 else -it / 3 } +
+                (slideInHorizontally(spring(dampingRatio = 1f, stiffness = 380f)) { if (forward) it / 3 else -it / 3 } +
                     fadeIn(tween(220, delayMillis = 40))) togetherWith
                     (slideOutHorizontally(tween(200)) { if (forward) -it / 4 else it / 4 } + fadeOut(tween(140))) using
-                    SizeTransform(clip = false) { _, _ -> spring(dampingRatio = 0.9f, stiffness = 420f) }
+                    SizeTransform(clip = false) { _, _ -> spring(dampingRatio = 1f, stiffness = 420f) }
             },
             label = "Cloud setup step",
         ) { phase -> Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) { SetupStep(cloud, phase) { consent = true } } }

@@ -88,8 +88,8 @@ internal fun BoxScope.OpeningRing(opening: Opening) {
     val motion = rememberInfiniteTransition(label = "Opening")
     val spin = motion.animateFloat(0f, 360f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "Spin")
     val breathe = motion.animateFloat(0.92f, 1.06f, infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "Breathe")
-    val fill = animateFloatAsState(if (opening.done) 1f else opening.fraction ?: 0f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.9f, stiffness = 300f), label = "Fill")
-    val tick = animateFloatAsState(if (opening.done) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 520f), label = "Tick")
+    val fill = animateFloatAsState(if (opening.done) 1f else opening.fraction ?: 0f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 300f), label = "Fill")
+    val tick = animateFloatAsState(if (opening.done) 1f else 0f, spring(dampingRatio = 1f, stiffness = 520f), label = "Tick")
     val accent = QeftoColors.Accent
     val track = Color.White.copy(alpha = 0.22f)
     val known = opening.fraction != null || opening.done
@@ -120,7 +120,7 @@ internal fun OpeningBar(opening: Opening, modifier: Modifier = Modifier) {
     val reduced = rememberReducedMotion()
     val motion = rememberInfiniteTransition(label = "Opening bar")
     val run = motion.animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "Run")
-    val fill = animateFloatAsState(if (opening.done) 1f else opening.fraction ?: 0f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.9f, stiffness = 300f), label = "Fill")
+    val fill = animateFloatAsState(if (opening.done) 1f else opening.fraction ?: 0f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 300f), label = "Fill")
     val accent = QeftoColors.Accent
     val known = opening.fraction != null || opening.done
     val shape = RoundedCornerShape(50)

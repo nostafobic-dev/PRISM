@@ -149,7 +149,7 @@ fun QeftoScaffold(
                     ) { face ->
                         // -1 … 0 … 1: where this face is in the turn. Both faces are drawn while it runs.
                         val position by transition.animateFloat(
-                            transitionSpec = { if (reduced || instantTurn()) snap() else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.9f, stiffness = 230f) },
+                            transitionSpec = { if (reduced || instantTurn()) snap() else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 230f) },
                             label = "Side turn",
                         ) { state ->
                             when (state) {
@@ -199,7 +199,7 @@ fun QeftoScaffold(
 @Composable
 private fun SideFace(page: Destination, reduced: Boolean, swipe: dev.nostafobic.qefto.design.PageSwipe?, content: @Composable (Destination) -> Unit) {
     val arrive = remember { Animatable(if (reduced) 1f else 0f) }
-    LaunchedEffect(Unit) { arrive.animateTo(1f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.9f, stiffness = 420f)) }
+    LaunchedEffect(Unit) { arrive.animateTo(1f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 420f)) }
     // rc22: the face's own fade times this rise's, for the see-through cards' frost (LocalPageShown).
     val outer = dev.nostafobic.qefto.design.LocalPageShown.current
     val shown = remember(outer) { { outer() * (0.35f + 0.65f * arrive.value) } }
@@ -251,7 +251,7 @@ private fun BoxScope.Chrome(
             .widthIn(max = 640.dp).fillMaxWidth().height(TopBarHeight),
         // beta37: no clipping and a per-drawing fade (shadowSafeFade), so shadows stay whole while bars swap.
         transitionSpec = {
-            androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.8f, stiffness = 500f)) { -it / 2 } togetherWith
+            androidx.compose.animation.slideInVertically(spring(dampingRatio = 1f, stiffness = 500f)) { -it / 2 } togetherWith
                 androidx.compose.animation.slideOutVertically { -it / 3 } using androidx.compose.animation.SizeTransform(clip = false)
         },
         label = "Top bar",
@@ -277,7 +277,7 @@ private fun BoxScope.Chrome(
     androidx.compose.animation.AnimatedVisibility(mini != null,
         Modifier.align(Alignment.BottomCenter).windowInsetsPadding(dev.nostafobic.qefto.design.steadyNavigationBars)
             .padding(start = QeftoSpace.l, end = QeftoSpace.l, bottom = TabBarClearance - QeftoSpace.s).widthIn(max = 560.dp),
-        enter = androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.7f, stiffness = 380f)) { it } + androidx.compose.animation.fadeIn(),
+        enter = androidx.compose.animation.slideInVertically(spring(dampingRatio = 1f, stiffness = 380f)) { it } + androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.slideOutVertically(spring(dampingRatio = 1f, stiffness = 500f)) { it } + androidx.compose.animation.fadeOut(),
     ) { shown.value?.invoke(Modifier) }
     // 2.0.1 part 5 (item 12): a tip rises out of the tab bar the same way, above the mini player when one shows, and
@@ -287,7 +287,7 @@ private fun BoxScope.Chrome(
     androidx.compose.animation.AnimatedVisibility(tip != null && bars.bottom == null,
         Modifier.align(Alignment.BottomCenter).windowInsetsPadding(dev.nostafobic.qefto.design.steadyNavigationBars)
             .padding(start = QeftoSpace.l, end = QeftoSpace.l, bottom = TabBarClearance - QeftoSpace.s + if (mini != null) MiniRoom else 0.dp).widthIn(max = 560.dp),
-        enter = androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.8f, stiffness = 380f)) { it / 2 } + androidx.compose.animation.fadeIn(),
+        enter = androidx.compose.animation.slideInVertically(spring(dampingRatio = 1f, stiffness = 380f)) { it / 2 } + androidx.compose.animation.fadeIn(),
         exit = androidx.compose.animation.slideOutVertically(spring(dampingRatio = 1f, stiffness = 500f)) { it / 2 } + androidx.compose.animation.fadeOut(),
     ) { tipShown.value?.invoke(Modifier) }
     // A page's own bottom bar (beta22) rises in place of the tab bar.
@@ -296,7 +296,7 @@ private fun BoxScope.Chrome(
         modifier = Modifier.align(Alignment.BottomCenter).windowInsetsPadding(dev.nostafobic.qefto.design.steadyNavigationBars)
             .padding(horizontal = QeftoSpace.l, vertical = QeftoSpace.m).widthIn(max = 560.dp).fillMaxWidth(),
         transitionSpec = {
-            androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.74f, stiffness = 420f)) { it } togetherWith
+            androidx.compose.animation.slideInVertically(spring(dampingRatio = 1f, stiffness = 420f)) { it } togetherWith
                 androidx.compose.animation.slideOutVertically { it } using androidx.compose.animation.SizeTransform(clip = false)
         },
         label = "Bottom bar",

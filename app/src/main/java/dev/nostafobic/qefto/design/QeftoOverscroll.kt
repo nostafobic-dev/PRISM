@@ -221,7 +221,7 @@ private class QeftoOverscroll : OverscrollEffect {
             return
         }
         if (pull != 0f) {
-            AnimationState(pull).animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 420f)) { pull = value }
+            AnimationState(pull).animateTo(0f, spring(dampingRatio = 1f, stiffness = 420f)) { pull = value }
             pull = 0f
         }
         ticked = false
@@ -232,7 +232,7 @@ private class QeftoOverscroll : OverscrollEffect {
     /** Opens the gap a little, runs [refresh] while the mark turns ([MIN_LOOPS] beats at least), then closes it. */
     private suspend fun hold(refresh: PullRefresh) {
         try {
-            AnimationState(pull).animateTo(holdRaw(limit * 0.62f), spring(dampingRatio = 0.9f, stiffness = 500f)) { pull = value }
+            AnimationState(pull).animateTo(holdRaw(limit * 0.62f), spring(dampingRatio = 1f, stiffness = 500f)) { pull = value }
             refresh.start()
             withTimeoutOrNull(20_000) {
                 kotlinx.coroutines.coroutineScope {
@@ -262,7 +262,7 @@ private class QeftoOverscroll : OverscrollEffect {
             // The page fades back in, with what's new, as the gap closes.
             kotlinx.coroutines.coroutineScope {
                 launch { if (veil < 1f) AnimationState(veil).animateTo(1f, tween(420, easing = FastOutSlowInEasing)) { veil = value } }
-                if (pull != 0f) AnimationState(pull).animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 420f)) { pull = value }
+                if (pull != 0f) AnimationState(pull).animateTo(0f, spring(dampingRatio = 1f, stiffness = 420f)) { pull = value }
             }
         } finally {
             // Also when the page goes away mid-refresh: never left "refreshing".

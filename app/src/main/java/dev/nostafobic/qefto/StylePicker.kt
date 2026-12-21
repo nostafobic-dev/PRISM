@@ -109,7 +109,7 @@ private fun Header(label: String, chosen: String) = dev.nostafobic.qefto.design.
 /** A chip's frame: a ring that springs in when chosen, like the theme chips. */
 @Composable
 private fun Frame(chosen: Boolean, modifier: Modifier, description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
-    val ring by animateFloatAsState(if (chosen) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 600f), label = "Chosen")
+    val ring by animateFloatAsState(if (chosen) 1f else 0f, spring(dampingRatio = 1f, stiffness = 600f), label = "Chosen")
     val edge = QeftoColors.White
     val shape = RoundedCornerShape(16.dp)
     Box(

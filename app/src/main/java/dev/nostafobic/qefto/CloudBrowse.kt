@@ -252,10 +252,8 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
     gridTouch = touch
     // 2.0.1 part 5 (item 21): the picture on show stays in view behind the viewer.
     ViewerFollow(touch)
-    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        if (touch.opened != null) scope.launch { touch.landing.snapTo(1.08f); touch.landing.animateTo(1f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.5f, stiffness = 320f)) }
-        onPauseOrDispose { }
-    }
+    // N-354: the tile a picture closed into no longer swells to 108 % and springs back when the page comes back; it is
+    // simply there, in the frame the picture lands.
     val cloudStars by cloud.stars.ids.collectAsState()
     LaunchedEffect(cloud) { cloud.stars.load() }
     val tools = when {

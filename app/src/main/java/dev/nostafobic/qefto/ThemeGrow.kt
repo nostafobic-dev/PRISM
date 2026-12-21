@@ -147,7 +147,7 @@ internal const val THEME_GROW_LIFT = 1.6f
 
 /**
  * Where the card (and the hole it opens) is on a [screen]: [lift] 0 is the picked card [from], 1 the middle at
- * [THEME_GROW_LIFT] times its size (a spring's overshoot carries it a little past); [open] 0 is there, 1 the whole
+ * [THEME_GROW_LIFT] times its size (N-354: its spring no longer carries it past); [open] 0 is there, 1 the whole
  * screen.
  */
 internal fun themeGrowRect(from: Rect, screen: Size, lift: Float, open: Float): Rect {
@@ -173,8 +173,8 @@ internal const val THEME_GROW_FACE_GONE = 0.34f
 /** 2.1.0 rc3 list part 6: the longest the picture of the old theme may take (a frame or two on a phone). */
 internal const val THEME_GROW_PICTURE_MS = 400L
 
-/** The lift's spring: to the middle, a little past and back. */
-internal val ThemeLiftSpring = spring<Float>(dampingRatio = 0.55f, stiffness = 300f)
+/** The lift's spring: to the middle (N-354: no longer a little past and back). */
+internal val ThemeLiftSpring = spring<Float>(dampingRatio = 1f, stiffness = 300f)
 
 /**
  * The theme grow's window while it runs ([ThemeGrowWindow]), then the new theme's app icon offered over the page, if

@@ -245,7 +245,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                     HubStatus.Attention -> QeftoColors.Fault
                 }, status)
                 AnimatedContent(status, Modifier.weight(1f), transitionSpec = {
-                    (slideInVertically(spring(dampingRatio = 0.85f, stiffness = 420f)) { it / 3 } + fadeIn(tween(200, delayMillis = 40))) togetherWith
+                    (slideInVertically(spring(dampingRatio = 1f, stiffness = 420f)) { it / 3 } + fadeIn(tween(200, delayMillis = 40))) togetherWith
                         (slideOutVertically(tween(160)) { -it / 4 } + fadeOut(tween(120))) using androidx.compose.animation.SizeTransform(clip = false)
                 }, label = "Hub status") { shown ->
                     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
@@ -265,7 +265,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                     }
                 }
                 AnimatedContent(status == HubStatus.Off, transitionSpec = {
-                    (scaleIn(dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.6f, stiffness = 520f), initialScale = 0.8f) + fadeIn(tween(160))) togetherWith
+                    (scaleIn(dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 520f), initialScale = 0.8f) + fadeIn(tween(160))) togetherWith
                         (scaleOut(tween(140), targetScale = 0.85f) + fadeOut(tween(120))) using androidx.compose.animation.SizeTransform(clip = false)
                 }, label = "Hub switch") { off ->
                     when {
@@ -279,7 +279,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
                 }
             }
             androidx.compose.animation.AnimatedVisibility(link == null && snapshot.urls.isNotEmpty(),
-                enter = expandVertically(spring(dampingRatio = 0.9f, stiffness = 380f)) + fadeIn(tween(220, delayMillis = 80)),
+                enter = expandVertically(spring(dampingRatio = 1f, stiffness = 380f)) + fadeIn(tween(220, delayMillis = 80)),
                 exit = shrinkVertically(tween(220)) + fadeOut(tween(140))) {
                 FlowRowSpaced {
                     // 2.0.1 part 4 (item 18): the hub's name first, while it has one; the addresses always work.
@@ -292,7 +292,7 @@ private fun HubHome(snapshot: HubSnapshot, open: (HubInner) -> Unit, notificatio
             if (link == null) {
                 GlassDivider()
                 AnimatedContent(snapshot.running, transitionSpec = {
-                    (fadeIn(tween(220, delayMillis = 60)) + expandVertically(spring(dampingRatio = 0.9f, stiffness = 380f))) togetherWith
+                    (fadeIn(tween(220, delayMillis = 60)) + expandVertically(spring(dampingRatio = 1f, stiffness = 380f))) togetherWith
                         (fadeOut(tween(120)) + shrinkVertically(tween(200))) using androidx.compose.animation.SizeTransform(clip = false)
                 }, label = "Connect") { hosting ->
                     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
@@ -376,7 +376,7 @@ internal fun PairSheet(snapshot: HubSnapshot, onClose: () -> Unit) {
             now = System.currentTimeMillis()
             val current = code
             val status = current?.let { access.status("pair", it.code) }
-            if (status == CodeStatus.Used) { paired++; refused = false; oldPhone = false; fx.success() }
+            if (status == CodeStatus.Used) { paired++; refused = false; oldPhone = false; fx.confirm() }
             if (status == CodeStatus.Refused) refused = true
             if (access.oldPhoneAt >= opened) oldPhone = true
             if (current == null || status != CodeStatus.Active) code = access.issue("pair")
@@ -671,13 +671,15 @@ private fun ClipboardPage(snapshot: HubSnapshot, model: HubViewModel, back: (() 
     val context = LocalContext.current
     val toast = LocalToast.current
     var text by rememberSaveable { mutableStateOf("") }
+    val sent = dev.nostafobic.qefto.design.rememberSentFx("Sent")
     QeftoPage {
         LargeTitle(title, onBack = back, intro = PageIntro("hub.clipboard", "Send text and links between this phone and paired browsers. Cleared when the hub stops."))
         GlassPanel {
             GlassField(text, { text = it.take(HubBoard.MAX_CHARS) }, label = "Text or link", placeholder = "Type or paste here", singleLine = false)
             dev.nostafobic.qefto.design.ButtonRow {
-                GlassButton("Send", { if (model.postClip(text)) { text = ""; toast.show("Shared with paired devices") } }, Modifier.weight(1f),
-                    icon = R.drawable.ic_link, kind = ButtonKind.Primary, enabled = text.isNotBlank())
+                // N-354: once the hub has it, the sweep and "Sent" on the button.
+                GlassButton("Send", { if (model.postClip(text)) { text = ""; sent.sent(); toast.show("Shared with paired devices") } }, Modifier.weight(1f),
+                    icon = R.drawable.ic_link, kind = ButtonKind.Primary, enabled = text.isNotBlank(), sent = sent)
                 GlassButton("Paste", {
                     context.getSystemService(android.content.ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.coerceToText(context)
                         ?.toString()?.let { text = it.take(HubBoard.MAX_CHARS) }

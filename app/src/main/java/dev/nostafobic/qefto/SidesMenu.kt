@@ -191,7 +191,7 @@ private fun easeOutBack(t: Float): Float {
  * out, with interaction and motion graphics").
  *
  * - **Opening** (hold the logo): the glyph leaves the top bar on a swinging curve with a twirl and unfolds piece by
- *   piece, each twisting into place and overshooting a little before it settles.
+ *   piece, each twisting into place (N-354: settling without overshooting).
  * - **Choosing**: keep the finger down and slide onto a side, or touch the open logo and slide: the piece under the
  *   finger lifts out and grows while the others make way, with a tick per piece; letting go on it picks it. A plain
  *   tap on a piece or its name picks it too. The grey mark travels to the chosen piece, ticking at each step.
@@ -233,7 +233,7 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
         if (state.open) {
             from = current.ordinal; chosen = null; hovered = null; travel.snapTo(0f); pull.snapTo(Offset.Zero)
             var locked = false
-            progress.animateTo(1f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.6f, stiffness = 150f)) {
+            progress.animateTo(1f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 150f)) {
                 if (!locked && value > 0.97f) { locked = true; QeftoHaptics.tick(view) }
             }
         } else {
@@ -244,8 +244,8 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             // no landing tick (it buzzed under the opening's end).
             if (progress.value == 0f && pull.value == Offset.Zero) return@LaunchedEffect
             var home = false
-            launch { pull.animateTo(Offset.Zero, spring(dampingRatio = 0.9f, stiffness = 300f)) }
-            progress.animateTo(0f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.82f, stiffness = 210f)) {
+            launch { pull.animateTo(Offset.Zero, spring(dampingRatio = 1f, stiffness = 300f)) }
+            progress.animateTo(0f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 210f)) {
                 if (!home && value < 0.05f) { home = true; QeftoHaptics.land(view) }
             }
         }
@@ -294,7 +294,7 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             val t = p().coerceIn(0f, 1f)
             val u = 1f - t
             val onCurve = start * (u * u) + control * (2f * u * t) + middle * (t * t)
-            // Past 1 (the spring's overshoot) it keeps going a touch beyond the middle, then comes back.
+            // Past 1 (a spring's overshoot; none since N-354) it would keep going a touch beyond the middle, then come back.
             val beyond = (middle - control) * ((p() - 1f).coerceAtLeast(0f) * 0.3f)
             return onCurve + beyond + (lean.value + pull.value) * t
         }
@@ -352,14 +352,14 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             if (k == hovered) return
             hovered = k
             if (k != null) QeftoHaptics.tick(view)
-            lifts.forEachIndexed { i, a -> scope.launch { a.animateTo(if (i == k) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 420f)) } }
+            lifts.forEachIndexed { i, a -> scope.launch { a.animateTo(if (i == k) 1f else 0f, spring(dampingRatio = 1f, stiffness = 420f)) } }
         }
         fun leanTo(at: Offset?) {
             val target = if (at == null) Offset.Zero else ((at - centre()) * 0.05f).let { o ->
                 val max = big * 0.06f
                 if (o.getDistance() > max) o * (max / o.getDistance()) else o
             }
-            scope.launch { lean.animateTo(target, spring(dampingRatio = 0.7f, stiffness = 260f)) }
+            scope.launch { lean.animateTo(target, spring(dampingRatio = 1f, stiffness = 260f)) }
         }
         fun choose(k: Int) {
             if (chosen != null || !state.open) return
@@ -494,8 +494,8 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                                 // Let go of the real-time zoom: far enough folds it home, otherwise it springs open.
                                 progress.value < 0.72f -> state.open = false
                                 else -> scope.launch {
-                                    launch { pull.animateTo(Offset.Zero, spring(dampingRatio = 0.6f, stiffness = 260f)) }
-                                    progress.animateTo(1f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.6f, stiffness = 220f))
+                                    launch { pull.animateTo(Offset.Zero, spring(dampingRatio = 1f, stiffness = 260f)) }
+                                    progress.animateTo(1f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 220f))
                                 }
                             }
                             break

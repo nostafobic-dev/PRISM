@@ -63,6 +63,10 @@ import kotlin.math.roundToInt
  * the new dip with a splash: the dip sinks and wobbles, a ripple runs out along the bar's edge, a ring spreads, the
  * ball squashes and settles, and the tab's icon pops in and lights up. With reduced motion it just moves.
  *
+ * N-354 (2.1.0, the owner's "no bounce anywhere"): the landing is gone (splash, ripple, squash, the flash, the icon's
+ * pop from 30 %). The ball still rolls on the motion style's spring (no overshoot), stretches with its tail on the way
+ * and follows a drag; it arrives round and still, and the new icon fades in over a short 0.9 → 1 grow.
+ *
  * beta89 (owner, from the bucket list: the ball "should take the theme's own colour"): each tab had a colour of its
  * own from the theme's palette; beta94 (owner): every tab the theme's accent, as on the Glass tab bar ([meniscusColours]).
  */
@@ -107,11 +111,8 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
             }
         }
         LaunchedEffect(index, width) {
-            val moved = drop.lastIndex != index
-            drop.lastIndex = index
             drop.from = x.value; drop.to = centre(index)
             x.animateTo(centre(index), if (reduced) snap() else motion.tab())
-            if (moved && !reduced) drop.land(x.value)
         }
         // The tab under the ball, as it rolls or is dragged: a tick each time it changes.
         fun nearest(at: Float) = if (tabs.size > 1) ((at - gap) / spacing).roundToInt().coerceIn(0, tabs.lastIndex) else 0
@@ -137,11 +138,7 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
                     val n = nearest(x.value).coerceIn(0, now.lastIndex)
                     drop.dragSpeed = 0f
                     drop.from = x.value; drop.to = centre(n)
-                    // Let go over the tab already chosen: it still lands, with its splash.
-                    if (now[n].key == latestSelected.value) scope.launch {
-                        x.animateTo(centre(n), if (reduced) snap() else motion.tab())
-                        if (!reduced) drop.land(x.value)
-                    } else scope.launch { x.animateTo(centre(n), if (reduced) snap() else motion.tab()) }
+                    scope.launch { x.animateTo(centre(n), if (reduced) snap() else motion.tab()) }
                     if (now[n].key != latestSelected.value) { QeftoHaptics.select(view); latestSelect.value(now[n].key) }
                 },
                 onDragCancel = { drop.dragSpeed = 0f; scope.launch { x.animateTo(centre(latestIndex.value), motion.tab()) } },
@@ -157,12 +154,11 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
         val (rimTop, rimBottom) = chromeRim(p.copy(dark = true))
         Canvas(Modifier.fillMaxSize().frostPin(frost)) {
             val bx = x.value
-            val t = drop.land.value
             val ball = colourAt(bx)
             // The glow under the bar, where the ball is.
             drawCircle(Brush.radialGradient(listOf(ball.copy(alpha = 0.32f), Color.Transparent), Offset(bx, top + barH), ballR * 3.2f),
                 ballR * 3.2f, Offset(bx, top + barH))
-            val shape = meniscus(width, top, barH, bx, ballR, depthScale = 1f + 0.12f * splash(t), ripple = ripple(drop.landAt, t, width, barH, ballR))
+            val shape = meniscus(width, top, barH, bx, ballR)
             if (frost != null) {
                 drawFrost(frost, shape, bar.copy(alpha = MENISCUS_WASH))
                 clipPath(shape) {
@@ -207,11 +203,10 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
         Box(
             Modifier.offset { IntOffset((x.value - ballR).roundToInt(), (top - ballR + with(density) { 1.dp.toPx() }).roundToInt()) }
                 .graphicsLayer {
-                    // Stretched along the way it goes; squashed as it lands, then settling.
+                    // Stretched along the way it goes, round again as it arrives (N-354: no squash on landing).
                     val stretch = if (reduced) 0f else drop.stretch(x.value, slot)
-                    val bump = splash(drop.land.value)
-                    scaleX = (1f + 0.14f * stretch) * (1f + 0.06f * bump)
-                    scaleY = (1f - 0.08f * stretch) * (1f - 0.07f * bump)
+                    scaleX = 1f + 0.14f * stretch
+                    scaleY = 1f - 0.08f * stretch
                 }
                 .size(BallSize)
                 .graphicsLayer {
@@ -224,26 +219,22 @@ fun MeniscusTabBar(tabs: List<GlassTab>, selected: String, onSelect: (String) ->
         ) {
             // beta76 (owner's crash log): the changing icon carries its own drawable. It used to look its key up in the tabs,
             // which crashed when the side changed while the old side's icon was still going.
-            // beta78 (owner): each tab's icon pops in (from small, past its size, settling) instead of fading.
+            // beta78 (owner): each tab's icon popped in (from small, past its size, settling). N-354: it fades in over a
+            // short grow from 90 % on unslop's curve, without passing its size.
             val shownColour = colours[shownIndex.coerceIn(0, tabs.lastIndex) % colours.size]
             val onBall = if (shownIndex % colours.size == 0) p.onAccent else meniscusInk(shownColour)
             androidx.compose.animation.AnimatedContent(Triple(shownIcon.key, shownIcon.icon, onBall), transitionSpec = {
                 if (reduced) androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(90)) togetherWith
                     androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(90))
-                // beta98: the pop takes the Motion style's spring.
-                else (androidx.compose.animation.scaleIn(motion.pop(), initialScale = 0.3f) +
-                    androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(80))) togetherWith
+                else (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(BALL_ICON_FADE_MS)) +
+                    androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(BALL_ICON_GROW_MS, easing = QeftoEase),
+                        initialScale = 0.9f)) togetherWith
                     (androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(100), targetScale = 0.5f) +
                         androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100)))
             }, contentAlignment = Alignment.Center, label = "Ball icon") { (_, icon, onBall) ->
-                // As it lands the icon grows a little more and settles with the ball. 2.1.0 part 4 (N8): filled, as the
-                // selected tab's icon is (with a Phosphor style); the quiet tabs keep their lines.
-                QeftoIcon(icon, null, size = 24.dp, tint = onBall, filled = true,
-                    modifier = Modifier.graphicsLayer { val pop = 1f + 0.1f * splash(drop.land.value).coerceAtLeast(0f); scaleX = pop; scaleY = pop })
+                // 2.1.0 part 4 (N8): filled, as the selected tab's icon is (with a Phosphor style); the quiet tabs keep their lines.
+                QeftoIcon(icon, null, size = 24.dp, tint = onBall, filled = true)
             }
-            // The landing lights it up for a moment.
-            Box(Modifier.matchParentSize().graphicsLayer { val t = drop.land.value; alpha = if (t >= 1f) 0f else 0.3f * (t * 6f).coerceAtMost(1f) * (1f - t) * (1f - t) }
-                .background(Color.White, CircleShape))
         }
         Box(Modifier.offset { IntOffset((x.value - slot / 2f).roundToInt(), (top + barH - with(density) { 22.dp.toPx() }).roundToInt()) }
             .size(with(density) { slot.toDp() }, 18.dp), contentAlignment = Alignment.Center) {
@@ -291,11 +282,10 @@ private val Rise = 26.dp
  * last tab it sat beside the ball and left a lump of bar next to it. Now the dip always sits under the ball, and near
  * an end the top edge is whichever is lower, the dip or the rounded end, blended so the two meet without a crease.
  */
-internal fun meniscus(width: Float, top: Float, height: Float, bx: Float, ballR: Float, depthScale: Float = 1f,
-    ripple: ((Float) -> Float)? = null): Path {
+internal fun meniscus(width: Float, top: Float, height: Float, bx: Float, ballR: Float): Path {
     val radius = height / 2f
-    val edge = meniscusEdge(width, height, bx, ballR, depthScale)
-    fun y(x: Float) = top + edge(x) - (ripple?.invoke(x) ?: 0f)
+    val edge = meniscusEdge(width, height, bx, ballR)
+    fun y(x: Float) = top + edge(x)
     return Path().apply {
         moveTo(0f, y(0f))
         var x = 0f
@@ -309,10 +299,10 @@ internal fun meniscus(width: Float, top: Float, height: Float, bx: Float, ballR:
 }
 
 /** How far below the bar's top its edge is at each x: 0 on the flat top, the dip under the ball, the rounded ends. */
-internal fun meniscusEdge(width: Float, height: Float, bx: Float, ballR: Float, depthScale: Float = 1f): (Float) -> Float {
+internal fun meniscusEdge(width: Float, height: Float, bx: Float, ballR: Float): (Float) -> Float {
     val radius = height / 2f
     // A little wider and deeper than the ball, so a thin gap of page shows all round it.
-    val depth = ballR * 1.28f * depthScale
+    val depth = ballR * 1.28f
     val spread = ballR * 1.45f
     val blend = radius * 0.35f
     fun end(x: Float): Float {
@@ -336,17 +326,14 @@ internal fun meniscusEdge(width: Float, height: Float, bx: Float, ballR: Float, 
 
 /**
  * The ball's water-drop motion (beta78). [from]/[to]: the trip it's on, so it stretches most half-way; [dragSpeed]: a
- * finger's speed while dragging it; [land]: 0 → 1 over a landing's splash, at [landAt].
+ * finger's speed while dragging it. N-354: its landing (splash, ripple, squash) is gone.
  */
 @androidx.compose.runtime.Stable
 private class Drop {
-    var lastIndex = -1
     var from = 0f
     var to = 0f
     var dragSpeed by androidx.compose.runtime.mutableFloatStateOf(0f)
     var lastDragAt by androidx.compose.runtime.mutableLongStateOf(0L)
-    var landAt = 0f
-    val land = Animatable(1f)
 
     /** Which way it's going: +1 right, -1 left. */
     val heading get() = if (dragSpeed != 0f) kotlin.math.sign(dragSpeed) else if (to >= from) 1f else -1f
@@ -369,28 +356,6 @@ private class Drop {
         lastDragAt = time
         dragSpeed = dragSpeed * 0.5f + (dx / dt) * 0.5f
     }
-
-    suspend fun land(at: Float) {
-        landAt = at
-        land.snapTo(0f)
-        land.animateTo(1f, androidx.compose.animation.core.tween(LAND_MS, easing = androidx.compose.animation.core.LinearEasing))
-    }
-}
-
-/** A landing's bounce over its splash, 0 → 1: down first, then back up past rest and settling (0 when done). */
-private fun splash(t: Float): Float = if (t >= 1f) 0f else kotlin.math.sin(t * Math.PI.toFloat() * 2.5f) * (1f - t) * (1f - t)
-
-/**
- * The ripple a landing sends along the bar's top edge: two crests running out from [at], lower as they go. Returns how
- * far the edge rises at each x (0 once it's over).
- */
-private fun ripple(at: Float, t: Float, width: Float, barH: Float, ballR: Float): ((Float) -> Float)? {
-    if (t >= 1f) return null
-    val reach = ballR * 1.7f + t * width * 0.32f
-    // It rises over the first part of the splash instead of appearing at full height (beta79: no jump).
-    val height = barH * 0.05f * (t * 5f).coerceAtMost(1f) * (1f - t) * (1f - t)
-    val wide = ballR * 0.55f
-    return { x -> val d = (abs(x - at) - reach) / wide; height * exp(-d * d) }
 }
 
 /** The drop's tail behind the ball at ([bx], [cy]): a taper back from the ball, longer the more it's stretched. */
@@ -406,5 +371,6 @@ private fun dropTail(bx: Float, cy: Float, r: Float, stretch: Float, heading: Fl
     }
 }
 
-/** How long a landing's splash lasts (beta79: shorter and calmer than beta78's 780 ms). */
-private const val LAND_MS = 520
+/** N-354: the ball's new icon fades in over [BALL_ICON_FADE_MS] while it grows from 90 % over [BALL_ICON_GROW_MS]. */
+private const val BALL_ICON_FADE_MS = 120
+private const val BALL_ICON_GROW_MS = 160

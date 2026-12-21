@@ -78,6 +78,7 @@ class ShareActivity : ComponentActivity() {
             var audio by rememberSaveable { mutableStateOf(false) }
             var error by remember { mutableStateOf("") }
             val fx = rememberQeftoFx()
+            val queued = dev.nostafobic.qefto.design.rememberSentFx("Queued")
             QeftoTheme(glass = GlassStyle(prefs.glassIntensity), look = dev.nostafobic.qefto.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
                 Column(
                     Modifier.fillMaxWidth().glass(RoundedCornerShape(QeftoRadius.sheet), GlassStyle.Tinted).qeftoFx(fx, RoundedCornerShape(QeftoRadius.sheet)).padding(QeftoSpace.xl),
@@ -100,14 +101,15 @@ class ShareActivity : ComponentActivity() {
                             emptyList(), destination)
                         val job = store.enqueue(plan)
                         runCatching { DownloadService.start(this@ShareActivity) }.onSuccess {
-                            fx.success()
+                            // N-354: the sweep and "Queued" on the button, then the sheet closes (Back or a tap outside: at once).
+                            queued.sent()
                             Toast.makeText(this@ShareActivity, "Queued in Qefto", Toast.LENGTH_SHORT).show()
-                            finish()
+                            window.decorView.postDelayed({ if (!isFinishing) finish() }, dev.nostafobic.qefto.design.SENT_SHEET_MS)
                         }.onFailure { e ->
                             error = userError(e); fx.failure()
                             store.update(job.id) { it.copy(state = JobState.FAILED, status = error) }
                         }
-                    }, Modifier.fillMaxWidth(), icon = R.drawable.ic_download, kind = ButtonKind.Primary)
+                    }, Modifier.fillMaxWidth(), icon = R.drawable.ic_download, kind = ButtonKind.Primary, sent = queued)
                 }
             }
         }

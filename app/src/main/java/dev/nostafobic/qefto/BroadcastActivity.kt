@@ -183,7 +183,8 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                     runtime.broadcast.add(items).also { launch(Dispatchers.IO) { BroadcastMedia.measure(context, items) } }
                 }
             }.onSuccess { n ->
-                fx.success()
+                // N-354: the card-wide success sweep is gone (a send-like button's now); its buzz stays.
+                fx.confirm()
                 toast.show(when (n) { 0 -> "Those videos are already in the broadcast"; 1 -> "Added 1 video. Viewers see it in a moment"
                     else -> "Added $n videos. Viewers see them in a moment" })
             }.onFailure { toast.show(userError(it), error = true); fx.failure() }
@@ -202,7 +203,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
                         launch(Dispatchers.IO) { BroadcastMedia.measure(context, items) }
                     }
                 }
-            }.onSuccess { fx.success() }
+            }.onSuccess { fx.confirm() }
                 .onFailure { toast.show(userError(it), error = true); fx.failure() }
             preparing = false
         }
@@ -230,7 +231,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         if (broadcast != null) kept.value = broadcast
         androidx.compose.animation.AnimatedContent(stage, transitionSpec = {
             val up = targetState > initialState
-            (androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 0.86f, stiffness = 360f)) { if (up) it / 6 else -it / 10 } +
+            (androidx.compose.animation.slideInVertically(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 360f)) { if (up) it / 6 else -it / 10 } +
                 androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(240, delayMillis = 60)) +
                 androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(320), initialScale = 0.97f)) togetherWith
                 (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(140)) +

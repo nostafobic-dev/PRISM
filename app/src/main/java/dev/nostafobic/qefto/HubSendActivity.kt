@@ -85,6 +85,7 @@ class HubSendActivity : ComponentActivity() {
         setContent { QuickLockGate {
             val prefs by store.settings.collectAsState()
             val fx = rememberQeftoFx()
+            val sent = dev.nostafobic.qefto.design.rememberSentFx("Sent")
             QeftoTheme(glass = GlassStyle(prefs.glassIntensity), look = dev.nostafobic.qefto.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
                 Column(
                     Modifier.fillMaxWidth().glass(RoundedCornerShape(QeftoRadius.sheet), GlassStyle.Tinted).qeftoFx(fx, RoundedCornerShape(QeftoRadius.sheet)).padding(QeftoSpace.xl),
@@ -95,8 +96,13 @@ class HubSendActivity : ComponentActivity() {
                         QeftoText("Send with Qefto Hub", Modifier.weight(1f), style = Qefto.type.title)
                         GlassIconButton(R.drawable.ic_close, "Dismiss", ::finish, tint = QeftoColors.Muted)
                     }
-                    SendSheet(files, text, onDone = { message ->
-                        runOnUiThread { fx.success(); Toast.makeText(this@HubSendActivity, message, Toast.LENGTH_SHORT).show(); finish() }
+                    // N-354: a text the hub has taken shows the sweep and "Sent" on its button, then the sheet closes
+                    // (Back or a tap outside still close it at once); files only start sending, so it closes now.
+                    SendSheet(files, text, sent, onDone = { message, shown ->
+                        runOnUiThread {
+                            Toast.makeText(this@HubSendActivity, message, Toast.LENGTH_SHORT).show()
+                            if (shown) window.decorView.postDelayed({ if (!isFinishing) finish() }, dev.nostafobic.qefto.design.SENT_SHEET_MS) else finish()
+                        }
                     }, onFailed = { runOnUiThread { fx.failure() } }, openApp = {
                             startActivity(Intent(this@HubSendActivity, QeftoActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                             finish()
@@ -107,7 +113,8 @@ class HubSendActivity : ComponentActivity() {
     }
 
     @androidx.compose.runtime.Composable
-    private fun SendSheet(files: List<Shared>, text: String, onDone: (String) -> Unit, onFailed: () -> Unit, openApp: () -> Unit) {
+    private fun SendSheet(files: List<Shared>, text: String, sent: dev.nostafobic.qefto.design.SentFx, onDone: (String, Boolean) -> Unit,
+        onFailed: () -> Unit, openApp: () -> Unit) {
         val room by Sharing.room.collectAsState()
         val devices by Sharing.devices.collectAsState()
         val scope = rememberCoroutineScope()
@@ -132,10 +139,10 @@ class HubSendActivity : ComponentActivity() {
             ErrorNote(error)
             GlassButton("Send to devices", {
                 scope.launch {
-                    runCatching { Sharing.postText(text) }.onSuccess { onDone("Shared with your devices.") }
+                    runCatching { Sharing.postText(text) }.onSuccess { sent.sent(); onDone("Shared with your devices.", true) }
                         .onFailure { e -> error = userError(e); onFailed() }
                 }
-            }, Modifier.fillMaxWidth(), icon = R.drawable.ic_clipboard, kind = ButtonKind.Primary)
+            }, Modifier.fillMaxWidth(), icon = R.drawable.ic_clipboard, kind = ButtonKind.Primary, sent = sent)
             return
         }
         if (devices.isEmpty()) {
@@ -163,7 +170,7 @@ class HubSendActivity : ComponentActivity() {
                 ready.onSuccess { picked ->
                     Sharing.send(picked, to)
                     onDone(if (to.size == 1) "Sending to ${senderName(to.first().id, to.first().name)}. Follow it in Qefto › Share."
-                        else "Sending to ${to.size} devices. Follow it in Qefto › Share.")
+                        else "Sending to ${to.size} devices. Follow it in Qefto › Share.", false)
                 }.onFailure { e -> error = userError(e); onFailed() }
             }
         }, Modifier.fillMaxWidth(), icon = R.drawable.ic_share, kind = ButtonKind.Primary, enabled = copying == null)

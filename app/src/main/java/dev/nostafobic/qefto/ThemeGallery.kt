@@ -151,7 +151,7 @@ internal const val THEME_PREVIEW_RATIO = 1.4f
 internal fun ThemeChip(look: QeftoLook, chosen: Boolean, modifier: Modifier = Modifier,
     onFace: ((androidx.compose.ui.layout.LayoutCoordinates) -> Unit)? = null, onClick: () -> Unit) {
     val p = look.palette
-    val ring by animateFloatAsState(if (chosen) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 600f), label = "Chosen")
+    val ring by animateFloatAsState(if (chosen) 1f else 0f, spring(dampingRatio = 1f, stiffness = 600f), label = "Chosen")
     val outer = RoundedCornerShape(THEME_PREVIEW_CORNER + 3.dp)
     val inner = RoundedCornerShape(THEME_PREVIEW_CORNER)
     val edge = QeftoColors.White

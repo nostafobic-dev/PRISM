@@ -198,7 +198,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
 
         val media = info?.takeIf { it.url == normalized }
         if (media != null) {
-            LaunchedEffect(media.url) { configuration.bringIntoView(); fx.success() }
+            LaunchedEffect(media.url) { configuration.bringIntoView(); fx.confirm() }
             GlassPanel(Modifier.bringIntoViewRequester(configuration)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(96.dp, 60.dp).clip(RoundedCornerShape(14.dp)).glass(RoundedCornerShape(14.dp), GlassStyle.Tinted),
@@ -250,7 +250,7 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
 
         val playlist = list
         if (playlist != null) {
-            LaunchedEffect(playlist.url) { configuration.bringIntoView(); fx.success() }
+            LaunchedEffect(playlist.url) { configuration.bringIntoView(); fx.confirm() }
             GlassPanel(Modifier.bringIntoViewRequester(configuration)) {
                 SectionTitle(playlist.title, listOf(playlist.owner, "${playlist.entries.size} items" +
                     if (playlist.truncated) " (first ${Playlists.LIMIT})" else "").filter { it.isNotBlank() }.joinToString(" · "))

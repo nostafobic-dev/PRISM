@@ -101,7 +101,6 @@ import dev.nostafobic.qefto.design.buttonFeedback
 import dev.nostafobic.qefto.design.drawSideGlyph
 import dev.nostafobic.qefto.design.watchTouches
 import dev.nostafobic.qefto.design.flyTarget
-import dev.nostafobic.qefto.design.landingBounce
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.rememberGlassQuality
 import dev.nostafobic.qefto.ui.shell.Destination
@@ -505,10 +504,10 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quie
         if (reduced || quiet.getAndSet(false)) { position.snapTo(target); return@LaunchedEffect }
         launch {
             burst.animateTo(1f, tween(120, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-            burst.animateTo(0f, spring(dampingRatio = 0.4f, stiffness = 300f))
+            burst.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f))
         }
         var landed = false
-        position.animateTo(target, spring(dampingRatio = 0.7f, stiffness = 260f)) {
+        position.animateTo(target, spring(dampingRatio = 1f, stiffness = 260f)) {
             if (!landed && kotlin.math.abs(value - target) < 0.1f) { landed = true; dev.nostafobic.qefto.design.QeftoHaptics.land(view) }
         }
     }
@@ -569,7 +568,7 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quie
             val fly = dev.nostafobic.qefto.design.LocalFlyFx.current
             dev.nostafobic.qefto.design.QeftoSideGlyph({ position.value }, { burst.value },
                 Modifier.size(32.dp).onGloballyPositioned { menu.anchor = it.boundsInRoot() }
-                    .flyTarget(fly, "logo").landingBounce(fly, "logo").graphicsLayer {
+                    .flyTarget(fly, "logo").graphicsLayer {
                     val t = nudge.value
                     // A little swell (rc7: the two sideways swings are gone, owner's word).
                     val s = 1f + 0.1f * kotlin.math.sin(t * Math.PI.toFloat())

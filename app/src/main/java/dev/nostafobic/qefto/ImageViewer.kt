@@ -200,12 +200,12 @@ internal fun ImageViewer(state: ImageViewerState) {
             // Grow once the first picture is decoded (a large photo can take a moment), so it never pops in afterwards.
             val first = state.items.getOrNull(state.start)?.key
             kotlinx.coroutines.withTimeoutOrNull(450) { androidx.compose.runtime.snapshotFlow { loaded[first] == true }.first { it } }
-            appear.animateTo(1f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.86f, stiffness = 280f))
+            appear.animateTo(1f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 280f))
         } else {
             // Landed: the tile takes the picture's place in the frame the viewer stops drawing it ([LANDED]). The owner
             // after rc10 saw the blink: the tile came back only once the spring had settled, ~220 ms after the picture
             // had gone, an empty spot meanwhile.
-            appear.animateTo(0f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.92f, stiffness = 340f)) {
+            appear.animateTo(0f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 340f)) {
                 if (value <= LANDED) state.showing = null
             }
             state.showing = null
@@ -262,7 +262,7 @@ internal fun ImageViewer(state: ImageViewerState) {
                 onTap = { chrome = !chrome },
                 onZoom = { zoomed -> zoomedPage = if (zoomed) page else if (zoomedPage == page) -1 else zoomedPage },
                 onDrop = { amount -> scope.launch { drop.snapTo(amount) } },
-                onDropEnd = { far -> if (far) close() else scope.launch { drop.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 420f)) } },
+                onDropEnd = { far -> if (far) close() else scope.launch { drop.animateTo(0f, spring(dampingRatio = 1f, stiffness = 420f)) } },
                 onLoaded = { loaded[item.key] = true })
         }
         // The bars.
@@ -369,15 +369,15 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
                     onDoubleTap = { at ->
                         scope.launch {
                             if (zoom.value > 1.05f) {
-                                launch { pan.animateTo(Offset.Zero, spring(dampingRatio = 0.85f, stiffness = 380f)) }
-                                zoom.animateTo(1f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.85f, stiffness = 380f)); onZoom(false)
+                                launch { pan.animateTo(Offset.Zero, spring(dampingRatio = 1f, stiffness = 380f)) }
+                                zoom.animateTo(1f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 380f)); onZoom(false)
                             } else {
                                 val target = 2.6f
                                 val centre = Offset(size.width / 2f, size.height / 2f)
                                 val goal = clampPan((at - centre) * (1f - target), target)
                                 onZoom(true)
-                                launch { pan.animateTo(goal, spring(dampingRatio = 0.85f, stiffness = 380f)) }
-                                zoom.animateTo(target, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.85f, stiffness = 380f))
+                                launch { pan.animateTo(goal, spring(dampingRatio = 1f, stiffness = 380f)) }
+                                zoom.animateTo(target, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 380f))
                             }
                         }
                     },
@@ -429,8 +429,8 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
                     // A pull past an eighth of the screen closes, and so does a quick flick down.
                     if (mode == 2) onDropEnd(dragY > size.height * 0.12f || (dragY > 0f && speed.calculateVelocity().y > PULL_FLICK.toPx()))
                     if (zoom.value < 1f) scope.launch {
-                        launch { pan.animateTo(Offset.Zero, spring(dampingRatio = 0.8f, stiffness = 400f)) }
-                        zoom.animateTo(1f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.8f, stiffness = 400f)); onZoom(false)
+                        launch { pan.animateTo(Offset.Zero, spring(dampingRatio = 1f, stiffness = 400f)) }
+                        zoom.animateTo(1f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 400f)); onZoom(false)
                     } else if (zoom.value <= 1.02f) onZoom(false)
                 }
             }) {

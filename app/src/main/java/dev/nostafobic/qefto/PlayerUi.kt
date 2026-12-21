@@ -315,7 +315,7 @@ internal fun PlayerUi(
     val minimize: (Float) -> Unit = { height -> scope.launch { drop.animateTo(height, tween(200)); actions.minimize() } }
     val drag = Modifier.pointerInput(Unit) {
         detectVerticalDragGestures(
-            onDragEnd = { if (drop.value > size.height * 0.16f) minimize(size.height.toFloat()) else scope.launch { drop.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) } },
+            onDragEnd = { if (drop.value > size.height * 0.16f) minimize(size.height.toFloat()) else scope.launch { drop.animateTo(0f, spring(dampingRatio = 1f, stiffness = 500f)) } },
             onDragCancel = { scope.launch { drop.animateTo(0f) } },
         ) { change, dy ->
             if (dy > 0 || drop.value > 0) {
@@ -385,7 +385,7 @@ private fun ResumeChip(at: Long, startOver: () -> Unit, modifier: Modifier) {
     val reduced = rememberReducedMotion()
     androidx.compose.animation.AnimatedVisibility(shown, modifier.windowInsetsPadding(WindowInsets.statusBars).padding(top = 64.dp),
         enter = if (reduced) androidx.compose.animation.fadeIn() else androidx.compose.animation.fadeIn(tween(160)) +
-            androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.8f, stiffness = 520f)) { -it / 2 },
+            androidx.compose.animation.slideInVertically(spring(dampingRatio = 1f, stiffness = 520f)) { -it / 2 },
         exit = androidx.compose.animation.fadeOut(tween(180))) {
         ResumePill(at) { startOver(); shown = false }
     }
@@ -403,7 +403,7 @@ private fun ResumeNote(at: Long, startOver: () -> Unit, modifier: Modifier) {
     val reduced = rememberReducedMotion()
     androidx.compose.animation.AnimatedVisibility(at >= 0, modifier,
         enter = if (reduced) androidx.compose.animation.fadeIn() else androidx.compose.animation.fadeIn(tween(160)) +
-            androidx.compose.animation.slideInVertically(spring(dampingRatio = 0.86f, stiffness = 520f)) { it / 3 },
+            androidx.compose.animation.slideInVertically(spring(dampingRatio = 1f, stiffness = 520f)) { it / 3 },
         exit = androidx.compose.animation.fadeOut(tween(180))) {
         ResumePill(last.coerceAtLeast(0), startOver)
     }
@@ -436,7 +436,7 @@ private fun UpNextCard(card: UpNext.Card?, actions: PlayerActions, modifier: Mod
     val reduced = rememberReducedMotion()
     androidx.compose.animation.AnimatedVisibility(card != null, modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(end = QeftoSpace.l, bottom = 132.dp),
         enter = androidx.compose.animation.fadeIn(tween(160)) + (if (reduced) androidx.compose.animation.EnterTransition.None
-            else androidx.compose.animation.slideInHorizontally(spring(dampingRatio = 0.82f, stiffness = 420f)) { it / 3 }),
+            else androidx.compose.animation.slideInHorizontally(spring(dampingRatio = 1f, stiffness = 420f)) { it / 3 }),
         exit = androidx.compose.animation.fadeOut(tween(160))) {
         val c = shown ?: return@AnimatedVisibility
         var left by remember(c) { mutableStateOf(1f) }
@@ -604,7 +604,7 @@ private fun AudioLayout(view: PlayerView, clock: PlayerClock, actions: PlayerAct
             androidx.compose.animation.AnimatedContent(view.index to view.title, Modifier.fillMaxWidth(), label = "Song",
                 transitionSpec = {
                     val forward = targetState.first >= initialState.first
-                    (slideInHorizontally(spring(dampingRatio = 0.85f, stiffness = 420f)) { w -> if (forward) w / 4 else -w / 4 } + fadeIn(tween(220))) togetherWith
+                    (slideInHorizontally(spring(dampingRatio = 1f, stiffness = 420f)) { w -> if (forward) w / 4 else -w / 4 } + fadeIn(tween(220))) togetherWith
                         (slideOutHorizontally(tween(200)) { w -> if (forward) -w / 4 else w / 4 } + fadeOut(tween(160)))
                 }) { (_, title) ->
                 Column(Modifier.fillMaxWidth()) {
@@ -661,13 +661,13 @@ private fun SwipeArt(view: PlayerView, actions: PlayerActions, content: @Composa
                     else -> 0
                 }
                 scope.launch {
-                    if (go == 0) { armed[0] = false; shift.animateTo(0f, spring(dampingRatio = 0.7f, stiffness = 500f)); return@launch }
+                    if (go == 0) { armed[0] = false; shift.animateTo(0f, spring(dampingRatio = 1f, stiffness = 500f)); return@launch }
                     armed[0] = false
                     shift.animateTo(go * width * 1.2f, tween(160))
                     if (go < 0) actions.next() else actions.previousItem()
                     shift.snapTo(-go * width * 1.2f)
                     var landed = false
-                    shift.animateTo(0f, spring(dampingRatio = 0.82f, stiffness = 380f)) {
+                    shift.animateTo(0f, spring(dampingRatio = 1f, stiffness = 380f)) {
                         if (!landed && kotlin.math.abs(value) < width * 0.04f) { landed = true; QeftoHaptics.land(haptics) }
                     }
                 }
@@ -711,7 +711,7 @@ private fun TopBar(title: String, close: () -> Unit, more: () -> Unit) {
 @Composable
 private fun ArtCard(art: ImageBitmap?, playing: Boolean, size: androidx.compose.ui.unit.Dp) {
     val reduced = rememberReducedMotion()
-    val scale by animateFloatAsState(if (playing || reduced) 1f else 0.9f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.62f, stiffness = 260f), label = "Art")
+    val scale by animateFloatAsState(if (playing || reduced) 1f else 0.9f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 260f), label = "Art")
     val shape = RoundedCornerShape(30.dp)
     Box(
         Modifier.size(size)
@@ -1089,7 +1089,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
         val stageH = constraints.maxHeight.toFloat()
         val zoomTo = if (fill && zoomable) fillScale(stageW, stageH, view.aspect) else 1f
         LaunchedEffect(zoomTo, pinching) {
-            if (!pinching) { if (reduced) zoom.snapTo(zoomTo) else zoom.animateTo(zoomTo, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.9f, stiffness = 380f)) }
+            if (!pinching) { if (reduced) zoom.snapTo(zoomTo) else zoom.animateTo(zoomTo, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 380f)) }
         }
         if (view.ambient) AmbientGlow(light, view.aspect, { 1f }, Modifier.fillMaxSize())
         // rc31 (owner: "the screen should stay static without showing any transition effect"; N-304): after the screen
@@ -1144,7 +1144,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 Row(
                     Modifier.align(Alignment.TopCenter).fillMaxWidth()
                         // beta47: the bars glide in from their edges and the middle buttons grow in, instead of all fading.
-                        .animateEnterExit(enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = 520f)) { -it / 2 } + fadeIn(tween(160)),
+                        .animateEnterExit(enter = slideInVertically(spring(dampingRatio = 1f, stiffness = 520f)) { -it / 2 } + fadeIn(tween(160)),
                             exit = slideOutVertically(tween(260)) { -it / 3 } + fadeOut(tween(220)))
                         .background(Brush.verticalGradient(listOf(Color(0xB3000000), Color.Transparent)))
                         .windowInsetsPadding(WindowInsets.safeDrawing)
@@ -1168,7 +1168,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 // Middle: previous, play/pause, next. 2.1.0 rc3 list, part 2 (owner's item 12, N-332): previous and next
                 // took the ±10 s buttons' place, upright and in full screen; a double tap still skips 10 s.
                 Row(Modifier.align(Alignment.Center)
-                    .animateEnterExit(enter = scaleIn(dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.7f, stiffness = 520f), initialScale = 0.86f) + fadeIn(tween(160)),
+                    .animateEnterExit(enter = scaleIn(dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 520f), initialScale = 0.86f) + fadeIn(tween(160)),
                         exit = scaleOut(tween(220), targetScale = 0.92f) + fadeOut(tween(200)))
                     .graphicsLayer { alpha = if (seeking) 0f else 1f },
                     horizontalArrangement = Arrangement.spacedBy(if (fullscreen) 44.dp else QeftoSpace.xxl),
@@ -1186,7 +1186,7 @@ private fun VideoStage(view: PlayerView, clock: PlayerClock, actions: PlayerActi
                 // Bottom: time, seek, speed and full screen.
                 Column(
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .animateEnterExit(enter = slideInVertically(spring(dampingRatio = 0.86f, stiffness = 520f)) { it / 2 } + fadeIn(tween(160)),
+                        .animateEnterExit(enter = slideInVertically(spring(dampingRatio = 1f, stiffness = 520f)) { it / 2 } + fadeIn(tween(160)),
                             exit = slideOutVertically(tween(260)) { it / 3 } + fadeOut(tween(220)))
                         .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xC7000000))))
                         .windowInsetsPadding(WindowInsets.safeDrawing)

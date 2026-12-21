@@ -69,7 +69,7 @@ fun GrowWindow(open: Boolean, anchor: Rect?, onDismiss: () -> Unit, label: Strin
     LaunchedEffect(open) {
         when {
             reduced -> grow.snapTo(if (open) 1f else 0f)
-            open -> grow.animateTo(1f, fineSpring(dampingRatio = 0.86f, stiffness = 420f))
+            open -> grow.animateTo(1f, fineSpring(dampingRatio = 1f, stiffness = 420f))
             else -> grow.animateTo(0f, tween(200, easing = FastOutLinearInEasing))
         }
     }

@@ -77,7 +77,7 @@ fun CodeBoxes(code: String, modifier: Modifier = Modifier, dim: Boolean = false)
 @Composable
 private fun CodeBox(char: Char, index: Int, code: String, dim: Boolean, modifier: Modifier) {
     val arrive = remember(code) { Animatable(0f) }
-    LaunchedEffect(code) { delay(35L * index); arrive.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 520f)) }
+    LaunchedEffect(code) { delay(35L * index); arrive.animateTo(1f, spring(dampingRatio = 1f, stiffness = 520f)) }
     val shape = RoundedCornerShape(12.dp)
     Box(
         modifier.heightIn(min = 48.dp).aspectRatio(0.78f).graphicsLayer {

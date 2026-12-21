@@ -274,7 +274,7 @@ internal fun LiveQrScreen(
     onPhoto: () -> Unit,
 ) {
     QeftoTheme(look = QeftoLooks.Dark) {
-        val lock by animateFloatAsState(if (found) 1f else 0f, spring(dampingRatio = 0.55f, stiffness = 520f), label = "Lock on")
+        val lock by animateFloatAsState(if (found) 1f else 0f, spring(dampingRatio = 1f, stiffness = 520f), label = "Lock on")
         val sweep = rememberInfiniteTransition(label = "Looking")
         val line by sweep.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "Sweep")
         val good = QeftoColors.Success

@@ -2,11 +2,6 @@ package dev.nostafobic.qefto.design
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -41,26 +36,34 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.ceil
+import kotlinx.coroutines.launch
 
 /**
  * A red "something's wrong" mark (beta28): a red disc with a white exclamation mark, ringed in [ring] so it stands out
- * on a photo. It pops in when it appears and a soft halo breathes around it; the halo is drawn, never recomposed.
+ * on a photo. N-354 (2.1.0, no bounce anywhere): it fades and grows in from 60 % over [CRITICAL_ARRIVE_MS] (it used to
+ * spring in past its size), sends one soft ring out over [CRITICAL_HALO_MS], then holds still (the halo used to breathe
+ * for as long as it showed). With reduced motion it is simply there. Drawn, never recomposed.
  */
 @Composable
 fun CriticalBadge(modifier: Modifier = Modifier, size: Dp = 16.dp, ring: Color = QeftoColors.Background, label: String? = null) {
     val red = QeftoColors.Critical
-    val arrive = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { arrive.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 520f)) }
-    val breath by rememberInfiniteTransition(label = "Critical").animateFloat(0f, 1f,
-        infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart), label = "Halo")
+    val reduced = rememberReducedMotion()
+    val arrive = remember { Animatable(if (reduced) 1f else 0f) }
+    val halo = remember { Animatable(if (reduced) 1f else 0f) }
+    LaunchedEffect(Unit) {
+        if (reduced) { arrive.snapTo(1f); halo.snapTo(1f); return@LaunchedEffect }
+        launch { arrive.animateTo(1f, tween(CRITICAL_ARRIVE_MS, easing = QeftoEase)) }
+        halo.animateTo(1f, tween(CRITICAL_HALO_MS, easing = QeftoEase))
+    }
     Canvas(
         modifier.size(size)
-            .graphicsLayer { scaleX = arrive.value; scaleY = arrive.value }
+            .graphicsLayer { val s = 0.6f + 0.4f * arrive.value; scaleX = s; scaleY = s; alpha = arrive.value }
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
     ) {
         val r = this.size.minDimension / 2f
-        // The halo grows out of the badge and fades as it goes.
-        drawCircle(red.copy(alpha = 0.35f * (1f - breath)), radius = r * (1f + 0.7f * breath))
+        // The one ring grows out of the badge and fades as it goes.
+        val h = halo.value
+        if (h < 1f) drawCircle(red.copy(alpha = 0.35f * (1f - h)), radius = r * (1f + 0.7f * h))
         drawCircle(ring, radius = r)
         drawCircle(red, radius = r * 0.8f)
         val w = r * 0.22f
@@ -68,6 +71,10 @@ fun CriticalBadge(modifier: Modifier = Modifier, size: Dp = 16.dp, ring: Color =
         drawCircle(Color.White, radius = w * 0.62f, center = Offset(center.x, center.y + r * 0.38f))
     }
 }
+
+/** N-354: how long the red mark takes to arrive, and its one ring to spread and fade. */
+internal const val CRITICAL_ARRIVE_MS = 200
+internal const val CRITICAL_HALO_MS = 700
 
 /**
  * A primary button that presses itself when [seconds] run out (beta28). A ring beside the text empties as the time

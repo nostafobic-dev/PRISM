@@ -130,12 +130,15 @@ class Beta98Test {
     }
 
     @Test fun theTabBarsMoveWithTheMotionStyle() {
-        // Classic keeps the beta78 feel exactly; the others take their own springs.
+        // Classic keeps the beta78 speeds; the others take their own. N-354: no style's edges overshoot.
         assertEquals(PillEdges.LEAD.first, PillEdges.lead(MotionStyle.Classic).first, 1f)
         assertEquals(PillEdges.LEAD.second, PillEdges.lead(MotionStyle.Classic).second, 0.001f)
         assertEquals(PillEdges.TRAIL.first, PillEdges.trail(MotionStyle.Classic).first, 1f)
-        assertTrue("Playful overshoots", PillEdges.lead(MotionStyle.Playful).second < 0.6f)
-        assertEquals("Calm doesn't bounce", 1f, PillEdges.lead(MotionStyle.Calm).second, 0.001f)
+        MotionStyle.entries.forEach { m ->
+            assertEquals("${m.label}'s lead doesn't bounce", 1f, PillEdges.lead(m).second, 0.001f)
+            assertEquals("${m.label}'s trail doesn't bounce", 1f, PillEdges.trail(m).second, 0.001f)
+        }
+        assertTrue("Calm glides", PillEdges.lead(MotionStyle.Calm).first < PillEdges.lead(MotionStyle.Classic).first)
         assertTrue("Crisp is quicker", PillEdges.lead(MotionStyle.Crisp).first > PillEdges.lead(MotionStyle.Classic).first)
     }
 }

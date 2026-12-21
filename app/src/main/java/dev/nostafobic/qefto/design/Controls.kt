@@ -70,6 +70,8 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
@@ -223,18 +225,23 @@ fun GlassButton(
     kind: ButtonKind = ButtonKind.Secondary,
     enabled: Boolean = true,
     fx: QeftoFx? = null,
+    /** N-354: a send-like button's answer ([SentFx.sent]): the sweep over the pill and the check with its word. */
+    sent: SentFx? = null,
 ) {
     val source = remember { MutableInteractionSource() }
     val press = rememberButtonPress(source)
     val view = LocalView.current
     val palette = Qefto.palette
+    // While it shows "Sent" it keeps its colours (the clipboard's Send is empty again by then) and can't be tapped.
+    val showingSent = sent?.showing == true
+    val looksEnabled = enabled || showingSent
     val shape = when (kind) {
         ButtonKind.Chip -> ChipShape
         ButtonKind.Quiet, ButtonKind.Link -> RoundedCornerShape(QeftoRadius.buttonCompact)
         else -> RoundedCornerShape(QeftoRadius.button)
     }
     val content = when {
-        !enabled -> QeftoColors.Faint
+        !looksEnabled -> QeftoColors.Faint
         kind == ButtonKind.Primary -> QeftoColors.OnAccent
         kind == ButtonKind.Danger -> QeftoColors.Fault
         kind == ButtonKind.Chip -> QeftoColors.Silver
@@ -258,11 +265,12 @@ fun GlassButton(
         modifier
             .heightIn(min = MinTouch)
             // rc6 (owner's item 10): a light tick on every tap, unless the action buzzes its own way.
-            .clickable(interactionSource = source, indication = null, enabled = enabled, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
+            .clickable(interactionSource = source, indication = null, enabled = enabled && !showingSent, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
             .then(if (kind == ButtonKind.Chip) Modifier else Modifier.slimButton(size, press))
-            .buttonSurface(tone, shape, press, enabled)
+            .buttonSurface(tone, shape, press, looksEnabled)
             .buttonFeedback(press, shape, if (kind == ButtonKind.Primary) QeftoColors.OnAccent else if (kind == ButtonKind.Danger) QeftoColors.Fault else QeftoColors.White)
             .then(if (fx != null) Modifier.qeftoFx(fx, shape) else Modifier)
+            .then(if (sent != null) Modifier.qeftoFx(sent.fx, shape, button = if (tone == ButtonTone.Accent) palette.accent else null) else Modifier)
             .padding(horizontal = if (small) minOf(QeftoSpace.m, size.side) else size.side, vertical = if (kind == ButtonKind.Chip) QeftoSpace.s + 2.dp else QeftoSpace.xs),
         horizontalArrangement = Arrangement.spacedBy(if (kind == ButtonKind.Chip) QeftoSpace.xs + 2.dp else QeftoSpace.s, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
@@ -271,10 +279,41 @@ fun GlassButton(
             val marker = markerColour(palette)
             if (icon != null) QeftoIcon(icon, null, size = 18.dp, tint = if (enabled) marker else QeftoColors.Faint)
             MarkerText(text, marker, source, enabled)
-        } else {
-            if (icon != null) QeftoIcon(icon, null, size = if (kind == ButtonKind.Chip) 16.dp else 18.dp, tint = content)
-            QeftoText(text, style = if (kind == ButtonKind.Chip) Qefto.type.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-                else Qefto.type.label, color = content, maxLines = 1)
+        } else if (sent != null) SentLabel(text, icon, sent, content, kind)
+        else ButtonLabel(text, icon, content, kind)
+    }
+}
+
+@Composable
+private fun ButtonLabel(text: String, @DrawableRes icon: Int?, content: Color, kind: ButtonKind) {
+    if (icon != null) QeftoIcon(icon, null, size = if (kind == ButtonKind.Chip) 16.dp else 18.dp, tint = content)
+    QeftoText(text, style = if (kind == ButtonKind.Chip) Qefto.type.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+        else Qefto.type.label, color = content, maxLines = 1)
+}
+
+/**
+ * N-354 (5): the label and, over it, a drawn check with [SentFx.word], crossfading on unslop's curve. Both stay laid
+ * out, so the button keeps its width; only the one shown is read out (the word politely, as it appears).
+ */
+@Composable
+private fun SentLabel(text: String, @DrawableRes icon: Int?, sent: SentFx, content: Color, kind: ButtonKind) {
+    val reduced = rememberReducedMotion()
+    val showing = sent.showing
+    val done = androidx.compose.animation.core.animateFloatAsState(if (showing) 1f else 0f,
+        androidx.compose.animation.core.tween(if (reduced) 0 else SENT_FADE_MS, easing = QeftoEase), label = "Sent")
+    val gap = if (kind == ButtonKind.Chip) QeftoSpace.xs + 2.dp else QeftoSpace.s
+    Box(contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.graphicsLayer { alpha = 1f - done.value }.then(if (showing) Modifier.clearAndSetSemantics { } else Modifier),
+            horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically,
+        ) { ButtonLabel(text, icon, content, kind) }
+        Row(
+            Modifier.graphicsLayer { alpha = done.value }
+                .then(if (showing) Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite } else Modifier.clearAndSetSemantics { }),
+            horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DrawnCheck(showing, Modifier.size(if (kind == ButtonKind.Chip) 16.dp else 18.dp), circle = false, color = content, label = null)
+            ButtonLabel(sent.word, null, content, kind)
         }
     }
 }
@@ -846,7 +885,7 @@ fun GlassSlider(value: Float, onChange: (Float) -> Unit, label: String, modifier
     onRelease: (() -> Unit)? = null) {
     val shape = RoundedCornerShape(50)
     var touching by remember { mutableStateOf(false) }
-    val grow by animateFloatAsState(if (touching) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMedium), label = "Thumb")
+    val grow by animateFloatAsState(if (touching) 1f else 0f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium), label = "Thumb")
     val view = LocalView.current
     BoxWithConstraints(
         modifier.fillMaxWidth().height(MinTouch)

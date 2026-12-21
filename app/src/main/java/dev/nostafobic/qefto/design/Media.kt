@@ -98,7 +98,7 @@ fun GlassSeekBar(
     color: Color = QeftoColors.White,
 ) {
     var scrub by remember { mutableStateOf<Float?>(null) }
-    val grow by animateFloatAsState(if (scrub != null) 1f else 0f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMediumLow), label = "Seek grow")
+    val grow by animateFloatAsState(if (scrub != null) 1f else 0f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow), label = "Seek grow")
     val view = LocalView.current
     val fraction = { scrub ?: duration().let { d -> if (d > 0) (position().toFloat() / d).coerceIn(0f, 1f) else 0f } }
     fun finish() {
@@ -297,7 +297,7 @@ fun MediaButton(
     ) {
         QeftoIcon(icon, null, size = iconSize, tint = color)
         if (active != null) {
-            val dot by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 700f), label = "Media dot")
+            val dot by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 1f, stiffness = 700f), label = "Media dot")
             Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).size(4.dp)
                 .graphicsLayer { scaleX = dot; scaleY = dot; alpha = dot }.background(QeftoColors.Cyan, CircleShape))
         }
@@ -548,7 +548,7 @@ fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: St
         QeftoHaptics.tick(view)
         scope.launch {
             travel.animateTo(end() * 0.32f, tween(180, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-            travel.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = 380f))
+            travel.animateTo(0f, spring(dampingRatio = 1f, stiffness = 380f))
         }
     }
     Box(modifier.width(264.dp).height(knob + pad * 2).background(Color(0x99000000), shape).border(1.dp, Color(0x33FFFFFF), shape)
@@ -590,7 +590,7 @@ fun SwipeToUnlock(onUnlock: () -> Unit, modifier: Modifier = Modifier, label: St
                                 QeftoHaptics.confirm(view)
                                 onUnlock()
                                 travel.snapTo(0f)
-                            } else travel.animateTo(0f, spring(dampingRatio = 0.6f, stiffness = 460f))
+                            } else travel.animateTo(0f, spring(dampingRatio = 1f, stiffness = 460f))
                             armed = false
                         }
                     },

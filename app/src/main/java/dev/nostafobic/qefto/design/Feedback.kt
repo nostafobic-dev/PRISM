@@ -3,7 +3,6 @@ package dev.nostafobic.qefto.design
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.InteractionSource
@@ -22,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -46,7 +44,7 @@ import kotlinx.coroutines.launch
 /*
  * Feedback for actions (beta27, owner: "the user needs to know if the action worked, by interactive animation, across
  * the app"). Three pieces: a ring that rippled out of a tapped button (2.1.0, N-340: gone, see ButtonGlass.kt), a small icon that flies
- * from the finger to where the result went (the Backup tab, the Queue, the logo) and bounces it on landing, and toasts
+ * from the finger to where the result went (the Backup tab, the Queue, the logo; it bounced it on landing until N-354), and toasts
  * that pop a tick (or shake a cross).
  */
 
@@ -110,14 +108,6 @@ internal fun FlyTargetForTest(fx: FlyFx, key: String): Modifier = Modifier.flyTa
 /** Registers this element as a place things can fly to. */
 fun Modifier.flyTarget(fx: FlyFx, key: String): Modifier = this.onGloballyPositioned { fx.targets[key] = it.boundsInRoot() }
 
-/** Bounces when something lands on [key] (the icon of a tab, the logo). */
-fun Modifier.landingBounce(fx: FlyFx, key: String): Modifier = composed {
-    val count = fx.arrivals[key] ?: 0
-    val s = remember { Animatable(1f) }
-    LaunchedEffect(count) { if (count > 0) { s.snapTo(1.38f); s.animateTo(1f, spring(dampingRatio = 0.32f, stiffness = 380f)) } }
-    this.graphicsLayer { scaleX = s.value; scaleY = s.value }
-}
-
 /** Notes where fingers go down, without taking them, for [FlyFx.fly]. */
 fun Modifier.watchTouches(fx: FlyFx): Modifier = this.pointerInput(fx) {
     awaitPointerEventScope {
@@ -130,7 +120,7 @@ fun Modifier.watchTouches(fx: FlyFx): Modifier = this.pointerInput(fx) {
 
 /**
  * Draws what's flying: an accent disc with the icon, leaving the finger, arcing up and over to the target while it
- * shrinks, then the target bounces with a crisp tick.
+ * shrinks, then lands with a crisp tick (N-354: the target no longer bounces).
  */
 @Composable
 fun FlyFxHost(fx: FlyFx) {

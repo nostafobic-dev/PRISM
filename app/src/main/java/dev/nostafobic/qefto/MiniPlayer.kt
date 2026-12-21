@@ -207,8 +207,8 @@ internal fun MiniPlayer(modifier: Modifier = Modifier) {
                                 total.x < -size.width * 0.25f && player?.hasNextMediaItem() == true -> player.seekToNextMediaItem()
                                 total.x > size.width * 0.25f && player?.hasPreviousMediaItem() == true -> player.seekToPreviousMediaItem()
                             }
-                            launch { drop.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 420f)) }
-                            shift.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 420f))
+                            launch { drop.animateTo(0f, spring(dampingRatio = 1f, stiffness = 420f)) }
+                            shift.animateTo(0f, spring(dampingRatio = 1f, stiffness = 420f))
                         }
                     },
                     onDragCancel = { scope.launch { shift.animateTo(0f) }; scope.launch { drop.animateTo(0f) } },

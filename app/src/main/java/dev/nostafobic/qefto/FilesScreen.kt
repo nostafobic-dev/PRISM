@@ -360,7 +360,7 @@ private fun StorageCard(used: Long, total: Long) {
     val context = LocalContext.current
     val target = if (total > 0) used.toFloat() / total else 0f
     val fill = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(target) { delay(120); fill.animateTo(target, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.9f, stiffness = 120f)) }
+    LaunchedEffect(target) { delay(120); fill.animateTo(target, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 120f)) }
     // 2.1.0 rc3 list part 7: on a light card, the cards' colours; the bar's fill the bold colour's shade that reads there.
     val p = dev.nostafobic.qefto.design.Qefto.palette.card
     // beta79 (owner chose the Cloud card's new look for this one too): the theme's own tones.
@@ -504,10 +504,8 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     gridTouch = touch
     // 2.0.1 part 5 (item 21): the picture on show stays in view behind the viewer.
     ViewerFollow(touch)
-    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
-        if (touch.opened != null) scope.launch { touch.landing.snapTo(1.08f); touch.landing.animateTo(1f, dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.5f, stiffness = 320f)) }
-        onPauseOrDispose { }
-    }
+    // N-354: the tile a picture closed into no longer swells to 108 % and springs back when the page comes back; it is
+    // simply there, in the frame the picture lands.
     val titleSummary = files.let { list ->
         when {
             list == null -> "Loading…"
@@ -1240,7 +1238,7 @@ private fun Duplicates() {
             InlineTip("clean", TipKind.Info, "Nothing goes without asking", "Clean only lists files. Nothing is deleted until you pick it and confirm.")
         }
         item(key = "panel") {
-            GlassPanel(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f))) {
+            GlassPanel(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 420f))) {
                 SectionTitle("Duplicate files", groups?.let { list ->
                     "${list.size} group${if (list.size == 1) "" else "s"} · ${Formatter.formatShortFileSize(context, list.sumOf { it.first().size * (it.size - 1) })} in extra copies"
                 } ?: "Files with exactly the same content, wherever they are.")

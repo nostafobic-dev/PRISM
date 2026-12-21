@@ -85,7 +85,7 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
     // N-350: a picked card still sits smaller, easing there on the buttons' curve instead of bouncing.
     val pick by animateFloatAsState(if (selected == true) 1f else 0f,
         androidx.compose.animation.core.tween(PICK_MS, easing = dev.nostafobic.qefto.design.ButtonEase), label = "Pick")
-    val ring by animateFloatAsState(if (selected != null) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "Ring")
+    val ring by animateFloatAsState(if (selected != null) 1f else 0f, spring(dampingRatio = 1f, stiffness = 500f), label = "Ring")
     Column(modifier.entrance(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
         Box {
             // A group's stacked edge: two slimmer cards behind this one.

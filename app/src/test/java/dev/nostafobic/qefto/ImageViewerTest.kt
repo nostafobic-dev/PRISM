@@ -65,7 +65,7 @@ class ImageViewerTest {
         assertFalse(state.open)
     }
 
-    /** beta27: an action's icon flies from the finger to its target, which bounces on landing. */
+    /** beta27: an action's icon flies from the finger to its target (N-354: which no longer bounces on landing). */
     @Test fun flightLands() {
         val fx = dev.nostafobic.qefto.design.FlyFx()
         compose.setContent {

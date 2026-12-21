@@ -403,7 +403,7 @@ internal fun TipCard(tip: Tip, text: String, onLater: () -> Unit, onNever: () ->
                 onDragEnd = {
                     if (abs(slide.value) > size.width * 0.3f) scope.launch {
                         slide.animateTo(if (slide.value > 0) size.width.toFloat() else -size.width.toFloat(), spring(stiffness = 600f)); onLater()
-                    } else scope.launch { slide.animateTo(0f, spring(dampingRatio = 0.8f, stiffness = 500f)) }
+                    } else scope.launch { slide.animateTo(0f, spring(dampingRatio = 1f, stiffness = 500f)) }
                 },
                 onDragCancel = { scope.launch { slide.animateTo(0f) } },
             ) { change, dx -> change.consume(); scope.launch { slide.snapTo(slide.value + dx) } }

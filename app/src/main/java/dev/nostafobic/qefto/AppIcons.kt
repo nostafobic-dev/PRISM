@@ -354,7 +354,7 @@ internal fun AppIconSettings() {
         val cell = with(androidx.compose.ui.platform.LocalDensity.current) { (maxWidth.roundToPx() / columns).toDp() }
         val shown = if (all) order else order.take(columns - 1)
         val tiles: List<String?> = shown + null // null: the "+9" / fewer cell
-        Column(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f))) {
+        Column(Modifier.animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 420f))) {
             tiles.chunked(columns).forEach { row ->
                 Row {
                     row.forEach { key ->

@@ -100,9 +100,9 @@ fun GlassTabBar(
     // beta84: how far the pill has grown for a drag (0 at rest, 1 while dragging), read only while drawing.
     var dragging by remember { mutableStateOf(false) }
     // beta98 (owner: "the tab bar doesn't follow how qefto moves styles … when user tap to switch tabs, make sure they
-    // follow the moving effects"): the zoom, the pill's travel and the icon's pop all take the Motion style's springs.
+    // follow the moving effects"): the zoom and the pill's travel take the Motion style's springs (N-354: none overshoots).
     val zoom = androidx.compose.animation.core.animateFloatAsState(if (dragging && !reduced) 1f else 0f,
-        spring(dampingRatio = (motion.tabDamping * 0.75f).coerceIn(0.3f, 1f), stiffness = motion.tabStiffness), label = "Tab zoom")
+        spring(dampingRatio = motion.tabDamping, stiffness = motion.tabStiffness), label = "Tab zoom")
     val shown = hover?.takeIf { h -> tabs.any { it.key == h } } ?: selected
     val latestShown = rememberUpdatedState(shown)
     val latestSelected = rememberUpdatedState(selected)
@@ -227,20 +227,9 @@ fun GlassTabBar(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // beta22: the chosen tab's icon dips and springs back as its pill grows. beta78: it pops (grows past its size,
-                    // with a little turn) and settles. rc25 (owner: "some buttons got smaller and curved"; N-298): it started
-                    // at 72-80 % of its size, turned 8-16°; now it only grows a little (more in a bouncier motion style) and
-                    // settles, never under its size and never turned.
-                    val bounce = remember { androidx.compose.animation.core.Animatable(1f) }
-                    val seen = remember { booleanArrayOf(false) }
-                    androidx.compose.runtime.LaunchedEffect(active) {
-                        if (active && seen[0] && !reduced) {
-                            bounce.animateTo(1f + (1f - motion.popFrom) * POP_GROW, androidx.compose.animation.core.tween(POP_RISE_MS))
-                            bounce.animateTo(1f, motion.pop())
-                        }
-                        seen[0] = true
-                    }
-                    Box(Modifier.landingBounce(fly, "tab:${tab.key}").graphicsLayer { val g = bounce.value.coerceAtLeast(1f); scaleX = g; scaleY = g }) {
+                    // beta22: the chosen tab's icon dipped and sprang back; beta78/rc25 it popped and settled. N-354 (2.1.0, no
+                    // bounce anywhere): no pop; the pill gliding over and the filled icon say which tab is chosen.
+                    Box {
                         // 2.1.0 part 4 (N8): the lit tab's icon is filled (with a Phosphor style; QEFTO's own have no filled version).
                         QeftoIcon(tab.icon, contentDescription = null, size = TabIcon, tint = { tint.value }, filled = active)
                         if (tab.badge > 0) Box(
@@ -318,9 +307,9 @@ internal class PillEdges {
 
     companion object {
         /** (stiffness, damping ratio). The leading edge: quick, about 0.3 s; the trailing one about half again as long. */
-        val LEAD = 700f to 0.78f
-        val TRAIL = 260f to 0.86f
-        /** beta98: the edges from [style]'s tab spring: Classic's are [LEAD] and [TRAIL]; Playful overshoots, Calm glides. */
+        val LEAD = 700f to 1f
+        val TRAIL = 260f to 1f
+        /** beta98: the edges from [style]'s tab spring, [LEAD] and [TRAIL] at Classic's speed; N-354: damping 1, no overshoot. */
         fun lead(style: MotionStyle) = style.tabStiffness * (LEAD.first / 420f) to style.tabDamping
         fun trail(style: MotionStyle) = style.tabStiffness * (TRAIL.first / 420f) to (style.tabDamping + 0.08f).coerceAtMost(1f)
     }
@@ -333,6 +322,3 @@ private val TabPadLit = 18.dp
 /** rc25: the lit tab's label waits until its pill has grown most of the way, then fades in. */
 private const val LABEL_DELAY_MS = 110L
 private const val LABEL_FADE_MS = 150
-/** rc25: how much the lit icon grows, as a share of its motion style's old dip (Classic 9 %, Calm 3 %), and how fast. */
-private const val POP_GROW = 0.5f
-private const val POP_RISE_MS = 90

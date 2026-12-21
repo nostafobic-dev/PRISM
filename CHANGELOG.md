@@ -2,6 +2,29 @@
 
 Newest first.
 
+## 2.1.0 · not built yet
+
+**No bounce anywhere (your final prompt before 2.1.0, after the motion preview: "Loved your picks"; bucket list 7)**
+- Everything that moves now slows into its place and stops there. Nothing goes past it and springs back: rows and cards arriving, pages, sheets, the side menu opening and picking a side, the picked theme lifting to the middle, the photo viewer's zoom, the player's controls and cover, the QR scanner locking on, the tick when a file opens, the slider's thumb, the ring round a chosen theme or style. The speeds are the same. Without the overshoot each move finishes sooner.
+- **Tab bars.** Glass: the pill's two edges still glide to the tab you pick, the front edge first. The icon no longer swells and settles. Meniscus: the ball still rolls, stretches into a drop with its tail and rounds up again. It arrives without the splash (no wobbling dip, ripple, squash or flash), and the new tab's icon fades in over a short grow instead of popping up from small.
+- **The red "something's wrong" mark** (on your account picture, in the top bar, at Cloud sign-in) fades and grows in, sends out one ring, then holds still. It used to pulse for as long as it was on screen.
+- **Sent.** Send-like buttons answer once the other side has what you sent. A colour sweep runs across the button, and its words turn into a check and "Sent" for a moment, then back. The buttons: **Hub → Clipboard → Send**; **Send to devices**, when you share a text or link with Qefto Hub from another app (that sheet now stays open for about a second so you see it); **Add to queue** in Quick download, which says "Queued" (that sheet waits too). Back or a tap outside still closes a sheet at once. The sweep now reads as clearly in light themes as in dark ones.
+- Sending files still closes the sheet or the Send bar at once: the files show in Share as they go, each with its check when it's delivered.
+- The colour sweep no longer runs across whole cards (a phone pairing, starting or adding to a broadcast, a link's download options). You feel the buzz instead.
+- Nothing bounces where it lands: a tab icon or the logo that something flew into, or a photo's tile when you come back to the page.
+- **Motion styles:** Playful and Electric are gone from You → Style → Motion. Classic, Calm and Crisp are left, and they now differ only in speed. If you had Playful you're on Classic now; Electric, on Crisp.
+- Unchanged: pop-ups growing from where you tapped, page slides, progress bars, rolling numbers, loading shapes, things you drag, and the plain fades with Android's Remove animations on.
+
+**Test this**
+- Switch tabs on the Glass bar, slowly and quickly: the pill glides over and stops, and the icon doesn't swell. You → Style → Tab bar → Meniscus, then switch tabs: the ball rolls and stretches, then sits still in its dip, with no splash or flash; the new icon fades in.
+- You → Style → Motion: three choices (Classic, Calm, Crisp). Try each: pages, sheets and rows arrive at that style's speed, none of them going past and back.
+- Hold the logo for the side menu and pick a side; open and close a few sheets; pick another day theme in You: each move stops in its place.
+- Hub → Clipboard: type something and tap Send: the sweep crosses the button, then the check and "Sent", then Send again.
+- In another app, share a link with "Send with Qefto Hub" (with the hub connected): tap Send to devices. The sweep and "Sent" show on the button, then the sheet closes about a second later. Share a link with Qefto's Quick download and tap Add to queue: the same, with "Queued".
+- Do both in a light theme and a dark one: the sweep is easy to see in both.
+- Pair a phone, or add videos to a broadcast: no colour sweep across the card, just the buzz.
+- If something needs you (a red mark on your account picture or in the top bar): it rings once and stays still.
+
 ## 2.1.0-rc11 · 2026-12-21 · test build
 
 **A photo closes back into its tile without a jump (your recording after rc10, with your gallery's for comparison)**

@@ -69,17 +69,17 @@ class Beta70Test {
     @After fun reset() = QeftoStyle.set(Styles())
 
     @Test fun classicIsQeftosMotionUnchanged() {
+        // N-354: Classic keeps its speeds and press; its springs no longer overshoot (damping 1, NoBounceTest).
         val m = MotionStyle.Classic
         assertEquals(0.955f, m.depth(QeftoMotion.PressDepth), 1e-4f)
-        assertEquals(0.48f, m.releaseDamping); assertEquals(520f, m.releaseStiffness)
+        assertEquals(1f, m.releaseDamping); assertEquals(520f, m.releaseStiffness)
         assertEquals(1_600f, m.pressStiffness)
-        assertEquals(45L, m.entranceStepMs); assertEquals(0.86f, m.entranceDamping); assertEquals(300f, m.entranceStiffness); assertEquals(18f, m.entranceRiseDp)
+        assertEquals(45L, m.entranceStepMs); assertEquals(1f, m.entranceDamping); assertEquals(300f, m.entranceStiffness); assertEquals(18f, m.entranceRiseDp)
         assertEquals(460, m.pulseMs); assertEquals(1f, m.pageDamping); assertEquals(340f, m.pageStiffness)
-        // The others really differ.
-        assertTrue(MotionStyle.Playful.depth(0.955f) < 0.955f)
-        assertTrue(MotionStyle.Calm.releaseDamping >= 0.9f)
+        // The others really differ, in speed and press only.
+        assertTrue(MotionStyle.Calm.depth(0.955f) > 0.955f)
+        assertTrue(MotionStyle.Calm.pageStiffness < MotionStyle.Classic.pageStiffness)
         assertTrue(MotionStyle.Crisp.pageStiffness > MotionStyle.Classic.pageStiffness)
-        assertTrue(MotionStyle.Electric.releaseDamping < MotionStyle.Classic.releaseDamping)
     }
 
     @Test fun everyMappedIconHasLightAndFill() {
@@ -94,11 +94,16 @@ class Beta70Test {
 
     @Test fun theChoicesAreKept() {
         val store = GrabStore.get(compose.activity)
-        store.setPreferences { it.copy(motion = "playful", bar = "meniscus") }
+        store.setPreferences { it.copy(motion = "crisp", bar = "meniscus") }
         // 2.1.0 rc3 list, item 7: no icon choice; Phosphor Light whatever else is picked.
-        assertEquals(Styles(MotionStyle.Playful, IconStyle.Light, BarStyle.Meniscus), QeftoStyle.current.value)
+        assertEquals(Styles(MotionStyle.Crisp, IconStyle.Light, BarStyle.Meniscus), QeftoStyle.current.value)
         val saved = store.settings.value
-        assertEquals(listOf("playful", "meniscus"), listOf(saved.motion, saved.bar))
+        assertEquals(listOf("crisp", "meniscus"), listOf(saved.motion, saved.bar))
+        // N-354: a phone that had Playful or Electric saved gets Classic or Crisp.
+        store.setPreferences { it.copy(motion = "playful") }
+        assertEquals(MotionStyle.Classic, QeftoStyle.current.value.motion)
+        store.setPreferences { it.copy(motion = "electric") }
+        assertEquals(MotionStyle.Crisp, QeftoStyle.current.value.motion)
         store.setPreferences { it.copy(motion = "classic", bar = "glass") }
     }
 
@@ -149,9 +154,12 @@ class Beta70Test {
         compose.onNodeWithText("Icons").assertDoesNotExist()
         compose.onNodeWithContentDescription("Bold icons").assertDoesNotExist()
         compose.onNodeWithContentDescription("Meniscus tab bar", substring = true).performClick()
-        compose.onNodeWithContentDescription("Playful motion", substring = true).performClick()
+        // N-354: three motion styles left.
+        compose.onNodeWithContentDescription("Playful motion", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Electric motion", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Calm motion", substring = true).performClick()
         compose.mainClock.advanceTimeBy(1_500)
-        assertEquals(Styles(MotionStyle.Playful, IconStyle.Light, BarStyle.Meniscus), QeftoStyle.current.value)
+        assertEquals(Styles(MotionStyle.Calm, IconStyle.Light, BarStyle.Meniscus), QeftoStyle.current.value)
         shoot("beta70-style-picker-chosen")
         store.setPreferences { it.copy(motion = "classic", bar = "glass") }
     }

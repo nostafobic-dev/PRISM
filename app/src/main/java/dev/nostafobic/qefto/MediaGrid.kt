@@ -2,7 +2,6 @@ package dev.nostafobic.qefto
 
 import android.graphics.Bitmap
 import android.text.format.DateUtils
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
@@ -112,7 +111,6 @@ internal class MediaGridTouch(val state: LazyGridState, val scope: CoroutineScop
     var tiles: List<GridTile> = emptyList()
     var pressed by mutableStateOf<String?>(null)
     var opened by mutableStateOf<String?>(null)
-    val landing = Animatable(1f)
 
     /** Where tile [key] is on screen, if it's showing (for the viewer to grow out of it and back into it). */
     fun boundsOf(key: String): Rect? {
@@ -331,7 +329,7 @@ private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, tou
     val pick by animateFloatAsState(if (selecting && selected) 1f else 0f,
         androidx.compose.animation.core.tween(PICK_MS, easing = dev.nostafobic.qefto.design.ButtonEase), label = "Pick")
     val press by animateFloatAsState(if (touch.pressed == tile.key) 1f else 0f, spring(dampingRatio = 1f, stiffness = 900f), label = "Press")
-    val ring by animateFloatAsState(if (selecting) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 500f), label = "Ring")
+    val ring by animateFloatAsState(if (selecting) 1f else 0f, spring(dampingRatio = 1f, stiffness = 500f), label = "Ring")
     // 2.0.1 part 5 (item 21): while the viewer shows this picture, its tile is an empty block in the page's background,
     // the spot the picture shrinks back into (read in the layer, so only this tile redraws).
     val viewer = LocalImageViewer.current
@@ -345,8 +343,7 @@ private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, tou
         }
         .clip(RoundedCornerShape(12.dp)).background(if (pick > 0f) QeftoColors.Accent.copy(alpha = 0.14f * pick) else Color.Transparent)) {
         Box(Modifier.fillMaxSize().graphicsLayer {
-            val landing = if (touch.opened == tile.key) touch.landing.value else 1f
-            val s = (1f - 0.14f * pick) * landing
+            val s = 1f - 0.14f * pick
             scaleX = s; scaleY = s
             shape = RoundedCornerShape((12 + 6 * pick).dp); clip = true
         }.background(QeftoColors.Well)
