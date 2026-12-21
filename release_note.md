@@ -1,6 +1,6 @@
 # Qefto 2.1.0 release notes
 
-> **Draft, as of 2.1.0-rc9 (2026-12-21).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc9). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.1.0-rc10 (2026-12-21).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc10). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now Qefto.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so Qefto installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: Qefto opens the "PRISM Cloud" channel with the same passphrase and renames it "Qefto Cloud". A phone still on PRISM can't join a Qefto hub (it's told to install Qefto), and the other way round.
 
@@ -33,7 +33,7 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **New night themes.** Night has six themes, like the day: Dark and five new ones, **Orchid**, **Cobalt**, **Espresso**, **Radar** and **Jade**, each a dark page with light cards (dark words on them) and one bold colour for buttons. Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate are gone (Qefto opens in Dark if one was yours). Calmer status colours, and the Safe card is a plain card with a coloured lock in every theme.
 - **Fewer day themes:** Crema and Gallery are gone (Qefto opens in Light if one was yours). Day has Light, Linen, Matcha, Zest, Murano and Pitlane.
 - **Changing the theme:** the theme's card lifts out of You and opens over the screen into the new theme.
-- **Buttons in frosted glass:** pills with words and circles with icons, as before, slimmer (40 dp; the space you can tap is still 48 dp); pressing tints them with a ripple from your finger instead of a squish and a pop; one thin edge with no shine (by night a faint line along the flat of the top); the main button stays solid and flat in your theme's bold colour, with no edge round it and only a hairline shadow. Switches slide across without bouncing. Cards, rows and tiles don't shrink under your finger any more: they tint as buttons do (photos darken a little).
+- **Buttons in frosted glass:** pills with words and circles with icons, as before, slimmer (40 dp; the space you can tap is still 48 dp); pressing tints them with a ripple from your finger instead of a squish and a pop; one thin edge with no shine (by night a faint line along the flat of the top); the main button stays solid and flat in your theme's bold colour, with no edge round it and only a hairline shadow. Switches slide across without bouncing. Cards, rows and tiles don't shrink under your finger any more: they tint as buttons do (photos darken a little). Notifications slide in and stop in their place, without a bounce.
 - **Blur behind pop-ups** stays while you're away from Qefto and comes back without a flash; a pop-up over another blurs that one.
 - **Soft edges** where content scrolls inside a box (pop-ups, the player's page, the hub and jobs windows, folder lists).
 - **The spotlight** in walks and Guide lights the thing itself, in its own shape, with no ring or glow; **the jobs mark** grows in and fades out where it stands.
@@ -73,15 +73,15 @@ Download `QEFTO-2.1.0-…-arm64-v8a.apk` (or the universal APK if you're not sur
 
 ## Check your download
 
-SHA-256 of each APK of **2.1.0-rc9** (versionCode 360). These change with every build: the final release lists its own.
+SHA-256 of each APK of **2.1.0-rc10** (versionCode 361). These change with every build: the final release lists its own.
 
 | File | SHA-256 |
 |---|---|
-| `QEFTO-2.1.0-rc9-arm64-v8a.apk` | `6d091002a080f5ec24a26cbb998de064e0b072674b34e909f7f5d0ee0d95dd08` |
-| `QEFTO-2.1.0-rc9-armeabi-v7a.apk` | `cafb4b467179c2916a01890f402dd7593c83c0e1dbee28d70b938ab707c0cfeb` |
-| `QEFTO-2.1.0-rc9-x86.apk` | `7c5cf9ebb4625f4a167ebe7892664d69334593a33a2a0b0327445e0ca12e3199` |
-| `QEFTO-2.1.0-rc9-x86_64.apk` | `294ee4d30ee4a38f62b4e43c8728a38c9233c21d295a146017918a1e9974bf08` |
-| `QEFTO-2.1.0-rc9-universal.apk` | `c92df8b42c07f9ba45e3686b5844948ff235bd69e695805d0be96fe70b54d0a9` |
+| `QEFTO-2.1.0-rc10-arm64-v8a.apk` | `b6059cb2ebb71cf699a6c5ca7b47627ef5cab0b21d1e93d238a2e376b174adc5` |
+| `QEFTO-2.1.0-rc10-armeabi-v7a.apk` | `ac796b8421a422a18793e08aef7d22f7243e3818a9023721bf9983175b2f2616` |
+| `QEFTO-2.1.0-rc10-x86.apk` | `366011cb3542c87741a091a8696bbe015759d633f5e4eadcb8ab09d9ff6c7011` |
+| `QEFTO-2.1.0-rc10-x86_64.apk` | `8ed1a53cf0b97379a99f32f1af313fac9322007babc4df8f18deba5172114334` |
+| `QEFTO-2.1.0-rc10-universal.apk` | `2b6bc676bffb70d3ad33a0856bf45e1bc5ef6ac00b64e37400845fc9a435b43d` |
 
 Every APK is signed with the same key as PRISM 2.0.0. Its certificate's SHA-256:
 

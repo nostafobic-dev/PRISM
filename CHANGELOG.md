@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2.1.0 · not built yet
+## 2.1.0-rc10 · 2026-12-21 · test build
 
 **No bounce on notifications (your ask after rc9)**
 - A notification (a message at the top, a question such as Install, a call from another phone) still drops in from above, but slows into its place and stops there: it no longer goes past it and springs back.
