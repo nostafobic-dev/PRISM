@@ -91,6 +91,7 @@ Codex and Claude sessions may overlap. This log is how they stay in step, and ho
 
 ### Entries
 
+- 2026-12-21 UTC · `011tLBP4wo9zQZDHx53bWNuB` · rc10 list part 2 · **Taken over** on `main` from `011tLBP5MmJhQEsAxmPuBd5y` (it pushed only its Started line and no longer exists), same ask ("Start part 2 of the rc10 list (the player), then build rc11 and send the APK"). **In progress here: please leave the player's files (`PlayerUi.kt`, `PlayerActivity.kt`, `PlayerPage.kt`, `PlayerMorph.kt`, `MiniPlayer.kt`, `VideoSurface.kt`, `PlaybackService.kt`, `MainActivity.kt`'s shell) to this session.**
 - 2026-12-21 UTC · `011tLBP5MmJhQEsAxmPuBd5y` · rc10 list part 2 · **Started** on `main` (the owner: "Start part 2 of the rc10 list (the player), then build rc11 and send the APK"): the player back to 2.0.0's (no page, box or minimize; Back closes), Play as audio and its switch, then `2.1.0-rc11` (362). In progress.
 - 2026-12-21 UTC · `011tLBP4V54pvofYEwbih3g2` · 2.1.0-rc10 · **Built and sent** on `main`: versionCode 361, `2.1.0-rc10`, signed with the owner's key; lint and release build pass; full suite as of M349 (971 tests, 0 failures); CHANGELOG dated, release note as of rc10 with its SHA-256s. Nothing in progress here.
 - 2026-12-21 UTC · `011tLBP4V54pvofYEwbih3g2` · 2.1.0-rc10 · **Started** on `main` (the owner: "build rc10 and send the apk"): version 361 `2.1.0-rc10`, `:app:lintDebug :app:assembleRelease` signed, arm64 APK to the owner. (done: see the entry above)
