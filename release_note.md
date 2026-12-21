@@ -1,6 +1,6 @@
 # Qefto 2.1.0 release notes
 
-> **Draft, as of 2.1.0-rc12 (2026-12-21).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc12). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.1.0-rc13 (2026-12-21).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc13). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now Qefto.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so Qefto installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: Qefto opens the "PRISM Cloud" channel with the same passphrase and renames it "Qefto Cloud". A phone still on PRISM can't join a Qefto hub (it's told to install Qefto), and the other way round.
 
@@ -36,6 +36,7 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Buttons in frosted glass:** pills with words and circles with icons, as before, slimmer (40 dp; the space you can tap is still 48 dp); pressing tints them with a ripple from your finger instead of a squish and a pop; one thin edge with no shine (by night a faint line along the flat of the top); the main button stays solid and flat in your theme's bold colour, with no edge round it and only a hairline shadow. Switches slide across without bouncing. Cards, rows and tiles don't shrink under your finger any more: they tint as buttons do (photos darken a little). Notifications slide in and stop in their place, without a bounce.
 - **No bounce anywhere.** Everything that moves slows into its place and stops there, at the speed it had: pages, sheets, rows arriving, the side menu, the theme change, the viewer, the player. The Glass tab bar's pill still glides, without the icon swelling; the Meniscus ball still rolls and stretches, without the splash. The red "something's wrong" mark rings once and holds still. **Motion styles:** Classic, Calm and Crisp (Playful and Electric are gone: Playful becomes Classic, Electric Crisp).
 - **Sent.** Hub → Clipboard → Send, Send to devices in the share sheet and Add to queue answer once they've worked: a colour sweep across the button and a check with "Sent" ("Queued"), then back.
+- **Share → Send stays until your files are delivered.** After Send the bar says "Waiting for Pixel to accept", then "Sending 3 files to Pixel" with a thin line filling along it, and "Sent" with the sweep and the check once every device has every file; then the tab bar comes back. If a device declines or the files don't get there, the bar stays and says why, with Retry for files that failed (not after a decline). × hides it; the files carry on in the Sending list.
 - **Blur behind pop-ups** stays while you're away from Qefto and comes back without a flash; a pop-up over another blurs that one.
 - **Soft edges** where content scrolls inside a box (pop-ups, the hub and jobs windows, folder lists).
 - **The spotlight** in walks and Guide lights the thing itself, in its own shape, with no ring or glow; **the jobs mark** grows in and fades out where it stands.
@@ -75,15 +76,15 @@ Download `QEFTO-2.1.0-…-arm64-v8a.apk` (or the universal APK if you're not sur
 
 ## Check your download
 
-SHA-256 of each APK of **2.1.0-rc12** (versionCode 363). These change with every build: the final release lists its own.
+SHA-256 of each APK of **2.1.0-rc13** (versionCode 364). These change with every build: the final release lists its own.
 
 | File | SHA-256 |
 |---|---|
-| `QEFTO-2.1.0-rc12-arm64-v8a.apk` | `734f6b57652c19ffbcdcf2581a9130af53b2852b17a56bcba991800de49d7969` |
-| `QEFTO-2.1.0-rc12-armeabi-v7a.apk` | `b2a930e9a77a96cfcbcb36a72d028ea869d65b55a7d3abe968d5a815077d605c` |
-| `QEFTO-2.1.0-rc12-x86.apk` | `51abcacbef56bedfac481ca0d5fa6a53d1518ddfa49437502b6d777e214ec556` |
-| `QEFTO-2.1.0-rc12-x86_64.apk` | `3627001eb08a3d78db0043d0c715d4a7940ebea8384d3c804a5b282f489d3fcf` |
-| `QEFTO-2.1.0-rc12-universal.apk` | `454b739126a458a8d7ebcfbcf69633f516e0d124c4a47cdeda85b7b9ee48d290` |
+| `QEFTO-2.1.0-rc13-arm64-v8a.apk` | `448ec3e11fb001f99e5deafebd5abb5c25b17158a7212a19925a1741fc79dd5a` |
+| `QEFTO-2.1.0-rc13-armeabi-v7a.apk` | `4ca39471c0d9458053615d5effc4cac6063bd73b9264c77a3986cc4e3a3feac4` |
+| `QEFTO-2.1.0-rc13-x86.apk` | `915cf612823ad21fe68916df442a7c6954dd0d62c1651d0136cf1a61be4a2756` |
+| `QEFTO-2.1.0-rc13-x86_64.apk` | `2469b26ee300aad726d5d7ba502ace5631ba7018e274870d940b55fd074a993a` |
+| `QEFTO-2.1.0-rc13-universal.apk` | `1204b8d37c93f1603ea6a83566b4b1f1f4112402b15dae80c6674db1728644a1` |
 
 Every APK is signed with the same key as PRISM 2.0.0. Its certificate's SHA-256:
 

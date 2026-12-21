@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2.1.0 · not built yet
+## 2.1.0-rc13 · 2026-12-21 · test build
 
 **Share → Send stays until your files are delivered (your words after rc12: "Keep Share's Send bar until delivered")**
 - After you tap Send in Share, the Send bar stays where the tab bar goes and says what's happening: "Waiting for Pixel to accept" until they say yes, then "Sending 3 files to Pixel" with how far it is, and a thin line along the bottom of the bar fills as it goes. Send stays on the bar but can't be tapped again.
