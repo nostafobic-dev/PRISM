@@ -17,6 +17,16 @@ Newest first.
 - Swipe to another photo in the viewer and pull it down: it lands in that photo's tile.
 - Files → Images: the same.
 
+**Your list after rc10, part 1 of 2 (the player is part 2, in the next session)**
+- **The Safe's fingerprint unlock is off until you turn it on.** Opening the Safe with its PIN or password no longer turns it on by itself: Safe settings → Unlock with fingerprint, when you want it. If it came on by itself before, it's off after this update and the Safe asks for its PIN or password once; "Ask for both", which you'd have turned on yourself, stays on.
+- **Changing the theme no longer brings You back.** The picked theme still lifts and opens over the screen; then you're on the page you were on. If the theme has its own app icon, the "Use the … icon too?" question comes up over the page.
+- **A photo you close while zoomed in swipes again next time.** Pressing Back while zoomed in on a photo left that photo unable to swipe to the next one the next time you opened it.
+
+**Test this (part 1)**
+- Cloud → the Safe: open it with your PIN or password, then the gear: Unlock with fingerprint is off. Lock it and open it again: it asks for the PIN or password, no fingerprint. Turn the switch on, lock, open: your fingerprint opens it.
+- You → a day theme you're not using: it grows over the screen and you're left on your page, with no You sheet. With a theme that has an icon, the icon question shows over the page.
+- Files → Images: open a photo, double tap to zoom in, press Back. Open the same photo again and swipe sideways: it goes to the next one.
+
 ## 2.1.0-rc10 · 2026-12-21 · test build
 
 **No bounce on notifications (your ask after rc9)**

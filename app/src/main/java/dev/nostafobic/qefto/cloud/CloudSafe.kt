@@ -21,6 +21,7 @@ import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_BIO
 import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_STRICT
 import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_KEY
 import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_FINGER_OFF
+import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_FINGER_ON
 import dev.nostafobic.qefto.cloud.Cloud.Companion.MASTER
 import dev.nostafobic.qefto.cloud.Cloud.Companion.KEYCHAIN_SEEN
 import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_LOCKS
@@ -43,7 +44,7 @@ val Cloud.fingerprintOn get() = secrets.plain(SAFE_BIO) != null
 /** Whether the Safe asks for both the fingerprint and the passphrase. */
 val Cloud.strict get() = secrets.plain(SAFE_STRICT) == "1"
 /** Whether this phone keeps the Safe's key (sealed by the Keystore), so the passphrase is asked only once per phone. */
-val Cloud.safeRemembered get() = secrets.plain(SAFE_KEY) != null && !strict
+val Cloud.safeRemembered get() = fingerOn && secrets.plain(SAFE_KEY) != null && !strict
 
 /**
  * Opens the Safe with the key this phone keeps, after a fingerprint (beta21: never the phone's screen lock; the
@@ -60,22 +61,30 @@ fun Cloud.openRememberedSafe(context: Context) {
 /** Stops keeping the Safe's key on this phone: the passphrase is asked next time. */
 fun Cloud.forgetSafeKey() = secrets.clear(SAFE_KEY)
 
-/** Whether the user turned fingerprint unlock off (beta21): then the Safe's key isn't kept after an unlock. */
-private val Cloud.fingerOff get() = secrets.plain(SAFE_FINGER_OFF) == "1"
+/**
+ * Whether the person turned fingerprint unlock on. 2.1.0 (the owner after rc10: "after I open the safe, the
+ * fingerprint unlock option automatically turned on. Keep it off by default. Let the user decide"): off until turned
+ * on. Up to rc10 every unlock kept the key unless it had been turned off, so a key kept then wasn't a choice and
+ * doesn't count; "Ask for both" was one, and counts.
+ */
+private val Cloud.fingerOn get() = when (secrets.plain(SAFE_FINGER_ON)) { "1" -> true; "0" -> false; else -> strict }
 
-/** Keeps the Safe's key after an unlock, unless fingerprint unlock is off. */
-private fun Cloud.keepSafeKey(key: ByteArray) { if (!fingerOff && !strict) secrets.put(SAFE_KEY, key) }
+/** Keeps the Safe's key after an unlock while fingerprint unlock is on; otherwise forgets any kept before (up to rc10). */
+private fun Cloud.keepSafeKey(key: ByteArray) {
+    if (!fingerOn) secrets.clear(SAFE_KEY) else if (!strict) secrets.put(SAFE_KEY, key)
+}
 
 /** Whether the Safe opens with a fingerprint on this phone, either way (the kept key or the fingerprint key). */
-val Cloud.safeFingerprint get() = !fingerOff && (secrets.plain(SAFE_KEY) != null || fingerprintOn)
+val Cloud.safeFingerprint get() = fingerOn && (secrets.plain(SAFE_KEY) != null || fingerprintOn)
 
 /**
  * Fingerprint unlock on or off (beta21: one switch). On keeps the open Safe's key, opened by a fingerprint; off
  * forgets every key on this phone, so the PIN or password is asked each time.
  */
 fun Cloud.setSafeFingerprint(on: Boolean) {
-    if (on) { secrets.putPlain(SAFE_FINGER_OFF, null); safeKey?.let { secrets.put(SAFE_KEY, it) } }
-    else { secrets.putPlain(SAFE_FINGER_OFF, "1"); secrets.clear(SAFE_KEY, SAFE_BIO, SAFE_STRICT); SafeLock.forget(place) }
+    secrets.putPlain(SAFE_FINGER_OFF, null)
+    if (on) { secrets.putPlain(SAFE_FINGER_ON, "1"); safeKey?.let { secrets.put(SAFE_KEY, it) } }
+    else { secrets.putPlain(SAFE_FINGER_ON, "0"); secrets.clear(SAFE_KEY, SAFE_BIO, SAFE_STRICT); SafeLock.forget(place) }
 }
 
 /** Stops keeping the cloud's key on this phone: the passphrase or recovery key is asked at the next start. */
@@ -207,6 +216,8 @@ fun Cloud.changeSafeSecret(secret: CharArray, pin: Boolean, done: (String?) -> U
 }
 
 fun Cloud.setStrict(on: Boolean) {
+    // Only offered while fingerprint unlock is on, so that's the person's choice from here (up to rc10 it went unsaid).
+    if (fingerOn) secrets.putPlain(SAFE_FINGER_ON, "1")
     secrets.putPlain(SAFE_STRICT, if (on) "1" else null)
     if (on) secrets.clear(SAFE_KEY) else safeKey?.let(::keepSafeKey)
 }
@@ -245,7 +256,7 @@ internal fun Cloud.forgetSafe() {
     dropSafeKey(open, stop = true)
     pendingSafe?.fill(0); pendingSafe = null
     safeKeychain = null
-    secrets.clear(SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_KEY, SAFE_TYPE, SAFE_FINGER_OFF)
+    secrets.clear(SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_KEY, SAFE_TYPE, SAFE_FINGER_OFF, SAFE_FINGER_ON)
     runCatching { SafeLock.forget(place) }
     safeThumbs.evictAll()
     place.cache(context, "safe-open").deleteRecursively()

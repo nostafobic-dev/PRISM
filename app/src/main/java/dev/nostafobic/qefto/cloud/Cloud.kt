@@ -361,7 +361,10 @@ class Cloud private constructor(internal val context: Context, val accountId: St
         internal const val SAFE_TYPE = "safeType"
         /** How each Safe keychain opens (beta31, [SafeLockTypes]). Kept through sign-out and a re-read log. */
         internal const val SAFE_LOCKS = "safeLocks"
+        /** Up to rc10: "1" when fingerprint unlock was turned off (it was on unless turned off). Only cleared now. */
         internal const val SAFE_FINGER_OFF = "safeFingerOff"
+        /** 2.1.0 (the owner after rc10): "1" once fingerprint unlock is turned on, "0" once off; unset, it's off. */
+        internal const val SAFE_FINGER_ON = "safeFingerOn"
         internal const val PROFILE_NAME = "profileName"
         internal const val PROFILE_USER = "profileUser"
         /** rc33: the Telegram user id, to find the same account signed in twice. */

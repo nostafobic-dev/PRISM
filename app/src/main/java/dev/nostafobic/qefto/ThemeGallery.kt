@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Alignment
@@ -75,13 +74,12 @@ internal fun ThemeGallery(store: GrabStore, prefs: Preferences) {
     var offerIcon by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
     offerIcon?.let { key -> AppIconDialog(key) { offerIcon = null } }
     val phoneDark = androidx.compose.foundation.isSystemInDarkTheme()
-    // 2.1.0 rc3 list part 6 (item 13, N-338): a theme that shows now grows out of its card (ThemeGrow.kt); You comes
-    // back after, and the icon is offered then.
+    // 2.1.0 rc3 list part 6 (item 13, N-338): a theme that shows now grows out of its card (ThemeGrow.kt), and the icon
+    // is offered over the page after it (ThemeGrowHost; after rc10 You no longer comes back).
     val grow = LocalThemeGrow.current
     val closeYou = dev.nostafobic.qefto.design.LocalSheetClose.current
     val reduced = dev.nostafobic.qefto.design.rememberReducedMotion()
     val faces = remember { mutableMapOf<String, androidx.compose.ui.geometry.Rect>() }
-    LaunchedEffect(grow) { grow?.takeIconOffer()?.let { offerIcon = it } }
     fun pick(look: QeftoLook) {
         // beta87: while the icon follows Day and Night by itself, it isn't offered (it follows the theme on screen).
         // 2.0.1 (owner): nor for the half that isn't on screen (a day theme picked at night, in Auto or in Night).

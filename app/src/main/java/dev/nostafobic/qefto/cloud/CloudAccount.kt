@@ -33,6 +33,7 @@ import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_STRICT
 import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_RESETS
 import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_KEY
 import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_FINGER_OFF
+import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_FINGER_ON
 import dev.nostafobic.qefto.cloud.Cloud.Companion.OLD_CHANNEL_TITLE
 
 private val Cloud.tidyPrefs get() = context.getSharedPreferences(place.name("qefto.cloud.tidy"), Context.MODE_PRIVATE)
@@ -149,7 +150,7 @@ private fun Cloud.signOutHere(client: Telegram?, phase: CloudPhase, sendLogOut: 
     safeKeychain = null
     watcher?.invoke(); watcher = null
     secrets.clear(CONNECTED, MASTER, INDEX, KEYCHAIN_SEEN, KEYCHAIN_AT, CHANNEL, DB_KEY, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_RESETS,
-        SAFE_KEY, SAFE_FINGER_OFF, PROFILE_NAME, PROFILE_USER, PROFILE_ID)
+        SAFE_KEY, SAFE_FINGER_OFF, SAFE_FINGER_ON, PROFILE_NAME, PROFILE_USER, PROFILE_ID)
     photoFile.delete()
     // beta77: the cloud's photo albums go with it (rc32: they're sorted from the account on screen's cloud).
     if (accountId == CloudAccounts.shownId(context)) runCatching { dev.nostafobic.qefto.photos.PhotoAlbums.forget(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Cloud) }
@@ -210,7 +211,7 @@ fun Cloud.startOver(keepOld: Boolean, done: (String?) -> Unit) {
         engine = null; keychain = null; backend = null; pendingMaster?.fill(0); pendingMaster = null
         safeKeychain = null
         watcher?.invoke(); watcher = null
-        secrets.clear(MASTER, INDEX, KEYCHAIN_SEEN, KEYCHAIN_AT, CHANNEL, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_RESETS, SAFE_KEY)
+        secrets.clear(MASTER, INDEX, KEYCHAIN_SEEN, KEYCHAIN_AT, CHANNEL, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_RESETS, SAFE_KEY, SAFE_FINGER_ON)
         if (accountId == CloudAccounts.shownId(context)) runCatching { dev.nostafobic.qefto.photos.PhotoAlbums.forget(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Cloud) }
         runCatching { SafeLock.forget(place) }
         thumbs.evictAll()

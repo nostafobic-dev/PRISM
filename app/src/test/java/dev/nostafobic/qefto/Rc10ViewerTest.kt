@@ -22,6 +22,8 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.design.QeftoTheme
 import dev.nostafobic.qefto.design.qeftoField
@@ -160,6 +162,28 @@ class Rc10ViewerTest {
         assertTrue(xs.all { greenish(strip.getPixel(it, 0)) })
         compose.mainClock.autoAdvance = true
         shot("rc10-viewer-landed")
+    }
+
+    /** The owner's list after rc10: Back while zoomed in left that page unable to swipe the next time it opened. */
+    @Test fun aPictureClosedWhileZoomedStillSwipesNextTime() {
+        val state = ImageViewerState()
+        lateinit var touch: MediaGridTouch
+        grid(state, 6) { touch = it }
+        val items = (0 until 6).map { i -> ViewerItem("p$i", "IMG_$i.jpg", 0, load = { solid(blue) }) }
+        state.show(items, 1, boundsOf = { touch.boundsOf(it) })
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput { doubleClick(center) }
+        compose.waitForIdle()
+        // Closed as Back does, still zoomed in.
+        state.open = false
+        compose.waitForIdle()
+        assertNull(state.showing)
+        state.show(items, 1, boundsOf = { touch.boundsOf(it) })
+        compose.waitForIdle()
+        assertEquals("p1", state.showing)
+        compose.onRoot().performTouchInput { swipeLeft() }
+        compose.waitForIdle()
+        assertEquals("swiped on to the next picture", "p2", state.showing)
     }
 
     @Test fun anOpeningWaitsForItsOwnPictureNotTheLastOpeningsNeighbour() {

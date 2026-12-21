@@ -125,7 +125,7 @@ private fun safePadKey(reserved: androidx.compose.ui.unit.Dp): androidx.compose.
 internal fun SafeInfoDialog(close: () -> Unit) {
     GlassDialog(close, "About the Safe", actions = { GlassButton("Got it", close, kind = ButtonKind.Primary) }) {
         Feature(R.drawable.ic_key, "Its own PIN or password", "Different from your cloud's. Even someone who knows your cloud passphrase can't open the Safe.")
-        Feature(R.drawable.ic_fingerprint, "Fingerprint on this phone", "After the first unlock, this phone opens the Safe with your fingerprint. The PIN or password always works too.")
+        Feature(R.drawable.ic_fingerprint, "Fingerprint on this phone", "Turn it on in the Safe's settings and this phone opens the Safe with your fingerprint. The PIN or password always works too.")
         Feature(R.drawable.ic_lock, "Stays private on the phone", "No screenshots while it's open. Photos open inside Qefto only, and it locks when you leave.")
         Note("A PIN is quick but easier to guess than a password for someone who gets into your Telegram. Nobody can reset either: after setting one up you get a recovery key to keep.")
     }
@@ -178,7 +178,7 @@ private fun SafeLocked(cloud: Cloud, error: String, usePin: Boolean, choosePin: 
     val finger: (() -> Unit)? = when {
         !canFinger || cloud.strict -> null
         cloud.safeRemembered -> ({ cloud.openRememberedSafe(context) })
-        cloud.fingerprintOn -> ({ cloud.unlockSafeWithFingerprint(context) })
+        cloud.safeFingerprint && cloud.fingerprintOn -> ({ cloud.unlockSafeWithFingerprint(context) })
         else -> null
     }
     // Ask for the fingerprint straight away, once, like a phone's lock screen.

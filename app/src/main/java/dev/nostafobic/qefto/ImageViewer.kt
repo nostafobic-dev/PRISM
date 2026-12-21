@@ -194,7 +194,8 @@ internal fun ImageViewer(state: ImageViewerState) {
     val loaded = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
     LaunchedEffect(state.open, state.session) {
         if (state.open) {
-            chrome = true; drop.snapTo(0f); closingTo = null
+            // After rc10: a page zoomed when the last opening closed (Back closes while zoomed) no longer stops the swipe.
+            chrome = true; drop.snapTo(0f); closingTo = null; zoomedPage = -1
             appear.snapTo(0f)
             // Grow once the first picture is decoded (a large photo can take a moment), so it never pops in afterwards.
             val first = state.items.getOrNull(state.start)?.key

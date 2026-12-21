@@ -263,34 +263,30 @@ class Rc3List6Test {
                 CompositionLocalProvider(LocalThemeGrow provides grow) {
                     if (you) YouSheet(store, prefs, null, null, Side.Media, { you = false }, {}, {}, {})
                 }
-                if (grow.running) ThemeGrowWindow(grow) { you = true }
+                ThemeGrowHost(grow)
             }
         }
         settle(1_500)
     }
 
-    @Test fun pickingAThemeGrowsItAndYouComesBackWhereItWas() {
+    @Test fun pickingAThemeGrowsItAndYouStaysClosed() {
         youOverAPage()
         val store = GrabStore.get(context)
         val linen = compose.onNode(hasContentDescription("Linen.", substring = true))
         linen.performScrollTo()
-        // A little further down, so You has somewhere to come back to (the themes may be on screen from the start).
-        compose.runOnIdle { grow.youScroll!!.dispatchRawDelta(150f) }
         settle(600)
-        val scrolled = grow.youScroll!!.value
-        assertTrue("You is scrolled down to the themes ($scrolled)", scrolled > 0)
         linen.performClick()
         settle(48, steps = 3)
         // Lifting: the card is up, You is leaving, the theme isn't on yet.
         assertTrue(grow.running)
         assertEquals("light", store.settings.value.dayLook)
         settle(1_200, steps = 12)
-        // Opened: Linen is on (under the old picture first), then You is back where it was, and Linen's icon is offered.
+        // Opened: Linen is on (under the old picture first) and Linen's icon is offered over the page. The owner after
+        // rc10: You doesn't come back (N-338 brought it back where it was scrolled to).
         settle(1_500, steps = 12)
         assertEquals("linen", store.settings.value.dayLook)
         assertFalse(grow.running)
-        assertTrue("You is back", you)
-        assertEquals("at the same place", scrolled, grow.youScroll!!.value)
+        assertFalse("You stays closed", you)
         compose.onNodeWithText("Keep current").assertExists()
     }
 

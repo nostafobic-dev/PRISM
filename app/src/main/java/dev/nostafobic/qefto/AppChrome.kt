@@ -447,8 +447,8 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                 connect = { you = false; go(Destination.Cloud) },
                 showTour = { you = false; tour = true })
         }
-        // The theme grow's window over everything; You comes back after it.
-        if (themeGrow.running) ThemeGrowWindow(themeGrow) { you = true }
+        // The theme grow's window over everything, then the theme's icon offered over the page (You stays closed).
+        ThemeGrowHost(themeGrow)
         if (tour) WelcomeTour { tour = false }
         // Over the picture viewer, the notice comes above it instead.
         if (viewer.open) androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.qefto.design.LocalToast provides toast) { IncomingFiles() }
@@ -777,13 +777,7 @@ internal fun YouSheet(store: GrabStore, prefs: Preferences, profile: CloudProfil
     var privacy by remember { mutableStateOf(false) }
     var guide by remember { mutableStateOf(false) }
     var about by remember { mutableStateOf(false) }
-    // 2.1.0 rc3 list part 6: back from a theme grow, You opens where it was scrolled to.
-    val grow = LocalThemeGrow.current
-    val scroll = androidx.compose.foundation.rememberScrollState(remember { grow?.takeScroll() ?: 0 })
-    androidx.compose.runtime.DisposableEffect(grow, scroll) {
-        grow?.youScroll = scroll
-        onDispose { if (grow?.youScroll === scroll) grow.youScroll = null }
-    }
+    val scroll = androidx.compose.foundation.rememberScrollState()
     // 2.1.0 part 3 (N5, N-330): one filled button on screen: the account card's own (Connect Telegram, Log in again,
     // Reconnect) when it shows one, otherwise Done.
     GlassDialog(dismiss, "You", actions = {

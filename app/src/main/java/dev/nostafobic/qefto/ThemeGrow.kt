@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -64,7 +63,8 @@ import kotlin.math.roundToInt
  *  2. Grow: a picture of the page in the old theme is taken ([themeGrowFrame]), the new theme goes on under it, and the
  *     card opens over the screen as a hole in that picture, the new theme showing live inside it, on the side change's
  *     curve and time ([SIDES_GROW_MS]); the card's face fades as it opens.
- *  3. You comes back where it was scrolled to, and the app icon is offered then, if it would have been.
+ *  3. The app icon is offered over the page, if it would have been. You stays closed (the owner after rc10: "after
+ *     changing theme, the "You" section appears again. It shouldn't"; N-338 brought it back where it was scrolled to).
  *
  * Nothing grows with Android's animations off, for a theme of the other half (it doesn't show now: the toast says when
  * it will), or for the theme already on: the theme is just set, as before.
@@ -87,9 +87,6 @@ internal class ThemeGrow {
     internal var frame: GraphicsLayer? = null
     /** The frame's top-left on screen, px. */
     internal var frameAt = Offset.Zero
-    /** You's scroll while it's open (YouSheet), so it comes back there. */
-    internal var youScroll: ScrollState? = null
-    private var scrolledTo: Int? = null
     private var iconOffer: String? = null
     private var apply: (() -> Unit)? = null
     private var closeYou: () -> Unit = {}
@@ -103,7 +100,6 @@ internal class ThemeGrow {
         this.apply = apply
         this.closeYou = closeYou
         this.iconOffer = iconOffer
-        scrolledTo = youScroll?.value
         recording = true
         this.look = look
     }
@@ -113,10 +109,7 @@ internal class ThemeGrow {
     /** Sets the theme, once. */
     internal fun applyNow() { apply?.invoke(); apply = null }
 
-    /** You's scroll to come back to, once. */
-    fun takeScroll(): Int = (scrolledTo ?: 0).also { scrolledTo = null }
-
-    /** The theme's app icon to offer once You is back, once. */
+    /** The theme's app icon to offer once the grow is done, once. */
     fun takeIconOffer(): String? = iconOffer.also { iconOffer = null }
 
     internal fun finish() {
@@ -184,11 +177,22 @@ internal const val THEME_GROW_PICTURE_MS = 400L
 internal val ThemeLiftSpring = spring<Float>(dampingRatio = 0.55f, stiffness = 300f)
 
 /**
- * The theme grow's window over everything (QEFTO's frame and You): runs the lift and the grow, then hands back to You
- * ([reopenYou]). Drawing: [ThemeGrowScene].
+ * The theme grow's window while it runs ([ThemeGrowWindow]), then the new theme's app icon offered over the page, if
+ * it would have been. You stays closed (the owner after rc10).
  */
 @Composable
-internal fun ThemeGrowWindow(grow: ThemeGrow, reopenYou: () -> Unit) {
+internal fun ThemeGrowHost(grow: ThemeGrow) {
+    var offer by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    if (grow.running) ThemeGrowWindow(grow) { offer = grow.takeIconOffer() }
+    offer?.let { key -> AppIconDialog(key) { offer = null } }
+}
+
+/**
+ * The theme grow's window over everything (QEFTO's frame and You): runs the lift and the grow, then says it's [done].
+ * Drawing: [ThemeGrowScene].
+ */
+@Composable
+internal fun ThemeGrowWindow(grow: ThemeGrow, done: () -> Unit) {
     val look = grow.look ?: return
     val view = LocalView.current
     val lift = remember { Animatable(0f) }
@@ -219,7 +223,7 @@ internal fun ThemeGrowWindow(grow: ThemeGrow, reopenYou: () -> Unit) {
             withFrameNanos {}; withFrameNanos {}
             open.animateTo(1f, tween(SIDES_GROW_MS, easing = SidesGrowEasing))
             QeftoHaptics.land(view)
-            reopenYou()
+            done()
             withFrameNanos {}
             grow.finish()
         }
