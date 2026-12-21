@@ -201,13 +201,17 @@ internal fun ImageViewer(state: ImageViewerState) {
             kotlinx.coroutines.withTimeoutOrNull(450) { androidx.compose.runtime.snapshotFlow { loaded[first] == true }.first { it } }
             appear.animateTo(1f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.86f, stiffness = 280f))
         } else {
-            appear.animateTo(0f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.92f, stiffness = 340f))
-            // Landed: the tile takes the picture's place in the same frame.
+            // Landed: the tile takes the picture's place in the frame the viewer stops drawing it ([LANDED]). The owner
+            // after rc10 saw the blink: the tile came back only once the spring had settled, ~220 ms after the picture
+            // had gone, an empty spot meanwhile.
+            appear.animateTo(0f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 0.92f, stiffness = 340f)) {
+                if (value <= LANDED) state.showing = null
+            }
             state.showing = null
             drop.snapTo(0f)
         }
     }
-    val visible by remember { derivedStateOf { state.open || appear.value > 0.001f } }
+    val visible by remember { derivedStateOf { state.open || appear.value > LANDED } }
     if (!visible) return
     val items = state.items
     val pager = rememberPagerState(initialPage = state.start) { items.size }
@@ -247,6 +251,10 @@ internal fun ImageViewer(state: ImageViewerState) {
         HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, userScrollEnabled = zoomedPage != pager.currentPage,
             key = { items.getOrNull(it)?.key ?: it }) { page ->
             val item = items.getOrNull(page) ?: return@HorizontalPager
+            // A picture counts as drawn only while its page is here. The owner after rc10: the page beside the last
+            // opening still counted, so opening it emptied its tile and started growing before it was decoded again,
+            // and it popped in half grown.
+            androidx.compose.runtime.DisposableEffect(item.key) { onDispose { loaded.remove(item.key) } }
             val opening = page == state.start
             ZoomablePicture(item, appear = { appear.value }, drop = { drop.value },
                 from = { if (state.open) (if (opening) state.boundsOf(item.key) else null) else closingTo.takeIf { page == pager.currentPage } },
@@ -467,6 +475,11 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
     }
 }
 
+/**
+ * After rc10: how near its tile a closing picture is when the viewer stops drawing it and the tile takes over (a share
+ * of the way; [dev.nostafobic.qefto.design.FINE_SETTLE], under half a pixel across a whole screen).
+ */
+private const val LANDED = dev.nostafobic.qefto.design.FINE_SETTLE
 /** item 21: how fast the black clears as a picture is pulled down (clear at 1 / this of the screen's height). */
 private const val PULL_CLEAR = 3f
 /** item 21: how much a pulled picture shrinks (at a full screen's pull). */

@@ -2,6 +2,21 @@
 
 Newest first.
 
+## 2.1.0 · not built yet
+
+**A photo closes back into its tile without a jump (your recording after rc10, with your gallery's for comparison)**
+- Pulled down and let go, a photo now shrinks back into its own tile exactly. Before, it landed 16 dp to the left of it (the page's side margin wasn't counted), its tile then stayed empty for about a fifth of a second, and the tile came back in its real place: the misplace, blink and replace you saw.
+- The tile takes the photo back in the very frame the photo lands, so nothing flickers.
+- Opening a photo grows it out of its tile again. Before, opening the photo next to the one you'd just looked at emptied its tile and darkened the page for about a tenth of a second with nothing in it, then the photo popped in half grown (from the wrong spot, the same 16 dp off).
+- A tap near a tile's left edge opens that tile; it could open the one before it.
+- The same in Files (Images, albums) and the Cloud (Photos, albums).
+
+**Test this**
+- Cloud → an album with a few photos: open the first one, pull it down a little and let go: it flies back into its own tile and the tile is just there, with no empty spot or flicker. Try it on the second and third photos too (they sit further from the left).
+- Open the first photo, close it, then open the second: it grows out of its own tile straight away, with no empty, darkening moment first.
+- Swipe to another photo in the viewer and pull it down: it lands in that photo's tile.
+- Files → Images: the same.
+
 ## 2.1.0-rc10 · 2026-12-21 · test build
 
 **No bounce on notifications (your ask after rc9)**

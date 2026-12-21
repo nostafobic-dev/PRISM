@@ -500,7 +500,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     }
 
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
-    val touch = remember { MediaGridTouch(gridState, scope) }
+    val touch = rememberMediaGridTouch(gridState, scope)
     gridTouch = touch
     // 2.0.1 part 5 (item 21): the picture on show stays in view behind the viewer.
     ViewerFollow(touch)

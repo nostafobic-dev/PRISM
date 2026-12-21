@@ -13,6 +13,8 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +49,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -99,6 +103,12 @@ internal fun groupByDay(tiles: List<GridTile>): List<Pair<Long, List<GridTile>>>
  */
 internal class MediaGridTouch(val state: LazyGridState, val scope: CoroutineScope) {
     var origin by mutableStateOf(Offset.Zero)
+    /**
+     * The grid's start padding, in px ([rememberMediaGridTouch]). The owner after rc10: a picture closed into its tile
+     * landed 16 dp to the left of it, because a tile's sideways offset counts from inside this padding (as its offset
+     * down counts from below the top padding), not from the grid's edge as beta26 thought.
+     */
+    var start = 0f
     var tiles: List<GridTile> = emptyList()
     var pressed by mutableStateOf<String?>(null)
     var opened by mutableStateOf<String?>(null)
@@ -108,8 +118,9 @@ internal class MediaGridTouch(val state: LazyGridState, val scope: CoroutineScop
     fun boundsOf(key: String): Rect? {
         val top = state.layoutInfo.beforeContentPadding
         val item = state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == key } ?: return null
+        val x = origin.x + start + item.offset.x
         val y = origin.y + item.offset.y + top
-        return Rect(origin.x + item.offset.x, y, origin.x + item.offset.x + item.size.width, y + item.size.height)
+        return Rect(x, y, x + item.size.width, y + item.size.height)
     }
 
     /**
@@ -148,17 +159,32 @@ internal class MediaGridTouch(val state: LazyGridState, val scope: CoroutineScop
     /** The tile under [at] (grid coordinates), and its bounds on screen. */
     fun tileAt(at: Offset): Pair<GridTile, Rect>? {
         // beta26: item offsets are counted from below the grid's top padding, the finger from its top edge (beta25 picked
-        // the tile one row below). Cross-axis offsets already include the side padding.
+        // the tile one row below). After rc10: and from inside the side padding ([start]), so a tap on a tile's left
+        // edge no longer takes the one before.
         val top = state.layoutInfo.beforeContentPadding
         val item = state.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+            val x = info.offset.x + start
             val y = info.offset.y + top
-            at.x >= info.offset.x && at.x < info.offset.x + info.size.width && at.y >= y && at.y < y + info.size.height
+            at.x >= x && at.x < x + info.size.width && at.y >= y && at.y < y + info.size.height
         } ?: return null
         val tile = tiles.firstOrNull { it.key == item.key } ?: return null
+        val x = origin.x + start + item.offset.x
         val y = origin.y + item.offset.y + top
-        val bounds = Rect(origin.x + item.offset.x, y, origin.x + item.offset.x + item.size.width, y + item.size.height)
+        val bounds = Rect(x, y, x + item.size.width, y + item.size.height)
         return tile to bounds
     }
+}
+
+/**
+ * A photo grid's [MediaGridTouch], told the grid's [padding]: by default the page's, which `QeftoLazyGridPage` puts
+ * round its grid.
+ */
+@Composable
+internal fun rememberMediaGridTouch(state: LazyGridState, scope: CoroutineScope,
+    padding: PaddingValues = dev.nostafobic.qefto.ui.shell.LocalPagePadding.current): MediaGridTouch {
+    val touch = remember(state) { MediaGridTouch(state, scope) }
+    touch.start = with(LocalDensity.current) { padding.calculateStartPadding(LocalLayoutDirection.current).toPx() }
+    return touch
 }
 
 /**
