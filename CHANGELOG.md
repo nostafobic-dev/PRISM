@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2.1.0 · not built yet
+## 2.1.0-rc9 · 2026-12-21 · test build
 
 **No squish on cards and rows (your ask after rc8, after the before/after pictures)**
 - Cards, rows and tiles no longer shrink under your finger or spring back past their size: Files' Photos and Videos tiles, file and folder rows, Library rows, video cards, settings and choice rows, menu items and the options of a drop-down, the side picker, the theme and icon tiles, the mini player, albums, the Safe card. They tint under your finger with a soft ripple from where you touched, as the buttons do since rc8, and fade back when you let go.
