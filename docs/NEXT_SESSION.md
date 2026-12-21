@@ -92,6 +92,7 @@ Codex and Claude sessions may overlap. This log is how they stay in step, and ho
 
 ### Entries
 
+- 2026-12-21 UTC · `011tLBP4wo9zQZDHx53bWNuB` · 2.1.0-rc11 · **Started** on `main` (the owner: "then build rc11 and send the APK"): version 362 `2.1.0-rc11`, `:app:lintDebug :app:assembleRelease` signed, arm64 APK to the owner.
 - 2026-12-21 UTC · `011tLBP4wo9zQZDHx53bWNuB` · rc10 list part 2 · **Done and pushed** on `main` (N-352/N-353): the player back to 2.0.0's (no page, box or minimize; × and Back close), Play as audio and Always play videos as audio. Full suite 948 tests, 2 failures (tests expecting removed behaviour, fixed, rerun green). The player's files are free again. Next here: the rc11 build.
 - 2026-12-21 UTC · `011tLBP4wo9zQZDHx53bWNuB` · rc10 list part 2 · **Taken over** on `main` from `011tLBP5MmJhQEsAxmPuBd5y` (it pushed only its Started line and no longer exists), same ask ("Start part 2 of the rc10 list (the player), then build rc11 and send the APK"). **In progress here: please leave the player's files (`PlayerUi.kt`, `PlayerActivity.kt`, `PlayerPage.kt`, `PlayerMorph.kt`, `MiniPlayer.kt`, `VideoSurface.kt`, `PlaybackService.kt`, `MainActivity.kt`'s shell) to this session.**
 - 2026-12-21 UTC · `011tLBP5MmJhQEsAxmPuBd5y` · rc10 list part 2 · **Started** on `main` (the owner: "Start part 2 of the rc10 list (the player), then build rc11 and send the APK"): the player back to 2.0.0's (no page, box or minimize; Back closes), Play as audio and its switch, then `2.1.0-rc11` (362). In progress.
