@@ -88,6 +88,7 @@ Codex and Claude sessions may overlap. This log is how they stay in step, and ho
 
 ### Entries
 
+- 2026-12-21 UTC · `011tLBP4V54pvofYEwbih3g2` · 2.1.0-rc9 · **Started** on `main` (the owner: "Great", to building rc9): version 360 `2.1.0-rc9`, `:app:lintDebug :app:assembleRelease` signed, arm64 APK to the owner. **In progress here: please leave `app/build.gradle.kts`, CHANGELOG's top entry, `release_note.md` alone.**
 - 2026-12-20 UTC · `011tLBP4V54pvofYEwbih3g2` · after rc8 · **Done and pushed** on `main` (N-350): no squish on cards and rows (tint + ripple as buttons; no lift shadow; picked rows keep their size; grid tiles darken). Full suite 969 tests, 1 failure (`Beta90Test` under load; alone green). Not built. Nothing in progress here.
 - 2026-12-20 UTC · `011tLBP4V54pvofYEwbih3g2` · after rc8 · **Started** on `main` (the owner: "remove the squish on cards and rows", after a before/after preview: "Okay do it"): `qeftoClickable`/`qeftoCombinedClickable`/`liquidPress` press as rc8's buttons (tint + ripple, no scale), the lift shadow gone, the picked file row without its sink. (done: see the entry above)
 - 2026-12-20 UTC · `011tLBP4V54pvofYEwbih3g2` · after rc7 · **Done and pushed** on `main`, **2.1.0-rc8 (359)** (N-349): buttons without the bubble (no light round the ends, flat main action, hairline shadows, a switch that slides). Full suite 967 tests, 2 failures (both test probes, fixed, classes rerun green). Nothing in progress here.
