@@ -75,15 +75,15 @@ Download `QEFTO-2.1.0-…-arm64-v8a.apk` (or the universal APK if you're not sur
 
 ## Check your download
 
-SHA-256 of each APK of **2.1.0-rc11** (versionCode 362). These change with every build: the final release lists its own.
+SHA-256 of each APK of **2.1.0-rc12** (versionCode 363). These change with every build: the final release lists its own.
 
 | File | SHA-256 |
 |---|---|
-| `QEFTO-2.1.0-rc11-arm64-v8a.apk` | `0e60af70d07e079ac93ec5989f7f3d17acd08ce8827c33ee828ca6910257550e` |
-| `QEFTO-2.1.0-rc11-armeabi-v7a.apk` | `9b4d4c7c36a815da2920e2574c4b86c76b498247d5fbb6bf702eb3c11cb64f79` |
-| `QEFTO-2.1.0-rc11-x86.apk` | `cf019dacf63a65c697c4539865a8c2fd603849692222f2fab1f3c4e5d4e45415` |
-| `QEFTO-2.1.0-rc11-x86_64.apk` | `47e4b78d57fe16b8ae23d8151f87e2f08543ecc3fc9aa80ce3d1161df1a8f43a` |
-| `QEFTO-2.1.0-rc11-universal.apk` | `f0311ff6f8030d9dd8eb4382aee21ca6d048b3318a37bd9cd31c2952eb407cea` |
+| `QEFTO-2.1.0-rc12-arm64-v8a.apk` | `734f6b57652c19ffbcdcf2581a9130af53b2852b17a56bcba991800de49d7969` |
+| `QEFTO-2.1.0-rc12-armeabi-v7a.apk` | `b2a930e9a77a96cfcbcb36a72d028ea869d65b55a7d3abe968d5a815077d605c` |
+| `QEFTO-2.1.0-rc12-x86.apk` | `51abcacbef56bedfac481ca0d5fa6a53d1518ddfa49437502b6d777e214ec556` |
+| `QEFTO-2.1.0-rc12-x86_64.apk` | `3627001eb08a3d78db0043d0c715d4a7940ebea8384d3c804a5b282f489d3fcf` |
+| `QEFTO-2.1.0-rc12-universal.apk` | `454b739126a458a8d7ebcfbcf69633f516e0d124c4a47cdeda85b7b9ee48d290` |
 
 Every APK is signed with the same key as PRISM 2.0.0. Its certificate's SHA-256:
 

@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2.1.0 · not built yet
+## 2.1.0-rc12 · 2026-12-21 · test build
 
 **No bounce anywhere (your final prompt before 2.1.0, after the motion preview: "Loved your picks"; bucket list 7)**
 - Everything that moves now slows into its place and stops there. Nothing goes past it and springs back: rows and cards arriving, pages, sheets, the side menu opening and picking a side, the picked theme lifting to the middle, the photo viewer's zoom, the player's controls and cover, the QR scanner locking on, the tick when a file opens, the slider's thumb, the ring round a chosen theme or style. The speeds are the same. Without the overshoot each move finishes sooner.
