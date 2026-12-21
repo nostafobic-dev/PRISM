@@ -28,8 +28,8 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * rc31 (owner's batch, 2026-12-14): minimizing a sideways video, and opening one from the floating box, no longer turn
- * the screen over black and spin the picture into place (N-304); a long audio track's name no longer stands "Audio" on
+ * rc31 (owner's batch, 2026-12-14): turning the screen no longer spins the picture into place over black (N-304; the
+ * box and minimizing went in N-352); a long audio track's name no longer stands "Audio" on
  * end in Audio and subtitles; the subtitle picked for a video is kept for that video. Pictures: rc31-*.png.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -106,56 +106,11 @@ class Rc31Test {
         assertNull(PlaybackMemory.subtitleFor(context, PlaybackMemory.key("Another.mkv")))
     }
 
-    @Test fun aWideVideoFromTheBoxGrowsBackOntoItsPage() {
-        // 2.0.1 part 3 (owner: "wide videos open upright first too"; N-319): rc31's straight jump from the box into full
-        // screen is gone; every video grows back onto its upright page (Part3Test).
-        val main = File("src/main/java/dev/nostafobic/qefto").takeIf { it.isDirectory } ?: File("app/src/main/java/dev/nostafobic/qefto")
-        assertFalse(File(main, "PlayerActivity.kt").readText().contains("opensFullScreen"))
-    }
-
     @Test fun noWindowTurnsThePictureOverBlack() {
         val main = File("src/main/java/dev/nostafobic/qefto").takeIf { it.isDirectory } ?: File("app/src/main/java/dev/nostafobic/qefto")
         for (name in listOf("QeftoActivity.kt", "PlayerActivity.kt", "watch/WatchActivity.kt"))
             assertTrue("$name cuts when the screen turns", File(main, name).readText().contains("ROTATION_ANIMATION_JUMPCUT"))
         // The picture isn't started turned and spun into place after the screen turns (beta21's turn).
         assertFalse(File(main, "PlayerUi.kt").readText().contains("turnedFrom"))
-    }
-
-    @Test fun leavingFullScreenNeverShowsThePageSideways() {
-        val events = ArrayList<String>()
-        val actions = object : PlayerActions {
-            override fun playPause() {}
-            override fun seekTo(ms: Long) {}
-            override fun skip(ms: Long) {}
-            override fun next() {}
-            override fun previous() {}
-            override fun jump(index: Int) {}
-            override fun cycleRepeat() {}
-            override fun toggleShuffle() {}
-            override fun setSpeed(speed: Float) {}
-            override fun setSleep(minutes: Int) {}
-            override fun pip() {}
-            override fun close() {}
-            override fun fullscreen(on: Boolean) { events += "fullscreen:$on" }
-            override fun minimize() { events += "minimize" }
-            override fun see(through: Boolean) { events += "see:$through" }
-        }
-        compose.mainClock.autoAdvance = false
-        compose.setContent {
-            QeftoTheme(dark = true) {
-                Box {
-                    PlayerUi(PlayerView("Movie", playing = true, video = true, shaped = true, aspect = 16f / 9, index = 0,
-                        queue = listOf(QueueEntry(android.net.Uri.parse("content://media/1"), "Movie.mkv"))),
-                        PlayerClock().apply { position = 5_000; duration = 600_000 }, actions, null, null, true, { null }) { m -> Box(m) }
-                }
-            }
-        }
-        compose.mainClock.advanceTimeBy(800)
-        events.clear()
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.mainClock.advanceTimeBy(FULLSCREEN_DROP_MS + 120L)
-        // 2.0.1 part 3 (owner: "never full screen straight to the box"): Back leaves full screen for the upright page;
-        // nothing is see-through (the page behind would show sideways) and nothing shrinks into the box.
-        assertEquals(listOf("fullscreen:false"), events)
     }
 }

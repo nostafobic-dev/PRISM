@@ -90,42 +90,18 @@ class PlayerActivity : ComponentActivity() {
     private var fixJob: kotlinx.coroutines.Job? = null
     /** beta38: music or video screen, from what the player has reported for the current item only. */
     private val kind = ScreenKind()
-    /**
-     * beta89: growing out of the floating box: see-through until it covers the screen, and not turned sideways until
-     * then (the page behind would turn too).
-     */
-    private var growing by mutableStateOf(false)
     /** beta38: the type Android gives content addresses whose name says nothing, asked once per item. */
     private val types = HashMap<String, String>()
-    /**
-     * 2.0.1 part 3 (N-319): full screen while the phone stays upright: a video that isn't wide fills the screen upright
-     * (a wide one turns sideways instead). Off: the upright page, the picture at its top.
-     */
-    private var uprightFull by mutableStateOf(false)
-    /**
-     * 2.1.0 rc3 list, part 3 (owner's item 21): bumped each time the phone is turned sideways while a video is upright
-     * (Android's auto-rotate on): the player then goes full screen itself, the page dark first, so the turn is over black.
-     */
-    private var tilt by androidx.compose.runtime.mutableIntStateOf(0)
-    /** Part 3: the page's other videos for the playing one (null while they load). */
-    private var shelf by mutableStateOf<Shelf?>(null)
-    private var shelfJob: kotlinx.coroutines.Job? = null
-    private var shelfFor: String? = null
+    /** Part 3: where the playing video is, for ⋯ › Details (null while it's read). */
+    private var where by mutableStateOf<PlayingFile?>(null)
+    private var whereJob: kotlinx.coroutines.Job? = null
+    private var whereFor: String? = null
 
     override fun onStart() { super.onStart(); if (secure) secureShowing = true }
     override fun onStop() {
         if (secure) secureShowing = false
-        // rc35 (N-309): how long leaving full screen took to cut to the page on this phone, for the next drop's length.
-        if (leftFullScreenAt > 0L) {
-            val known = playerPrefs.getInt(LEAVE_LATENCY, -1).takeIf { it > 0 }
-            FullscreenDrop.learn(known, android.os.SystemClock.uptimeMillis() - leftFullScreenAt)?.let { playerPrefs.edit().putInt(LEAVE_LATENCY, it).apply() }
-            leftFullScreenAt = 0L
-        }
         super.onStop()
     }
-
-    /** rc35: when the player started leaving full screen for the floating box (0: it didn't). */
-    private var leftFullScreenAt = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -138,30 +114,28 @@ class PlayerActivity : ComponentActivity() {
         // beta21: Android's own rotation (the old picture turned over black) is skipped: the screen cuts to the new side.
         // rc31 (N-304): and the picture is simply in its new place, no spin into it.
         window.attributes = window.attributes.apply { rotationAnimation = WindowManager.LayoutParams.ROTATION_ANIMATION_JUMPCUT }
-        // Back shrinks the player into the mini player; it keeps playing.
+        // Back leaves a song for the song bar, still playing; a video closes (N-352; PlayerUi's own Back does that).
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() = actions.minimize()
         })
         rotationLocked = playerPrefs.getBoolean(ROTATION_LOCKED, false)
-        view = view.copy(rotationLocked = rotationLocked, ambient = playerPrefs.getBoolean(AMBIENT, true))
+        view = view.copy(rotationLocked = rotationLocked, ambient = playerPrefs.getBoolean(AMBIENT, true),
+            alwaysAudio = playerPrefs.getBoolean(ALWAYS_AUDIO, false))
         // Locked: the player opens the way the phone is now and stays so (only its sides still turn in full screen).
         if (rotationLocked) lockOrientation(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
         val uris = IntentCompat.getParcelableArrayListExtra(intent, "uris", Uri::class.java).orEmpty()
         val names = intent.getStringArrayListExtra("names").orEmpty()
         val subtitles = intent.getStringArrayListExtra("subtitles").orEmpty()
         val start = intent.getIntExtra("start", 0)
-        // Part 2 (owner's item 9): opened from the Library: its items are marked, so the page and the queue follow it.
-        val group = if (intent.getBooleanExtra(LIBRARY, false)) LIBRARY else null
-        // 2.0.1 part 3 (owner: "wide videos open upright first too"; N-319): from the floating box every video grows back
-        // into the upright page, its picture at the top; rc31's straight jump into full screen for a wide one is gone.
-        growing = savedInstanceState == null && intent.hasExtra(FROM_MINI)
         // beta27: the app's one shared connection (see PlayerLink), so the mini player can't blank this picture.
         PlayerLink.acquire(this) { c ->
             if (isDestroyed) return@acquire
             controller = c
             if (savedInstanceState == null && uris.isNotEmpty()) {
                 PlaybackService.markSecure(secure)
-                c.setMediaItems(uris.mapIndexed { i, uri -> mediaItem(uri, names.getOrNull(i), subtitles.getOrNull(i), group) }, start.coerceIn(0, uris.size - 1), 0)
+                // N-352: what's opened plays as video, or as audio while Always play videos as audio is on.
+                c.trackSelectionParameters = audioOnly(c.trackSelectionParameters, view.alwaysAudio)
+                c.setMediaItems(uris.mapIndexed { i, uri -> mediaItem(uri, names.getOrNull(i), subtitles.getOrNull(i)) }, start.coerceIn(0, uris.size - 1), 0)
                 c.prepare(); c.play()
             }
             c.addListener(listener)
@@ -170,9 +144,6 @@ class PlayerActivity : ComponentActivity() {
             refresh(c, null)
             tick(c)
         }
-        // beta47: opened by tapping the floating mini player: the video grows out of where it was.
-        val fromMini = if (savedInstanceState == null) intent.getFloatArrayExtra(FROM_MINI)?.takeIf { it.size == 4 }
-            ?.let { androidx.compose.ui.geometry.Rect(it[0], it[1], it[2], it[3]) } else null
         val store = GrabStore.get(this)
         lifecycleScope.launch { PlaybackService.sleep.collect { view = view.copy(sleep = it) } }
         // beta90: Up next's card, from the playback service's countdown.
@@ -188,36 +159,26 @@ class PlayerActivity : ComponentActivity() {
             val prefs by store.settings.collectAsState()
             val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
             val fullscreen = landscape && view.video
-            // Part 3: upright, a video is on its page unless it was put in full screen there.
-            val page = view.video && !landscape && !uprightFull
-            LaunchedEffect(fullscreen || (view.video && uprightFull && !landscape)) { immersive(fullscreen || (view.video && uprightFull)) }
-            // Part 3 (owner's item 21): a video's upright screens stay upright; a turn sideways is the player's to make.
-            LaunchedEffect(view.video, landscape, pip) { if (view.video && !landscape && !pip) lockOrientation(false) }
-            LaunchedEffect(view.queue.getOrNull(view.index)?.uri, view.index, view.video) { if (view.video) loadShelf() }
+            LaunchedEffect(fullscreen) { immersive(fullscreen) }
+            LaunchedEffect(view.queue.getOrNull(view.index)?.uri, view.index, view.video || view.asAudio) { if (view.video || view.asAudio) loadWhere() }
             LaunchedEffect(view.queue.getOrNull(view.index)?.uri, view.video) { loadArt() }
             // The player follows the app's theme; the video itself and the controls over it stay dark.
             QeftoTheme(glass = GlassStyle(prefs.glassIntensity, rememberGlassQuality(prefs.liveBlur)), look = dev.nostafobic.qefto.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)) {
-                // Part 3: the page's status bar sits on black over the picture (light marks); the rest follows the theme.
-                if (!pip) { if (page) PageSystemBars() else dev.nostafobic.qefto.design.QeftoSystemBars() }
+                // 2.1.0 (N-352): a video's screen is black, so its bars' marks are light; a song's follow the theme.
+                if (!pip) { if (view.video) VideoSystemBars() else dev.nostafobic.qefto.design.QeftoSystemBars() }
                 val c = controller
                 when {
-                    // beta89: growing out of the floating box, nothing covers the page until the picture is there.
-                    c == null -> Box(Modifier.fillMaxSize().then(if (growing) Modifier else Modifier.background(Color.Black)))
+                    c == null -> Box(Modifier.fillMaxSize().background(Color.Black))
                     // beta39: the full player's picture wins over the mini player's while this screen is started (PiP too).
                     pip -> VideoSurface(c, Modifier.fillMaxSize().background(Color.Black), FULL, androidx.lifecycle.Lifecycle.State.STARTED)
-                    // 2.1.0 rc3 list, part 3 (owner's items 22 and 11, Q7; N-335): a TextureView, drawn with the rest of
-                    // the screen, so the picture's moves, fades and rounded corners keep in step with its box (a
-                    // SurfaceView is placed apart from the frame and ignores rounded clips: its corner showed past the
-                    // box while pulled, and over the see-through window on the way to the box). PiP keeps a SurfaceView.
-                    else -> PlayerUi(view, clock, actions, art, tint, fullscreen, ::thumbnail, fromMini = fromMini, page = page, shelf = shelf, onPick = ::pick,
-                        tilt = tilt) { modifier ->
-                        VideoSurface(c, modifier, FULL, androidx.lifecycle.Lifecycle.State.STARTED, texture = true)
+                    // 2.1.0 (N-352/N-353): a SurfaceView again, as in 2.0.0. The rc3 list's TextureView (N-335) was there
+                    // for the box's path and the full-screen pull (rounded, moving clips), which went with them.
+                    else -> PlayerUi(view, clock, actions, art, tint, fullscreen, where = where) { modifier ->
+                        VideoSurface(c, modifier, FULL, androidx.lifecycle.Lifecycle.State.STARTED)
                     }
                 }
             }
         } }
-        // beta89: the window is see-through only while shrinking into the floating box or growing out of it.
-        if (!growing) runCatching { setTranslucent(false) }
         androidx.core.content.ContextCompat.registerReceiver(this, pipReceiver, android.content.IntentFilter(PIP_ACTION),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
     }
@@ -227,16 +188,20 @@ class PlayerActivity : ComponentActivity() {
         val queue = if (events == null || events.contains(Player.EVENT_TIMELINE_CHANGED) || view.queue.size != p.mediaItemCount)
             (0 until p.mediaItemCount).map { i ->
                 val item = p.getMediaItemAt(i)
-                QueueEntry(Uri.parse(item.mediaId), SafeMedia.title(item).orEmpty(), groupOf(item))
+                QueueEntry(Uri.parse(item.mediaId), SafeMedia.title(item).orEmpty())
             } else view.queue
         val size = p.videoSize
         val id = p.currentMediaItem?.mediaId
         // beta38: a player handed new files keeps the last file's tracks and picture size until it has read the new one
         // (Media3 does this on purpose), so after a song, a video opened on the music screen for a moment. Those count
         // only once reported for this file; until then its name (or Android's type for it) decides.
-        val video = kind.video(id, events?.contains(Player.EVENT_TRACKS_CHANGED) == true,
+        val seen = kind.video(id, events?.contains(Player.EVENT_TRACKS_CHANGED) == true,
             events?.let { it.contains(Player.EVENT_VIDEO_SIZE_CHANGED) || it.contains(Player.EVENT_RENDERED_FIRST_FRAME) } == true,
             p.currentTracks, size, looksLikeVideo(p.currentMediaItem), playing = p.isPlaying && p.playbackState == Player.STATE_READY)
+        // 2.1.0 (N-352): with the picture off (Play as audio), a video plays on the song screen.
+        val audioOff = videoOff(p.trackSelectionParameters)
+        val asAudio = audioOff && (seen || looksLikeVideo(p.currentMediaItem))
+        val video = seen && !audioOff
         val shaped = kind.sizeKnown(id, size)
         val aspect = if (shaped && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 16f / 9
         view = view.copy(
@@ -244,7 +209,7 @@ class PlayerActivity : ComponentActivity() {
             title = (SafeMedia.title(p.currentMediaItem) ?: p.mediaMetadata.title?.toString()).orEmpty().substringBeforeLast('.'),
             playing = p.isPlaying,
             buffering = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady,
-            video = video, aspect = aspect.coerceIn(0.4f, 2.4f), shaped = shaped,
+            video = video, asAudio = asAudio, aspect = aspect.coerceIn(0.4f, 2.4f), shaped = shaped,
             // beta60: decided by known shapes only, so the full-screen button doesn't pop in while the next one loads.
             wide = fullScreenable(view.wide, shaped, aspect),
             index = p.currentMediaItemIndex, queue = queue,
@@ -260,19 +225,15 @@ class PlayerActivity : ComponentActivity() {
             unseekable = unseekable(p),
             details = if (shaped || events == null || events.contains(Player.EVENT_TRACKS_CHANGED)) details(p, size) else view.details,
         )
-        if (!video && uprightFull) uprightFull = false
         // beta21: each video plays in its own shape: wide ones sideways and full screen, upright ones upright.
-        // beta38: only by its own size, not the one the last video left behind.
-        // 2.0.1 part 3 (owner: "wide videos open upright first too"; N-319): a video opens on its upright page whatever
-        // its shape; full screen is asked for (the button, a swipe up, turning the phone). Once in full screen, each next
-        // video still takes its own shape there: a wide one sideways, any other upright.
-        if (video && shaped && id != null && id != fitted && !pip && !growing) {
+        // beta38: only by its own size, not the one the last video left behind. 2.1.0 (owner after rc10: the player back
+        // to 2.0.0's; N-352): a video opens straight in its shape again (2.0.1's upright page first is gone).
+        if (video && shaped && id != null && id != fitted && !pip) {
             fitted = id
-            val sideways = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
             // beta46: not with the rotate lock on; the player keeps the mode it's in.
-            if (PlayerRotation.fitsVideo(rotationLocked)) when {
-                sideways && aspect <= PlayerRotation.WIDE -> { uprightFull = true; lockOrientation(false) }
-                uprightFull && aspect > PlayerRotation.WIDE -> { uprightFull = false; lockOrientation(true) }
+            if (PlayerRotation.fitsVideo(rotationLocked)) {
+                if (aspect > PlayerRotation.WIDE) lockOrientation(true)
+                else if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) lockOrientation(false)
             }
         }
         // beta32: a cloud song's cover comes from the song itself, once the player has read its tags.
@@ -386,23 +347,10 @@ class PlayerActivity : ComponentActivity() {
         val embedded = if (cloud && !SafeMedia.isSafe(entry.uri.toString())) controller?.mediaMetadata?.artworkData else null
         val bitmap = withContext(Dispatchers.IO) {
             if (cloud) embedded?.let(PlayerArt::fromBytes) ?: runCatching { dev.nostafobic.qefto.cloud.CloudStreams.cloudFor(this@PlayerActivity, entry.uri).coverFor(entry.uri) }.getOrNull()
-            else PlayerArt.load(this@PlayerActivity, entry.uri, audio)
+            else PlayerArt.load(this@PlayerActivity, entry.uri, audio, videoCover = view.asAudio)
         }
         art = if (audio) bitmap?.asImageBitmap() else null
         tint = bitmap?.let(PlayerArt::tint)
-    }
-
-    private suspend fun thumbnail(entry: QueueEntry): ImageBitmap? = when {
-        // beta43: cloud songs in the queue show their covers too.
-        dev.nostafobic.qefto.cloud.CloudStreams.isCloud(entry.uri) -> dev.nostafobic.qefto.cloud.CloudStreams.cloudFor(this, entry.uri).coverFor(entry.uri)?.asImageBitmap()
-        // 2.0.1 part 3: a friend's broadcast: the hub's own small picture of it (never the video itself, read over the network).
-        entry.uri.scheme == "https" || entry.uri.scheme == "http" -> hubThumb(entry.uri)?.let { withContext(Dispatchers.IO) { runCatching {
-            (java.net.URL(it).openConnection() as java.net.HttpURLConnection).run {
-                connectTimeout = 6_000; readTimeout = 8_000
-                try { if (responseCode == 200) inputStream.use { s -> BitmapFactory.decodeStream(s) } else null } finally { disconnect() }
-            }
-        }.getOrNull()?.asImageBitmap() } }
-        else -> Thumbnails.load(this, LibraryItem(entry.uri, entry.title, GrabFiles.mimeType(entry.title), 0, 0, ""))
     }
 
     private val actions = object : PlayerActions {
@@ -437,23 +385,10 @@ class PlayerActivity : ComponentActivity() {
             }
         })
         override fun minimize() {
-            // Safe files never play outside the Safe: shrinking the player closes them instead.
-            if (secure) { controller?.run { stop(); clearMediaItems() }; finish(); leave(R.anim.player_minimize); return }
-            // beta89: the picture has landed on the floating box's place over the page; its last frame goes with it, so
-            // the box shows it until the player draws there, and the window goes without an animation of its own.
-            val picture = VideoHandoff.findPicture(window.decorView)
-            if (picture == null || !view.video) { finish(); leave(R.anim.player_minimize); return }
-            if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) leftFullScreenAt = android.os.SystemClock.uptimeMillis()
-            VideoHandoff.capture(picture, 640) { still ->
-                VideoHandoff.keep(still)
-                MiniBox.handoff = android.os.SystemClock.uptimeMillis()
-                MiniBox.incoming = false
-                // 2.1.0 rc3 list, part 3 (owner's item 11: the box vanished): the box shows under the picture, in the same
-                // place, for two frames before this window goes, so there's never a frame with neither.
-                val frames = android.view.Choreographer.getInstance()
-                frames.postFrameCallback { frames.postFrameCallback { if (!isFinishing) { finish(); leave(0) } } }
-                QeftoLog.i("player", "Minimized into the box (shape ${"%.2f".format(java.util.Locale.ROOT, view.aspect)}, frame ${if (still != null) "kept" else "not read"})")
-            }
+            // Safe files never play outside the Safe: leaving the player closes them instead. 2.1.0 (owner after rc10:
+            // "remove the minimize option too"; N-352): so does a video; a song (or a video as audio) carries on in the bar.
+            if (secure || view.video) { stop(); return }
+            finish(); leave(R.anim.player_minimize)
         }
         override fun stop() {
             controller?.run { stop(); clearMediaItems() }
@@ -467,17 +402,19 @@ class PlayerActivity : ComponentActivity() {
         override fun setSleep(minutes: Int) = PlaybackService.setSleep(minutes)
         override fun pip() = enterPip()
         override fun close() = finish()
-        // Part 3: a wide video turns sideways; any other fills the screen upright. Leaving goes back to the page.
-        override fun fullscreen(on: Boolean) {
-            val sideways = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-            when {
-                on && view.wide -> { uprightFull = false; lockOrientation(true) }
-                on -> uprightFull = true
-                else -> { uprightFull = false; if (sideways) lockOrientation(false) }
-            }
+        override fun fullscreen(on: Boolean) = lockOrientation(on)
+        override fun playAsAudio(on: Boolean) {
+            val c = controller ?: return
+            c.trackSelectionParameters = audioOnly(c.trackSelectionParameters, on)
+            // The song screen is upright; back as a video, it takes its own shape again.
+            if (on) { if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) lockOrientation(false) }
+            else fitted = null
+            QeftoLog.i("player", if (on) "Playing as audio" else "Playing as video again")
         }
-        override fun uprightFull() { uprightFull = true }
-        override fun see(through: Boolean) { runCatching { setTranslucent(through) } }
+        override fun setAlwaysAudio(on: Boolean) {
+            playerPrefs.edit().putBoolean(ALWAYS_AUDIO, on).apply()
+            view = view.copy(alwaysAudio = on)
+        }
         override fun frame(maxWidth: Int, done: (android.graphics.Bitmap?) -> Unit) {
             // rc23: ambient mode's copy of the frame showing (PixelCopy; null for a protected video or no picture yet).
             val picture = VideoHandoff.findPicture(window.decorView) ?: return done(null)
@@ -486,14 +423,6 @@ class PlayerActivity : ComponentActivity() {
         override fun setAmbient(on: Boolean) {
             playerPrefs.edit().putBoolean(AMBIENT, on).apply()
             view = view.copy(ambient = on)
-        }
-        override fun leaveLatency(): Int = playerPrefs.getInt(LEAVE_LATENCY, -1).takeIf { it > 0 } ?: FullscreenDrop.DEFAULT_LATENCY_MS
-        override fun settled() {
-            if (!growing) return
-            growing = false
-            see(false)
-            // A moment for the page behind to be covered before the screen may turn sideways for a wide video.
-            lifecycleScope.launch { delay(250); controller?.let { refresh(it, null) } }
         }
         override fun toggleRotationLock() {
             rotationLocked = !rotationLocked
@@ -571,11 +500,8 @@ class PlayerActivity : ComponentActivity() {
             .setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
     }
 
-    /**
-     * One item for the player: [uri] called [name] (read from the phone when null), with its broadcast [subtitle] link if
-     * any. Part 2: [group] marks which group of the page it was queued from ([LIBRARY], [PHONE]), kept with the item.
-     */
-    private fun mediaItem(uri: Uri, name: String?, subtitle: String? = null, group: String? = null): MediaItem {
+    /** One item for the player: [uri] called [name] (read from the phone when null), with its broadcast [subtitle] link if any. */
+    private fun mediaItem(uri: Uri, name: String?, subtitle: String? = null): MediaItem {
         val title = name ?: if (uri.scheme == "https") uri.lastPathSegment.orEmpty() else GrabFiles.fileName(this, uri)
         return MediaItem.Builder().setUri(uri).setMediaId(uri.toString())
             .setSubtitleConfigurations(subtitle?.takeIf { it.isNotBlank() }?.let {
@@ -585,89 +511,25 @@ class PlayerActivity : ComponentActivity() {
             .setMediaMetadata(run {
                 // beta72: a Safe file's name stays inside QEFTO; Android shows "From the Safe".
                 if (secure) SafeMedia.metadata(this).also { SafeMedia.remember(uri.toString(), title) }
-                else MediaMetadata.Builder().setTitle(title).apply { if (group != null) setExtras(Bundle().apply { putString(GROUP, group) }) }.build()
+                else MediaMetadata.Builder().setTitle(title).build()
             }).build()
     }
 
     /**
-     * 2.0.1 part 3: the page's other videos for the one playing, read again when it changes (the list stays up meanwhile,
-     * so the page doesn't flash empty). Songs have no page.
+     * 2.0.1 part 3: where the playing video is and what the phone or cloud knows of it, for ⋯ › Details, read again when
+     * it changes (the old one stays meanwhile). Songs have none.
      */
-    private fun loadShelf() {
+    private fun loadWhere() {
         val entry = view.queue.getOrNull(view.index) ?: return
         val key = "${entry.uri}#${view.index}#${view.queue.size}"
-        if (key == shelfFor) return
-        shelfFor = key
-        shelfJob?.cancel()
-        val queue = view.queue
-        val index = view.index
-        shelfJob = lifecycleScope.launch {
+        if (key == whereFor) return
+        whereFor = key
+        whereJob?.cancel()
+        whereJob = lifecycleScope.launch {
             val hidden = GrabStore.get(this@PlayerActivity).settings.value.showHidden
-            val loaded = runCatching { PlayerShelf.load(this@PlayerActivity, queue, index, hidden) }
-                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; QeftoLog.w("player", "Couldn't list other videos: ${it.javaClass.simpleName}") }
-                .getOrNull() ?: Shelf(ShelfSource.Queue, emptyList(), null, emptyList())
-            shelf = loaded
-            if (loaded.library) followLibrary(loaded)
-        }
-    }
-
-    /**
-     * Part 2 (owner's item 9, N-332): opened from the Library, the player plays what the page lists, in its order: the
-     * Library's videos, then the phone's. Once, when the queue is still the Library's own: everything but the playing
-     * video is put in that order around it (the playing one never stops).
-     */
-    private suspend fun followLibrary(page: Shelf) {
-        val c = controller ?: return
-        val ids = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).mediaId }
-        if ((0 until c.mediaItemCount).any { groupOf(c.getMediaItemAt(it)) == PHONE }) return
-        val wanted = withContext(Dispatchers.IO) {
-            page.all.map { item -> val uri = item.uri(this@PlayerActivity); Triple(uri, item, if (item is ShelfItem.Saved) LIBRARY else PHONE) }
-        }
-        val wantedIds = wanted.map { it.first.toString() }
-        if (wantedIds == ids) return
-        val playing = c.currentMediaItemIndex
-        val at = wantedIds.indexOf(ids.getOrNull(playing) ?: return).takeIf { it >= 0 } ?: return
-        val items = withContext(Dispatchers.IO) { wanted.map { (uri, item, group) -> mediaItem(uri, item.name, group = group) } }
-        val p = controller ?: return
-        if (p.mediaItemCount != ids.size || p.currentMediaItemIndex != playing) return
-        if (playing + 1 < p.mediaItemCount) p.removeMediaItems(playing + 1, p.mediaItemCount)
-        if (playing > 0) p.removeMediaItems(0, playing)
-        if (at > 0) p.addMediaItems(0, items.subList(0, at))
-        if (at + 1 < items.size) p.addMediaItems(items.subList(at + 1, items.size))
-    }
-
-    /**
-     * Part 3: a video tapped on the page plays here, upright. From the series: the series in order from it. From the
-     * rest: its own series if it has one (the next episode follows), else the whole list from it (as Files' Videos).
-     * A broadcast's or the queue's own videos are already in the player: it moves to that one.
-     */
-    private fun pick(section: ShelfSection, item: ShelfItem) {
-        val c = controller ?: return
-        if (item is ShelfItem.Queued) { c.seekTo(item.index, 0); c.play(); return }
-        val page = shelf ?: return
-        val all = page.all
-        // Part 2: opened from the Library, the queue is the page's order: a tapped video plays from its place in it.
-        if (page.library) {
-            lifecycleScope.launch {
-                val wanted = withContext(Dispatchers.IO) { all.map { it.uri(this@PlayerActivity) } }
-                val p = controller ?: return@launch
-                val id = wanted[all.indexOf(item).coerceAtLeast(0)].toString()
-                val at = (0 until p.mediaItemCount).firstOrNull { p.getMediaItemAt(it).mediaId == id }
-                if (at != null) { p.seekTo(at, 0); p.play(); return@launch }
-                val items = withContext(Dispatchers.IO) { all.mapIndexed { i, it -> mediaItem(wanted[i], it.name, group = if (it is ShelfItem.Saved) LIBRARY else PHONE) } }
-                p.setMediaItems(items, all.indexOf(item).coerceAtLeast(0), 0)
-                p.prepare(); p.play()
-            }
-            return
-        }
-        val (list, start) = if (section.series) section.items to section.items.indexOf(item).coerceAtLeast(0)
-            else PlayerShelf.queueFor(all, { it.name }, item)
-        lifecycleScope.launch {
-            // Phone addresses are made on the file system's thread (a long list takes a moment).
-            val items = withContext(Dispatchers.IO) { list.map { mediaItem(it.uri(this@PlayerActivity), it.name) } }
-            val p = controller ?: return@launch
-            p.setMediaItems(items, start, 0)
-            p.prepare(); p.play()
+            where = runCatching { PlayingFile.find(this@PlayerActivity, entry, hidden) }
+                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it; QeftoLog.w("player", "Couldn't read the video's place: ${it.javaClass.simpleName}") }
+                .getOrNull() ?: PlayingFile(PlayingFile.Source.Queue)
         }
     }
 
@@ -750,9 +612,6 @@ class PlayerActivity : ComponentActivity() {
         // turns between its two sides, being sensor landscape).
         if (!PlayerRotation.followsPhone(rotationLocked)) return
         var sideways = false
-        // Part 3: the phone has been held upright since this started (a video turned sideways only counts after that).
-        var upright = false
-        val video = view.video
         orientationWatch = object : OrientationEventListener(this) {
             override fun onOrientationChanged(angle: Int) {
                 if (angle == ORIENTATION_UNKNOWN) return
@@ -761,11 +620,6 @@ class PlayerActivity : ComponentActivity() {
                 if (fullscreen) {
                     if (landscape) sideways = true
                     if (sideways && portrait && autoRotate()) lockOrientation(false)
-                } else if (video) {
-                    // 2.1.0 rc3 list, part 3 (owner's item 21): a video's page stays upright, as YouTube's, and turned
-                    // sideways the player goes full screen itself: Android turning the light page showed white around it.
-                    if (portrait) upright = true
-                    if (landscape && upright && autoRotate()) { upright = false; tilt++ }
                 } else if (portrait) {
                     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                     disable()
@@ -854,7 +708,6 @@ class PlayerActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        MiniBox.incoming = false
         runCatching { unregisterReceiver(pipReceiver) }
         orientationWatch?.disable()
         controller?.removeListener(listener)
@@ -868,8 +721,6 @@ class PlayerActivity : ComponentActivity() {
             if (events.contains(Player.EVENT_TRACKS_CHANGED)) chooseLoadedSubtitle(player)
             refresh(player, events)
         }
-        // beta89: the picture has arrived on this screen's surface: the carried frame can go.
-        override fun onRenderedFirstFrame() = VideoHandoff.drawn()
         override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
             view = view.copy(cue = cueGroup.cues.mapNotNull { it.text?.toString()?.trim() }.filter { it.isNotEmpty() }.joinToString("\n"),
                 // beta88: picture subtitles (PGS, VobSub, DVB) have no text; they're drawn where the file places them.
@@ -880,16 +731,13 @@ class PlayerActivity : ComponentActivity() {
     companion object {
         /** Plays [uris] in QEFTO's player, starting at [start]. */
         /** [subtitles]: for each item, a WebVTT link to show with it or "" (a friend's broadcast, N-44). */
-        /** [library]: part 2: the Library's videos (the page then lists the Library and the phone, and plays them so). */
-        fun open(context: Context, uris: List<Uri>, names: List<String>, start: Int = 0, secure: Boolean = false, subtitles: List<String> = emptyList(),
-            library: Boolean = false) {
+        fun open(context: Context, uris: List<Uri>, names: List<String>, start: Int = 0, secure: Boolean = false, subtitles: List<String> = emptyList()) {
             val intent = Intent(context, PlayerActivity::class.java)
                 .putParcelableArrayListExtra("uris", ArrayList(uris))
                 .putStringArrayListExtra("names", ArrayList(names))
                 .putStringArrayListExtra("subtitles", ArrayList(subtitles))
                 .putExtra("start", start)
                 .putExtra("secure", secure)
-                .putExtra(LIBRARY, library)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             // beta97: another app's files (Open with QEFTO) are lent to the player too, which only happens through the
             // intent's own Uris, not its extras.
@@ -900,33 +748,11 @@ class PlayerActivity : ComponentActivity() {
             context.startActivity(intent, rise(context))
         }
 
-        /** Opens the player for what's already playing (from the mini player), rising out of it (beta21). */
+        /** Opens the player for what's already playing (from the song bar), rising out of it (beta21). */
         fun expand(context: Context) {
             context.startActivity(Intent(context, PlayerActivity::class.java), rise(context))
         }
 
-        /**
-         * beta47: opens the player growing out of the floating mini player at [from] (window pixels), onto its upright page
-         * (2.0.1 part 3). [aspect]: the video's shape (rc31; kept with the intent, no longer used to open in full screen).
-         */
-        fun expand(context: Context, from: androidx.compose.ui.geometry.Rect, aspect: Float = 0f) {
-            // beta89: no window animation: the player's first frame is the box itself, and it grows from there over the page.
-            val intent = Intent(context, PlayerActivity::class.java).putExtra(FROM_MINI, floatArrayOf(from.left, from.top, from.right, from.bottom))
-                .putExtra(ASPECT, aspect)
-                .addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION)
-            context.startActivity(intent)
-        }
-
-        internal const val FROM_MINI = "fromMini"
-        /** Part 2: where a queued item came from, kept in its metadata's extras ([GROUP]): the Library, or the phone after it. */
-        internal const val GROUP = "qefto.group"
-        internal const val LIBRARY = "library"
-        internal const val PHONE = "phone"
-
-        /** Part 2: the group [item] was queued from, or "". */
-        internal fun groupOf(item: MediaItem): String = item.mediaMetadata.extras?.getString(GROUP).orEmpty()
-        /** rc31: the floating box's video shape (width over height), with [FROM_MINI]. */
-        internal const val ASPECT = "aspect"
         private const val PIP_ACTION = "dev.nostafobic.qefto.PIP"
         private const val PIP_WHAT = "what"
         internal const val PIP_PREVIOUS = 1
@@ -946,12 +772,16 @@ class PlayerActivity : ComponentActivity() {
 internal object PlayerArt {
     private const val COVER_PX = 1024
 
-    /** Songs: the embedded cover, then QEFTO's companion, then Android's thumbnail. Videos: a small frame, for the tint. */
-    fun load(context: Context, uri: Uri, audio: Boolean): Bitmap? = runCatching {
+    /**
+     * Songs: the embedded cover, then QEFTO's companion, then Android's thumbnail. Videos: a small frame, for the tint.
+     * 2.1.0 (N-352): a video played as audio ([videoCover]) is a song with, at the last, a frame of its own for a cover.
+     */
+    fun load(context: Context, uri: Uri, audio: Boolean, videoCover: Boolean = false): Bitmap? = runCatching {
         if (audio) {
             retrieve(context, uri) { it.embeddedPicture }?.let { decode(it) }
                 ?: Artwork.companion(context, uri.toString()).takeIf { it.isFile }?.let { decode(it.readBytes()) }
                 ?: runCatching { context.contentResolver.loadThumbnail(uri, Size(COVER_PX, COVER_PX), null) }.getOrNull()
+                ?: if (videoCover) retrieve(context, uri) { it.getScaledFrameAtTime(5_000_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, COVER_PX, COVER_PX) } else null
         } else retrieve(context, uri) { it.getScaledFrameAtTime(5_000_000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 96, 96) }
     }.getOrNull()
 
@@ -1012,13 +842,6 @@ internal class ScreenKind {
     fun sizeKnown(id: String?, size: androidx.media3.common.VideoSize) = id != null && id == sizeFor && size.width > 0
 }
 
-/** 2.0.1 part 3: a broadcast file's picture on its hub (`…/file/<id>` → `…/thumb/<id>`, as [dev.nostafobic.qefto.watch.WatchClient] names them); null for any other address. */
-internal fun hubThumb(file: Uri): String? {
-    val text = file.toString()
-    val at = text.lastIndexOf("/file/").takeIf { it >= 0 } ?: return null
-    return text.substring(0, at) + "/thumb/" + text.substring(at + "/file/".length)
-}
-
 /** beta46: the orientation the player asks Android for, and what the rotate lock stops. */
 internal object PlayerRotation {
     /**
@@ -1043,8 +866,25 @@ internal object PlayerRotation {
 private const val ROTATION_LOCKED = "rotationLocked"
 /** rc23: ambient mode on (the default, as YouTube) or off. */
 private const val AMBIENT = "ambient"
-/** rc35: the learned time from leaving full screen to the page showing (ms), [FullscreenDrop.learn]. */
-private const val LEAVE_LATENCY = "leaveLatency"
+/** 2.1.0 (N-352): Always play videos as audio. */
+internal const val ALWAYS_AUDIO = "alwaysAudio"
+
+/** N-352: whether the player's picture is off (Play as audio). */
+internal fun videoOff(params: androidx.media3.common.TrackSelectionParameters): Boolean = C.TRACK_TYPE_VIDEO in params.disabledTrackTypes
+
+/** N-352: [params] with the picture off ([on]: nothing decoded; the sound plays as a song's) or back on. */
+internal fun audioOnly(params: androidx.media3.common.TrackSelectionParameters, on: Boolean): androidx.media3.common.TrackSelectionParameters =
+    if (videoOff(params) == on) params else params.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_VIDEO, on).build()
+
+/** 2.1.0 (N-352): a video's system bars: light marks over its black screen, whatever the theme. */
+@androidx.compose.runtime.Composable
+internal fun VideoSystemBars() {
+    val activity = androidx.compose.ui.platform.LocalContext.current as? ComponentActivity ?: return
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val clear = android.graphics.Color.TRANSPARENT
+        activity.enableEdgeToEdge(SystemBarStyle.dark(clear), SystemBarStyle.dark(clear))
+    }
+}
 
 /**
  * beta89: the pop-up window's buttons, left to right: Previous (when there's an item before), Play or Pause, Next (when

@@ -71,7 +71,7 @@ import kotlin.math.abs
  * blurs what's under a pop-up itself, all the time (Android's blur behind the window was gone once QEFTO had been left
  * and come back to, flashed round a folder picker, and cut off at once when About over You closed); a pop-up over
  * another blurs that one, and closing it hands the sharp picture back smoothly. Item 4: content scrolling inside a box
- * (pop-ups, the player's page, lists in pop-ups) goes soft at the box's top and bottom, as the page does under the top
+ * (pop-ups, lists in pop-ups; the player's page went in N-352) goes soft at the box's top and bottom, as the page does under the top
  * bar, instead of being cut by a line. Pictures: rc3list4-*.png.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -337,59 +337,6 @@ class Rc3List4Test {
         val edge = ink(faded, top, top + (4 * d).toInt())
         println("STATIC content $content edge $edge cut ${ink(cut, top, top + (4 * d).toInt())}")
         assertTrue("faded out at the edge ($edge of $content)", edge < content * 0.08)
-    }
-
-    private object NoActions : PlayerActions {
-        override fun playPause() {}
-        override fun seekTo(ms: Long) {}
-        override fun skip(ms: Long) {}
-        override fun next() {}
-        override fun previous() {}
-        override fun jump(index: Int) {}
-        override fun cycleRepeat() {}
-        override fun toggleShuffle() {}
-        override fun setSpeed(speed: Float) {}
-        override fun setSleep(minutes: Int) {}
-        override fun pip() {}
-        override fun close() {}
-        override fun fullscreen(on: Boolean) {}
-        override fun startOver() {}
-        override fun frame(maxWidth: Int, done: (Bitmap?) -> Unit) = done(null)
-    }
-
-    @Test fun thePlayersPageGoesSoftUnderThePicture() {
-        val queue = (1..12).map { QueueEntry(android.net.Uri.parse("content://media/$it"), "Holiday in Lisbon, day $it.mp4") }
-        val all = queue.mapIndexed { i, e -> ShelfItem.Queued(e.uri, e.title, i) }
-        val video = PlayerView("Holiday in Lisbon, day 2", playing = true, video = true, shaped = true, aspect = 16f / 9, wide = true, index = 1,
-            queue = queue, hasNext = true, hasPrevious = true)
-        val shelf = Shelf(ShelfSource.Phone, PlayerShelf.sections(ShelfSource.Phone, all, all[1]), all[1], all, "Download › QEFTO › Video")
-        compose.setContent {
-            QeftoTheme(look = QeftoLooks.Dark, glass = GlassStyle(quality = GlassQuality.Backdrop)) {
-                Box(Modifier.fillMaxSize()) {
-                    PlayerUi(video, PlayerClock().apply { position = 754_000; duration = 3_120_000 }, NoActions, null, null, false, { null },
-                        page = true, shelf = shelf) { m -> Box(m.background(androidx.compose.ui.graphics.Color(0xFF2C5364))) }
-                }
-            }
-        }
-        compose.mainClock.advanceTimeBy(600)
-        // The rc5 list, item 7: the page starts at the shelf (the Audio & subtitles chip this swipe started on went).
-        compose.onRoot().performTouchInput {
-            swipe(androidx.compose.ui.geometry.Offset(centerX, height * 0.75f), androidx.compose.ui.geometry.Offset(centerX, height * 0.75f - 800f), 400)
-        }
-        compose.mainClock.advanceTimeBy(1_500)
-        val b = shoot()
-        save(b, "rc3list4-player-page-scrolled")
-        // Right under the picture the page is the page's own colour: no row cut by the picture's edge.
-        val stage = (pageStageHeight((b.width / density).dp, (b.height / density).dp, 16f / 9).value * density).toInt()
-        val page = QeftoLooks.Dark.palette.background
-        val pr = (page.red * 255).toInt(); val pg = (page.green * 255).toInt(); val pb = (page.blue * 255).toInt()
-        var far = 0.0; var n = 0
-        for (y in stage + 2 until stage + (3 * density).toInt()) for (x in 0 until b.width step 3) {
-            val c = b.getPixel(x, y)
-            far += abs(((c shr 16) and 255) - pr) + abs(((c shr 8) and 255) - pg) + abs((c and 255) - pb); n++
-        }
-        println("PAGE under the picture: ${far / n} (stage $stage px)")
-        assertTrue("only the page's colour at the picture's edge (${far / n})", far / n < 3.0)
     }
 
     @Test fun aLazyListKnowsWhatsHiddenAboveAndBelow() {

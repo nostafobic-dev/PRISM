@@ -116,9 +116,9 @@ class Beta51Test {
         // 2.1.0 rc3 list, part 3 (owner's item 16): brightness and volume take the outer quarters (they were thirds).
         assertEquals(VideoZone.Brightness, videoZone(10f, 900f))
         assertEquals(VideoZone.Brightness, videoZone(224f, 900f))
-        assertEquals(VideoZone.Minimize, videoZone(226f, 900f))
-        assertEquals(VideoZone.Minimize, videoZone(450f, 900f))
-        assertEquals(VideoZone.Minimize, videoZone(674f, 900f))
+        assertEquals(VideoZone.Middle, videoZone(226f, 900f))
+        assertEquals(VideoZone.Middle, videoZone(450f, 900f))
+        assertEquals(VideoZone.Middle, videoZone(674f, 900f))
         assertEquals(VideoZone.Volume, videoZone(676f, 900f))
         assertEquals(VideoZone.Volume, videoZone(890f, 900f))
     }
@@ -184,7 +184,7 @@ class Beta51Test {
             }
         }
         compose.mainClock.advanceTimeBy(1_000)
-        compose.onNodeWithText("Minimize\nswipe down").assertExists()
+        compose.onNodeWithText("Jump\nswipe sideways").assertExists()
         shoot("beta51-swipe-zones")
     }
 

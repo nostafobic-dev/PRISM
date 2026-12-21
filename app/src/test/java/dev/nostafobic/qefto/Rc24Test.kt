@@ -71,7 +71,7 @@ class Rc24Test {
         compose.setContent {
             QeftoTheme(dark = true) {
                 PlayerUi(PlayerView("Dark S01E01", playing = playing, video = true, queue = queue, wide = true, ambient = ambient),
-                    clock, actions, null, null, fullscreen, { null }) { modifier ->
+                    clock, actions, null, null, fullscreen) { modifier ->
                     androidx.compose.foundation.Image(scene.asImageBitmap(), null, modifier, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
                 }
             }

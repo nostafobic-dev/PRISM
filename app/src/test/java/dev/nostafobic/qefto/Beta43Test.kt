@@ -64,7 +64,7 @@ class Beta43Test {
     private fun show(view: PlayerView = PlayerView("Lecture 04", playing = false, video = true, index = 0, queue = queue, hasNext = true), fullscreen: Boolean = false) {
         compose.setContent {
             QeftoTheme(dark = true) {
-                PlayerUi(view, clock, actions, null, null, fullscreen, { null }) { modifier ->
+                PlayerUi(view, clock, actions, null, null, fullscreen) { modifier ->
                     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFFE8E2D0), Color(0xFFF7F3EA), Color(0xFFB9C7D8)))))
                 }
             }

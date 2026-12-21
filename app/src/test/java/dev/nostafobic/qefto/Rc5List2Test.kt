@@ -72,8 +72,8 @@ import kotlin.math.sqrt
  * 2.1.0 rc5 list, part 2 (the owner's list of 2026-12-20). Slimmer buttons (N-344, the owner: "the 'Got it' button feels
  * too big. There are other buttons too. Can you slim and compact them?"): drawn 40 dp tall, 44 dp across their card and
  * 34 dp in a tip, the 48 dp still taking the tap. Item 2 (Q3, N-345): the night themes' texture as before 2.1.0, rc22's
- * coarser tile at rc22's strength, on the page only. Item 7 (Q5): the player's page starts at the shelf. Item 8: a swipe up
- * from full screen upright (after the title pull) gives the page back, still upright. Pictures: rc5list2-*.png.
+ * coarser tile at rc22's strength, on the page only. Items 7 and 8 (the player's page) went with the player back to
+ * 2.0.0's (N-352). Pictures: rc5list2-*.png.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -83,7 +83,6 @@ class Rc5List2Test {
 
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    @After fun reset() { MiniBox.incoming = false; MiniBox.start = false; PlayerMorph.rest(); PlayerMorph.liveAt = 0L }
 
     private fun shot(): Bitmap {
         compose.waitForIdle()
@@ -241,95 +240,5 @@ class Rc5List2Test {
                 for (x in (box.left + 30 * px).toInt() until (box.right - 30 * px).toInt() step 7) { all++; if (!near(first.getPixel(x, y), cards.surface.toArgb(), 2)) weave++ }
             assertEquals("$k: the light card is its own colour, no weave ($weave of $all)", 0, weave)
         }
-    }
-
-    // ---- Items 7 and 8: the player -------------------------------------------------------------------------------
-
-    private class Recorder(val onUpright: () -> Unit = {}, val onPage: () -> Unit = {}) : PlayerActions {
-        val events = ArrayList<String>()
-        override fun playPause() {}
-        override fun seekTo(ms: Long) {}
-        override fun skip(ms: Long) {}
-        override fun next() {}
-        override fun previous() {}
-        override fun jump(index: Int) {}
-        override fun cycleRepeat() {}
-        override fun toggleShuffle() {}
-        override fun setSpeed(speed: Float) {}
-        override fun setSleep(minutes: Int) {}
-        override fun pip() {}
-        override fun close() {}
-        override fun fullscreen(on: Boolean) { events += "fullscreen:$on"; if (!on) onPage() }
-        override fun uprightFull() { events += "uprightFull"; onUpright() }
-        override fun minimize() { events += "minimize" }
-        override fun see(through: Boolean) {}
-        override fun setBrightness(level: Float) { events += "brightness" }
-        override fun setVolume(level: Float) { events += "volume" }
-    }
-
-    private val names = listOf("Dark S01E01.mkv", "Dark S01E02.mkv", "Dark S01E03.mkv", "Holiday in Lisbon.mp4")
-    private val queue = names.mapIndexed { i, n -> QueueEntry(Uri.parse("content://media/$i"), n) }
-    private val all = queue.mapIndexed { i, e -> ShelfItem.Queued(e.uri, e.title, i) }
-    private val video = PlayerView("Dark S01E02", playing = true, video = true, shaped = true, aspect = 16f / 9, wide = true, index = 1, queue = queue,
-        details = VideoDetails(1920, 1080, 23.976f, "HEVC", "AAC", 2))
-
-    private fun picture(): Rect = compose.onNodeWithContentDescription("picture").fetchSemanticsNode().boundsInRoot
-    private fun window(): Rect = compose.activity.window.decorView.let { Rect(0f, 0f, it.width.toFloat(), it.height.toFloat()) }
-
-    @Test fun thePageStartsAtTheShelf() {
-        val shelf = Shelf(ShelfSource.Phone, PlayerShelf.sections(ShelfSource.Phone, all, all[1]), all[1], all, "Download › QEFTO › Video")
-        compose.setContent {
-            QeftoTheme(look = QeftoLooks.Dark) {
-                Box(Modifier.fillMaxSize()) {
-                    PlayerUi(video, PlayerClock().apply { position = 754_000; duration = 3_120_000 }, Recorder(), null, null, false, { null },
-                        page = true, shelf = shelf) { m -> Box(m.background(Color(0xFF2C5364)).semantics { contentDescription = "picture" }) }
-                }
-            }
-        }
-        compose.mainClock.advanceTimeBy(600)
-        save(shot(), "rc5list2-page")
-        // The series place, the title's grey line and the page's Audio & subtitles chip are gone…
-        for (gone in listOf("2 of 3 · Dark", "Audio & subtitles", "52:00 · 1080p")) compose.onNodeWithText(gone).assertDoesNotExist()
-        // …the picture keeps its subtitles button (paused or touched, the controls show it)…
-        compose.onNodeWithContentDescription("Audio and subtitles").assertExists()
-        // …and the shelf's first section starts right under the picture.
-        val section = compose.onNodeWithText("3 videos · watching order").fetchSemanticsNode().boundsInRoot
-        val p = picture()
-        assertTrue("the shelf starts under the picture (${section.top - p.bottom} px)", section.top - p.bottom < 72 * px)
-    }
-
-    @Test fun aSwipeUpFromFullScreenUprightGivesThePageBack() {
-        // The owner's recording 12-43-05: page → the title pulled down → full screen upright → a swipe up turned the
-        // screen sideways (the swipe still ran the page's way into full screen). YouTube's gives the page back.
-        var page by mutableStateOf(true)
-        val actions = Recorder(onUpright = { page = false }, onPage = { page = true })
-        val shelf = Shelf(ShelfSource.Queue, emptyList(), null, emptyList())
-        compose.setContent {
-            QeftoTheme(dark = false) {
-                Box(Modifier.fillMaxSize()) {
-                    PlayerUi(video, PlayerClock().apply { position = 5_000; duration = 600_000 }, actions, null, null, false, { null },
-                        page = page, shelf = shelf) { m -> Box(m.background(Color(0xFFE04030)).semantics { contentDescription = "picture" }) }
-                }
-            }
-        }
-        compose.mainClock.advanceTimeBy(800)
-        val start = picture()
-        val screen = window()
-        // The title pull (Rc3List3Test's).
-        compose.onRoot().performTouchInput {
-            down(Offset(screen.center.x, start.bottom + 60 * density))
-            repeat(12) { moveBy(Offset(0f, 12 * density), delayMillis = 16) }
-            up()
-        }
-        compose.mainClock.advanceTimeBy(1_000)
-        assertEquals(listOf("uprightFull"), actions.events)
-        assertTrue("full screen upright", !page)
-        // Up the middle, as in the recording.
-        compose.onRoot().performTouchInput { swipe(Offset(screen.center.x, screen.height * 0.6f), Offset(screen.center.x, screen.height * 0.3f), 300) }
-        compose.mainClock.advanceTimeBy(1_000)
-        save(shot(), "rc5list2-swipe-up-page")
-        assertEquals("the page back, not full screen sideways", listOf("uprightFull", "fullscreen:false"), actions.events)
-        assertTrue("on the page again", page)
-        assertTrue("the picture back at the top (${picture().top})", picture().top < screen.height * 0.15f)
     }
 }

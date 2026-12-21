@@ -55,9 +55,10 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * rc37 (owner, 2026-12-15, with a recording and two screenshots): full screen → minimize glides into the box, the play
- * mark sits in the middle of Continue watching's button (and the box's, and round glass buttons), and the albums are a
- * page of Photos (Cloud) and Images (Files) behind an Albums button beside the title. Pictures: rc37-*.png.
+ * rc37 (owner, 2026-12-15, with a recording and two screenshots): the play mark sits in the middle of Continue
+ * watching's button (and round glass buttons), and the albums are a page of Photos (Cloud) and Images (Files) behind an
+ * Albums button beside the title. (Full screen → minimize's glide into the box went with the box in N-352.) Pictures:
+ * rc37-*.png.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -68,7 +69,6 @@ class Rc37Test {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
     private val density get() = compose.activity.resources.displayMetrics.density
 
-    @After fun noLanding() { MiniBox.landing = 0L }
 
     private fun frame(): Bitmap {
         val root = compose.activity.window.decorView
@@ -93,23 +93,17 @@ class Rc37Test {
         return (left + right + 1) / 2f - centre.x to (right - left + 1)
     }
 
-    @Test fun thePlayMarkSitsInTheMiddleOfContinueWatchingTheBoxAndRoundButtons() {
-        val exo = ExoPlayer.Builder(compose.activity).build()
-        MiniBox.landing = 0L
+    @Test fun thePlayMarkSitsInTheMiddleOfContinueWatchingAndRoundButtons() {
         var style by mutableStateOf(IconStyle.Light)
         val item = LibraryItem(Uri.parse("content://media/external/video/1"), "Love and Other Drugs.mkv", "video/x-matroska", 3L shl 30,
             1_700_000_000_000, "Video", 1920, 1080, 6_720_000)
-        try {
+        run {
             compose.setContent {
                 QeftoTheme(dark = true) {
                     CompositionLocalProvider(LocalIconStyle provides style) {
                         Column(Modifier.fillMaxSize().background(QeftoColors.Background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             ContinueCard(item, Modifier.width(CONTINUE_WIDTH), load = { null }) {}
                             GlassIconButton(R.drawable.ic_play, "Play the song", {})
-                            Box(Modifier.fillMaxWidth().height(220.dp)) {
-                                FloatingVideo(exo, MiniState(title = "Love and Other Drugs", playing = false, video = true, aspect = 16f / 9), { 0.4f },
-                                    Modifier.align(Alignment.BottomCenter))
-                            }
                         }
                     }
                 }
@@ -124,58 +118,14 @@ class Rc37Test {
                 val (cardOffset, cardWidth) = mark(picture, card.center, (18 * density).toInt())
                 assertEquals("$each: Continue watching's triangle is a twelfth of its width right of centre (offset $cardOffset px, width $cardWidth px)",
                     cardWidth / 12f, cardOffset, 1.6f)
-                // The floating box's play button, and a round glass button (the songs' mini bar).
-                for (label in listOf("Play", "Play the song")) {
+                // A round glass button (the songs' mini bar; the floating box's went in N-352).
+                for (label in listOf("Play the song")) {
                     val b = compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
                     val (offset, width) = mark(picture, b.center, (b.width / 2 - 6).toInt())
                     assertEquals("$each, $label: the triangle is a twelfth of its width right of centre (offset $offset px, width $width px)", width / 12f, offset, 1.6f)
                 }
             }
-        } finally { exo.release() }
-    }
-
-    @Test fun afterFullScreenTheBoxGlidesInFromTheUprightPlayersPlace() {
-        // The glide's start: the video as the upright player shows it, in the window's middle.
-        val upright = MiniBox.uprightRect(1080f, 2400f, 16f / 9)
-        assertEquals(Rect(0f, 896.25f, 1080f, 1503.75f), upright)
-        assertEquals("a tall video is as tall as the window, no more", Rect(140f, 0f, 940f, 1600f), MiniBox.uprightRect(1080f, 1600f, 0.5f))
-        assertFalse("never left full screen", MiniBox.landingFresh(0L))
-        assertFalse("an old landing doesn't glide", MiniBox.landingFresh(android.os.SystemClock.uptimeMillis() - 2_000))
-
-        val exo = ExoPlayer.Builder(compose.activity).build()
-        try {
-            compose.mainClock.autoAdvance = false
-            MiniBox.start = false
-            MiniBox.landing = android.os.SystemClock.uptimeMillis()
-            compose.setContent {
-                QeftoTheme(look = QeftoLooks.of("pitlane")) {
-                    Box(Modifier.fillMaxSize().background(QeftoColors.Background)) {
-                        QeftoPage { repeat(6) { Box(Modifier.fillMaxWidth().height(120.dp).background(QeftoColors.Well)) } }
-                        FloatingVideo(exo, MiniState(title = "Love and Other Drugs", playing = true, video = true, aspect = 16f / 9), { 0.4f },
-                            Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = MiniBox.Lift))
-                    }
-                }
-            }
-            val screen = compose.activity.window.decorView.let { Rect(0f, 0f, it.width.toFloat(), it.height.toFloat()) }
-            fun box() = compose.onNodeWithContentDescription("Open the player: Love and Other Drugs").fetchSemanticsNode().boundsInRoot
-            compose.mainClock.advanceTimeByFrame()
-            compose.mainClock.advanceTimeByFrame()
-            val start = box()
-            save(frame(), "rc37-glide-start")
-            assertTrue("it starts about as wide as the screen (${start.width} of ${screen.width} px)", start.width > screen.width * 0.9f)
-            assertEquals("…in the screen's middle", screen.center.y, start.center.y, screen.height * 0.06f)
-            compose.mainClock.advanceTimeBy(130)
-            val middle = box()
-            save(frame(), "rc37-glide-middle")
-            assertTrue("on its way down and in", middle.width < start.width && middle.center.y > start.center.y && middle.center.x > start.center.x)
-            compose.mainClock.advanceTimeBy(1_500)
-            val end = box()
-            save(frame(), "rc37-glide-end")
-            val size = MiniBox.size(((screen.width - 32 * density) / density).dp, 16f / 9)
-            assertEquals("it lands at the box's own size", size.width.value * density, end.width, 2f)
-            assertEquals("…in the bottom corner", screen.width - 16 * density, end.right, 2f)
-            assertEquals("the landing is used once", 0L, MiniBox.landing)
-        } finally { exo.release() }
+        }
     }
 
     @Test fun albumsSitBesidePhotosTitleAndOnAPageOfTheirOwn() {

@@ -73,7 +73,6 @@ class Rc23Test {
         override fun fullscreen(on: Boolean) {}
         override fun setBrightness(level: Float) { calls += "brightness" }
         override fun setVolume(level: Float) { calls += "volume" }
-        override fun see(through: Boolean) { calls += "see $through" }
         override fun frame(maxWidth: Int, done: (Bitmap?) -> Unit) { calls += "frame"; done(frame) }
         override fun setAmbient(on: Boolean) { ambient = on; calls += "ambient $on" }
     }
@@ -82,7 +81,7 @@ class Rc23Test {
         compose.setContent {
             QeftoTheme(dark = true) {
                 PlayerUi(PlayerView("Dark S01E01", playing = playing, video = true, queue = queue, wide = true, ambient = ambientOn),
-                    clock, actions, null, null, fullscreen, { null }) { modifier ->
+                    clock, actions, null, null, fullscreen) { modifier ->
                     androidx.compose.foundation.Image(scene.asImageBitmap(), null, modifier, contentScale = androidx.compose.ui.layout.ContentScale.FillBounds)
                 }
             }

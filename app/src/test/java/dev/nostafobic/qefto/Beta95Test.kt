@@ -59,13 +59,14 @@ class Beta95Test {
         override fun fullscreen(on: Boolean) { calls += "fullscreen $on" }
         override fun setBrightness(level: Float) { calls += "brightness" }
         override fun setVolume(level: Float) { calls += "volume" }
-        override fun see(through: Boolean) { calls += "see $through" }
+        override fun minimize() { calls += "minimize" }
+        override fun stop() { calls += "stop" }
     }
 
     @Test fun uprightVideosTakeTheSameSwipesAsFullScreen() {
         compose.setContent {
             QeftoTheme(dark = true) {
-                PlayerUi(PlayerView("Dark S01E01", playing = true, video = true, queue = queue), clock, actions, null, null, false, { null }) { modifier ->
+                PlayerUi(PlayerView("Dark S01E01", playing = true, video = true, queue = queue), clock, actions, null, null, false) { modifier ->
                     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF1B3B6F), Color(0xFFE07A5F)))))
                 }
             }
@@ -80,18 +81,15 @@ class Beta95Test {
         swipeAt(0.15f, up = true)
         compose.mainClock.advanceTimeBy(500)
         assertTrue("the left third is brightness upright too: $calls", "brightness" in calls)
-        assertFalse("not the box", calls.any { it.startsWith("see") })
         calls.clear()
         swipeAt(0.85f, up = true)
         compose.mainClock.advanceTimeBy(500)
         assertTrue("the right third is volume: $calls", "volume" in calls)
         calls.clear()
-        // The middle third's swipe down leaves: 2.0.1 part 3, this full-height picture is full screen now, so it leads to
-        // the upright page (whose own swipe down shrinks it into the box, Part3Test), never straight to the box.
+        // 2.1.0 (owner after rc10: "remove the minimize swipe gesture"; N-352): the middle's swipe down does nothing.
         swipeAt(0.5f, up = false)
-        compose.mainClock.advanceTimeBy(FULLSCREEN_DROP_MS + 200L)
-        assertTrue("the middle third leaves full screen: $calls", "fullscreen false" in calls)
-        assertFalse(calls.contains("brightness") || calls.contains("volume") || calls.contains("see true"))
+        compose.mainClock.advanceTimeBy(600)
+        assertTrue("the middle's swipe down neither leaves nor minimizes: $calls", calls.isEmpty())
     }
 
     @Test fun theRotateLockKeepsFullScreenOnItsSide() {

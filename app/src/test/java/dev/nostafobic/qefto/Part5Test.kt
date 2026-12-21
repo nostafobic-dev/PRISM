@@ -149,7 +149,7 @@ class Part5Test {
         val queue = listOf(QueueEntry(Uri.parse("content://media/1"), "Dark S01E01.mkv"))
         compose.setContent {
             QeftoTheme(look = QeftoLooks.Dark) {
-                PlayerUi(PlayerView("Dark S01E01", playing = true, video = true, queue = queue, wide = true), clock, actions, null, null, true, { null }) { m ->
+                PlayerUi(PlayerView("Dark S01E01", playing = true, video = true, queue = queue, wide = true), clock, actions, null, null, true) { m ->
                     Box(m.background(Color(0xFF2C5364)))
                 }
             }

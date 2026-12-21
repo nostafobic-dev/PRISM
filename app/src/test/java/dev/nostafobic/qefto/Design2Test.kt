@@ -177,7 +177,7 @@ class Design2Test {
         compose.setContent {
             key(name) {
                 QeftoTheme(look = QeftoLooks.of(name)) {
-                    PlayerUi(PlayerView("Neon rain", playing = false, index = 1, queue = queue), clock, actions, null, null, false, { null }) { m ->
+                    PlayerUi(PlayerView("Neon rain", playing = false, index = 1, queue = queue), clock, actions, null, null, false) { m ->
                         Box(m.background(Color.Black))
                     }
                 }

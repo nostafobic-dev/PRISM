@@ -39,9 +39,9 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * beta47 (owner): the locked overlay shows and hides with a tap; the unlock slider answers a tap; the video mini
- * player floats in a box of its own shape (like YouTube's) that the player shrinks onto and grows out of; the
- * Library shows videos two to a row with series grouped. Pictures: app/build/screenshots/beta47-*.png.
+ * beta47 (owner): the locked overlay shows and hides with a tap; the unlock slider answers a tap; the Library shows
+ * videos two to a row with series grouped. (The floating video box went in 2.1.0, N-352.) Pictures:
+ * app/build/screenshots/beta47-*.png.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -70,9 +70,9 @@ class Beta47Test {
     }
     private val picture = Brush.linearGradient(listOf(Color(0xFF1B3B6F), Color(0xFF6A2C70), Color(0xFFE07A5F)))
 
-    private fun player(fromMini: Rect? = null, page: Boolean = false) = compose.setContent {
+    private fun player() = compose.setContent {
         QeftoTheme(dark = true) {
-            PlayerUi(PlayerView("Dark S01E01", playing = false, video = true, queue = queue), clock, actions, null, null, false, { null }, fromMini = fromMini, page = page) { m ->
+            PlayerUi(PlayerView("Dark S01E01", playing = false, video = true, queue = queue), clock, actions, null, null, false) { m ->
                 Box(m.background(picture))
             }
         }
@@ -103,68 +103,6 @@ class Beta47Test {
         compose.mainClock.advanceTimeBy(900)
         compose.onNodeWithContentDescription("Swipe to unlock").assertExists() // still locked
         compose.onNodeWithContentDescription("Play").assertDoesNotExist()
-    }
-
-    @Test fun theMiniBoxTakesTheVideosShape() {
-        val wide = MiniBox.size(411.dp, 16f / 9)
-        assertEquals(189f, wide.width.value, 0.5f)
-        assertEquals(106f, wide.height.value, 0.5f)
-        val upright = MiniBox.size(411.dp, 9f / 16)
-        assertEquals(200f, upright.height.value, 0.5f) // never taller than 200 dp
-        assertEquals(112.5f, upright.width.value, 0.5f)
-        // Bottom right, above the tab bar, a margin from the edge.
-        val d = Density(3f)
-        MiniBox.start = false
-        val r = MiniBox.rect(1233f, 2673f, 72f, 16f / 9, d)
-        assertEquals(1233f - 16 * 3f, r.right, 1f)
-        assertEquals(2673f - 72f - MiniBox.Lift.value * 3f, r.bottom, 1f)
-        // 2.1.0 rc3 list, part 3: sized from the shell's slot (the screen less 16 dp each side), as the box itself is,
-        // so the picture lands exactly on it (it was sized from the whole width, 15 dp off).
-        assertEquals(MiniBox.size(411.dp - 32.dp, 16f / 9).width.value * 3, r.width, 2f)
-    }
-
-    @Test fun theVideoGrowsOutOfTheMiniBox() {
-        val from = MiniBox.rect(1233f, 2673f, 0f, 16f / 9, Density(3f))
-        compose.mainClock.autoAdvance = false
-        player(fromMini = from)
-        compose.mainClock.advanceTimeBy(16)
-        shoot("beta47-grow-start")
-        compose.mainClock.advanceTimeBy(140)
-        shoot("beta47-grow-middle")
-        compose.mainClock.advanceTimeBy(600)
-        shoot("beta47-grow-end")
-    }
-
-    @Test fun minimizingShrinksOntoTheMiniBoxThenHandsOver() {
-        // 2.0.1 part 3: the upright page shrinks into the box (full screen leads to the page first).
-        player(page = true)
-        compose.mainClock.advanceTimeBy(800)
-        compose.mainClock.autoAdvance = false
-        compose.onNodeWithContentDescription("Minimize player").performClick()
-        compose.mainClock.advanceTimeBy(150)
-        shoot("beta47-shrink-middle")
-        assertTrue("not before the picture has shrunk", calls.none { it == "minimize" })
-        compose.mainClock.advanceTimeBy(600)
-        assertEquals(listOf("minimize"), calls.filter { it == "minimize" })
-        assertTrue("the box then appears in place", MiniBox.handedOver())
-    }
-
-    @Test fun theFloatingMiniBox() {
-        val exo = ExoPlayer.Builder(compose.activity).build()
-        try {
-            compose.setContent {
-                QeftoTheme(dark = true) {
-                    Box(Modifier.fillMaxSize().background(Color(0xFF15151A))) {
-                        FloatingVideo(exo, MiniState(title = "Dark S01E01", playing = true, video = true, aspect = 16f / 9), { 0.4f },
-                            Modifier.align(Alignment.BottomCenter).padding(start = 16.dp, end = 16.dp, bottom = 82.dp))
-                    }
-                }
-            }
-            compose.mainClock.advanceTimeBy(800)
-            compose.onNodeWithContentDescription("Pause").assertExists()
-            compose.onNodeWithContentDescription("Stop and close the player").assertExists()
-            shoot("beta47-mini-box")
-        } finally { exo.release() }
     }
 
     @Test fun libraryVideosTwoToARowWithSeriesGrouped() {

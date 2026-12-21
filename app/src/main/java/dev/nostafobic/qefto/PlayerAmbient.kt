@@ -192,117 +192,13 @@ internal class AmbientLight {
     var under by mutableStateOf<ImageBitmap?>(null)
         private set
     val fade = Animatable(1f)
-    /** Part 2: the lightest and darkest of the frames' bottom halves showing, for the page's glow ([pageGlowAlpha]). */
-    var tone by mutableStateOf<FrameTone?>(null)
-        private set
 
-    suspend fun show(frame: ImageBitmap, tone: FrameTone? = null) {
+    suspend fun show(frame: ImageBitmap) {
         // The newer one stays underneath once it's mostly in, so a quick next frame never shows an older one.
         if (shown != null && fade.value >= 0.5f) under = shown
-        // While the two cross, the glow can show either: both count.
-        this.tone = if (tone == null) null else this.tone?.let { it + tone } ?: tone
         shown = frame
         fade.snapTo(0f)
         fade.animateTo(1f, tween(AMBIENT_FADE_MS))
-        this.tone = tone
-    }
-}
-
-/**
- * 2.1.0 rc3 list, part 2 (owner's item 8, Q5 "both, softer by day"; N-332/N-334): YouTube's glow from the picture into
- * the page under it. The frame's bottom half, mirrored as a reflection of the picture, lies across the top of the page
- * and fades into it [PAGE_GLOW_REACH] of the picture box's height down; at most [PAGE_GLOW_NIGHT] strong by night and
- * [PAGE_GLOW_DAY] by day, and never so strong that the title or the grey line under it drops below 4.5:1
- * ([pageGlowAlpha]).
- */
-internal const val PAGE_GLOW_NIGHT = 0.34f
-internal const val PAGE_GLOW_DAY = 0.2f
-internal const val PAGE_GLOW_REACH = 1f
-
-/** The lightest and darkest colours (by luminance) a softened frame can lay on the page. */
-internal data class FrameTone(val lightest: Color, val darkest: Color) {
-    /** Both frames' extremes, for the moment they cross. */
-    operator fun plus(other: FrameTone) = FrameTone(
-        if (other.lightest.luminance() > lightest.luminance()) other.lightest else lightest,
-        if (other.darkest.luminance() < darkest.luminance()) other.darkest else darkest)
-}
-
-/** [frame]'s bottom half (the part the page's glow shows): its lightest and darkest pixels. */
-internal fun frameTone(frame: Bitmap): FrameTone {
-    val w = frame.width; val h = frame.height
-    val top = h / 2
-    val px = IntArray(w * (h - top))
-    frame.getPixels(px, 0, w, 0, top, w, h - top)
-    var light = Color.Black; var dark = Color.White
-    var lightL = -1f; var darkL = 2f
-    for (p in px) {
-        val c = Color(p)
-        val l = c.luminance()
-        if (l > lightL) { lightL = l; light = c }
-        if (l < darkL) { darkL = l; dark = c }
-    }
-    return FrameTone(light, dark)
-}
-
-/** [top] laid over [under] at [alpha], as the screen blends them. */
-internal fun over(under: Color, top: Color, alpha: Float): Color = Color(
-    under.red + (top.red - under.red) * alpha, under.green + (top.green - under.green) * alpha,
-    under.blue + (top.blue - under.blue) * alpha, 1f)
-
-/**
- * How strong the page's glow may be, at most [base]: each of [texts] (a colour and how much of the glow reaches it)
- * keeps 4.5:1 on [background] with the glow's lightest or darkest colour over it (or what it had, if less). No frame yet: none.
- */
-internal fun pageGlowAlpha(base: Float, background: Color, texts: List<Pair<Color, Float>>, tone: FrameTone?): Float {
-    if (tone == null || base <= 0f) return 0f
-    val colours = listOf(tone.lightest, tone.darkest)
-    fun ok(alpha: Float) = texts.all { (text, share) ->
-        val need = minOf(4.5f, dev.nostafobic.qefto.design.contrastRatio(text, background)) - 0.01f
-        colours.all { c -> dev.nostafobic.qefto.design.contrastRatio(text, over(background, c, alpha * share)) >= need }
-    }
-    if (ok(base)) return base
-    var lo = 0f; var hi = base
-    repeat(12) { val mid = (lo + hi) / 2f; if (ok(mid)) lo = mid else hi = mid }
-    return lo
-}
-
-/** How much of the page's glow is left [y] px down a glow [reach] px long (light's soft fall-off). */
-internal fun pageGlowShare(y: Float, reach: Float): Float = if (reach <= 0f) 0f else (1f - y / reach).coerceIn(0f, 1f).let { it * it }
-
-/**
- * The page's glow ([PAGE_GLOW_REACH]), drawn on its own so the crossfades redraw only this. [on]: ambient mode is on.
- * [ink] and [muted]: the page's title and grey words, [titleY] and [noteY] px down, which keep their contrast.
- */
-@Composable
-internal fun PageGlow(light: AmbientLight, on: Boolean, dark: Boolean, background: Color, ink: Color, muted: Color,
-    titleY: Float, noteY: Float, modifier: Modifier = Modifier) {
-    if (!on) return
-    Canvas(modifier) {
-        val reach = size.height
-        val tone = light.tone
-        val texts = listOf(ink to pageGlowShare(titleY, reach), muted to pageGlowShare(noteY, reach))
-        val alpha = pageGlowAlpha(if (dark) PAGE_GLOW_NIGHT else PAGE_GLOW_DAY, background, texts, tone)
-        if (alpha <= 0.001f) return@Canvas
-        val w = size.width.roundToInt(); val h = reach.roundToInt()
-        if (w <= 0 || h <= 0) return@Canvas
-        fun paint(image: ImageBitmap, a: Float) {
-            // The frame's bottom half, turned over: the picture's lower edge meets its own reflection.
-            val sh = (image.height / 2).coerceAtLeast(1)
-            scale(1f, -1f, pivot = androidx.compose.ui.geometry.Offset(size.width / 2f, reach / 2f)) {
-                drawImage(image, IntOffset(0, image.height - sh), IntSize(image.width, sh), IntOffset.Zero, IntSize(w, h),
-                    alpha = a, filterQuality = FilterQuality.Low)
-            }
-        }
-        // One layer at the glow's strength, so the two frames crossing never add up to more.
-        drawIntoCanvas { canvas ->
-            canvas.saveLayer(Rect(0f, 0f, size.width, reach), Paint().apply { this.alpha = alpha })
-            light.under?.let { paint(it, 1f) }
-            light.shown?.let { paint(it, light.fade.value) }
-            canvas.restore()
-        }
-        // The page's own colour over it, none at the picture and all of it at the glow's end.
-        val stops = (0..8).map { k -> val f = k / 8f; f to background.copy(alpha = 1f - pageGlowShare(f, 1f)) }.toTypedArray()
-        drawRect(Brush.verticalGradient(*stops, startY = 0f, endY = reach))
     }
 }
 
@@ -329,8 +225,7 @@ internal fun rememberAmbientLight(on: Boolean, key: Any?, actions: PlayerActions
                     }
                     // The crossfade runs beside the wait, so a new frame comes every second, not every second and a fade.
                     if (frame == null) AmbientLog.unread() else if (frame.allBlack()) AmbientLog.black()
-                    if (frame != null) withContext(Dispatchers.Default) { ambientSoften(frame).let { it to frameTone(it.asAndroidBitmap()) } }
-                        .let { (soft, tone) -> launch { light.show(soft, tone) } }
+                    if (frame != null) withContext(Dispatchers.Default) { ambientSoften(frame) }.let { soft -> launch { light.show(soft) } }
                     last = now
                 }
                 delay(AMBIENT_EVERY_MS)

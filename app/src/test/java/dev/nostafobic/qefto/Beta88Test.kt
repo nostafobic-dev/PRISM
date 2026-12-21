@@ -503,7 +503,7 @@ class Beta88Test {
             QeftoTheme(dark = true) {
                 PlayerUi(PlayerView("Movie", playing = true, video = true, shaped = true, aspect = 16f / 9, index = 0,
                     queue = listOf(QueueEntry(Uri.parse("content://media/1"), "Movie.mkv")), cueImages = listOf(image)),
-                    clock, actions, null, null, false, { null }) { modifier ->
+                    clock, actions, null, null, false) { modifier ->
                     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF1B3B6F), Color(0xFF6A2C70)))))
                 }
             }

@@ -277,7 +277,7 @@ class Beta80Test {
         val clock = PlayerClock().apply { position = 83_000; duration = 214_000 }
         compose.setContent {
             QeftoTheme(dark = true) {
-                PlayerUi(PlayerView("Lecture 04", playing = false, video = true, index = 1, queue = queue), clock, actions, null, null, false, { null }) { modifier ->
+                PlayerUi(PlayerView("Lecture 04", playing = false, video = true, index = 1, queue = queue), clock, actions, null, null, false) { modifier ->
                     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF1B3B6F), Color(0xFF6A2C70)))))
                 }
             }

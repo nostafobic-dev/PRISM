@@ -157,7 +157,7 @@ class Beta90Test {
                 PlayerUi(PlayerView("Dark S01E01", playing = false, video = true, shaped = true, aspect = 16f / 9, index = 0,
                     queue = listOf(QueueEntry(Uri.parse("content://media/1"), "Dark S01E01.mkv"), QueueEntry(Uri.parse("content://media/2"), "Dark S01E02.mkv")),
                     upNext = UpNext.Card("Dark S01E02", android.os.SystemClock.uptimeMillis() + 5_000)),
-                    PlayerClock().apply { position = 3_100_000; duration = 3_100_000 }, actions, null, null, false, { null }) { m -> Box(m.background(Color(0xFF203050))) }
+                    PlayerClock().apply { position = 3_100_000; duration = 3_100_000 }, actions, null, null, false) { m -> Box(m.background(Color(0xFF203050))) }
             }
         }
         compose.mainClock.advanceTimeBy(800)

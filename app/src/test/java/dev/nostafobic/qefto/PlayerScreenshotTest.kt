@@ -87,7 +87,7 @@ class PlayerScreenshotTest {
     private fun shoot(name: String, view: PlayerView, art: androidx.compose.ui.graphics.ImageBitmap?, tint: Color?, fullscreen: Boolean, dark: Boolean = false) {
         compose.setContent {
             QeftoTheme(dark = dark) {
-                PlayerUi(view, clock, actions, art, tint, fullscreen, { null }) { modifier ->
+                PlayerUi(view, clock, actions, art, tint, fullscreen) { modifier ->
                     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF1B3B6F), Color(0xFF6A2C70), Color(0xFFE07A5F)))))
                 }
             }

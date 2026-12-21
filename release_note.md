@@ -15,9 +15,9 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **One progress mark for everything that takes time.** Copies, moves, deletes, downloads, uploads, backups and files between devices all show in one round mark at the top. Tap it for a window with every task, how far it is and Cancel (or Cancel all). A task you start first shows a small pop-up with its progress, Hide and Cancel.
 - **The Hub mark shows the hub's activity** (sending, receiving, live), and holding it opens a window with the hub's address, devices and broadcast, and its main buttons.
 - **Solana** in About, for tips.
-- **Videos open on their own page, like YouTube.** The picture sits at the top, upright, its colours glowing softly into the page, and your other videos follow two per row (Audio & subtitles is on the picture's controls; speed, sleep, repeat and the video's details are in ⋯): from your phone, your cloud or the broadcast, wherever you played it from, with a series first; from the Library, your Library's videos first, then the phone's, and they play in that order. Swipe up (or the corner button) for full screen; swipe down or Back goes one step at a time: full screen, the page, then the small box.
-- **The player moves like YouTube's.** Swipe the picture down and it follows your finger into the box in the bottom corner, getting smaller and rounder in one move as the app comes out of the dark; tap or swipe up the box and it grows straight back. Pull the page down by its title for full screen upright. A wide video's page goes dark before the screen turns, so there's no white flash. A fifth of the way is enough for each swipe; changing your mind half-way takes you back.
-- **Previous and Next** sit beside play/pause (a double tap still skips 10 seconds), and "Resumed at … · Start over" sits on the time's row.
+- **Play as audio** (in the video player's ⋮ → Audio only): the video's sound carries on like a song, on the song screen, with its picture off (nothing decoded, less battery); leave the player and it keeps playing with the song bar and the notification. **Play as video** brings the picture back. **Always play videos as audio** (same place) starts every video you open that way.
+- **No minimize for videos.** Back, or the × at the top left, closes the player and stops the video; there's no small floating video box any more. A video still opens in its own shape (wide ones sideways in full screen, others upright), as in 2.0.0. Songs keep their screen and the song bar.
+- **Previous and Next** sit beside play/pause (a double tap still skips 10 seconds), and "Resumed at … · Start over" sits on the time's row. The middle of the video no longer takes a swipe down (it minimized).
 - **Phones pair by proving the code.** Typing a hub's address is now as safe as scanning its QR code, with no fingerprint to compare. The hub also has a name on your network, `qefto.local`, and a new default port, 31125.
 - **Tips.** A short walk the first time you open each side, a small pointer the first time something new is on screen, cards in a few pages, and now and then a tip about something Qefto can do, never for what you already use. Guide takes you there and rings the spot; You → Tips turns them all off.
 - **Modern fonts** for Matcha and Murano (their serif titles looked old).
@@ -32,10 +32,10 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 
 - **New night themes.** Night has six themes, like the day: Dark and five new ones, **Orchid**, **Cobalt**, **Espresso**, **Radar** and **Jade**, each a dark page with light cards (dark words on them) and one bold colour for buttons. Obsidian, Velvet, Tide, Aurora, Indigo, Cognac and Slate are gone (Qefto opens in Dark if one was yours). Calmer status colours, and the Safe card is a plain card with a coloured lock in every theme.
 - **Fewer day themes:** Crema and Gallery are gone (Qefto opens in Light if one was yours). Day has Light, Linen, Matcha, Zest, Murano and Pitlane.
-- **Changing the theme:** the theme's card lifts out of You and opens over the screen into the new theme.
+- **Changing the theme:** the theme's card lifts out of You and opens over the screen into the new theme, and leaves you on your page.
 - **Buttons in frosted glass:** pills with words and circles with icons, as before, slimmer (40 dp; the space you can tap is still 48 dp); pressing tints them with a ripple from your finger instead of a squish and a pop; one thin edge with no shine (by night a faint line along the flat of the top); the main button stays solid and flat in your theme's bold colour, with no edge round it and only a hairline shadow. Switches slide across without bouncing. Cards, rows and tiles don't shrink under your finger any more: they tint as buttons do (photos darken a little). Notifications slide in and stop in their place, without a bounce.
 - **Blur behind pop-ups** stays while you're away from Qefto and comes back without a flash; a pop-up over another blurs that one.
-- **Soft edges** where content scrolls inside a box (pop-ups, the player's page, the hub and jobs windows, folder lists).
+- **Soft edges** where content scrolls inside a box (pop-ups, the hub and jobs windows, folder lists).
 - **The spotlight** in walks and Guide lights the thing itself, in its own shape, with no ring or glow; **the jobs mark** grows in and fades out where it stands.
 - **Still pages.** No more moving glows or sheen behind the pages, in any theme. Night themes keep their woven texture as before; by day it's finer and fainter.
 - **Titles as they're spelled,** in the text colour: no more capitals in Crema, Zest, Pitlane, Gallery, Obsidian and Slate.
@@ -53,18 +53,18 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Pull to refresh shows it worked:** the page fades and comes back with what's new, and the Cloud card's count runs again, even when nothing changed.
 - **Themes:** in System mode, changing the theme that isn't showing no longer asks to change the app icon. In Day mode, changing the night theme no longer switches Qefto to night.
 - **Video player:** the lock's swipe-to-unlock follows night themes' colour too, not only day themes'.
-- **Offline cloud videos** minimize into the video box, not the audio bar.
 - **Smoother moves:** opening Download from the "Copied link" notice no longer leaves the old side on screen for a second, and the Hub mark slides smoothly when the receive ring finishes.
 - **Blur:** a sheet's blurred background stays blurred after Android's folder picker (or another app) opens over Qefto.
 - **Cloud card:** the Folder button is gone (make folders in the cloud's explorer). Upload and Sync have more room.
 - **No more red dot for work that's running:** a backup or download no longer leaves a red dot by the Qefto logo on every side. Red dots only mark what waits for you.
-- **Video player:** seeking by swipe or double tap shows only the loading mark, without the controls flashing, and taps after a double tap keep skipping.
-- **Video player:** an upright video's box no longer flies to the top and vanishes when you minimize it; the box's way back to the page doesn't pause or jump; the picture's edge doesn't shimmer when you pull it down in full screen; paused, a tap hides the controls; on the page, swipes never change brightness or volume, and in full screen those are the outer quarter each side.
+- **Video player:** seeking by swipe or double tap shows only the loading mark, without the controls flashing.
+- **Video player:** paused, a tap hides the controls; brightness and volume take the outer quarter of each side.
 - **Pull to refresh:** the page takes no taps while it refreshes; the bars still work.
 - **Files to and from other devices** show on the Hub mark only, not in the progress mark too.
 - **The hub's "Not encrypted" note** is easy to read on a light page in a browser.
 - **Deleting shows its progress:** deleting a big folder on the phone, or many items in the cloud, shows how far it is and can be cancelled. Cloud deletes are slow on purpose (Telegram's limits); before, nothing showed them.
-- **Photo viewer:** pulling a photo down leaves an empty spot in the grid behind and the photo lands back in it, as in a gallery app.
+- **Photo viewer:** pulling a photo down leaves an empty spot in the grid behind and the photo lands back in it, as in a gallery app, exactly in its tile and without a blink; a photo grows out of its own tile when opened; a photo closed while zoomed in swipes again the next time.
+- **The Safe's fingerprint unlock is off until you turn it on** (Safe settings → Unlock with fingerprint). Opening the Safe with its PIN or password no longer turns it on.
 - **Video player:** swiping sideways moves through a video by its length and how fast you swipe (a slow swipe for fine steps, a quick one goes further, never more than 8 minutes a swipe), instead of 90 seconds for every video.
 
 ## Install

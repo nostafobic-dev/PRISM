@@ -44,8 +44,9 @@ internal fun takeZoneIntro(context: Context): Boolean {
 }
 
 /**
- * The full-screen video's three swipe zones (beta51, owner): brightness on the left, minimize in the middle, volume on
- * the right (2.1.0 rc3 list, part 3: a quarter each side, the middle half). The first time full screen opens ([ZONE_INTRO_TIMES]) they show for a moment, and the zone a swipe is in
+ * The video's three swipe zones (beta51, owner): brightness on the left, the middle, volume on the right (2.1.0 rc3
+ * list, part 3: a quarter each side, the middle half; 2.1.0, N-352: the middle's swipe down minimized, it seeks sideways
+ * now like the rest). The first time full screen opens ([ZONE_INTRO_TIMES]) they show for a moment, and the zone a swipe is in
  * ([active]) lights up while they do. beta52 (owner): after that nothing shows; the zones still work. Draws only;
  * touches pass through. [intro] forces the introduction on or off (screenshot tests).
  */
@@ -53,8 +54,8 @@ internal fun takeZoneIntro(context: Context): Boolean {
 internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro: Boolean? = null,
     /** beta95: where the labels sit, top to bottom (0.5 the middle); upright they go above the player's centre buttons. */
     labelsAt: Float = 0.5f,
-    /** 2.0.1 part 3: what the middle's swipe down does (full screen leads back to the upright page now). */
-    middle: String = "Minimize\nswipe down") {
+    /** What the middle's swipe does. */
+    middle: String = "Jump\nswipe sideways") {
     val context = LocalContext.current
     var showing by remember { mutableStateOf(intro ?: takeZoneIntro(context)) }
     LaunchedEffect(Unit) { if (showing && intro == null) { kotlinx.coroutines.delay(3_200); showing = false } }
@@ -64,7 +65,7 @@ internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro
         VideoZone.entries.forEachIndexed { i, zone ->
             val lit = animateFloatAsState(if (active == zone) 1f else 0f, tween(if (active == zone) 140 else 380), label = "Zone lit")
             // 2.1.0 rc3 list, part 3 (owner's item 16): brightness and volume take the outer quarters, the middle half.
-            Box(Modifier.weight(if (zone == VideoZone.Minimize) 2f else 1f).fillMaxHeight().drawBehind {
+            Box(Modifier.weight(if (zone == VideoZone.Middle) 2f else 1f).fillMaxHeight().drawBehind {
                 // beta52: a zone only lights while the introduction shows.
                 val glow = (lit.value * 0.16f + 0.07f) * shown.value
                 if (glow > 0.001f) drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = glow * 0.4f), Color.White.copy(alpha = glow), Color.White.copy(alpha = glow * 0.4f))))
@@ -80,16 +81,16 @@ internal fun SwipeZones(active: VideoZone?, modifier: Modifier = Modifier, intro
                 Column(Modifier.align(androidx.compose.ui.BiasAlignment(0f, labelsAt * 2f - 1f)).padding(QeftoSpace.m).graphicsLayer {
                     alpha = shown.value
                     val s = 0.9f + 0.1f * shown.value; scaleX = s; scaleY = s
-                    translationY = (1f - shown.value) * 12.dp.toPx() * (if (zone == VideoZone.Minimize) -1f else 1f)
+                    translationY = (1f - shown.value) * 12.dp.toPx() * (if (zone == VideoZone.Middle) -1f else 1f)
                 }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
                     QeftoIcon(when (zone) {
                         VideoZone.Brightness -> R.drawable.ic_brightness
-                        VideoZone.Minimize -> R.drawable.ic_expand
+                        VideoZone.Middle -> R.drawable.ic_swap
                         VideoZone.Volume -> R.drawable.ic_volume
                     }, null, size = 28.dp, tint = Color.White)
                     QeftoText(when (zone) {
                         VideoZone.Brightness -> "Brightness\nswipe up or down"
-                        VideoZone.Minimize -> middle
+                        VideoZone.Middle -> middle
                         VideoZone.Volume -> "Volume\nswipe up or down"
                     }, style = Qefto.type.caption, color = Color.White, textAlign = TextAlign.Center)
                 }

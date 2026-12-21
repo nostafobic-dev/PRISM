@@ -27,6 +27,25 @@ Newest first.
 - You → a day theme you're not using: it grows over the screen and you're left on your page, with no You sheet. With a theme that has an icon, the icon question shows over the page.
 - Files → Images: open a photo, double tap to zoom in, press Back. Open the same photo again and swipe sideways: it goes to the next one.
 
+**Your list after rc10, part 2 of 2: the player back to 2.0.0's, and Play as audio**
+- **A video opens straight in its shape again,** as in 2.0.0: a wide one turns the screen sideways, full screen; a tall one fills the screen upright. The page under the picture with other videos (the YouTube-like page) is gone, and so is the Library-then-phone order it set.
+- **No minimize at all.** There's no floating video box, no swipe down to shrink a video, and no ⌄ that shrinks it. **Back, or the × at the top left, closes the player and stops the video**, upright or in full screen.
+- Also gone from YouTube's way: swiping up or down between the page and full screen, pulling the page down by its title, the drop when leaving full screen, and the run of single taps that kept skipping 10 s after a double tap (a double tap still skips 10 s; a single tap shows or hides the controls).
+- **Kept:** ambient mode, pinch to zoom to fill, Previous/Next in the middle, "Resumed at … · Start over", subtitles and the tracks sheet, Details in ⋮, picture-in-picture, the lock and rotate lock, the Safe's rules.
+- The full-screen button is there for a wide video (or in full screen), as in 2.0.0; turning the phone sideways with Android's auto-rotate on goes full screen too.
+- Swipes: brightness on the left, volume on the right, as before; the middle's swipe down does nothing now (sideways still jumps through the video anywhere).
+- **Play as audio (new, in ⋮ → Audio only):** the video's sound carries on like a song: the song screen shows (the video's cover or one of its frames), its picture is off so nothing is decoded (less battery), and leaving the player keeps it playing with the song bar and the notification. **Play as video** (on the song screen and in ⋮) brings the picture back.
+- **Always play videos as audio (new switch, same place):** every video you open after that starts as audio. It's remembered.
+- Songs are unchanged: the song screen, swipe down or ⌄ for the song bar.
+
+**Test this (part 2)**
+- Open a wide video: it opens sideways in full screen. Press Back: the player closes and the video stops (no box, no song bar). Open it again and tap the × at the top left: the same.
+- Open a tall (upright) video: it fills the screen upright. Swipe down the middle: nothing happens. Swipe up or down on the left and right edges: brightness and volume.
+- A wide video upright (rotate lock on, or after the Upright button): the full-screen button turns it sideways; Upright brings it back.
+- ⋮ → Audio only → Play as audio: the song screen shows, the sound goes on. Press Home or ⌄: it keeps playing with the song bar and the notification. Open it from the bar and tap Play as video: the picture is back (a wide one turns sideways again).
+- ⋮ → turn on Always play videos as audio, close the player, open another video from Files or the Cloud: it starts as audio. Turn it off: videos open as videos again.
+- Double tap the sides: 10 s back or ahead each time; a single tap after that just shows or hides the controls.
+
 ## 2.1.0-rc10 · 2026-12-21 · test build
 
 **No bounce on notifications (your ask after rc9)**

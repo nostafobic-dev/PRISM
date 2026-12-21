@@ -323,8 +323,6 @@ class Beta89Test {
         override fun close() {}
         override fun fullscreen(on: Boolean) { events += "fullscreen:$on" }
         override fun minimize() { events += "minimize" }
-        override fun see(through: Boolean) { events += "see:$through" }
-        override fun settled() { events += "settled" }
         override fun startOver() { events += "startOver" }
     }
 
@@ -437,71 +435,13 @@ class Beta89Test {
         }
     }
 
-    @Test fun leavingSidewaysGoesToThePageNotTheBox() {
-        // rc31 (N-304): sideways, the player no longer turns upright and shrinks over the page (the screen turned over
-        // black, then the picture spun into place). 2.0.1 part 3 (owner: "full screen → upright → minimize, never full
-        // screen straight to the box"; N-319): Back leaves full screen for the upright page, in one cut.
-        compose.mainClock.autoAdvance = false
-        val clock = PlayerClock().apply { position = 83_000; duration = 214_000 }
-        compose.setContent {
-            QeftoTheme(dark = true) {
-                Box(Modifier.fillMaxSize().background(Color(0xFFE04030))) {
-                    PlayerUi(PlayerView("Movie", playing = true, video = true, shaped = true, aspect = 16f / 9, index = 0,
-                        queue = listOf(QueueEntry(android.net.Uri.parse("content://media/1"), "Movie.mkv"))), clock, noActions, null, null, true, { null }) { m ->
-                        Box(m.background(Color(0xFF203050)))
-                    }
-                }
-            }
-        }
-        compose.mainClock.advanceTimeBy(1_000)
-        noActions.events.clear()
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.mainClock.advanceTimeBy(100)
-        // Nothing see-through, nothing shrinking into the box: the player asks for the upright page at once.
-        assertEquals(listOf("fullscreen:false"), noActions.events)
-        save(frame(), "beta89-minimize-midway")
-        compose.mainClock.advanceTimeBy(300)
-        assertEquals(listOf("fullscreen:false"), noActions.events)
-    }
-
-    @Test fun openingFromTheBoxGrowsOverThePageThenSettles() {
-        compose.mainClock.autoAdvance = false
-        val density = context.resources.displayMetrics.density
-        val box = androidx.compose.ui.geometry.Rect(200 * density, 600 * density, 395 * density, 710 * density)
-        compose.setContent {
-            QeftoTheme(dark = true) {
-                Box(Modifier.fillMaxSize().background(Color(0xFFE04030))) {
-                    PlayerUi(PlayerView("Movie", playing = true, video = true, shaped = true, aspect = 16f / 9, index = 0,
-                        queue = listOf(QueueEntry(android.net.Uri.parse("content://media/1"), "Movie.mkv"))), PlayerClock(), noActions, null, null, false, { null },
-                        fromMini = box) { m -> Box(m.background(Color(0xFF203050))) }
-                }
-            }
-        }
-        compose.mainClock.advanceTimeBy(16)
-        val red = Color(0xFFE04030)
-        fun page(b: Bitmap): Int { var n = 0; for (y in 0 until b.height step 8) for (x in 0 until b.width step 8) if (near(b.getPixel(x, y), red, 60)) n++; return n }
-        val start = frame()
-        assertTrue("it starts over the page, where the box was", page(start) > 1_000)
-        assertTrue(!noActions.events.contains("settled"))
-        compose.mainClock.advanceTimeBy(1_200)
-        val end = frame()
-        assertEquals("then covers it", 0, page(end))
-        assertTrue(noActions.events.contains("settled"))
-        val sheet = Bitmap.createBitmap(start.width / 3 * 2, start.height / 3, Bitmap.Config.ARGB_8888)
-        Canvas(sheet).apply {
-            drawBitmap(Bitmap.createScaledBitmap(start, start.width / 3, start.height / 3, true), 0f, 0f, null)
-            drawBitmap(Bitmap.createScaledBitmap(end, start.width / 3, start.height / 3, true), start.width / 3f, 0f, null)
-        }
-        save(sheet, "beta89-open-from-box")
-    }
-
     @Test fun theResumeChipSaysWhereItCarriesOn() {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             QeftoTheme(dark = true) {
                 PlayerUi(PlayerView("The Amazing Spider-Man", playing = true, video = true, shaped = true, aspect = 16f / 9, index = 0, resumedAt = 1_011_000,
                     queue = listOf(QueueEntry(android.net.Uri.parse("content://media/1"), "Movie.mkv"))), PlayerClock().apply { position = 1_011_000; duration = 8_177_000 },
-                    noActions, null, null, false, { null }) { m -> Box(m.background(Color(0xFF203050))) }
+                    noActions, null, null, false) { m -> Box(m.background(Color(0xFF203050))) }
             }
         }
         compose.mainClock.advanceTimeBy(600)

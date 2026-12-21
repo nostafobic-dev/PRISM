@@ -161,7 +161,7 @@ class Beta79Test {
         compose.setContent {
             QeftoTheme(dark = true) {
                 PlayerUi(PlayerView("Lecture 04", playing = playing, video = true, index = 1, queue = queue, cue = "Oh, my cutie, don't play with my heart."),
-                    clock, actions, null, null, true, { null }) { modifier ->
+                    clock, actions, null, null, true) { modifier ->
                     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF1B3B6F), Color(0xFF6A2C70), Color(0xFFE07A5F)))))
                 }
             }

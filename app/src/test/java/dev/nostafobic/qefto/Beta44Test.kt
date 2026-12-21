@@ -98,7 +98,7 @@ class Beta44Test {
         val queue = listOf(QueueEntry(Uri.parse("content://media/1"), "Live replay.mp4"))
         compose.setContent {
             QeftoTheme(dark = true) {
-                PlayerUi(PlayerView("Live replay", playing = false, video = true, queue = queue, unseekable = true), clock, actions, null, null, false, { null }) { modifier ->
+                PlayerUi(PlayerView("Live replay", playing = false, video = true, queue = queue, unseekable = true), clock, actions, null, null, false) { modifier ->
                     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF1B3B6F), Color(0xFF6A2C70), Color(0xFFE07A5F)))))
                 }
             }

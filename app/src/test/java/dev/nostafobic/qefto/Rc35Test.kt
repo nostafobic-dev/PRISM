@@ -36,8 +36,8 @@ import java.io.File
 
 /**
  * rc35 (owner's batch, 2026-12-15; N-309): move a finger to select, like Google Photos (hold an item and move, or a
- * sideways drag while selecting; the list scrolls by itself at its edges), and full screen → minimize without the
- * shake (the drop eases to rest as the page comes; the shell keeps the system bars' room while they slide back in).
+ * sideways drag while selecting; the list scrolls by itself at its edges), and the shell keeping the system bars' room
+ * while they slide back in (full screen → minimize's eased drop went with minimizing in N-352).
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -214,79 +214,6 @@ class Rc35Test {
         assertTrue("never wild", edgeSpeed(2f, 60_000) <= 3_000f)
     }
 
-    @Test fun theFullScreenDropEasesToRestOverThePhonesOwnCutTime() {
-        val plan = FullscreenDrop.plan(0.4f, 0f, FullscreenDrop.DEFAULT_LATENCY_MS)
-        assertEquals(FullscreenDrop.DEFAULT_LATENCY_MS, plan.durationMs)
-        assertEquals("leaves at once", 0, plan.leaveAfterMs)
-        assertEquals(0f, plan.easing.transform(0f), 0.0001f)
-        assertEquals(1f, plan.easing.transform(1f), 0.0001f)
-        // A quick phone: the drop still takes its shortest, and the player leaves a little later so the cut lands at rest.
-        FullscreenDrop.plan(0.4f, 0f, 60).let { assertEquals(FullscreenDrop.MIN_MS, it.durationMs); assertEquals(80, it.leaveAfterMs) }
-        // A slow phone: the longest drop, leaving at once.
-        FullscreenDrop.plan(0.4f, 0f, 900).let { assertEquals(FullscreenDrop.MAX_MS, it.durationMs); assertEquals(0, it.leaveAfterMs) }
-        // Let go moving: the drop starts at the finger's speed and only slows, never past its place.
-        val flung = FullscreenDrop.plan(0.5f, 4f, 220)
-        val startSlope = flung.easing.transform(0.01f) / 0.01f
-        assertEquals(4f * 0.22f / 0.5f, startSlope, 0.05f)
-        for (m in listOf(0f, 0.7f, 1.5f, 3f)) {
-            val ease = EaseToRest(m)
-            var previous = 0f
-            for (i in 1..100) {
-                val y = ease.transform(i / 100f)
-                assertTrue("never goes back ($m)", y >= previous - 1e-5f)
-                assertTrue("never overshoots ($m)", y <= 1f + 1e-5f)
-                previous = y
-            }
-            // At rest as it lands.
-            assertTrue((ease.transform(1f) - ease.transform(0.99f)) / 0.01f < 0.1f)
-        }
-    }
-
-    @Test fun thePlayerLearnsHowLongThisPhoneTakesToCut() {
-        assertEquals(300, FullscreenDrop.learn(null, 300))
-        assertEquals(260, FullscreenDrop.learn(300, 200))
-        assertEquals("an odd sample is skipped", 300, FullscreenDrop.learn(300, 5_000))
-        assertEquals(null, FullscreenDrop.learn(null, 10))
-    }
-
-    @Test fun leavingFullScreenAsksAtOnce() {
-        val events = ArrayList<String>()
-        val actions = object : PlayerActions {
-            override fun playPause() {}
-            override fun seekTo(ms: Long) {}
-            override fun skip(ms: Long) {}
-            override fun next() {}
-            override fun previous() {}
-            override fun jump(index: Int) {}
-            override fun cycleRepeat() {}
-            override fun toggleShuffle() {}
-            override fun setSpeed(speed: Float) {}
-            override fun setSleep(minutes: Int) {}
-            override fun pip() {}
-            override fun close() {}
-            override fun fullscreen(on: Boolean) { events += "fullscreen:$on" }
-            override fun minimize() { events += "minimize" }
-            override fun see(through: Boolean) { events += "see:$through" }
-        }
-        compose.mainClock.autoAdvance = false
-        compose.setContent {
-            QeftoTheme(dark = true) {
-                Box {
-                    PlayerUi(PlayerView("Movie", playing = true, video = true, shaped = true, aspect = 16f / 9, index = 0,
-                        queue = listOf(QueueEntry(android.net.Uri.parse("content://media/1"), "Movie.mkv"))),
-                        PlayerClock().apply { position = 5_000; duration = 600_000 }, actions, null, null, true, { null }) { m -> Box(m) }
-                }
-            }
-        }
-        compose.mainClock.advanceTimeBy(800)
-        events.clear()
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        compose.mainClock.advanceTimeBy(48)
-        // Android's cut takes its time; the player asks for it at once (rc31's waited ~200 ms). 2.0.1 part 3: what it
-        // asks for is the upright page, never the box straight from full screen.
-        assertEquals(listOf("fullscreen:false"), events)
-    }
-
     @Test fun theShellKeepsTheSystemBarsRoomWhetherTheyShowOrNot() {
         val main = File("src/main/java/dev/nostafobic/qefto")
         for (name in listOf("ui/shell/QeftoShell.kt", "AppChrome.kt", "design/Banner.kt")) {
@@ -294,8 +221,6 @@ class Rc35Test {
             for (moving in listOf("statusBarsPadding()", "navigationBarsPadding()", "WindowInsets.statusBars", "WindowInsets.navigationBars"))
                 assertFalse("$name follows the bars as they slide ($moving)", text.contains(moving))
         }
-        val player = File(main, "PlayerUi.kt").readText()
-        assertTrue("the box lands where the shell keeps the mini player", player.contains("steadyNavigationBars.getBottom"))
         val bars = File(main, "design/SteadyBars.kt").readText()
         assertTrue(bars.contains("statusBarsIgnoringVisibility") && bars.contains("navigationBarsIgnoringVisibility"))
     }

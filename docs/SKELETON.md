@@ -81,7 +81,7 @@ dispatch is the `when (current)` in `QeftoApp` (`AppChrome.kt`).
 | `IncomingFiles.kt`, `ShareNotices.kt` | Hub notices shown on every side (see Hub); rc4: drawn in the frame's chrome above the toasts (`QeftoScaffold(notices = …)`), above the picture viewer while it's open. |
 | `TransferNotices.kt` | rc4: the notification helpers every transfer shares (`LiveUpdate.promote`, `shortBytes`, `bytesLine`, `paceLine`) and the hub's sending/receiving notifications (`HubTransferNotices`, started by `Sharing.attach` and `HubService`). |
 
-**Links out:** every side's screen; `cloud/Cloud` (profile photo, problem mark), `MiniPlayer` (player; rc3 list part 3: `QeftoShell` draws `PlayerMorph`'s dark layer under the opening box and sets `MiniBox.Lift`), `HubService`
+**Links out:** every side's screen; `cloud/Cloud` (profile photo, problem mark), `MiniPlayer` (player: the song bar; the box and `PlayerMorph` went in 2.1.0, N-352), `HubService`
 (hub indicator); the jobs mark (2.0.1 part 2) reads `Sharing`, `files/FileJobs`, `GrabStore.downloads`, `cloud/Cloud.ownedTransfers` and `CameraBackup.pass`, and cancels through each (`Jobs.stop`). **Tests:** `ScreenshotTest`, `SidesScreenshotTest`, `Android11ScreensTest`, `DestinationTest`,
 `Beta60Test`, `Beta63Test`, `Beta65Test`, `Beta66Test`, `Beta70Test`, `Beta73Test`, `Beta76Test` (every tab, random
 walk), `Beta78Test`, `Beta85Test`, `Beta86Test`, `Beta87Test`, `QeftoIntroTest`, `BrandScreenshotTest`, `PrivacyTest`, `Part6Test` (2.0.1 part 6, the rename: package and name, nothing shown still says PRISM, the cloud's kept labels, the PRISM Cloud still found, both hellos, a PRISM phone told to install QEFTO, the lettering's letters),
@@ -102,7 +102,7 @@ Also on this side: `ShareActivity.kt` (share a link from another app → quick d
 (ffprobe detection and FFmpeg progress parsing only; the converter itself was removed in M93, it now serves
 `BroadcastTracks`).
 
-**Links out:** Player (section 6) from Library (2.1.0 rc3 list part 2: `PlayerActivity.open(library = true)`; the player reads `MediaLibrary.scan` for its page); `BroadcastSession`/`BroadcastTracks` reuse `MediaEngine`'s FFmpeg;
+**Links out:** Player (section 6) from Library (`PlayerActivity.open`; the rc3 list's Library-then-phone page went in N-352); `BroadcastSession`/`BroadcastTracks` reuse `MediaEngine`'s FFmpeg;
 `Storage.kt`. yt-dlp binary: `app/src/main/res/raw/ytdlp` (overrides the library's copy on purpose). FFmpeg and yt-dlp's Python come from
 `app/engine/prepare_engine.py` (+ `engine_archive.py`: 16 KB-aligned WebP; since rc36 only what FFmpeg, ffprobe,
 Python and QuickJS load or yt-dlp imports, worked out from the ELF files; N-310). `MediaEngine.libraryPath` gives
@@ -269,7 +269,7 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
 `Rc32Test` (accounts: separate state, the first account's old names, stream addresses, add/remove, sleep, every account's transfers),
 `Rc33Test` (switching by a swipe on the top bar's photo and the chip, Settings' switch button and Add account, Cancel and sign-out of one, the same place, Search all accounts, colours, the same account twice),
 `Rc34Test` (each folder's account and "treated as one", a signed-out account's folders, Backup's every-account list, the share sheet's chip, the shared Telegram cache, Free up space in every account, backed-up marks, Move/Copy to another account),
-`Rc37Test` (Albums beside Photos' title, the Albums page; also the glide into the box and play marks centred, see Player),
+`Rc37Test` (Albums beside Photos' title, the Albums page; also play marks centred, see Player),
 `Rc38Test` (hold to select in Search, its bars, Show in folder, delete; also Files' Search and the lock screen's icon),
 `Rc42Test` (the channel's photo: QEFTO's default logo, its colours and the round crop; also the keyboard, see App frame). `Release201Test` (2.0.1-rc1: password Back/Forgot, an account that backs up folders stays awake, the copies' 10-minute timer, a video known by its name, themes, night accents on white, About).
 
@@ -302,49 +302,44 @@ background `AlbumSortWorker`, phone/cloud items), `photos/PhotoModel.kt` (LiteRT
 ```
 open: PlayerActivity.open(context, uris, names, index)      (Library, Files, Cloud, notices)
 PlayerActivity (PiP actions: pipKeys) ── hosts ──> PlayerUi (stateless screen: controls, gestures, lock, subtitles, Up next card)
-      │                        ├─ PlayerPage.kt (2.0.1 part 3: a video's upright page under the picture: the shelf of
-      │                        │   other videos two per row (the rc5 list, item 7: no title or Audio & subtitles chip
-      │                        │   above it); PlayerShelf loads
-      │                        │   it from Files (PhoneFiles.category), the Cloud (account index) or the queue/broadcast;
-      │                        │   2.1.0 rc3 list part 2: DetailsSection is the ⋯ menu's last section; opened from the
-      │                        │   Library (QueueEntry.group, PlayerActivity.LIBRARY/PHONE, followLibrary) the shelf is
-      │                        │   the Library then the phone, PlayerShelf.library, and the queue follows it)
+      │                        ├─ PlayerDetails.kt (⋯ › Details: PlayingFile.find, the file's size, place and date on its
+      │                        │   side; VideoDetails; DetailsSection. 2.1.0, N-352: was PlayerPage.kt, the page under the
+      │                        │   picture, its shelf of other videos and the Library's order, all gone)
       │                        ├─ design/Media.kt (seek bar, buttons, SwipeToUnlock), SwipeZones.kt
-      │                        ├─ PlayerAmbient.kt (rc23/rc24: ambient mode, the frame's colours glowing around the picture;
-      │                        │   rc3 list part 2: PageGlow, the glow down into the page, pageGlowAlpha keeps its words' contrast)
-      │                        ├─ VideoSurface.kt (SurfaceArbiter: one picture owner, FULL/MINI; never Media3's PlayerSurface;
-      │                        │   2.1.0 rc3 list part 3: the full player draws into a TextureView too, PiP keeps a SurfaceView)
-      │                        └─ PlayerMorph.kt (rc3 list part 3, N-335: the one path page ↔ box both windows draw, `rect`,
-      │                            `scrim`, `page`, `pageRect`; the box's live place for the player to take over, `live`/`start`;
-      │                            the dark layer QeftoShell draws under the opening box, `scrimShown`/`panelShown`)
+      │                        ├─ PlayerAmbient.kt (rc23/rc24: ambient mode, the frame's colours glowing around the picture)
+      │                        └─ VideoSurface.kt (SurfaceArbiter: one picture owner, FULL/MINI; never Media3's PlayerSurface;
+      │                            the full player and PiP draw into a SurfaceView, the bar's small picture a TextureView)
       └─ PlayerLink (in PlaybackService.kt: the shared MediaController)
-Modes (part 3, N-319): page (upright, picture on top) ── swipe up / ⛶ ──> full screen (sideways if wide, else upright
-filling the screen) ── swipe down / Back / ⛶ ──> page ── swipe down / Back / ⌄ ──> the box. Never full screen → box.
+2.1.0 (owner after rc10, N-352): back to 2.0.0's player. A video opens in its shape (wide: sideways full screen; else
+upright filling the screen; the full-screen button for a wide one); Back and × close it and stop it (no page, box or
+minimize). Play as audio (⋯ › Audio only): the video track off in the player's TrackSelectionParameters (`audioOnly`,
+`videoOff` in PlayerActivity.kt), `PlayerView.asAudio` shows the song screen with Play as video; Always play videos as
+audio (`qefto.player` `alwaysAudio`) is applied as PlayerActivity.open's items are set. Songs (and videos as audio)
+keep the song screen; ⌄, Back or a swipe down leave it for the song bar.
 PlaybackService (MediaSessionService: background audio, notification, sleep timer, SafeMedia hides Safe names)
  ├─ PlaybackMemory.kt  resume point, audio track, speed, repeat/shuffle, Continue watching
  ├─ UpNext.kt          5-second countdown between videos
  ├─ PlayerSubtitles.kt tracks without "default", picture subtitles (CueImage)
  ├─ MatroskaSeeking.kt MKV without a usable index (QeftoExtractors)
  └─ cloud/CloudStreams qefto-cloud:// sources
-MiniPlayer.kt (mini bar for songs: rc3 swipe down closes; FloatingVideo/MiniBox for videos; rc37: after full screen the box glides in from the upright place, `MiniBox.landing`, `uprightRect`, `LandSpring`; rc3 list part 3: tap or swipe up opens along PlayerMorph's path at once, `MiniBox.Lift` set by the shell, `MiniBox.view`) + PlayerHandoff.kt (carried frame between surfaces)
+MiniPlayer.kt (the song bar above the tab bar while something plays outside the player: rc3 swipe down closes; a video
+as audio shows as a song, `MiniState.asAudio`; the floating video box went in N-352) + PlayerHandoff.kt (`VideoHandoff`:
+the picture's view and copies of its frame for ambient mode)
 ```
 
 Media side also has `MediaIndex.kt` (Fix for unjumpable videos). Pictures use `ImageViewer.kt`, not the player.
 **Tests:** `PlayerScreenshotTest`, `Part5Test` (2.0.1 part 5: swipe-to-seek by length and speed, `SwipeSeek`), `Part5bTest` (2.0.1 part 5b: tip kit, walks, floating tips, inline cards, moments, the six themes' fonts), `Beta38Test`, `Beta39Test`, `Beta41Test`, `Beta43Test`, `Beta44Test`,
 `Beta45Test`, `Beta46Test`, `Beta47Test`, `Beta48Test`, `Beta51Test`, `Beta52Test`, `Beta57Test`, `Beta79Test`,
-`Beta80Test`, `Beta88Test`, `Beta89Test`, `Beta90Test`, `Rc3Test` (minimize swipe, unlock knob), `Rc23Test` (edge swipes, zoom to
-fill, ambient mode), `Rc24Test` (ambient mode in full screen, mirrored copies, the menu), `Rc31Test` (N-304: no spin after a turn, minimizing
-from full screen closes straight onto the box, a wide video from the box opens in full screen, jump cuts on every
+`Beta80Test`, `Beta88Test`, `Beta89Test`, `Beta90Test`, `Rc3Test` (unlock knob), `Rc23Test` (edge swipes, zoom to
+fill, ambient mode), `Rc24Test` (ambient mode in full screen, mirrored copies, the menu), `Rc31Test` (N-304: no spin after a turn, jump cuts on every
 full-screen window; a long track name keeps the section title on one line; the subtitle picked per video,
-`PlaybackMemory.saveSubtitle`/`PlayerSubtitles.Choice`), `Rc37Test` (the box glides in after full screen; play marks centred on
-Continue watching, the box and round buttons), `Part3Test` (the page, its shelf and queue, swipe up/down one step at a
-time, seeks show only the loading mark, taps after a double tap keep skipping), `Rc3List2Test` (2.1.0 rc3 list part 2:
-the trimmed page and Details in ⋯, the page's glow and its contrast, Previous/Next in the middle, the buttons whole while
-fading, the resume note on the time's row, the Library then the phone, Phosphor Light and Fill only), `Rc3List3Test` (2.1.0 rc3
-list part 3: the one path to the box, an upright video into the bottom corner, the picture with the finger and a fifth enough,
-down and back up returns to the page, no brightness/volume on the page, full screen upright's swipe up, a tap when paused, the
-title pulled down, the page dark before a turn, the square full-screen pull, the box opening at once; `rc3list3-*.png`), `Rc3List4Test` (2.1.0 rc3 list part 4: QEFTO's own blur under pop-ups, kept after leaving and coming back, About over You blurring You and handing it back under the finger, a button's close easing it away; soft edges on scrolling boxes and the player's page; `rc3list4-*.png`), `Rc3List5Test` (2.1.0 rc3 list part 5: the spotlight's white line glowing in the theme's colour over a darker screen, the circle round a tab, the jobs mark growing in and shrinking out in place, and at once with Remove animations; `rc3list5-*.png`), `Rc3List6Test` (2.1.0 rc3 list part 6: Crema and Gallery gone, opening as Light with Light's icon; Show the walks again; the theme grow's card, its pictures, You back where it was, no grow with Remove animations or for the other half; `rc3list6-*.png`), `Rc3List7Test` (2.1.0 rc3 list part 7: the six night themes, the owner's exact colours, words on page and cards, the edges, `OnCard`, the seven retired opening as Dark with Dark's icon, faces, openings ending on their icons, the hub's card rules; `rc3list7-*.png`). Part 3 changed Rc31Test's and Rc35Test's
-full-screen leaving to "full screen → page". For mid-animation checks set
+`PlaybackMemory.saveSubtitle`/`PlayerSubtitles.Choice`), `Rc37Test` (play marks centred on
+Continue watching and round buttons), `Part3Test` (seeks show only the loading mark), `Rc3List2Test` (2.1.0 rc3 list part 2:
+Details in ⋯, Previous/Next in the middle, the buttons whole while
+fading, the resume note on the time's row, Phosphor Light and Fill only), `Rc3List3Test` (2.1.0 rc3
+list part 3: a tap hides the controls when paused), `Rc10PlayerTest` (2.1.0, N-352: × and Back close a video upright and in
+full screen, the middle's swipe down does nothing, the full-screen button for a wide video, ⋯ › Audio only, the song screen
+as audio with Play as video, `audioOnly`/`videoOff`, the page, box and minimize gone; `rc10player-*.png`), `Rc3List4Test` (2.1.0 rc3 list part 4: QEFTO's own blur under pop-ups, kept after leaving and coming back, About over You blurring You and handing it back under the finger, a button's close easing it away; soft edges on scrolling boxes and the player's page; `rc3list4-*.png`), `Rc3List5Test` (2.1.0 rc3 list part 5: the spotlight's white line glowing in the theme's colour over a darker screen, the circle round a tab, the jobs mark growing in and shrinking out in place, and at once with Remove animations; `rc3list5-*.png`), `Rc3List6Test` (2.1.0 rc3 list part 6: Crema and Gallery gone, opening as Light with Light's icon; Show the walks again; the theme grow's card, its pictures, You back where it was, no grow with Remove animations or for the other half; `rc3list6-*.png`), `Rc3List7Test` (2.1.0 rc3 list part 7: the six night themes, the owner's exact colours, words on page and cards, the edges, `OnCard`, the seven retired opening as Dark with Dark's icon, faces, openings ending on their icons, the hub's card rules; `rc3list7-*.png`). For mid-animation checks set
 `compose.mainClock.autoAdvance = false` before the click.
 
 ---
@@ -399,7 +394,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | `MediaEngine.kt` | Media, Hub (broadcast tracks, screen cast), `MediaIndex` | downloads and broadcasts |
 | Player (section 6) | Media, Files, Cloud, Hub Watch | playback everywhere |
 | `cloud/CloudStreams.kt` | Cloud, Player | cloud playback |
-| `PlayerPage.kt` (`PlayerShelf`) ← `files/PhoneFiles.kt` (`category`), `cloud/` (the account's index), `VideoCards.kt` (`VideoCard`, `VideoTile`), `CloudBrowseParts.kt` (`CloudVideoCard`, `onHold` may be null), `PlayerActivity.hubThumb` (broadcast thumbnails) | Player ← Files, Cloud, Hub Watch | the page's shelf of other videos (part 3) |
+| `PlayerDetails.kt` (`PlayingFile.find`) ← `files/PhoneFiles.kt` (`category`), `cloud/` (the account's index), `CloudBrowseParts.kt` (`cloudDate`) | Player ← Files, Cloud | ⋯ › Details' size, place and date (N-352; the page's shelf went) |
 | `CloudAccountsUi.kt` (`rememberShownCloud`, `AccountRow`), `design/AccountChip.kt` | Cloud, frame (top bar, You), Files (backed-up marks), Open with (share sheet's `ShareAccount`) | which account a screen shows, switching |
 | `cloud/CloudAcross.kt` (`knownIndex`, `backedUpAnywhere`), `cloud/PhoneSpace.kt` (`copiesIn`) | Cloud (folder backup, Free up space), Files (`BackupMarks`: every account's files) | what any account on the phone already has |
 | `IncomingFiles.kt`, `ShareNotices.kt` | Hub, frame (all sides) | notices, `transferTotals` |
@@ -422,7 +417,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 |---|---|
 | Taps ignored after pull to refresh (or taken while it refreshes: the page is locked then, `PullNode.onPointerEvent`), the pull mark, the bottom dots (or their colour), the page's fade while it refreshes | `design/QeftoOverscroll.kt` (`QeftoOverscroll`, `PullToRefresh`, `pullMarkColor`, `REFRESH_VEIL`, `refreshRound`) |
 | Pages under the top bar: blurred at rest, too sharp or too dim when scrolled, a band behind the bar | `design/ScrollEdge.kt` (`scrollEdgeBlur`, `EDGE_*`), `ui/shell/QeftoShell.kt` (where it's put, `TitleCollapse`, the strips kept without live blur); `Rc22Test` |
-| Content cut by a hard line where a box scrolls (a pop-up, the player's page, a list in a pop-up), or soft where it shouldn't be | `design/ScrollEdge.kt` (`softEdges`, `SOFT_EDGE`), the box's own `softEdges(...)` before its scroll (`Sheet.kt`, `PlayerPage.kt` `PAGE_SOFT_EDGE`, `GrowWindow.kt`); `Rc3List4Test` |
+| Content cut by a hard line where a box scrolls (a pop-up, a list in a pop-up), or soft where it shouldn't be | `design/ScrollEdge.kt` (`softEdges`, `SOFT_EDGE`), the box's own `softEdges(...)` before its scroll (`Sheet.kt`, `GrowWindow.kt`); `Rc3List4Test` |
 | Crash when switching sides/tabs, wrong tab after swipe | `ui/shell/QeftoShell.kt`, `design/PageMotion.kt`, the tab bar in use (`design/GlassTabBar.kt` / `design/MeniscusTabBar.kt`), `AppChrome.kt` (dispatch) |
 | A red dot that won't go, or is missing | `TabDots.kt` (rules, sources), `AppChrome.kt` (feeds it, tab seen), the section's screen (`ShareScreen.kt`, `HubScreen.kt` Broadcast) |
 | Top bar progress mark: a job missing or wrong, "3 / 12" off, Cancel does nothing, the pop-up shows (or not), the mark popping in or out with no motion | `Jobs.kt` (each side's `…Job(s)`, `JobRuns`, `Jobs.stop`), `JobsMark.kt` (`JobsUi.look`: which job pops up; `JobsMarkEnter`/`JobsMarkExit`, `JOBS_MARK_*`), `design/GrowWindow.kt` (grow and shrink) |
@@ -446,13 +441,12 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Starred folders (rc29: no Starred list; starred folders in Places) | Files: `files/PhoneFiles.kt` (`Starred`), `FilesScreen.kt` (`BrowseHome`, folder tools); Cloud: `cloud/CloudStars.kt`, `CloudHomePage.kt` (`CloudHomeContent` starred), `CloudBrowse.kt` (folder tools, More) |
 | Queue rows, retry, cancel | `QueueScreen.kt`, `Models.kt` (`DownloadJob`, `GrabStore`), `MediaEngine.kt` (cancel) |
 | Library list, Continue watching (also Files and Cloud videos) | `LibraryScreen.kt`, `VideoCards.kt` (`ContinueWatching`, `continuing`), `PlaybackMemory.kt`; cloud: `CloudBrowseParts.kt` (`cloudLibraryItem`) |
-| Video black / flash on minimize / box | `VideoSurface.kt`, `PlayerHandoff.kt` (`VideoHandoff`, `HandoffStill`), `MiniPlayer.kt` (`MiniBox.incoming`, `FloatingVideo`), `PlayerActivity.kt` (`minimize`, `holdFrame`), `PlayerUi.kt` (`minimizeVideo`, `VideoMinimizer`) |
-| The box's way to or from the page (where it lands, its pace, the app's dark layer, a jump at the hand-over) | `PlayerMorph.kt` (the path), `PlayerUi.kt` (`shrink`, `miniTarget`, the stage's `graphicsLayer`), `MiniPlayer.kt` (`FloatingVideo`'s `morph`, `open`), `ui/shell/QeftoShell.kt` (the layer under the box, `MiniBox.Lift`), `PlayerActivity.kt` (`minimize`'s two frames); `Rc3List3Test` |
-| A swipe on the video does the wrong thing (box, full screen, page, brightness/volume), or the screen turns over white | `PlayerUi.kt` (`MinimizeSwipe`, `videoZone`, `VideoLift`/`Filling`, `titlePull`, `goFull`, the vertical drag in `VideoStage`), `SwipeZones.kt`, `PlayerActivity.kt` (`lockOrientation`, `tilt`, `uprightFull`) |
-| Full screen → minimize pauses on black, or the page/top bar jumps after it, or the box doesn't glide in (rc37: `MiniBox.landing` set in `PlayerUi.kt`'s `minimizeVideo`, the glide in `FloatingVideo`) | `PlayerUi.kt` (`FullscreenDrop`, `EaseToRest`), `PlayerActivity.kt` (`leaveLatency`, `onStop` learns it, prefs `leaveLatency`), `design/SteadyBars.kt` (the shell's insets) |
+| Video black (or a black bar picture) | `VideoSurface.kt` (`SurfaceArbiter`), `PlayerActivity.kt` (`VideoSurface(..., texture = true)`), `MiniPlayer.kt` (the bar's MINI picture) |
+| A video closing, not closing, or minimizing; Play as audio / Play as video / Always play videos as audio wrong | `PlayerActivity.kt` (`minimize`, `stop`, `playAsAudio`, `audioOnly`, `videoOff`, `refresh`'s `asAudio`), `PlayerUi.kt` (`BackHandler`, the × in `VideoStage`, `PlaybackOptions`' Audio only, `AudioLayout`'s chip), `MiniPlayer.kt` (`MiniState.asAudio`); `Rc10PlayerTest` |
+| A swipe on the video does the wrong thing (brightness/volume, the middle), or a video opens in the wrong shape or turns when it shouldn't | `PlayerUi.kt` (`videoZone`, the vertical drag in `VideoStage`), `SwipeZones.kt`, `PlayerActivity.kt` (`refresh`'s `fitted`, `lockOrientation`, `PlayerRotation`) |
 | Drag to select: doesn't start, picks the wrong run, edge scroll too slow/fast | `DragSelect.kt` (`dragSelectLayer`, `EdgeScroller`, `edgeSpeed`, `EDGE_*`), the page's `rememberDragSelect` entries (`FilesScreen.kt` `BrowseList` and `FilesSearchPage`, `CloudBrowse.kt`, `CloudSearchPage.kt`, `LibraryScreen.kt`), `MediaGrid.kt` (`mediaGridTouch`) for photos |
-| The upright page (the shelf of other videos and which list a tapped one plays; since the rc5 list, item 7, no title, series place or Audio & subtitles chip on it; Details in ⋯), page ↔ full screen | `PlayerPage.kt` (`PlayerPage`, `PlayerShelf.load`/`sections`/`queueFor`, `pageStageHeight`), `PlayerUi.kt` (`page`, `filled`, `leave`, `leaveFull`, `swipeUpFullScreen`), `PlayerActivity.kt` (`uprightFull`, `loadShelf`, `pick`, `actions.fullscreen`) |
-| Player controls, gestures (swipe zones upright and full screen, rc3: `MinimizeSwipe`; rc23: swipes from the top/bottom edge left to the system, `fromSystemEdge`, `systemEdgeBands`), lock (`SwipeToUnlock`, `accentOnWhite`), skip, Up next | `PlayerUi.kt` (`VideoStage`), `design/Media.kt`, `SwipeZones.kt`, `UpNext.kt`; rotate lock: `PlayerActivity.kt` (`PlayerRotation`, `lockOrientation`) |
+| ⋯ › Details wrong (size, where, added) | `PlayerDetails.kt` (`PlayingFile.find`, `DetailsSection`), `PlayerActivity.kt` (`loadWhere`) |
+| Player controls, gestures (swipe zones upright and full screen; rc23: swipes from the top/bottom edge left to the system, `fromSystemEdge`, `systemEdgeBands`), lock (`SwipeToUnlock`, `accentOnWhite`), skip, Up next | `PlayerUi.kt` (`VideoStage`), `design/Media.kt`, `SwipeZones.kt`, `UpNext.kt`; rotate lock: `PlayerActivity.kt` (`PlayerRotation`, `lockOrientation`) |
 | Zoom to fill (pinch only), ambient mode (glow upright and in full screen's bars, ⋯ switch; frames not read: beta log) | `PlayerUi.kt` (`VideoStage`: `fillScale`, `pinchFill`, `ZoomNote`; `PlaybackOptions`), `PlayerAmbient.kt` (`rememberAmbientLight`, `AmbientGlow`, `mirrorEdges`, `AmbientLog`), `PlayerActivity.kt` (`frame`, `setAmbient`, prefs `ambient`), `PlayerHandoff.kt` (`VideoHandoff.capture`) |
 | Seeking fails in a file | `MatroskaSeeking.kt`, `MediaIndex.kt` |
 | Subtitles / audio tracks | `PlayerSubtitles.kt`, `PlaybackMemory.kt`, `PlayerActivity.kt` (track menus) |

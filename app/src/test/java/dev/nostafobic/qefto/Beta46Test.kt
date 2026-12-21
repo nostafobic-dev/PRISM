@@ -64,7 +64,7 @@ class Beta46Test {
     private fun show(fullscreen: Boolean = false, rotationLocked: Boolean = false) {
         compose.setContent {
             QeftoTheme(dark = true) {
-                PlayerUi(PlayerView("Dark S01E01", playing = false, video = true, queue = queue, rotationLocked = rotationLocked), clock, actions, null, null, fullscreen, { null }) { modifier ->
+                PlayerUi(PlayerView("Dark S01E01", playing = false, video = true, queue = queue, rotationLocked = rotationLocked), clock, actions, null, null, fullscreen) { modifier ->
                     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF1B3B6F), Color(0xFF6A2C70), Color(0xFFE07A5F)))))
                 }
             }

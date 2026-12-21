@@ -77,7 +77,7 @@ class Beta41Test {
     private fun press(button: String, other: String, times: Int, picture: String) {
         compose.setContent {
             QeftoTheme(dark = true) {
-                PlayerUi(PlayerView("Lecture 04", playing = true, video = true, index = 0, queue = queue), clock, actions, null, null, false, { null }) { modifier ->
+                PlayerUi(PlayerView("Lecture 04", playing = true, video = true, index = 0, queue = queue), clock, actions, null, null, false) { modifier ->
                     Box(modifier.background(Brush.linearGradient(listOf(Color(0xFF1B3B6F), Color(0xFF6A2C70), Color(0xFFE07A5F)))))
                 }
             }
@@ -85,13 +85,11 @@ class Beta41Test {
         compose.mainClock.advanceTimeBy(1_000)
         // The badge's arrows run forever; with the clock held, the screen can settle for the checks below.
         compose.mainClock.autoAdvance = false
-        // A double tap on that side of the picture, then single taps there (part 3: each keeps skipping).
+        // Double taps on that side of the picture add up (2.1.0, N-352: single taps after one no longer skip, as 2.0.0).
         val screen = compose.activity.window.decorView
         val spot = androidx.compose.ui.geometry.Offset(screen.width * (if (button == "Next") 0.88f else 0.12f), screen.height * 0.62f)
-        compose.onRoot().performTouchInput { doubleClick(spot) }
-        compose.mainClock.advanceTimeBy(150)
-        repeat(times - 1) {
-            compose.onRoot().performTouchInput { click(spot) }
+        repeat(times) {
+            compose.onRoot().performTouchInput { doubleClick(spot) }
             compose.mainClock.advanceTimeBy(150)
         }
         val label = compose.onNodeWithText("${times * 10} seconds").getBoundsInRoot().toRect()

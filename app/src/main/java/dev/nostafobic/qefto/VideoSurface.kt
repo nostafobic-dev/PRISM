@@ -30,8 +30,8 @@ internal fun VideoSurface(player: Player, modifier: Modifier = Modifier, rank: I
     onView: (android.view.View) -> Unit = {}) {
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     var view by remember { mutableStateOf<android.view.View?>(null) }
-    // beta47: the floating mini player draws into a TextureView, which follows its rounded clip and animations;
-    // the full player keeps the SurfaceView (lighter, and HDR where the phone has it).
+    // beta47: a small rounded picture (the song bar's, for a video) draws into a TextureView, which follows its rounded
+    // clip; the full player keeps the SurfaceView (lighter, and HDR where the phone has it; again since N-353).
     AndroidView(factory = { if (texture) android.view.TextureView(it) else SurfaceView(it) }, modifier = modifier, onReset = {}, update = { view = it; onView(it) })
     val surface = view ?: return
     DisposableEffect(surface, player, lifecycle) {
