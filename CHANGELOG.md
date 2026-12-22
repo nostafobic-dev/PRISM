@@ -8,7 +8,7 @@ Newest first.
 - **Privacy policy:** six lines still sent you to the old Settings tabs ("Cloud → Settings"); they say You → Settings now. Only the directions changed, so Qefto doesn't ask you to agree again.
 
 **Test this**
-- You → Privacy policy: the directions for folder backup, accounts, albums and what the player remembers lead to the right place.
+- You → About Qefto → Privacy: the directions for folder backup, accounts, albums and what the player remembers lead to the right place.
 
 ## 2.1.0-rc17 · 2026-12-22 · test build
 
