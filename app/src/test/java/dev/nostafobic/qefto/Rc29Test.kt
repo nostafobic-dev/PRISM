@@ -215,7 +215,7 @@ class Rc29Test {
         // Each card's lone button was as wide as its words while the selects and the button pairs filled the card.
         for ((file, calls) in mapOf(
             "SettingsScreen.kt" to listOf("GlassButton(\"Change folder\"", "GlassButton(\"Diagnostics and cleanup\""),
-            "HubScreen.kt" to listOf("GlassButton(\"Back to \${Preferences.HUB_PORT}\"", "GlassButton(\"Stop the hub\""),
+            "HubScreen.kt" to listOf("GlassButton(\"Back to \${Preferences.HUB_PORT}\"", "GlassButton(said.value"), // 371: "Stop the hub", then "Stopping…"
             "FilesScreen.kt" to listOf("GlassButton(if (granted) \"Review in Android settings\"", "GlassButton(\"Forget what you watched\""),
             "CloudBackupPage.kt" to listOf("GlassButton(\"Allow all files access\""),
         )) {
