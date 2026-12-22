@@ -107,6 +107,7 @@ Codex and Claude sessions may overlap. This log is how they stay in step, and ho
 
 ### Entries
 
+- 2026-12-22 12:31 UTC · `01U8AQVmjK2ArHRYXns34Dxx` · 2.1.0 final · **Started** on `main` (the owner: "Build again with correct privacy policy and send me the latest, final apk. I'll test and we'll proceed to releasing it and prepare for fdroid"): versionCode 369, `2.1.0`, so the APK they test is the one that gets released. In progress here: `app/build.gradle.kts`, `CHANGELOG.md`, `release_note.md`, `INSTALL.md`. Don't take these files.
 - 2026-12-22 12:16 UTC · `01U8AQVmjK2ArHRYXns34Dxx` · after rc17 · **The privacy policy's six old directions corrected** on `main` (the owner's yes), for the next build; `PrivacyTest` and `Rc5List3Test` pass. Nothing in progress here. Next: the owner's rc17 test, in a new session.
 - 2026-12-22 12:11 UTC · `01U8AQVmjK2ArHRYXns34Dxx` · 2.1.0-rc17 · **Built and sent** on `main`: versionCode 368, signed with the owner's key; lint and release build pass; release note as of rc17 with its SHA-256s; GUIDE and README follow the one Settings page. Nothing in progress here; every file from the Started line is free. Next: the owner's rc17 test, in a new session.
 - 2026-12-22 12:03 UTC · `01U8AQVmjK2ArHRYXns34Dxx` · 2.1.0-rc17 · **Started** on `main` (the owner: "build rc17 and send me the apk"): the checkup's four parts. In progress here: `app/build.gradle.kts`, `CHANGELOG.md`, `release_note.md`, `GUIDE.md`, `README.md`. Don't take these files.
