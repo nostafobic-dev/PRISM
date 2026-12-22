@@ -51,6 +51,14 @@ Newest first.
 - Tap day/night in the top bar a few times, and pick another theme: the weave may come a blink after the colours, never the wrong one.
 - Files → Images and Cloud → Photos with many photos: the days are right, holding and sweeping to select is smooth, and Back returns you to where you were in the grid.
 
+### Part 3 · app design (the checkup): the demos are ready, nothing in the app looks different yet
+
+- Before and after pictures of 19 changes, one by one, on a page of its own ("Qefto design picks"). Only what you pick goes into the app.
+- **Tests:** every tab of the four sides, a phone folder and a cloud folder are now drawn on a small phone (360 × 640) with larger text. The suite checks that each page keeps its title and that nothing you can tap runs past the sides.
+
+**Test this**
+- Nothing on the phone yet. Open the page, press Yes or No under each change, then Copy my answers, and paste them to me.
+
 ## 2.1.0-rc16 · 2026-12-21 · test build
 
 **Every choice filled with the theme's colour (your screenshots of You → Style: "why some new option's selection ui are different? There's only white border … make them all same")**

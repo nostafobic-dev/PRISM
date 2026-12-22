@@ -132,7 +132,16 @@ change, one by one. The owner decides which go in; nothing visible is changed be
 2. **Smooth: done** (2026-12-22, N-366, not built yet): B5, C1, C3, C5. "None at Basic" (B5) is visible, so it waits for the
    owner's answer to its demo. C3 stays on the main thread: grouping 10,000 photos takes under 1 ms now. Then maybe an APK for a
    low-spec phone.
-3. **App design:** demos of E1–E13 and E20–E22 first (the rule above), then only what the owner picks; E23 (tests) needs no demo.
+3. **App design: demos made, waiting for the owner's picks** (2026-12-22). E23 is in (`CheckupPart3Test`). The demo page:
+   https://claude.ai/artifact/NWkRWepZQMt3WnuNpfdesB (private to the owner). Nothing visible has changed on `main`.
+   - **Where the code is:** each change is real code on the branch `claude/busy-goodall-61iaq9`, commits named "Demo E…". Cherry-pick
+     only what the owner picks onto `main`. Leave `CheckupPart3Demo.kt` (it draws the pictures) on the branch.
+   - **More than one commit:** E4 `595ad54` `3bdeba1`; E6 `fa343d3` `3dbe9c9`; E7 `060e500` `0c4ed0f`; E13 `0d47dd0` `75fffbd`;
+     E22 `42dc7ac` `6f220fd`. E11 is only a sketch, with no code.
+   - **E13 without E4** conflicts in `CloudFolderPages.kt`: keep `main`'s side and turn `else "Folder"` into `else ""` in both rows.
+   - **E13a–d share one commit:** if the owner picks only some, take the others out by hand.
+   - **Old tests to follow a pick:** E10: the player tests that expect the buttons on the first full screen (`Beta41Test`, `Beta43Test`,
+     `Beta44Test`, `Beta46Test`, `Beta47Test`); E7: `Beta59Test`. The branch's suite was still running when this was written.
 4. **Web and cleanup:** demos of A2 and E14–E19 first, then what the owner picks; D1–D3 and D6 aren't visible.
 
 B6, D4 and D5 only if the owner wants them.
