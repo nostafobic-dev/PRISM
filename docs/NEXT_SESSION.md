@@ -113,6 +113,7 @@ Codex and Claude sessions may overlap. This log is how they stay in step, and ho
 
 ### Entries
 
+- 2026-12-22 16:17 UTC · `01U8AQVmX6Ys8kQB6t2QpSQo` · 2.1.0 (371) · **Part 1 started** (the player and the small jumps: 1, 2, 3, 5, 12, 14). Taken here: `JobsMark.kt`, `CloudBackupPage.kt`, `design/Sections.kt`, `CloudSafeScreens.kt`, `PlayerActivity.kt`, `UpNext.kt`, `PlayerUi.kt`, `design/Sheet.kt`.
 - 2026-12-22 15:42 UTC · `01U8AQVmgMBFq4DfVYxBD8ta` · 2.1.0 (371) · **The last four answers are in** (N-370 (9)): tip motion A, Got it lights up on a tap beside, the daily card closes only with its buttons, Playback like the demo. Docs only; every file is free. Next: part 1, in a new session.
 - 2026-12-22 15:38 UTC · `01U8AQVmgMBFq4DfVYxBD8ta` · 2.1.0 (371) · **Picks in (N-370), plan written in four parts, second demo made** (docs only): `tips.html` for the owner's two additions (tips that come at once and close only with their buttons; Playback two by two), waiting for four answers. No app code in progress; every file is free. Next: part 1, in a new session.
 - 2026-12-22 15:25 UTC · `01U8AQVmgMBFq4DfVYxBD8ta` · 2.1.0 (371) · **Demo made, waiting for the owner's picks** (docs only, `docs/redesign/371-picks/`): their twelve points after 370, before and after for 4, 9 and 11, questions, and the cause of each point. No app code is in progress here; every file is free, but wait for the plan before fixing any of the twelve.
