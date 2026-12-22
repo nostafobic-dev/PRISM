@@ -208,6 +208,8 @@ class Rc5List2Test {
     @Test fun aNightPageShowsItsWeaveAndHoldsStillAndItsCardsStayPlain() {
         var name by mutableStateOf("dark")
         compose.mainClock.autoAdvance = false
+        // The first theme's weave too, before its page: loaded in the background, it could miss the picture.
+        Textures.load(RuntimeEnvironment.getApplication(), "dark")
         compose.setContent {
             key(name) {
                 QeftoTheme(look = QeftoLooks.of(name)) {

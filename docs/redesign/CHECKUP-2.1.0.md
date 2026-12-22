@@ -162,8 +162,8 @@ change, one by one. The owner decides which go in; nothing visible is changed be
      only the picks onto `main`, in the branch's order. A2, E14a, E16a, E16b, E17 and E24 also apply alone; E14b, E15, E18,
      E19a (`hub.css`) and E19b (`themed.css`) can conflict with the lines next to them: keep both sides. E14b needs E14a.
    - **Checked with all eleven in:** `tools/hub/theme-check.mjs` and `send-check.mjs` pass; pairing and Send fit without scrolling at
-     390×844 and 328×600; the message's slide (A2) measured, and at once with reduced motion. Not on a phone, and the unit tests
-     haven't run on the branch (`Rc8Test` follows A2 in its commit).
+     390×844 and 328×600; the message's slide (A2) measured, and at once with reduced motion. 88 unit tests of
+     the touched areas pass on the branch, `Rc8Test` (it follows A2 in its commit) and `Rc18TextureTest` among them. Not on a phone.
    - **After the picks:** the two checks again, `*Rc8Test*` and `*Rc18TextureTest*`, a test for the picks, then the full suite.
 
 B6, D4 and D5 only if the owner wants them.
