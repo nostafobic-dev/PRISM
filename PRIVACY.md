@@ -35,7 +35,7 @@ Qefto sends nothing anywhere else.
 - **Your Telegram name, @username and profile photo**, to show on the profile button. Kept in Qefto's private storage (name and username encrypted) and removed when you sign out. If the session is ended from another device, they are removed from storage too; the profile button keeps showing them, marked "Signed out", only until you sign in again or Qefto closes.
 - **Last error report** (the crash report). See "Crash reports and the troubleshooting log" below.
 - **Photo albums** (only after you tap Sort photos): which album each photo was sorted into and the folder it was in, your album names, the folders you chose to fill your own albums, and the photos you moved. In Qefto's private storage; the cloud's are encrypted with a key held by Android's Keystore.
-- **What the player remembers** (beta89): for videos a minute or longer and audio 20 minutes or longer that you play in Qefto's player, the file's name, its length, where you stopped, and the speed and audio track you picked for it; also your speed, repeat and shuffle, the audio language you picked last, and the tab Qefto was last on. It's how a file resumes where you stopped and how Continue watching works. In Qefto's private storage; files from the Safe are never remembered. Files → Settings → **Forget what you watched** clears it (it was under Media → Settings until beta90).
+- **What the player remembers** (beta89): for videos a minute or longer and audio 20 minutes or longer that you play in Qefto's player, the file's name, its length, where you stopped, and the speed and audio track you picked for it; also your speed, repeat and shuffle, the audio language you picked last, and the tab Qefto was last on. It's how a file resumes where you stopped and how Continue watching works. In Qefto's private storage; files from the Safe are never remembered. You → Settings → Files → **Forget what you watched** clears it (it was under You → Settings → Media until beta90).
 - Android app backups are turned off for Qefto, so none of this goes into a phone or Google backup.
 
 ## Crash reports and the troubleshooting log
@@ -59,7 +59,7 @@ Qefto keeps a record of problems **on your phone**, so you can report a bug if y
 - **Sharp previews of cloud photos** (beta91). New photos' previews are stored with them in your cloud at up to 720 px (before beta91, 320 px), encrypted like the photos. When you open an older photo full screen, Qefto makes a sharp preview from it and keeps it on this phone, in Qefto's private storage, sealed with a key in Android's Keystore (never the Safe's photos); the newest 800 are kept, and signing out deletes them all.
 - **Moving between the cloud and the Safe.** Telegram can't change how a file is encrypted where it is, so a move downloads each file into Qefto's private storage on the phone, uploads it again encrypted with the other key, deletes the temporary copy, and deletes the original only once the new copy is stored.
 - **Fingerprint unlock** for the Safe uses Android's biometric system: only a strong fingerprint (or face) opens it, never the phone's screen lock; otherwise the Safe's own PIN or password. Deleting a Safe whose code is lost asks for your screen lock. Qefto never sees your fingerprint, face or screen-lock PIN; Android only tells Qefto that it matched.
-- **More than one account** (up to 5, Cloud → Settings → Add account). Each account has its own sign-in, its own "Qefto Cloud" channel, keys, Safe and files on this phone, kept apart from the others'. Files go from one account to another only when you choose Move or Copy to that account, or pick that account for a folder backup or a share. An account you aren't using closes its connection to Telegram after 5 minutes of nothing to do, and its Safe locks. Signing out of one account removes only that account's session and keys from the phone.
+- **More than one account** (up to 5, You → Settings → Cloud → Add account). Each account has its own sign-in, its own "Qefto Cloud" channel, keys, Safe and files on this phone, kept apart from the others'. Files go from one account to another only when you choose Move or Copy to that account, or pick that account for a folder backup or a share. An account you aren't using closes its connection to Telegram after 5 minutes of nothing to do, and its Safe locks. Signing out of one account removes only that account's session and keys from the phone.
 - **Telegram's own terms and privacy policy** apply to everything stored in your Telegram account. Qefto isn't made by or affiliated with Telegram.
 
 ## App lock
@@ -68,7 +68,7 @@ Off unless you turn it on (You → App lock). Qefto then asks for your fingerpri
 
 ## Folder backup
 
-Off unless you pick folders (Cloud → Settings → Folder backup). Qefto then reads the files in those folders, with their subfolders, and uploads new ones to your Cloud as they are (to the Telegram account you pick for each folder), each folder at the top of your Cloud under its own name, encrypted. (Before beta43 they went under a "Folder backups" folder; Qefto moves those to the top once, without replacing anything.) It needs Android's "All files access" for this. It checks when files change and every few hours, and uploads each file once. (It replaced the camera-roll backup in beta25; a camera-roll backup that was on became a backup of the Camera folder.)
+Off unless you pick folders (You → Settings → Cloud → Folder backup). Qefto then reads the files in those folders, with their subfolders, and uploads new ones to your Cloud as they are (to the Telegram account you pick for each folder), each folder at the top of your Cloud under its own name, encrypted. (Before beta43 they went under a "Folder backups" folder; Qefto moves those to the top once, without replacing anything.) It needs Android's "All files access" for this. It checks when files change and every few hours, and uploads each file once. (It replaced the camera-roll backup in beta25; a camera-roll backup that was on became a backup of the Camera folder.)
 
 ## Files and app backup
 
@@ -85,7 +85,7 @@ Off until you tap **Sort photos** (on the Files home for the phone, on the Cloud
 - **Where it's kept.** On this phone only: the phone's albums in Qefto's private storage, the cloud's encrypted with a key held by Android's Keystore. They aren't uploaded to your cloud, so another phone sorts its own. The Safe is never sorted.
 - **New photos, even while Qefto is closed.** Once albums are on for the phone, Qefto asks Android to wake it briefly when new photos appear (not while the battery is low), to sort them the same way, on the phone. Nothing is sent. Forget albums stops it.
 - **Duplicates** (Files → Clean, and Cloud → Duplicates) find files with exactly the same content: on the phone by comparing the files themselves, in the cloud by the checksums already stored with your files. Nothing is deleted unless you tap Delete and confirm.
-- **Turning it off.** Files → Settings or Cloud → Settings → **Forget albums** turns albums off and deletes what was sorted, your moves included; your photos stay. Signing out of the cloud forgets the cloud's albums.
+- **Turning it off.** You → Settings → Files or Cloud → **Forget albums** turns albums off and deletes what was sorted, your moves included; your photos stay. Signing out of the cloud forgets the cloud's albums.
 
 ## Installing apps
 
@@ -126,8 +126,8 @@ Qefto isn't directed at children and doesn't knowingly collect anything from any
 - Sign out of Telegram in Qefto to remove the session and keys from the phone (your files stay in your Telegram until you delete them there or in Qefto). With several accounts, sign out of each one on its own.
 - Turn off folder backup, remote access or any hub feature at any time.
 - Turn the troubleshooting log off or clear it (You → Troubleshooting log), and clear the crash report (You → Last error report → Clear). Neither is ever sent unless you share it.
-- Files → Settings → **Forget what you watched** clears where you stopped in each file and the speeds and audio tracks picked for them.
-- Forget photo albums (Files or Cloud → Settings) to turn them off and delete what Qefto sorted.
+- You → Settings → Files → **Forget what you watched** clears where you stopped in each file and the speeds and audio tracks picked for them.
+- Forget photo albums (You → Settings → Files or Cloud) to turn them off and delete what Qefto sorted.
 - **Start over** (Cloud → Forgot it?, when the passphrase and the recovery key are both lost): after a warning, typing DELETE and your phone's screen lock, Qefto either deletes the "Qefto Cloud" channel with everything in it (the Safe too), or keeps it in your Telegram renamed "Qefto Cloud (old)" if you choose, and makes a new, empty one. A kept channel is no longer opened by Qefto; files from its unencrypted folders can still be saved from it in Telegram.
 - Take back the camera permission in Android's settings at any time; the QR scanner then uses your camera app instead.
 - Clear Qefto's storage or uninstall it to remove everything Qefto kept on the phone.
