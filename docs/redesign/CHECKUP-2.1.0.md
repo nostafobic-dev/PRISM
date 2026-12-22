@@ -1,0 +1,121 @@
+# QEFTO 2.1.0-rc16: checkup for low-spec phones, and design audit (2026-12-22)
+
+The owner asked for a full checkup: code that can go, better logic so QEFTO is smooth and light on RAM on low-spec
+phones, a full unslop investigation and a UI/UX plan. **Nothing is changed until the owner decides.**
+
+How it was checked: the full test suite and an optimized build; reading the code; small measurements on the compiled
+classes on a desktop JVM (marked *measured*; a slow phone takes several times longer); the test suite's screenshots;
+the hub's web pages in Chromium at 390×844, 328×600 (DPR 3.9) and 1440×900. **No phone was used**, so RAM totals and
+frame rates on a real low-spec phone are still unknown.
+
+## Results
+
+- **Tests:** the full suite passes: 1,000 tests, 0 failures, 1 skipped (it needs live YouTube). `Beta88Test`, which failed in rc16's run because of real-time waits under load, passed; it can still fail on a busy computer.
+- **Lint and the optimized build:** still running when this was first saved.
+
+## A. Fix first
+
+| # | What | Evidence | Fix | Size |
+|---|---|---|---|---|
+| A1 | **The cloud's file list can crash QEFTO.** Background work changes it while a screen reads it, with nothing in between (`cloud/CloudIndex.kt`; read on the main thread in `CloudHomePage.kt`, `CloudBrowse.kt`) | *Measured* with writes every 20 ms, far more often than in use: 14 of 1,270 reads and 6 of 63 saves failed (`ConcurrentModificationException`). A failed save is skipped silently | Screens read a finished copy that is swapped in whole | S |
+| A2 | **The "Not encrypted" warning is hidden** on the hub's web page when a file is waiting: the message sits on top of it, at all three sizes (`hub.css`, z-index 4 over 3) | Rendered and measured | Stack them | S |
+
+## B. RAM
+
+| # | What | Evidence | Fix | Gain | Size |
+|---|---|---|---|---|---|
+| B1 | **The whole cloud list is one SharedPreferences text**, rewritten after every change (the Safe's without a pause between saves) and kept in memory while QEFTO runs | *Measured* at 10,000 files: about 110 MB of short-lived memory per save, 6 MB kept on top of the 6 MB list; at 30,000: 310 MB, 19 MB | Its own encrypted file, written piece by piece, at most every few seconds | Large with a big cloud | M |
+| B2 | **Picture caches are the same size on every phone and aren't let go under pressure**: Files 64 MB, Cloud 48 + 16 MB per account | Code: only signing out, an account going to sleep or locking the Safe empties the Cloud's; nothing does when Android warns or QEFTO goes to the background | One budget sized to the phone, trimmed on warnings and in the background | Up to ~100 MB | M |
+| B3 | **Previews are bigger than their tiles.** Files: 480 px short side; Cloud: 720 px. A tile on a 720 px screen is about 230 px | Code: a 4:3 photo is 1.2 MB (Files) or 1.6 MB (Cloud); about 0.4 MB would do | Decode to the tile's size | 3–4× per picture on 720p phones, less on sharper screens | S |
+| B4 | **Cloud and hub videos can buffer up to ~131 MB** on the app's heap. Phone files stop near 20 MB | Media3's defaults, read from the library; reached by high-bitrate video only | A cap by phone (e.g. 24–32 MB on low-spec) | Up to ~100 MB while streaming | S |
+| B5 | **Both themes' textures are made at every start**: 1024×1024, about 4 MB each, whatever the screen | Code (`CrashLog.kt`, `design/Textures.kt`) | Only the one on screen, at its density; none at Basic | 4–8 MB | S |
+| B6 | Telegram's engine stays open for the account on screen while QEFTO is in the background | Code (`shouldSleep`); its RAM isn't measured | Close it after a few idle minutes, when nothing is transferring | Unknown | M |
+
+## C. Smoothness
+
+| # | What | Evidence | Fix | Size |
+|---|---|---|---|---|
+| C1 | **Balanced still draws the scroll edge's four blurs** each frame while scrolling, so it's nearly as heavy as High (`design/ScrollEdge.kt`). Its description ("One shared blur instead of one per button") says otherwise | Code | One blur at Balanced, a plain fade at Basic; High unchanged; correct the text | S |
+| C2 | Files decodes up to 64 previews at once (Kotlin's default limit); the Library allows two | Code | The same limit | S |
+| C3 | The photo grid is grouped by day twice, on the main thread, each time it's rebuilt | *Measured*: 4 ms each at 10,000 photos on a desktop | Once, in the background | S |
+| C4 | Folder operations scan the whole cloud list once per subfolder | *Measured*: 70 ms at 10,000 files and 200 folders, 556 ms at 30,000 and 500 | Keep a list of each folder's children | S |
+| C5 | Auto may start a phone at High from memory and cores alone | Code (`assessDevice`) | Start at Balanced unless the maker declares a performance class; frames still raise it | S |
+| C6 | No measurements from a low-spec phone | – | Add memory use and slow-frame counts to QEFTO's own log (stays on the phone), then compare before and after | S |
+
+## D. Code that can go
+
+There is very little of it. R8 already leaves unreachable code out of the APK, so D1–D4 make the code simpler; they save almost no RAM.
+
+| # | What |
+|---|---|
+| D1 | 11 declarations nothing uses, of about 12,000: `subtitleStreams`, `audioCodec` (`ConvertCommand.kt`), `toId` (`HubViewModel.kt`), `reorder` (`CloudAccounts.kt`), `PulseOutset` (`Feedback.kt`), `bloom` (`QeftoFx.kt`), `popFrom`, `finePop` (`Style.kt`), `noteTaps`, `screenBounds` (`TapOrigin.kt`), `pretty` (`WatchClient.kt`). Checked with comments left out; a name used twice for different things could still hide one |
+| D2 | The light-cards system (`accentEdge`, `QeftoPalette.cards`, `OnCard`, `onCard`): no theme has used it since N-361 |
+| D3 | Parameters that do nothing: `qeftoField(spectrum)`, `depth` and `lift` on the clickables |
+| D4 | 25 more that only tests use; some are deliberate test hooks (`openForTest`, `resetForTest`), some look like leftovers (`SkeletonTiles`, `remuxArguments`, `movedCount`, `plainSize`). One by one |
+| D5 | `removed_features/` (4.5 MB, never compiled). Git's history keeps it, but it's the easy way to restore a theme |
+| D6 | `libs.versions.toml` says Media3 1.8.0; CameraX pulls in 1.9.0, which is what ships. Write the true version |
+
+## E. Design audit (unslop)
+
+**Verdict: light slop, so polish, not a redesign.** The 2.1.0 review's direction stays (UNSLOP-2.1.0.md):
+
+- **Product.** One app for your own media on your phone: download it, keep it in your own Telegram, share it nearby, play it.
+- **Character.** Private, handy, a little playful.
+- **World.** A prism on a light table; glass, paper and film.
+- **Moments.** The side picker, and your own pictures and videos.
+- **Signature.** The four-shard mark.
+
+App:
+
+| # | Sign | Where | Fix |
+|---|---|---|---|
+| E1 | **Grey text too faint in Light, the default theme**: 3.7–4.4:1 (4.5 needed); hints in fields 2.1–2.5:1. All other themes pass for grey text | `Tokens.kt` `LightPalette` | Muted `#7A7974` → `#6B6A65` (4.5–5.4:1); hints in the muted grey, as at night |
+| E2 | **Pickers have no visible edge** in Light (white on near-white) | Settings, `GlassSelect` | The text field's outline |
+| E3 | **The folder toolbar wraps**, leaving one button alone on a second row | Cloud Explorer, `SortBar` | One "Date ↓" chip that opens the choices; tools stay in one row |
+| E4 | **Every file is its own card**, about 83 dp each | `ExplorerRow` lists | One card with hairlines, 64 dp rows: about 30 % more files on a screen |
+| E5 | The Library's search has the QR-scan icon | `LibraryScreen.kt:420` | The magnifier |
+| E6 | "Files" is a side and also the Cloud's first tab; a message says "on the Files tab" | `Destination.kt` | Call the Cloud's tab "Cloud" |
+| E7 | Joining a hub shows every way at once: scan, screenshot, address, code | Hub | Scan first; address and code behind "Type it instead" |
+| E8 | "No duplicates" said three times on one screen | Clean | Drop the notice and the zero count |
+| E9 | Album and photo pages: 4 dp between summary and chips, 16 dp elsewhere | `QeftoLazyGridPage` | 16 dp |
+| E10 | The first-time swipe hint is drawn over the play button in full screen | `SwipeZones` | Hide the buttons while it shows |
+| E11 | Four Settings tabs, one per side, plus You | every side | Optional: one Settings page with four sections |
+| E12 | The night textures' blotches sit behind text and cost about 4 MB. They're the owner's choice (N-345) | Night themes | Optional: half as strong |
+| E13 | Leftovers: the Safe card always says "and fingerprint", off by default since rc11; "All set!", "Folder" under every folder, the coloured glow under the Meniscus ball by day | `CloudHomePage.kt:325`, Tips, folder picker, `MeniscusTabBar` | Say what's on; remove the rest |
+
+**On a small phone** (rendered at 360×640 dp with text at 1.3, and 320×568 for the hub; a temporary test, not kept). Only 2 of the
+139 screen sizes the UI tests set are small phones, so these weren't caught:
+
+| # | Sign | Where | Fix |
+|---|---|---|---|
+| E20 | The chosen tab reads "Bro…": five tabs don't leave room for its name | Files side | The icon alone when the name doesn't fit, or a shorter name |
+| E21 | "Scan QR …" and "Screensh…" are cut off | Hub, Join a hub | One under the other when they don't fit |
+| E22 | The top bar, title and explanation take 30–38 % of the screen before any content | every page | A smaller title and one-line bar on short screens |
+| E23 | No small-phone pictures in the test suite | tests | Add the main screens at 360×640, text 1.3 |
+
+Hub web pages:
+
+| # | Sign | Fix |
+|---|---|---|
+| E14 | The plain Dark page still has three coloured glows and metallic gradient buttons; the app dropped them in N-328 | A flat page and solid buttons |
+| E15 | Clipboard: the form and the first item touch (0 px) | The page's normal gap |
+| E16 | "Create offer", "Verified by host" | "Send", "Checked" |
+| E17 | Copy and Open are 36 px high, 28 px on the zoomed phone | 44 px |
+| E18 | Titles set so tight that letters touch (−0.07 em; the app uses −0.03) | −0.03 em |
+| E19 | "Your local hub." with a grey full stop and orbit rings; the idle broadcast card has a centred icon over left-aligned words | Remove the decoration; align |
+
+## F. Rust in v3
+
+Rust won't fix most of the RAM above: pictures, video buffers and blur are Android's memory and the graphics chip's, and
+stay the same whatever language calls them. B2–B5 and C1 help v2 now and carry over. Good first pieces for Rust: the
+cloud's file list with its saving and checkpoints (B1, C4), encryption and hashing, then transfers. Keep the interface in
+Compose. Building the file list's new storage behind a small interface now (part 1) makes that swap easier.
+
+## Plan (one part per session, one APK at the end)
+
+1. **Safe and light:** A1, B1, B2, B3, B4, C2, C6.
+2. **Smooth:** B5, C1, C3, C4, C5, then maybe an APK for a low-spec phone.
+3. **App design:** E1–E10, E13, E20–E23.
+4. **Web and cleanup:** A2, E14–E19, D1–D3, D6.
+
+A2 is one line of CSS and could go in part 1. B6, D4, D5, E11 and E12 only if the owner wants them.
