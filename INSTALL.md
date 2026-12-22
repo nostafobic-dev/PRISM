@@ -12,10 +12,10 @@ Open the **[latest release](https://github.com/nostafobic-dev/QEFTO/releases/lat
 
 | File | Which phones | Size |
 |---|---|---|
-| **`QEFTO-2.0.0-arm64-v8a.apk`** | Almost every phone made in the last 7 years. **Not sure? Pick this one.** | ~70 MB |
-| `QEFTO-2.0.0-armeabi-v7a.apk` | Older or low-cost phones with a 32-bit processor | ~65 MB |
-| `QEFTO-2.0.0-universal.apk` | Works on every device, but is much bigger (it holds all four) | ~230 MB |
-| `QEFTO-2.0.0-x86_64.apk`, `QEFTO-2.0.0-x86.apk` | Emulators, Chromebooks and a few tablets | ~70 MB |
+| **`QEFTO-2.1.0-arm64-v8a.apk`** | Almost every phone made in the last 7 years. **Not sure? Pick this one.** | ~70 MB |
+| `QEFTO-2.1.0-armeabi-v7a.apk` | Older or low-cost phones with a 32-bit processor | ~65 MB |
+| `QEFTO-2.1.0-universal.apk` | Works on every device, but is much bigger (it holds all four) | ~230 MB |
+| `QEFTO-2.1.0-x86_64.apk`, `QEFTO-2.1.0-x86.apk` | Emulators, Chromebooks and a few tablets | ~70 MB |
 
 If you pick the wrong one, Android says *"App not installed"* or *"problem parsing the package"*. Nothing breaks: just download the **universal** APK instead.
 
@@ -67,8 +67,8 @@ Long-press Qefto's icon → **App info** → **Uninstall**. This removes everyth
 
 Only download Qefto from this repository's **[Releases page](https://github.com/nostafobic-dev/QEFTO/releases)**. If you want to be sure a file wasn't changed:
 
-- **Checksum.** Each release lists a **SHA-256** for every APK. On a computer, run `sha256sum QEFTO-2.0.0-arm64-v8a.apk` (Linux), `shasum -a 256 QEFTO-2.0.0-arm64-v8a.apk` (macOS) or `certutil -hashfile QEFTO-2.0.0-arm64-v8a.apk SHA256` (Windows), and compare the result with the release notes.
-- **Signing certificate.** The release notes also show the SHA-256 fingerprint of Qefto's signing certificate. With the Android SDK installed, `apksigner verify --print-certs QEFTO-2.0.0-arm64-v8a.apk` prints it. Every genuine update has the same fingerprint, and Android refuses to install an "update" signed with a different key.
+- **Checksum.** Each release lists a **SHA-256** for every APK. On a computer, run `sha256sum QEFTO-2.1.0-arm64-v8a.apk` (Linux), `shasum -a 256 QEFTO-2.1.0-arm64-v8a.apk` (macOS) or `certutil -hashfile QEFTO-2.1.0-arm64-v8a.apk SHA256` (Windows), and compare the result with the release notes.
+- **Signing certificate.** The release notes also show the SHA-256 fingerprint of Qefto's signing certificate. With the Android SDK installed, `apksigner verify --print-certs QEFTO-2.1.0-arm64-v8a.apk` prints it. Every genuine update has the same fingerprint, and Android refuses to install an "update" signed with a different key.
 
 ## Problems installing?
 

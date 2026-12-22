@@ -2,13 +2,18 @@
 
 Newest first.
 
-## 2.1.0-rc18 · not built yet
+## 2.1.0 · 2026-12-22 · final, waiting for your test
+
+The app of 2.1.0-rc17 with one correction, under its final version number. If your test finds nothing, this same APK is the one to release. Everything new since PRISM 2.0.0 is in `release_note.md`.
 
 **Fixed**
 - **Privacy policy:** six lines still sent you to the old Settings tabs ("Cloud → Settings"); they say You → Settings now. Only the directions changed, so Qefto doesn't ask you to agree again.
 
 **Test this**
+- It installs over rc17, and your data stays. You → About Qefto says 2.1.0 (369).
 - You → About Qefto → Privacy: the directions for folder backup, accounts, albums and what the player remembers lead to the right place.
+- Everything under 2.1.0-rc17 below: each of its four parts has a **Test this**.
+- One round of the everyday things: download a video, play it, upload to and open from Cloud, a folder backup, send a file over the Hub to a phone and to a browser, the Safe, app lock.
 
 ## 2.1.0-rc17 · 2026-12-22 · test build
 
