@@ -252,7 +252,8 @@ class Part2Test {
             }
         }
         compose.mainClock.advanceTimeBy(500)
-        jobs.value = listOf(job("track:1", JobKind.Delete, "Deleting 40 items from the cloud", 12, 40, 0.3f, listed = false))
+        // 2.1.0 (371): a move waits; a delete shows at once (Final371JumpsTest).
+        jobs.value = listOf(job("track:1", JobKind.Move, "Moving 40 items to Pictures", 12, 40, 0.3f, listed = false))
         applied()
         compose.mainClock.advanceTimeBy(JobPopup.SHOW_AFTER_MS / 2)
         assertNull("not before a moment has passed", ui.popup)

@@ -1,8 +1,19 @@
 package dev.nostafobic.qefto.design
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -102,6 +113,9 @@ fun SectionHeader(title: String, detail: String? = null, @DrawableRes icon: Int?
 /**
  * A part of a section: a small [icon], its [text], and at its end [value] (what's chosen there, crossfading when it
  * changes). Read out as one heading, "Day theme, Linen".
+ *
+ * 2.1.0 (371; the owner: the value starts in the wrong place, then moves): the old and the new value are lined up at the
+ * row's end, where they stand. They were lined up at the start of the wider one, so a shorter one jumped at the end.
  */
 @Composable
 fun SectionLabel(text: String, value: String? = null, @DrawableRes icon: Int? = null, modifier: Modifier = Modifier) {
@@ -112,9 +126,33 @@ fun SectionLabel(text: String, value: String? = null, @DrawableRes icon: Int? = 
     ) {
         if (icon != null) QeftoIcon(icon, null, size = 18.dp, tint = QeftoColors.Muted)
         QeftoText(text, style = Qefto.type.label, color = QeftoColors.Silver, modifier = Modifier.weight(1f))
-        if (value != null) Crossfade(value, Modifier.atMostShare(VALUE_SHARE), animationSpec = tween(220), label = "$text choice") { QeftoText(it, style = Qefto.type.label, maxLines = 1) }
+        if (value != null) AnimatedContent(value, Modifier.atMostShare(VALUE_SHARE), contentAlignment = Alignment.CenterEnd, transitionSpec = {
+            fadeIn(tween(220)) togetherWith fadeOut(tween(220)) using SizeTransform(clip = false) { _, _ -> snap() }
+        }, label = "$text choice") { QeftoText(it, style = Qefto.type.label, maxLines = 1) }
     }
 }
+
+/**
+ * 2.1.0 (371; the owner: the page and the pop-up jump as an option brings more with it): [content] unfolds under [above]
+ * and folds away again, and what's below it (or a pop-up's top) moves with it. The gap between them comes and goes with
+ * it, so nothing jumps by that either. The parts of [content] are [gap] apart too. At once with reduced motion.
+ */
+@Composable
+fun Unfold(open: Boolean, gap: androidx.compose.ui.unit.Dp = QeftoSpace.m, above: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val reduced = rememberReducedMotion()
+    val unfold = spring<androidx.compose.ui.unit.IntSize>(dampingRatio = 1f, stiffness = UNFOLD_STIFFNESS)
+    Column(Modifier.fillMaxWidth()) {
+        above?.invoke()
+        AnimatedVisibility(open, label = "Unfold",
+            enter = if (reduced) EnterTransition.None else expandVertically(unfold, expandFrom = Alignment.Top) + fadeIn(tween(220, delayMillis = 60)),
+            exit = if (reduced) ExitTransition.None else shrinkVertically(unfold, shrinkTowards = Alignment.Top) + fadeOut(tween(120))) {
+            Column(Modifier.padding(top = gap), verticalArrangement = Arrangement.spacedBy(gap), content = content)
+        }
+    }
+}
+
+/** How stiff [Unfold]'s spring is: about a third of a second, as the hub's own card opens. */
+private const val UNFOLD_STIFFNESS = 380f
 
 /** rc31: the most of a section row's width its [SectionHeader]/[SectionLabel] value may take; the title keeps the rest. */
 internal const val VALUE_SHARE = 0.5f

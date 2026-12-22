@@ -93,7 +93,12 @@ internal data class MiniState(val title: String = "", val playing: Boolean = fal
         fun next(previous: MiniState, p: Player): MiniState {
             val now = of(p)
             val stopped = p.playbackState == Player.STATE_IDLE || p.mediaItemCount == 0
-            return if (stopped && previous.video && !now.video) now.copy(video = true, aspect = previous.aspect, title = previous.title) else now
+            return when {
+                stopped && previous.video && !now.video -> now.copy(video = true, aspect = previous.aspect, title = previous.title)
+                // 2.1.0 (371): the same video without a size (the player lets go of it at the end): the shape it had.
+                now.video && previous.video && now.uri == previous.uri && p.videoSize.width <= 0 -> now.copy(aspect = previous.aspect)
+                else -> now
+            }
         }
 
         /** 2.0.1: the item's own name (or its address's last part) is a video's, by its extension. */

@@ -256,7 +256,8 @@ fun QeftoSheet(
                             androidx.compose.ui.geometry.CornerRadius(w / 2))
                     } else Modifier)
                     .semantics { if (title != null) paneTitle = title }
-                    .padding(start = if (sectioned) SHEET_SECTIONED_SIDE else QeftoSpace.xl, end = if (sectioned) SHEET_SECTIONED_SIDE else QeftoSpace.xl,
+                    // 2.1.0 (371; the owner's Playback): in a side panel the cards start past the handle (it touched them).
+                    .padding(start = if (sectioned) (if (side) SHEET_HANDLE_ROOM else SHEET_SECTIONED_SIDE) else QeftoSpace.xl, end = if (sectioned) SHEET_SECTIONED_SIDE else QeftoSpace.xl,
                         bottom = QeftoSpace.l),
                 verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
             ) {
@@ -264,10 +265,11 @@ fun QeftoSheet(
                 CompositionLocalProvider(LocalPalette provides if (blurred && !night) glassPalette(palette) else palette,
                     LocalOnGlass provides !night, LocalInSheet provides true) {
                 // The handle and the title: drag here to close.
-                Column(Modifier.fillMaxWidth().then(if (side) Modifier else handle).padding(top = QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+                // 2.1.0 (371): sideways, where height is short, nothing stands over the title, so it's about as far from the top as
+                // from the side (it kept the handle's place free up there).
+                Column(Modifier.fillMaxWidth().then(if (side) Modifier else handle).padding(top = if (side) QeftoSpace.l else QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                     // In landscape the handle stands on its left edge instead (it drags away to the right).
                     if (!side) Box(Modifier.align(Alignment.CenterHorizontally).size(36.dp, 5.dp).background(handleInk, RoundedCornerShape(50)))
-                    else androidx.compose.foundation.layout.Spacer(Modifier.size(1.dp, QeftoSpace.s))
                     if (title != null) QeftoText(title, style = Qefto.type.title, modifier = Modifier
                         .padding(start = if (sectioned) QeftoSpace.xl - SHEET_SECTIONED_SIDE else 0.dp).semantics { heading() })
                 }
@@ -314,6 +316,8 @@ val LocalCovered = compositionLocalOf { false }
 
 /** rc16: how far a [QeftoSheet]'s section cards stand from its edges (other pop-ups keep [QeftoSpace.xl]). */
 internal val SHEET_SECTIONED_SIDE = QeftoSpace.m
+/** 2.1.0 (371): the same at a side panel's left edge, where its handle stands in the middle of it. */
+internal val SHEET_HANDLE_ROOM = QeftoSpace.l
 /** rc11: the floating card's corners and its gap from the screen's edges (and above the navigation bar). */
 internal val SHEET_RADIUS = 28.dp
 internal val SHEET_GAP = 16.dp

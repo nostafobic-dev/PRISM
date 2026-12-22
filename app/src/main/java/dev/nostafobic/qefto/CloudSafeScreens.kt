@@ -283,16 +283,19 @@ internal fun SafeSettingsDialog(cloud: Cloud, close: () -> Unit) {
     GlassDialog(close, "Safe settings", actions = { GlassButton("Done", close, kind = ButtonKind.Primary) }, sectioned = true) {
         dev.nostafobic.qefto.design.SectionCard("Unlocking", icon = R.drawable.ic_fingerprint) {
         if (canUse) {
-            ToggleRow("Unlock with fingerprint", "On this phone only. The $word always works too.", finger, { on ->
-                cloud.setSafeFingerprint(on); finger = cloud.safeFingerprint; strict = cloud.strict
-                toast.show(if (on) "The Safe opens with your fingerprint on this phone" else "The Safe asks for the $word every time")
-            })
-            if (finger) ToggleRow("Ask for both", "The $word and then your fingerprint, every time, for extra caution.", strict, { on ->
-                if (!on) { cloud.setStrict(false); strict = false }
-                else cloud.setFingerprint(context, true) { error ->
-                    if (error != null) toast.show(error, error = true) else { cloud.setStrict(true); strict = true }
-                }
-            })
+            dev.nostafobic.qefto.design.Unfold(finger, above = {
+                ToggleRow("Unlock with fingerprint", "On this phone only. The $word always works too.", finger, { on ->
+                    cloud.setSafeFingerprint(on); finger = cloud.safeFingerprint; strict = cloud.strict
+                    toast.show(if (on) "The Safe opens with your fingerprint on this phone" else "The Safe asks for the $word every time")
+                })
+            }) {
+                ToggleRow("Ask for both", "The $word and then your fingerprint, every time, for extra caution.", strict, { on ->
+                    if (!on) { cloud.setStrict(false); strict = false }
+                    else cloud.setFingerprint(context, true) { error ->
+                        if (error != null) toast.show(error, error = true) else { cloud.setStrict(true); strict = true }
+                    }
+                })
+            }
             Note("The Safe's key is kept sealed by Android's Keystore and opens only with a fingerprint, never the phone's screen lock. A new phone, or Qefto after reinstalling, asks for the $word once.")
         } else Note("Fingerprint unlock needs a fingerprint set up in Android's settings. Until then the Safe asks for its $word.")
         }

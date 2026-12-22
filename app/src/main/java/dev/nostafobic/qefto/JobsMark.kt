@@ -97,7 +97,7 @@ internal class JobsUi {
     var popup by mutableStateOf<String?>(null)
     /** True when the pop-up left by Hide (into the mark), false by Cancel (where it is). */
     var hidden by mutableStateOf(true)
-    /** A job just started, waiting [JobPopup.SHOW_AFTER_MS] before its pop-up. */
+    /** A job just started, waiting [JobPopup.wait] before its pop-up. */
     internal var candidate by mutableStateOf<String?>(null)
     /** The keys seen in the last look; null before the first (what runs as QEFTO opens isn't new). */
     internal var known: Set<String>? = null
@@ -273,8 +273,22 @@ internal fun JobsWindow(jobs: List<WorkJob>, ui: JobsUi, go: (Destination) -> Un
     }
 }
 
-/** How long a job runs before its pop-up shows: one over in a moment says so with its toast alone. */
-internal object JobPopup { const val SHOW_AFTER_MS = 700L }
+/**
+ * How long a job runs before its pop-up shows: one over in a moment says so with its toast alone. 2.1.0 (371; the owner:
+ * the delete progress came after the first file was gone): deleting from the cloud shows at once, at 0 of N (Telegram
+ * takes its time over each one, so it's never over in a moment); deleting phone files as soon as it isn't.
+ */
+internal object JobPopup {
+    const val SHOW_AFTER_MS = 700L
+    /** Under this, a phone delete is over before a pop-up could be read. */
+    const val PHONE_DELETE_MS = 150L
+
+    fun wait(job: WorkJob): Long = when {
+        job.kind != JobKind.Delete -> SHOW_AFTER_MS
+        job.stop == JobStop.Files -> PHONE_DELETE_MS
+        else -> 0L
+    }
+}
 
 /** The pop-up for a job the user just started: its circle with "3 / 12", what it is, Hide and Cancel. */
 @Composable
@@ -284,7 +298,7 @@ internal fun JobPopup(jobs: List<WorkJob>, ui: JobsUi) {
     // A job just started waits a moment, so a quick one never flashes a pop-up.
     LaunchedEffect(ui.candidate) {
         val key = ui.candidate ?: return@LaunchedEffect
-        delay(JobPopup.SHOW_AFTER_MS)
+        delay(current.firstOrNull { it.key == key }?.let(JobPopup::wait) ?: 0L)
         if (current.any { it.key == key } && ui.popup == null && !ui.open) { ui.hidden = true; ui.popup = key }
         ui.candidate = null
     }

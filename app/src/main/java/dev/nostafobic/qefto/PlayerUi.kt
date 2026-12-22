@@ -30,6 +30,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -101,6 +102,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
@@ -754,14 +756,21 @@ internal fun repeatLabel(mode: Int) = when (mode) {
     else -> "Repeat off"
 }
 
-/** A glass chip with an icon, for player settings that open the options sheet (2.1.0, N-340: a pill that tints when pressed). */
+/**
+ * A glass chip with an icon, for player settings that open the options sheet (2.1.0, N-340: a pill that tints when
+ * pressed). [side] is the room at its ends, [label] what a tap does where [text] is a short form.
+ */
 @Composable
-internal fun PlayerChip(@DrawableRes icon: Int, text: String, active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PlayerChip(@DrawableRes icon: Int, text: String, active: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier,
+    side: Dp = QeftoSpace.m + 2.dp, label: String = text) {
     val shape = RoundedCornerShape(QeftoRadius.buttonCompact)
     Row(
-        modifier.heightIn(min = 40.dp).buttonClickable(shape, label = text, onClick = onClick)
-            .glass(shape, if (active) GlassStyle.Tinted else Qefto.glass)
-            .padding(horizontal = QeftoSpace.m + 2.dp),
+        modifier.heightIn(min = 40.dp).buttonClickable(shape, label = label, onClick = onClick)
+            // 2.1.0 (371): by day on a pop-up's glass, one that's off is an outline, as [GlassChoiceChip]: it had no edge there.
+            .then(if (!active && dev.nostafobic.qefto.design.LocalOnGlass.current)
+                Modifier.border(dev.nostafobic.qefto.design.CHIP_OUTLINE, Qefto.palette.ink.copy(alpha = dev.nostafobic.qefto.design.CHIP_OUTLINE_INK), shape)
+                else Modifier.glass(shape, if (active) GlassStyle.Tinted else Qefto.glass))
+            .padding(horizontal = side),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp),
     ) {
@@ -1314,6 +1323,9 @@ private fun SeekReadout(delta: () -> Long, target: () -> Long, duration: Long, m
 // Options sheet
 // -------------------------------------------------------------------------------------------------
 
+/** 2.1.0 (371): the room at a Playback option's ends: with it "Audio & subtitles" fits half of the narrowest side panel (320 dp). */
+private val OPTION_SIDE = QeftoSpace.s + 2.dp
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, where: PlayingFile?, dismiss: () -> Unit) {
@@ -1323,15 +1335,17 @@ private fun PlaybackOptions(view: PlayerView, actions: PlayerActions, where: Pla
         GlassButton("Close player", { dismiss(); actions.stop() }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
         GlassButton("Done", dismiss, kind = ButtonKind.Primary)
     }, sectioned = true) {
-        // beta21: what used to sit under the video lives here, with speed, sleep and order.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-            PlayerChip(R.drawable.ic_subtitles, if (view.video) "Audio & subtitles" else "Audio track", view.textTracks.any { it.selected }, { dismiss(); openTracks() })
-            if (view.video) PlayerChip(R.drawable.ic_pip, "Pop out", false, { dismiss(); actions.pip() })
-            actions.openElsewhere?.let { open -> PlayerChip(R.drawable.ic_link, "Open in another app", false, { dismiss(); open() }) }
+        // beta21: what used to sit under the video lives here, with speed, sleep and order. 2.1.0 (371): two by two (they
+        // were as wide as their words, so nothing lined up); "Open in…" is the picture viewer's word for it.
+        dev.nostafobic.qefto.design.PairGrid {
+            PlayerChip(R.drawable.ic_subtitles, if (view.video) "Audio & subtitles" else "Audio track", view.textTracks.any { it.selected }, { dismiss(); openTracks() },
+                side = OPTION_SIDE)
+            if (view.video) PlayerChip(R.drawable.ic_pip, "Pop out", false, { dismiss(); actions.pip() }, side = OPTION_SIDE)
+            actions.openElsewhere?.let { open -> PlayerChip(R.drawable.ic_link, "Open in…", false, { dismiss(); open() }, side = OPTION_SIDE, label = "Open in another app") }
             // rc23: ambient mode on or off. rc24 (owner: "remove the zoom to fill button from the three dot menu"): zoom to
             // fill is the pinch's alone.
             if (view.video) PlayerChip(R.drawable.ic_sun, "Ambient mode", view.ambient, { actions.setAmbient(!view.ambient) },
-                Modifier.semantics { stateDescription = if (view.ambient) "On" else "Off" })
+                Modifier.semantics { stateDescription = if (view.ambient) "On" else "Off" }, side = OPTION_SIDE)
         }
         // 2.1.0 (owner after rc10: "An option to automatically play videos as audio. A button to play videos as audio";
         // N-352): the video's sound goes on like a song, its picture off (nothing decoded), and keeps playing with the

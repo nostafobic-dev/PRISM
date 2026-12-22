@@ -204,8 +204,9 @@ class PlayerActivity : ComponentActivity() {
         val audioOff = videoOff(p.trackSelectionParameters)
         val asAudio = audioOff && (seen || looksLikeVideo(p.currentMediaItem))
         val video = seen && !audioOff
-        val shaped = kind.sizeKnown(id, size)
-        val aspect = if (shaped && size.height > 0) size.width * size.pixelWidthHeightRatio / size.height else 16f / 9
+        val own = kind.sizeOf(id, size)
+        val shaped = own != null
+        val aspect = if (own != null && own.height > 0) own.width * own.pixelWidthHeightRatio / own.height else 16f / 9
         view = view.copy(
             // beta38: the current file's own name first; the player's merged details can still be the last file's.
             title = (SafeMedia.title(p.currentMediaItem) ?: p.mediaMetadata.title?.toString()).orEmpty().substringBeforeLast('.'),
@@ -225,7 +226,7 @@ class PlayerActivity : ComponentActivity() {
             audioTracks = tracks(p, C.TRACK_TYPE_AUDIO), textTracks = tracks(p, C.TRACK_TYPE_TEXT),
             hasNext = p.hasNextMediaItem(), hasPrevious = p.hasPreviousMediaItem(),
             unseekable = unseekable(p),
-            details = if (shaped || events == null || events.contains(Player.EVENT_TRACKS_CHANGED)) details(p, size) else view.details,
+            details = if (shaped || events == null || events.contains(Player.EVENT_TRACKS_CHANGED)) details(p, own ?: size) else view.details,
         )
         // beta21: each video plays in its own shape: wide ones sideways and full screen, upright ones upright.
         // beta38: only by its own size, not the one the last video left behind. 2.1.0 (owner after rc10: the player back
@@ -827,6 +828,9 @@ internal object PlayerArt {
 internal class ScreenKind {
     private var tracksFor: String? = null
     private var sizeFor: String? = null
+    /** The current file's size as last reported, for when the player lets go of it ([sizeOf]). */
+    private var current: String? = null
+    private var kept: androidx.media3.common.VideoSize? = null
 
     /** The player's state is real for [id] (joined while it plays, nothing new handed over). */
     fun trustAll(id: String?) { tracksFor = id; sizeFor = id }
@@ -841,10 +845,20 @@ internal class ScreenKind {
         if (playing && id != null && id == tracksFor && size.width > 0 &&
             tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }) sizeFor = id
         val shaped = sizeKnown(id, size)
+        if (id != current) { current = id; kept = null }
+        if (shaped) kept = size
         return if (id != null && id == tracksFor && !tracks.isEmpty)
             shaped || tracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.isSelected }
         else shaped || named
     }
+
+    /**
+     * [id]'s own picture size, or null while it isn't known. 2.1.0 (371; the owner: the picture was squeezed under Up
+     * next): stopped at a video's end the player lets go of its decoder and reports 0 × 0 while that video's last frame
+     * is still on the screen, and the 16:9 guess took its place. The size it had stays until another file is current.
+     */
+    fun sizeOf(id: String?, size: androidx.media3.common.VideoSize): androidx.media3.common.VideoSize? =
+        if (sizeKnown(id, size)) size else kept.takeIf { id != null && id == current }
 
     /** Whether [size] is [id]'s own picture size. */
     fun sizeKnown(id: String?, size: androidx.media3.common.VideoSize) = id != null && id == sizeFor && size.width > 0

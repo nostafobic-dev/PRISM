@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -34,6 +35,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
@@ -387,16 +390,11 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
         if (on) { CameraBackup.runNow(context); toast.show("${java.io.File(path).name} will be backed up" + if (accounts.size > 1) " to ${onScreen.named}" else "") }
     }
     SectionCard("Folder backup", Modifier.tipAnchor("cloud.backup", dev.nostafobic.qefto.design.sectionShape()), detail = if (settings.folders.isEmpty()) "Off" else "${settings.folders.size} folder${if (settings.folders.size == 1) "" else "s"}", icon = R.drawable.ic_backup) {
-        Note(if (accounts.size > 1) "Pick folders on this phone and the account each goes to. Qefto keeps each one in that account's cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once, to one account."
-            else "Pick folders on this phone. Qefto keeps each one in your cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once.")
-        if (settings.folders.isNotEmpty()) {
-            val line = when {
-                status.running -> "Backing up · ${status.waiting} left"
-                status.lastRun > 0 -> listOf(status.message, "Checked ${DateUtils.getRelativeTimeSpanString(status.lastRun)}").filter { it.isNotBlank() }.joinToString(" · ")
-                else -> status.message.ifBlank { "Waiting for the first check." }
-            }
-            Note(line, if (status.running) QeftoColors.Cyan else QeftoColors.Muted)
-            if (status.running) GlassProgress(null)
+        dev.nostafobic.qefto.design.Unfold(settings.folders.isNotEmpty(), above = {
+            Note(if (accounts.size > 1) "Pick folders on this phone and the account each goes to. Qefto keeps each one in that account's cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once, to one account."
+                else "Pick folders on this phone. Qefto keeps each one in your cloud as it is, with its subfolders, encrypted. New files go up by themselves, each only once.")
+        }) {
+            BackupStatus(status)
             if (!unrestricted) {
                 WarningNote("This phone limits Qefto in the background, so new files may wait until you open Qefto.")
                 GlassButton("Let Qefto run in the background", { guide = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_battery,
@@ -434,6 +432,8 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
                     }
                 }
                 if (account != null) AccountChipOf(account, "${file.name} goes to ${Cloud.of(context, account).named}. Choose the account", { choosing = path })
+                // 2.1.0 (371): its place is kept while the folder is off, so turning it on makes the row no taller.
+                else if (accounts.size > 1) Spacer(Modifier.size(dev.nostafobic.qefto.design.MinTouch))
                 if (granted) dev.nostafobic.qefto.design.GlassToggle(on, { toggle(path, it) })
             }
         }
@@ -447,8 +447,9 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
                 }
             }
         }
-        GlassButton("Add another folder", addFolder, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder_add, enabled = granted)
-        if (settings.folders.isNotEmpty()) {
+        dev.nostafobic.qefto.design.Unfold(settings.folders.isNotEmpty(), above = {
+            GlassButton("Add another folder", addFolder, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder_add, enabled = granted)
+        }) {
             GlassDivider()
             ToggleRow("Wi-Fi only", "Don't use mobile data.", settings.wifiOnly, { update(settings.copy(wifiOnly = it)) })
             ToggleRow("Only while charging", null, settings.charging, { update(settings.copy(charging = it)) })
@@ -476,6 +477,35 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
                     }
                 }
             }, Modifier.fillMaxWidth(), icon = R.drawable.ic_cloud_upload)
+        }
+    }
+}
+
+/**
+ * How the folder backup is doing, always as tall: what it does now, and under it when it last checked, or the moving bar
+ * while it runs. 2.1.0 (371; the owner: the page shakes as a folder is turned on): it was one text that went from one
+ * line to two and back as a check started, ran and ended, and the bar came on top of that. The first line keeps room for
+ * the longest thing a check says on its way ([passes]), at any text size; a longer one (paused, signed out) takes more.
+ */
+@Composable
+internal fun BackupStatus(status: CameraBackup.Status) {
+    // Not seen and not read out: they only hold the room.
+    val room = Modifier.graphicsLayer { alpha = 0f }.clearAndSetSemantics {}
+    val passes = listOf("Starting when Wi-Fi is available…", "Backing up · 9999 left", "Everything is backed up.")
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+        Box(Modifier.fillMaxWidth()) {
+            passes.forEach { Note(it, modifier = room) }
+            Note(when {
+                status.running -> "Backing up · ${status.waiting} left"
+                status.message.isNotBlank() -> status.message
+                status.lastRun > 0 -> "Folder backup is on."
+                else -> "Waiting for the first check."
+            }, if (status.running) QeftoColors.Cyan else QeftoColors.Muted)
+        }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            val checked = if (status.lastRun > 0) "Checked ${DateUtils.getRelativeTimeSpanString(status.lastRun)}" else "Not checked yet"
+            Note(checked, modifier = if (status.running) room else Modifier)
+            if (status.running) GlassProgress(null)
         }
     }
 }

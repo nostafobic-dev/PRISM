@@ -986,6 +986,36 @@ fun ButtonRow(modifier: Modifier = Modifier, content: @Composable androidx.compo
         content = content)
 }
 
+/**
+ * 2.1.0 (371; the owner, of Playback: "the options on the top are positioned randomly … align them (2x2) and compact
+ * them"): options two by two in columns of the same width, as wide together as the cards under them. A last one without a
+ * partner takes the row. Where a label doesn't fit half the width on its line (larger text, a narrow side panel) they
+ * all stand in one column, so no label is cut.
+ */
+@Composable
+fun PairGrid(modifier: Modifier = Modifier, gap: Dp = QeftoSpace.s, content: @Composable () -> Unit) {
+    androidx.compose.ui.layout.Layout(content, modifier.fillMaxWidth()) { items, c ->
+        val between = gap.roundToPx()
+        val width = c.maxWidth
+        val half = (width - between) / 2
+        val paired = items.size - items.size % 2
+        val pairs = items.withIndex().none { (i, it) -> i < paired && it.maxIntrinsicWidth(androidx.compose.ui.unit.Constraints.Infinity) > half }
+        val placed = items.mapIndexed { i, it ->
+            val w = if (pairs && i < paired) half else width
+            it.measure(androidx.compose.ui.unit.Constraints(minWidth = w, maxWidth = w))
+        }
+        val rows = placed.chunked(if (pairs) 2 else 1)
+        val heights = rows.map { row -> row.maxOf { it.height } }
+        layout(width, heights.sum() + between * (rows.size - 1).coerceAtLeast(0)) {
+            var y = 0
+            rows.forEachIndexed { r, row ->
+                row.forEachIndexed { i, it -> it.placeRelative(if (i == 0) 0 else width - half, y + (heights[r] - it.height) / 2) }
+                y += heights[r] + between
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Range slider (trim / cut)
 // ---------------------------------------------------------------------------------------------

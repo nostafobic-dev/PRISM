@@ -742,7 +742,10 @@ internal fun ProfileButton(profile: CloudProfile?, problem: CloudProblem?, ring:
             Avatar(profile, 34.dp, problem, ring)
             // beta28: the reason, in a word or two, where the username goes while something's wrong.
             val shown = problem?.takeIf { profile != null }
-            androidx.compose.animation.Crossfade(shown, label = "Account line") { now ->
+            // 2.1.0 (371): the pill narrows and widens with it (it jumped to the new line's width once the fade was over).
+            androidx.compose.animation.AnimatedContent(shown, contentAlignment = Alignment.CenterStart, transitionSpec = {
+                androidx.compose.animation.fadeIn(tween(220)) togetherWith androidx.compose.animation.fadeOut(tween(220))
+            }, label = "Account line") { now ->
                 if (now != null) QeftoText(now.label, style = Qefto.type.label, color = QeftoColors.Fault, maxLines = 1, modifier = Modifier.widthIn(max = 128.dp))
                 else QeftoText(profile?.handle ?: "Sign in", style = Qefto.type.label, maxLines = 1, modifier = Modifier.widthIn(max = 128.dp))
             }

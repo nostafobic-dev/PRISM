@@ -52,7 +52,8 @@ class PlaybackService : MediaSessionService() {
         PlaybackMemory.restore(this, player)
         keeper = PlaybackMemory.Keeper(this, player).also(player::addListener)
         // beta90: "Up next" between videos (UpNext); songs play straight on.
-        upNext = UpNext(player, sleepsAtEnd = { sleepState.value.endOfItem }, onSleep = { clearSleep() }).also(player::addListener)
+        val next = UpNext(player, sleepsAtEnd = { sleepState.value.endOfItem }, onSleep = { clearSleep() }).also(player::addListener)
+        upNext = next
         // beta88 (owner: "the subtitles aren't working"): a subtitle track is turned on once each file's tracks are known.
         // rc31: a file's own pick first (PlaybackMemory.subtitleFor).
         player.addListener(PlayerSubtitles.AutoOn(player, { playerPrefs.getString(PlayerSubtitles.KEY, null) }, { PlayerSubtitles.phoneLanguages(this) },
@@ -73,7 +74,8 @@ class PlaybackService : MediaSessionService() {
                 if (player.mediaItemCount == 0) { secureState.value = false; SafeMedia.forget() }
             }
         })
-        session = MediaSession.Builder(this, player).build()
+        // 2.1.0 (371): every Play and Next goes through Up next, which knows what they mean at a video's end.
+        session = MediaSession.Builder(this, next.controls).build()
         instance = this
     }
 

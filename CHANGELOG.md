@@ -2,6 +2,35 @@
 
 Newest first.
 
+## 2.1.0 (371) · not built yet
+
+Your twelve points after testing 370, and tips and Playback. Four parts, then one APK. Each part has its own **Test this**.
+
+### Part 1 · the player and the small jumps (your points 1, 2, 3, 5, 12 and 14)
+
+**Fixed**
+- **Play at a video's end (12):** while Up next counts down, Play starts the same video again and closes the card. It went on to the next video. It's the same after you tap Cancel, and from the notification, the song bar, the pop-out window and a headset. Play now, Next and the countdown still go on to the next one.
+- **Next at a video's end** plays the next video. From the player's own button, the notification or a headset it opened it paused.
+- **The squeezed picture under Up next (12):** as a video ends, Android's player lets go of it and says its size is 0 × 0, and Qefto then drew it as if it were 16:9. It keeps its own shape now, in the player and in the song bar.
+- **Delete progress (1):** deleting from the cloud shows its window at once, at 0 of N. Deleting on the phone shows it too, unless it's over in a blink.
+- **Folder backup (2):** turning a folder on or off no longer shakes the page. The status always takes the same height, and the Wi-Fi and charging switches unfold and fold. With two accounts, a folder's row stays as tall when its account's photo comes in.
+- **Values at the end of a row (3)**, like the theme's name in You: a new one appears where it stands, not a little to the left first. The same for the hub's switch, and the profile button's width follows its words.
+- **Unlock with fingerprint (5):** "Ask for both" unfolds and folds, and the pop-up's top moves with it.
+
+**Changed**
+- **Playback (14):** the options on top stand two by two, as wide as the cards under them, and "Open in another app" is "Open in…". With three options the last one takes the row. At a large text size they stand in one column, so no word is cut. In a light theme an option that's off has an outline, like the other chips there.
+- **Pop-ups with the phone sideways:** the cards keep clear of the grab bar, and there's less empty space over the title.
+
+**Test this**
+- Play the first of two videos to its end. While Up next counts, tap Play: the same video starts again and the card goes. Let it end again and tap Cancel, then Play: again the same one. Then once more with Play now, and once letting the countdown run out: the next one plays.
+- The same from the notification and from the pop-out window's Play button.
+- Do it with a video that isn't 16:9 (one filmed upright, or a very wide one): the picture keeps its shape under the card.
+- Delete a few files from the cloud: the window opens at once with "0 / N". Delete one small photo on the phone: no window flashes up. Delete a big folder there: it shows.
+- You → Settings → Cloud → Folder backup: turn the first folder on and off a few times, and watch while it starts, backs up and finishes. Nothing jumps. If you use two accounts, turn on a second folder too.
+- You: change the theme and look at the name at the end of the row.
+- The Safe's settings: Unlock with fingerprint on and off.
+- ⋯ in the player, upright and in full screen, for a video and for a song. Then again with your phone's largest text size.
+
 ## 2.1.0 · 2026-12-22 · final, waiting for your test
 
 The app of 2.1.0-rc17 with two corrections, under its final version number (build 370; 369, which you tested, had the first one only). If your test finds nothing, this same APK is the one to release. Everything new since PRISM 2.0.0 is in `release_note.md`.
