@@ -154,6 +154,16 @@ change, one by one. The owner decides which go in; nothing visible is changed be
      - E20: `Beta94Test.theGlassTabBarNeverSqueezesAnIcon` pins 50 dp tabs (N-225); icons keep their 22 dp, tabs go down to 44.
      - E22: `CheckupPart2Test.balancedBlursTheScrollEdgeOnce…` measures under a 64 dp bar on a short screen, where it's 48 now.
      - `CheckupPart3Demo.cloud` fails when another cloud test runs before it; alone it passes.
-4. **Web and cleanup:** demos of A2 and E14–E19 first, then what the owner picks; D1–D3 and D6 aren't visible.
+4. **Web and cleanup:** D1–D3 and D6 aren't visible and go straight in. A2 and E14–E19 **wait for the owner's picks**
+   (2026-12-22): the page with every picture is [part4-picks/](part4-picks/README.md) (also
+   https://claude.ai/artifact/Mh9P9nLSRHXHH7aHmu3KiD, private to the account that made it). E14 and E19 are split in two (a, b). Two are
+   new: E16b ("Check again" in place of "Verify bytes") and E24 (the recipient list lost its arrow in Light and in the themes).
+   - **Where the code is:** the branch `claude/funny-faraday-zxuysx`, one commit per change, named "Demo A2…", "Demo E…". Cherry-pick
+     only the picks onto `main`, in the branch's order. A2, E14a, E16a, E16b, E17 and E24 also apply alone; E14b, E15, E18,
+     E19a (`hub.css`) and E19b (`themed.css`) can conflict with the lines next to them: keep both sides. E14b needs E14a.
+   - **Checked with all eleven in:** `tools/hub/theme-check.mjs` and `send-check.mjs` pass; pairing and Send fit without scrolling at
+     390×844 and 328×600; the message's slide (A2) measured, and at once with reduced motion. Not on a phone, and the unit tests
+     haven't run on the branch (`Rc8Test` follows A2 in its commit).
+   - **After the picks:** the two checks again, `*Rc8Test*` and `*Rc18TextureTest*`, a test for the picks, then the full suite.
 
 B6, D4 and D5 only if the owner wants them.
