@@ -103,11 +103,11 @@ SHA-256 of each APK of **2.1.0** (versionCode 370).
 
 | File | SHA-256 |
 |---|---|
-| `QEFTO-2.1.0-arm64-v8a.apk` | `36358e5ff72b39395024838c0c2c6b5bb3e1c57b900597b49170298ba4db8911` |
-| `QEFTO-2.1.0-armeabi-v7a.apk` | `7c09cd96c6fb1d0a95b5e0f936834125a94b09446a9db5ed966d2433a6add040` |
-| `QEFTO-2.1.0-x86.apk` | `b690b48c679d5396f22d75d614c6be011559cfd66a27a4152b83168540fe1474` |
-| `QEFTO-2.1.0-x86_64.apk` | `363684a1a1716ea4a95dcb2c2c2928bc1e3c4a1453a808f194267dc1a83e3231` |
-| `QEFTO-2.1.0-universal.apk` | `f6696eaac53719370e6c403d189d85acd49514e419013862f7aa464311d68a87` |
+| `QEFTO-2.1.0-arm64-v8a.apk` | `3fe478e879e6713e21a6175867dd52e16a9e1c37790748e42e69b417afe01be7` |
+| `QEFTO-2.1.0-armeabi-v7a.apk` | `3cefd386027a3f35d4c4e4c6ee1165dd57e6471bdc9f5866e250afdf4470dac9` |
+| `QEFTO-2.1.0-x86.apk` | `bb0f48e42f797934a5eea020cbaa5be54c3d987b40c33158aa6cf8e3a42d26a9` |
+| `QEFTO-2.1.0-x86_64.apk` | `a47ad513e40390d9328943200e62abda31f4b4ddae68d2dca45e335316da407a` |
+| `QEFTO-2.1.0-universal.apk` | `2e7e9dd2d483330775533e7fbeed2f38312225704f03bea2a0b9103a35b78c71` |
 
 Every APK is signed with the same key as PRISM 2.0.0. Its certificate's SHA-256:
 
