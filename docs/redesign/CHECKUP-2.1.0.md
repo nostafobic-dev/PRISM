@@ -132,8 +132,9 @@ change, one by one. The owner decides which go in; nothing visible is changed be
 2. **Smooth: done** (2026-12-22, N-366, not built yet): B5, C1, C3, C5. "None at Basic" (B5) is visible, so it waits for the
    owner's answer to its demo. C3 stays on the main thread: grouping 10,000 photos takes under 1 ms now. Then maybe an APK for a
    low-spec phone.
-3. **App design: demos made, waiting for the owner's picks** (2026-12-22). E23 is in (`CheckupPart3Test`). The demo page:
-   https://claude.ai/artifact/NWkRWepZQMt3WnuNpfdesB (private to the owner). Nothing visible has changed on `main`.
+3. **App design: demos made, waiting for the owner's picks** (2026-12-22). E23 is in (`CheckupPart3Test`). The demo page
+   with every picture: [part3-picks/](part3-picks/README.md) (also https://claude.ai/artifact/NWkRWepZQMt3WnuNpfdesB, private to
+   the account that made it). Nothing visible has changed on `main`.
    - **Where the code is:** each change is real code on the branch `claude/busy-goodall-61iaq9`, commits named "Demo E…". Cherry-pick
      only what the owner picks onto `main`. Leave `CheckupPart3Demo.kt` (it draws the pictures) on the branch.
    - **More than one commit:** E4 `595ad54` `3bdeba1`; E6 `fa343d3` `3dbe9c9`; E7 `060e500` `0c4ed0f`; E10 `5bc976a` `c7e132f`; E13 `0d47dd0` `75fffbd`;
