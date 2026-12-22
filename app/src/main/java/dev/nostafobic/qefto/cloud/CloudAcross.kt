@@ -12,7 +12,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
 import java.io.InputStream
 
@@ -31,7 +30,7 @@ val Cloud.named: String
  * passphrase (it's kept with the sign-in, N-306). Null before the account's cloud ever opened here.
  */
 internal fun Cloud.knownIndex(): CloudIndex? =
-    engine?.index ?: runCatching { secrets.get(Cloud.INDEX)?.let { CloudIndex.read(JSONObject(String(it))) } }.getOrNull()
+    engine?.index ?: savedIndex()
 
 /**
  * "Treated as one": the backup keys every account in [clouds] already holds: what QEFTO backed up there (name, size,

@@ -2,6 +2,35 @@
 
 Newest first.
 
+## 2.1.0-rc17 · not built yet
+
+### Part 1 · safer and lighter on memory (the checkup, `docs/redesign/CHECKUP-2.1.0.md`)
+
+**Fixed**
+- **A possible crash in Cloud:** opening or scrolling a Cloud page at the very moment an upload finished could close Qefto. The pages now read a finished copy of your cloud's list that nothing changes underneath.
+- **The Safe's saved list:** locking the Safe in the instant its list was being saved could have stored that list (the files' names and their keys) under a blank key. It would have sat in Qefto's private storage, which other apps can't open, and needed very unlucky timing. A save now holds the right key until it's done, or doesn't happen, and a list stored that way is replaced the next time you unlock the Safe.
+- App icons in Files › Apps were never let go once shown.
+
+**Lighter**
+- **Cloud's list** is kept in its own encrypted file, written piece by piece and at most every few seconds. With 10,000 files a save uses about 12 MB of passing memory instead of 110, opening the cloud 18 MB instead of 95, and the copy that stayed in memory (6 MB) is gone. It moves over by itself the first time you open Cloud.
+- **Pictures** keep what suits the phone: as before with 8 GB of memory, about a quarter of that with 2 GB. When you leave Qefto most of them are given back, and all of them when Android runs short.
+- **Previews** are made as big as the tile, cover or row they're drawn in on your screen, not one size for every phone: about a quarter of the memory on a 720p phone.
+- **Videos from the cloud or a hub** keep at most 32 to 96 MB ready, by phone (it was up to 144 MB on every phone).
+
+**Smoother**
+- Cloud photos and song covers are no longer decoded on the thread that draws the screen, and Files makes a few previews at a time, not dozens.
+- Folders in a big cloud open, count, move and delete without going through every file you have.
+
+**In the log** (You → Troubleshooting log): how much memory Qefto uses and the phone has left, and why Android last closed Qefto. The privacy policy says so.
+
+**Test this**
+- Cloud: open it (the first time after the update it moves its list over): everything is there. Close Qefto fully and open it again: still there, at once.
+- While a few files upload, scroll through Cloud, its photos and folders: nothing closes or jumps.
+- The Safe: unlock, add a file, lock it straight away, unlock again: the file is there.
+- Photos in Files and Cloud, album covers and Continue watching: as sharp as before on your phone. **Tell me if any look soft.**
+- Leave Qefto for another app and come back: the pictures on screen are still there.
+- On the Samsung: use it for a few minutes (Files' photos, Cloud, a cloud video), then You → Troubleshooting log → share it with me.
+
 ## 2.1.0-rc16 · 2026-12-21 · test build
 
 **Every choice filled with the theme's colour (your screenshots of You → Style: "why some new option's selection ui are different? There's only white border … make them all same")**

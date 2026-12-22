@@ -182,7 +182,7 @@ internal fun CloudAlbums(cloud: Cloud, open: (String) -> Unit, onBack: () -> Uni
     val cards = remember(members, set) {
         albumCards(set, members.mapValues { it.value.size }) { key ->
             val newest = members[key]?.firstOrNull { it.thumb != null }
-            (newest?.id to newest?.thumb) to newest?.let { n -> suspend { cloud.thumbnail(n) } }
+            (newest?.id to newest?.thumb) to newest?.let { n -> suspend { cloud.thumbnail(n, size = PreviewSize.Half) } }
         }
     }
     AlbumsPage(work, cards, "in your cloud from its small preview, here on the phone (never the Safe's)",

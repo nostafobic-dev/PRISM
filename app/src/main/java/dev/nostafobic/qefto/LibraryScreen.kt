@@ -238,7 +238,7 @@ internal class LibraryModel(app: android.app.Application) : androidx.lifecycle.A
 internal object Thumbnails {
     private val cache = object : android.util.LruCache<String, ImageBitmap>(budget()) {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
-    }
+    }.also { PictureMemory.watch("library", it) }
     private val missing = android.util.LruCache<String, Boolean>(1024)
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     private val decoding = Dispatchers.IO.limitedParallelism(2)

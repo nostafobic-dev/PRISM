@@ -70,6 +70,9 @@ dispatch is the `when (current)` in `QeftoApp` (`AppChrome.kt`).
 | `AboutDialog.kt` | 2.0.1 (owner, item 13): You → About (`YouCards`' last card opens `AboutDialog`): `About` (the owner's links, Binance Pay ID, BNB Smart Chain and (part 2) Solana addresses, bio), `AboutCards`; the first card's picture is the owner's logo `res/drawable/owner_logo.xml` (from `tools/logo/owner-logo.svg`). `Release201Test`, `Part2Test`, `Rc3List1Test`. |
 | `QeftoLog.kt` | The beta log, shown as You → Troubleshooting log (every build since rc26, N-299). Never log codes, passwords, keys, names, message text (N-51). |
 | `SystemCheck.kt`, `FrameStats.kt` | Phone check during the opening (into the beta log); JankStats per tab (each frame also goes to `EffectQuality.frame`). |
+| `PictureMemory.kt` | N-365: how much memory pictures may take: `PictureBudget` (by the phone's memory), `PreviewCache`, `PreviewSize` (Row, Tile, Half, Full: how big a preview has to be where it's drawn), giving back on `onTrimMemory`, `decode`. Used by Files, Cloud, the Library and the apps list. |
+| `MemoryLog.kt` | N-365: Qefto's memory in the log (tag `memory`): 10 s after the start, when Android asks for memory back, and as the log is shared; why Android last closed Qefto. |
+| `PlayerBuffer.kt` | N-365: the ceiling on a streamed video's buffer, by phone (`PlaybackService`, `WatchActivity`). |
 | `EffectQuality.kt` | 2.1.0 adaptive effect quality (N-341, `docs/redesign/ADAPTIVE-QUALITY-PROMPT.md`): the engine. `EffectsChoice` (You → Style → Effects: Auto, or a locked level; `Preferences.effects`, set by `GrabStore` through `choose`), `DeviceSignals`/`assessDevice` (where Auto starts, read once per process, no benchmark), `EffectGovernor` (Auto's decisions on a clock of its own: windows of 120 frames, slow-to-draw frames only, down after 2 slow windows, up one step after 10 calm ones and `restoreWait`, which doubles on a quick fall back; heat, memory and battery saver as ceilings: `thermalCeiling`, `memoryCeiling`), `EffectQuality` (installed by `QeftoActivity`, `PlayerActivity`, `BroadcastActivity`; listeners only while a screen is started; the learned level kept in `qefto.effects`; `describe()` for the beta log's Smoothness part). Hands the level to the kit's `QeftoEffects` (`design/Effects.kt`). |
 | `BackgroundGuide.kt`, `PhoneMaker.kt` | "Let QEFTO run in the background" guide per phone maker, Reconnect, one-tap battery Allow. |
 | `OpeningProgress.kt` | Despite the name, shared: progress ring/bar of a cloud file being opened (`OpeningRing`, `OpeningBar`). |
@@ -243,9 +246,10 @@ Cloud.kt (330 lines; the types every screen uses: CloudPhase, CloudSpace, SafePh
  ├─ UploadTrace.kt   rc14: each upload part's timing for the beta log (tag `upload`): wait, pace, start, send MB/s, finish; speed-limit notices, flood waits, failures; never names, paths, content or keys
  ├─ CloudEngine.kt   uploads/downloads over CloudBackend (Telegram or in-memory in tests), checkpoints (compact);
  │                   UploadResume/UploadJournal: an upload's place after each part, carried on after QEFTO closed (beta96)
- ├─ CloudIndex.kt    the folder tree as an encrypted log of operations (CloudNode, CloudOp)
+ ├─ CloudIndex.kt    the folder tree as an encrypted log of operations (CloudNode, CloudOp); N-365: safe to read from any thread, what it hands out is a copy
+ ├─ CloudIndexFile.kt N-365: the tree kept on this phone, a file per account and one for its Safe (chunks, `epoch`: a sign-out during a save), `paced` saves, `saveIndex`/`savedIndex`/`saveSafeIndex`/`savedSafeIndex`/`forgetIndexes`
  ├─ CloudCrypto.kt   Argon2id, AES-256-GCM STREAM, recovery key
- ├─ DeviceSecrets.kt Keystore-wrapped small secrets (app ID, TDLib key, master key, cached index)
+ ├─ DeviceSecrets.kt Keystore-wrapped small secrets (app ID, TDLib key, master key; the list's file key)
  ├─ SafeLock.kt, SafeLockTypes.kt  fingerprint unlock for the Safe; PIN vs password per keychain
  ├─ CameraBackup.kt  folder backup (WorkManager: hourly check + new-file wake-up, `ensureScheduled` at start, rc13), skip already-uploaded files, the "Backup complete" notice;
  │                   2.1.0 rc14: `queue` (a pass's files not started) and `skip` (one passed over this time), for Backup's Waiting list;
@@ -475,7 +479,8 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Passphrase, unlock, "couldn't read your key" | `cloud/CloudChannel.kt`, `cloud/CloudCrypto.kt`, `cloud/DeviceSecrets.kt`, `CloudPassphrase.kt` (`UnlockStep`) |
 | A new, empty cloud made although the account has one (from PRISM too) | `cloud/CloudChannel.kt` (`findChannel`), `cloud/Cloud.kt` (`CHANNEL_TITLES`, `marked`: "QEFTO Cloud"/"PRISM Cloud" and both markers); the cloud's data labels keep "prism" on purpose (N-323) |
 | The channel still called "PRISM Cloud", or a name the user chose was changed | `cloud/CloudChannel.kt` (`nameChannel`, once per channel: secret `channelNamed`), `cloud/Cloud.kt` (`renaming`, `LEGACY_DESCRIPTION`, `RENAMED_DESCRIPTION`); N-324 |
-| Cloud folders wrong / missing / duplicates | `cloud/CloudIndex.kt`, `cloud/CloudEngine.kt`, `cloud/CloudFolders.kt`, `cloud/CloudChannel.kt` (`refresh`) |
+| Qefto closed by Android, too much memory, previews that flash or look soft | the log's `memory` lines (`MemoryLog.kt`), `PictureMemory.kt`, `PlayerBuffer.kt` |
+| Cloud folders wrong / missing / duplicates (or gone after a restart: `cloud/CloudIndexFile.kt`) | `cloud/CloudIndex.kt`, `cloud/CloudEngine.kt`, `cloud/CloudFolders.kt`, `cloud/CloudChannel.kt` (`refresh`) |
 | Upload/download stuck or slow, speed in the notification | `cloud/CloudEngine.kt`, `cloud/Telegram.kt` (`TelegramLimits.slowed`), `cloud/CloudService.kt` (`cloudNotice`), `cloud/CloudTransfers.kt`, `cloud/CloudUploads.kt`, `cloud/CloudDownloads.kt` |
 | Upload didn't carry on after QEFTO closed, parts left in Telegram | `cloud/CloudEngine.kt` (`upload` resume, `abandon`, `PartWriter`), `cloud/CloudTransfers.kt` (`journal`, `resumeUploads`), `cloud/CloudCrypto.kt` (`encrypt` prefix) |
 | Free up space / Bring back / this phone's backups | `cloud/PhoneSpace.kt`, `cloud/CloudTransfers.kt` (`bringBack`, `deletePhoneBackups`), `CloudSettingsPage.kt` (`PhoneSpacePanel`) |

@@ -5,8 +5,9 @@ package dev.nostafobic.qefto.cloud
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
+import dev.nostafobic.qefto.PictureMemory
+import dev.nostafobic.qefto.PreviewSize
 import dev.nostafobic.qefto.QeftoLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.withPermit
@@ -23,8 +24,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
-import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_INDEX
-import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_INDEX_PURPOSE
 import dev.nostafobic.qefto.cloud.Cloud.Twin
 
 /**
@@ -70,7 +69,7 @@ internal fun Cloud.dropSafeKey(engine: CloudEngine?, stop: Boolean) {
         if (!stop && engine != null && safeEngine == null) {
             runCatching { if (engine.previewsWaiting()) engine.flushPreviews() }
                 .onFailure { QeftoLog.w("safe", "The Safe's previews couldn't be sent after it locked", it) }
-            runCatching { secrets.putPlain(SAFE_INDEX, CloudCrypto.b64(CloudCrypto.seal(key, engine.index.json().toString().toByteArray(), SAFE_INDEX_PURPOSE))) }
+            saveSafeIndex(engine, key)
         }
         key.fill(0)
         settle()
@@ -396,14 +395,21 @@ internal fun Cloud.settle() {
     }
 }
 
-/** The decrypted preview of [node], cached in memory (Safe previews are dropped when it locks). */
-suspend fun Cloud.thumbnail(node: CloudNode, space: CloudSpace = CloudSpace.Cloud): Bitmap? {
+/**
+ * The decrypted preview of [node], big enough for [size], cached in memory (Safe previews are dropped when it locks)
+ * unless it's needed once only ([keep] false: sorting the albums, which pushed the pictures on screen out).
+ */
+internal suspend fun Cloud.thumbnail(node: CloudNode, space: CloudSpace = CloudSpace.Cloud, size: PreviewSize = PreviewSize.Tile, keep: Boolean = true): Bitmap? {
     if (node.thumb == null) return null
     val cache = if (space == CloudSpace.Safe) safeThumbs else thumbs
-    cache.get(node.id)?.let { return it }
-    if (space == CloudSpace.Cloud) withContext(Dispatchers.IO) { sharpPreview(node) }?.let { cache.put(node.id, it); return it }
+    val px = size.px(context)
+    // The Safe locked (or the account closed) while it was being decoded: it isn't kept.
+    fun Bitmap.kept() = also { if (keep && engineFor(space) != null) cache.put(node.id, it, PictureMemory.serves(it, px)) }
+    cache.get(node.id, px)?.let { return it }
+    if (space == CloudSpace.Cloud) withContext(PictureMemory.decoding) { sharpPreview(node, px) }?.let { return it.kept() }
     val engine = engineFor(space) ?: return null
     // A few at a time: a folder of previews all at once made Telegram slow QEFTO down (FLOOD_WAIT on small downloads).
     val bytes = previewGate.withPermit { runCatching { engine.thumbnail(node) }.getOrNull() } ?: return null
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.also { cache.put(node.id, it) }
+    // N-365: off the main thread, which decoded every tile's picture itself as it scrolled in.
+    return withContext(PictureMemory.decoding) { PictureMemory.decode(bytes, px) }?.kept()
 }

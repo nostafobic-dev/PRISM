@@ -10,6 +10,8 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Size
+import dev.nostafobic.qefto.PictureMemory
+import dev.nostafobic.qefto.PreviewSize
 import dev.nostafobic.qefto.QeftoLog
 import kotlinx.coroutines.sync.withPermit
 import dev.nostafobic.qefto.GrabFiles
@@ -30,15 +32,17 @@ import dev.nostafobic.qefto.cloud.Cloud.Companion.SHARP_KEEP
  * other, so it isn't read again here or on another phone. Songs without a picture are remembered on this phone
  * (their ids only), so they aren't read again either.
  */
-suspend fun Cloud.cover(node: CloudNode, space: CloudSpace = CloudSpace.Cloud): Bitmap? {
-    if (node.thumb != null) return thumbnail(node, space)
+internal suspend fun Cloud.cover(node: CloudNode, space: CloudSpace = CloudSpace.Cloud, size: PreviewSize = PreviewSize.Row): Bitmap? {
+    if (node.thumb != null) return thumbnail(node, space, size)
     if (node.folder || node.kind != CloudNode.Kind.Audio || node.size <= 0) return null
     val cache = if (space == CloudSpace.Safe) safeThumbs else thumbs
-    cache.get(node.id)?.let { return it }
+    // A picture inside a song can be any size: never bigger than the player shows it.
+    val px = size.px(context).coerceAtMost(COVER_MOST)
+    cache.get(node.id, px)?.let { return it }
     if (node.id in coverPrefs.getStringSet(NO_COVER, emptySet()).orEmpty()) return null
     val engine = engineFor(space) ?: return null
     val found = coverGate.withPermit {
-        cache.get(node.id)?.let { return it }
+        cache.get(node.id, px)?.let { return it }
         withContext(Dispatchers.IO) { runCatching { songCover(engine.reader(node, ahead = 0)) } }
     }
     // TDLib's copy of the parts read isn't kept, unless the song is being played.
@@ -51,8 +55,8 @@ suspend fun Cloud.cover(node: CloudNode, space: CloudSpace = CloudSpace.Cloud): 
     }
     found.exceptionOrNull()?.let { QeftoLog.w("cloud", "A song's cover couldn't be read (${node.id}): ${it.javaClass.simpleName}") }
     bytes ?: return null
-    val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
-    cache.put(node.id, bitmap)
+    val bitmap = withContext(PictureMemory.decoding) { PictureMemory.decode(bytes, px) } ?: return null
+    if (engineFor(space) != null) cache.put(node.id, bitmap, if (px == COVER_MOST) Int.MAX_VALUE else PictureMemory.serves(bitmap, px))
     runCatching { engine.addPreview(node, bytes) }
     coverFlush?.cancel()
     coverFlush = scope.launch { delay(8_000); sendPreviews() }
@@ -63,8 +67,11 @@ suspend fun Cloud.cover(node: CloudNode, space: CloudSpace = CloudSpace.Cloud): 
 suspend fun Cloud.coverFor(uri: Uri): Bitmap? {
     val (space, id) = CloudStreams.parse(uri) ?: return null
     val node = engineFor(space)?.index?.get(id) ?: return null
-    return cover(node, space)
+    return cover(node, space, PreviewSize.Full)
 }
+
+/** The most a song's own picture is decoded at, its shorter side (the player's covers are this big). */
+private const val COVER_MOST = 1024
 
 private val Cloud.coverPrefs get() = context.getSharedPreferences(place.name("qefto.cloud.covers"), Context.MODE_PRIVATE)
 
@@ -151,10 +158,10 @@ suspend fun Cloud.keepSharpPreview(node: CloudNode, file: File) = withContext(Di
     }.onFailure { QeftoLog.w("cloud", "A sharp preview couldn't be kept: ${it.javaClass.simpleName}") }
 }
 
-internal fun Cloud.sharpPreview(node: CloudNode): Bitmap? {
+internal fun Cloud.sharpPreview(node: CloudNode, px: Int): Bitmap? {
     val f = File(sharpDir, node.id).takeIf { it.isFile } ?: return null
     val bytes = runCatching { secrets.open(f.readText()) }.getOrNull() ?: return null
-    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+    return PictureMemory.decode(bytes, px)
 }
 
 /**

@@ -30,6 +30,9 @@ class QeftoApplication : Application() {
                 if (GrabFiles.renameOldFolder(downloads)) QeftoLog.i("storage", "Renamed Download/QEFTO to Download/Qefto")
             }.onFailure { QeftoLog.w("storage", "Download/QEFTO not renamed: ${it.javaClass.simpleName}") }
         }, "qefto-folder").apply { priority = Thread.MIN_PRIORITY }.start()
+        // N-365: pictures are given back when Android asks; Qefto's memory goes in the log.
+        PictureMemory.install(this)
+        MemoryLog.start(this)
         dev.nostafobic.qefto.design.QeftoHaptics.load(this)
         // rc18: the day and night themes' textures are made in the background now, so the first screen has its texture.
         Thread({

@@ -132,6 +132,8 @@ object QeftoLog {
             // 2.1.0 (N-341): the effect level these frames were drawn at.
             runCatching { w.write("Effects: ${EffectQuality.describe()}\n") }
             runCatching { FrameStats.summaries().forEach { w.write(it.text() + "\n") } }
+            // N-365: and what Qefto holds in memory as it's shared.
+            runCatching { w.write("\n===== Memory =====\n${MemoryLog.describe(context)}\n") }
             w.write("\n===== Telegram library (warnings) =====\n")
             folder?.let { File(it, TDLIB_FILE) }?.takeIf { it.isFile }?.let { w.write(it.readText().takeLast(1_000_000)) }
             w.write("\n===== Android (this process) =====\n")

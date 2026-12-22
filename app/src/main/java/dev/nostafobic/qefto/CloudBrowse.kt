@@ -318,7 +318,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
             val asItems = remember(entries) { entries.associateBy { cloudLibraryItem(space, it, cloud.accountId) } }
             val going = remember(asItems, memory) { continuing(context, asItems.keys.toList()) }
             Box(Modifier.partSlide(slide)) {
-                ContinueWatching(going, thumb = { item -> asItems[item]?.let { n -> if (n.thumb != null) cloud.thumbnail(n, space)?.asImageBitmap() else null } }) { item ->
+                ContinueWatching(going, thumb = { item -> asItems[item]?.let { n -> if (n.thumb != null) cloud.thumbnail(n, space, PreviewSize.Full)?.asImageBitmap() else null } }) { item ->
                     asItems[item]?.let(::openNode)
                 }
             }

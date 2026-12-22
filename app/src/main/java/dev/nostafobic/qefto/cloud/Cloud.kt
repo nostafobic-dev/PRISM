@@ -7,14 +7,14 @@ package dev.nostafobic.qefto.cloud
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
-import android.util.LruCache
 import dev.nostafobic.qefto.CrashLog
+import dev.nostafobic.qefto.PictureMemory
 import dev.nostafobic.qefto.QeftoLog
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -214,10 +214,17 @@ class Cloud private constructor(internal val context: Context, val accountId: St
     internal var networkCallback: android.net.ConnectivityManager.NetworkCallback? = null
     /** rc32 (N-306): when this account last had something to do, for [watchSleep] (elapsed realtime). */
     @Volatile internal var busyAt = android.os.SystemClock.elapsedRealtime()
-    private var saveJob: Job? = null
-    // beta91: counted in bytes (they used to count pictures, so none was ever let go), now that previews are sharper.
-    internal val thumbs = object : LruCache<String, Bitmap>(48 * 1024 * 1024) { override fun sizeOf(key: String, value: Bitmap) = value.byteCount }
-    internal val safeThumbs = object : LruCache<String, Bitmap>(16 * 1024 * 1024) { override fun sizeOf(key: String, value: Bitmap) = value.byteCount }
+    /**
+     * The checkup's part 1 (N-365): this account's list of files kept on this phone, and the Safe's (under the Safe's own
+     * key), each in a file ([CloudIndexFile]); what's sent to [indexSaves] and [safeIndexSaves] asks for a save.
+     */
+    internal val indexFile = CloudIndexFile(File(place.files(context, "cloud-index"), "cloud"))
+    internal val safeIndexFile = CloudIndexFile(File(place.files(context, "cloud-index"), "safe"))
+    internal val indexSaves = Channel<Unit>(Channel.CONFLATED)
+    internal val safeIndexSaves = Channel<Unit>(Channel.CONFLATED)
+    // beta91: counted in bytes; N-365: as many as suit the phone, and given back when Android asks (PictureMemory).
+    internal val thumbs = PictureMemory.previews("cloud", PictureMemory.budget(context).cloud)
+    internal val safeThumbs = PictureMemory.previews("safe", PictureMemory.budget(context).safe)
     internal val safeState = MutableStateFlow<SafePhase>(SafePhase.Checking)
     val safe: StateFlow<SafePhase> = safeState.asStateFlow()
 
@@ -243,6 +250,8 @@ class Cloud private constructor(internal val context: Context, val accountId: St
                 QeftoLog.i("cloud", "screen: ${p.javaClass.simpleName}" + if (detail.isNotEmpty()) " · $detail" else "")
             }
         }
+        scope.launch { indexSaves.paced { saveIndex() } }
+        scope.launch { safeIndexSaves.paced { saveSafeIndex() } }
         watchHealth()
         watchNetwork()
         watchSleep()
@@ -256,7 +265,7 @@ class Cloud private constructor(internal val context: Context, val accountId: St
     @Volatile var safeEngine: CloudEngine? = null
         internal set
     internal var safeKeychain: Keychain? = null
-    internal var safeKey: ByteArray? = null
+    @Volatile internal var safeKey: ByteArray? = null
     internal var pendingSafe: ByteArray? = null
     /** beta72 (N-163): this phone's last tidy of the cloud's log, for Settings. */
     data class TidyState(val at: Long = 0, val removed: Int = 0, val running: Boolean = false)
@@ -265,19 +274,7 @@ class Cloud private constructor(internal val context: Context, val accountId: St
 
     internal fun changed(space: CloudSpace = CloudSpace.Cloud) {
         versionState.update { it + 1 }
-        if (space == CloudSpace.Safe) {
-            val safe = safeEngine ?: return
-            val key = safeKey ?: return
-            // The Safe's folder list is cached only encrypted with the Safe's own key, so it's unreadable while locked.
-            scope.launch { runCatching { secrets.putPlain(SAFE_INDEX, CloudCrypto.b64(CloudCrypto.seal(key, safe.index.json().toString().toByteArray(), SAFE_INDEX_PURPOSE))) } }
-            return
-        }
-        val engine = engine ?: return
-        saveJob?.cancel()
-        saveJob = scope.launch {
-            delay(800)
-            runCatching { secrets.put(INDEX, engine.index.json().toString().toByteArray()) }
-        }
+        (if (space == CloudSpace.Safe) safeIndexSaves else indexSaves).trySend(Unit)
     }
 
     internal var previewTimer: kotlinx.coroutines.Job? = null

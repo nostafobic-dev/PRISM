@@ -18,7 +18,6 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.drinkless.tdlib.TdApi
-import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import dev.nostafobic.qefto.cloud.Cloud.Companion.CHANNEL
 import dev.nostafobic.qefto.cloud.Cloud.Companion.CHANNEL_NAMED
@@ -406,7 +405,7 @@ fun Cloud.unlockWithRecovery(code: String) {
 private suspend fun Cloud.open(master: ByteArray) {
     val backend = backend ?: return
     secrets.put(MASTER, master)
-    val saved = runCatching { secrets.get(INDEX)?.let { CloudIndex.read(JSONObject(String(it))) } }.getOrNull()
+    val saved = savedIndex()
     // A list saved by beta14–16 may hold temporary ids of messages that were still sending: read it again (beta17).
     val cached = saved?.takeUnless { it.hasUnsentIds(::unsentMessageId) }
     if (saved != null && cached == null) QeftoLog.w("cloud", "The saved file list had ids of messages that were still sending; reading it again from Telegram")
@@ -417,6 +416,8 @@ private suspend fun Cloud.open(master: ByteArray) {
     // Each deletion is acted on once per phone: reading the log again later must not forget a newer Safe's key.
     engine.onSafeReset = { id -> if (!resetSeen(id)) { markResetSeen(id); QeftoLog.i("safe", "The Safe was deleted on another phone"); forgetSafe() } }
     this.engine = engine
+    // N-365: a list an older build kept in the settings moves to its own file.
+    if (secrets.plain(INDEX) != null) indexSaves.trySend(Unit)
     phaseState.value = CloudPhase.Ready(account)
     versionState.value = engine.version + 1
     val known = secrets.text(SAFE_KEYCHAIN)?.let { runCatching { Keychain.read(it) }.getOrNull() }

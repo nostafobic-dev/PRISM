@@ -192,7 +192,7 @@ internal fun CloudVideoCard(cloud: Cloud, node: CloudNode, space: CloudSpace, mo
     group: VideoGroups.Entry.Group<CloudNode>? = null) {
     val context = LocalContext.current
     val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, node.id, node.thumb) {
-        value = if (node.thumb == null) null else runCatching { cloud.thumbnail(node, space) }.getOrNull()?.asImageBitmap()
+        value = if (node.thumb == null) null else runCatching { cloud.thumbnail(node, space, PreviewSize.Half) }.getOrNull()?.asImageBitmap()
     }
     val title = group?.title ?: node.name.substringBeforeLast('.')
     // beta89: how far you got in it (never for the Safe's videos, which aren't remembered).

@@ -151,11 +151,12 @@ private fun Cloud.signOutHere(client: Telegram?, phase: CloudPhase, sendLogOut: 
     watcher?.invoke(); watcher = null
     secrets.clear(CONNECTED, MASTER, INDEX, KEYCHAIN_SEEN, KEYCHAIN_AT, CHANNEL, DB_KEY, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_RESETS,
         SAFE_KEY, SAFE_FINGER_OFF, SAFE_FINGER_ON, PROFILE_NAME, PROFILE_USER, PROFILE_ID)
+    forgetIndexes()
     photoFile.delete()
     // beta77: the cloud's photo albums go with it (rc32: they're sorted from the account on screen's cloud).
     if (accountId == CloudAccounts.shownId(context)) runCatching { dev.nostafobic.qefto.photos.PhotoAlbums.forget(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Cloud) }
     runCatching { SafeLock.forget(place) }
-    thumbs.evictAll()
+    thumbs.clear()
     transferState.value = emptyList()
     busyState.value = false
     phaseState.value = phase
@@ -212,9 +213,10 @@ fun Cloud.startOver(keepOld: Boolean, done: (String?) -> Unit) {
         safeKeychain = null
         watcher?.invoke(); watcher = null
         secrets.clear(MASTER, INDEX, KEYCHAIN_SEEN, KEYCHAIN_AT, CHANNEL, SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_RESETS, SAFE_KEY, SAFE_FINGER_ON)
+        forgetIndexes()
         if (accountId == CloudAccounts.shownId(context)) runCatching { dev.nostafobic.qefto.photos.PhotoAlbums.forget(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Cloud) }
         runCatching { SafeLock.forget(place) }
-        thumbs.evictAll()
+        thumbs.clear()
         transferState.value = emptyList()
         safeState.value = SafePhase.Checking
         place.cache(context, "cloud-open").deleteRecursively()

@@ -293,7 +293,7 @@ class WatchActivity : ComponentActivity() {
             step.state.optJSONArray("items")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("id") == itemId } }
         }
         val latest by rememberUpdatedState(step)
-        val player = remember { ExoPlayer.Builder(context).build() }
+        val player = remember { ExoPlayer.Builder(context).setLoadControl(dev.nostafobic.qefto.PlayerBuffer.of(context)).build() }
         DisposableEffect(player) { onDispose { player.release() } }
         var aspect by remember { mutableFloatStateOf(16f / 9) }
         var position by remember { mutableLongStateOf(0L) }

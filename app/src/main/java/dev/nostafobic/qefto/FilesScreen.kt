@@ -1038,7 +1038,7 @@ internal fun FileRow(file: PhoneFile, starred: Boolean, selecting: Boolean, sele
     val described = describe(context, file)
     ExplorerRow(file.name, detail ?: described, icon(file.kind), file.folder, selecting, selected, onClick, onLongClick,
         thumbKey = file.path,
-        thumb = if (file.kind == FileKind.Image || file.kind == FileKind.Video || file.kind == FileKind.Apk) ({ PhoneFiles.thumbnail(context, file) }) else null,
+        thumb = if (file.kind == FileKind.Image || file.kind == FileKind.Video || file.kind == FileKind.Apk) ({ PhoneFiles.thumbnail(context, file, PreviewSize.Row) }) else null,
         bounds = bounds, description = described) {
         if (starred) QeftoIcon(R.drawable.ic_star_filled, "Starred", size = 14.dp, tint = QeftoColors.Caution)
         if (backedUp) QeftoIcon(R.drawable.ic_cloud, "Backed up", size = 14.dp, tint = QeftoColors.Success)
@@ -1330,7 +1330,7 @@ private fun PhoneAlbums(hidden: Boolean, open: (String) -> Unit, onBack: () -> U
     val cards = remember(members, set) {
         albumCards(set, members.mapValues { it.value.size }) { key ->
             val newest = members[key]?.firstOrNull()
-            newest?.path to newest?.let { f -> suspend { PhoneFiles.thumbnail(context, f) } }
+            newest?.path to newest?.let { f -> suspend { PhoneFiles.thumbnail(context, f, PreviewSize.Half) } }
         }
     }
     AlbumsPage(work, cards, "on this phone, on the phone itself", onSort = { albums.sort(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Phone, items) },

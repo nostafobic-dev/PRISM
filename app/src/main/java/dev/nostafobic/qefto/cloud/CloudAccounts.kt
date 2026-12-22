@@ -39,7 +39,7 @@ class AccountPlace(val id: String) {
         /** Every SharedPreferences an account keeps (Cloud's secrets and its parts'). */
         val PREFS = listOf("qefto.cloud", "qefto.cloud.mine", "qefto.cloud.same", "qefto.cloud.covers", "qefto.cloud.tidy", "qefto.cloud.stars", "cloud-cache")
         /** Its folders in QEFTO's files and cache. */
-        val FILES = listOf("tdlib", "cloud-uploads", "cloud-sharp")
+        val FILES = listOf("tdlib", "cloud-uploads", "cloud-sharp", "cloud-index")
         val CACHES = listOf("tdlib", "cloud-open", "safe-open", "move")
         const val OPENED = "cloud-open"
         const val PHOTO = "profile-photo"
@@ -329,7 +329,7 @@ internal fun Cloud.sleep() {
     lockSafe()
     watcher?.invoke(); watcher = null
     engine = null; keychain = null; backend = null
-    thumbs.evictAll()
+    thumbs.clear()
     phaseState.value = if (secrets.plain(Cloud.CONNECTED) == "1") CloudPhase.Starting else CloudPhase.Off
     scope.launch { runCatching { client.send(org.drinkless.tdlib.TdApi.Close()) } }
 }
@@ -343,7 +343,8 @@ internal fun Cloud.close() {
     lockSafe()
     networkCallback?.let { cb -> runCatching { context.getSystemService(android.net.ConnectivityManager::class.java)?.unregisterNetworkCallback(cb) } }
     networkCallback = null
-    thumbs.evictAll()
+    thumbs.clear()
+    forgetIndexes()
     scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
     if (client != null) kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
         kotlinx.coroutines.withTimeoutOrNull(5_000) { runCatching { client.send(org.drinkless.tdlib.TdApi.Close()) } }

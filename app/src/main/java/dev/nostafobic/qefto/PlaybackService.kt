@@ -39,6 +39,8 @@ class PlaybackService : MediaSessionService() {
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
                 androidx.media3.datasource.DefaultDataSource.Factory(this, dev.nostafobic.qefto.cloud.QeftoNetworkDataSource.Factory(this)),
                 QeftoExtractors()))
+            // N-365: a ceiling on what a streamed video keeps in memory, by phone.
+            .setLoadControl(PlayerBuffer.of(this))
             .build()
         // beta88: subtitles in your language (or the one you picked last) from the first line; Off stays off, even after
         // QEFTO was closed (see PlayerSubtitles).

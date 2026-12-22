@@ -351,7 +351,7 @@ object PhotoAlbums {
     }
 
     /** Every photo and video in QEFTO Cloud (never the Safe's), sorted from its stored preview. */
-    fun cloudItems(cloud: Cloud): List<Item> = cloudItems(cloud.engine?.index) { cloud.thumbnail(it) }
+    fun cloudItems(cloud: Cloud): List<Item> = cloudItems(cloud.engine?.index) { cloud.thumbnail(it, size = dev.nostafobic.qefto.PreviewSize.Full, keep = false) }
 
     /** [index]'s photos and videos; [preview] reads a file's stored preview (only asked for files that have one). */
     internal fun cloudItems(index: dev.nostafobic.qefto.cloud.CloudIndex?, preview: suspend (CloudNode) -> Bitmap?): List<Item> {

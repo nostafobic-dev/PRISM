@@ -13,7 +13,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
 import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_KEYCHAIN
 import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_TYPE
@@ -26,7 +25,6 @@ import dev.nostafobic.qefto.cloud.Cloud.Companion.MASTER
 import dev.nostafobic.qefto.cloud.Cloud.Companion.KEYCHAIN_SEEN
 import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_LOCKS
 import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_INDEX
-import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_INDEX_PURPOSE
 import dev.nostafobic.qefto.cloud.Cloud.Companion.SAFE_RESETS
 
 internal fun Cloud.foundSafe(found: Keychain) {
@@ -233,9 +231,7 @@ private suspend fun Cloud.openSafe(key: ByteArray) {
 
 private suspend fun Cloud.openSafeNow(key: ByteArray) {
     val backend = backend ?: return
-    val cached = runCatching {
-        secrets.plain(SAFE_INDEX)?.let { CloudIndex.read(JSONObject(String(CloudCrypto.open(key, CloudCrypto.unb64(it), SAFE_INDEX_PURPOSE)))) }
-    }.getOrNull()
+    val cached = savedSafeIndex(key)
     safeKey = key
     val usable = cached?.takeUnless { it.hasUnsentIds(::unsentMessageId) }
     if (cached != null && usable == null) QeftoLog.w("safe", "The Safe's saved list had ids of messages that were still sending; reading it again")
@@ -243,6 +239,8 @@ private suspend fun Cloud.openSafeNow(key: ByteArray) {
     safeEngine = safe
     safeState.value = SafePhase.Open
     versionState.update { it + 1 }
+    // N-365: a list an older build kept in the settings moves to its own file.
+    if (secrets.plain(SAFE_INDEX) != null) safeIndexSaves.trySend(Unit)
     runCatching { if (safe.sync()) changed(CloudSpace.Safe) }
 }
 
@@ -257,8 +255,9 @@ internal fun Cloud.forgetSafe() {
     pendingSafe?.fill(0); pendingSafe = null
     safeKeychain = null
     secrets.clear(SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_KEY, SAFE_TYPE, SAFE_FINGER_OFF, SAFE_FINGER_ON)
+    safeIndexFile.delete()
     runCatching { SafeLock.forget(place) }
-    safeThumbs.evictAll()
+    safeThumbs.clear()
     place.cache(context, "safe-open").deleteRecursively()
     safeState.value = SafePhase.NotSetUp
     versionState.update { it + 1 }
@@ -314,7 +313,7 @@ fun Cloud.lockSafe() {
     safeEngine = null
     dropSafeKey(open, stop = false)
     pendingSafe?.fill(0); pendingSafe = null
-    safeThumbs.evictAll()
+    safeThumbs.clear()
     place.cache(context, "safe-open").deleteRecursively()
     if (wasOpen || safeState.value is SafePhase.Recovery) safeState.value = SafePhase.Locked()
 }

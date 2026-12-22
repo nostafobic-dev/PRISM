@@ -11,6 +11,9 @@ import android.util.LruCache
 import android.util.Size
 import android.webkit.MimeTypeMap
 import androidx.core.graphics.drawable.toBitmap
+import dev.nostafobic.qefto.PictureMemory
+import dev.nostafobic.qefto.PreviewCache
+import dev.nostafobic.qefto.PreviewSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -366,23 +369,28 @@ object PhoneFiles {
     private fun rescan(context: Context, vararg paths: String) =
         android.media.MediaScannerConnection.scanFile(context, paths, null, null)
 
-    // beta91: counted in bytes (it used to count pictures, so it never let any go), now that the previews are sharper.
-    // beta94: a little more room, the pictures' previews being full-quality now.
-    private val thumbs = object : LruCache<String, Bitmap>(64 * 1024 * 1024) {
-        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
-    }
+    // beta91: counted in bytes; N-365: as many as suit the phone, and given back when Android asks (PictureMemory).
+    @Volatile private var kept: PreviewCache? = null
+    private fun thumbs(context: Context) = kept ?: synchronized(this) { kept ?: PictureMemory.previews("files", PictureMemory.budget(context).files).also { kept = it } }
 
-    /** A small preview for images, videos and APKs, cached in memory. */
-    suspend fun thumbnail(context: Context, file: PhoneFile): Bitmap? {
-        thumbs.get(file.path)?.let { return it }
-        return withContext(Dispatchers.IO) {
-            // beta91 (owner: "the preview image quality are pretty low"): the grid's tiles are about 400 px wide, so the
-            // previews are made that big (they were 144 px).
-            val size = Size(THUMB_PX, THUMB_PX)
+    /**
+     * A small preview for images, videos and APKs, big enough for [size], cached in memory. N-365: a few are made at
+     * once, not one for every tile a fling passes; tiles gone before their turn are skipped.
+     */
+    internal suspend fun thumbnail(context: Context, file: PhoneFile, size: PreviewSize = PreviewSize.Tile): Bitmap? {
+        val thumbs = thumbs(context)
+        val px = size.px(context).coerceAtMost(THUMB_PX)
+        thumbs.get(file.path, px)?.let { return it }
+        return withContext(PictureMemory.decoding) {
+            thumbs.get(file.path, px)?.let { return@withContext it }
+            // Android fits a video's frame inside this box: wide enough that a 16:9 one is [px] high.
+            val box = (px * 16 / 9).coerceAtMost(THUMB_PX).let { Size(it, it) }
+            var serves = px
             val bitmap = runCatching {
                 when (file.kind) {
-                    FileKind.Image -> picturePreview(file.file, THUMB_PX) ?: android.media.ThumbnailUtils.createImageThumbnail(file.file, size, null)
-                    FileKind.Video -> android.media.ThumbnailUtils.createVideoThumbnail(file.file, size, null)
+                    FileKind.Image -> picturePreview(file.file, px)?.also { serves = PictureMemory.serves(it, px) }
+                        ?: android.media.ThumbnailUtils.createImageThumbnail(file.file, box, null)
+                    FileKind.Video -> android.media.ThumbnailUtils.createVideoThumbnail(file.file, box, null)
                     FileKind.Apk -> context.packageManager.getPackageArchiveInfo(file.path, 0)?.applicationInfo?.let { info ->
                         info.sourceDir = file.path; info.publicSourceDir = file.path
                         info.loadIcon(context.packageManager).toBitmap(96, 96)
@@ -390,13 +398,14 @@ object PhoneFiles {
                     else -> null
                 }
             }.getOrNull()
-            bitmap?.also { thumbs.put(file.path, it) }
+            // An app's icon is the same everywhere.
+            bitmap?.also { thumbs.put(file.path, it, if (file.kind == FileKind.Apk) Int.MAX_VALUE else serves) }
         }
     }
 
     /**
-     * beta91 (owner: previews "pretty low"): tiles are drawn from a picture this big (was 144 px). beta94: the short side,
-     * as tiles are square crops of three to a row (about 410 px wide on a 1280 px screen).
+     * The biggest a file's preview is made, its short side (beta91: was 144 px; beta94: tiles are square crops three to a
+     * row, about 410 px wide on a 1280 px screen). N-365: a smaller screen's are as big as its own tiles ([PreviewSize]).
      */
     internal const val THUMB_PX = 480
 
@@ -406,14 +415,8 @@ object PhoneFiles {
      * preview a camera stores inside the photo (often 320 × 240) and stretches it to the tile, which looked soft next to
      * the cloud's previews (made from the photo). Turned the way the photo says (ImageDecoder reads that itself).
      */
-    internal fun picturePreview(file: File, px: Int): Bitmap? = runCatching {
-        android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(file)) { decoder, info, _ ->
-            val w = info.size.width; val h = info.size.height
-            val scale = px.toFloat() / minOf(w, h)
-            if (scale < 1f) decoder.setTargetSize(maxOf(1, Math.round(w * scale)), maxOf(1, Math.round(h * scale)))
-            decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
-        }
-    }.getOrNull()
+    internal fun picturePreview(file: File, px: Int): Bitmap? =
+        runCatching { PictureMemory.decode(android.graphics.ImageDecoder.createSource(file), px) }.getOrNull()
 
     private val DOCUMENTS = listOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "txt", "rtf", "md", "csv", "epub", "json", "xml", "html")
     private val ARCHIVES = listOf("zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst")
@@ -464,7 +467,9 @@ data class InstalledApp(val pkg: String, val label: String, val version: String,
  * Downloads / Qefto / Apps. QEFTO sees the apps that show in the launcher, and nothing about them leaves the phone.
  */
 object AppBackup {
-    private val icons = LruCache<String, Bitmap>(6 * 1024 * 1024)
+    private val icons = object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }.also { PictureMemory.watch("app icons", it) }
 
     suspend fun apps(context: Context, system: Boolean): List<InstalledApp> = withContext(Dispatchers.IO) {
         val pm = context.packageManager
