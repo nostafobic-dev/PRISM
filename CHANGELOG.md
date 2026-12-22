@@ -2,9 +2,9 @@
 
 Newest first.
 
-## 2.1.0 (371) · not built yet
+## 2.1.0 (371) · 2026-12-22 · final, waiting for your test
 
-Your twelve points after testing 370, and tips and Playback. Four parts, then one APK. Each part has its own **Test this**.
+Your twelve points after testing 370, and tips and Playback, in four parts. Each part has its own **Test this**. It replaces 370, which wasn't released, and installs over it: your data stays.
 
 ### Part 1 · the player and the small jumps (your points 1, 2, 3, 5, 12 and 14)
 
@@ -83,6 +83,23 @@ Your twelve points after testing 370, and tips and Playback. Four parts, then on
 - Start without Wi-Fi: the advice comes after the start.
 - Send to with a phone and two browsers: untick one, untick all, tick Everyone. Let a browser leave while the list is open.
 - Android's "Remove animations" on: the sign changes colour only.
+
+### Part 4 · Free up space and the web broadcast (your points 4, 7 and 8)
+
+**Changed**
+- **Free up space (4)** lists every file it found, largest first, each with a round tick, its folder, its size and a small picture (photos, videos and apps). Untick what should stay on your phone. The title, the count and the red button follow the ticks, and with nothing ticked Delete is off. The five largest show first, then **Show all N files**. The title and the buttons stay where they are while the list scrolls. A long name keeps its ending.
+- **The broadcast in a browser (7):** no Up next beside the video and no select button. The list is called "All videos", or "All files" if there are songs in it. At a video's end the next one still plays, and Repeat and Shuffle are in the player's settings menu.
+
+**Fixed**
+- **The search bar on that page (8)** is one piece in every theme. In the named themes the field drew a second box inside the bar.
+- **Moving a folder into the Safe** leaves no empty folders on the phone. Qefto looked for them before the last files were gone. A folder that still has a file in it stays, also when that file is a hidden one.
+
+**Test this**
+- You → Settings → Cloud → Free up space: untick two files, look at the title and the red button, then Show all, scroll to the end and untick one more. Delete. The unticked files are still on the phone. Then Bring back.
+- The same page again: Cancel deletes nothing. Untick All files: Delete is off.
+- Watch a broadcast in a browser on a computer and on a phone: no Up next, no select button. Let a video end: the next one plays. Turn on Repeat and Shuffle in the settings menu.
+- Search on that page in a few themes (You → Style, while the page is open).
+- Files: move a folder with a few folders inside into the Safe. The folder is gone from the phone when the last file is in.
 
 ## 2.1.0 · 2026-12-22 · final, waiting for your test
 

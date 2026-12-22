@@ -1,18 +1,7 @@
 package dev.nostafobic.qefto
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.triStateToggleable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -22,11 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.design.ButtonKind
@@ -34,16 +19,10 @@ import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassDialog
 import dev.nostafobic.qefto.design.GlassDivider
 import dev.nostafobic.qefto.design.Note
-import dev.nostafobic.qefto.design.Qefto
-import dev.nostafobic.qefto.design.QeftoColors
-import dev.nostafobic.qefto.design.QeftoHaptics
-import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoSpace
-import dev.nostafobic.qefto.design.QeftoText
-import dev.nostafobic.qefto.design.RoundTick
+import dev.nostafobic.qefto.design.TickRow
+import dev.nostafobic.qefto.design.TickRowIcon
 import dev.nostafobic.qefto.design.Unfold
-import dev.nostafobic.qefto.design.buttonFeedback
-import dev.nostafobic.qefto.design.rememberButtonPress
 
 /*
  * Hub › Share › Send: who gets the files (2.1.0, 371, the owner's pick B). One line on the page says it; a tap opens the
@@ -105,7 +84,7 @@ internal fun SendToSheet(to: SendTo, devices: List<ShareDevice>, close: () -> Un
         val opened = remember { here.map { it.id }.toSet() }
         LaunchedEffect(here) { here.forEach { seen[it.id] = it } }
         Column {
-            WhoRow("Everyone", "Also devices that join later", R.drawable.ic_people, to.all(here)) { change(to.toggleAll()) }
+            TickRow("Everyone", "Also devices that join later", to.all(here), { change(to.toggleAll()) }) { TickRowIcon(R.drawable.ic_people) }
             GlassDivider(Modifier.padding(vertical = QeftoSpace.xs))
             (here + seen.values.filter { old -> here.none { it.id == old.id } }).inOrder().forEach { device ->
                 key(device.id) {
@@ -113,36 +92,12 @@ internal fun SendToSheet(to: SendTo, devices: List<ShareDevice>, close: () -> Un
                     var shown by remember { mutableStateOf(device.id in opened) }
                     LaunchedEffect(present) { shown = present }
                     Unfold(shown, gap = 0.dp) {
-                        WhoRow(senderName(device.id, device.name), deviceKind(device), if (device.host || device.app) R.drawable.ic_phone else R.drawable.ic_devices,
-                            if (to.has(device)) ToggleableState.On else ToggleableState.Off) { if (present) change(to.toggle(device, here)) }
+                        TickRow(senderName(device.id, device.name), deviceKind(device), if (to.has(device)) ToggleableState.On else ToggleableState.Off,
+                            { if (present) change(to.toggle(device, here)) }) { TickRowIcon(if (device.host || device.app) R.drawable.ic_phone else R.drawable.ic_devices) }
                     }
                 }
             }
             Unfold(here.isEmpty(), gap = 0.dp) { Note("Nobody else is in the hub now.", modifier = Modifier.padding(QeftoSpace.m)) }
         }
-    }
-}
-
-/** One line of the list, ticked anywhere on it. */
-@Composable
-private fun WhoRow(name: String, detail: String, icon: Int, state: ToggleableState, onClick: () -> Unit) {
-    val view = LocalView.current
-    val source = remember { MutableInteractionSource() }
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(shape)
-            .buttonFeedback(rememberButtonPress(source), shape, QeftoColors.White)
-            .triStateToggleable(state, role = Role.Checkbox, interactionSource = source, indication = null) { QeftoHaptics.select(view); onClick() }
-            .padding(horizontal = QeftoSpace.s, vertical = QeftoSpace.s),
-        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(40.dp).background(QeftoColors.Well, CircleShape), contentAlignment = Alignment.Center) {
-            QeftoIcon(icon, null, size = 20.dp, tint = QeftoColors.Silver)
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-            QeftoText(name, style = Qefto.type.headline, maxLines = 2)
-            Note(detail)
-        }
-        RoundTick(state)
     }
 }

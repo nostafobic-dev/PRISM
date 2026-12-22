@@ -191,19 +191,30 @@ internal fun Cloud.fileSource(file: File, sourceId: String? = null): CloudSource
 fun Cloud.uploadFolderInto(folder: File, parent: String, space: CloudSpace = CloudSpace.Cloud, removeOriginals: Boolean = false,
     moves: Map<String, String> = emptyMap()) {
     // beta88 (owner: "no folder uploading option in the safe"): into the Safe too. With [removeOriginals] (Move),
-    // each file is deleted from the phone once it's stored, then the folders it leaves empty.
-    val after: (File, Boolean) -> Unit = if (!removeOriginals) { _, _ -> } else { file, stored -> if (stored) runCatching { dev.nostafobic.qefto.files.PhoneFiles.delete(context, file) } }
+    // each file is deleted from the phone once it's stored, then the folders it leaves empty. 371: with the file itself; they
+    // had one turn of their own in the queue, which could come before the last files' and left empty folders behind.
+    val after: (File, Boolean) -> Unit = if (!removeOriginals) { _, _ -> } else { file, stored ->
+        if (stored) runCatching { if (dev.nostafobic.qefto.files.PhoneFiles.delete(context, file)) dropEmptied(folder, file.parentFile) }
+    }
     // A job of its own too, so the Safe locking while its folders are being made waits for it.
     transferJob(emptyList(), space == CloudSpace.Safe) {
-        runCatching { uploadFolder(folder, emptyList(), parent, space, after, moves) }.onFailure { e ->
+        runCatching { uploadFolder(folder, emptyList(), parent, space, after, moves) }.onSuccess { files ->
+            // Nothing in it to wait for: it's in the cloud, so it goes from the phone.
+            if (removeOriginals && files == 0) dropEmptied(folder, folder)
+        }.onFailure { e ->
             if (e is CancellationException) throw e
             QeftoLog.w("cloud", "Folder upload: ${e.javaClass.simpleName}")
         }
-        if (removeOriginals) transferJob(emptyList(), space == CloudSpace.Safe) {
-            // After the last of its files (uploads run one at a time on the same queue).
-            queue.withLock { }
-            folder.walkBottomUp().filter { it.isDirectory }.forEach { dir -> if (dir.listFiles().isNullOrEmpty()) runCatching { dir.delete() } }
-        }
+    }
+}
+
+/** Deletes [from] and the folders over it, up to [top], as long as there's no file left in them (a hidden one counts). */
+private fun dropEmptied(top: File, from: File?) {
+    var dir = from
+    while (dir != null && dir.startsWith(top) && dir.walkTopDown().none { it.isFile }) {
+        // Folders only, and File.delete takes one only with nothing in it, so a file that comes in meanwhile is safe.
+        dir.walkBottomUp().filter { it.isDirectory }.forEach { it.delete() }
+        dir = dir.parentFile
     }
 }
 

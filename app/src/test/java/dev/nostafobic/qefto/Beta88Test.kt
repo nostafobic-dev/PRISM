@@ -317,6 +317,45 @@ class Beta88Test {
         assertNull(at(s.safe, "Holiday", ".nomedia"))
     }
 
+    /** 371: the emptied folders were looked for once, after the first file of each folder, and stayed on the phone. */
+    @Test fun aMovedFolderLeavesNoEmptyFoldersBehind() {
+        val s = setup()
+        val folder = temp.newFolder("Trip")
+        listOf("day 1", "day 2/evening").forEach { inside -> File(folder, inside).mkdirs(); (1..3).forEach { File(folder, "$inside/$it.txt").writeText("$inside $it") } }
+        File(folder, "nothing in it").mkdirs()
+        // The first upload waits, so everything that wants a turn is in line before a second file has had one.
+        s.safeChannel.gate = CountDownLatch(1)
+        cloud.uploadFolderInto(folder, CloudIndex.ROOT, CloudSpace.Safe, removeOriginals = true)
+        assertTrue(s.safeChannel.waiting.await(20, TimeUnit.SECONDS))
+        until { cloud.transfers.value.count { it.name.endsWith(".txt") && (it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running) } >= 6 }
+        Thread.sleep(200)
+        assertEquals("nothing goes before it's stored", 6, folder.walk().count { it.isFile })
+        s.safeChannel.gate!!.countDown()
+        until(seconds = 15) { !folder.exists() }
+        listOf("day 1", "day 2/evening").forEach { inside -> (1..3).forEach { n ->
+            assertEquals("$inside $n", String(bytesOf(s.safe, at(s.safe, "Trip", *inside.split("/").toTypedArray(), "$n.txt")!!)))
+        } }
+    }
+
+    @Test fun aFolderWithAFileThatStaysStaysToo() {
+        val s = setup()
+        val folder = temp.newFolder("Mixed")
+        File(folder, "a").mkdirs(); File(folder, "a/one.txt").writeText("one"); File(folder, "a/.keep").writeText("")
+        File(folder, "b").mkdirs(); File(folder, "b/two.txt").writeText("two")
+        cloud.uploadFolderInto(folder, CloudIndex.ROOT, CloudSpace.Safe, removeOriginals = true)
+        until { !File(folder, "a/one.txt").exists() && !File(folder, "b").exists() }
+        assertTrue("a hidden file isn't sent, so it and its folder stay", File(folder, "a/.keep").exists())
+        // Refused by Telegram: the file stays on the phone, in its folder.
+        val refused = temp.newFolder("Refused")
+        File(refused, "in").mkdirs(); File(refused, "in/three.txt").writeText("three")
+        val before = cloud.transfers.value.map { it.id }.toSet()
+        s.safeChannel.failSends = true
+        cloud.uploadFolderInto(refused, CloudIndex.ROOT, CloudSpace.Safe, removeOriginals = true)
+        until { newRows(before).singleOrNull()?.state == CloudTransfer.State.Failed }
+        Thread.sleep(200)
+        assertEquals("three", File(refused, "in/three.txt").readText())
+    }
+
     @Test fun movingToTheSafeSaysWhatWillHappenFirst() {
         val s = setup()
         val trip = runBlocking {

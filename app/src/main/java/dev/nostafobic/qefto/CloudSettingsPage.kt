@@ -90,7 +90,7 @@ internal fun CloudSettingsPage(cloud: Cloud, adding: () -> Unit) {
  * (they come back where they were) and deleting this phone's backups from the cloud (folder backup turns off with it).
  */
 @Composable
-private fun PhoneSpacePanel(cloud: Cloud) {
+internal fun PhoneSpacePanel(cloud: Cloud) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
@@ -106,7 +106,7 @@ private fun PhoneSpacePanel(cloud: Cloud) {
     fun freedAll() = accounts.flatMap { dev.nostafobic.qefto.cloud.PhoneSpace.freed(context, dev.nostafobic.qefto.cloud.AccountPlace(it)) }
     var freed by remember(accounts, round) { mutableStateOf(freedAll()) }
     var checking by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    var found by remember { mutableStateOf<List<Pair<String, dev.nostafobic.qefto.cloud.PhoneSpace.Copy>>?>(null) }
+    var found by remember { mutableStateOf<FreeUp?>(null) }
     var bringing by remember { mutableStateOf(false) }
     var mine by remember { mutableStateOf<List<CloudNode>?>(null) }
     var looking by remember { mutableStateOf(false) }
@@ -132,7 +132,7 @@ private fun PhoneSpacePanel(cloud: Cloud) {
                     }
                     val list = runCatching { dev.nostafobic.qefto.cloud.PhoneSpace.copiesIn(indexes, dev.nostafobic.qefto.files.PhoneFiles.root) { n, of -> checking = n to of } }.getOrDefault(emptyList())
                     checking = null
-                    if (list.isEmpty()) toast.show(if (many) "Nothing to free: no file on this phone has a copy in your accounts' clouds" else "Nothing to free: no file on this phone has a copy in your cloud") else found = list
+                    if (list.isEmpty()) toast.show(if (many) "Nothing to free: no file on this phone has a copy in your accounts' clouds" else "Nothing to free: no file on this phone has a copy in your cloud") else found = FreeUp(list)
                 }
             }, Modifier.weight(1f).tipAnchor("cloud.freeUp", dev.nostafobic.qefto.design.ButtonSize.Regular.shape(wide = true)), icon = R.drawable.ic_clean, kind = ButtonKind.Primary, enabled = granted && checking == null && (many || cloud.engine != null))
             if (freed.isNotEmpty()) GlassButton("Bring back", { bringing = true }, Modifier.weight(1f), icon = R.drawable.ic_download, kind = ButtonKind.Secondary)
@@ -147,27 +147,20 @@ private fun PhoneSpacePanel(cloud: Cloud) {
             }
         }, Modifier.fillMaxWidth(), icon = R.drawable.ic_trash, kind = ButtonKind.Danger, enabled = !looking && cloud.engine != null)
     }
-    found?.let { list ->
-        GlassDialog({ found = null }, "Free up ${size(list.sumOf { it.second.node.size })}?", actions = {
-            GlassButton("Cancel", { found = null }, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
-            GlassButton("Delete from phone", {
-                found = null
-                scope.launch {
-                    // Each file is remembered with the account whose cloud has it, for Bring back.
-                    val removed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        list.groupBy({ it.first }, { it.second }).flatMap { (id, copies) ->
-                            dev.nostafobic.qefto.cloud.PhoneSpace.free(context, if (id.isEmpty()) cloud.place else dev.nostafobic.qefto.cloud.AccountPlace(id), copies)
-                        }
+    found?.let { free ->
+        FreeUpSheet(free, many, close = { found = null }) { chosen ->
+            found = null
+            scope.launch {
+                // Each file is remembered with the account whose cloud has it, for Bring back.
+                val removed = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    chosen.groupBy({ it.first }, { it.second }).flatMap { (id, copies) ->
+                        dev.nostafobic.qefto.cloud.PhoneSpace.free(context, if (id.isEmpty()) cloud.place else dev.nostafobic.qefto.cloud.AccountPlace(id), copies)
                     }
-                    freed = freedAll()
-                    dev.nostafobic.qefto.design.QeftoHaptics.confirm(view)
-                    toast.show("Freed ${size(removed.sumOf { it.size })} · ${removed.size} file${if (removed.size == 1) "" else "s"}", error = removed.size < list.size)
                 }
-            }, kind = ButtonKind.Danger)
-        }) {
-            Note("${list.size} file${if (list.size == 1) " on this phone has" else "s on this phone have"} an exact copy in ${if (many) "your accounts' clouds" else "your cloud"}. ${if (list.size == 1) "It's" else "They're"} deleted from this phone; ${if (many) "the clouds keep" else "your cloud keeps"} ${if (list.size == 1) "it" else "them"}, and Bring back downloads ${if (list.size == 1) "it" else "them"} again.")
-            list.take(5).forEach { Note("• " + it.second.file.path.removePrefix(dev.nostafobic.qefto.files.PhoneFiles.root.path).trimStart('/')) }
-            if (list.size > 5) Note("and ${list.size - 5} more")
+                freed = freedAll()
+                dev.nostafobic.qefto.design.QeftoHaptics.confirm(view)
+                toast.show("Freed ${size(removed.sumOf { it.size })} · ${removed.size} file${if (removed.size == 1) "" else "s"}", error = removed.size < chosen.size)
+            }
         }
     }
     if (bringing) GlassDialog({ bringing = false }, "Bring back ${size(freed.sumOf { it.size })}?", actions = {

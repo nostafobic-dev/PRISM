@@ -3,6 +3,7 @@ package dev.nostafobic.qefto.design
 import android.os.Build
 import android.view.Window
 import android.view.WindowManager
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.animate
@@ -123,7 +124,39 @@ fun QeftoSheet(
     /** 2.1.0 rc3 list part 6: where its content is scrolled, for a pop-up that comes back where it was (You after a theme grow). */
     scroll: androidx.compose.foundation.ScrollState? = null,
     content: @Composable ColumnScope.() -> Unit,
-) {
+) = SheetWindow(onDismiss, title, modifier, actions, sectioned) {
+    val scroll = scroll ?: rememberScrollState()
+    Column(
+        Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).softEdges(scroll).verticalScroll(scroll).padding(vertical = PulseRoom),
+        verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
+        content = content,
+    )
+}
+
+/**
+ * 2.1.0 (371; the owner's Free up space): a [QeftoSheet] of a list that can be thousands long, so only the rows in view are
+ * made. The title, what's [under] the list and the [actions] stay where they are while it scrolls ([list]). The pop-up's
+ * top moves along as the list gets longer or shorter.
+ */
+@Composable
+fun QeftoListSheet(
+    onDismiss: () -> Unit,
+    title: String,
+    list: androidx.compose.foundation.lazy.LazyListState,
+    actions: @Composable () -> Unit,
+    under: (@Composable () -> Unit)? = null,
+    rows: androidx.compose.foundation.lazy.LazyListScope.() -> Unit,
+) = SheetWindow(onDismiss, title, Modifier, actions, sectioned = false) {
+    val grow = if (rememberReducedMotion()) Modifier else Modifier.animateContentSize(spring(dampingRatio = 1f, stiffness = UNFOLD_STIFFNESS))
+    androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().bleedVertical(PulseRoom).then(grow).softEdges(list), list,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = PulseRoom), content = rows)
+    under?.invoke()
+}
+
+/** The window every pop-up is in: its card, the way it comes, goes and is pulled down, its title and [actions], with [body] between them. */
+@Composable
+private fun SheetWindow(onDismiss: () -> Unit, title: String?, modifier: Modifier, actions: (@Composable () -> Unit)?, sectioned: Boolean,
+    body: @Composable ColumnScope.() -> Unit) {
     val dismiss by rememberUpdatedState(onDismiss)
     // rc11: the app's own window, the page this pop-up opens over.
     val host = LocalView.current
@@ -277,14 +310,7 @@ fun QeftoSheet(
                 // control isn't cut off. rc3: the page's insets for the pull mark don't apply in a sheet. Part 4 (item 4):
                 // it goes soft at its top and bottom while there's more to scroll, instead of being cut by a line.
                 // 2.1.0 rc3 list part 6: what's in it can close it with its own move ([LocalSheetClose]).
-                CompositionLocalProvider(LocalPullInset provides 0.dp, LocalPullBottomInset provides 0.dp, LocalSheetClose provides { close() }) {
-                    val scroll = scroll ?: rememberScrollState()
-                    Column(
-                        Modifier.weight(1f, fill = false).bleedVertical(PulseRoom).softEdges(scroll).verticalScroll(scroll).padding(vertical = PulseRoom),
-                        verticalArrangement = Arrangement.spacedBy(QeftoSpace.m),
-                        content = content,
-                    )
-                }
+                CompositionLocalProvider(LocalPullInset provides 0.dp, LocalPullBottomInset provides 0.dp, LocalSheetClose provides { close() }) { body() }
                 if (actions != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically) { actions() }
                 }

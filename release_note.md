@@ -1,6 +1,6 @@
 # Qefto 2.1.0 release notes
 
-**2.1.0** (versionCode 370), 2026-12-22. Compared with **2.0.0** (versionCode 351).
+**2.1.0** (versionCode 371), 2026-12-22. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now Qefto.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so Qefto installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: Qefto opens the "PRISM Cloud" channel with the same passphrase and renames it "Qefto Cloud". A phone still on PRISM can't join a Qefto hub (it's told to install Qefto), and the other way round.
 
@@ -20,7 +20,7 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **No minimize for videos.** Back, or the × at the top left, closes the player and stops the video; there's no small floating video box any more. A video still opens in its own shape (wide ones sideways in full screen, others upright), as in 2.0.0. Songs keep their screen and the song bar.
 - **Previous and Next** sit beside play/pause (a double tap still skips 10 seconds), and "Resumed at … · Start over" sits on the time's row. The middle of the video no longer takes a swipe down (it minimized).
 - **Phones pair by proving the code.** Typing a hub's address is now as safe as scanning its QR code, with no fingerprint to compare. The hub also has a name on your network, `qefto.local`, and a new default port, 31125.
-- **Tips.** A short walk the first time you open each side, a small pointer the first time something new is on screen, cards in a few pages, and now and then a tip about something Qefto can do, never for what you already use. Guide takes you there and rings the spot; You → Tips turns them all off.
+- **Tips.** A short walk the first time you open each side, a small pointer the first time something new is on screen, cards in a few pages, and now and then a tip about something Qefto can do, never for what you already use. A tip closes only with its own buttons, and the page behind a walk holds still until then. Guide takes you there and lights the spot; You → Tips turns them all off.
 - **Modern fonts** for Matcha and Murano (their serif titles looked old).
 - **Effects** (You → Style): **Auto** (the default), **High**, **Balanced** or **Basic**. Auto lowers the costly glass effects (live blur, shadows, light edges) when Qefto's frames are slow to draw, the phone runs hot, memory is low or battery saver is on, and raises them again once things are smooth; the other three keep the level you pick. Basic has no live blur anywhere and a plain page without the weave. Auto starts at Balanced on phones whose maker doesn't declare a performance class.
 - **Show the walks again** (You → Tips) brings back each side's first-visit walk.
@@ -28,6 +28,11 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Your cloud is called Qefto Cloud.** Once Qefto opens it, the "PRISM Cloud" channel is renamed "Qefto Cloud" and its description says Qefto. A name or description you gave it yourself stays.
 - **Downloads go to Download/Qefto.** The folder earlier test builds used, Download/QEFTO, is renamed once when Qefto starts, with everything in it; if Android won't allow the rename, Qefto still finds everything in it.
 - **Qefto's labels in your cloud.** What Qefto writes in the channel says qefto (`qefto:key1:`, `qefto:op1:`, files ending in `.qefto`), and the old `prism:` labels are changed in the background, a few seconds apart, once the cloud is open. Old labels are read forever. PRISM 2.0.0 and test builds up to 2.1.0-rc5 read only the old ones, so update every phone that uses the cloud.
+
+- **Free up space shows every file** it can delete from your phone, largest first, each with a tick, its folder and its size. Untick what should stay.
+- **The hub says what it's doing.** Starting and Stopping show as soon as you tap, the hub's sign lights up and goes out with it, and the page no longer freezes while it stops. Wi-Fi advice comes only after the hub has looked for an address.
+- **Send to is one line** in Hub → Share: "Everyone · 3 devices". Tap it to tick who gets the files. With nobody ticked, nothing is sent.
+- **A simpler broadcast page in a browser:** no Up next list beside the video and no select button. The next video still plays, and Repeat and Shuffle are in the player's settings menu.
 
 ### A calmer, more consistent look
 
@@ -64,6 +69,11 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 
 ## Fixed
 
+- **Installed apps sent to a browser** arrive as the app. Qefto deleted its copy as soon as the browser accepted, so Save file saved a small error file. "Sent" now means the browser has saved it.
+- **Stop while receiving from a hub** really stops the download.
+- **Play at a video's end** starts the same video again; it went on to the next one. The picture also keeps its shape under Up next.
+- **Moving a folder into the Safe** no longer leaves empty folders on the phone.
+- **Rows and pages that jumped:** Folder backup when a folder is turned on, the Safe's fingerprint switch, and names at the end of a row slide or fade in place.
 - **A possible crash in Cloud** when a page was opened or scrolled just as an upload finished.
 - **The Safe:** locking it in the instant its list was being saved could have stored that list under a blank key, in Qefto's private storage. A save now holds the right key until it's done, or doesn't happen.
 - **The hub's pages in a browser:** a message no longer covers the "Not encrypted" note, the recipient list shows its arrow in every theme, and the Clipboard's form no longer touches the first item.
@@ -87,7 +97,7 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **The Safe's fingerprint unlock is off until you turn it on** (Safe settings → Unlock with fingerprint). Opening the Safe with its PIN or password no longer turns it on.
 - **Video player:** Back from a video closes it without the song screen flashing, and the page you came from no longer shows beside a sideways video when ⋯ opens.
 - **Cloud → Backup:** one **Backing up** card (it was two, Backing up and Transfers), slimmer, and every file the backup still has to send listed under Waiting, each with its own Stop.
-- **Tips** no longer show over the side picker or a pop-up after you've moved on, and the spotlight fits the tab or card exactly. A stray tap just as a tip appears no longer closes it.
+- **Tips** no longer show over the side picker or a pop-up after you've moved on, and the spotlight fits the tab or card exactly.
 - **Media → Save location:** Pick a folder is gone (Custom path does the same). Choosing the top of internal storage or an SD card saves into a Qefto folder there.
 - **The side picker** no longer switches sides when you hold the logo and let go without sliding, and it opens and folds quickly again.
 - **You → About:** the person icon's head is whole again.
@@ -99,7 +109,7 @@ Download `QEFTO-2.1.0-arm64-v8a.apk` (or the universal APK if you're not sure) a
 
 ## Check your download
 
-SHA-256 of each APK of **2.1.0** (versionCode 370).
+SHA-256 of each APK of **2.1.0** (versionCode 371).
 
 | File | SHA-256 |
 |---|---|

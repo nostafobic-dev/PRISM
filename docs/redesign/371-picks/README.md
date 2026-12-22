@@ -1,6 +1,6 @@
 # 2.1.0 (371): the owner's twelve points, the demo and what was found
 
-The owner's list of 2026-12-22, after testing 2.1.0 (370), and two additions the same day (13 and 14 below). Parts 1 (1, 2, 3, 5, 12, 14), 2 (13, 6) and 3 (9, 10, 11) are done, on `main`; part 4 (4, 7, 8, then the APK) isn't started. **The plan in parts: [NEXT_SESSION.md](../../NEXT_SESSION.md) › 2.1.0 (371) plan.** The decisions: N-370.
+The owner's list of 2026-12-22, after testing 2.1.0 (370), and two additions the same day (13 and 14 below). All four parts are done, on `main`, in 2.1.0 (371): 1 (1, 2, 3, 5, 12, 14), 2 (13, 6), 3 (9, 10, 11) and 4 (4, 7, 8). **The plan in parts: [NEXT_SESSION.md](../../NEXT_SESSION.md) › 2.1.0 (371) plan.** The decisions: N-370.
 
 - `index.html`: the before and after demo of points 4, 9 and 11 (artifact "Qefto fixes: before and after").
 - `tips.html`: the same for the additions, tips and Playback (artifact "Qefto tips and Playback: before and after").

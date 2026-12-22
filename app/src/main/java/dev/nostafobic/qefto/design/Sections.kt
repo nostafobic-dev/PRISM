@@ -152,7 +152,7 @@ fun Unfold(open: Boolean, gap: androidx.compose.ui.unit.Dp = QeftoSpace.m, above
 }
 
 /** How stiff [Unfold]'s spring is: about a third of a second, as the hub's own card opens. */
-private const val UNFOLD_STIFFNESS = 380f
+internal const val UNFOLD_STIFFNESS = 380f
 
 /** rc31: the most of a section row's width its [SectionHeader]/[SectionLabel] value may take; the title keeps the rest. */
 internal const val VALUE_SHARE = 0.5f

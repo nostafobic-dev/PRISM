@@ -3,11 +3,24 @@ package dev.nostafobic.qefto.design
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.triStateToggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -16,9 +29,13 @@ import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /** How long a check takes to draw (beta53, the owner's standards: circle, then tick, about 470 ms). */
@@ -98,6 +115,40 @@ fun RoundTick(state: ToggleableState, modifier: Modifier = Modifier) {
         point(Offset(0.68f, 0.5f), Offset(0.71f, 0.37f)).let { mark.lineTo(it.x, it.y) }
         drawPath(mark, ink.copy(alpha = ink.alpha * p), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
     })
+}
+
+/**
+ * One line of a list where several can be on, ticked anywhere on it (2.1.0, 371): [lead] (an icon or a small picture), its
+ * [name] and [detail], and a [RoundTick]. [cut] is where a name too long for its [lines] is cut. [quiet]: its name and
+ * [lead] step back while it's off, for a list where that means it's left alone.
+ */
+@Composable
+fun TickRow(name: String, detail: String, state: ToggleableState, onClick: () -> Unit, modifier: Modifier = Modifier, lines: Int = 2,
+    cut: TextOverflow = TextOverflow.Ellipsis, quiet: Boolean = false, lead: @Composable () -> Unit) {
+    val view = LocalView.current
+    val source = remember { MutableInteractionSource() }
+    val shape = RoundedCornerShape(QeftoRadius.tile)
+    Row(
+        modifier.fillMaxWidth().heightIn(min = 64.dp).clip(shape)
+            .buttonFeedback(rememberButtonPress(source), shape, QeftoColors.White)
+            .triStateToggleable(state, role = Role.Checkbox, interactionSource = source, indication = null) { QeftoHaptics.select(view); onClick() }
+            .padding(horizontal = QeftoSpace.s, vertical = QeftoSpace.s),
+        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.graphicsLayer { alpha = if (quiet && state == ToggleableState.Off) 0.55f else 1f }) { lead() }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+            QeftoText(name, style = Qefto.type.headline, maxLines = lines, overflow = cut,
+                color = if (quiet && state == ToggleableState.Off) QeftoColors.Muted else Color.Unspecified)
+            Note(detail)
+        }
+        RoundTick(state)
+    }
+}
+
+/** A [TickRow]'s icon, in its round well. */
+@Composable
+fun TickRowIcon(@androidx.annotation.DrawableRes icon: Int) = Box(Modifier.size(40.dp).background(QeftoColors.Well, CircleShape), contentAlignment = Alignment.Center) {
+    QeftoIcon(icon, null, size = 20.dp, tint = QeftoColors.Silver)
 }
 
 /** As long as a picked file's check takes in Files. */

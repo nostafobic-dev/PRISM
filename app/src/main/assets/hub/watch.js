@@ -12,7 +12,6 @@ const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const touch = matchMedia("(hover: none)").matches;
 
 let state = null, items = [], folder = "", view = local?.getItem("qefto-view") || "grid", sortBy = "name", query = "";
-let selecting = false; const selected = new Set();
 let queue = [], index = -1, shuffle = false, loop = false;
 let media = by("video"), wakeLock = null, sleepTimer = null, fadeTimer = null, sleepAtEnd = false, sleepUntil = 0, pollTimer = null;
 let party = null, partyAt = 0;
@@ -156,8 +155,7 @@ function applyParty(next) {
 }
 function enterParty() {
   stage.classList.add("party");
-  by("library").hidden = true; by("upnext").hidden = true;
-  by("theater").hidden = false; by("theater").classList.remove("with-queue");
+  by("library").hidden = true; by("theater").hidden = false;
   by("live-top").hidden = false; by("live-stats").textContent = "";
   closeMenu(); media.playbackRate = 1;
   // The lock screen and media keys can't pause or jump a party either.
@@ -223,7 +221,7 @@ function render() {
     b.addEventListener("click", () => { folder = path; query = ""; by("search").value = ""; render(); });
     crumbs.append(b);
   };
-  add(query ? "Search results" : "All files", "", parts.length === 0);
+  add(query ? "Search results" : items.some(i => i.audio) ? "All files" : "All videos", "", parts.length === 0);
   if (!query) parts.forEach((p, i) => { crumbs.append(el("span", "sep", "›")); add(p, parts.slice(0, i + 1).join("/"), i === parts.length - 1); });
 
   const target = by("files"); target.className = "files " + view; target.replaceChildren();
@@ -242,8 +240,6 @@ function render() {
   for (const item of list) target.append(fileTile(item, list, n++));
   by("empty").hidden = target.childElementCount > 0;
   by("play-all").disabled = list.length === 0;
-  by("selection-bar").hidden = !selecting;
-  by("selection-count").textContent = selected.size + " selected";
   by("as-grid").setAttribute("aria-pressed", view === "grid"); by("as-list").setAttribute("aria-pressed", view === "list");
 }
 
@@ -257,7 +253,6 @@ function fileTile(item, list, n) {
   tile.setAttribute("aria-label", (item.audio ? "Play song " : "Play video ") + item.name);
   tile.style.setProperty("--i", String(Math.min(n, 24)));
   if (queue[index]?.id === item.id) tile.classList.add("playing");
-  if (selected.has(item.id)) tile.classList.add("selected");
   const thumb = el("div", "thumb");
   const glyph = el("span", "kind"); glyph.append(icon(item.audio ? "music" : "film"));
   const img = new Image(); img.alt = ""; img.loading = "lazy"; img.decoding = "async";
@@ -273,16 +268,7 @@ function fileTile(item, list, n) {
   text.append(el("div", "name", item.name));
   text.append(el("div", "meta", [query && item.folder ? item.folder : "", fmtSize(item.size), ext(item.name).toUpperCase()].filter(Boolean).join(" · ")));
   tile.append(thumb, text, el("span", "dur", item.durationMs > 0 ? fmtTime(item.durationMs / 1000) : ""));
-  if (selecting) { const check = el("span", "check"); check.append(icon("check")); tile.append(check); tile.setAttribute("aria-pressed", selected.has(item.id)); }
-  const open = () => {
-    if (selecting) {
-      selected.has(item.id) ? selected.delete(item.id) : selected.add(item.id);
-      tile.classList.toggle("selected", selected.has(item.id)); tile.setAttribute("aria-pressed", selected.has(item.id));
-      by("selection-count").textContent = selected.size + " selected";
-      return;
-    }
-    playList(list, list.indexOf(item));
-  };
+  const open = () => playList(list, list.indexOf(item));
   tile.addEventListener("click", open);
   tile.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
   return tile;
@@ -295,15 +281,7 @@ by("sort").addEventListener("click", e => openMenu(e.currentTarget, [
     ({label, checked: sortBy === k, action: () => { sortBy = k; render(); }})),
 ], {below: true}));
 for (const [button, mode] of [["as-grid", "grid"], ["as-list", "list"]]) by(button).addEventListener("click", () => { view = mode; local?.setItem("qefto-view", mode); render(); });
-function setSelecting(on) { selecting = on; selected.clear(); by("select").setAttribute("aria-pressed", on); render(); }
-by("select").addEventListener("click", () => setSelecting(!selecting));
-by("select-clear").addEventListener("click", () => setSelecting(false));
 by("play-all").addEventListener("click", () => playList(visible(), 0));
-by("play-selected").addEventListener("click", () => {
-  const list = items.filter(i => selected.has(i.id));
-  if (!list.length) return toast("Choose files first.");
-  setSelecting(false); playList(list, 0);
-});
 
 // ---------- menus ----------
 let menuFor = null;
@@ -363,7 +341,7 @@ function load(i) {
   by("poster").hidden = !audio;
   by("media-error").hidden = true;
   by("now-title").textContent = item.name;
-  by("now-sub").textContent = (i + 1) + " of " + queue.length + (item.folder ? " · " + item.folder : "");
+  nowSub(item);
   by("poster-title").textContent = item.name;
   by("poster-sub").textContent = [item.folder, ext(item.name).toUpperCase()].filter(Boolean).join(" · ");
   by("subtitle").textContent = "Now playing · " + item.name;
@@ -388,11 +366,14 @@ function load(i) {
   }, {once: true});
   media.play().catch(() => {});
   sessionMetadata(item);
-  renderQueue(); render();
+  render();
   wake();
   if (by("theater").getBoundingClientRect().top < 0 || by("theater").getBoundingClientRect().top > innerHeight * .5)
     by("theater").scrollIntoView({behavior: reduced ? "auto" : "smooth", block: "start"});
 }
+
+/** Where [item] is in what plays: "2 of 9", and its folder. */
+function nowSub(item) { by("now-sub").textContent = (index + 1) + " of " + queue.length + (item.folder ? " · " + item.folder : ""); }
 
 /** Cover art: the poster for songs, and the page's ambient light tinted by it. */
 function artwork(item, audio) {
@@ -417,25 +398,6 @@ function tint(img) {
     amb.style.background = `radial-gradient(50% 45% at 30% 20%, rgba(${r},${gg},${b},.55), transparent 70%), radial-gradient(45% 40% at 80% 70%, rgba(${b},${r},${gg},.25), transparent 70%)`;
     amb.classList.add("on");
   } catch {}
-}
-
-function renderQueue() {
-  const panel = by("upnext"), list = by("upnext-list");
-  const show = queue.length > 1 && !liveMode;
-  panel.hidden = !show; by("theater").classList.toggle("with-queue", show);
-  if (!show) return;
-  by("upnext-count").textContent = (index + 1) + " / " + queue.length;
-  list.replaceChildren();
-  queue.forEach((item, i) => {
-    const li = el("li"); if (i === index) li.classList.add("current");
-    li.append(el("span", "n", i === index ? "▶" : String(i + 1)));
-    const mini = el("span", "mini"); mini.append(icon(item.audio ? "music" : "film"));
-    const img = new Image(); img.alt = ""; img.loading = "lazy"; img.onload = () => { mini.replaceChildren(img); }; img.src = thumbUrl(item);
-    li.append(mini, el("span", "t", item.name), el("span", "d", item.durationMs > 0 ? fmtTime(item.durationMs / 1000) : ""));
-    li.addEventListener("click", () => load(i));
-    list.append(li);
-  });
-  list.children[index]?.scrollIntoView({block: "nearest"});
 }
 
 const key = item => "qefto-pos:" + id + ":" + item.id;
@@ -641,14 +603,12 @@ by("settings").addEventListener("click", e => {
     ...(touch ? [] : [{divider: true}, {label: "Keyboard shortcuts", icon: "keyboard", value: "?", action: () => by("keys").showModal()}]),
   ]);
 });
-function toggleLoop() { loop = !loop; media.loop = loop && queue.length === 1; by("loop").setAttribute("aria-pressed", loop); toast(loop ? "Repeat on" : "Repeat off", "repeat"); }
+function toggleLoop() { loop = !loop; media.loop = loop && queue.length === 1; toast(loop ? "Repeat on" : "Repeat off", "repeat"); }
 function toggleShuffle() {
-  shuffle = !shuffle; by("shuffle").setAttribute("aria-pressed", shuffle);
-  if (shuffle && queue.length > 1) { const current = queue.splice(index, 1)[0]; queue.sort(() => Math.random() - .5); queue.unshift(current); index = 0; renderQueue(); }
+  shuffle = !shuffle;
+  if (shuffle && queue.length > 1) { const current = queue.splice(index, 1)[0]; queue.sort(() => Math.random() - .5); queue.unshift(current); index = 0; nowSub(current); }
   toast(shuffle ? "Shuffle on" : "Shuffle off", "shuffle");
 }
-by("loop").addEventListener("click", toggleLoop);
-by("shuffle").addEventListener("click", toggleShuffle);
 // Tracks (beta10): subtitles off, the phone's subtitle file, one loaded from this device (SRT or VTT), and audio
 // languages where the browser can switch them (Safari; most browsers play the default one only).
 const subPicker = document.createElement("input");
@@ -881,7 +841,7 @@ window.addEventListener("pagehide", savePosition);
 function startLive(data) {
   liveMode = true;
   by("library").hidden = true; by("party").hidden = true;
-  by("theater").hidden = false; by("upnext").hidden = true; by("theater").classList.remove("with-queue");
+  by("theater").hidden = false;
   stage.classList.add("live"); stage.classList.remove("audio", "paused");
   by("video").hidden = true; by("poster").hidden = true;
   by("live").hidden = false; by("live-top").hidden = false;
