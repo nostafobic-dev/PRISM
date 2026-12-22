@@ -114,6 +114,7 @@ Codex and Claude sessions may overlap. This log is how they stay in step, and ho
 
 ### Entries
 
+- 2026-12-22 17:24 UTC · `01U8AQVmwgfbSB7bdLXmpp4E` · 2.1.0 (371) · **Part 2 started** (tips: 13, 6). Taken here: `Tips.kt`, `design/TipKit.kt`, `AppChrome.kt`, `TipGuardTest` and the other tip tests.
 - 2026-12-22 17:10 UTC · `01U8AQVmX6Ys8kQB6t2QpSQo` · 2.1.0 (371) · **Part 1 done** (M429 the code, M430 this handoff). Full suite **1073 tests, 0 failures, 1 skipped**; `:app:lintDebug` passes. No APK, no version bump. No file is half-done; the files taken below are free again. **Next: part 2 (tips: 13, 6), in a new session.**
 - 2026-12-22 16:51 UTC · `01U8AQVmX6Ys8kQB6t2QpSQo` · 2.1.0 (371) · **Part 1's code is in** (M429: points 1, 2, 3, 5, 12, 14; N-371). 175 focused tests pass; **the full suite and lint are still running**, their results and the handoff come in the next commit. If this session ends before that: run both, then write the handoff.
 - 2026-12-22 16:17 UTC · `01U8AQVmX6Ys8kQB6t2QpSQo` · 2.1.0 (371) · **Part 1 started** (the player and the small jumps: 1, 2, 3, 5, 12, 14). Taken here: `JobsMark.kt`, `CloudBackupPage.kt`, `design/Sections.kt`, `CloudSafeScreens.kt`, `PlayerActivity.kt`, `UpNext.kt`, `PlayerUi.kt`, `design/Sheet.kt`.
