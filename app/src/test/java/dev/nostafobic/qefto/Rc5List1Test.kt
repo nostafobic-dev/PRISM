@@ -253,7 +253,7 @@ class Rc5List1Test {
                         Box(Modifier.fillMaxSize().background(page)) {
                             Box(Modifier.offset(40.dp, 200.dp).size(240.dp, 100.dp).tipAnchor("card", RoundedCornerShape(28.dp)).background(spot))
                             Box(Modifier.offset(152.dp, 668.dp).size(96.dp, 64.dp).tipAnchor("${TAB_SPOT}clean", RoundedCornerShape(50)).background(spot))
-                            TipLayer(anchors, null, sceneWalk, onBubbleDone = {}, onWalk = { sceneWalk = it })
+                            TipLayer(anchors, sceneWalk, onWalk = { sceneWalk = it })
                         }
                     }
                 }
@@ -320,7 +320,7 @@ class Rc5List1Test {
                             Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 140.dp).fillMaxWidth().size(0.dp, 132.dp)
                                 .tipAnchor("files.storage", RoundedCornerShape(28.dp)).background(QeftoColors.Surface, RoundedCornerShape(28.dp)))
                             GlassTabBar(tabs, "files", {}, Modifier.align(Alignment.BottomCenter).padding(24.dp).fillMaxWidth())
-                            TipLayer(anchors, null, walk, onBubbleDone = {}, onWalk = { walk = it })
+                            TipLayer(anchors, walk, onWalk = { walk = it })
                         }
                     }
                 }

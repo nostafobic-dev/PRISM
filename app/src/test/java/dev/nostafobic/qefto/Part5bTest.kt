@@ -197,15 +197,16 @@ class Part5bTest {
 
     @Test fun theKitInOrchid() = kit(QeftoLooks.Orchid, "part5b-kit-orchid")
 
+    /** 2.1.0 (371): a floating tip is a walk of one step on the same spotlight, with no ✕ and no dots. */
     @Test fun aFloatingTipPointsAtItsSpotAndGoes() {
         val anchors = TipAnchors()
-        var bubble by mutableStateOf<PageTip?>(PageTip("p", TipStep("spot", "Storage at a glance", "How much of this phone is used and free."), TipKind.Info))
+        var walk by mutableStateOf<TipWalk?>(TipWalk("p", listOf(TipStep("spot", "Storage at a glance", "How much of this phone is used and free.", TipKind.Info))))
         compose.setContent {
             QeftoTheme(look = QeftoLooks.Linen) {
                 CompositionLocalProvider(LocalTipAnchors provides anchors) {
                     Box(Modifier.fillMaxSize().qeftoField()) {
                         Box(Modifier.offset(32.dp, 160.dp).size(240.dp, 96.dp).tipAnchor("spot").background(QeftoColors.Surface, RoundedCornerShape(24.dp)))
-                        TipLayer(anchors, bubble, null, onBubbleDone = { bubble = null }, onWalk = {})
+                        TipLayer(anchors, walk, onWalk = { walk = it })
                     }
                 }
             }
@@ -213,10 +214,12 @@ class Part5bTest {
         compose.waitForIdle()
         assertNotNull(anchors.of("spot"))
         compose.onNodeWithText("Storage at a glance").assertExists()
+        compose.onNodeWithContentDescription("Close tip").assertDoesNotExist()
         save(shot(), "part5b-bubble")
         compose.onNodeWithText("Got it").performClick()
         compose.waitForIdle()
-        assertNull(bubble)
+        assertNull(walk)
+        compose.onNodeWithText("Storage at a glance").assertDoesNotExist()
     }
 
     @Test fun aSpotlightWalksItsStepsPassesOverAMissingSpotAndSkips() {
@@ -229,7 +232,7 @@ class Part5bTest {
                     Box(Modifier.fillMaxSize().qeftoField()) {
                         Box(Modifier.offset(24.dp, 120.dp).size(300.dp, 110.dp).tipAnchor("a").background(QeftoColors.Surface, RoundedCornerShape(28.dp)))
                         Box(Modifier.align(Alignment.BottomEnd).padding(24.dp).size(64.dp).tipAnchor("c").background(QeftoColors.Surface, RoundedCornerShape(32.dp)))
-                        TipLayer(anchors, null, walk, onBubbleDone = {}, onWalk = { walk = it })
+                        TipLayer(anchors, walk, onWalk = { walk = it })
                     }
                 }
             }

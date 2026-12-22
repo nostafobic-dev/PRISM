@@ -390,7 +390,7 @@ private fun SendBarPill(modifier: Modifier = Modifier, content: @Composable andr
         Modifier.fillMaxWidth().height(68.dp)
             // rc11.1: in glass themes the bar is see-through, so its shadow is drawn outside it only.
             .glassShadow(SendPill, 18.dp, 6.dp, Color(0x2E000000))
-            .glass(SendPill, Qefto.glass, raised = false).then(modifier).padding(6.dp),
+            .glass(SendPill, Qefto.glass, solid = dev.nostafobic.qefto.design.floatsSolid(), raised = false).then(modifier).padding(6.dp),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically,
     ) { content() }
 }

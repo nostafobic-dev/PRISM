@@ -110,7 +110,7 @@ class Rc3List5Test {
                             Box(Modifier.padding(start = QeftoSpace.l, end = QeftoSpace.l, top = 140.dp).fillMaxWidth().height(132.dp)
                                 .tipAnchor("files.storage", RoundedCornerShape(28.dp)).background(QeftoColors.Surface, RoundedCornerShape(28.dp)))
                             GlassTabBar(tabs, "files", {}, Modifier.align(Alignment.BottomCenter).padding(24.dp).fillMaxWidth())
-                            TipLayer(anchors, null, walk, onBubbleDone = {}, onWalk = { walk = it })
+                            TipLayer(anchors, walk, onWalk = { walk = it })
                         }
                     }
                 }

@@ -1,9 +1,7 @@
 package dev.nostafobic.qefto
 
 import android.content.Context
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,13 +20,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
@@ -37,17 +32,18 @@ import dev.nostafobic.qefto.design.TipAction
 import dev.nostafobic.qefto.design.FollowTipSpot
 import dev.nostafobic.qefto.design.TipAnchors
 import dev.nostafobic.qefto.design.TipBody
-import dev.nostafobic.qefto.design.TipBubble
 import dev.nostafobic.qefto.design.TipInline
 import dev.nostafobic.qefto.design.TipKind
+import dev.nostafobic.qefto.design.SpotRoom
+import dev.nostafobic.qefto.design.SpotTip
 import dev.nostafobic.qefto.design.TipSpotlight
+import dev.nostafobic.qefto.design.blockTouches
+import dev.nostafobic.qefto.design.rememberTipReady
 import dev.nostafobic.qefto.cloud.knownIndex
 import dev.nostafobic.qefto.ui.shell.Destination
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 /*
  * 2.0.1 part 5 (the owner's item 12): tips. Now and then a small card rises above the tab bar with one thing QEFTO can
@@ -70,11 +66,11 @@ internal sealed interface TipGuide {
 /** How the tab bars name their tabs for tips ([dev.nostafobic.qefto.design.tipAnchor]: "tab:" + the route). */
 internal const val TAB_SPOT = "tab:"
 
-/** One spotlight step: the spot it rings ([dev.nostafobic.qefto.design.tipAnchor]'s name) and what it says. */
-internal data class TipStep(val anchor: String, val title: String, val text: String)
+/** One tip over the page: the spot it's on ([dev.nostafobic.qefto.design.tipAnchor]'s name) and what it says. */
+internal data class TipStep(val anchor: String, val title: String, val text: String, val kind: TipKind = TipKind.Feature)
 
 /** A floating tip shown the first time its spot is on screen. */
-internal data class PageTip(val id: String, val step: TipStep, val kind: TipKind = TipKind.Info)
+internal data class PageTip(val id: String, val step: TipStep)
 
 /** What a tip needs to know about the phone and QEFTO, read when one is picked ([Tips.facts]). */
 internal data class TipFacts(
@@ -119,8 +115,6 @@ internal object Tips {
     const val SECOND = "backup"
     /** At most one tip in this long (one a day, give or take when QEFTO is opened). */
     const val GAP_MS = 20 * 60 * 60 * 1000L
-    /** How long QEFTO is open before a tip may come (a quick share or a notification's tap gets none). */
-    const val DELAY_MS = 4_000L
 
     /** The owner's list (2.0.1 part 5, sent for their review first; 2.0.1 part 5b: titles, marks, spotlights and more tips). */
     val all: List<Tip> = listOf(
@@ -237,10 +231,42 @@ internal object Tips {
 
     /** 2.0.1 part 5b: a floating tip the first time a spot is on screen (once each). */
     val pages: List<PageTip> = listOf(
-        PageTip("pageBackup", TipStep("cloud.backup", "Folder backup", "Turn a folder on and its new files go to your cloud by themselves, each only once."), TipKind.Info),
-        PageTip("pageFreeUp", TipStep("cloud.freeUp", "Free up space", "Deletes phone files that already have an exact copy in your cloud. Bring back returns them."), TipKind.Info),
-        PageTip("pageAlbums", TipStep("images.albums", "Albums", "Qefto can sort your photos into albums by what's in them. Have a look."), TipKind.Simple),
+        PageTip("pageBackup", TipStep("cloud.backup", "Folder backup", "Turn a folder on and its new files go to your cloud by themselves, each only once.", TipKind.Info)),
+        PageTip("pageFreeUp", TipStep("cloud.freeUp", "Free up space", "Deletes phone files that already have an exact copy in your cloud. Bring back returns them.", TipKind.Info)),
+        PageTip("pageAlbums", TipStep("images.albums", "Albums", "Qefto can sort your photos into albums by what's in them. Have a look.", TipKind.Simple)),
     )
+
+    /**
+     * 2.1.0 (371, N-372): how turning sides works, the first step of a new phone's first walk (it was a hint of its own,
+     * drawn half a second before the walk's wait began). Seen when `Preferences.sideHint` says so, as the hint was.
+     */
+    val turning = TipStep("top.side", "Turn Qefto's sides", "Hold the logo to see Media, Hub, Cloud and Files. Slide onto one and let go.")
+
+    /** [turning]'s mark in [TipWalk.marks]. */
+    const val TURNING = "turning"
+
+    /**
+     * 2.1.0 (371, N-370 (7)): everything due on [side] now, as one walk so they come in one go, or null: [turning] while it's
+     * [untaught], the side's walk on its first visit (once its first spot is [there]), then the floating tips whose spots
+     * are [inView]. A walk whose first spot isn't there (Files before it may see the files) comes once it is: until then
+     * it's due alone, to wait for.
+     */
+    fun due(side: dev.nostafobic.qefto.ui.shell.Side, seen: Set<String>, untaught: Boolean, there: (String) -> Boolean, inView: (String) -> Boolean): TipWalk? {
+        val id = "$WALK${side.name}"
+        val own = walks[side].orEmpty().takeIf { id !in seen }.orEmpty()
+        val ready = own.isNotEmpty() && there(own.first().anchor)
+        val steps = mutableListOf<TipStep>()
+        val marks = mutableSetOf<String>()
+        if (untaught) { steps += turning; marks += TURNING }
+        if (ready) { steps += own; marks += id }
+        pages.filter { p -> p.id !in seen && steps.none { it.anchor == p.step.anchor } && inView(p.step.anchor) }
+            .forEach { steps += it.step; marks += it.id }
+        return when {
+            steps.isNotEmpty() -> TipWalk(marks.joinToString("+"), steps, marks = marks)
+            own.isNotEmpty() -> TipWalk(id, own, marks = setOf(id))
+            else -> null
+        }
+    }
 
     fun of(id: String): Tip? = all.firstOrNull { it.id == id }
 
@@ -253,13 +279,15 @@ internal object Tips {
      * again while another fits.
      */
     fun choose(tips: List<Tip>, facts: TipFacts, book: TipBook, launch: Int, now: Long, random: kotlin.random.Random = kotlin.random.Random): Tip? {
-        if (launch < 2) return null
-        if (book.last > 0 && now - book.last in 0 until GAP_MS) return null
+        if (launch < 2 || tooSoon(book, now)) return null
         val open = tips.filter { it.id !in book.never && it.id !in book.used && it.fits(facts) && !it.done(facts) }
         if (launch == 2) open.firstOrNull { it.id == SECOND }?.let { return it }
         val fresh = open.filter { it.id != book.lastId }.ifEmpty { open }
         return if (fresh.isEmpty()) null else fresh[random.nextInt(fresh.size)]
     }
+
+    /** Whether the last tip was less than [GAP_MS] ago. */
+    fun tooSoon(book: TipBook, now: Long): Boolean = book.last > 0 && now - book.last in 0 until GAP_MS
 
     private fun prefs(context: Context) = context.getSharedPreferences("qefto.tips", Context.MODE_PRIVATE)
 
@@ -300,10 +328,12 @@ internal object Tips {
         return seenState.asStateFlow()
     }
 
-    fun markSeen(context: Context, id: String) {
+    fun markSeen(context: Context, id: String) = markSeen(context, setOf(id))
+
+    fun markSeen(context: Context, ids: Set<String>) {
         val now = seen(context).value.orEmpty()
-        if (id in now) return
-        val next = now + id
+        if (now.containsAll(ids)) return
+        val next = now + ids
         prefs(context.applicationContext).edit().putStringSet("seen", next).apply()
         seenState.value = next
     }
@@ -326,7 +356,7 @@ internal object Tips {
     const val WALK = "walk:"
 
     /** Lets go of what's held in memory (a fresh start: tests; clearing QEFTO's data does the rest). */
-    internal fun forget() { seenState.value = null; onState.value = null; saying.value = null }
+    internal fun forget() { seenState.value = null; onState.value = null; saying.value = null; considered = false; launchNumber = 0 }
 
     /** A moment's tip waiting to be said ([moments]); the frame shows it when it's quiet. */
     val saying = MutableStateFlow<Tip?>(null)
@@ -395,27 +425,19 @@ internal object Tips {
 /**
  * The tip card (2.0.1 part 5; 2.0.1 part 5b: the owner's design): the tip's mark, its title and words, ✕ (Later) in the
  * corner, then Never show and Guide (or Got it). A moment's tip ([Tips.moments]) has Got it only. It rises above the tab
- * bar like the mini player; a sideways swipe sends it off (as Later).
+ * bar like the mini player. 2.1.0 (371, N-370 (9)): only its buttons close it (no swipe, no timer), and they answer once
+ * it's up ([rememberTipReady]). It's solid: it floats over the page with nothing blurred under it.
  */
 @Composable
 internal fun TipCard(tip: Tip, text: String, onLater: () -> Unit, onNever: () -> Unit, onGuide: () -> Unit, modifier: Modifier = Modifier) {
-    val slide = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
+    val ready = rememberTipReady(tip.id)
     val moment = Tips.moments.any { it.id == tip.id }
     Column(modifier.fillMaxWidth()
-        .graphicsLayer { translationX = slide.value; alpha = (1f - abs(slide.value) / (size.width.coerceAtLeast(1f) * 0.8f)).coerceIn(0f, 1f) }
-        .pointerInput(Unit) {
-            detectHorizontalDragGestures(
-                onDragEnd = {
-                    if (abs(slide.value) > size.width * 0.3f) scope.launch {
-                        slide.animateTo(if (slide.value > 0) size.width.toFloat() else -size.width.toFloat(), spring(stiffness = 600f)); onLater()
-                    } else scope.launch { slide.animateTo(0f, spring(dampingRatio = 1f, stiffness = 500f)) }
-                },
-                onDragCancel = { scope.launch { slide.animateTo(0f) } },
-            ) { change, dx -> change.consume(); scope.launch { slide.snapTo(slide.value + dx) } }
-        }
+        .blockTouches { !ready.value }
+        // Touches on the card stay on it, not on the page behind.
+        .pointerInput(Unit) { detectTapGestures { } }
         .semantics { paneTitle = "Tip" }
-        .glass(RoundedCornerShape(QeftoRadius.tile), Qefto.glass)
+        .glass(RoundedCornerShape(QeftoRadius.tile), Qefto.glass, solid = true)
         .padding(start = QeftoSpace.l, end = QeftoSpace.xs, top = QeftoSpace.m, bottom = QeftoSpace.xs)) {
         TipBody(tip.kind, tip.title, text, onClose = onLater, closeLabel = if (moment) "Close tip" else "Later") {
             if (!moment) TipAction("Never show", onNever, strong = false)
@@ -435,8 +457,12 @@ internal fun InlineTip(id: String, kind: TipKind, title: String, text: String, m
     TipInline(kind, title, text, onClose = { Tips.closeInline(context, id); open = false }, modifier, action, onAction)
 }
 
-/** A spotlight walk under way (a side's first visit, or Guide's spot): its steps and which one shows. */
-internal data class TipWalk(val id: String, val steps: List<TipStep>, val at: Int = 0, val patience: Long = 700) {
+/**
+ * The tips over the page, one after the other (a side's first visit, floating tips, or Guide's spot): its steps, which one
+ * shows, how long a step waits for a spot that isn't there ([patience]) and what's seen once it's over ([marks]).
+ */
+internal data class TipWalk(val id: String, val steps: List<TipStep>, val at: Int = 0, val patience: Long = TIP_HOLD_MS,
+    val marks: Set<String> = emptySet()) {
     fun next(): TipWalk? = if (at + 1 < steps.size) copy(at = at + 1) else null
 }
 
@@ -449,42 +475,27 @@ internal fun rememberKeyboardUp(): State<Boolean> {
 }
 
 /**
- * The layer over the app for the spotlight and the floating tips (2.0.1 part 5b), at the window's corner so the spots'
- * places line up. A step whose spot isn't on screen is passed over; a floating tip goes when its spot does.
+ * The layer over the app for the tips that point at a spot (2.0.1 part 5b), at the window's corner so the spots' places
+ * line up. A step whose spot isn't on screen is passed over. 2.1.0 (371, N-372): floating tips are a walk of one step, on
+ * the same spotlight, so the card they're on can't be moved.
  */
 @Composable
-internal fun TipLayer(anchors: TipAnchors, bubble: PageTip?, walk: TipWalk?, onBubbleDone: () -> Unit, onWalk: (TipWalk?) -> Unit,
-    quiet: Boolean = true) {
+internal fun TipLayer(anchors: TipAnchors, walk: TipWalk?, onWalk: (TipWalk?) -> Unit, quiet: Boolean = true) {
     // 2.1.0 (owner after rc13, a walk's Queue tip over the sides menu): a tip waits, out of sight, while something else is
     // over the app (the sides menu, a pop-up, the hub's or the jobs' window; the keyboard, N-369), and shows again once
     // it's gone.
     val typing by rememberKeyboardUp()
     if (!quiet || typing) return
-    // 2.1.0 (owner after rc13): its spot is measured again while whatever holds it still moves (TipAnchors.refresh).
-    (walk?.let { it.steps[it.at].anchor } ?: bubble?.step?.anchor)?.let { androidx.compose.runtime.key(it) { FollowTipSpot(anchors, it) } }
-    if (walk != null) {
-        val step = walk.steps[walk.at]
-        val rect = anchors.of(step.anchor)
-        if (rect != null) {
-            androidx.compose.runtime.key(walk.id, walk.at) {
-                // The owner's rc5 list, item 3: the hole is the spot itself, in its own shape (a tab's is the pill it
-                // lights in; it was a 56 dp circle, rc3 list item 15).
-                TipSpotlight(rect, walk.at, walk.steps.size, step.title, step.text, onNext = { onWalk(walk.next()) }, onSkip = { onWalk(null) },
-                    shape = anchors.shapeOf(step.anchor))
-            }
-        } else LaunchedEffect(walk) { delay(walk.patience); if (anchors.of(step.anchor) == null) onWalk(walk.next()) }
-        return
+    val step = walk?.let { it.steps[it.at] }
+    if (step != null) {
+        // 2.1.0 (owner after rc13): its spot is measured again while whatever holds it still moves (TipAnchors.refresh).
+        androidx.compose.runtime.key(step.anchor) { FollowTipSpot(anchors, step.anchor) }
+        if (anchors.of(step.anchor) == null) LaunchedEffect(walk) { delay(walk.patience); if (anchors.of(step.anchor) == null) onWalk(walk.next()) }
     }
-    if (bubble == null) return
-    val rect = anchors.of(bubble.step.anchor)
-    if (rect == null) {
-        LaunchedEffect(bubble) { delay(300); if (anchors.of(bubble.step.anchor) == null) onBubbleDone() }
-        return
-    }
-    androidx.compose.runtime.key(bubble.id) {
-        TipBubble(rect, keepClear = 96.dp) {
-            TipBody(bubble.kind, bubble.step.title, bubble.step.text, onClose = onBubbleDone) { TipAction("Got it", onBubbleDone, kind = bubble.kind) }
-        }
-    }
-    LaunchedEffect(bubble) { delay(15_000); onBubbleDone() }
+    // The owner's rc5 list, item 3: the hole is the spot itself, in its own shape (a tab's is the pill it lights in; it was
+    // a 56 dp circle, rc3 list item 15).
+    val gap = with(LocalDensity.current) { QeftoSpace.l.toPx() }
+    TipSpotlight(anchors, step?.let { SpotTip(it.anchor, it.title, it.text, it.kind, walk.at, walk.steps.size, walk.id) },
+        onNext = { onWalk(walk?.next()) }, onSkip = { onWalk(null) },
+        room = { SpotRoom(anchors.of(Tips.turning.anchor)?.bottom ?: Float.NEGATIVE_INFINITY, anchors.topOf(TAB_SPOT) ?: Float.POSITIVE_INFINITY, gap) })
 }

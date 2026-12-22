@@ -3,7 +3,6 @@ package dev.nostafobic.qefto
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
@@ -12,7 +11,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,7 +33,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
@@ -51,7 +48,6 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.positionInRoot
@@ -80,7 +76,6 @@ import dev.nostafobic.qefto.design.ErrorNote
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.accountRing
-import dev.nostafobic.qefto.design.blockTouches
 import dev.nostafobic.qefto.design.swipeShown
 import dev.nostafobic.qefto.design.swipeToSwitch
 import dev.nostafobic.qefto.design.QeftoIcon
@@ -257,8 +252,8 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
     // beta27: icons that fly to where an action's result went.
     val fly = remember { dev.nostafobic.qefto.design.FlyFx() }
     // 2.0.1 part 5 (the owner's item 12): tips (Tips.kt). One is considered per run of QEFTO: none on the first launch,
-    // the backup tip on the second, then at most one a day, once QEFTO has been open a few seconds and nothing else is
-    // asking for attention (You, the tour, the side hint, the picture viewer, something playing).
+    // the backup tip on the second, then at most one a day, while nothing else is asking for attention (You, the tour, the
+    // picture viewer, something playing).
     val tipsOn by remember { Tips.on(context) }.collectAsState()
     var tip by remember { mutableStateOf<Tip?>(null) }
     var tipWords by remember { mutableStateOf("") }
@@ -266,8 +261,9 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
     // Guide's spot) and the floating tip on screen. One tip of any kind at a time; a launch with a walk or a floating
     // tip gets no tip card too.
     val tipAnchors = remember { dev.nostafobic.qefto.design.TipAnchors() }
-    var tipWalk by remember { mutableStateOf<TipWalk?>(null) }
-    var pageTip by remember { mutableStateOf<PageTip?>(null) }
+    // 2.1.0 (371, N-372): when they come and what holds the page for them (TipStage.kt).
+    val tips = remember { TipStage(tipAnchors) }
+    var momentTip by remember { mutableStateOf<Tip?>(null) }
     var autoTipped by remember { mutableStateOf(false) }
     val tipsSeen by remember { Tips.seen(context) }.collectAsState()
     // 2.1.0 (owner after rc13, the Media walk's Queue tip over the sides menu): something over the app. A tip doesn't
@@ -277,61 +273,46 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
         themeGrow.running || dev.nostafobic.qefto.design.SheetStack.showing
     // 2.1.0 (370, N-369): nor while the keyboard is up (a stray tap in the link box), which would cover a tip over the tabs.
     val typing = rememberKeyboardUp()
-    fun tipQuiet() = tipsOn == true && !tipCovered() && !typing.value && !playing && prefs.toured && prefs.sideHint
+    fun tipQuiet() = tipsOn == true && !tipCovered() && !typing.value && !playing && prefs.toured
+    // A side's first visit walks through it; a spot seen for the first time gets its floating tip. Each once, ever.
+    StageTips(tips, dev.nostafobic.qefto.ui.shell.FACE_SPOT + side.key, typing = { typing.value }, due = {
+        if (!tipQuiet()) null
+        else Tips.due(Destination.fromRoute(route).side, tipsSeen.orEmpty(), untaught = !prefs.sideHint, there = { tipAnchors.of(it) != null }, inView = tips::inView)
+    }) { autoTipped = true }
+    fun tipWalked(next: TipWalk?) {
+        val over = tips.walk
+        // What a walk showed counts as seen once it's over, so one cut off half-way (Qefto closed under it) comes again.
+        if (next == null && over != null) {
+            if (Tips.TURNING in over.marks) store.setPreferences { it.copy(sideHint = true) }
+            Tips.markSeen(context, over.marks - Tips.TURNING)
+        }
+        tips.walk = next
+    }
+    // The page under a tip changed by itself (a notification's tap, a shared link): its walk goes, not seen yet.
+    LaunchedEffect(page) { tips.walk = null }
     LaunchedEffect(Unit) {
-        if (!Tips.considerOnce()) return@LaunchedEffect
         val launch = Tips.launched(context)
-        if (launch < 2) return@LaunchedEffect
-        kotlinx.coroutines.delay(Tips.DELAY_MS)
-        androidx.compose.runtime.snapshotFlow { tipQuiet() && tipWalk == null && pageTip == null }.first { it }
-        if (autoTipped) return@LaunchedEffect
+        // A shared link's or a notification's tap wants its page, not a tip.
+        if (incoming.utility || incoming.link != null || !Tips.considerOnce()) return@LaunchedEffect
+        if (launch < 2 || Tips.tooSoon(Tips.book(context), System.currentTimeMillis())) return@LaunchedEffect
         val facts = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Tips.facts(context, store) }
+        androidx.compose.runtime.snapshotFlow { tipQuiet() && tips.walk == null && tips.due() == null }.first { it }
+        if (autoTipped) return@LaunchedEffect
         val book = Tips.book(context)
         val chosen = Tips.choose(Tips.all, facts, book, launch, System.currentTimeMillis()) ?: return@LaunchedEffect
         Tips.shown(context, chosen)
         tipWords = Tips.words(chosen, book)
         tip = chosen
     }
-    // Left alone, a tip goes after a while, as Later (it comes back another day in other words).
-    LaunchedEffect(tip) { tip?.let { t -> kotlinx.coroutines.delay(25_000); if (t !in Tips.moments) Tips.later(context, t); tip = null } }
-    LaunchedEffect(tipsOn) { if (tipsOn == false) { tip = null; tipWalk = null; pageTip = null } }
-    // A side's first visit walks through it; a spot seen for the first time gets its floating tip. Each once, ever, and
-    // only once the page has settled with the spot on screen.
-    LaunchedEffect(side) {
-        androidx.compose.runtime.snapshotFlow {
-            if (!tipQuiet() || tip != null || tipWalk != null || pageTip != null) null else {
-                val seen = tipsSeen.orEmpty()
-                val steps = Tips.walks[side]
-                val walkId = "${Tips.WALK}${side.name}"
-                if (steps != null && walkId !in seen && tipAnchors.of(steps.first().anchor) != null) TipWalk(walkId, steps)
-                else Tips.pages.firstOrNull { it.id !in seen && tipAnchors.of(it.step.anchor) != null }
-            }
-        }.collectLatest { next ->
-            if (next == null) return@collectLatest
-            kotlinx.coroutines.delay(1_200)
-            // 2.1.0 (owner after rc13): what changed in the wait is asked again (the spot measured where it is now, the
-            // app still quiet), not taken from before it.
-            val spot = when (next) { is TipWalk -> next.steps.first().anchor; is PageTip -> next.step.anchor; else -> return@collectLatest }
-            tipAnchors.refresh(spot)
-            if (!tipQuiet() || tip != null || tipWalk != null || pageTip != null || tipAnchors.of(spot) == null) return@collectLatest
-            autoTipped = true
-            when (next) {
-                is TipWalk -> { Tips.markSeen(context, next.id); tipWalk = next }
-                is PageTip -> { Tips.markSeen(context, next.id); pageTip = next }
-            }
-        }
-    }
-    // A moment's tip (all set, heads up) once its moment comes, after the toast that usually comes with it.
+    LaunchedEffect(tipsOn) { if (tipsOn == false) { tip = null; momentTip = null; tips.walk = null; tips.wanted = null } }
+    // A moment's tip (all set, heads up) as its moment comes; over the day's tip, which comes back after it.
     val saying by Tips.saying.collectAsState()
     LaunchedEffect(saying) {
         val t = saying ?: return@LaunchedEffect
-        kotlinx.coroutines.delay(3_500)
-        androidx.compose.runtime.snapshotFlow { tipQuiet() && tip == null && tipWalk == null }.first { it }
+        androidx.compose.runtime.snapshotFlow { tipQuiet() && tips.walk == null && tips.due() == null }.first { it }
         Tips.markSeen(context, t.id)
         Tips.saying.value = null
-        pageTip = null
-        tipWords = t.text
-        tip = t
+        momentTip = t
     }
     // Tips about a tab retire once you've been there; the link tip once something downloads.
     LaunchedEffect(page) {
@@ -347,9 +328,9 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
     }
     LaunchedEffect(active) { if (active > 0) Tips.used(context, "link") }
     fun tipGuide(t: Tip) {
+        if (t in Tips.moments) { momentTip = null; return }
         Tips.used(context, t.id)
         tip = null
-        if (t in Tips.moments) return
         when (val g = t.guide) {
             is TipGuide.Tab -> { if (g.clipboard) ShareNav.clipboard.value = true; go(g.to) }
             TipGuide.You -> you = true
@@ -357,9 +338,8 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
         }
         // 2.0.1 part 5b: once there, a spotlight rings the spot (its floating tip has said its piece then).
         t.spot?.let { spot ->
-            Tips.pages.filter { it.step.anchor == spot.anchor }.forEach { Tips.markSeen(context, it.id) }
-            pageTip = null
-            tipWalk = TipWalk("guide:${t.id}", listOf(spot), patience = 2_500)
+            tips.wanted = TipWalk("guide:${t.id}", listOf(spot), patience = 2_500,
+                marks = Tips.pages.filter { it.step.anchor == spot.anchor }.map { it.id }.toSet())
         }
     }
     val shownLook = dev.nostafobic.qefto.design.rememberLook(prefs.dark, prefs.dayLook, prefs.nightLook)
@@ -376,7 +356,8 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
         }
         Box(Modifier.fillMaxSize().watchTouches(fly)) {
             // rc11: the app blurs behind the sides menu (SidesMenu.kt).
-            Box(Modifier.fillMaxSize().sidesFrame(sides, Qefto.glass.quality == dev.nostafobic.qefto.design.GlassQuality.Backdrop).themeGrowFrame(themeGrow)) {
+            // 2.1.0 (371): while a tip is on it, or about to be, nothing on the page answers (TipStage.kt).
+            Box(Modifier.fillMaxSize().heldFor(tips).sidesFrame(sides, Qefto.glass.quality == dev.nostafobic.qefto.design.GlassQuality.Backdrop).themeGrowFrame(themeGrow)) {
             QeftoScaffold(
                 side = side,
                 selected = page,
@@ -422,9 +403,11 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                 mini = if (playing && !safePlaying) ({ modifier -> MiniPlayer(modifier) }) else null,
                 // rc11: a side picked in the sides menu arrives under the grown piece, with no qefto turn.
                 instantTurn = { sides.instant },
-                tip = tip?.let { t -> { modifier ->
-                    TipCard(t, tipWords, modifier = modifier,
-                        onLater = { if (t !in Tips.moments) Tips.later(context, t); tip = null },
+                // Off the page while a tip that points at a spot is on it.
+                tip = (momentTip ?: tip)?.takeIf { tips.walk == null }?.let { t -> { modifier ->
+                    val moment = t in Tips.moments
+                    TipCard(t, if (moment) t.text else tipWords, modifier = modifier,
+                        onLater = { if (moment) momentTip = null else { Tips.later(context, t); tip = null } },
                         onNever = { Tips.never(context, t); tip = null; toast.show("That tip won't show again. You › Tips turns them all off.") },
                         onGuide = { tipGuide(t) })
                 } },
@@ -453,12 +436,11 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
             JobsLayer(marked, jobsUi, page, ::go)
             HubWindow(hubUi, jobs, ::go)
             SidesMenu(sides, side) { quiet.set(true); turn(it) }
-            // First run: show once how turning sides works.
-            if (!prefs.sideHint && prefs.toured) SideHint { store.setPreferences { it.copy(sideHint = true) } }
             ImageViewer(viewer)
             dev.nostafobic.qefto.design.FlyFxHost(fly)
-            // 2.0.1 part 5b: the spotlight and the floating tips, over the frame.
-            TipLayer(tipAnchors, pageTip, tipWalk, onBubbleDone = { pageTip = null }, onWalk = { tipWalk = it }, quiet = !tipCovered())
+            // 2.0.1 part 5b: the tips that point at a spot, over the frame.
+            HoldBack(tips)
+            TipLayer(tipAnchors, tips.walk, onWalk = ::tipWalked, quiet = !tipCovered())
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalThemeGrow provides themeGrow) {
             if (you) YouSheet(store, prefs, profile, problem, side, { you = false },
@@ -683,42 +665,6 @@ internal fun YouButton(profile: CloudProfile?, problem: CloudProblem?, onClick: 
     }
 }
 
-/**
- * Shown once, after the tour: how turning sides works, pointing at the logo. 2.1.0 (370, N-369): nothing on it answers
- * until it's in sight (a tap in the half second before it was drawn closed it for good), and a tap beside it closes it a
- * moment after that, as the spotlight's.
- */
-@Composable
-private fun SideHint(done: () -> Unit) {
-    val arrive = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) { kotlinx.coroutines.delay(500); arrive.animateTo(1f, tween(260)) }
-    val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "Hint").animateFloat(1f, 1.18f,
-        androidx.compose.animation.core.infiniteRepeatable(tween(700), androidx.compose.animation.core.RepeatMode.Reverse), label = "Pulse")
-    val closable = dev.nostafobic.qefto.design.rememberTipClosable(arrive)
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = arrive.value }.blockTouches { arrive.value < 1f }) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))
-            .blockTouches { !closable.value }.pointerInput(Unit) { detectTapGestures { done() } })
-        Box(Modifier.windowInsetsPadding(dev.nostafobic.qefto.design.steadyStatusBars).padding(start = QeftoSpace.l, top = QeftoSpace.s).size(48.dp).graphicsLayer { scaleX = pulse; scaleY = pulse }
-            .background(QeftoColors.Surface, CircleShape), contentAlignment = Alignment.Center) {
-            dev.nostafobic.qefto.design.QeftoSideGlyph({ 0f }, { 0f }, Modifier.size(32.dp))
-        }
-        Column(
-            Modifier.windowInsetsPadding(dev.nostafobic.qefto.design.steadyStatusBars).padding(start = QeftoSpace.l, end = QeftoSpace.l, top = 72.dp).widthIn(max = 360.dp)
-                // Taps on the card stay on it, as on the spotlight's bubble.
-                .pointerInput(Unit) { detectTapGestures { } }
-                .glass(RoundedCornerShape(QeftoRadius.card), Qefto.glass, raised = false).padding(QeftoSpace.l),
-            verticalArrangement = Arrangement.spacedBy(QeftoSpace.s),
-        ) {
-            QeftoText("Turn Qefto's sides", style = Qefto.type.headline)
-            Note("Hold the Qefto logo to see all four sides: Media, Hub, Cloud and Files. Keep your finger down, slide onto one and let go. A tap only reminds you to hold.")
-            // N-344: a tip's small button.
-            androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.qefto.design.LocalButtonSize provides dev.nostafobic.qefto.design.ButtonSize.Tip) {
-                GlassButton("Got it", done, kind = ButtonKind.Primary)
-            }
-        }
-    }
-}
-
 /** The Telegram account (photo and @username) where Settings used to be; "Sign in" when QEFTO Cloud isn't connected. */
 @Composable
 internal fun ProfileButton(profile: CloudProfile?, problem: CloudProblem?, ring: androidx.compose.ui.graphics.Color? = null,
@@ -856,7 +802,7 @@ internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfil
         val walked = Tips.walked(tipsSeen)
         GlassDivider()
         GlassButton(if (walked) "Show the walks again" else "Walks show again on each side",
-            { Tips.walkAgain(tipsContext); Tips.setOn(tipsContext, true) }, Modifier.fillMaxWidth(),
+            { Tips.walkAgain(tipsContext); store.setPreferences { it.copy(sideHint = false) }; Tips.setOn(tipsContext, true) }, Modifier.fillMaxWidth(),
             icon = if (walked) null else R.drawable.ic_check, enabled = walked)
     }
     SectionCard("About Qefto", detail = "Version ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", icon = R.drawable.ic_info) {

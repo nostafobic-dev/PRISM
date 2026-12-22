@@ -31,6 +31,31 @@ Your twelve points after testing 370, and tips and Playback. Four parts, then on
 - The Safe's settings: Unlock with fingerprint on and off.
 - ⋯ in the player, upright and in full screen, for a video and for a song. Then again with your phone's largest text size.
 
+### Part 2 · tips (your points 13 and 6)
+
+**Changed**
+- **Tips come at once (13):** there's no wait before a tip any more. From the moment one is due, the page takes no taps or swipes, so what the tip points at can't move away. After you switch sides, it comes as the turn ends. If the thing it points at doesn't show up within 0.7 seconds, the page works again.
+- **All of them in one go:** on a first start, "Turn Qefto's sides" is the first step of the walk, then the side's own steps, then any other tip on that page.
+- **Only the buttons close a tip:** Got it, Next and Skip. A tap beside a tip closes nothing, and Got it (or Next) lights up for half a second. Back does nothing either, because a swipe from the screen's edge counts as Back. The buttons work once the tip is fully there, so a tap already on its way can't press Got it.
+- **The same tip everywhere:** the tips for Folder backup, Free up space and Albums dim the page too now. They have no ✕ and don't go by themselves.
+- **Motion:** a tip grows out of what it points at, the lit spot slides to the next one, and the tip shrinks back into it at the end. With Android's animations off, it just appears.
+- **The daily tip card** comes without a wait, and only its buttons close it: no swipe, no timer. The page behind it keeps working. It doesn't come when you open Qefto from a shared link or a notification.
+- **Show the walks again** (You → Tips) starts with "Turn Qefto's sides" too, so you can see the whole first start without clearing Qefto's data.
+- With large text, a tip shows all its words. If the screen is too short for them, they scroll above the buttons.
+
+**Fixed**
+- **See-through at Basic (6):** the daily tip card is solid in every theme and at every effects level. With nothing blurred (Basic effects, Android 11, or Live blur off), the tab bar, the mini player and the bars for picking and sending files are solid too in Linen, Matcha and Murano, where the page showed through them.
+- A walk that was cut off, because Qefto was closed or a notification opened another page, comes again instead of counting as seen.
+
+**Test this**
+- You → Tips → Show the walks again, close You, and tap and swipe the page straight away: nothing moves, the tip is there, and it only goes with its buttons. Tap beside it: Got it (or Next) lights up. Swipe Back: nothing.
+- Go through all the steps, then switch to Hub, Cloud and Files: each walk comes as the turn ends. Swipe while the page is still turning.
+- For the real first start (this signs you out of Cloud and removes your settings), clear Qefto's data. Answer Android's notification question with the first tip under it.
+- The Folder backup, Free up space and Albums tips show once each, so you only see them where you haven't yet, or after clearing the data.
+- The daily card comes at most once a day. Swipe it, leave it alone for a minute, and use the page behind it: it stays until you tap ✕, Never show or Guide.
+- You → Style → Effects → Basic, in Linen, Matcha or Murano: scroll a list under the tab bar and pick a few files. Nothing shows through.
+- Android's "Remove animations" on: tips appear and go at once, and a tap beside one still lights up the button.
+
 ## 2.1.0 · 2026-12-22 · final, waiting for your test
 
 The app of 2.1.0-rc17 with two corrections, under its final version number (build 370; 369, which you tested, had the first one only). If your test finds nothing, this same APK is the one to release. Everything new since PRISM 2.0.0 is in `release_note.md`.

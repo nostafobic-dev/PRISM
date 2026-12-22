@@ -129,7 +129,7 @@ class Rc13ListTest {
                         Box(Modifier.fillMaxSize().graphicsLayer { scaleX = scale.floatValue; scaleY = scale.floatValue }) {
                             Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp).size(120.dp, 56.dp).tipAnchor("tab:queue", CircleShape))
                         }
-                        TipLayer(anchors, null, walk.value, {}, { walk.value = it })
+                        TipLayer(anchors, walk.value, { walk.value = it })
                     }
                 }
             }
@@ -165,7 +165,7 @@ class Rc13ListTest {
                 CompositionLocalProvider(LocalTipAnchors provides anchors) {
                     Box(Modifier.fillMaxSize().background(QeftoColors.Background)) {
                         Box(Modifier.align(Alignment.BottomCenter).size(56.dp).tipAnchor("tab:queue", CircleShape))
-                        TipLayer(anchors, null, walk.value, {}, { walk.value = it }, quiet = quiet.value)
+                        TipLayer(anchors, walk.value, { walk.value = it }, quiet = quiet.value)
                     }
                 }
             }
@@ -176,15 +176,15 @@ class Rc13ListTest {
         compose.runOnUiThread { quiet.value = true }
         compose.waitForIdle()
         assertTrue(compose.onAllNodesWithText("Queue").fetchSemanticsNodes().isNotEmpty())
-        // The frame: what counts as over the app, and the wait asked again after it.
+        // The frame: what counts as over the app.
         val chrome = File(main, "AppChrome.kt").readText()
         val covered = chrome.substringAfter("fun tipCovered()").substringBefore("fun tipQuiet()")
         listOf("sides.open", "sides.visible", "jobsUi.open", "hubUi.open", "themeGrow.running", "SheetStack.showing", "you", "viewer.open")
             .forEach { assertTrue("$it covers the app: $covered", it in covered) }
         assertTrue("fun tipQuiet() = tipsOn == true && !tipCovered()" in chrome)
         assertTrue("TipLayer hides while covered", "quiet = !tipCovered())" in chrome)
-        val start = chrome.substringAfter("kotlinx.coroutines.delay(1_200)").substringBefore("autoTipped = true")
-        assertTrue("after the wait, asked again: $start", "tipAnchors.refresh(spot)" in start && "!tipQuiet()" in start)
+        // 2.1.0 (371): there's no wait any more; what's due is asked again as its spot stands still (TipStage.kt).
+        assertTrue("nothing due while covered", "if (!tipQuiet()) null" in chrome)
     }
 
     // ---- Cloud › Backup ----------------------------------------------------------------------------------------------

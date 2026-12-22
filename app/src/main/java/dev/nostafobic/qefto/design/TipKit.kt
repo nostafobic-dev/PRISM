@@ -3,6 +3,7 @@ package dev.nostafobic.qefto.design
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -16,37 +17,50 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.geometry.translate
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -55,6 +69,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -64,11 +79,14 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
@@ -79,7 +97,11 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.R
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -90,11 +112,11 @@ import kotlin.math.roundToInt
  *  - [TipMark]: the mark a tip leads with, by [TipKind]: a bulb (Simple), the QEFTO mark (Feature), and an i, a tick or
  *    an ! on a disc of the theme's accent, success or caution colour (Info, Success, Warning).
  *  - [TipBody]: mark, title, words, a close ✕ and actions; inside the bottom tip card, a bubble and a spotlight.
- *  - [TipBubble]: a floating glass tip (A) pointing at a spot on screen ([tipAnchor]), below it or above it.
  *  - [TipInline]: an inline card (B) that lives in a page until it's closed, with a stripe of its colour.
- *  - [TipSpotlight]: a coachmark (C): the screen dims but for one spot, cut out in the spot's own shape with nothing
- *    round it (the owner's rc5 list, item 3), with a bubble, step dots, Skip and Next.
- * Shape 24 dp, the theme's glass with its soft shadow, fade + slight rise in (none with reduced motion).
+ *  - [TipSpotlight]: every tip that points at a spot ([tipAnchor]): the screen dims but for the spot, cut out in its own
+ *    shape with nothing round it (the owner's rc5 list, item 3), with a bubble under or over it, step dots, Skip and
+ *    Next. 2.1.0 (371, N-372): floating tips (A) are one too, only its buttons close it, and it grows out of its spot.
+ * Shape 24 dp, the theme's card with its soft shadow; none of the motion with reduced motion.
  */
 
 /** What a tip is about, which picks its mark and colour (the owner's variants: info, success, warning). */
@@ -170,29 +192,32 @@ fun rememberTipAppear(): Animatable<Float, AnimationVector1D> {
 }
 
 /**
- * 2.1.0 (370), the owner after 369: a tap meant for the page, made just as a tip came up, closed the tip before it was
- * read (N-369). How long a tip that covers the page has to have been fully in sight before a tap beside it (or Back)
- * closes it: longer than a tap already on its way takes to land, short enough (under a second with the fade in) that the
- * screen never feels stuck.
+ * 2.1.0 (370, N-369; 371, N-372): a tap already on its way as a tip comes up isn't meant for it, so a tip's buttons answer
+ * only once it's all there, and never sooner than this after it came (or after Android's notification question over it was
+ * answered: the second tap of a double tap on Allow).
  */
-const val TIP_GUARD_MS = 500L
+const val TIP_GUARD_MS = 360L
 
-/**
- * Whether a tap beside a tip may close it yet ([TIP_GUARD_MS] after [appear] is done). The time counts only while QEFTO
- * is what's in front: under Android's notification question, on the first run, nobody has seen the tip yet.
- */
+/** Waits [ms] of drawn frames: with Android's animations off too, where an animation would be over at once. */
+private suspend fun waitFrames(ms: Long) {
+    val from = androidx.compose.runtime.withFrameNanos { it }
+    while (androidx.compose.runtime.withFrameNanos { it } - from < ms * 1_000_000L) Unit
+}
+
+/** Whether a tip's buttons answer yet: [TIP_GUARD_MS] after [tip] came ([there]: all of it), while Qefto is in front. */
 @Composable
-fun rememberTipClosable(appear: Animatable<Float, AnimationVector1D>): State<Boolean> {
-    val closable = remember { mutableStateOf(false) }
+fun rememberTipReady(tip: Any?, there: () -> Boolean = { true }): State<Boolean> {
+    val ready = remember { mutableStateOf(false) }
     val inFront = LocalWindowInfo.current.isWindowFocused
-    LaunchedEffect(inFront) {
-        closable.value = false
-        if (!inFront) return@LaunchedEffect
-        while (appear.value < 1f) androidx.compose.runtime.withFrameNanos { }
-        delay(TIP_GUARD_MS)
-        closable.value = true
+    val whole by rememberUpdatedState(there)
+    LaunchedEffect(tip, inFront) {
+        ready.value = false
+        if (tip == null || !inFront) return@LaunchedEffect
+        waitFrames(TIP_GUARD_MS)
+        snapshotFlow { whole() }.first { it }
+        ready.value = true
     }
-    return closable
+    return ready
 }
 
 /** While [blocked], touches stop here: nothing in this element hears them, nor a finger put down then and lifted later. */
@@ -232,17 +257,21 @@ private fun TipClose(label: String, onClose: () -> Unit, modifier: Modifier = Mo
     }
 }
 
-/** A tip's insides: its mark, title and words, the ✕ (when [onClose]) and its [actions], right-aligned under them. */
+/**
+ * A tip's insides: its mark, title and words, the ✕ (when [onClose]) and its [actions], right-aligned under them. [whole]:
+ * every word shows, however large the text, scrolling over the buttons where the screen is too short (only its buttons
+ * close a bubble, so they're never pushed off it); its height must be bounded then.
+ */
 @Composable
 fun TipBody(kind: TipKind, title: String?, text: String, onClose: (() -> Unit)?, closeLabel: String = "Close tip",
-    actions: (@Composable RowScope.() -> Unit)? = null) {
+    whole: Boolean = false, actions: (@Composable RowScope.() -> Unit)? = null) {
     Column {
-        Row(verticalAlignment = Alignment.Top) {
+        Row(if (whole) Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()) else Modifier, verticalAlignment = Alignment.Top) {
             TipMark(kind, Modifier.padding(top = QeftoSpace.xxs))
-            Column(Modifier.weight(1f).padding(start = QeftoSpace.m, top = QeftoSpace.xs, end = if (onClose == null) QeftoSpace.s else 0.dp)
+            Column(Modifier.weight(1f).padding(start = QeftoSpace.m, top = QeftoSpace.xs, end = if (onClose == null) QeftoSpace.xs else 0.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-                if (!title.isNullOrBlank()) QeftoText(title, style = Qefto.type.headline, color = QeftoColors.White, maxLines = 2)
-                QeftoText(text, style = Qefto.type.callout, color = QeftoColors.Silver, maxLines = 4)
+                if (!title.isNullOrBlank()) QeftoText(title, style = Qefto.type.headline, color = QeftoColors.White, maxLines = if (whole) Int.MAX_VALUE else 2)
+                QeftoText(text, style = Qefto.type.callout, color = QeftoColors.Silver, maxLines = if (whole) Int.MAX_VALUE else 4)
             }
             if (onClose != null) TipClose(closeLabel, onClose, Modifier.offset(y = (-QeftoSpace.s)))
         }
@@ -264,6 +293,14 @@ class TipAnchors {
     private val places = HashMap<String, androidx.compose.ui.layout.LayoutCoordinates>()
     /** Where [id] is on screen now, or null while it's not showing. */
     fun of(id: String): Rect? = rects[id]
+    /** Where all of [id] is, the parts scrolled out of sight too; null while none of it shows. */
+    fun wholeOf(id: String): Rect? {
+        if (of(id) == null) return null
+        val place = places[id]?.takeIf { it.isAttached } ?: return null
+        return place.findRootCoordinates().localBoundingBoxOf(place, clipBounds = false)
+    }
+    /** The top of whatever shows whose name starts with [prefix] (the tab bar's tabs), or null. */
+    fun topOf(prefix: String): Float? = rects.entries.filter { it.key.startsWith(prefix) }.minOfOrNull { it.value.top }
     /** [id]'s own outline ([tipAnchor]'s shape), which a spotlight cuts out. */
     fun shapeOf(id: String): Shape = shapes[id] ?: SpotShape
     internal fun put(id: String, rect: Rect?, shape: Shape = SpotShape, place: androidx.compose.ui.layout.LayoutCoordinates? = null) {
@@ -364,38 +401,47 @@ private data class TipBubbleShape(val tailX: Float, val up: Boolean, val tail: D
     }
 }
 
+/** How small a tip is as it starts to grow out of its spot, and as it's gone back into it. */
+private const val TIP_GROW_FROM = 0.6f
+
 /**
- * A floating glass tip pointing at [target] (root coordinates): under it when it fits above [keepClear] from the
- * bottom (the tab bar), over it when not. Fills its parent, which must sit at the root's corner.
+ * A tip's bubble pointing at [target] (root coordinates): under it where it fits, over it where not, and always whole on
+ * the screen (over a spot taller than the room beside it), as only its buttons close it. It grows out of the spot by
+ * [grow], 0 to 1, from its tail's tip. Fills its parent, which must sit at the root's corner.
  */
 @Composable
-fun TipBubble(target: Rect, modifier: Modifier = Modifier, keepClear: Dp = 0.dp,
-    /** Solid glass (over the spotlight's dim, see-through glass would turn grey). */
-    solid: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    BoxWithConstraints(modifier.fillMaxSize()) {
+private fun TipBubble(target: Rect, grow: () -> Float, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val over = steadyStatusBars.asPaddingValues().calculateTopPadding() + QeftoSpace.s
+    val under = steadyNavigationBars.asPaddingValues().calculateBottomPadding() + QeftoSpace.s
+    BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
         val tail = 10.dp
         val width = minOf(maxWidth - QeftoSpace.l * 2, 340.dp)
         val sidePx = with(density) { QeftoSpace.l.toPx() }
         val gapPx = with(density) { QeftoSpace.xxs.toPx() }
         val widthPx = with(density) { width.toPx() }
-        val clearPx = with(density) { keepClear.toPx() }
         val fullW = constraints.maxWidth.toFloat()
-        val fullH = constraints.maxHeight.toFloat()
+        val top = with(density) { over.toPx() }
+        val bottom = constraints.maxHeight - with(density) { under.toPx() }
         var height by remember { mutableIntStateOf(0) }
-        val below = target.bottom + gapPx + height <= fullH - clearPx || target.top - gapPx - height < 0f
+        val below = target.bottom + gapPx + height <= bottom || target.top - gapPx - height < top
         val x = (target.center.x - widthPx / 2f).coerceIn(sidePx, (fullW - sidePx - widthPx).coerceAtLeast(sidePx))
-        val y = if (below) target.bottom + gapPx else target.top - gapPx - height
+        val y = (if (below) target.bottom + gapPx else target.top - gapPx - height).coerceIn(top, (bottom - height).coerceAtLeast(top))
         val shape = remember(target.center.x - x, below) { TipBubbleShape(target.center.x - x, below, tail, QeftoRadius.tile) }
-        val appear = rememberTipAppear()
-        Column(Modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }.width(width)
+        Column(modifier.offset { IntOffset(x.roundToInt(), y.roundToInt()) }.width(width).heightIn(max = maxHeight - over - under)
             .onSizeChanged { height = it.height }
-            .tipAppear { if (height == 0) 0f else appear.value }
-            .semantics { paneTitle = "Tip" }
-            // Taps on the bubble stay on it (under a spotlight, they'd close it).
-            .pointerInput(Unit) { detectTapGestures { } }
-            .glass(shape, Qefto.glass, solid = solid)
-            .padding(start = QeftoSpace.l, end = QeftoSpace.xs, top = (if (below) tail else 0.dp) + QeftoSpace.m,
+            .graphicsLayer {
+                val v = if (height == 0) 0f else grow()
+                alpha = v
+                val s = TIP_GROW_FROM + (1f - TIP_GROW_FROM) * v
+                scaleX = s; scaleY = s
+                transformOrigin = TransformOrigin(((target.center.x - x) / widthPx).coerceIn(0f, 1f), if (below) 0f else 1f)
+                // A layer of its own would cut its shadow off square while it fades.
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }
+            .glass(shape, Qefto.glass, solid = true)
+            // Its main button is as far from the side as from the bottom.
+            .padding(start = QeftoSpace.l, end = QeftoSpace.m, top = (if (below) tail else 0.dp) + QeftoSpace.m,
                 bottom = (if (below) 0.dp else tail) + QeftoSpace.xs)) { content() }
     }
 }
@@ -439,44 +485,162 @@ val SPOTLIGHT_GAP: Dp = 6.dp
 fun spotlightHole(target: Rect, shape: Shape, direction: LayoutDirection, density: Density): Path =
     Path().apply { addOutline(shape.createOutline(target.size, direction, density)); translate(target.topLeft) }
 
+/** One tip as [TipSpotlight] shows it: the spot it points at ([tipAnchor]'s name), its words, and which of [steps] it is. */
+@Immutable
+data class SpotTip(val anchor: String, val title: String, val text: String, val kind: TipKind = TipKind.Feature,
+    val step: Int = 0, val steps: Int = 1, /** Whose step it is: two walks' steps are never the same tip. */ val walk: String = "")
+
 /**
- * A coachmark: the screen dims but for [target] (root coordinates), cut out in its own [shape] ([tipAnchor]'s), with no
- * line or glow round it (the owner's rc5 list, item 3), and a bubble says what it is. Step dots when there are several
- * [steps]; Next goes on, Skip ends it, and so do Back and a tap on the dim once it has been in sight for a moment
- * ([rememberTipClosable]). Nothing on it answers while it fades in.
+ * 2.1.0 (371; the owner: "there's no animation while the tip appears/dismisses"; version A of the demo, N-370 (9)): the
+ * dim comes and goes, a tip grows out of its spot, shrinks as the next one's turn comes while the lit spot slides over,
+ * and shrinks back at the end. One easing ([ButtonEase]), no bounce (N-354).
+ */
+internal const val TIP_DIM_MS = 220
+internal const val TIP_GROW_MS = 300
+internal const val TIP_SLIDE_MS = 340
+internal const val TIP_STEP_OUT_MS = 140
+internal const val TIP_OUT_MS = 200
+/** How long the main button lights up for, after a tap beside the tip. */
+internal const val TIP_LIT_MS = 520
+private val TipOutEase = CubicBezierEasing(0.4f, 0f, 0.8f, 0.4f)
+
+/** What [TipSpotlight] has on screen: the dim, the lit spot and the tips (the one leaving is drawn until it's gone). */
+@Stable
+private class TipLight {
+    class Shown(val tip: SpotTip, var spot: Rect, var shape: Shape) { val grow = Animatable(0f) }
+    var up by mutableStateOf(false)
+    val tips = mutableStateListOf<Shown>()
+    /** The tip the light is on. */
+    var now by mutableStateOf<Shown?>(null)
+    val dim = Animatable(0f)
+    /** 0 … 1: the light on its way from [from] to [now]'s spot. */
+    val slide = Animatable(1f)
+    var from: RoundRect? = null
+
+    suspend fun shrink(leaving: List<Shown>, ms: Int) = coroutineScope {
+        leaving.map { launch { it.grow.animateTo(0f, tween(ms, easing = TipOutEase)) } }.joinAll()
+        tips.removeAll(leaving)
+    }
+
+    fun clear() { tips.clear(); now = null; from = null; up = false }
+}
+
+/** Where [shown]'s spot is now, or was last, and its outline. */
+private fun TipAnchors.follow(shown: TipLight.Shown, room: SpotRoom): Rect =
+    room.cut(of(shown.tip.anchor)?.also { shown.spot = it; shown.shape = shapeOf(shown.tip.anchor) } ?: shown.spot)
+
+/**
+ * The room for a spot between the page's bars, in root coordinates: a card that runs on under one is lit only this far, so
+ * the bar stays dimmed with the page. A spot that's on a bar itself isn't cut.
+ */
+@Immutable
+data class SpotRoom(val top: Float = Float.NEGATIVE_INFINITY, val bottom: Float = Float.POSITIVE_INFINITY, val gap: Float = 0f) {
+    fun cut(spot: Rect): Rect = Rect(spot.left, if (spot.top < top && spot.bottom > top + gap) top + gap else spot.top, spot.right,
+        if (spot.bottom > bottom && spot.top < bottom - gap) bottom - gap else spot.bottom)
+}
+
+/** The hole for [target] as a rounded rectangle, for the light to slide from one to the next. */
+private fun roundHole(target: Rect, shape: Shape, direction: LayoutDirection, density: Density): RoundRect =
+    when (val outline = shape.createOutline(target.size, direction, density)) {
+        is Outline.Rounded -> outline.roundRect.translate(target.topLeft)
+        else -> RoundRect(target, CornerRadius.Zero)
+    }
+
+/**
+ * A tip on its spot: the screen dims but for the spot ([SpotTip.anchor] in [anchors]), cut out in its own shape with no
+ * line or glow round it (the owner's rc5 list, item 3), and a bubble says what it is. Step dots when there are several;
+ * Next goes on, Got it ends it, Skip ends the walk early.
+ *
+ * 2.1.0 (371; the owner: "remove the empty space to dismiss, only Got it or Skip can dismiss it", N-370 (7)): a tap beside
+ * the tip closes nothing and lights up its main button for a moment, so the screen doesn't feel stuck; Back does nothing
+ * (a swipe in from the edge is Back, the same kind of slip). Nothing on it answers while it comes, and nothing under it
+ * until it's gone. [tip] null: it leaves, drawn until it's gone. [room]: how far a spot is lit.
  */
 @Composable
-fun TipSpotlight(target: Rect, step: Int, steps: Int, title: String, text: String, onNext: () -> Unit, onSkip: () -> Unit,
-    kind: TipKind = TipKind.Feature, keepClear: Dp = 0.dp, shape: Shape = SpotShape) {
-    val appear = rememberTipAppear()
-    val closable = rememberTipClosable(appear)
-    val accent = QeftoColors.Accent
+fun TipSpotlight(anchors: TipAnchors, tip: SpotTip?, onNext: () -> Unit, onSkip: () -> Unit, room: () -> SpotRoom = { SpotRoom() }) {
+    val light = remember { TipLight() }
+    val reduced = rememberReducedMotion()
     val density = LocalDensity.current
-    val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
-    val hole = remember(target, shape, direction, density) { spotlightHole(target, shape, direction, density) }
-    val clear = remember(target, density) { with(density) { target.inflate(SPOTLIGHT_GAP.toPx()) } }
-    BackHandler { if (closable.value) onSkip() }
-    Box(Modifier.fillMaxSize().semantics { paneTitle = "Guide" }.blockTouches { appear.value < 1f }) {
-        Canvas(Modifier.fillMaxSize()
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = appear.value }
-            .blockTouches { !closable.value }
-            .pointerInput(Unit) { detectTapGestures { onSkip() } }) {
+    val direction = LocalLayoutDirection.current
+    // A tip whose spot has gone keeps its place until it's passed on.
+    val here = tip?.takeIf { t -> anchors.of(t.anchor) != null || light.tips.any { it.tip == t } }
+    val over = tip == null
+    LaunchedEffect(here, over) {
+        val leaving = light.tips.filter { it.tip != here }
+        if (here != null) {
+            val first = !light.up
+            val next = light.tips.firstOrNull { it.tip == here } ?: run {
+                val spot = anchors.of(here.anchor) ?: return@LaunchedEffect
+                TipLight.Shown(here, spot, anchors.shapeOf(here.anchor)).also {
+                    light.from = light.now?.let { at ->
+                        val lit = roundHole(anchors.follow(at, room()), at.shape, direction, density)
+                        lerp(light.from ?: lit, lit, light.slide.value)
+                    }
+                    light.slide.snapTo(if (first || reduced) 1f else 0f)
+                    light.tips += it
+                }
+            }
+            light.now = next
+            light.up = true
+            if (reduced) {
+                light.tips.removeAll(leaving)
+                light.dim.snapTo(1f); next.grow.snapTo(1f)
+                return@LaunchedEffect
+            }
+            launch { light.dim.animateTo(1f, tween(TIP_DIM_MS, easing = ButtonEase)) }
+            launch { light.slide.animateTo(1f, tween(TIP_SLIDE_MS, easing = ButtonEase)) }
+            launch { light.shrink(leaving, TIP_STEP_OUT_MS) }
+            next.grow.animateTo(1f, tween(TIP_GROW_MS, delayMillis = if (first) 60 else 120, easing = ButtonEase))
+        } else if (light.up) {
+            if (reduced) { if (over) { light.dim.snapTo(0f); light.clear() } else light.tips.removeAll(leaving); return@LaunchedEffect }
+            // Between two steps, the next one's spot not there yet: the dim stays.
+            if (over) launch { light.dim.animateTo(0f, tween(TIP_DIM_MS, delayMillis = 60, easing = ButtonEase)); light.clear() }
+            light.shrink(leaving, if (over) TIP_OUT_MS else TIP_STEP_OUT_MS)
+        }
+    }
+    if (!light.up && here == null) return
+    // Set again with each tip, so it's over anything a page has put there since.
+    androidx.compose.runtime.key(here) { BackHandler { } }
+    val ready = rememberTipReady(here) { light.now?.let { it.tip == here && it.grow.value >= 1f } == true }
+    val scope = rememberCoroutineScope()
+    val lit = remember { Animatable(0f) }
+    fun lightUp() { scope.launch {
+        // With reduced motion a plain change of colour: an animation would be over before it's seen.
+        if (reduced) { lit.snapTo(1f); delay(TIP_LIT_MS.toLong()); lit.snapTo(0f) }
+        else { lit.animateTo(1f, tween(TIP_LIT_MS * 3 / 10, easing = ButtonEase)); lit.animateTo(0f, tween(TIP_LIT_MS * 7 / 10, easing = FastOutSlowInEasing)) }
+    } }
+    Box(Modifier.fillMaxSize().semantics { paneTitle = "Guide" }.blockTouches { !ready.value }
+        .pointerInput(Unit) { detectTapGestures { lightUp() } }) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen; alpha = light.dim.value }) {
+            val at = light.now ?: return@Canvas
+            val spot = anchors.follow(at, room())
             drawRect(Color.Black.copy(alpha = SPOTLIGHT_DIM))
+            val from = light.from
+            val hole = if (from == null || light.slide.value >= 1f) spotlightHole(spot, at.shape, layoutDirection, this)
+                else Path().apply { addRoundRect(lerp(from, roundHole(spot, at.shape, layoutDirection, this@Canvas), light.slide.value)) }
             drawPath(hole, Color.Black, blendMode = BlendMode.Clear)
         }
-        TipBubble(clear, keepClear = keepClear, solid = true) {
-            TipBody(kind, title, text, onClose = null) {
-                if (steps > 1) {
-                    Row(Modifier.weight(1f).padding(start = QeftoSpace.xs).semantics { contentDescription = "Step ${step + 1} of $steps" }, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        repeat(steps) { i ->
-                            Box(Modifier.height(6.dp).width(if (i == step) 16.dp else 6.dp)
-                                .background(if (i == step) accent else QeftoColors.Faint, CircleShape))
+        light.tips.forEach { shown ->
+            androidx.compose.runtime.key(shown) {
+                val t = shown.tip
+                val last = t.step >= t.steps - 1
+                TipBubble(with(density) { anchors.follow(shown, room()).inflate(SPOTLIGHT_GAP.toPx()) }, { shown.grow.value },
+                    // The one on its way out says nothing any more.
+                    if (t == here) Modifier.semantics { paneTitle = "Tip" } else Modifier.clearAndSetSemantics { }) {
+                    TipBody(t.kind, t.title, t.text, onClose = null, whole = true) {
+                        if (t.steps > 1) {
+                            Row(Modifier.weight(1f).padding(start = QeftoSpace.xs).semantics { contentDescription = "Step ${t.step + 1} of ${t.steps}" }, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                repeat(t.steps) { i ->
+                                    Box(Modifier.height(6.dp).width(if (i == t.step) 16.dp else 6.dp)
+                                        .background(if (i == t.step) QeftoColors.Accent else QeftoColors.Faint, CircleShape))
+                                }
+                            }
+                            if (!last) TipAction("Skip", onSkip, strong = false)
                         }
+                        GlassButton(if (last) "Got it" else "Next", onNext, kind = ButtonKind.Primary, lit = { lit.value })
                     }
-                    if (step < steps - 1) TipAction("Skip", onSkip, strong = false)
                 }
-                GlassButton(if (step < steps - 1) "Next" else "Got it", onNext, kind = ButtonKind.Primary)
             }
         }
     }

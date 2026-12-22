@@ -65,6 +65,7 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.ToastState
 import dev.nostafobic.qefto.design.qeftoField
 import dev.nostafobic.qefto.design.rememberReducedMotion
+import dev.nostafobic.qefto.design.tipAnchor
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
@@ -184,6 +185,8 @@ fun QeftoScaffold(
                             scaleX = depth; scaleY = depth
                             alpha = faceShown()
                         }) { CompositionLocalProvider(dev.nostafobic.qefto.design.LocalPageShown provides faceShown) {
+                            // 2.1.0 (371): a first-visit tip comes as the turn ends (TipStage.kt).
+                            Box(Modifier.fillMaxSize().tipAnchor(FACE_SPOT + face.key))
                             // The side turning away keeps showing the tab it was on.
                             val page = if (face == side) selected else turn.pages[face] ?: face.home
                             // beta76 (owner: "add the swipe move feature all over the app"): a sideways swipe moves to the
@@ -345,6 +348,9 @@ private fun Modifier.tabBarWidth(count: Int): Modifier = composed {
 /** A three-tab bar's icons, their room and the gaps; and the size its longest name is set in, about six of it wide. */
 private val THREE_TABS_ROOM = 214.dp
 private val THREE_TABS_NAME = 15.sp
+
+/** 2.1.0 (371): a side's whole page is a spot by this and its key ([dev.nostafobic.qefto.design.tipAnchor]), so a tip can tell when its turn is over. */
+internal const val FACE_SPOT = "face:"
 
 /** 2.0.1: a side turning away is fully faded at 1 / [FACE_FADE] of its travel (rc22 left it at 10 % to the end). */
 internal const val FACE_FADE = 1.45f

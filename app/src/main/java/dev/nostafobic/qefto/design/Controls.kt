@@ -227,6 +227,8 @@ fun GlassButton(
     fx: QeftoFx? = null,
     /** N-354: a send-like button's answer ([SentFx.sent]): the sweep over the pill and the check with its word. */
     sent: SentFx? = null,
+    /** 2.1.0 (371, N-372): how far the button is lit up, 0 to 1, read as it's drawn: a tip's, after a tap beside it. */
+    lit: (() -> Float)? = null,
 ) {
     val source = remember { MutableInteractionSource() }
     val press = rememberButtonPress(source)
@@ -269,6 +271,7 @@ fun GlassButton(
             .clickable(interactionSource = source, indication = null, enabled = enabled && !showingSent, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
             .then(if (kind == ButtonKind.Chip) Modifier else Modifier.slimButton(size, press))
             .buttonSurface(tone, shape, press, looksEnabled)
+            .then(if (lit != null) Modifier.buttonLit(shape, lit) else Modifier)
             .buttonFeedback(press, shape, if (kind == ButtonKind.Primary) QeftoColors.OnPrimaryFill else if (kind == ButtonKind.Danger) QeftoColors.Fault else QeftoColors.White)
             .then(if (fx != null) Modifier.qeftoFx(fx, shape) else Modifier)
             .then(if (sent != null) Modifier.qeftoFx(sent.fx, shape, button = if (tone == ButtonTone.Accent) palette.primaryFill else null) else Modifier)

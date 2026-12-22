@@ -35,6 +35,8 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
@@ -316,6 +318,25 @@ private fun Modifier.accentSurface(shape: Shape, p: QeftoPalette, fill: Color, h
         val shown = if (enabled) fill else p.well
         onDrawBehind { drawOutline(outline, shown) }
     }
+
+/**
+ * 2.1.0 (371, N-372): a main action lit up by [share], drawn over its surface and under its word: in the theme's accent at
+ * night, where the button is off-white; where the button is the accent itself, a clearly lighter shade of it (a darker one
+ * of a light accent), so its word still reads.
+ */
+internal fun Modifier.buttonLit(shape: Shape, share: () -> Float): Modifier = composed {
+    val colour = litColour(LocalPalette.current)
+    drawWithCache {
+        val outline = shape.createOutline(size, layoutDirection, this)
+        onDrawBehind { val s = share(); if (s > 0.004f) drawOutline(outline, colour, alpha = s.coerceAtMost(1f)) }
+    }
+}
+
+internal fun litColour(p: QeftoPalette): Color = when {
+    p.accent != p.primaryFill -> p.accent
+    p.accent.luminance() > 0.5f -> lerp(p.accent, Color.Black, 0.3f)
+    else -> lerp(p.accent, Color.White, 0.35f)
+}
 
 /** N-341: a press that never moves the light or the shadow (below [EffectLevel.High]). */
 private val NotHeld: () -> Float = { 0f }

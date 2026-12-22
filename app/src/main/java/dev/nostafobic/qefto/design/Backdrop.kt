@@ -237,15 +237,15 @@ fun Modifier.frost(shape: Shape, tint: Color, live: Float = FROST_LIVE, still: F
  * glass of QEFTO's floating chrome (the tab bars, the mini player), after the notice card's recipe: the page behind
  * blurred ([CHROME_BLUR]) with its colours a little livelier ([CHROME_VIVID]), under a wash of the theme's [tint] thin
  * enough to see through ([chromeWash]), and a hairline of light round the edge, brighter at the top ([chromeRim]). Where
- * there's no live blur (Android 11, low-RAM phones, live blur off) it's the solid surface it was ([glass]), so the words
- * on it always read. Page cards stay solid (N-262): only floating chrome takes it.
+ * there's no live blur (Android 11, low-RAM phones, live blur off, Basic effects) it's solid ([glass]), so the words
+ * on it always read (2.1.0, 371: in the glass themes too, which let a third of the page through, sharp). Page cards stay solid (N-262): only floating chrome takes it.
  */
 fun Modifier.chromeGlass(shape: Shape, tint: Color? = null): Modifier = composed {
     val p = LocalPalette.current
     // The calmer night (N-359, N-361): at night floating chrome (the tab bar, the mini player) is solid like the cards, a
     // step above the page with the hairline; no blur or wash under it.
     if (p.dark) return@composed this.nightBlock(shape, p, tint ?: p.surface)
-    val frost = rememberFrost(blur = CHROME_BLUR, saturation = CHROME_VIVID) ?: return@composed this.glass(shape, Qefto.glass, raised = false)
+    val frost = rememberFrost(blur = CHROME_BLUR, saturation = CHROME_VIVID) ?: return@composed this.glass(shape, Qefto.glass, solid = true, raised = false)
     val wash = (tint ?: p.surface).let { it.copy(alpha = chromeWash(p) * it.alpha) }
     val (top, bottom) = chromeRim(p)
     this.frostPin(frost).drawWithCache {
@@ -258,6 +258,13 @@ fun Modifier.chromeGlass(shape: Shape, tint: Color? = null): Modifier = composed
         }
     }
 }
+
+/**
+ * 2.1.0 (371; the owner: a tip was see-through at Basic, N-372): for glass that floats over a page and blurs nothing itself
+ * (the selection's and Send's bars): whether it has to be solid, as nothing on the page is blurred.
+ */
+@Composable
+internal fun floatsSolid(): Boolean = LocalBackdrop.current == null
 
 /** rc11: the chrome's blur radius and colour boost (the notice card's are [NOTICE_BLUR] and [NOTICE_VIVID]). */
 internal val CHROME_BLUR = 26.dp

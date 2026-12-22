@@ -219,7 +219,7 @@ internal fun SelectionBar(enabled: Boolean, keys: List<SelectionKey>) {
         Modifier.fillMaxWidth().height(68.dp)
             // rc11.1: in glass themes the bar is see-through, so its shadow is drawn outside it only.
             .glassShadow(pill, 18.dp, 6.dp, Color(0x2E000000))
-            .glass(pill, Qefto.glass, raised = false).padding(6.dp),
+            .glass(pill, Qefto.glass, solid = dev.nostafobic.qefto.design.floatsSolid(), raised = false).padding(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         keys.forEach { ActionKey(it.icon, it.label, enabled, it.danger, it.onClick) }
