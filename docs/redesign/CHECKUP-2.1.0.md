@@ -127,8 +127,9 @@ change, one by one. The owner decides which go in; nothing visible is changed be
 
 ## Plan (one part per session, one APK at the end)
 
-1. **Safe and light:** A1, B1, B2, B3, B4, C2, C6.
-2. **Smooth:** B5, C1, C3, C4, C5, then maybe an APK for a low-spec phone.
+1. **Safe and light: done** (2026-12-22, N-365, not built yet): A1, B1, B2, B3, B4, C2, C4, C6. Measured at 10,000 files, on a
+   desktop: a save 110 → 12 MB of passing memory, opening 95 → 18 MB, listing every folder 70 → 1.5 ms.
+2. **Smooth:** B5, C1, C3, C5, then maybe an APK for a low-spec phone.
 3. **App design:** demos of E1–E13 and E20–E22 first (the rule above), then only what the owner picks; E23 (tests) needs no demo.
 4. **Web and cleanup:** demos of A2 and E14–E19 first, then what the owner picks; D1–D3 and D6 aren't visible.
 
