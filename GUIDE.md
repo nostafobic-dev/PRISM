@@ -26,13 +26,14 @@ QEFTO has four **sides**. The **side button** in the top bar shows which side yo
 
 | Side | Tabs |
 |---|---|
-| **Media** | Download · Queue · Library · Settings |
-| **Hub** | Hub · Share · Broadcast · Settings |
-| **Cloud** | Files · Search · Backup · Settings |
-| **Files** | Browse · Search · Clean · Apps · Settings |
+| **Media** | Download · Queue · Library |
+| **Hub** | Hub · Share · Broadcast |
+| **Cloud** | Cloud · Search · Backup |
+| **Files** | Browse · Search · Clean · Apps |
 
 - **Swipe** left or right on a page to go to the next or previous tab, or drag along the tab bar.
-- **Your photo** (or the profile button) at the top right opens **You**: themes, app icon, app lock, the troubleshooting log and QEFTO's version.
+- **Your photo** (or the profile button) at the top right opens **You**: **Settings**, themes, app icon, app lock, the troubleshooting log and QEFTO's version.
+- **You → Settings** has the settings of all four sides behind one switch; it opens on the side you're on.
 - **Selecting:** hold a file to select it, then tap more, or keep your finger down and slide to select a whole run.
 - **You → Tour** shows the welcome tour again.
 
@@ -45,14 +46,14 @@ QEFTO has four **sides**. The **side button** in the top bar shows which side yo
 3. Pick **Video** or **Audio**, the quality, and subtitles if you want them.
 4. Tap **Queue download**.
 
-**Faster ways:** share a link from another app to **QEFTO**, or copy a link and open QEFTO; it offers to download it (turn this off in Media → Settings).
+**Faster ways:** share a link from another app to **QEFTO**, or copy a link and open QEFTO; it offers to download it (turn this off in You → Settings → Media).
 
 **More options**
 - **Playlists and channels:** paste the link, tick the items you want (up to 300), pick one quality, then **Queue N items**.
 - **Subtitles only:** after Analyze, pick subtitle tracks and tap **Save subtitles only**.
 - **Later or on Wi-Fi only:** choose *In 1 hour*, *Tonight* or *Tomorrow morning*, and/or **Wi-Fi only**. QEFTO wakes up by itself at that time, even if it's closed.
 - **Song covers:** MP3, M4A, Opus and FLAC files get the video's picture as their cover.
-- **Save folder, cookies, presets:** Media → Settings. Cookies are only needed for sites that ask you to sign in; they stay on your phone.
+- **Save folder, cookies, presets:** You → Settings → Media. Cookies are only needed for sites that ask you to sign in; they stay on your phone.
 
 ### Queue
 
@@ -76,7 +77,7 @@ The same player opens videos and songs from Media, Files, Cloud and broadcasts.
 - **⋯ → Playback:** speed, repeat, shuffle and a sleep timer.
 - **Up next:** the next video in a folder or series starts after 5 seconds (**Cancel** or **Play now**).
 
-To clear what the player remembers: **Files → Settings → Forget what you watched**.
+To clear what the player remembers: **You → Settings → Files → Forget what you watched**.
 
 ## Cloud: your Telegram as an encrypted cloud
 
@@ -102,21 +103,21 @@ QEFTO can use **your own Telegram account** as cloud storage. Files go into a pr
 
 ### Folder backup
 
-**Cloud → Settings → Folder backup** uploads new files from the folders you pick (Camera, Screenshots, WhatsApp media…), with their sub-folders, encrypted. It checks when files change and every few hours, and never uploads the same file twice. With several accounts, you choose which account each folder goes to.
+**You → Settings → Cloud → Folder backup** uploads new files from the folders you pick (Camera, Screenshots, WhatsApp media…), with their sub-folders, encrypted. It checks when files change and every few hours, and never uploads the same file twice. With several accounts, you choose which account each folder goes to.
 
-**Free up space** (Cloud → Settings) deletes from your phone the photos and videos that are already safely in your cloud; Android asks you to confirm first.
+**Free up space** (You → Settings → Cloud) deletes from your phone the photos and videos that are already safely in your cloud; Android asks you to confirm first.
 
 ### More than one account
 
-**Cloud → Settings → Add account** signs in to another Telegram account (up to 5). Each has its own cloud, passphrase and Safe. Tap the small account photo in a page's title, or swipe on your profile photo, to switch. You can **Move** or **Copy** files between accounts from a selection.
+**You → Settings → Cloud → Add account** signs in to another Telegram account (up to 5). Each has its own cloud, passphrase and Safe. Tap the small account photo in a page's title, or swipe on your profile photo, to switch. You can **Move** or **Copy** files between accounts from a selection.
 
 ### Keep QEFTO connected
 
-Some phones pause apps in the background to save battery, which stops uploads. **Cloud → Settings → Keep QEFTO connected** has **Allow**, which asks Android to let QEFTO run, plus your phone maker's own switches.
+Some phones pause apps in the background to save battery, which stops uploads. **You → Settings → Cloud → Keep QEFTO connected** has **Allow**, which asks Android to let QEFTO run, plus your phone maker's own switches.
 
 ### Signing out and starting over
 
-- **Cloud → Settings → Sign out** removes the session and keys from this phone. Your files stay in Telegram.
+- **You → Settings → Cloud → Sign out** removes the session and keys from this phone. Your files stay in Telegram.
 - **Forgot your passphrase?** On the unlock page, **Use my recovery key**.
 - **Lost both?** **Forgot it? → Start over** makes a new, empty cloud. You choose whether the old "QEFTO Cloud" channel is deleted or kept as "QEFTO Cloud (old)". Encrypted files in the old one can't be opened by anyone.
 
@@ -142,7 +143,7 @@ QEFTO needs **All files access** for this side; it asks the first time.
 - **Search:** find files by name anywhere on the phone.
 - **Clean:** **Large files** and **Duplicates** (files with exactly the same content). The oldest copy is kept; nothing is deleted until you tap **Delete** and confirm.
 - **Apps:** back up the install file of any app to `Downloads/QEFTO/Apps` or your Cloud. Tap an `.apk`, `.apks` or `.xapk` file to install it; Android asks you to confirm.
-- **Settings:** show hidden files, cleaning options, and **Forget what you watched**.
+- **You → Settings → Files:** show hidden files, cleaning options, and **Forget what you watched**.
 
 ## Photo albums
 
@@ -154,7 +155,7 @@ QEFTO can sort your photos into albums **on your phone** (nothing is sent anywhe
 
 - To move a photo: hold it → **More → Move to album**.
 - The pencil renames, hides or adds albums. Your own album can be filled from folders you choose.
-- **Forget albums** (Files or Cloud → Settings) turns it off and deletes what was sorted; your photos stay. The Safe is never sorted.
+- **Forget albums** (You → Settings → Files or Cloud) turns it off and deletes what was sorted; your photos stay. The Safe is never sorted.
 
 ## Hub: share and stream to nearby devices
 
@@ -226,14 +227,14 @@ Tap your photo (top right).
 
 | Problem | Try this |
 |---|---|
-| "Couldn't analyze" or a site stops working | Sites change often. Update QEFTO when a new release comes out. For sites that need sign-in, import cookies in Media → Settings |
-| Downloads stop in the background | **Cloud → Settings → Keep QEFTO connected** → **Allow**, and your phone maker's battery switches |
+| "Couldn't analyze" or a site stops working | Sites change often. Update QEFTO when a new release comes out. For sites that need sign-in, import cookies in You → Settings → Media |
+| Downloads stop in the background | **You → Settings → Cloud → Keep QEFTO connected** → **Allow**, and your phone maker's battery switches |
 
 ### Cloud
 
 | Problem | Try this |
 |---|---|
-| Uploads pause when the screen is off | **Cloud → Settings → Keep QEFTO connected** |
+| Uploads pause when the screen is off | **You → Settings → Cloud → Keep QEFTO connected** |
 | "Signed out" on your profile photo | The session was ended in Telegram (Settings → Devices). Sign in again; your files are still there |
 | Forgot the passphrase | **Use my recovery key** on the unlock page |
 

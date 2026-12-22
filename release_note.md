@@ -1,6 +1,6 @@
 # Qefto 2.1.0 release notes
 
-> **Draft, as of 2.1.0-rc16 (2026-12-21).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc16). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
+> **Draft, as of 2.1.0-rc17 (2026-12-22).** 2.1.0 isn't released yet (its test builds were called 2.0.1-rc1 and rc2; this one is 2.1.0-rc17). Each test build adds to this page, and the final version goes on the GitHub release. Compared with **2.0.0** (versionCode 351).
 
 **PRISM is now Qefto.** Same app, same signature, new name and a new package (`dev.nostafobic.qefto`), so Qefto installs beside PRISM 2.0.0 instead of over it: sign in to Telegram again and set it up again. Your cloud stays as it is: Qefto opens the "PRISM Cloud" channel with the same passphrase and renames it "Qefto Cloud". A phone still on PRISM can't join a Qefto hub (it's told to install Qefto), and the other way round.
 
@@ -8,10 +8,11 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 
 ## New
 
-- **Clear copies after I leave** (Cloud → Settings → This phone, off by default). Downloaded copies of cloud files (videos you played, files you opened) are cleared 10 minutes after you leave Qefto. Files you saved to your phone are never touched. If Android stops Qefto first, the copies are cleared the next time it starts, and Qefto tells you. With it off, Qefto keeps up to 512 MB of copies, as before.
+- **One Settings page.** You (top right) → Settings has the settings of all four sides behind one switch and opens on the side you're on. The Settings tab is gone from every side, and the bar with three tabs is shorter and centred.
+- **Clear copies after I leave** (You → Settings → Cloud → This phone, off by default). Downloaded copies of cloud files (videos you played, files you opened) are cleared 10 minutes after you leave Qefto. Files you saved to your phone are never touched. If Android stops Qefto first, the copies are cleared the next time it starts, and Qefto tells you. With it off, Qefto keeps up to 512 MB of copies, as before.
 - **Forgot your Telegram password?** The two-step verification step can now reset it with a code from Telegram, sent to your recovery email.
 - **About** (You → About): who makes Qefto, its source code, how to support it and how to get in touch.
-- **Pull to refresh on Cloud → Settings.**
+- **Pull to refresh on You → Settings → Cloud.**
 - **One progress mark for everything that takes time.** Copies, moves, deletes, downloads, uploads, backups and files between devices all show in one round mark at the top. Tap it for a window with every task, how far it is and Cancel (or Cancel all). A task you start first shows a small pop-up with its progress, Hide and Cancel.
 - **The Hub mark shows the hub's activity** (sending, receiving, live), and holding it opens a window with the hub's address, devices and broadcast, and its main buttons.
 - **Solana** in About, for tips.
@@ -21,7 +22,7 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Phones pair by proving the code.** Typing a hub's address is now as safe as scanning its QR code, with no fingerprint to compare. The hub also has a name on your network, `qefto.local`, and a new default port, 31125.
 - **Tips.** A short walk the first time you open each side, a small pointer the first time something new is on screen, cards in a few pages, and now and then a tip about something Qefto can do, never for what you already use. Guide takes you there and rings the spot; You → Tips turns them all off.
 - **Modern fonts** for Matcha and Murano (their serif titles looked old).
-- **Effects** (You → Style): **Auto** (the default), **High**, **Balanced** or **Basic**. Auto lowers the costly glass effects (live blur, shadows, light edges) when Qefto's frames are slow to draw, the phone runs hot, memory is low or battery saver is on, and raises them again once things are smooth; the other three keep the level you pick. Basic has no live blur anywhere.
+- **Effects** (You → Style): **Auto** (the default), **High**, **Balanced** or **Basic**. Auto lowers the costly glass effects (live blur, shadows, light edges) when Qefto's frames are slow to draw, the phone runs hot, memory is low or battery saver is on, and raises them again once things are smooth; the other three keep the level you pick. Basic has no live blur anywhere and a plain page without the weave. Auto starts at Balanced on phones whose maker doesn't declare a performance class.
 - **Show the walks again** (You → Tips) brings back each side's first-visit walk.
 - **The cloud mark on videos and photos.** Files › Videos and Images show which ones are already in your cloud, as documents did.
 - **Your cloud is called Qefto Cloud.** Once Qefto opens it, the "PRISM Cloud" channel is renamed "Qefto Cloud" and its description says Qefto. A name or description you gave it yourself stays.
@@ -48,10 +49,24 @@ Qefto 2.1.0 fixes bugs found in PRISM 2.0.0 and adds new features.
 - **Page explanations once.** The grey line under a page's title shows on your first visit, then only the title is left. Counts, paths and other live lines always show.
 - **One text face, Host Grotesk,** in every theme and on the hub's pages in a browser. Each theme keeps its own face for titles. Numbers line up in columns, and Latin accents (ą, ł, ő, ş, ř…) match the rest of the text.
 - **One icon style, Phosphor Light,** for everyone; the selected tab's icon is filled and the others stay outlined.
+- **Folders and lists:** one sort button that opens the choices, and file lists as one card with thin lines, so about a quarter more files fit on a screen.
+- **Joining a hub** starts with the scan; typing its name and code opens when you want it.
+- **On small phones** the chosen tab's name is whole or its icon stands alone, words on buttons are never cut, and the top bar and titles are smaller.
+- **The hub's pages in a browser:** a simpler pairing page with the logo over its title, solid cards and buttons in Dark, plain words ("Send", "Checked", "Check again"), and buttons big enough for a finger on touch screens.
 - **Your logo in About.**
+
+## Lighter and smoother
+
+- **Cloud with many files:** with 10,000 files, saving the cloud's list uses about 12 MB of passing memory instead of 110, and opening it 18 MB instead of 95. Folders open, count, move and delete without going through every file.
+- **Pictures** keep as much memory as suits your phone, and give it back when you leave Qefto. Previews are made as big as they're drawn.
+- **Videos from the cloud or a hub** keep at most 32 to 96 MB ready, by phone (it was up to 144 MB).
+- **Scrolling:** Balanced blurs a page under the top bar once instead of four times, and cloud photos and covers no longer load on the thread that draws the screen.
 
 ## Fixed
 
+- **A possible crash in Cloud** when a page was opened or scrolled just as an upload finished.
+- **The Safe:** locking it in the instant its list was being saved could have stored that list under a blank key, in Qefto's private storage. A save now holds the right key until it's done, or doesn't happen.
+- **The hub's pages in a browser:** a message no longer covers the "Not encrypted" note, the recipient list shows its arrow in every theme, and the Clipboard's form no longer touches the first item.
 - **Sign-in:** after a wrong two-step password you can go **Back** to the phone number and use another account.
 - **Folder backup with two Telegram accounts:** folders backed up to the account that isn't on screen now go up by themselves in the background, as they do with one account. They no longer wait until you open Qefto.
 - **Permissions update by themselves:** after you allow All files access in Android's settings, Folder backup and Free up space see it as soon as you return.
@@ -84,15 +99,15 @@ Download `QEFTO-2.1.0-…-arm64-v8a.apk` (or the universal APK if you're not sur
 
 ## Check your download
 
-SHA-256 of each APK of **2.1.0-rc16** (versionCode 367). These change with every build: the final release lists its own.
+SHA-256 of each APK of **2.1.0-rc17** (versionCode 368). These change with every build: the final release lists its own.
 
 | File | SHA-256 |
 |---|---|
-| `QEFTO-2.1.0-rc16-arm64-v8a.apk` | `cdb4bf83441164ccefb2e6448bfe88c8c83cdbd3e7dff0a0ebf1634df3719704` |
-| `QEFTO-2.1.0-rc16-armeabi-v7a.apk` | `302343f4ed5f0b39a0a834969a7332f9b9517c6ef881852afe0afc3eeeea5545` |
-| `QEFTO-2.1.0-rc16-x86.apk` | `aac3161f9f6956400cea2ba38f5e584671a3f389f3b849bedc45ecbb4bfc0ac0` |
-| `QEFTO-2.1.0-rc16-x86_64.apk` | `72d3aa38d64c86312343bc1e8f956435d5c474e66a0fe35035b60425d8d13cd5` |
-| `QEFTO-2.1.0-rc16-universal.apk` | `a9ac3608ef277a9d5515a0851a4a1a7fe6998a94e17c7dbb485e1bbcac3b3853` |
+| `QEFTO-2.1.0-rc17-arm64-v8a.apk` | `9b9942fb57112b96bbe83a2dba1c21256876f316cfac02d60ed2cedde4b1b0ad` |
+| `QEFTO-2.1.0-rc17-armeabi-v7a.apk` | `46ef7fb383f232f8cb58b711a889da191d27a9a17cd6a870058a8f46ca7c3cd6` |
+| `QEFTO-2.1.0-rc17-x86.apk` | `5a9b83642f58bd198a817978914aa0a699a10bfc1c3d0c290086c1aec408fe36` |
+| `QEFTO-2.1.0-rc17-x86_64.apk` | `5caa0fcb4bc47b052418211772a7060608767c52031151c9dce177c8f8adde4d` |
+| `QEFTO-2.1.0-rc17-universal.apk` | `4603a85c0f20e57cca6dab86a22021aa09a96f9874f6a6421519848f78566ca6` |
 
 Every APK is signed with the same key as PRISM 2.0.0. Its certificate's SHA-256:
 

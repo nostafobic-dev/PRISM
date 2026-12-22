@@ -62,7 +62,7 @@ Requires **Android 11 or newer**. Step-by-step help, other APKs and fixes for in
 |---|---|
 | Download a video or song | **Media → Download**: paste the link, tap **Analyze**, pick a quality, **Queue download** |
 | Use Telegram as my cloud | **Cloud → Connect Telegram**, sign in, choose a passphrase, **save the recovery key** |
-| Back up my camera folder | **Cloud → Settings → Folder backup** |
+| Back up my camera folder | **You → Settings → Cloud → Folder backup** |
 | Send a file to my laptop | **Hub → Start**, open the address shown on your laptop's browser, type the pairing code |
 | Find duplicates and free space | **Files → Clean** |
 

@@ -2,7 +2,9 @@
 
 Newest first.
 
-## 2.1.0-rc17 · not built yet
+## 2.1.0-rc17 · 2026-12-22 · test build
+
+The checkup's four parts in one build. Each part has its own **Test this**.
 
 ### Part 1 · safer and lighter on memory (the checkup, `docs/redesign/CHECKUP-2.1.0.md`)
 
@@ -79,7 +81,7 @@ Newest first.
 **Lighter**
 - **Effects · Basic** has a plain page without the weave, and gives its memory back. The hub's pages in a browser keep theirs.
 
-**Not changed (your no):** Light's grey text, the night textures' strength, and no APK yet.
+**Not changed (your no):** Light's grey text, the night textures' strength.
 
 **Test this**
 - You → Settings from each side: it opens on that side's settings. Switch between the four, then go back: you're on the tab you left.
