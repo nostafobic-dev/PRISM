@@ -1,5 +1,6 @@
 package dev.nostafobic.qefto.design
 
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithContent
@@ -35,6 +36,9 @@ import kotlin.math.ceil
  * up to one, so it's a true crossfade: a progressive blur), and the mix fades toward the top. A page at rest starts below the zone (the zone
  * ends where pages start); scrolled, the zone reaches [EDGE_REACH] further down, as deep as the recordings'.
  * Where there's no live blur (Android 11, low-RAM phones, blur off) the shell keeps its solid strips instead.
+ *
+ * 2.1.0-rc17 (the checkup's C1, N-366): that's four blurs drawn again on every frame of a scroll. At Balanced it's one
+ * ([OneEdgeBlur]) mixed with the sharp pages by the same rule, fading as before; High keeps all four ([FullEdgeBlur]).
  */
 
 /** How much further down the zone reaches once the page has scrolled ([scrollEdgeBlur]'s progress at 1). */
@@ -48,6 +52,12 @@ internal val EDGE_BLURS = listOf(2.dp, 6.dp, 14.dp, 28.dp)
 /** Where the bar's lower edge sits among [EDGE_BLURS] (0 sharp, 1 the first copy …), and how the zone eases to it. */
 internal const val EDGE_AT_BAR = 2.5f
 internal const val EDGE_CURVE = 1.6f
+
+/** The copies an edge is mixed from ([blurs], soft to strong) and where among them its deepest height sits ([deepest]). */
+internal class EdgeSteps(val blurs: List<Dp>, val deepest: Float)
+/** N-366: the scroll edge's copies at High and at Balanced; one between the two that show under the bar. */
+internal val FullEdgeBlur = EdgeSteps(EDGE_BLURS, EDGE_AT_BAR)
+internal val OneEdgeBlur = EdgeSteps(listOf(20.dp), 1f)
 /** How much of a page shows at the bar's lower edge and at the top of the screen (the recordings: about 0.4 and 0.25). */
 internal const val EDGE_DIM_BAR = 0.42f
 internal const val EDGE_DIM_TOP = 0.25f
@@ -59,16 +69,19 @@ internal const val EDGE_DIM_TOP = 0.25f
 fun Modifier.scrollEdgeBlur(bar: Dp, rest: Dp, progress: () -> Float): Modifier = composed {
     val live = Qefto.glass.quality == GlassQuality.Backdrop && LocalView.current.isHardwareAccelerated
     if (!live) return@composed this
-    val layers = ScrollEdgeLayers(
-        pages = rememberGraphicsLayer(), sharp = rememberGraphicsLayer(), zone = rememberGraphicsLayer(),
-        raw = EDGE_BLURS.map { rememberGraphicsLayer() }, soft = EDGE_BLURS.map { rememberGraphicsLayer() },
-    )
+    val steps = if (LocalEffects.current.edgeSteps) FullEdgeBlur else OneEdgeBlur
+    val layers = key(steps) {
+        ScrollEdgeLayers(
+            pages = rememberGraphicsLayer(), sharp = rememberGraphicsLayer(), zone = rememberGraphicsLayer(),
+            raw = steps.blurs.map { rememberGraphicsLayer() }, soft = steps.blurs.map { rememberGraphicsLayer() },
+        )
+    }
     // A layer of its own, so the silk's slow redraws behind don't blur the pages again; only the pages changing does.
     graphicsLayer().drawWithContent {
         layers.pages.record { this@drawWithContent.drawContent() }
         val barY = bar.toPx()
         val bottom = (rest.toPx() + EDGE_REACH.toPx() * progress().coerceIn(0f, 1f)).coerceIn(barY + 1f, size.height)
-        drawScrollEdge(layers, barY, bottom)
+        drawScrollEdge(layers, steps, barY, bottom)
     }
 }
 
@@ -92,14 +105,15 @@ private fun mask(height: Float, alpha: (Float) -> Float): Brush {
     return Brush.verticalGradient(*stops, startY = 0f, endY = height)
 }
 
-private fun DrawScope.drawScrollEdge(l: ScrollEdgeLayers, barY: Float, bottom: Float) {
+private fun DrawScope.drawScrollEdge(l: ScrollEdgeLayers, steps: EdgeSteps, barY: Float, bottom: Float) {
     clipRect(top = bottom) { drawLayer(l.pages) }
-    // How blurred each height is, 0 (sharp) … EDGE_BLURS.size (the strongest copy): 0 at the zone's lower end, rising
-    // slowly then faster to EDGE_AT_BAR at the bar's edge (the recordings' curve), the strongest from a third of the way
-    // down the bar up.
-    val top = EDGE_BLURS.size.toFloat()
-    fun level(y: Float) = if (y >= barY) EDGE_AT_BAR * Math.pow(1.0 - ((y - barY) / (bottom - barY)).coerceIn(0f, 1f), EDGE_CURVE.toDouble()).toFloat()
-        else EDGE_AT_BAR + (top - EDGE_AT_BAR) * (1f - ease(barY * 0.35f, barY, y))
+    // How blurred each height is, 0 (sharp) … the number of copies (the strongest one): 0 at the zone's lower end, rising
+    // slowly then faster to EdgeSteps.deepest at the bar's edge (the recordings' curve), the strongest from a third of the
+    // way down the bar up.
+    val top = steps.blurs.size.toFloat()
+    val atBar = steps.deepest
+    fun level(y: Float) = if (y >= barY) atBar * Math.pow(1.0 - ((y - barY) / (bottom - barY)).coerceIn(0f, 1f), EDGE_CURVE.toDouble()).toFloat()
+        else atBar + (top - atBar) * (1f - ease(barY * 0.35f, barY, y))
     // A copy's share at each height: the two nearest levels share it.
     fun share(i: Int, y: Float) = (1f - kotlin.math.abs(level(y) - i)).coerceIn(0f, 1f)
     // How much of the page shows: all of it below the zone, EDGE_DIM_BAR at the bar's edge, EDGE_DIM_TOP at the top.
@@ -113,7 +127,7 @@ private fun DrawScope.drawScrollEdge(l: ScrollEdgeLayers, barY: Float, bottom: F
         drawRect(mask(bottom) { share(0, it) }, blendMode = BlendMode.DstIn)
     }
     val step = 1.dp.toPx()
-    EDGE_BLURS.forEachIndexed { i, radius ->
+    steps.blurs.forEachIndexed { i, radius ->
         val r = radius.toPx()
         val raw = l.raw[i]
         // Each copy is blurred only over the heights it's used at (the strong ones near the top, the soft ones below the
@@ -160,6 +174,9 @@ internal val SOFT_EDGE = 32.dp
 internal const val SOFT_EDGE_SHARE = 0.22f
 /** Part 4: how blurred a soft edge is at the edge itself (0 sharp, 1 the first of [EDGE_BLURS] …), and its curve. */
 internal const val SOFT_AT_EDGE = 3f
+/** N-366: a soft edge's copies at High (all but the strongest of [EDGE_BLURS]) and at Balanced (one). */
+internal val FullSoftBlur = EdgeSteps(EDGE_BLURS.dropLast(1), SOFT_AT_EDGE)
+internal val OneSoftBlur = EdgeSteps(listOf(6.dp), 1f)
 
 /** Part 4: soft top and bottom edges for a box scrolled by [state] (put it before `verticalScroll`). */
 fun Modifier.softEdges(state: androidx.compose.foundation.ScrollState, reach: Dp = SOFT_EDGE): Modifier =
@@ -193,9 +210,12 @@ fun Modifier.softEdges(above: () -> Float, below: () -> Float, reach: Dp = SOFT_
     val live = Qefto.glass.quality == GlassQuality.Backdrop && LocalView.current.isHardwareAccelerated
     val pages = rememberGraphicsLayer()
     val faded = rememberGraphicsLayer()
-    val edges = if (!live) null else List(2) {
-        SoftEdgeLayers(sharp = rememberGraphicsLayer(), zone = rememberGraphicsLayer(),
-            raw = List(EDGE_BLURS.size - 1) { rememberGraphicsLayer() }, soft = List(EDGE_BLURS.size - 1) { rememberGraphicsLayer() })
+    val steps = if (LocalEffects.current.edgeSteps) FullSoftBlur else OneSoftBlur
+    val edges = if (!live) null else key(steps) {
+        List(2) {
+            SoftEdgeLayers(sharp = rememberGraphicsLayer(), zone = rememberGraphicsLayer(),
+                raw = steps.blurs.map { rememberGraphicsLayer() }, soft = steps.blurs.map { rememberGraphicsLayer() })
+        }
     }
     drawWithContent {
         val most = minOf(reach.toPx(), size.height * SOFT_EDGE_SHARE)
@@ -214,8 +234,8 @@ fun Modifier.softEdges(above: () -> Float, below: () -> Float, reach: Dp = SOFT_
             return@drawWithContent
         }
         clipRect(top = top, bottom = size.height - bottom) { drawLayer(pages) }
-        if (top >= 0.5f) drawSoftEdge(pages, edges[0], from = 0f, to = top, edge = 0f)
-        if (bottom >= 0.5f) drawSoftEdge(pages, edges[1], from = size.height - bottom, to = size.height, edge = size.height)
+        if (top >= 0.5f) drawSoftEdge(pages, edges[0], steps, from = 0f, to = top, edge = 0f)
+        if (bottom >= 0.5f) drawSoftEdge(pages, edges[1], steps, from = size.height - bottom, to = size.height, edge = size.height)
     }
 }
 
@@ -235,12 +255,12 @@ private fun fadeMask(top: Float, bottom: Float, height: Float): Brush {
  * One soft edge: the band [from]…[to] of [pages], whose edge is at [edge] (its top or its bottom), drawn as the sharp
  * content and blurred copies mixed by how near the edge each height is, faded out toward the edge.
  */
-private fun DrawScope.drawSoftEdge(pages: GraphicsLayer, l: SoftEdgeLayers, from: Float, to: Float, edge: Float) {
+private fun DrawScope.drawSoftEdge(pages: GraphicsLayer, l: SoftEdgeLayers, steps: EdgeSteps, from: Float, to: Float, edge: Float) {
     val depth = to - from
     val band = IntSize(ceil(size.width).toInt(), ceil(depth).toInt().coerceAtLeast(1))
     // 0 at the zone's inner end, 1 at the edge (in the band's own heights, 0 at its top).
     fun near(y: Float) = (if (edge <= from) 1f - y / depth else y / depth).coerceIn(0f, 1f)
-    fun level(y: Float) = SOFT_AT_EDGE * Math.pow(near(y).toDouble(), EDGE_CURVE.toDouble()).toFloat()
+    fun level(y: Float) = steps.deepest * Math.pow(near(y).toDouble(), EDGE_CURVE.toDouble()).toFloat()
     fun share(i: Int, y: Float) = (1f - kotlin.math.abs(level(y) - i)).coerceIn(0f, 1f)
     fun shown(y: Float) = ease(1f, 0f, near(y))
 
@@ -250,7 +270,7 @@ private fun DrawScope.drawSoftEdge(pages: GraphicsLayer, l: SoftEdgeLayers, from
         drawRect(mask(depth) { share(0, it) }, blendMode = BlendMode.DstIn)
     }
     l.raw.forEachIndexed { i, raw ->
-        val r = EDGE_BLURS[i].toPx()
+        val r = steps.blurs[i].toPx()
         // Blurred over the band and a little beyond on the inner side, so its edge there blurs with real neighbours.
         val start = (if (edge <= from) from else from - 2f * r).coerceAtLeast(0f)
         val end = (if (edge <= from) to + 2f * r else to).coerceAtMost(size.height)

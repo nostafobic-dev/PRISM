@@ -499,6 +499,11 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         else { selected.addAll(paths.filter { it !in selected }); dev.nostafobic.qefto.design.QeftoHaptics.select(view) }
     }
 
+    // N-366: grouped by day once for these files, not each time the grid is built.
+    val pictures = rememberMediaGroups(files, backedUp, grid, grouped = sort.by == "date") {
+        if (!grid) emptyList()
+        else files.orEmpty().map { f -> GridTile(f.path, f.modified, f.kind == FileKind.Video, f.name, cloud = backedUp(f)) { PhoneFiles.thumbnail(context, f) } }
+    }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val touch = rememberMediaGridTouch(gridState, scope)
     gridTouch = touch
@@ -539,9 +544,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
                         "Photos and videos sorted into this album appear here. To add one, hold it in another album, then More → Move to album.")
                     else EmptyState(R.drawable.ic_photo, "Nothing here", "Photos on this phone appear here.")
                 }
-                else -> mediaTiles(
-                    list.map { f -> GridTile(f.path, f.modified, f.kind == FileKind.Video, f.name, cloud = backedUp(f)) { PhoneFiles.thumbnail(context, f) } },
-                    grouped = sort.by == "date", selecting = selecting, selected = selected, touch = touch,
+                else -> mediaTiles(pictures, selecting = selecting, selected = selected, touch = touch,
                     tap = { tile -> list.firstOrNull { it.path == tile.key }?.let { tap(it) } },
                     hold = { tile -> if (!selecting) { selecting = true; selected.add(tile.key) } },
                 )

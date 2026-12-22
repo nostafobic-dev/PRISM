@@ -168,7 +168,7 @@ class Rc35Test {
                     PaddingValues(start = 16.dp, end = 16.dp, top = 140.dp, bottom = 120.dp)) {
                     dev.nostafobic.qefto.ui.shell.QeftoLazyGridPage(
                         Modifier.testTag("grid").mediaGridTouch(touch, selected, { true }, {}, open = { _, _ -> }, edge = 10f, view = view), state = state) {
-                        mediaTiles(tiles, grouped = false, selecting = true, selected = selected, touch = touch, tap = {}, hold = {})
+                        mediaTiles(MediaGroups.of(tiles, grouped = false), selecting = true, selected = selected, touch = touch, tap = {}, hold = {})
                     }
                 }
             }

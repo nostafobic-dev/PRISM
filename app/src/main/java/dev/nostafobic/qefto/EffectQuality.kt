@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class EffectsChoice(val key: String, val label: String, val mood: String, val level: EffectLevel?) {
     Auto("auto", "Auto", "Steps down when Qefto stutters, the phone runs hot or battery saver is on, and back up once it's smooth", null),
     High("high", "High", "Real blur behind the top bar's buttons; light and shadows that settle as you press", EffectLevel.High),
-    Balanced("balanced", "Balanced", "One shared blur instead of one per button; light and shadows stay still", EffectLevel.Balanced),
+    Balanced("balanced", "Balanced", "One light blur under the top bar, none behind its buttons; light and shadows stay still", EffectLevel.Balanced),
     Basic("basic", "Basic", "No live blur anywhere; solid glass in your theme's colours, no shadows", EffectLevel.Basic);
 
     companion object { fun of(key: String?) = entries.firstOrNull { it.key == key } ?: Auto }
@@ -81,8 +81,10 @@ internal data class DeviceStart(val start: EffectLevel, val ceiling: EffectLevel
 
 /**
  * Auto's first guess, before any frame is drawn: a phone its maker declares a performance class for starts at High; a
- * low-RAM (Android Go) phone at Basic and never above Balanced; any other phone by three signals together, none
- * enough alone (the heap Android gives apps, memory, cores). The frames correct the guess either way.
+ * low-RAM (Android Go) phone at Basic and never above Balanced; any other phone at Balanced, or at Basic if three
+ * signals together (none enough alone: the heap Android gives apps, memory, cores) say it's a small one. The frames
+ * correct the guess either way. N-366 (the checkup's C5): memory and cores alone no longer start a phone at High, as an
+ * older 6 GB phone with eight cores and a slow GPU did; its frames can still take it there.
  */
 internal fun assessDevice(d: DeviceSignals): DeviceStart {
     if (d.lowRam) return DeviceStart(EffectLevel.Basic, EffectLevel.Balanced)
@@ -91,12 +93,7 @@ internal fun assessDevice(d: DeviceSignals): DeviceStart {
     if (d.memoryClassMb >= 256) score++ else if (d.memoryClassMb in 1..127) score--
     if (d.totalMemMb >= 5 * 1024) score++ else if (d.totalMemMb in 1 until 2560) score--
     if (d.cores >= 8) score++ else if (d.cores in 1..4) score--
-    val start = when {
-        score >= 2 -> EffectLevel.High
-        score >= 0 -> EffectLevel.Balanced
-        else -> EffectLevel.Basic
-    }
-    return DeviceStart(start, EffectLevel.High)
+    return DeviceStart(if (score >= 0) EffectLevel.Balanced else EffectLevel.Basic, EffectLevel.High)
 }
 
 /** The phone's heat ([PowerManager.getCurrentThermalStatus]) as a ceiling: moderate keeps Balanced, severe and up Basic. */

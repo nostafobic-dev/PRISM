@@ -203,7 +203,10 @@ class EffectQualityTest {
     @Test fun whereAutoStartsOnDifferentPhones() {
         fun start(lowRam: Boolean = false, heap: Int = 256, memMb: Long = 7_400, cores: Int = 8, pc: Int = 0) =
             assessDevice(DeviceSignals(lowRam, heap, memMb, cores, pc))
-        assertEquals(DeviceStart(EffectLevel.High, EffectLevel.High), start())
+        // N-366: without a performance class nothing starts at High, however much memory and however many cores; it may
+        // climb there on its frames.
+        assertEquals(DeviceStart(EffectLevel.Balanced, EffectLevel.High), start())
+        assertEquals(DeviceStart(EffectLevel.Balanced, EffectLevel.High), start(heap = 512, memMb = 15_000, cores = 8))
         assertEquals(DeviceStart(EffectLevel.High, EffectLevel.High), start(heap = 128, memMb = 3_600, cores = 4, pc = Build.VERSION_CODES.S))
         // An Android Go phone never draws High.
         assertEquals(DeviceStart(EffectLevel.Basic, EffectLevel.Balanced), start(lowRam = true, pc = Build.VERSION_CODES.TIRAMISU))

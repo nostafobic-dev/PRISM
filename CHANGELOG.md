@@ -31,6 +31,26 @@ Newest first.
 - Leave Qefto for another app and come back: the pictures on screen are still there.
 - On the Samsung: use it for a few minutes (Files' photos, Cloud, a cloud video), then You → Troubleshooting log → share it with me.
 
+### Part 2 · smoother (the checkup)
+
+**Smoother**
+- **Effects · Balanced** blurs a page under the top bar once instead of four times while you scroll, and the soft edges in pop-ups once instead of three times. It looks nearly the same: words fade a little more than they blur. High keeps every step, and Basic is unchanged.
+- **Auto starts at Balanced**, not High, on phones whose maker doesn't declare a performance class to Android. It still goes up to High by itself after a minute or two of smooth use, and remembers that for the next start.
+- **Photos in Files and Cloud** are sorted into days once when they change. It was done twice each time you picked a photo or a bar came or went.
+
+**Lighter**
+- **The page's weave:** only the theme on screen keeps its picture, at your screen's own size. The day and night ones were both kept, 4 MB each: now 2 MB in all on a 720p phone, about 3.6 on most 1080p ones, 4 on sharper ones. It looks the same.
+
+**Fixed**
+- Picking a theme could show the last theme's weave on the new page for a moment.
+- You → Style: Balanced's description now says what it does ("One light blur under the top bar, none behind its buttons; light and shadows stay still").
+
+**Test this**
+- You → Style → Effects → **Balanced**: scroll a long page in Files or Cloud. It goes soft and fades under the top bar, much as at High. Open a pop-up with a long list and scroll it: its edges fade out, nothing is cut off. Switch between High and Balanced: does Balanced look good enough to you?
+- **Auto** after the update: its title may say Auto · Balanced; it should reach High on a fast phone after a few minutes of use.
+- Tap day/night in the top bar a few times, and pick another theme: the weave may come a blink after the colours, never the wrong one.
+- Files → Images and Cloud → Photos with many photos: the days are right, holding and sweeping to select is smooth, and Back returns you to where you were in the grid.
+
 ## 2.1.0-rc16 · 2026-12-21 · test build
 
 **Every choice filled with the theme's colour (your screenshots of You → Style: "why some new option's selection ui are different? There's only white border … make them all same")**

@@ -86,15 +86,57 @@ internal fun dayTitle(time: Long, now: Long = System.currentTimeMillis()): Strin
     return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(time))
 }
 
-private fun dayKey(time: Long): Long {
-    if (time <= 0) return -1
-    val c = Calendar.getInstance().apply { timeInMillis = time; set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
-    return c.timeInMillis
+/** Goes to this day's first moment, and gives it. */
+private fun Calendar.dayStart(): Long {
+    set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    return timeInMillis
 }
 
-/** Tiles grouped by day, newest day first, keeping each day's order. */
-internal fun groupByDay(tiles: List<GridTile>): List<Pair<Long, List<GridTile>>> =
-    tiles.groupBy { dayKey(it.date) }.toList().sortedByDescending { it.first }
+/**
+ * Tiles grouped by day (its first moment; -1 for undated), newest day first, keeping each day's order. N-366: a day is
+ * looked up in the calendar once, not for every picture: the next pictures are mostly of the day before's.
+ */
+internal fun groupByDay(tiles: List<GridTile>): List<Pair<Long, List<GridTile>>> {
+    val days = LinkedHashMap<Long, MutableList<GridTile>>()
+    val calendar = Calendar.getInstance()
+    var from = 0L; var until = 0L
+    var day: MutableList<GridTile>? = null
+    for (tile in tiles) {
+        val time = tile.date
+        if (time <= 0) { days.getOrPut(-1L) { ArrayList() } += tile; continue }
+        val list = day?.takeIf { time in from until until } ?: run {
+            calendar.timeInMillis = time
+            from = calendar.dayStart()
+            // Its midnight again after the step: where clocks change at midnight, that day starts at one.
+            calendar.add(Calendar.DAY_OF_MONTH, 1)
+            until = calendar.dayStart()
+            days.getOrPut(from) { ArrayList() }.also { day = it }
+        }
+        list += tile
+    }
+    return days.toList().sortedByDescending { it.first }
+}
+
+/**
+ * N-366 (the checkup's C3): a photo grid's pictures as it shows them: by day ([days]; one unnamed group where they
+ * aren't) and in one row after another ([tiles]). Made once for a page's pictures and kept until they change
+ * ([rememberMediaGroups]); the grid grouped them twice each time it was built again, for every picture picked or bar
+ * that came and went.
+ */
+internal class MediaGroups private constructor(val tiles: List<GridTile>, val grouped: Boolean, val days: List<Pair<Long, List<GridTile>>>) {
+    companion object {
+        fun of(tiles: List<GridTile>, grouped: Boolean): MediaGroups {
+            if (!grouped) return MediaGroups(tiles, false, listOf(-2L to tiles))
+            val days = groupByDay(tiles)
+            return MediaGroups(days.flatMap { it.second }, true, days)
+        }
+    }
+}
+
+/** The [MediaGroups] of the pictures [make] gives, made again only when one of [keys] changes. */
+@Composable
+internal fun rememberMediaGroups(vararg keys: Any?, grouped: Boolean, make: () -> List<GridTile>): MediaGroups =
+    remember(*keys, grouped) { MediaGroups.of(make(), grouped) }
 
 /**
  * What a [MediaGrid] needs to answer touch (beta25): the grid's state and place on screen, the tiles in order, and
@@ -279,12 +321,11 @@ internal fun Modifier.mediaGridTouch(touch: MediaGridTouch, selected: SnapshotSt
  * with a tick, on a spring. In each day's header a circle picks the whole day. A tile just opened lands back with a
  * small settle when QEFTO returns.
  */
-internal fun LazyGridScope.mediaTiles(tiles: List<GridTile>, grouped: Boolean, selecting: Boolean, selected: SnapshotStateList<String>, touch: MediaGridTouch,
+internal fun LazyGridScope.mediaTiles(pictures: MediaGroups, selecting: Boolean, selected: SnapshotStateList<String>, touch: MediaGridTouch,
     tap: (GridTile) -> Unit, hold: (GridTile) -> Unit) {
-    touch.tiles = if (grouped) groupByDay(tiles).flatMap { it.second } else tiles
-    val groups = if (grouped) groupByDay(tiles) else listOf(-2L to tiles)
-    groups.forEach { (day, list) ->
-        if (grouped) item(key = "day:$day", span = { GridItemSpan(maxLineSpan) }) {
+    touch.tiles = pictures.tiles
+    pictures.days.forEach { (day, list) ->
+        if (pictures.grouped) item(key = "day:$day", span = { GridItemSpan(maxLineSpan) }) {
             DayHeader(day, list, selecting, selected)
         }
         items(list, key = { it.key }) { tile ->

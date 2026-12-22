@@ -2,6 +2,7 @@ package dev.nostafobic.qefto
 
 import android.app.Application
 import android.content.Context
+import android.content.res.Configuration
 import android.os.Build
 import java.io.File
 import java.util.Date
@@ -34,11 +35,13 @@ class QeftoApplication : Application() {
         PictureMemory.install(this)
         MemoryLog.start(this)
         dev.nostafobic.qefto.design.QeftoHaptics.load(this)
-        // rc18: the day and night themes' textures are made in the background now, so the first screen has its texture.
+        // rc18: the theme's texture is made in the background now, so the first screen has it. N-366: only the one of the
+        // theme about to show, by day or night (both were).
         Thread({
             runCatching {
                 val prefs = GrabStore.get(this).settings.value
-                listOf(prefs.dayLook, prefs.nightLook).forEach { dev.nostafobic.qefto.design.Textures.load(this, it) }
+                val night = prefs.dark ?: (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
+                dev.nostafobic.qefto.design.Textures.load(this, if (night) prefs.nightLook else prefs.dayLook)
             }
         }, "textures").apply { priority = Thread.MIN_PRIORITY }.start()
     }

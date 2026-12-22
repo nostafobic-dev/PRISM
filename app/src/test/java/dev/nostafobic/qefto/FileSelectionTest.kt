@@ -89,7 +89,7 @@ class FileSelectionTest {
                     val touch = androidx.compose.runtime.remember { MediaGridTouch(state, scope) }
                     androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.qefto.ui.shell.LocalPagePadding provides androidx.compose.foundation.layout.PaddingValues(QeftoSpace.l)) {
                         dev.nostafobic.qefto.ui.shell.QeftoLazyGridPage(state = state) {
-                            mediaTiles(tiles, grouped = true, selecting = true, selected = selected, touch = touch, tap = {}, hold = {})
+                            mediaTiles(MediaGroups.of(tiles, grouped = true), selecting = true, selected = selected, touch = touch, tap = {}, hold = {})
                         }
                     }
                 }
@@ -118,7 +118,7 @@ class FileSelectionTest {
                     androidx.compose.foundation.layout.PaddingValues(start = 16.dp, end = 16.dp, top = 140.dp, bottom = 120.dp)) {
                     dev.nostafobic.qefto.ui.shell.QeftoLazyGridPage(
                         Modifier.mediaGridTouch(touch, selected, { true }, {}, open = { _, _ -> }, edge = 10f, view = view), state = state) {
-                        mediaTiles(tiles, grouped = false, selecting = true, selected = selected, touch = touch, tap = {}, hold = {})
+                        mediaTiles(MediaGroups.of(tiles, grouped = false), selecting = true, selected = selected, touch = touch, tap = {}, hold = {})
                     }
                 }
             }

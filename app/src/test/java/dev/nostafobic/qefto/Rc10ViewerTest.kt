@@ -74,7 +74,7 @@ class Rc10ViewerTest {
                         LazyVerticalGrid(GridCells.Fixed(3), Modifier.mediaGridTouch(touch, mutableStateListOf(), { false }, {}, { _, _ -> }, 0f,
                             compose.activity.window.decorView), state = gridState, contentPadding = padding,
                             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            mediaTiles(tiles, grouped = false, selecting = false, selected = mutableStateListOf(), touch = touch, tap = {}, hold = {})
+                            mediaTiles(MediaGroups.of(tiles, grouped = false), selecting = false, selected = mutableStateListOf(), touch = touch, tap = {}, hold = {})
                         }
                         ImageViewer(state)
                     }

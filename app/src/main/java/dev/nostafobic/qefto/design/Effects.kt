@@ -37,6 +37,8 @@ enum class EffectLevel(val key: String, val label: String) {
  *   easing down while a button is held.
  * - [EffectLevel.Balanced]: one blur instead of one per button: the top bar's buttons sit over the scroll edge's blur
  *   that's already there; the weave is the pre-blurred tile; the light and the shadow stay but no longer move while held.
+ *   N-366: the scroll edge and the soft edges of boxes that scroll are drawn from one blurred copy instead of four and
+ *   three ([edgeSteps]), so a scroll no longer costs nearly as much as at High.
  * - [EffectLevel.Basic]: no live blur anywhere (the floating bars, the scroll edge, notices and pop-ups take the solid
  *   glass Android 11 and low-RAM phones get, [GlassQuality.Static]); glass buttons are the theme's surface nearly solid
  *   ([BUTTON_FROST_BASIC]) with their hairline; no top light, no shadows.
@@ -53,6 +55,8 @@ class Effects private constructor(val level: EffectLevel) {
     val shadow: Boolean get() = level != EffectLevel.Basic
     /** The top light dims and the shadow lowers while a button is held (decorative transitions). */
     val heldDepth: Boolean get() = level == EffectLevel.High
+    /** The scroll edge and boxes' soft edges blur in steps, several copies each (ScrollEdge.kt); else from one copy. */
+    val edgeSteps: Boolean get() = level == EffectLevel.High
     /** The app's live blur: the floating bars, the scroll edge under the top bar, the notice card, pop-ups, the sides. */
     val liveBlur: Boolean get() = level != EffectLevel.Basic
 

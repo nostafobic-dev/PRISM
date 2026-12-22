@@ -247,6 +247,14 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
         }
     }
 
+    // N-366: grouped by day once for these files, not each time the grid is built.
+    val pictures = rememberMediaGroups(cloud, space, entries, grid, grouped = sort.by == "date") {
+        if (!grid) emptyList()
+        else entries.map { n ->
+            GridTile(n.id, cloudDate(n), n.kind == CloudNode.Kind.Video, n.name,
+                if (n.durationMs > 0) mediaClock(n.durationMs) else "") { if (n.thumb != null) cloud.thumbnail(n, space) else null }
+        }
+    }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val touch = rememberMediaGridTouch(gridState, scope)
     gridTouch = touch
@@ -287,12 +295,7 @@ internal fun CloudBrowse(cloud: Cloud, prefs: Preferences, space: CloudSpace, pl
                     "Photos and videos sorted into this album appear here. To add one, hold it in another album, then More → Move to album.")
                 else EmptyState(R.drawable.ic_photo, "Nothing here", "Photos in your cloud appear here.")
             }
-            else mediaTiles(
-                entries.map { n ->
-                    GridTile(n.id, cloudDate(n), n.kind == CloudNode.Kind.Video, n.name,
-                        if (n.durationMs > 0) mediaClock(n.durationMs) else "") { if (n.thumb != null) cloud.thumbnail(n, space) else null }
-                },
-                grouped = sort.by == "date", selecting = selecting, selected = selected, touch = touch,
+            else mediaTiles(pictures, selecting = selecting, selected = selected, touch = touch,
                 tap = { tile -> if (selecting) toggle(tile.key) else index?.get(tile.key)?.let(::openNode) },
                 hold = { tile -> if (!selecting) { selecting = true; selected.add(tile.key) } },
             )

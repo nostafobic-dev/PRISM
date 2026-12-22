@@ -194,7 +194,7 @@ class Part5Test {
                     val scope = rememberCoroutineScope()
                     val touch = remember { MediaGridTouch(grid, scope) }
                     LazyVerticalGrid(GridCells.Fixed(3), state = grid, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        mediaTiles(shelf, grouped = false, selecting = false, selected = mutableStateListOf(), touch = touch, tap = {}, hold = {})
+                        mediaTiles(MediaGroups.of(shelf, grouped = false), selecting = false, selected = mutableStateListOf(), touch = touch, tap = {}, hold = {})
                     }
                 }
             }
@@ -229,7 +229,7 @@ class Part5Test {
                             // Room above, as the pages' top bar takes (and clear of the viewer's own top bar's words).
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 200.dp, bottom = 96.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            mediaTiles(tiles, grouped = false, selecting = false, selected = mutableStateListOf(), touch = touch, tap = {}, hold = {})
+                            mediaTiles(MediaGroups.of(tiles, grouped = false), selecting = false, selected = mutableStateListOf(), touch = touch, tap = {}, hold = {})
                         }
                         ImageViewer(state)
                     }

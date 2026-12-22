@@ -5,7 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.R
 import kotlinx.coroutines.Dispatchers
@@ -85,7 +87,7 @@ data class ThemeTexture(val res: Int, val tileDp: Int, val light: Float, val sha
  * cards, is the same tile as frosted glass shows it ([Textures.softBitmap]), drawn under those cards ([FrostedField]).
  */
 @Stable
-class LoadedTexture(val key: String, val image: ImageBitmap, val tileDp: Int, val soft: ImageBitmap? = null) {
+class LoadedTexture(val key: String, val image: ImageBitmap, val tileDp: Int, val soft: ImageBitmap? = null, internal val density: Float = 0f) {
     internal val brush = ShaderBrush(ImageShader(image, TileMode.Repeated, TileMode.Repeated))
     internal val softBrush = soft?.let { ShaderBrush(ImageShader(it, TileMode.Repeated, TileMode.Repeated)) }
 }
@@ -119,16 +121,27 @@ object Textures {
      * The overlay's pixels (ARGB, not premultiplied) from the grey tile's: 128 leaves the page as it is, above it white
      * at up to [light] (at 255), below it black at up to [shade] (at 0). The red channel is read; the tiles are grey.
      */
-    fun overlay(grey: IntArray, light: Float, shade: Float): IntArray = IntArray(grey.size) { i ->
-        val g = (grey[i] shr 16) and 0xFF
-        if (g >= 128) (((g - 128) / 127f * light * 255f).roundToInt().coerceIn(0, 255) shl 24) or 0xFFFFFF
-        else ((128 - g) / 128f * shade * 255f).roundToInt().coerceIn(0, 255) shl 24
+    fun overlay(grey: IntArray, light: Float, shade: Float): IntArray {
+        // Worked out once for each of the 256 greys (N-366): a theme's texture is made as the theme comes on screen now.
+        val tones = IntArray(256) { g ->
+            if (g >= 128) (((g - 128) / 127f * light * 255f).roundToInt().coerceIn(0, 255) shl 24) or 0xFFFFFF
+            else ((128 - g) / 128f * shade * 255f).roundToInt().coerceIn(0, 255) shl 24
+        }
+        return IntArray(grey.size) { tones[(grey[it] shr 16) and 0xFF] }
     }
 
-    /** The overlay as a bitmap, for drawing and for the hub's pages. Slow (a decode and a pass over 1M pixels): call off the main thread. */
-    fun overlayBitmap(context: Context, key: String): Bitmap? {
+    /** How many pixels high [t]'s tile is kept on a screen of [density]: as many as it's drawn at, never more than the file has. */
+    internal fun tilePx(t: ThemeTexture, density: Float, file: Int): Int = (t.tileDp * density).roundToInt().coerceIn(1, file)
+
+    /**
+     * The overlay as a bitmap, for drawing (N-366: at the size it's drawn on a screen of [density]) and for the hub's
+     * pages (null: the file's own size). Slow (a decode and a pass over up to 1M pixels): call off the main thread.
+     */
+    fun overlayBitmap(context: Context, key: String, density: Float? = null): Bitmap? {
         val t = of(key) ?: return null
-        val grey = context.resources.openRawResource(t.res).use { BitmapFactory.decodeStream(it) } ?: return null
+        val file = context.resources.openRawResource(t.res).use { BitmapFactory.decodeStream(it) } ?: return null
+        val px = if (density == null) file.height else tilePx(t, density, file.height)
+        val grey = if (px == file.height) file else Bitmap.createScaledBitmap(file, px, px, true).also { file.recycle() }
         val w = grey.width; val h = grey.height
         val pixels = IntArray(w * h).also { grey.getPixels(it, 0, w, 0, 0, w, h) }
         grey.recycle()
@@ -196,36 +209,44 @@ object Textures {
         return a
     }
 
-    // The day and night themes' textures stay loaded, so switching between them, pop-ups and new screens draw at once.
-    private val loaded = LinkedHashMap<String, LoadedTexture>()
+    // The theme on screen's texture stays loaded, so pop-ups and new screens draw at once. N-366 (the checkup's B5): only
+    // that one, as big as this screen draws it; the day and the night theme's were both kept, 1024 × 1024 (4 MB each) on
+    // every phone. The other half's is made as it comes on.
+    @Volatile private var loaded: LoadedTexture? = null
+    private val making = Any()
 
-    @Synchronized fun cached(key: String): LoadedTexture? = loaded[key]
+    fun cached(key: String): LoadedTexture? = loaded?.takeIf { it.key == key }
 
-    /** The theme's texture, made once and kept with the last other one. */
-    fun load(context: Context, key: String): LoadedTexture? {
-        cached(key)?.let { return it }
+    /** The theme's texture for a screen of [density], made once and kept until another theme's (or another density's) is. */
+    fun load(context: Context, key: String, density: Float = context.resources.displayMetrics.density): LoadedTexture? {
         val t = of(key) ?: return null
-        val made = runCatching { overlayBitmap(context, key) }.getOrNull() ?: return null
-        // rc21: only themes whose cards are see-through need the frosted copy.
-        val soft = if (QeftoLooks.of(key).surface == SurfaceKind.Glass) runCatching { softBitmap(context, key) }.getOrNull() else null
-        val texture = LoadedTexture(key, made.asImageBitmap(), t.tileDp, soft?.asImageBitmap())
-        synchronized(this) {
-            loaded[key] = texture
-            while (loaded.size > 2) loaded.remove(loaded.keys.first())
+        // One at a time: the app's start and the first screen both ask for it, and it's made once.
+        synchronized(making) {
+            cached(key)?.let { if (it.density == density) return it }
+            val made = runCatching { overlayBitmap(context, key, density) }.getOrNull() ?: return null
+            // rc21: only themes whose cards are see-through need the frosted copy.
+            val soft = if (QeftoLooks.of(key).surface == SurfaceKind.Glass) runCatching { softBitmap(context, key) }.getOrNull() else null
+            return LoadedTexture(key, made.asImageBitmap(), t.tileDp, soft?.asImageBitmap(), density).also { loaded = it }
         }
-        return texture
     }
 }
 
-/** The current theme's texture, or null while it loads (a moment, the first time) and for themes without one. */
+/**
+ * The current theme's texture, or null while it's made (a moment, as the theme comes on) and for themes without one.
+ * N-366: a theme never starts with the last one's texture (a day theme's weave showed on a night page until its own was
+ * ready).
+ */
 @Composable
 fun rememberTexture(): LoadedTexture? {
     val key = LocalLook.current.key
     if (Textures.of(key) == null) return null
     val context = LocalContext.current.applicationContext
-    return produceState(Textures.cached(key), key) {
-        if (value?.key != key) value = withContext(Dispatchers.Default) { Textures.load(context, key) }
-    }.value
+    val density = LocalDensity.current.density
+    var texture by remember(key) { mutableStateOf(Textures.cached(key)) }
+    LaunchedEffect(key, density) {
+        if (texture?.density != density) withContext(Dispatchers.Default) { Textures.load(context, key, density) }?.let { texture = it }
+    }
+    return texture
 }
 
 /**
