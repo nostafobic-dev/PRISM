@@ -43,6 +43,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDown
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
@@ -277,6 +280,23 @@ fun Modifier.floating(): Modifier = composed {
     )
     Modifier.graphicsLayer { translationY = kotlin.math.sin(phase.value * 2 * Math.PI).toFloat() * 4.dp.toPx() }
 }
+
+/**
+ * 2.1.0 (371): what can't be used for a moment (the hub's page while it starts or stops) stays where it is, dimmed: taps
+ * do nothing and TalkBack skips it, the page still scrolls under the finger.
+ */
+@Composable
+fun Modifier.resting(on: Boolean): Modifier {
+    val reduced = rememberReducedMotion()
+    val shown = androidx.compose.animation.core.animateFloatAsState(if (on) RESTING else 1f,
+        if (reduced) androidx.compose.animation.core.snap() else tween(250), label = "Resting")
+    return graphicsLayer { alpha = shown.value }.then(if (!on) Modifier else Modifier.clearAndSetSemantics {}.pointerInput(Unit) {
+        awaitPointerEventScope { while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { if (it.changedToDown()) it.consume() } }
+    })
+}
+
+/** How visible something [resting] is: as faint as a button that's off. */
+private const val RESTING = 0.38f
 
 /** A number that counts up to [value] the first time and glides between values after that. */
 @Composable

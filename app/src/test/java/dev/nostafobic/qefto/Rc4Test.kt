@@ -194,9 +194,9 @@ class Rc4Test {
         )
         val sending = HubTransferNotices.sending(rows, rate = 10_000_000f)!!
         assertEquals("Sending 2 files to Pixel", sending.title)
-        assertEquals("IMG_2.jpg · 500 MB / 2.00 GB", sending.text)
+        assertEquals("IMG_2.jpg · 250 MB / 2.00 GB", sending.text)
         assertEquals("10 MB/s · 3 min left", sending.sub)
-        assertEquals(25, sending.percent)
+        assertEquals(12, sending.percent) // 371: the upload is the first half, saving it there the second
         val done = rows.map { it.copy(phase = Sharing.Phase.Done, done = it.size) }
         assertNull(HubTransferNotices.sending(done, null))
         assertEquals("Sent 3 files to Pixel", HubTransferNotices.sent(done)!!.first)

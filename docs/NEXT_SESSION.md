@@ -115,6 +115,7 @@ Codex and Claude sessions may overlap. This log is how they stay in step, and ho
 
 ### Entries
 
+- 2026-12-22 19:50 UTC · `01U8AQVmStZ7C1hSxam7gY2V` · 2.1.0 (371) · **Part 3's code is in** (M436: points 9, 10, 11; N-373). The new and changed tests pass in focused runs (`Final371ShareTest`, `Final371JoinedShareTest`, `Final371HubServiceTest`, `Final371HubPageTest`, `Final371SendToTest` and the older hub classes). **The full suite is still running and lint hasn't run yet**; their results come with the next entry. So far one failure, `Beta88Test`'s Safe move, which timed out under load in part 2 too; it's to be run alone. Next: those results, then the handoff.
 - 2026-12-22 18:58 UTC · `01U8AQVmStZ7C1hSxam7gY2V` · 2.1.0 (371) · **Part 3 started** (the hub: 9, 10, 11). Taken here: `ShareScreen.kt`, `HubScreen.kt`, `Sharing.kt`, `HubService.kt`, `HubRuntime.kt`, `HubHttp.kt`, `HubViewModel.kt`, `HubMark.kt`, `HubLibrary.kt` and the hub tests.
 - 2026-12-22 18:37 UTC · `01U8AQVmwgfbSB7bdLXmpp4E` · 2.1.0 (371) · **Part 2 done** (M432 the code, M434 this handoff). Full suite **1092 tests, 1 failure, 1 skipped** (`Beta88Test`'s Safe move, a time-out under load; alone 12/12); `:app:lintDebug` passes. No APK, no version bump. No file is half-done; the files taken below are free again. **Next: part 3 (the hub: 9, 10, 11), in a new session.** Seen while testing: three early runs of the new tip tests aborted the test JVM ("Class not found: java/nio/LongBuffer"); not since they make the theme's weave before the first page, but the cause isn't proven.
 - 2026-12-22 18:12 UTC · `01U8AQVmwgfbSB7bdLXmpp4E` · 2.1.0 (371) · **Part 2's code is in** (M432: points 13 and 6; N-372). 25 new and changed tip tests pass, and the older tip classes passed before the last small change; **the full suite is still running**, lint comes after it, their results and the handoff in the next commit. If this session ends before that: run both, then write the handoff.
@@ -537,6 +538,8 @@ Files: `Tips.kt`, `design/TipKit.kt`, `AppChrome.kt`. Tests that say otherwise t
 7. Tests: a swipe and a tap in every frame from the page's first one move nothing and close nothing; Back does nothing; a missing spot lets go; the walk goes through all steps; You → Tips → Show the walks again.
 
 ### Part 3: the hub (9, 10, 11)
+
+**Done, 2026-12-22 (M436, N-373): the entry in Now.** What follows is the plan as it was.
 
 Files: `ShareScreen.kt`, `HubScreen.kt`, `Sharing.kt`, `HubService.kt`, `HubHttp.kt`, `HubViewModel`, `HubRuntime`.
 

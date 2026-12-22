@@ -94,8 +94,12 @@ internal object HubTransferNotices {
         val moving = active.filter { it.phase == Sharing.Phase.Sending || it.phase == Sharing.Phase.Delivering }
         if (moving.isEmpty()) {
             val asking = active.firstOrNull { it.phase == Sharing.Phase.Asking }
-            return HubTransferNotice(title, if (asking != null) "Waiting for ${asking.to.name.ifBlank { "them" }} to accept" else "Waiting to start",
-                null, null, null)
+            val ready = active.firstOrNull { it.phase == Sharing.Phase.Ready }
+            return HubTransferNotice(title, when {
+                asking != null -> "Waiting for ${asking.to.name.ifBlank { "them" }} to accept"
+                ready != null -> "Waiting for ${ready.to.name.ifBlank { "them" }} to tap Save file"
+                else -> "Waiting to start"
+            }, null, null, null)
         }
         val size = active.sumOf { it.size.coerceAtLeast(0) }
         val done = transferTotals(active, emptyList())?.done ?: 0L

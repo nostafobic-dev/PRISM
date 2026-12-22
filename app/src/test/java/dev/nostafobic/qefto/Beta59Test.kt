@@ -122,13 +122,12 @@ class Beta59SharingTest {
             val bytes = Random(9).nextBytes(1024 * 1024 + 77)
             val file = temp.newFile("clip.mp4").apply { writeBytes(bytes) }
             Sharing.send(listOf(ShareFile("clip.mp4", file.length(), "video/mp4") { file }), devices)
-            // A browser saves it when it likes; a QEFTO phone takes it at once, so the sender waits for that.
+            // A browser saves it when it likes (371: the sender waits for that too); a QEFTO phone takes it at once.
             val rows = until(Sharing.outgoing) { list ->
-                list.any { it.to.id == laptop.id && it.phase == Sharing.Phase.Done } &&
+                list.any { it.to.id == laptop.id && it.phase == Sharing.Phase.Ready } &&
                     list.any { it.to.id == tablet.id && it.phase == Sharing.Phase.Delivering } &&
                     list.any { it.to.host && it.phase == Sharing.Phase.Declined }
             }
-            assertEquals(Sharing.BROWSER, rows.first { it.to.id == laptop.id }.message)
             val toTablet = library.offered(tablet.id).single()
             assertArrayEquals(bytes, toTablet.file.readBytes())
             library.collected(toTablet.id, tablet.id)
@@ -187,7 +186,7 @@ class Beta59SharingTest {
         val source = temp.newFile("a.bin").apply { writeBytes(ByteArray(3000)) }
         val offer = library.offer(access.host, phone.id, "a.bin", "", 3000, "", null, HubItem(id(), "a.bin", "", source, ""))
         library.accept(offer.id, phone.id)
-        Fetched(source) { offer.fetchedTo(it) }.use { input -> input.read(ByteArray(1000)) }
+        Fetched(source) { from, to -> offer.fetched(from, to) }.use { input -> input.read(ByteArray(1000)) }
         assertEquals(1000L, offer.json().getLong("fetched"))
         assertFalse(offer.json().getBoolean("delivered"))
         library.collected(offer.id, phone.id)

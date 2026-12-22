@@ -95,12 +95,15 @@ internal class HubRuntime(val context: Context, val port: Int = Preferences.HUB_
         }
         handles.forEach { runCatching(it) }
         workers.cancel()
-        Thread({
+        cleaning = Thread({
             val deadline = System.currentTimeMillis() + STOP_WAIT_MS
             while (running.isNotEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(50)
             library.close()
-        }, "hub-close").start()
+        }, "hub-close").apply { start() }
     }
+    @Volatile private var cleaning: Thread? = null
+    /** Waits, off the main thread, until [close] has deleted its files: the next hub uses the same folder ([base]). */
+    fun awaitClosed(millis: Long) { cleaning?.join(millis) }
 
     /** Registers a running hub job; returns the function that unregisters it. */
     internal fun register(id: String, cancel: () -> Unit): () -> Unit {

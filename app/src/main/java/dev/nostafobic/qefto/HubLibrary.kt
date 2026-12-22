@@ -15,7 +15,8 @@ internal data class HubItem(val id: String, val name: String, val mime: String, 
         "private" to restricted, "allowed" to allowed(who))
 }
 internal class FileOffer(val id: String, val name: String, val mime: String, val size: Long, val from: HubPeer,
-    val to: HubPeer, val file: File, var digest: String, val existing: Boolean, val expires: Long) {
+    val to: HubPeer, val file: File, var digest: String, val existing: Boolean, val expires: Long,
+    private val clock: () -> Long = System::currentTimeMillis) {
     @Volatile var status = "pending"
     @Volatile var offset = 0L
     /** Accepted by this phone's user (beta55: in the app's pop-up), so it's saved into Received once complete. */
@@ -24,11 +25,24 @@ internal class FileOffer(val id: String, val name: String, val mime: String, val
     @Volatile var saved = ""
     @Volatile var saveError = ""
     internal var saving = false
-    /** beta59: how far the recipient has downloaded it from the hub, and whether a QEFTO phone said it has it all. */
-    @Volatile var fetched = 0L
+    /** beta59: how much of it the recipient has downloaded from the hub, and whether a QEFTO phone said it has it all. */
+    val fetched: Long get() = downloaded.total
+    private val downloaded = Covered()
+    /** When the recipient last read a piece of it; 0 before the first. */
+    @Volatile var readAt = 0L
+        private set
     @Volatile var collected = false
+    /** 371: the copy behind it was deleted once it had been saved ([HubLibrary.letGo]): nothing to download any more. */
+    @Volatile var gone = false
+    /** 371: every byte of it has gone out to the recipient. */
+    val whole get() = readAt > 0 && fetched >= size
     /** It reached the recipient: saved on the host phone, or taken whole by a QEFTO phone. */
     val delivered get() = saved.isNotEmpty() || collected
+    /**
+     * 371: [delivered], as the sender is told. A QEFTO phone says so itself; one that read it all and has said nothing for
+     * a minute (an older version whose save failed) counts too, so the sender's row ends.
+     */
+    val reached get() = delivered || (to.app && whole && clock() - readAt >= HubLibrary.SILENT_MS)
     /**
      * beta83: the uploaded bytes hashed as they arrive (chunks come in order), so finishing doesn't read the whole file
      * again. [hashedTo] is how far it got; once it reaches the size, [received] holds the digest.
@@ -38,20 +52,54 @@ internal class FileOffer(val id: String, val name: String, val mime: String, val
     internal var received: String? = null
     /** rc17: where a file this phone accepted is written as it arrives (its Received folder); null while staged. */
     @Volatile internal var sink: ReceivedSink? = null
-    fun fetchedTo(at: Long) { if (at > fetched) fetched = at.coerceAtMost(size.coerceAtLeast(0)) }
+    /** The recipient downloaded the bytes from [from] up to [to] (any piece, in any order). */
+    fun fetched(from: Long, to: Long) { downloaded.add(from, to.coerceAtMost(size.coerceAtLeast(0))); readAt = clock() }
+    fun fetchedTo(at: Long) = fetched(0, at)
     /** [now] makes the lifetime relative, so the browser's clock does not matter. */
     fun json(now: Long = System.currentTimeMillis()) = obj("id" to id, "name" to name, "mime" to mime, "size" to size,
         "from" to from.id, "to" to to.id, "fromName" to from.name, "toName" to to.name, "status" to status,
         "offset" to offset, "sha256" to digest, "ttlMs" to (expires - now).coerceAtLeast(0),
-        "fetched" to fetched, "delivered" to delivered, "saveError" to saveError)
+        "fetched" to fetched, "delivered" to reached, "saveError" to saveError, "gone" to gone)
 }
 
-/** A file being read by its recipient, telling [seen] how far it got (beta59: the sender's progress). */
-internal class Fetched(file: File, private val seen: (Long) -> Unit) : java.io.FileInputStream(file) {
-    override fun read(): Int = super.read().also { if (it >= 0) seen(channel.position()) }
-    override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) seen(channel.position()) }
+/**
+ * 371 (point 10): which bytes of a file have been downloaded. A browser may fetch it in parts, its end first, or go on
+ * after a break; only the pieces together say it has the whole file (how far the last piece got did before).
+ */
+internal class Covered {
+    /** Start → end of each stretch, never touching another. */
+    private val parts = java.util.TreeMap<Long, Long>()
+    @Volatile var total = 0L
+        private set
+    @Synchronized fun add(from: Long, to: Long) {
+        if (to <= from) return
+        var start = from
+        var end = to
+        parts.floorEntry(from)?.let { (s, e) ->
+            if (e >= to) return
+            if (e >= from) { start = s; parts.remove(s); total -= e - s }
+        }
+        while (true) {
+            val (s, e) = parts.ceilingEntry(start) ?: break
+            if (s > end) break
+            end = maxOf(end, e); parts.remove(s); total -= e - s
+        }
+        parts[start] = end; total += end - start
+    }
+}
+
+/**
+ * A file being read by its recipient, telling [seen] which bytes went (beta59: the sender's progress). [check] throws once
+ * the offer has ended (371: stopped, or the hub closed), so the rest of it isn't sent.
+ */
+internal class Fetched(file: File, private val check: () -> Unit = {}, private val seen: (from: Long, to: Long) -> Unit) : java.io.FileInputStream(file) {
+    private fun sent(count: Int) { if (count > 0) channel.position().let { seen(it - count, it) } }
+    override fun read(): Int { check(); return super.read().also { if (it >= 0) sent(1) } }
+    override fun read(b: ByteArray, off: Int, len: Int): Int { check(); return super.read(b, off, len).also(::sent) }
     // FileInputStream reads a whole array without going through the method above.
-    override fun read(b: ByteArray): Int = super.read(b).also { if (it > 0) seen(channel.position()) }
+    override fun read(b: ByteArray): Int { check(); return super.read(b).also(::sent) }
+    /** An empty file has been read once it's closed. */
+    override fun close() { super.close(); seen(0, 0) }
 }
 
 internal fun fileScope(itemId: String) = "file:$itemId"
@@ -107,6 +155,13 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
     /** How long an offer waits for the recipient's yes (beta55: five minutes, as a person now answers a pop-up). */
     companion object {
         const val OFFER_LIFETIME = 300_000L
+        /**
+         * 371 (point 10): how long a copy made for sending (an app's APK) stays after it has been read whole, for a download
+         * that broke at its very end, or a second Save file.
+         */
+        const val KEEP_COPY_MS = 300_000L
+        /** 371: after this long without a word from a QEFTO phone that read the whole file, it's taken to have it. */
+        const val SILENT_MS = 60_000L
         /** The largest piece of an upload (beta83: 8 MiB, from 1 MiB, so a browser makes fewer round trips). */
         const val MAX_CHUNK = 8 * 1024 * 1024
     }
@@ -222,7 +277,7 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
         // The offer's own lifetime is fixed (F-02 §2.8).
         val item = FileOffer(key, selected?.name ?: sanitizeName(name), selected?.mime ?: mime, selected?.size ?: size,
             sender, receiver, selected?.file ?: ownedFile(name), selected?.digest ?: sha.lowercase(), selected != null,
-            clock() + OFFER_LIFETIME)
+            clock() + OFFER_LIFETIME, clock)
         offers[key] = item
         return item
     }
@@ -247,9 +302,17 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
     }
     @Synchronized fun decline(id: String, who: String) {
         val offer = find(id)
-        insist(who in listOf(offer.to.id, offer.from.id) && offer.status !in setOf("complete","failed","expired"),
-            403, "This offer is unavailable.")
+        insist(who in listOf(offer.to.id, offer.from.id) && !over(offer, who), 403, "This offer is unavailable.")
         cancel(offer, "declined")
+    }
+    /**
+     * Whether nothing is left to stop. 371: a complete one still on its way out can be stopped, by the sender until the
+     * recipient has read it all, by the recipient until it says it has it. One this phone keeps is being saved.
+     */
+    private fun over(offer: FileOffer, who: String) = when (offer.status) {
+        "failed", "expired" -> true
+        "complete" -> offer.to.id == "host" || offer.delivered || offer.gone || (offer.whole && who != offer.to.id)
+        else -> false
     }
     private fun cancel(offer: FileOffer, status: String) {
         // rc17: a file saved as it arrived goes too, unless it was all in (then it's being made visible in Received).
@@ -330,7 +393,25 @@ internal class HubLibrary(private val root: File, private val access: HubAccess,
         offers[id]?.takeIf { it.auto && it.status == "complete" && !it.saving && it.saved.isEmpty() }?.also { it.saving = true }
 
     @Synchronized fun received(id: String, who: String): FileOffer = find(id).also {
-        insist(it.to.id == who && it.status == "complete" && !it.collected, 403, "This transfer is unavailable.")
+        insist(it.to.id == who && it.status == "complete" && !it.collected && !it.gone, 403, "This transfer is unavailable.")
+        insist(it.file.isFile, 410, "This file isn't on the other phone any more. Ask for it again.")
+    }
+    /**
+     * 371 (point 10): whether the copy that the offers [ids] send can be deleted now. False while one of them waits for a
+     * yes, is being read, or was read whole less than [KEEP_COPY_MS] ago. Once it's true nothing can download it any more:
+     * the pages stop showing Save file.
+     */
+    @Synchronized fun letGo(ids: Collection<String>): Boolean {
+        val mine = ids.mapNotNull { offers[it] }
+        val needed = mine.any { o ->
+            when (o.status) {
+                "pending", "accepted", "transferring" -> true
+                "complete" -> !o.collected && !o.gone && !(o.whole && clock() - o.readAt >= KEEP_COPY_MS)
+                else -> false
+            }
+        }
+        if (!needed) mine.forEach { if (it.status == "complete") it.gone = true }
+        return !needed
     }
     /**
      * A QEFTO phone [who] saved the whole file (beta59): the sender sees it delivered, and a copy the hub kept only to

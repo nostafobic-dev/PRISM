@@ -116,7 +116,8 @@ class HubSendActivity : ComponentActivity() {
     private fun SendSheet(files: List<Shared>, text: String, sent: dev.nostafobic.qefto.design.SentFx, onDone: (String, Boolean) -> Unit,
         onFailed: () -> Unit, openApp: () -> Unit) {
         val room by Sharing.room.collectAsState()
-        val devices by Sharing.devices.collectAsState()
+        val here by Sharing.devices.collectAsState()
+        val devices = here.inOrder()
         val scope = rememberCoroutineScope()
         var chosen by remember { mutableStateOf(emptyList<String>()) }
         var copying by remember { mutableStateOf<Float?>(null) }
@@ -178,7 +179,7 @@ class HubSendActivity : ComponentActivity() {
 
     /** Copies the shared files into QEFTO's own space ([ShareFile.temp]: deleted once sent or cleared). */
     private suspend fun copyIn(files: List<Shared>, progress: (Float) -> Unit): List<ShareFile> = withContext(Dispatchers.IO) {
-        val folder = File(cacheDir, "share-sheet/${System.currentTimeMillis()}").apply { mkdirs() }
+        val folder = SendCopies.folder(cacheDir, SendCopies.SHEET)
         val total = files.sumOf { it.size.coerceAtLeast(0) }.coerceAtLeast(1)
         var copied = 0L
         var shown = -1
@@ -198,10 +199,11 @@ class HubSendActivity : ComponentActivity() {
                     }
                 }
             }
-            ShareFile(f.name, target.length(), f.mime, temp = true) { target }
+            // Each goes on its own; the folder goes with the last one.
+            ShareFile(f.name, target.length(), f.mime, temp = true, discard = { target.delete(); if (folder.list()?.isEmpty() != false) SendCopies.drop(folder) }) { target }
         } } catch (e: Throwable) {
             // Stopped (the sheet closed) or failed: nothing half-copied stays behind.
-            folder.deleteRecursively(); throw e
+            SendCopies.drop(folder); throw e
         }
     }
 

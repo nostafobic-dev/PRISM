@@ -243,7 +243,7 @@ internal fun BroadcastStudio(onClose: (() -> Unit)?) {
         Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
         when {
             shown == 0 || runtime == null -> EmptyState(R.drawable.ic_hub, "Start the hub", "Broadcasting runs on this phone's hub.") {
-                GlassButton("Start hub", { startHub(context) }, icon = R.drawable.ic_hub, kind = ButtonKind.Primary)
+                StartHubButton()
             }
             broadcast == null -> GlassPanel(Modifier.qeftoFx(fx, androidx.compose.foundation.shape.RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.card))) {
                 SectionTitle("New broadcast")

@@ -33,7 +33,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -167,7 +166,6 @@ private fun Fact(label: String, value: String) {
 /** The hub mark's window (hold the mark): the hub's state and data, and what can be done with it. */
 @Composable
 internal fun HubWindow(ui: HubMarkUi, jobs: List<WorkJob>, go: (Destination) -> Unit) {
-    val context = LocalContext.current
     val toast = LocalToast.current
     val hosting by HubService.current.collectAsState()
     val joined by PhoneSend.state.collectAsState()
@@ -225,6 +223,6 @@ internal fun HubWindow(ui: HubMarkUi, jobs: List<WorkJob>, go: (Destination) -> 
         }
         if (link != null) GlassButton("Disconnect", { ui.open = false; PhoneSend.disconnect(); toast.show("Disconnected from the hub") },
             Modifier.fillMaxWidth(), icon = R.drawable.ic_close, kind = ButtonKind.Danger)
-        else GlassButton("Stop the hub", { ui.open = false; HubService.stop(context) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
+        else GlassButton("Stop the hub", { ui.open = false; HubService.stop() }, Modifier.fillMaxWidth(), icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
     }
 }

@@ -52,15 +52,8 @@ internal fun transferTotals(outgoing: List<Sharing.Outgoing>, incoming: List<Sha
     val sending = outgoing.filter { it.phase == Sharing.Phase.Sending || it.phase == Sharing.Phase.Delivering }
     val receiving = incoming.filter { it.phase == Sharing.InPhase.Receiving || it.phase == Sharing.InPhase.Saving }
     if (sending.isEmpty() && receiving.isEmpty()) return null
-    fun share(row: Sharing.Outgoing): Float {
-        val two = row.to.app
-        return when (row.phase) {
-            Sharing.Phase.Sending -> if (two) row.progress * 0.5f else row.progress
-            else -> if (two) 0.5f + row.progress * 0.5f else row.progress
-        }
-    }
     val size = sending.sumOf { it.size.coerceAtLeast(0) } + receiving.sumOf { it.size.coerceAtLeast(0) }
-    val done = sending.sumOf { (share(it) * it.size.coerceAtLeast(0)).toLong() } +
+    val done = sending.sumOf { (it.share * it.size.coerceAtLeast(0)).toLong() } +
         receiving.sumOf { if (it.phase == Sharing.InPhase.Saving) it.size.coerceAtLeast(0) else it.done.coerceIn(0, it.size.coerceAtLeast(0)) }
     return TransferTotals(sending.size + receiving.size, done, size, receiving.isNotEmpty())
 }

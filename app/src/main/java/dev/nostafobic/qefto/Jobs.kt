@@ -117,18 +117,10 @@ internal fun hubJobs(outgoing: List<Sharing.Outgoing>, incoming: List<Sharing.In
     val sending = outgoing.filter { it.phase.active }
     val (sent, sendAll) = runs.count("hub-send", sending.map { "o${it.key}" })
     if (sending.isNotEmpty()) {
-        fun share(row: Sharing.Outgoing): Float {
-            val two = row.to.app
-            return when (row.phase) {
-                Sharing.Phase.Sending -> if (two) row.progress * 0.5f else row.progress
-                Sharing.Phase.Delivering -> if (two) 0.5f + row.progress * 0.5f else row.progress
-                else -> 0f
-            }
-        }
         val to = sending.map { it.to.name }.distinct().singleOrNull()
         val now = sending.firstOrNull { it.phase == Sharing.Phase.Sending || it.phase == Sharing.Phase.Delivering } ?: sending.first()
         out += WorkJob("hub-send", JobKind.Send, "Sending ${items(sendAll, "file")}" + (to?.let { " to $it" } ?: ""), now.name,
-            sent, sendAll, (sent + sending.sumOf { share(it).toDouble() }.toFloat()) / sendAll.coerceAtLeast(1),
+            sent, sendAll, (sent + sending.sumOf { it.share.toDouble() }.toFloat()) / sendAll.coerceAtLeast(1),
             Destination.HubShare, announce = true, stop = JobStop.Sending)
     }
     val receiving = incoming.filter { it.phase == Sharing.InPhase.Receiving || it.phase == Sharing.InPhase.Saving }

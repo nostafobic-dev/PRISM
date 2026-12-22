@@ -173,7 +173,8 @@ export function createTransfers(api) {
   function statusText(item, mine) {
     const status = statusOf(item);
     if (waiting(status)) return mine ? "Waiting for them to accept" : "Wants to send you this";
-    if (done(status)) return "Checked";
+    // 2.1.0 (371): saved here, and the copy the phone made for sending it is gone.
+    if (done(status)) return !mine && item.gone ? "Saved" : "Checked";
     if (active(status)) return mine ? "Sending" : bytes(Number(item.offset || 0)) + " of " + bytes(Number(item.size));
     return ({declined:"Declined",expired:"Expired",failed:"Failed",cancelled:"Cancelled",canceled:"Cancelled"})[status] || status;
   }
@@ -215,7 +216,7 @@ export function createTransfers(api) {
         }
       }
     }
-    if (done(status) && !mine) {
+    if (done(status) && !mine && !item.gone) {
       const path = "/api/received/" + idPath(id);
       const link = node("a","Save file","neutral"); link.href = path+"?download=1"; link.download = item.name || "transfer";
       tile.controls.append(link);

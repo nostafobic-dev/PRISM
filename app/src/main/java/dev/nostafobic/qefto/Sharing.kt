@@ -35,8 +35,30 @@ import kotlin.coroutines.cancellation.CancellationException
 /** A device in the room this phone can send to. [app]: a QEFTO phone (it takes files by itself), not a browser. */
 internal data class ShareDevice(val id: String, val name: String, val host: Boolean, val app: Boolean)
 
-/** A file picked to send. [file] gives the file on this phone ([temp] ones, like an app's APK, are deleted after). */
-internal class ShareFile(val name: String, val size: Long, val mime: String, val temp: Boolean = false, val file: suspend () -> File)
+/**
+ * A file picked to send. [file] gives the file on this phone ([temp] ones, like an app's APK, are deleted after, by
+ * [discard] when they have a folder of their own).
+ */
+internal class ShareFile(val name: String, val size: Long, val mime: String, val temp: Boolean = false,
+    val discard: (suspend () -> Unit)? = null, val file: suspend () -> File)
+
+/**
+ * 371 (point 10): the copies QEFTO makes only to send them (an app's APK, files from Android's share sheet). Each send
+ * has a folder of its own, so the same app sent twice is two files and one send never deletes the other's.
+ */
+internal object SendCopies {
+    const val APPS = "share-app"
+    const val SHEET = "share-sheet"
+    private val mine = ConcurrentHashMap.newKeySet<String>()
+
+    fun folder(cache: File, kind: String): File = File(cache, "$kind/${id()}").also { mine += it.path; it.mkdirs() }
+    fun drop(folder: File) { folder.deleteRecursively(); mine -= folder.path }
+
+    /** Deletes what an earlier run of QEFTO left (it was closed while sending): nothing can send those any more. */
+    fun clearLeftovers(cache: File) = listOf(APPS, SHEET).forEach { kind ->
+        File(cache, kind).listFiles()?.filter { it.path !in mine }?.forEach { it.deleteRecursively() }
+    }
+}
 
 /** One offer in the room, as the hub tells it. */
 internal data class RoomOffer(val id: String, val name: String, val mime: String, val size: Long, val from: String, val fromName: String,
@@ -67,6 +89,8 @@ internal interface ShareRoom {
     /** Downloads an accepted file sent to this phone (a joined phone; the hub phone saves its own as they arrive). */
     suspend fun fetch(id: String, into: File, progress: (Long) -> Unit)
     suspend fun collected(id: String)
+    /** 371: whether the copy behind the offers [ids] can be deleted: nobody needs it any more ([HubLibrary.letGo]). */
+    fun letGo(ids: Collection<String>): Boolean = true
     /** Puts [text] on the hub's shared clipboard (beta91: from Android's share sheet). */
     suspend fun clip(text: String)
 }
@@ -89,12 +113,15 @@ internal class HostRoom(private val access: HubAccess, private val library: HubL
     override suspend fun withdraw(id: String) { runCatching { library.decline(id, me) } }
     override suspend fun fetch(id: String, into: File, progress: (Long) -> Unit) = throw IOException("The hub phone saves its own files.")
     override suspend fun collected(id: String) = Unit
+    // The hub phone's files are downloaded from where they are, so a copy made for sending has to outlive that. (A joined
+    // phone's have gone up to the hub by then.)
+    override fun letGo(ids: Collection<String>) = library.letGo(ids)
     override suspend fun clip(text: String) {
         (board ?: throw IOException("The hub isn't running.")).post(access.host, text)
     }
 }
 
-internal fun FileOffer.row() = RoomOffer(id, name, mime, size, from.id, from.name, to.id, to.name, status, offset, fetched, delivered, saveError)
+internal fun FileOffer.row() = RoomOffer(id, name, mime, size, from.id, from.name, to.id, to.name, status, offset, fetched, reached, saveError)
 
 /** Another phone's hub, joined with its code (Hub › Connect): everything goes over HTTPS like a paired browser's. */
 internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
@@ -200,14 +227,27 @@ internal data class JoinedRoom(val link: PhoneLink) : ShareRoom {
  * hub phone's own hub while that runs, otherwise the hub this phone joined in Hub › Connect.
  */
 internal object Sharing {
-    enum class Phase { Waiting, Asking, Sending, Delivering, Done, Declined, Failed, Stopped;
-        val active get() = this in setOf(Waiting, Asking, Sending, Delivering)
+    /** [Ready] (371): a browser said yes, and the file goes once its owner taps Save file there. */
+    enum class Phase { Waiting, Asking, Sending, Ready, Delivering, Done, Declined, Failed, Stopped;
+        val active get() = this in setOf(Waiting, Asking, Sending, Ready, Delivering)
     }
 
     /** One file going to one device. [done] counts bytes: uploaded while Sending, received by them while Delivering. */
     data class Outgoing(val key: Long, val batch: Long, val name: String, val size: Long, val to: ShareDevice, val phase: Phase = Phase.Waiting,
-        val done: Long = 0, val message: String = "", val offer: String = "") {
+        val done: Long = 0, val message: String = "", val offer: String = "", val uploaded: Boolean = false) {
         val progress get() = if (size > 0) (done.toFloat() / size).coerceIn(0f, 1f) else if (phase == Phase.Done) 1f else 0f
+        /**
+         * How far it is in all, 0 to 1, for the hub mark, the Send bar and the notification: going up to the hub is the
+         * first half and their download the second. 371: a browser's too, now that it counts as sent once it's saved there;
+         * the hub phone's own file to a browser only has the download ([uploaded] false).
+         */
+        val share get() = when (phase) {
+            Phase.Done -> 1f
+            Phase.Sending -> progress * 0.5f
+            Phase.Ready -> if (uploaded) 0.5f else 0f
+            Phase.Delivering -> if (to.app || uploaded) 0.5f + progress * 0.5f else progress
+            else -> 0f
+        }
         /** N-356: offered and still waiting for a yes (an accepted one waits for its turn to upload). */
         val asking get() = phase == Phase.Asking && message != READY
     }
@@ -253,6 +293,8 @@ internal object Sharing {
 
     private var next = 0L
     private val sources = ConcurrentHashMap<Long, ShareFile>()
+    /** 371: every offer made for a batch whose file is a copy ([ShareFile.temp]): it goes once none of them needs it. */
+    private val copyOffers = ConcurrentHashMap<Long, MutableSet<String>>()
     private val uploads = ConcurrentHashMap<Long, Job>()
     @Volatile private var sender: Job? = null
     /** Files this joined phone accepted: id → name, until they're saved. */
@@ -276,7 +318,7 @@ internal object Sharing {
                             if (e is PhoneSend.HttpFailure && e.status == 401) { PhoneSend.ended(); return@collectLatest }
                             if (++misses >= 3) troubleFlow.value = PhoneSend.friendly(e)
                         }
-                        val busy = outgoingFlow.value.any { it.phase.active } || incomingFlow.value.any { it.phase == InPhase.Receiving }
+                        val busy = outgoingFlow.value.any { it.phase.active && it.phase != Phase.Ready } || incomingFlow.value.any { it.phase == InPhase.Receiving }
                         delay(if (busy) 800 else 1_600)
                     }
                 }
@@ -291,6 +333,7 @@ internal object Sharing {
         // rc4 (item 11): sending and receiving show in the notification shade too.
         HubTransferNotices.start(c)
         inbox = File(c.cacheDir, "share-in")
+        scope.launch { runCatching { SendCopies.clearLeftovers(c.cacheDir) } }
         save = { file, name ->
             GrabFiles.publish(c, file, GrabStore.get(c).settings.value.destination.copy(section = "Received"), name)
                 // beta91 (owner): "Saved to Received · Open" when it's in.
@@ -341,6 +384,7 @@ internal object Sharing {
                 try {
                     val source = sources[row.batch] ?: return@forEach
                     val id = room.offer(row.to.id, source)
+                    if (source.temp) copyOffers.getOrPut(row.batch) { ConcurrentHashMap.newKeySet() } += id
                     mark(row.key) { if (it.phase == Phase.Waiting) it.copy(phase = Phase.Asking, offer = id) else it }
                     // Stopped while the offer was being made: take it back.
                     if (outgoingFlow.value.firstOrNull { it.key == row.key }?.offer != id) room.withdraw(id)
@@ -351,7 +395,7 @@ internal object Sharing {
             // An accepted one: its bytes go up now (a joined phone), then wait for the recipient to take them.
             outgoingFlow.value.firstOrNull { it.phase == Phase.Asking && it.message == READY }?.let { row ->
                 worked = true
-                mark(row.key) { it.copy(phase = Phase.Sending, message = "", done = 0) }
+                mark(row.key) { it.copy(phase = Phase.Sending, message = "", done = 0, uploaded = true) }
                 val job = scope.launch {
                     try {
                         room.upload(row.offer, sources.getValue(row.batch)) { at -> mark(row.key) { it.copy(done = at) } }
@@ -411,7 +455,7 @@ internal object Sharing {
             all.map { row ->
                 if (row.batch != batch || row.phase !in RETRY) return@map row
                 val to = now.firstOrNull { it.id == row.to.id } ?: now.firstOrNull { it.name == row.to.name } ?: row.to
-                row.copy(phase = Phase.Waiting, done = 0, message = "", offer = "", to = to)
+                row.copy(phase = Phase.Waiting, done = 0, message = "", offer = "", to = to, uploaded = false)
             }
         }
         QeftoLog.i("share", "Sending a file again")
@@ -421,11 +465,19 @@ internal object Sharing {
 
     private fun mark(key: Long, change: (Outgoing) -> Outgoing) = outgoingFlow.update { all -> all.map { if (it.key == key) change(it) else it } }
 
-    /** Deletes temporary files (an app's APK) once nothing is sending them any more, nor can send them again. */
-    private fun tidy() {
+    /**
+     * Deletes temporary files (an app's APK) once nothing is sending them any more, nor can send them again, nor (371)
+     * may still download them from this phone's hub ([ShareRoom.letGo]).
+     */
+    @Synchronized private fun tidy() {
         val busy = outgoingFlow.value.filter { it.phase.active || it.phase in RETRY }.map { it.batch }.toSet()
         sources.entries.removeAll { (batch, file) ->
-            (batch !in busy).also { done -> if (done && file.temp) scope.launch { runCatching { file.file().delete() } } }
+            if (batch in busy) return@removeAll false
+            if (!file.temp) return@removeAll true
+            if (roomFlow.value?.letGo(copyOffers[batch].orEmpty()) == false) return@removeAll false
+            copyOffers.remove(batch)
+            scope.launch { runCatching { file.discard?.invoke() ?: file.file().delete() } }
+            true
         }
     }
 
@@ -488,13 +540,16 @@ internal object Sharing {
                 if (!row.phase.active || row.offer.isEmpty()) return@map row
                 val o = offers[row.offer] ?: return@map when (row.phase) {
                     Phase.Asking -> row.copy(phase = Phase.Failed, message = "Not accepted within 5 minutes.")
+                    Phase.Ready -> row.copy(phase = Phase.Failed, message = "The transfer ended.")
                     // The hub forgets very old offers; a file it had whole was taken.
                     Phase.Delivering -> row.copy(phase = Phase.Done, done = row.size)
                     else -> row
                 }
-                outgoingStep(row, o)
+                // An installed app's size is known once its copy is made.
+                outgoingStep(if (row.size < 0) row.copy(size = o.size) else row, o)
             }
         }
+        if (sources.values.any { it.temp }) tidy()
         // What's sent to this phone.
         val mine = state.offers.filter { it.to == state.me && it.id !in hidden }
         val fresh = mine.map { o -> incomingRow(o, state.me == "host") }
@@ -527,11 +582,13 @@ internal object Sharing {
         // Accepted: a joined phone uploads it next ([run] picks rows marked READY).
         "accepted", "transferring" -> if (row.phase == Phase.Asking) row.copy(message = READY) else row
         "complete" -> {
-            // Sent: a browser saves it when it likes, a QEFTO phone takes it at once.
-            val taken = o.delivered || (o.fetched >= o.size && o.size > 0)
+            // 371 (point 10): sent once they have it: a QEFTO phone says so, a browser has downloaded all of it. Before, a
+            // browser's yes was enough, and a copy made for sending was deleted before anyone could save it.
+            val taken = o.delivered || (!row.to.app && o.fetched >= o.size)
             when {
                 row.phase == Phase.Sending -> row
-                taken || !row.to.app -> row.copy(phase = Phase.Done, done = row.size, message = if (taken) "" else BROWSER)
+                taken -> row.copy(phase = Phase.Done, done = row.size, message = "")
+                !row.to.app && o.fetched <= 0 -> row.copy(phase = Phase.Ready, done = 0, message = "")
                 else -> row.copy(phase = Phase.Delivering, done = o.fetched, message = "")
             }
         }
@@ -568,7 +625,11 @@ internal object Sharing {
         var tries = 0
         while (true) {
             try {
-                room.fetch(o.id, target) { at -> show(base.copy(done = at)) }
+                // 371: all here already (saving it is what failed): only the save goes again.
+                if (!target.isFile || target.length() != o.size) room.fetch(o.id, target) { at ->
+                    if (!accepted.containsKey(o.id)) throw IOException("Stopped")
+                    show(base.copy(done = at))
+                }
                 if (o.size >= 0 && target.length() != o.size) throw IOException("The file arrived incomplete.")
                 show(base.copy(phase = InPhase.Saving, done = o.size))
                 val name = withContext(Dispatchers.IO) { save(target, o.name) }
@@ -577,7 +638,10 @@ internal object Sharing {
                 QeftoLog.i("share", "Received a file (${o.size} bytes)")
                 break
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
-                if (++tries < 3 && accepted.containsKey(o.id)) { delay(1_000L * tries); continue }
+                if (!accepted.containsKey(o.id)) { show(base.copy(phase = InPhase.Declined, message = "Stopped")); break }
+                if (++tries < 3) { delay(1_000L * tries); continue }
+                // 371: the sender's row ends too, instead of waiting for this phone to say it has it.
+                runCatching { room.answer(o.id, false) }
                 QeftoLog.w("share", "Receiving a file (${o.size} bytes) failed: ${PhoneSend.friendly(e)}", e)
                 show(base.copy(phase = InPhase.Failed, message = PhoneSend.friendly(e)))
                 break
@@ -601,7 +665,7 @@ internal object Sharing {
     /** For tests: forget everything. */
     internal fun reset() {
         stop(); sender?.cancel(); fetcher?.cancel()
-        outgoingFlow.value = emptyList(); incomingFlow.value = emptyList(); clipsFlow.value = emptyList(); kept.clear(); hidden.clear(); accepted.clear(); sources.clear()
+        outgoingFlow.value = emptyList(); incomingFlow.value = emptyList(); clipsFlow.value = emptyList(); kept.clear(); hidden.clear(); accepted.clear(); sources.clear(); copyOffers.clear()
         RoomNotices.reset()
     }
 
@@ -610,6 +674,4 @@ internal object Sharing {
 
     /** A row whose offer was accepted and waits for its upload. */
     internal const val READY = "ready"
-    /** Sent to a browser: it's theirs to save. */
-    internal const val BROWSER = "browser"
 }

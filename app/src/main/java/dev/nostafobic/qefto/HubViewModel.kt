@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -23,6 +24,8 @@ import kotlinx.coroutines.withContext
 
 /** Everything the Hub pages show, refreshed every 1.5 s only while something changed (audit F-08). */
 internal data class HubSnapshot(
+    /** 2.1.0 (371): the hub is opening or closing. While it closes, the rest stays as it was, so the page changes once. */
+    val turn: HubTurn? = null,
     val running: Boolean = false,
     val ready: Boolean = false,
     val error: String = "",
@@ -51,14 +54,20 @@ internal data class OfferRow(val id: String, val name: String, val size: Long, v
 internal class HubViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
     val runtime: StateFlow<HubRuntime?> = HubService.current
 
-    val snapshot: StateFlow<HubSnapshot> = runtime.flatMapLatest { hub ->
-        if (hub == null) flowOf(HubSnapshot())
-        else flow {
-            while (true) {
-                emit(read(hub))
-                delay(1_500)
-            }
-        }.flowOn(Dispatchers.IO)
+    /** The hub as it was last read; empty while it's off. */
+    @Volatile private var last = HubSnapshot()
+
+    val snapshot: StateFlow<HubSnapshot> = combine(runtime, HubService.switch) { hub, now -> hub to now }.flatMapLatest { (hub, now) ->
+        when {
+            now.turn == HubTurn.Stopping || now.restart -> flowOf(last.copy(turn = now.turn))
+            hub == null -> flowOf(HubSnapshot(turn = now.turn, error = now.error).also { last = it.copy(turn = null) })
+            else -> flow {
+                while (true) {
+                    emit(read(hub).also { last = it })
+                    delay(1_500)
+                }
+            }.flowOn(Dispatchers.IO)
+        }
     }.distinctUntilChanged().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HubSnapshot())
 
     private val messageFlow = MutableStateFlow("")

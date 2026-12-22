@@ -16,8 +16,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,7 +62,6 @@ import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.ButtonRow
 import dev.nostafobic.qefto.design.EmptyState
 import dev.nostafobic.qefto.design.GlassButton
-import dev.nostafobic.qefto.design.GlassChoiceChip
 import dev.nostafobic.qefto.design.GlassDivider
 import dev.nostafobic.qefto.design.GlassFab
 import dev.nostafobic.qefto.design.GlassIconButton
@@ -189,7 +186,6 @@ private fun placeDepth(place: String): Int = when {
  * The Send page: who to send to, what's being sent (live), and the explorer. Also opened from Receive's + ([onBack]
  * then leads back there).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SendPage(onBack: (() -> Unit)?) {
     val context = LocalContext.current
@@ -199,9 +195,9 @@ private fun SendPage(onBack: (() -> Unit)?) {
     val devices by Sharing.devices.collectAsStateWithLifecycle()
     val outgoing by Sharing.outgoing.collectAsStateWithLifecycle()
     val trouble by Sharing.trouble.collectAsStateWithLifecycle()
-    var everyone by rememberSaveable { mutableStateOf(true) }
-    var chosen by rememberSaveable { mutableStateOf(emptyList<String>()) }
-    val targets = if (everyone || devices.size == 1) devices else devices.filter { it.id in chosen }
+    var to by rememberSaveable(stateSaver = SendTo.Saver) { mutableStateOf(SendTo()) }
+    var choosing by remember { mutableStateOf(false) }
+    val targets = to.devices(devices)
     var place by rememberSaveable { mutableStateOf(HOME) }
     val picks = remember { mutableStateMapOf<String, Pick>() }
     var granted by remember { mutableStateOf(PhoneFiles.granted) }
@@ -222,13 +218,13 @@ private fun SendPage(onBack: (() -> Unit)?) {
     val currentTargets by rememberUpdatedState(targets)
     fun send() {
         val list = picks.values.toList()
-        val to = currentTargets
-        if (to.isEmpty()) { toast.show("Choose who to send to", error = true); return }
+        val who = currentTargets
+        if (who.isEmpty()) { toast.show("Choose who to send to", error = true); return }
         scope.launch {
             val shares = withContext(Dispatchers.IO) { list.flatMap { shareFiles(context, it) } }
             if (shares.isEmpty()) { toast.show("Those folders are empty", error = true); return@launch }
             // N-356: the bar says what happens now, and buzzes when it's delivered (not on the tap).
-            val batches = Sharing.send(shares, to)
+            val batches = Sharing.send(shares, who)
             if (batches.isNotEmpty()) { sent = batches; following = true }
             picks.clear()
         }
@@ -273,27 +269,13 @@ private fun SendPage(onBack: (() -> Unit)?) {
                 }
                 item(key = "to") {
                     Column(Modifier.onGloballyPositioned { still?.header = it }, verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) {
-                        GlassPanel {
+                        if (devices.isEmpty()) GlassPanel {
                             SectionTitle("Send to")
-                            when {
-                                devices.isEmpty() -> Note("Nobody else is in the hub yet. Pair a device in the Hub tab; it shows here once it's connected.")
-                                devices.size == 1 -> Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
-                                    dev.nostafobic.qefto.design.StateDot(QeftoColors.Mint, true)
-                                    QeftoText(senderName(devices.first().id, devices.first().name), Modifier.weight(1f), style = Qefto.type.body)
-                                }
-                                else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-                                    GlassChoiceChip("Everyone · ${devices.size}", everyone, { everyone = true; chosen = emptyList() })
-                                    devices.forEach { device ->
-                                        val on = !everyone && device.id in chosen
-                                        GlassChoiceChip(senderName(device.id, device.name), on, {
-                                            val next = if (everyone) listOf(device.id) else if (on) chosen - device.id else chosen + device.id
-                                            if (next.isEmpty()) { everyone = true; chosen = emptyList() } else { everyone = false; chosen = next }
-                                        })
-                                    }
-                                }
-                            }
-                            if (trouble.isNotBlank()) WarningNote(trouble)
+                            Note("Nobody else is in the hub yet. Pair a device in the Hub tab; it shows here once it's connected.")
                         }
+                        // 371: one line that opens the list ([SendToSheet]); it was a cloud of buttons in the hub's order.
+                        else Tile("Send to", to.words(devices), R.drawable.ic_people, Modifier.fillMaxWidth(), wide = true) { choosing = true }
+                        if (trouble.isNotBlank()) WarningNote(trouble)
                         if (outgoing.isNotEmpty()) SendingPanel(outgoing)
                     }
                 }
@@ -331,6 +313,7 @@ private fun SendPage(onBack: (() -> Unit)?) {
             }
         }
     }
+    if (choosing) SendToSheet(to, devices, close = { choosing = false }) { to = it }
 }
 
 /** The explorer's start: the kinds of things to send, and the phone's folders. */
@@ -377,7 +360,7 @@ private fun SendBar(count: Int, picks: List<Pick>, to: List<ShareDevice>, clear:
         Column(Modifier.weight(1f)) {
             QeftoText("$count picked", style = Qefto.type.headline, maxLines = 1)
             Note(listOfNotNull(bytes?.let { Formatter.formatShortFileSize(context, it) },
-                when (to.size) { 0 -> "nobody chosen"; 1 -> "to ${senderName(to.first().id, to.first().name)}"; else -> "to ${to.size} devices" }).joinToString(" · "))
+                when (to.size) { 0 -> "nobody ticked"; 1 -> "to ${senderName(to.first().id, to.first().name)}"; else -> "to ${to.size} devices" }).joinToString(" · "))
         }
         GlassButton("Send", send, icon = R.drawable.ic_share, kind = ButtonKind.Primary, enabled = to.isNotEmpty())
     }
@@ -502,23 +485,22 @@ internal fun sendState(rows: List<Sharing.Outgoing>): SendState {
     fun who(of: List<ShareDevice>) = of.singleOrNull()?.let { senderName(it.id, it.name) } ?: "${of.size} devices"
     if (rows.isEmpty()) return SendState(SendKind.Stopped, "Stopped")
     if (rows.any { it.phase.active }) {
-        // As the top bar's jobs mark counts it (Jobs.kt): to a QEFTO phone the upload is the first half and their
-        // download the second; to a browser the upload is all. Weighed by size when every size is known.
-        fun share(row: Sharing.Outgoing) = when (row.phase) {
-            Sharing.Phase.Done -> 1f
-            Sharing.Phase.Sending -> if (row.to.app) row.progress * 0.5f else row.progress
-            Sharing.Phase.Delivering -> if (row.to.app) 0.5f + row.progress * 0.5f else row.progress
-            else -> 0f
-        }
+        // As the hub mark counts it ([Sharing.Outgoing.share]), weighed by size when every size is known.
         val counted = rows.filter { it.phase.active || it.phase == Sharing.Phase.Done }
         val bySize = counted.all { it.size > 0 }
         val total = counted.sumOf { if (bySize) it.size.toDouble() else 1.0 }
-        val progress = if (total > 0) (counted.sumOf { (if (bySize) it.size.toDouble() else 1.0) * share(it) } / total).toFloat().coerceIn(0f, 1f) else 0f
+        val progress = if (total > 0) (counted.sumOf { (if (bySize) it.size.toDouble() else 1.0) * it.share } / total).toFloat().coerceIn(0f, 1f) else 0f
         // A device waits for a yes until it has accepted anything (at first the offers aren't even made yet).
-        fun started(row: Sharing.Outgoing) = row.phase == Sharing.Phase.Sending || row.phase == Sharing.Phase.Delivering ||
+        fun started(row: Sharing.Outgoing) = row.phase == Sharing.Phase.Sending || row.phase == Sharing.Phase.Ready || row.phase == Sharing.Phase.Delivering ||
             row.phase == Sharing.Phase.Done || (row.phase == Sharing.Phase.Asking && !row.asking)
         val asking = devices.filter { d -> rows.filter { it.to.id == d.id }.let { mine -> mine.none(::started) && mine.any { it.phase.active } } }
-        val line = if (asking.isNotEmpty()) "Waiting for ${who(asking)} to accept" else "Sending ${filesWord(files)} to ${who(devices)}"
+        // 371: all that's left is a browser's owner tapping Save file.
+        val left = rows.filter { it.phase.active }
+        val line = when {
+            asking.isNotEmpty() -> "Waiting for ${who(asking)} to accept"
+            left.all { it.phase == Sharing.Phase.Ready } -> "Waiting for ${who(left.map { it.to }.distinctBy { it.id })} to save ${if (left.map { it.batch }.distinct().size == 1) "it" else "them"}"
+            else -> "Sending ${filesWord(files)} to ${who(devices)}"
+        }
         return SendState(SendKind.Sending, line, progress = progress, files = files, bytes = bytes)
     }
     val done = rows.filter { it.phase == Sharing.Phase.Done }
@@ -568,8 +550,10 @@ private fun SendingPanel(outgoing: List<Sharing.Outgoing>) {
                         Sharing.Phase.Waiting -> "$who · waiting" to QeftoColors.Muted
                         Sharing.Phase.Asking -> "Waiting for $who to accept" to QeftoColors.Caution
                         Sharing.Phase.Sending -> "Sending to $who · ${size(row.done)} of ${size(row.size)}" to QeftoColors.Muted
-                        Sharing.Phase.Delivering -> "$who is receiving it · ${size(row.done)} of ${size(row.size)}" to QeftoColors.Muted
-                        Sharing.Phase.Done -> (if (row.message == Sharing.BROWSER) "Sent · $who can save it in the browser" else "Delivered to $who") to QeftoColors.Mint
+                        // 371: a browser's yes isn't enough: its owner taps Save file on the page.
+                        Sharing.Phase.Ready -> "Waiting for $who to tap Save file" to QeftoColors.Caution
+                        Sharing.Phase.Delivering -> "$who is ${if (row.to.app) "receiving" else "saving"} it · ${size(row.done)} of ${size(row.size)}" to QeftoColors.Muted
+                        Sharing.Phase.Done -> "Delivered to $who" to QeftoColors.Mint
                         Sharing.Phase.Declined -> "$who declined it" to QeftoColors.Fault
                         Sharing.Phase.Failed -> "$who · ${row.message}" to QeftoColors.Fault
                         Sharing.Phase.Stopped -> "$who · stopped" to QeftoColors.Muted
@@ -603,9 +587,11 @@ private fun shareFiles(context: android.content.Context, pick: Pick): List<Share
             .map { f -> ShareFile(f.name, f.length(), PhoneFiles.mimeOf(f.name)) { f } }.toList()
     is Pick.App -> {
         val lock = Mutex()
+        val folder = SendCopies.folder(context.cacheDir, SendCopies.APPS)
         var made: File? = null
-        listOf(ShareFile(AppBackup.fileName(pick.app), -1, "application/vnd.android.package-archive", temp = true) {
-            lock.withLock { made?.takeIf { it.exists() } ?: AppBackup.export(context, pick.app).also { made = it } }
+        listOf(ShareFile(AppBackup.fileName(pick.app), -1, "application/vnd.android.package-archive", temp = true,
+            discard = { lock.withLock { made = null; SendCopies.drop(folder) } }) {
+            lock.withLock { made?.takeIf { it.exists() } ?: AppBackup.export(context, pick.app, folder).also { made = it } }
         })
     }
 }

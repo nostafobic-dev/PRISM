@@ -4,6 +4,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -17,6 +18,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 
 /** How long a check takes to draw (beta53, the owner's standards: circle, then tick, about 470 ms). */
@@ -62,3 +64,41 @@ fun DrawnCheck(done: Boolean, modifier: Modifier = Modifier, circle: Boolean = t
         }
     })
 }
+
+/**
+ * The tick of a list where several can be on (2.1.0, 371; the owner: "round, like the picked files in Files"): a ring
+ * that fills and gets its check, or a dash when only some of what it stands for are on. Its row is what's tapped and
+ * tells TalkBack ([androidx.compose.foundation.selection.triStateToggleable]).
+ */
+@Composable
+fun RoundTick(state: ToggleableState, modifier: Modifier = Modifier) {
+    val reduced = rememberReducedMotion()
+    val spec = if (reduced) tween<Float>(0) else tween(TICK_MS, easing = ButtonEase)
+    val on = animateFloatAsState(if (state == ToggleableState.Off) 0f else 1f, spec, label = "Tick")
+    // From the dash (0) to the check (1); it stays what it was while the tick goes out.
+    val last = remember { floatArrayOf(1f) }
+    if (state != ToggleableState.Off) last[0] = if (state == ToggleableState.On) 1f else 0f
+    val whole = animateFloatAsState(last[0], spec, label = "Dash to check")
+    val ring = QeftoColors.Muted
+    val fill = QeftoColors.Accent
+    val ink = QeftoColors.OnAccent
+    val mark = remember { Path() }
+    Box(modifier.size(24.dp).drawBehind {
+        val p = on.value
+        val line = 1.5.dp.toPx()
+        if (p < 1f) drawCircle(ring, size.minDimension / 2 - line, style = Stroke(line))
+        if (p <= 0f) return@drawBehind
+        drawCircle(fill, (size.minDimension / 2 - line / 2) * p)
+        // The dash bends into the check: its three points move, so neither blinks out.
+        val w = whole.value
+        fun point(dash: Offset, check: Offset) = center + (dash + (check - dash) * w - Offset(0.5f, 0.5f)) * (size.minDimension * p)
+        mark.reset()
+        point(Offset(0.32f, 0.5f), Offset(0.3f, 0.52f)).let { mark.moveTo(it.x, it.y) }
+        point(Offset(0.5f, 0.5f), Offset(0.44f, 0.66f)).let { mark.lineTo(it.x, it.y) }
+        point(Offset(0.68f, 0.5f), Offset(0.71f, 0.37f)).let { mark.lineTo(it.x, it.y) }
+        drawPath(mark, ink.copy(alpha = ink.alpha * p), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    })
+}
+
+/** As long as a picked file's check takes in Files. */
+private const val TICK_MS = 200

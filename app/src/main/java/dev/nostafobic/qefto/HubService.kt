@@ -6,42 +6,147 @@ import android.content.Intent
 import android.net.wifi.WifiManager
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 
+/** What the hub is busy with (2.1.0, 371): opening, until it has looked for this phone's addresses, or closing. */
+internal enum class HubTurn { Starting, Stopping }
+
+/**
+ * The hub's switch, as it was last tapped: [turn] from the tap until it's done, null once the hub is simply on or off.
+ * [again]: a Start that came while it closes, waiting its turn; [restart]: that start is on its way. [error]: why it
+ * couldn't open.
+ */
+internal data class HubSwitch(val turn: HubTurn? = null, val again: Boolean = false, val restart: Boolean = false, val error: String = "") {
+    /** The hub is opening, or will as soon as it has closed. */
+    val coming get() = turn == HubTurn.Starting || again
+}
+
+/**
+ * Runs the hub. 2.1.0 (371, the owner: "the page freezes on Stop"): it opens and closes off the main thread, one thing
+ * after the other ([run]), while [switch] says what it's doing from the tap on. The service stays until the closing is
+ * done, so Android doesn't end the app halfway.
+ */
 class HubService : Service() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var turns: Job? = null
+    private var lastStart = 0
+    /** The hub this service made and hasn't closed yet, [gone] once Android has ended the service. */
+    @Volatile private var mine: HubRuntime? = null
+    @Volatile private var gone = false
+
     override fun onBind(intent: Intent?): IBinder? = null
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == STOP) { stopSelf(); return START_NOT_STICKY }
-        if (current.value != null) return START_NOT_STICKY
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(NotificationChannel("qefto_lan", "Local Hub", NotificationManager.IMPORTANCE_LOW))
-        startForeground(773, notification("Local sharing is on"))
-        // The port is the user's choice in Hub → Settings (N-39).
-        val runtime = HubRuntime(applicationContext, port = GrabStore.get(applicationContext).settings.value.hubPort)
+        lastStart = startId
+        if (intent?.action == STOP) {
+            stop()
+            if (turns?.isActive != true) stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        getSystemService(NotificationManager::class.java)
+            .createNotificationChannel(NotificationChannel("qefto_lan", "Local Hub", NotificationManager.IMPORTANCE_LOW))
+        if (shownText.isEmpty()) shownText = "Starting…"
+        startForeground(773, notification(shownText))
+        if (turns?.isActive != true) turns = scope.launch { run() }
+        return START_NOT_STICKY
+    }
+
+    /** Opens the hub, waits for Stop, closes it; and again when a Start came meanwhile. Then the service ends. */
+    private suspend fun run() {
+        while (true) {
+            open()?.let { runtime ->
+                val looking = if (switch.value.turn == HubTurn.Starting) on(runtime) else null
+                switch.first { it.turn == HubTurn.Stopping }
+                close(runtime, looking)
+            }
+            if (!switch.value.again) break
+            switch.value = HubSwitch(HubTurn.Starting, restart = true)
+        }
+        if (switch.value.turn != null) switch.value = HubSwitch()
+        shownText = ""
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf(lastStart)
+    }
+
+    /** A hub that has looked for its addresses once, so what the Hub page says about Wi-Fi is true. Null: it's stopped before that, or can't. */
+    private suspend fun open(): HubRuntime? {
+        if (switch.value.turn != HubTurn.Starting) return null
+        say("Starting…")
+        val since = SystemClock.elapsedRealtime()
+        closing?.let { withTimeoutOrNull(CLOSE_LIMIT_MS) { it.join() } }
+        val runtime = try {
+            withContext(Dispatchers.IO) {
+                // The port is the user's choice in Hub → Settings (N-39).
+                HubRuntime(applicationContext, port = GrabStore.get(applicationContext).settings.value.hubPort).also {
+                    mine = it
+                    if (gone) it.close() else look(it)
+                }
+            }
+        } catch (e: CancellationException) { throw e } catch (e: Exception) {
+            QeftoLog.w("hub", "The hub couldn't start: ${userError(e)}", e)
+            switch.value = HubSwitch(error = userError(e))
+            return null
+        }
+        hold(since) { switch.value.turn == HubTurn.Stopping }
+        return runtime
+    }
+
+    /** The hub is there: everyone may use it. Returns the job that keeps looking after it. */
+    private fun on(runtime: HubRuntime): Job {
         current.value = runtime
         // beta59: the Share tab sends and receives through this hub while it runs.
         Sharing.hosting(HostRoom(runtime.access, runtime.library, runtime.board))
         // rc4 (item 11): files going in and out show in the notification shade, even with QEFTO closed.
         HubTransferNotices.start(this)
+        switch.value = HubSwitch()
         QeftoLog.i("hub", "Hub started on port ${runtime.port}")
         // Wi-Fi Direct (the Nearby tab) left in beta11 (owner): phones share over Wi-Fi or a hotspot instead.
-        scope.launch {
+        return scope.launch(Dispatchers.IO) {
             while (isActive) {
-                try { runtime.refresh(); runtime.access.expire(); runtime.library.expire() }
-                catch (e: Exception) {
-                    if (runtime.startingError != userError(e)) QeftoLog.w("hub", "Hub problem: ${userError(e)}", e)
-                    runtime.startingError = userError(e)
-                }
                 keepAwake(runtime)
                 runCatching { IncomingNotice.update(this@HubService, runtime.library.waitingFor("host").map { it.id to it.from.name }) }
                 delay(1500)
+                look(runtime)
             }
         }
-        return START_NOT_STICKY
     }
+
+    private fun look(runtime: HubRuntime) {
+        try { runtime.refresh(); runtime.access.expire(); runtime.library.expire() }
+        catch (e: Exception) {
+            if (runtime.startingError != userError(e)) QeftoLog.w("hub", "Hub problem: ${userError(e)}", e)
+            runtime.startingError = userError(e)
+        }
+    }
+
+    /** Nobody can use the hub from here on; its servers, sessions and staged files go in the background. */
+    private suspend fun close(runtime: HubRuntime, looking: Job?) {
+        val since = SystemClock.elapsedRealtime()
+        looking?.cancel()
+        leave(runtime)
+        say("Stopping…", stop = false)
+        val shut = shut(runtime, looking)
+        if (withTimeoutOrNull(CLOSE_LIMIT_MS) { shut.join() } == null) QeftoLog.w("hub", "The hub is still closing after ${CLOSE_LIMIT_MS / 1000} s")
+        mine = null
+        IncomingNotice.cancel(this)
+        QeftoLog.i("hub", "Hub stopped")
+        hold(since) { switch.value.again }
+    }
+
+    private fun leave(runtime: HubRuntime) {
+        if (current.value === runtime) { current.value = null; Sharing.hosting(null) }
+        releaseLocks()
+    }
+
+    /** Starting and Stopping stay up for at least [HOLD_MS], so they can be read instead of flashing by; not when [skip]. */
+    private suspend fun hold(since: Long, skip: () -> Boolean) {
+        val rest = HOLD_MS - (SystemClock.elapsedRealtime() - since)
+        if (rest > 0) withTimeoutOrNull(rest) { switch.first { skip() } }
+    }
+
     private var wifiLock: WifiManager.WifiLock? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var shownText = ""
@@ -50,24 +155,29 @@ class HubService : Service() {
      * While someone is watching a broadcast, keep Wi-Fi at full speed and the CPU awake so playback
      * doesn't stall with the screen off; release both as soon as nobody is watching (audit C18).
      */
-    private fun keepAwake(runtime: HubRuntime) {
+    private suspend fun keepAwake(runtime: HubRuntime) {
         val b = runtime.broadcast.current
         val watching = if (b == null) 0 else runtime.broadcast.activeViewers()
-        if (watching > 0) {
-            if (wifiLock == null) wifiLock = getSystemService(WifiManager::class.java)
-                .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "Qefto:broadcast").apply { setReferenceCounted(false); acquire() }
-            if (wakeLock == null) wakeLock = getSystemService(PowerManager::class.java)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Qefto:broadcast").apply { setReferenceCounted(false); acquire(6 * 3_600_000L) }
-        } else releaseLocks()
-        val text = when {
-            b == null -> "Local sharing is on"
-            b.live -> "Sharing your screen · $watching watching"
-            else -> "Broadcasting ${b.items.size} ${if (b.items.size == 1) "file" else "files"} · $watching watching"
+        // On the main thread, where the hub is stopped too: nothing is taken or said once it's closing.
+        withContext(Dispatchers.Main) {
+            if (watching > 0) {
+                if (wifiLock == null) wifiLock = getSystemService(WifiManager::class.java)
+                    .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "Qefto:broadcast").apply { setReferenceCounted(false); acquire() }
+                if (wakeLock == null) wakeLock = getSystemService(PowerManager::class.java)
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Qefto:broadcast").apply { setReferenceCounted(false); acquire(6 * 3_600_000L) }
+            } else releaseLocks()
+            say(when {
+                b == null -> "Local sharing is on"
+                b.live -> "Sharing your screen · $watching watching"
+                else -> "Broadcasting ${b.items.size} ${if (b.items.size == 1) "file" else "files"} · $watching watching"
+            })
         }
-        if (text != shownText) {
-            shownText = text
-            getSystemService(NotificationManager::class.java).notify(773, notification(text))
-        }
+    }
+
+    private fun say(text: String, stop: Boolean = true) {
+        if (text == shownText) return
+        shownText = text
+        getSystemService(NotificationManager::class.java).notify(773, notification(text, stop))
     }
 
     private fun releaseLocks() {
@@ -75,30 +185,74 @@ class HubService : Service() {
         wakeLock?.takeIf { it.isHeld }?.release(); wakeLock = null
     }
 
-    private fun notification(text: String): Notification {
+    private fun notification(text: String, stop: Boolean = true): Notification {
         val open = PendingIntent.getActivity(this, 772, Intent(this, QeftoActivity::class.java).putExtra("hub", true),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val stop = PendingIntent.getService(this, 773, Intent(this, HubService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
+        val end = PendingIntent.getService(this, 773, Intent(this, HubService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, "qefto_lan").setSmallIcon(R.drawable.ic_hub)
             .setContentTitle("Qefto Local Hub").setContentText(text).setContentIntent(open)
-            .setOnlyAlertOnce(true).setOngoing(true).addAction(Notification.Action.Builder(null, "Stop hub", stop).build()).build()
+            .setOnlyAlertOnce(true).setOngoing(true)
+            .apply { if (stop) addAction(Notification.Action.Builder(null, "Stop hub", end).build()) }.build()
     }
 
     override fun onDestroy() {
-        QeftoLog.i("hub", "Hub stopped")
-        releaseLocks()
-        IncomingNotice.cancel(this)
-        Sharing.hosting(null)
+        // Android ended the service while the hub was still there (it ends by itself only once it has closed).
+        val cut = turns?.isActive == true
+        gone = true
         scope.cancel()
-        val old = current.value
-        current.value = null
-        old?.close()
+        releaseLocks()
+        if (cut) {
+            mine?.let { leave(it); shut(it, null) }
+            IncomingNotice.cancel(this)
+            switch.value = HubSwitch()
+            QeftoLog.i("hub", "Hub stopped with its service")
+        }
         super.onDestroy()
     }
+
     companion object {
         private const val STOP = "qefto.hub.STOP"
+        /** The shortest Starting and Stopping are shown. */
+        internal const val HOLD_MS = 500L
+        /** How long the service waits for a hub to close (its jobs get [HubRuntime.STOP_WAIT_MS] of it). */
+        private const val CLOSE_LIMIT_MS = 10_000L
+
+        /** The hub that can be used; null while it opens and from the tap on Stop. */
         internal val current = MutableStateFlow<HubRuntime?>(null)
-        fun start(c: Context) { ContextCompat.startForegroundService(c, Intent(c, HubService::class.java)) }
-        fun stop(c: Context) { c.stopService(Intent(c, HubService::class.java)) }
+        internal val switch = MutableStateFlow(HubSwitch())
+        /** Outlives the service: a hub is always closed to its end, and the next one waits for that (one folder, one port). */
+        private val process = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        @Volatile private var closing: Job? = null
+
+        private fun shut(runtime: HubRuntime, looking: Job?): Job = process.launch {
+            looking?.join()
+            runCatching { runtime.close() }.onFailure { QeftoLog.w("hub", "Closing the hub: ${it.message}", it) }
+            runtime.awaitClosed(CLOSE_LIMIT_MS)
+        }.also { closing = it }
+
+        /** On the main thread, as [stop]. While the hub closes, it opens again once that's done. */
+        fun start(c: Context) {
+            val now = switch.value
+            when {
+                now.turn == HubTurn.Stopping -> switch.value = now.copy(again = true)
+                now.turn == HubTurn.Starting || current.value != null -> Unit
+                else -> {
+                    switch.value = HubSwitch(HubTurn.Starting)
+                    try { ContextCompat.startForegroundService(c, Intent(c, HubService::class.java)) }
+                    catch (e: Exception) { switch.value = HubSwitch(); throw e }
+                }
+            }
+        }
+        fun stop() {
+            val now = switch.value
+            if (now.turn == HubTurn.Stopping) { if (now.again) switch.value = now.copy(again = false) }
+            else if (now.turn != null || current.value != null) switch.value = HubSwitch(HubTurn.Stopping)
+        }
+        /** A hub that's on takes its new port; one that's off stays off (false). */
+        fun restart(c: Context): Boolean {
+            val on = current.value != null || switch.value.coming
+            if (on) { stop(); start(c) }
+            return on
+        }
     }
 }

@@ -90,7 +90,8 @@ class Part2Test {
         assertEquals(1, jobs.size)
         val send = jobs.single()
         assertEquals("Sending 2 files to Laptop", send.title)
-        assertEquals(0.25f, send.progress!!, 0.001f)
+        // 371: the upload is the first half, saving it there the second.
+        assertEquals(0.125f, send.progress!!, 0.001f)
         assertTrue(send.announce); assertEquals(JobStop.Sending, send.stop); assertEquals(Destination.HubShare, send.home)
         // The first file arrives; one starts coming in.
         val coming = Sharing.Incoming("y", "d.jpg", "image/jpeg", 1000, "p2", "Pixel", Sharing.InPhase.Receiving, done = 400)

@@ -74,12 +74,15 @@ class SendBarTest {
     }
 
     @Test fun sendingCountsTheUploadAndTheirDownloadAsHalves() {
-        // To a QEFTO phone: half uploaded = a quarter; to a browser the upload is all.
+        // Half uploaded = a quarter; 371: to a browser too, since it's sent once it's saved there.
         val phone = sendState(listOf(row(1, pixel, Sharing.Phase.Sending, done = 500)))
         assertEquals("Sending 1 file to Pixel", phone.line)
         assertEquals(0.25f, phone.progress, 0.001f)
         assertEquals(0.75f, sendState(listOf(row(1, pixel, Sharing.Phase.Delivering, done = 500))).progress, 0.001f)
-        assertEquals(0.5f, sendState(listOf(row(1, laptop, Sharing.Phase.Sending, done = 500))).progress, 0.001f)
+        assertEquals(0.25f, sendState(listOf(row(1, laptop, Sharing.Phase.Sending, done = 500))).progress, 0.001f)
+        // The hub phone's own file to a browser has no upload: the browser's download is all of it.
+        assertEquals(0.5f, sendState(listOf(row(1, laptop, Sharing.Phase.Delivering, done = 500))).progress, 0.001f)
+        assertEquals(0.75f, sendState(listOf(row(1, laptop, Sharing.Phase.Delivering, done = 500).copy(uploaded = true))).progress, 0.001f)
         // Weighed by size: a delivered 3 kB file and a 1 kB one not started yet are 75 %.
         val two = sendState(listOf(row(1, pixel, Sharing.Phase.Done, done = 3_000, size = 3_000), row(2, pixel, Sharing.Phase.Asking, message = Sharing.READY)))
         assertEquals(0.75f, two.progress, 0.001f)
@@ -96,7 +99,11 @@ class SendBarTest {
         assertEquals(SendKind.Sent, one.kind)
         assertEquals("Sent to Pixel", one.line)
         assertEquals(1f, one.progress, 0f)
-        assertEquals("Sent to 2 devices", sendState(listOf(row(1, pixel, Sharing.Phase.Done), row(1, laptop, Sharing.Phase.Done, message = Sharing.BROWSER))).line)
+        assertEquals("Sent to 2 devices", sendState(listOf(row(1, pixel, Sharing.Phase.Done), row(1, laptop, Sharing.Phase.Done))).line)
+        // 371 (point 10): a browser that said yes hasn't got it yet.
+        assertEquals("Waiting for Laptop to save it", sendState(listOf(row(1, pixel, Sharing.Phase.Done), row(1, laptop, Sharing.Phase.Ready))).line)
+        assertEquals("Waiting for Laptop to save them", sendState(listOf(row(1, laptop, Sharing.Phase.Ready), row(2, laptop, Sharing.Phase.Ready))).line)
+        assertEquals("Sending 2 files to Laptop", sendState(listOf(row(1, laptop, Sharing.Phase.Ready), row(2, laptop, Sharing.Phase.Delivering))).line)
         // Still going to one of them: not Sent yet.
         assertEquals(SendKind.Sending, sendState(listOf(row(1, pixel, Sharing.Phase.Done), row(1, laptop, Sharing.Phase.Delivering))).kind)
     }

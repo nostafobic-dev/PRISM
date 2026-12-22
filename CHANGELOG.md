@@ -56,6 +56,34 @@ Your twelve points after testing 370, and tips and Playback. Four parts, then on
 - You → Style → Effects → Basic, in Linen, Matcha or Murano: scroll a list under the tab bar and pick a few files. Nothing shows through.
 - Android's "Remove animations" on: tips appear and go at once, and a tap beside one still lights up the button.
 
+### Part 3 · the hub (your points 9, 10 and 11)
+
+**Fixed**
+- **An installed app arrives in a browser as the app (10).** Qefto makes a copy of the app to send it, and deleted that copy as soon as the browser said yes. Save file then saved an error message as a small JSON file. The copy stays now until it has been read to its end and for five minutes after, or until the offer ends. After that the hub's page shows "Saved" without the Save file button.
+- **"Sent" is said once the file is there.** For a browser that means saved, not accepted. Until someone taps Save file there, Share says "Waiting for Firefox to tap Save file", then "Firefox is saving it" with its progress.
+- **App to app:** a connection that breaks near the end goes on where it stopped, and only the last step runs again if saving fails. The same app sent twice in a row no longer shares one file. Copies left behind when Qefto was closed are cleared when it starts.
+- **Stop while receiving** on a phone that joined a hub stops the download and tells the sender. It went on in the background before.
+- **Stop no longer freezes the page (11).** The hub closes in the background. The same goes for Stop in Settings › Hub, in the notification and in the hub's window, and for a new port.
+- **No wrong Wi-Fi advice on Start (11).** "Join Wi-Fi…" and the Not on Wi-Fi card come only after the hub has looked for an address. A hub with another problem, like a port that's in use, says that.
+- **A new port:** the new hub waits until the old one is closed. Before, the old one could delete the new one's files.
+
+**Changed**
+- **Starting and Stopping (11)** show at the tap. The hub's sign lights up from the dot outwards while it starts and goes out from the edge inwards while it stops. The rest of the page stays as it is, dimmed, and changes once, when the hub is on or off. You can tap Stop while it starts. The light that swept over the card on Start is gone; the sign shows it now.
+- **The other Start buttons** (Broadcast, Clipboard, Browser setup, Remote access) say "Starting…" too, and why if the hub can't start.
+- **Send to (9)** is one line, "Everyone · 3 devices". Tap it for the list: Everyone (also devices that join later), then Qefto phones, then browsers, by name, each with a round tick. Unticking one keeps the others. With nobody ticked, Send is off; it went to everyone before. A device that leaves goes from the list, and if it was the only one ticked, nobody is.
+- "Send with Qefto" in Android's share sheet lists devices in the same order. It still has its buttons and still means everyone when none is picked.
+
+**Test this**
+- Share an installed app with a browser: accept there, wait ten seconds, then tap Save file. The app is saved with its full size and installs. On the phone, the line goes from waiting to saving to sent.
+- The same with two browsers, and saving in only one of them: the other one keeps waiting. Then Stop on the phone.
+- Send an app to a Qefto phone, then the same app again straight away. Try it once more and turn Wi-Fi off and on near the end.
+- Start the hub: "Starting…" shows at the tap, the sign's waves light up outwards, and no Wi-Fi advice flashes by. Stop: "Stopping…" at once, and the page scrolls meanwhile.
+- Stop from the notification, from Settings › Hub and from the hub's window (hold the Hub mark). Change the port with a browser connected: the hub comes back on the new one.
+- Start and Stop quickly one after the other, a few times. It ends as your last tap says.
+- Start without Wi-Fi: the advice comes after the start.
+- Send to with a phone and two browsers: untick one, untick all, tick Everyone. Let a browser leave while the list is open.
+- Android's "Remove animations" on: the sign changes colour only.
+
 ## 2.1.0 · 2026-12-22 · final, waiting for your test
 
 The app of 2.1.0-rc17 with two corrections, under its final version number (build 370; 369, which you tested, had the first one only). If your test finds nothing, this same APK is the one to release. Everything new since PRISM 2.0.0 is in `release_note.md`.

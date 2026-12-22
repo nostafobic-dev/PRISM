@@ -177,13 +177,14 @@ class Beta91Test {
         assertEquals(0.25f, transferTotals(listOf(up), emptyList())!!.progress, 0.001f)
         val taking = up.copy(phase = Sharing.Phase.Delivering, done = 500)
         assertEquals(0.75f, transferTotals(listOf(taking), emptyList())!!.progress, 0.001f)
-        // To a browser it's done once uploaded: the whole bar is the upload.
+        // 371: to a browser too (it's sent once it's saved there), and one that waits for Save file isn't moving.
+        assertNull(transferTotals(listOf(Sharing.Outgoing(3, 3, "d.pdf", 1000, laptop, Sharing.Phase.Ready)), emptyList()))
         val browser = Sharing.Outgoing(3, 3, "d.pdf", 1000, laptop, Sharing.Phase.Sending, done = 500)
-        assertEquals(0.5f, transferTotals(listOf(browser), emptyList())!!.progress, 0.001f)
+        assertEquals(0.25f, transferTotals(listOf(browser), emptyList())!!.progress, 0.001f)
         // Both ways at once: one total, three files, and it opens on Receive.
         val all = transferTotals(listOf(taking, browser), listOf(receiving))!!
         assertEquals(3, all.count); assertTrue(all.receiving)
-        assertEquals((750 + 500 + 100) / 2400f, all.progress, 0.001f)
+        assertEquals((750 + 250 + 100) / 2400f, all.progress, 0.001f)
     }
 
     // 2.0.1 part 2: the ring became the mark for every job (JobsMark.kt); its test is Part2Test.theMarkFillsWithEveryJob…

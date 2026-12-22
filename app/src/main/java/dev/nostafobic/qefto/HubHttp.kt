@@ -290,8 +290,14 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             }
             reading && path.startsWith("/api/received/") -> {
                 val f = routes.library.received(path.substringAfterLast('/'), peer.id)
-                // beta59: how far the recipient has read, so the sender sees it arrive.
-                stream(req, { Fetched(f.file) { at -> f.fetchedTo(at) } }, f.file.length(), f.name, f.mime, "\"" + f.digest + "\"", cache = false)
+                val wire = socket.get()
+                // 371: stopped, or the hub is closing: the connection ends, so the other side doesn't take a part for the whole.
+                val check = { if (f.status != "complete") { runCatching { wire?.close() }; throw IOException("The transfer ended.") } }
+                // beta59: what the recipient has read, so the sender sees it arrive. 371: only of a download (Save file, or a
+                // QEFTO phone): playing it in the page doesn't save it.
+                val saving = req.parameters.containsKey("download")
+                stream(req, { Fetched(f.file, check) { from, to -> if (saving) f.fetched(from, to) } }, f.file.length(), f.name, f.mime,
+                    "\"" + f.digest + "\"", cache = false)
             }
             else -> throw HubError(404, "Action unavailable.")
         }

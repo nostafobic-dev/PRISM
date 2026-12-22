@@ -501,10 +501,10 @@ object AppBackup {
 
     /**
      * Writes the app's APK, or an .apks bundle with its split parts, to a temporary file and returns it. The caller
-     * publishes it (Downloads / Qefto / Apps) or uploads it to QEFTO Cloud, then deletes it.
+     * publishes it (Downloads / Qefto / Apps) or uploads it to QEFTO Cloud, then deletes it. A send gives its own [folder].
      */
-    suspend fun export(context: Context, app: InstalledApp): File = withContext(Dispatchers.IO) {
-        val folder = File(context.cacheDir, "app-backup").apply { mkdirs() }
+    suspend fun export(context: Context, app: InstalledApp, folder: File = File(context.cacheDir, "app-backup")): File = withContext(Dispatchers.IO) {
+        folder.mkdirs()
         val target = File(folder, fileName(app))
         if (!app.split) File(app.info.sourceDir).copyTo(target, overwrite = true)
         else ZipOutputStream(target.outputStream().buffered()).use { zip ->
