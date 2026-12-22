@@ -1,7 +1,7 @@
 # QEFTO 2.1.0-rc16: checkup for low-spec phones, and design audit (2026-12-22)
 
 The owner asked for a full checkup: code that can go, better logic so QEFTO is smooth and light on RAM on low-spec
-phones, a full unslop investigation and a UI/UX plan. **Nothing is changed until the owner decides.**
+phones, a full unslop investigation and a UI/UX plan. **Nothing was changed until the owner decided** (answers below).
 
 How it was checked: the full test suite and an optimized build; reading the code; small measurements on the compiled
 classes on a desktop JVM (marked *measured*; a slow phone takes several times longer); the test suite's screenshots;
@@ -113,11 +113,23 @@ stay the same whatever language calls them. B2–B5 and C1 help v2 now and carry
 cloud's file list with its saving and checkpoints (B1, C4), encryption and hashing, then transfers. Keep the interface in
 Compose. Building the file list's new storage behind a small interface now (part 1) makes that swap easier.
 
+## The owner's answers (2026-12-22, N-364)
+
+1. **Part 1:** yes, start. The cloud list's own file, with the same encryption, included.
+2. **C1, one blur at Balanced:** yes (High keeps the full effect). 3. **C5, Auto starts at Balanced** unless the maker
+   declares a performance class: yes.
+4. **E4, file lists as one card:** liked, but see the rule below. 5. **E11, one Settings page:** undecided, wants to see it.
+6. **Test phone:** a Samsung from 2019, 6 GB RAM and 128 GB. Model and Android version not known yet. On Android 11 the live blur never
+   runs (it needs 12), so C1 can't be judged there; memory, scrolling and the small-screen fixes can.
+
+**Rule for part 3 and the visible half of part 4: before any UI/UX change, show the owner a before/after demo of every
+change, one by one. The owner decides which go in; nothing visible is changed before that.**
+
 ## Plan (one part per session, one APK at the end)
 
 1. **Safe and light:** A1, B1, B2, B3, B4, C2, C6.
 2. **Smooth:** B5, C1, C3, C4, C5, then maybe an APK for a low-spec phone.
-3. **App design:** E1–E10, E13, E20–E23.
-4. **Web and cleanup:** A2, E14–E19, D1–D3, D6.
+3. **App design:** demos of E1–E13 and E20–E22 first (the rule above), then only what the owner picks; E23 (tests) needs no demo.
+4. **Web and cleanup:** demos of A2 and E14–E19 first, then what the owner picks; D1–D3 and D6 aren't visible.
 
-A2 is one line of CSS and could go in part 1. B6, D4, D5, E11 and E12 only if the owner wants them.
+B6, D4 and D5 only if the owner wants them.
